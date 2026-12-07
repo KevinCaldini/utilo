@@ -316,6 +316,7 @@ namespace Utilo.Addons.Microfone
             _closing = false;
             _shownAt = DateTime.Now;
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();
             double scale = Scale(out _, out _);
             int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
@@ -339,45 +340,30 @@ namespace Utilo.Addons.Microfone
             StartSlide(false, 0, TaskbarOnTop() ? -px : px, 160);
         }
 
-        // Igual ao Vitals e ao Utilo: a janela inteira desliza no ritmo da tela, por baixo da barra de tarefas.
+        readonly SlideAnimator _anim = new();
+
+        // Igual ao Utilo: a janela inteira desliza por baixo da barra de tarefas, com trava contra ficar parada no meio.
         void StartSlide(bool opening, int fromOffset, int toOffset, double ms)
         {
-            int gen = ++_animGen;
+            ++_animGen;
             _animating = true;
             ComputeTarget();
             var h = new WindowInteropHelper(this).Handle;
             var tray = FindWindow("Shell_TrayWnd", null);
             IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
             int startY = opening ? _ty + fromOffset : (GetWindowRect(h, out var r) ? r.T : _ty);
-            int endY = _ty + toOffset, x = _tx;
-            var th = new System.Threading.Thread(() =>
+            _anim.Start(h, after, _tx, startY, _ty + toOffset, ms, opening, () =>
             {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                int last = int.MinValue;
-                while (gen == _animGen)
-                {
-                    double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
-                    double k = opening ? 1 - Math.Pow(1 - t, 3.5) : t * t;
-                    int y = (int)Math.Round(startY + (endY - startY) * k);
-                    if (y != last) { last = y; SetWindowPos(h, after, x, y, 0, 0, 0x0001 | 0x0010 | 0x4000); }
-                    if (t >= 1) break;
-                    if (DwmFlush() != 0) System.Threading.Thread.Sleep(8);
-                }
-                if (gen != _animGen) return;
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (gen != _animGen) return;
-                    _animating = false;
-                    if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } return; }
-                    if (!_closing) return;
-                    Hide();
-                    _closing = false;
-                    _devicesBox.Visibility = Visibility.Collapsed;
-                    _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
-                    _chevron.Angle = 0;
-                }));
-            }) { IsBackground = true, Name = "Utilo.MicSlide", Priority = System.Threading.ThreadPriority.AboveNormal };
-            th.Start();
+                _animating = false;
+                if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } return; }
+                if (!_closing) return;
+                SlideAnimator.Cloak(h, true);
+                Hide();
+                _closing = false;
+                _devicesBox.Visibility = Visibility.Collapsed;
+                _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
+                _chevron.Angle = 0;
+            });
         }
 
         // quando o conteúdo muda de altura (lista de entradas), o painel cresce para cima, nunca para baixo da barra

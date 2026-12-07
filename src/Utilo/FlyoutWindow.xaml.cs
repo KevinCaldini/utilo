@@ -95,6 +95,7 @@ namespace Utilo
                 Left = -32000; Top = -32000;
                 Show();
             }
+            Utilo.Addons.SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();
             double scale = Native.GetMonitorScale(_anchor);
             int from;
@@ -166,7 +167,9 @@ namespace Utilo
         void FinishHide()
         {
             ++_animGen;
+            _slide.Stop();
             _animating = false;
+            Utilo.Addons.SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, true);
             Hide();
             _closing = false;
             if (_mode == FlyoutMode.Home) VM.Page = "home";
@@ -174,46 +177,21 @@ namespace Utilo
             Finished?.Invoke();
         }
 
-        // A animação roda numa linha própria, no ritmo da tela (DwmFlush = 1 quadro),
-        // assim não engasga quando a interface está ocupada desenhando.
+        readonly Utilo.Addons.SlideAnimator _slide = new();
+
         void StartSlide(bool opening, int fromOffset, int toOffset, double ms)
         {
-            int gen = ++_animGen;
+            ++_animGen;
             _animating = true;
             ComputeTarget();
             var h = new WindowInteropHelper(this).Handle;
-            IntPtr after = InsertAfter();
             int startY = opening ? _ty + fromOffset : CurrentY(h);
-            int endY = _ty + toOffset;
-            int x = _tx;
-            var th = new Thread(() =>
+            _slide.Start(h, InsertAfter(), _tx, startY, _ty + toOffset, ms, opening, () =>
             {
-                var sw = Stopwatch.StartNew();
-                int last = int.MinValue;
-                while (gen == _animGen)
-                {
-                    double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
-                    double k = opening ? 1 - Math.Pow(1 - t, 3.5)   // rápido no começo, freando no fim
-                                       : t * t;                      // acelera para dentro da barra
-                    int y = (int)Math.Round(startY + (endY - startY) * k);
-                    if (y != last)
-                    {
-                        last = y;
-                        Native.SetWindowPos(h, after, x, y, 0, 0, Native.SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-                    }
-                    if (t >= 1) break;
-                    if (DwmFlush() != 0) Thread.Sleep(8);
-                }
-                if (gen != _animGen) return;
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (gen != _animGen) return;
-                    _animating = false;
-                    if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } }
-                    else if (_closing) FinishHide();
-                }));
-            }) { IsBackground = true, Name = "Utilo.Slide", Priority = ThreadPriority.AboveNormal };
-            th.Start();
+                _animating = false;
+                if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } }
+                else if (_closing) FinishHide();
+            });
         }
 
         // Na frente de tudo, mas logo abaixo da barra de tarefas: assim o painel "sai" de dentro dela.
