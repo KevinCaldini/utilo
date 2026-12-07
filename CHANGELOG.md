@@ -1,5 +1,11 @@
 # Notas de atualização do Utilo
 
+## 1.0.1
+- Engrenagem no painel do Utilo com as configurações.
+- "Procurar atualizações": confere no GitHub se tem versão nova, baixa e instala com um clique. O Utilo abre de novo sozinho no fim.
+- "Atualizar sozinho" (vem ligado): o Utilo procura versões novas sem atrapalhar e avisa com uma notificação quando estiver pronta.
+- "Iniciar com o Windows": agora dá para ligar ou desligar.
+
 ## 1.0.0
 - Primeira versão: clique com o botão direito em um arquivo ou pasta e escolha "Quem está usando?" para ver quais programas estão segurando ele.
 - Um clique fecha o programa, como se fosse no X. Se ele não fechar (por exemplo, perguntando se quer salvar), aparece o botão "Forçar".
