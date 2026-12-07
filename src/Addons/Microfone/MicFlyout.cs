@@ -249,10 +249,15 @@ namespace Utilo.Addons.Microfone
             MuteChanged?.Invoke();
         }
 
-        void RefreshDevices()
+        int _devGen;
+        async void RefreshDevices()
         {
+            int gen = ++_devGen;
+            System.Collections.Generic.List<MicDevice> list;
+            try { list = await System.Threading.Tasks.Task.Run(() => Audio.List()); }
+            catch (Exception ex) { Shell.Log("listar entradas: " + ex.Message); return; }
+            if (gen != _devGen) return;
             _devices.Children.Clear();
-            var list = Audio.List();
             _noDevices.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             var def = list.FirstOrDefault(d => d.IsDefault);
             _deviceName.Text = def?.Name ?? "Sem microfone";
@@ -268,7 +273,7 @@ namespace Utilo.Addons.Microfone
                     Stroke = d.IsDefault ? (Brush)_root.FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)),
                     StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
                 };
-                var text = new TextBlock { Text = d.Name, FontSize = 13, Margin = new Thickness(12, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = d.Name };
+                var text = new TextBlock { Text = d.Name, FontSize = 14, FontWeight = FontWeights.Normal, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), Margin = new Thickness(12, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = d.Name };
                 Grid.SetColumn(text, 1);
                 row.Children.Add(icon); row.Children.Add(text);
                 var b = new Button
@@ -319,7 +324,6 @@ namespace Utilo.Addons.Microfone
             bool wasVisible = IsVisible && !_closing;
             _closing = false;
             _shownAt = DateTime.Now;
-            _overTop = SlideAnimator.OverflowOpen();
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
             SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();
@@ -347,7 +351,6 @@ namespace Utilo.Addons.Microfone
         }
 
         readonly SlideAnimator _anim = new();
-        bool _overTop; // aberto pela setinha dos ocultos: por cima de tudo
 
         // Igual ao Utilo: a janela inteira desliza por baixo da barra de tarefas, com trava contra ficar parada no meio.
         void StartSlide(bool opening, int fromOffset, int toOffset, double ms)
@@ -356,7 +359,7 @@ namespace Utilo.Addons.Microfone
             _animating = true;
             ComputeTarget();
             var h = new WindowInteropHelper(this).Handle;
-            var tray = _overTop ? IntPtr.Zero : FindWindow("Shell_TrayWnd", null);
+            var tray = FindWindow("Shell_TrayWnd", null);
             IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
             int startY = opening ? _ty + fromOffset : (GetWindowRect(h, out var r) ? r.T : _ty);
             Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
@@ -387,7 +390,7 @@ namespace Utilo.Addons.Microfone
 
         void MoveTo(int y)
         {
-            var tray = _overTop ? IntPtr.Zero : FindWindow("Shell_TrayWnd", null);
+            var tray = FindWindow("Shell_TrayWnd", null);
             SetWindowPos(new WindowInteropHelper(this).Handle, tray != IntPtr.Zero ? tray : new IntPtr(-1), _tx, y, 0, 0, 0x0001 | 0x0010);
         }
 

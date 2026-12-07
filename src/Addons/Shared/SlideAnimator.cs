@@ -1,39 +1,55 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Windows.Media;
+using System.Threading;
 using System.Windows.Threading;
 
 namespace Utilo.Addons
 {
     /// <summary>
-    /// Desliza uma janela (o fundo acrílico vai junto) na linha da interface, um passo por quadro da tela.
-    /// Tem uma trava: se por algum motivo os quadros pararem, termina a animação na marra
-    /// (o painel nunca fica parado no meio do caminho, sem conteúdo).
+    /// Desliza uma janela (o fundo acrílico vai junto), igual ao Vitals 1.2: numa linha própria, um passo por quadro
+    /// da tela (DwmFlush), assim não engasga quando a interface está ocupada. Por baixo da barra de tarefas.
+    /// Tem uma trava: se a animação não terminar a tempo, vai direto para o fim (nunca fica parada no meio).
     /// </summary>
     public sealed class SlideAnimator
     {
-        int _gen;
-        IntPtr _h, _after;
-        int _x, _startY, _endY;
-        double _ms;
-        bool _opening;
+        volatile int _gen;
         Action _done;
-        readonly Stopwatch _sw = new();
         DispatcherTimer _watchdog;
+        IntPtr _h, _after;
+        int _x, _endY;
         public bool Running { get; private set; }
 
         public void Start(IntPtr h, IntPtr after, int x, int startY, int endY, double ms, bool opening, Action done)
         {
             Stop();
-            _gen++;
-            _h = h; _after = after; _x = x; _startY = startY; _endY = endY; _ms = ms; _opening = opening; _done = done;
+            int gen = ++_gen;
+            _h = h; _after = after; _x = x; _endY = endY; _done = done;
             Running = true;
-            _sw.Restart();
-            Step();
-            CompositionTarget.Rendering += OnFrame;
-            int gen = _gen;
-            _watchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms + 250) };
+            var disp = Dispatcher.CurrentDispatcher;
+            var th = new Thread(() =>
+            {
+                var sw = Stopwatch.StartNew();
+                int last = int.MinValue;
+                while (gen == _gen)
+                {
+                    double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
+                    double k = opening ? 1 - Math.Pow(1 - t, 3.5)   // rápido no começo, freando no fim
+                                       : t * t;                      // acelera para dentro da barra
+                    int y = (int)Math.Round(startY + (endY - startY) * k);
+                    if (y != last)
+                    {
+                        last = y;
+                        SetWindowPos(h, after, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                    }
+                    if (t >= 1) break;
+                    if (DwmFlush() != 0) Thread.Sleep(8);
+                }
+                if (gen != _gen) return;
+                disp.BeginInvoke(new Action(() => { if (gen == _gen && Running) Finish(); }));
+            }) { IsBackground = true, Name = "Utilo.Slide", Priority = ThreadPriority.AboveNormal };
+            th.Start();
+            _watchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms + 400) };
             _watchdog.Tick += (s, e) => { _watchdog?.Stop(); if (gen == _gen && Running) { Shell.Log("animação não terminou a tempo: indo direto para o fim"); Finish(); } };
             _watchdog.Start();
         }
@@ -41,31 +57,16 @@ namespace Utilo.Addons
         /// <summary>Para sem chamar o "terminou" (uma animação nova vai começar).</summary>
         public void Stop()
         {
-            if (!Running) return;
+            _gen++;
             Running = false;
-            CompositionTarget.Rendering -= OnFrame;
             _watchdog?.Stop();
-        }
-
-        void OnFrame(object sender, EventArgs e)
-        {
-            if (!Running) return;
-            if (Step()) Finish();
-        }
-
-        bool Step()
-        {
-            double t = Math.Min(1, _sw.Elapsed.TotalMilliseconds / _ms);
-            double k = _opening ? 1 - Math.Pow(1 - t, 3.5)   // rápido no começo, freando no fim
-                                : t * t;                      // acelera para dentro da barra
-            int y = (int)Math.Round(_startY + (_endY - _startY) * k);
-            SetWindowPos(_h, _after, _x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-            return t >= 1;
         }
 
         void Finish()
         {
-            Stop();
+            Running = false;
+            _watchdog?.Stop();
+            _gen++;
             SetWindowPos(_h, _after, _x, _endY, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             var d = _done; _done = null;
             d?.Invoke();
@@ -94,7 +95,8 @@ namespace Utilo.Addons
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
 
-        const uint SWP_NOSIZE = 0x0001, SWP_NOACTIVATE = 0x0010;
+        const uint SWP_NOSIZE = 0x0001, SWP_NOACTIVATE = 0x0010, SWP_ASYNCWINDOWPOS = 0x4000;
+        [DllImport("dwmapi.dll")] static extern int DwmFlush();
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
