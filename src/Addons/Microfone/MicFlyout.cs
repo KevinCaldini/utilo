@@ -79,10 +79,10 @@ namespace Utilo.Addons.Microfone
       <Setter Property='Focusable' Value='False'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Margin='0,1'>
+          <Border x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Margin='0,0,0,2'>
             <Grid>
-              <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Visibility='{TemplateBinding Tag}'/>
-              <ContentPresenter Margin='14,9,12,10'/>
+              <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='0,0,0,0' Visibility='{TemplateBinding Tag}'/>
+              <ContentPresenter Margin='14,12,12,13'/>
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
@@ -119,10 +119,10 @@ namespace Utilo.Addons.Microfone
         </Grid>
 
         <!-- entradas -->
-        <StackPanel x:Name='DevicesBox' Grid.Row='1' Margin='8,0,8,10' Visibility='Collapsed'>
-          <TextBlock Text='Entrada de áudio' FontSize='12' FontWeight='SemiBold' Foreground='#A8A8A8' Margin='10,0,0,6'/>
+        <StackPanel x:Name='DevicesBox' Grid.Row='1' Margin='4,0,4,10' Visibility='Collapsed'>
+          <TextBlock Text='Entrada de áudio' FontSize='14' FontWeight='SemiBold' Foreground='#FFFFFF' Margin='14,2,0,12'/>
           <StackPanel x:Name='Devices'/>
-          <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='12' Foreground='#A8A8A8' Margin='10,4,0,4' Visibility='Collapsed'/>
+          <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='14' Foreground='#C8C8C8' Margin='14,4,0,8' Visibility='Collapsed'/>
         </StackPanel>
 
         <!-- rodapé -->
@@ -273,16 +273,16 @@ namespace Utilo.Addons.Microfone
                 {
                     Data = Geometry.Parse("M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5"),
                     Width = 16, Height = 16, Stretch = Stretch.Uniform, StrokeThickness = 1.3, VerticalAlignment = VerticalAlignment.Center,
-                    Stroke = d.IsDefault ? (Brush)_root.FindResource("Accent") : new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)),
+                    Stroke = Brushes.White,
                     StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
                 };
-                var text = new TextBlock { Text = d.Name, FontSize = 14, FontWeight = FontWeights.Normal, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), Margin = new Thickness(12, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = d.Name };
+                var text = new TextBlock { Text = d.Name, FontSize = 14, FontWeight = FontWeights.Normal, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = d.Name };
                 Grid.SetColumn(text, 1);
                 row.Children.Add(icon); row.Children.Add(text);
                 var b = new Button
                 {
                     Style = (Style)_root.FindResource("Row"), Content = row,
-                    Background = d.IsDefault ? new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
+                    Background = d.IsDefault ? new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
                     Tag = d.IsDefault ? Visibility.Visible : Visibility.Collapsed
                 };
                 var id = d.Id;
