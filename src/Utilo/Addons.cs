@@ -73,6 +73,14 @@ namespace Utilo
                 Description = "Copie arquivos e aperte Ctrl+Shift+V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
                 Glyph = "M7,2.5 H14.5 L17.5,5.5 V14 H7 Z M4.5,6 V17.5 H13 M10,9.5 L11.6,11.1 L14.6,8.1",
                 Color = Brushes_.Yellow
+            },
+            new Addon
+            {
+                Id = "microfone", Assembly = "Utilo.Microfone.dll",
+                Title = "Microfone na bandeja",
+                Description = "Ícone de microfone ao lado do relógio com volume, botão de mudo e a lista de entradas para trocar com um clique.",
+                Glyph = "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
+                Color = Brushes_.Purple
             }
         };
 
