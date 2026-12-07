@@ -20,6 +20,13 @@ namespace Utilo
         public List<string> Enabled { get; set; } = new();
         /// <summary>Aparecer junto do aviso "Arquivo em Uso" do Windows.</summary>
         public bool AvisoArquivoEmUso { get; set; } = true;
+        /// <summary>Procura, baixa e avisa sozinho quando tem versão nova no GitHub.</summary>
+        public bool AutoUpdate { get; set; } = true;
+        /// <summary>Abre junto com o Windows (fica na setinha dos ícones ocultos).</summary>
+        public bool StartWithWindows { get; set; } = true;
+        /// <summary>Última versão que rodou: para avisar "Utilo atualizado".</summary>
+        public string LastRunVersion { get; set; }
+        public static bool Existed => File.Exists(FilePath);
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo");
         public static string FilePath => Path.Combine(Folder, "config.json");

@@ -58,6 +58,13 @@ Function LaunchUtilo
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\Utilo.exe"'
 FunctionEnd
 
+; atualização automática (/S): abre o Utilo de novo no fim, como usuário normal
+Function .onInstSuccess
+  ${If} ${Silent}
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\Utilo.exe"'
+  ${EndIf}
+FunctionEnd
+
 Function un.onInit
   SetRegView 64
 FunctionEnd

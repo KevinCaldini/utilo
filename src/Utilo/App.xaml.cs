@@ -187,6 +187,7 @@ namespace Utilo
             new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout())); }) { IsBackground = true }.Start();
 
             CreateTray();
+            SetupUpdates();
             _host = new AddonHost();
             _watcher = new FileInUseWatcher();
             _watcher.Detected += OnFileInUse;
@@ -211,6 +212,7 @@ namespace Utilo
         void ApplySettings()
         {
             Config = Settings.Load();
+            EnsureStartup();
             _host.Apply(Config);
             _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
         }
@@ -225,14 +227,67 @@ namespace Utilo
             _attached.AttachTo(dialog, paths);
         }
 
-        static void EnsureStartup()
+        /// <summary>Liga ou desliga o "Iniciar com o Windows" conforme a configuração.</summary>
+        public static void EnsureStartup()
         {
             try
             {
                 using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-                k.SetValue("Utilo", $"\"{Environment.ProcessPath}\" --tray");
+                if (Settings.Load().StartWithWindows) k.SetValue("Utilo", $"\"{Environment.ProcessPath}\" --tray");
+                else k.DeleteValue("Utilo", false);
             }
             catch (Exception ex) { Log.Write("run key: " + ex.Message); }
+        }
+
+        // ---------------- atualizações (pelos lançamentos do GitHub, igual ao Vitals) ----------------
+
+        bool _updateBalloon;
+        DispatcherTimer _updateTimer;
+
+        void SetupUpdates()
+        {
+            var cur = Updater.CurrentText;
+            var st = Settings.Load();
+            if (st.LastRunVersion != cur)
+            {
+                bool before = st.LastRunVersion != null;
+                st.LastRunVersion = cur;
+                st.Save();
+                if (before)
+                    Dispatcher.BeginInvoke(new Action(() => Balloon($"Utilo atualizado para a versão {cur}", "Veja o que mudou em Notas de atualização.", false)), DispatcherPriority.ApplicationIdle);
+            }
+            Updater.UpdateReady += info => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _flyout.RefreshUpdateCard();
+                Balloon($"Utilo {info.Version} está pronto", "Clique aqui para atualizar. Leva poucos segundos e o Utilo abre de novo sozinho.", true);
+            }));
+            _tray.BalloonClicked += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_updateBalloon) InstallUpdate();
+                else _flyout.ShowFlyout();
+            }));
+            // primeira verificação alguns segundos depois de abrir, depois a cada 6 horas
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _updateTimer.Tick += async (s, e) =>
+            {
+                _updateTimer.Interval = TimeSpan.FromHours(6);
+                if (Settings.Load().AutoUpdate && Updater.Ready == null) await Updater.BackgroundCheckAsync();
+            };
+            _updateTimer.Start();
+        }
+
+        void Balloon(string title, string text, bool update)
+        {
+            _updateBalloon = update;
+            try { _tray?.ShowBalloon(title, text); } catch { }
+        }
+
+        /// <summary>Roda o instalador baixado e fecha o Utilo; o instalador abre ele de novo no fim.</summary>
+        public bool InstallUpdate()
+        {
+            if (!Updater.Install()) return false;
+            ExitApp();
+            return true;
         }
 
         void CreateTray()

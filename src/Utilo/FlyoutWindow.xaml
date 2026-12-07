@@ -272,6 +272,12 @@
                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"
                               StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                     </Button>
+                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="2,-4,0,-4" Click="OnSettings"
+                            ToolTip="Configurações" Visibility="{Binding GearVisibility}">
+                        <Path Width="14" Height="14" Stretch="Uniform" Data="M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.8,10 A2.8,2.8 0 1 1 7.2,10 A2.8,2.8 0 1 1 12.8,10 Z"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
+                              StrokeLineJoin="Round"/>
+                    </Button>
                     <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="2,-4,0,-4" Click="OnElevate"
                             ToolTip="Procurar como administrador" Visibility="{Binding AdminButtonVisibility}">
                         <Path Width="13" Height="13" Stretch="Uniform" Data="M10,1.8 L17,4.6 V9.6 C17,13.8 14,16.9 10,18.2 C6,16.9 3,13.8 3,9.6 V4.6 Z"
@@ -412,6 +418,45 @@
                     <TextBlock Text="{Binding Notice}" Visibility="{Binding NoticeVisibility}" TextWrapping="Wrap"
                                Foreground="#A8A8A8" FontSize="11" Margin="6,2,6,0"/>
                 </StackPanel>
+                </ScrollViewer>
+
+                <!-- configurações (engrenagem) -->
+                <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                              Visibility="{Binding SettingsVisibility}">
+                    <StackPanel Margin="12,0,12,12">
+                        <TextBlock Text="Atualizações" Style="{StaticResource Section}"/>
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="VersionText" Text="Utilo" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock x:Name="UpdateStatus" Text="Veja se tem uma versão nova do Utilo." Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" x:Name="UpdateButton" Content="Procurar atualizações" Click="OnCheckUpdates" Style="{StaticResource Pill}"/>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Atualizar sozinho" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock Text="O Utilo procura versões novas, baixa sem atrapalhar e avisa quando estiver pronto." Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" x:Name="AutoUpdateSwitch" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="OnAutoUpdate"/>
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="Geral" Style="{StaticResource Section}" Margin="6,12,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Iniciar com o Windows" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock Text="O Utilo abre sozinho quando você liga o PC e fica na setinha dos ícones ocultos." Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" x:Name="StartupSwitch" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="OnStartupToggle"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
                 </ScrollViewer>
 
                 <!-- notas de atualização -->

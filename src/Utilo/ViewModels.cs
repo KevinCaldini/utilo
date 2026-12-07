@@ -154,15 +154,17 @@ namespace Utilo
         public string Page
         {
             get => _page;
-            set { _page = value; Raise(nameof(Page), nameof(MainVisibility), nameof(HomeVisibility), nameof(NotesVisibility), nameof(BackVisibility), nameof(IconVisibility), nameof(HeaderText), nameof(SubtitleVisibility), nameof(FooterVisibility), nameof(HomeFooterVisibility), nameof(RefreshVisibility), nameof(AdminButtonVisibility)); }
+            set { _page = value; Raise(nameof(Page), nameof(MainVisibility), nameof(HomeVisibility), nameof(NotesVisibility), nameof(BackVisibility), nameof(IconVisibility), nameof(HeaderText), nameof(SubtitleVisibility), nameof(FooterVisibility), nameof(HomeFooterVisibility), nameof(SettingsVisibility), nameof(GearVisibility), nameof(RefreshVisibility), nameof(AdminButtonVisibility)); }
         }
         public Visibility MainVisibility => Vis(_page == "main");
         public Visibility HomeVisibility => Vis(_page == "home");
         public Visibility NotesVisibility => Vis(_page == "notes");
-        public Visibility BackVisibility => Vis(_page == "notes");
-        public Visibility IconVisibility => Vis(_page != "notes");
+        public Visibility BackVisibility => Vis(_page == "notes" || _page == "settings");
+        public Visibility IconVisibility => Vis(_page != "notes" && _page != "settings");
+        public Visibility SettingsVisibility => Vis(_page == "settings");
+        public Visibility GearVisibility => Vis(_page == "home");
         public Visibility HomeFooterVisibility => Vis(_page == "home");
-        public string HeaderText => _page switch { "notes" => "Notas de atualização", "home" => "Utilo", _ => _title };
+        public string HeaderText => _page switch { "notes" => "Notas de atualização", "settings" => "Configurações", "home" => "Utilo", _ => _title };
 
         // empty (nada escolhido) | scanning | list | free | error
         string _state = "empty";

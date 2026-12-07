@@ -25,6 +25,19 @@ namespace Utilo.Addons
         DateTime _dblAt = DateTime.MinValue;
 
         public event Action<int> Clicked; // 0 esquerdo, 1 meio, 2 direito
+        public event Action BalloonClicked;
+
+        /// <summary>Aviso do Windows saindo do ícone (vira uma notificação no Windows 11).</summary>
+        public void ShowBalloon(string title, string text)
+        {
+            if (!_added) return;
+            var d = Data();
+            d.uFlags |= 0x10; // NIF_INFO
+            d.szInfoTitle = title.Length > 63 ? title[..63] : title;
+            d.szInfo = text.Length > 255 ? text[..255] : text;
+            d.dwInfoFlags = 0;
+            Shell_NotifyIcon(NIM_MODIFY, ref d);
+        }
 
         /// <param name="visible">Como nasce: visível na barra (true) ou dentro da setinha (false).</param>
         public GuidTrayIcon(Guid guid, string tip, bool visible)
@@ -86,6 +99,7 @@ namespace Utilo.Addons
             if (m.Msg == CallbackMsg)
             {
                 int ev = (int)((long)m.LParam & 0xFFFF);
+                if (ev == 0x405) { BalloonClicked?.Invoke(); return; } // NIN_BALLOONUSERCLICK
                 if (ev != 0x200) Shell.Log($"ícone {_tipHint}: evento 0x{ev:X}");
                 // Com NOTIFYICON_VERSION_4 um clique chega como WM_LBUTTONUP *e* NIN_SELECT.
                 // Só o NIN_SELECT vale; tratar os dois abria e já fechava o painel (o "abre até a metade e some").

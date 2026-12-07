@@ -671,6 +671,81 @@ namespace Utilo
 
         void OnBack(object sender, RoutedEventArgs e) => VM.Page = _mode == FlyoutMode.Home ? "home" : "main";
 
+        // ---------------- configurações (engrenagem) ----------------
+
+        bool _checking;
+
+        void OnSettings(object sender, RoutedEventArgs e)
+        {
+            var st = Settings.Load();
+            AutoUpdateSwitch.IsChecked = st.AutoUpdate;
+            StartupSwitch.IsChecked = st.StartWithWindows;
+            RefreshUpdateCard();
+            VM.Page = "settings";
+        }
+
+        public void RefreshUpdateCard()
+        {
+            VersionText.Text = "Utilo " + Updater.CurrentText;
+            if (Updater.Ready != null) ShowReady(Updater.Ready);
+            else if (!_checking) { UpdateStatus.Text = "Veja se tem uma versão nova do Utilo."; UpdateButton.Content = "Procurar atualizações"; UpdateButton.Style = (Style)FindResource("Pill"); }
+        }
+
+        async void OnCheckUpdates(object sender, RoutedEventArgs e)
+        {
+            if (Updater.Ready != null) { InstallReady(); return; }
+            if (_checking) return;
+            _checking = true;
+            UpdateButton.IsEnabled = false;
+            UpdateStatus.Text = "Procurando...";
+            try
+            {
+                var (r, info) = await Updater.CheckAsync();
+                switch (r)
+                {
+                    case Updater.Result.Found:
+                        UpdateStatus.Text = $"Versão {info.Version} encontrada. Baixando...";
+                        if (await Updater.DownloadAsync(info)) ShowReady(info);
+                        else UpdateStatus.Text = "Não consegui baixar a versão nova. Tente de novo mais tarde.";
+                        break;
+                    case Updater.Result.UpToDate: UpdateStatus.Text = "Você já tem a versão mais nova."; break;
+                    case Updater.Result.NoReleases: UpdateStatus.Text = "Ainda não tem nenhuma versão publicada."; break;
+                    default: UpdateStatus.Text = "Sem conexão com a internet. Tente de novo mais tarde."; break;
+                }
+            }
+            finally { _checking = false; UpdateButton.IsEnabled = true; }
+        }
+
+        void ShowReady(UpdateInfo info)
+        {
+            UpdateStatus.Text = $"A versão {info.Version} está pronta. Leva poucos segundos e o Utilo abre de novo sozinho.";
+            UpdateButton.Content = "Atualizar agora";
+            UpdateButton.Style = (Style)FindResource("AccentPill");
+        }
+
+        void InstallReady()
+        {
+            _hold++;
+            bool ok = Application.Current is App app && app.InstallUpdate();
+            _hold--;
+            if (!ok) UpdateStatus.Text = "A atualização foi cancelada. Clique de novo quando quiser.";
+        }
+
+        void OnAutoUpdate(object sender, RoutedEventArgs e)
+        {
+            var st = Settings.Load();
+            st.AutoUpdate = AutoUpdateSwitch.IsChecked == true;
+            st.Save();
+        }
+
+        void OnStartupToggle(object sender, RoutedEventArgs e)
+        {
+            var st = Settings.Load();
+            st.StartWithWindows = StartupSwitch.IsChecked == true;
+            st.Save();
+            SettingsChanged?.Invoke();
+        }
+
         void OnAvisoToggle(object sender, RoutedEventArgs e)
         {
             var st = Settings.Load();
