@@ -8,16 +8,20 @@ using System.Reflection;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
 
 namespace Utilo
 {
     public partial class App : Application
     {
         const string FlyoutMutex = "Local\\Utilo.Flyout.5C1E";
+        const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
+        const string ShowEvent = "Local\\Utilo.Show.5C1E";
         const string PipeName = "Utilo.Paths.5C1E";
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static bool IsElevated { get; private set; }
         public static string VersionText
@@ -54,31 +58,22 @@ namespace Utilo
                 return;
             }
 
-            if (args.Count >= 1 && args[0] == "--agent") { RunAgent(); return; }
-
             bool fresh = args.Remove("--fresh");
+            bool tray = args.Remove("--tray") | args.Remove("--agent");
             var paths = ReadPaths(args);
 
-            // várias seleções pelo menu clássico abrem vários Utilo ao mesmo tempo: junta tudo no primeiro
-            _mutex = new Mutex(true, FlyoutMutex, out bool created);
-            if (!created && !fresh)
-            {
-                if (paths.Count > 0 && SendPaths(paths)) { Shutdown(); return; }
-                if (paths.Count == 0) { Shutdown(); return; }
-            }
+            // sem arquivos: é o Utilo de sempre, que fica na bandeja
+            if (paths.Count == 0) { RunResident(showNow: !tray); return; }
 
-            // complementos ativados: garante que o agente está rodando (depois de atualizar, reiniciar o Explorer...)
-            if (!IsElevated)
-            {
-                try { var st = Settings.Load(); if (st.Enabled.Count > 0) Agent.Sync(st); } catch { }
-            }
+            // com arquivos (botão direito > Quem está usando?): painel só para isso
+            _mutex = new Mutex(true, FlyoutMutex, out bool created);
+            if (!created && !fresh && SendPaths(paths)) { Shutdown(); return; }
 
             _vm = new FlyoutVM();
-            _flyout = new FlyoutWindow(_vm);
+            _flyout = new FlyoutWindow(_vm, FlyoutMode.Scan);
             _flyout.Finished += () => Shutdown();
             StartPipeServer();
-
-            if (paths.Count > 0) _flyout.StartScan(paths);
+            _flyout.StartScan(paths);
             Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout()), DispatcherPriority.ApplicationIdle);
         }
 
@@ -112,7 +107,7 @@ namespace Utilo
             try { return Path.GetFullPath(p); } catch { return null; }
         }
 
-        // ---------------- vários arquivos: junta no Utilo que já está aberto ----------------
+        // ---------------- vários arquivos: junta no painel que já está aberto ----------------
 
         static bool SendPaths(List<string> paths)
         {
@@ -147,7 +142,6 @@ namespace Utilo
                         if (got.Count == 0) continue;
                         Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            // chegou junto com a primeira (seleção de vários itens): soma; senão, troca
                             bool merge = (DateTime.Now - _started).TotalSeconds < 2.5;
                             var all = merge ? _flyout.Paths.Concat(got).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : got;
                             _started = DateTime.Now;
@@ -161,43 +155,153 @@ namespace Utilo
             t.Start();
         }
 
-        // ---------------- agente dos complementos ----------------
+        // ---------------- Utilo na bandeja ----------------
 
+        public static Settings Config { get; private set; }
+
+        Forms.NotifyIcon _tray;
+        System.Drawing.Icon _trayIcon;
         AddonHost _host;
-        Mutex _agentMutex;
-        DispatcherTimer _reload;
-        FileSystemWatcher _watch;
+        FileInUseWatcher _watcher;
 
-        void RunAgent()
+        void RunResident(bool showNow)
         {
-            _agentMutex = new Mutex(true, Agent.MutexName, out bool created);
-            if (!created) { Shutdown(); return; }
-            _host = new AddonHost();
-            if (!_host.Apply(Settings.Load())) { Shutdown(); return; }
-            Log.Write("agente iniciado");
-
-            _reload = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-            _reload.Tick += (s, e) =>
+            _mutex = new Mutex(true, ResidentMutex, out bool created);
+            if (!created)
             {
-                _reload.Stop();
-                if (!_host.Apply(Settings.Load())) { Log.Write("agente sem complementos ativos, saindo"); _host.StopAll(); Shutdown(); }
-            };
+                // já está rodando: só pede para abrir o painel
+                if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch { }
+                Shutdown();
+                return;
+            }
+            Log.Write("Utilo " + VersionText + " na bandeja");
+            Config = Settings.Load();
+            EnsureStartup();
+
+            _vm = new FlyoutVM();
+            _flyout = new FlyoutWindow(_vm, FlyoutMode.Home);
+            _flyout.SettingsChanged += ApplySettings;
+
+            var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
+            new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout())); }) { IsBackground = true }.Start();
+
+            CreateTray();
+            _host = new AddonHost();
+            _watcher = new FileInUseWatcher();
+            _watcher.Detected += OnFileInUse;
+            ApplySettings();
+
+            var promote = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            int tries = 0;
+            promote.Tick += (s, ev) => { tries++; if (TrayPromoter.TryPromoteOnce() || tries >= 5) promote.Stop(); };
+            promote.Start();
+
+            if (showNow) Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout()), DispatcherPriority.ApplicationIdle);
+        }
+
+        void ApplySettings()
+        {
+            Config = Settings.Load();
+            _host.Apply(Config);
+            _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
+        }
+
+        FlyoutWindow _attached;
+
+        // o Windows mostrou "Arquivo em Uso": o Utilo aparece do lado com quem está usando
+        void OnFileInUse(IntPtr dialog, List<string> paths)
+        {
+            if (_attached != null && _attached.IsOpen && _attached.Dialog == dialog) return;
+            _attached ??= new FlyoutWindow(new FlyoutVM(), FlyoutMode.Attached);
+            _attached.AttachTo(dialog, paths);
+        }
+
+        static void EnsureStartup()
+        {
             try
             {
-                Directory.CreateDirectory(Settings.Folder);
-                _watch = new FileSystemWatcher(Settings.Folder, "config.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size };
-                FileSystemEventHandler h = (s, e) => Dispatcher.BeginInvoke(new Action(() => { _reload.Stop(); _reload.Start(); }));
-                _watch.Changed += h; _watch.Created += h;
-                _watch.Renamed += (s, e) => h(s, null);
-                _watch.EnableRaisingEvents = true;
+                using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+                k.SetValue("Utilo", $"\"{Environment.ProcessPath}\" --tray");
             }
-            catch (Exception ex) { Log.Write("watch: " + ex.Message); }
+            catch (Exception ex) { Log.Write("run key: " + ex.Message); }
+        }
+
+        void CreateTray()
+        {
+            try { _trayIcon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/utilo.ico")).Stream, Forms.SystemInformation.SmallIconSize); }
+            catch { _trayIcon = System.Drawing.SystemIcons.Application; }
+            _tray = new Forms.NotifyIcon { Text = "Utilo", Icon = _trayIcon };
+            _tray.MouseClick += (s, e) =>
+            {
+                if (e.Button != Forms.MouseButtons.Left) return;
+                if (_flyout.IsOpen) { _flyout.HideFlyout(); return; }
+                if ((DateTime.Now - _flyout.LastHidden).TotalMilliseconds < 400) return;
+                _flyout.ShowFlyout();
+            };
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("Abrir o Utilo", null, (s, e) => _flyout.ShowFlyout());
+            menu.Items.Add("Sair do Utilo", null, (s, e) => ExitApp());
+            _tray.ContextMenuStrip = menu;
+            _tray.Visible = true;
+        }
+
+        public void ExitApp()
+        {
+            try { _host?.StopAll(); } catch { }
+            try { _watcher.Enabled = false; } catch { }
+            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+            Shutdown();
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
             try { _host?.StopAll(); } catch { }
+            try { if (_tray != null) _tray.Visible = false; } catch { }
             base.OnExit(e);
+        }
+    }
+
+    /// <summary>No Windows 11 ícones novos ficam escondidos no "^". Na primeira vez, mostra direto na barra.</summary>
+    internal static class TrayPromoter
+    {
+        public static bool TryPromoteOnce()
+        {
+            try
+            {
+                var dir = Settings.Folder;
+                var flag = Path.Combine(dir, "tray-promoted");
+                if (File.Exists(flag)) return true;
+                var exe = Environment.ProcessPath ?? "";
+                using var root = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
+                if (root == null) return false;
+                foreach (var name in root.GetSubKeyNames())
+                {
+                    using var k = root.OpenSubKey(name, true);
+                    var path = k?.GetValue("ExecutablePath") as string;
+                    if (path == null) continue;
+                    if (!string.Equals(ExpandKnownFolder(path), exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    k.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
+                    Directory.CreateDirectory(dir);
+                    File.WriteAllText(flag, DateTime.Now.ToString("o"));
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        static string ExpandKnownFolder(string p)
+        {
+            var map = new (string guid, Environment.SpecialFolder folder)[]
+            {
+                ("{6D809377-6AF0-444B-8957-A3773F02200E}", Environment.SpecialFolder.ProgramFiles),
+                ("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", Environment.SpecialFolder.ProgramFilesX86),
+                ("{F38BF404-1D43-42F2-9305-67DE0B28FC23}", Environment.SpecialFolder.Windows),
+            };
+            foreach (var (guid, folder) in map)
+                if (p.StartsWith(guid, StringComparison.OrdinalIgnoreCase))
+                    return Environment.GetFolderPath(folder) + p.Substring(guid.Length);
+            return p;
         }
     }
 }

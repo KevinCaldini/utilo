@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -15,101 +16,215 @@ using System.Windows.Media.Animation;
 
 namespace Utilo
 {
+    /// <summary>Scan: botão direito > Quem está usando?  Home: tela do ícone da bandeja.  Attached: junto do aviso "Arquivo em Uso".</summary>
+    public enum FlyoutMode { Scan, Home, Attached }
+
     public partial class FlyoutWindow : Window
     {
         public event Action Finished;
-        const double ShadowMargin = 16;
-        const double Gap = 12;
+        public event Action SettingsChanged;
+        public DateTime LastHidden { get; private set; } = DateTime.MinValue;
+        const double Gap = 12;          // distância da barra de tarefas, como no Windows 11
 
+        readonly FlyoutMode _mode;
         FlyoutVM VM => (FlyoutVM)DataContext;
         public List<string> Paths { get; private set; } = new();
 
-        public FlyoutWindow(FlyoutVM vm)
+        public FlyoutWindow(FlyoutVM vm, FlyoutMode mode)
         {
             InitializeComponent();
+            _mode = mode;
+            vm.Attached = mode == FlyoutMode.Attached;
+            vm.Page = mode == FlyoutMode.Home ? "home" : "main";
             DataContext = vm;
-            Deactivated += (s, e) => { if (_hold == 0) HideFlyout(); };
+            if (mode == FlyoutMode.Attached) ShowActivated = false;
+            Deactivated += (s, e) => OnDeactivated();
+            PreviewMouseWheel += OnSmoothWheel;
             PreviewKeyDown += (s, e) =>
             {
-                if (e.Key == Key.Escape) { if (VM.Page != "main") OnBack(null, null); else HideFlyout(); }
-                else if (e.Key == Key.F5 && VM.State != "empty") OnRefresh(null, null);
+                if (e.Key == Key.Escape) { if (VM.Page == "notes") OnBack(null, null); else HideFlyout(); }
+                else if (e.Key == Key.F5 && VM.Page == "main") OnRefresh(null, null);
             };
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
+                ApplyBackdrop(h);
             };
-            SizeChanged += (s, e) => { if (IsVisible) Reposition(); };
-            VersionText.Text = "Utilo " + App.VersionText;
+            SizeChanged += (s, e) => { if (IsVisible && !_animating) { ComputeTarget(); MoveTo(_ty); } };
             if (App.IsElevated) Title = "Utilo (administrador)";
         }
 
-        // enquanto > 0 o painel não fecha ao perder o foco (janela do UAC, escolher arquivo...)
+        // enquanto > 0 o painel não fecha ao perder o foco (janela do UAC...)
         int _hold;
 
-        // ---------------- abrir / fechar (igual aos painéis do Windows 11) ----------------
+        // ---------------- abrir / fechar ----------------
+        // Igual ao Vitals: a janela inteira desliza (o fundo acrílico vai junto),
+        // começando por baixo da barra de tarefas, como o painel de configurações rápidas.
 
         Native.POINT _anchor;
-        bool _closing;
+        int _tx, _ty;          // posição final (pixels)
+        int _animGen;          // cada animação nova invalida a anterior
+        bool _animating, _closing;
+        DateTime _shownAt;
+        IntPtr _dialog;        // aviso "Arquivo em Uso" do Windows (modo Attached)
+        System.Windows.Threading.DispatcherTimer _follow;
+
+        public bool IsOpen => IsVisible && !_closing;
 
         public void ShowFlyout()
         {
-            Native.GetCursorPos(out _anchor);
+            if (_mode == FlyoutMode.Attached)
+            {
+                if (GetWindowRect(_dialog, out var r)) _anchor = new Native.POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
+            }
+            else Native.GetCursorPos(out _anchor);
+            bool wasVisible = IsVisible && !_closing;
+            if (_mode == FlyoutMode.Home && !wasVisible) { VM.Page = "home"; LoadHome(); }
             try
             {
                 var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 double sc = Native.GetMonitorScale(_anchor);
-                MaxHeight = scr.WorkingArea.Height / sc - 2 * Gap + 2 * ShadowMargin;
+                MaxHeight = scr.WorkingArea.Height / sc - 2 * Gap;
             }
             catch { }
-            bool wasOpen = IsVisible && !_closing;
             _closing = false;
+            _shownAt = DateTime.Now;
             if (!IsVisible)
             {
                 Left = -32000; Top = -32000;
                 Show();
             }
             UpdateLayout();
-            Reposition();
-            Activate();
-            Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
-            Focus();
-            if (wasOpen) return;
+            double scale = Native.GetMonitorScale(_anchor);
+            int from;
+            if (_mode == FlyoutMode.Attached) from = (int)Math.Round(14 * scale);
+            else
+            {
+                int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
+                from = TaskbarOnTop() ? -px : px;
+            }
+            if (!wasVisible) { ComputeTarget(); MoveTo(_ty + from); }
+            if (_mode != FlyoutMode.Attached)
+            {
+                Activate();
+                Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+                Focus();
+            }
+            if (!wasVisible) StartSlide(true, from, 0, _mode == FlyoutMode.Attached ? 180 : 230);
+        }
 
-            Root.BeginAnimation(OpacityProperty, null);
-            Slide.BeginAnimation(TranslateTransform.YProperty, null);
-            Root.Opacity = 0;
-            double from = Math.Min(Math.Max(Root.ActualHeight * 0.35, 80), 220);
-            Slide.BeginAnimation(TranslateTransform.YProperty, Spline(from, 0, 300, 0.1, 0.9, 0.2, 1.0));
-            Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(110)));
+        void OnDeactivated()
+        {
+            if (_mode == FlyoutMode.Attached || _hold > 0 || _closing) return;
+            // Logo depois de abrir, o Windows às vezes tira o foco por um instante
+            // (o clique na bandeja). Nesse caso pega o foco de volta em vez de fechar.
+            if ((DateTime.Now - _shownAt).TotalMilliseconds < 350)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_closing || !IsVisible) return;
+                    Activate();
+                    Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+                }), System.Windows.Threading.DispatcherPriority.Input);
+                return;
+            }
+            HideFlyout();
         }
 
         public void HideFlyout()
         {
             if (!IsVisible || _closing) return;
             _closing = true;
+            LastHidden = DateTime.Now;
             _cts?.Cancel();
-            double to = Math.Min(Math.Max(Root.ActualHeight * 0.25, 60), 160);
-            var slide = Spline(Slide.Y, to, 160, 0.7, 0.0, 1.0, 0.5);
-            slide.Completed += (s, e) =>
-            {
-                if (!_closing) return;
-                Hide();
-                Finished?.Invoke();
-            };
-            Slide.BeginAnimation(TranslateTransform.YProperty, slide);
-            Root.BeginAnimation(OpacityProperty, new DoubleAnimation(Root.Opacity, 0, TimeSpan.FromMilliseconds(160)) { BeginTime = TimeSpan.FromMilliseconds(20) });
+            _follow?.Stop();
+            if (_mode == FlyoutMode.Attached) { FinishHide(); return; }
+            double scale = Native.GetMonitorScale(_anchor);
+            int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
+            StartSlide(false, 0, TaskbarOnTop() ? -px : px, 160);
         }
 
-        static DoubleAnimationUsingKeyFrames Spline(double from, double to, int ms, double x1, double y1, double x2, double y2)
+        void FinishHide()
         {
-            var a = new DoubleAnimationUsingKeyFrames();
-            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            a.KeyFrames.Add(new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), new KeySpline(x1, y1, x2, y2)));
-            return a;
+            ++_animGen;
+            _animating = false;
+            Hide();
+            _closing = false;
+            if (_mode == FlyoutMode.Home) VM.Page = "home";
+            _dialog = IntPtr.Zero;
+            Finished?.Invoke();
         }
 
-        void Reposition()
+        // A animação roda numa linha própria, no ritmo da tela (DwmFlush = 1 quadro),
+        // assim não engasga quando a interface está ocupada desenhando.
+        void StartSlide(bool opening, int fromOffset, int toOffset, double ms)
+        {
+            int gen = ++_animGen;
+            _animating = true;
+            ComputeTarget();
+            var h = new WindowInteropHelper(this).Handle;
+            IntPtr after = InsertAfter();
+            int startY = opening ? _ty + fromOffset : CurrentY(h);
+            int endY = _ty + toOffset;
+            int x = _tx;
+            var th = new Thread(() =>
+            {
+                var sw = Stopwatch.StartNew();
+                int last = int.MinValue;
+                while (gen == _animGen)
+                {
+                    double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
+                    double k = opening ? 1 - Math.Pow(1 - t, 3.5)   // rápido no começo, freando no fim
+                                       : t * t;                      // acelera para dentro da barra
+                    int y = (int)Math.Round(startY + (endY - startY) * k);
+                    if (y != last)
+                    {
+                        last = y;
+                        Native.SetWindowPos(h, after, x, y, 0, 0, Native.SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                    }
+                    if (t >= 1) break;
+                    if (DwmFlush() != 0) Thread.Sleep(8);
+                }
+                if (gen != _animGen) return;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (gen != _animGen) return;
+                    _animating = false;
+                    if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } }
+                    else if (_closing) FinishHide();
+                }));
+            }) { IsBackground = true, Name = "Utilo.Slide", Priority = ThreadPriority.AboveNormal };
+            th.Start();
+        }
+
+        // Na frente de tudo, mas logo abaixo da barra de tarefas: assim o painel "sai" de dentro dela.
+        IntPtr InsertAfter()
+        {
+            if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
+            var tray = FindWindow("Shell_TrayWnd", null);
+            return tray != IntPtr.Zero ? tray : Native.HWND_TOPMOST;
+        }
+
+        static int CurrentY(IntPtr h) => GetWindowRect(h, out var r) ? r.Top : 0;
+
+        void MoveTo(int y)
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            Native.SetWindowPos(h, InsertAfter(), _tx, y, 0, 0, Native.SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+
+        bool TaskbarOnTop()
+        {
+            try
+            {
+                var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
+                return screen.WorkingArea.Top > screen.Bounds.Top;
+            }
+            catch { return false; }
+        }
+
+        void ComputeTarget()
         {
             var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
             var wa = screen.WorkingArea;
@@ -117,17 +232,149 @@ namespace Utilo
             double scale = Native.GetMonitorScale(_anchor);
             int w = (int)Math.Round(ActualWidth * scale);
             int hgt = (int)Math.Round(ActualHeight * scale);
-            int margin = (int)Math.Round(ShadowMargin * scale);
             int gap = (int)Math.Round(Gap * scale);
 
-            int x = wa.Right - gap - w + margin;
+            if (_mode == FlyoutMode.Attached && GetWindowRect(_dialog, out var d))
+            {
+                // do lado direito do aviso; se não couber, do lado esquerdo; senão, embaixo
+                int g = (int)Math.Round(8 * scale);
+                int ax, ay = d.Top;
+                if (d.Right + g + w <= wa.Right) ax = d.Right + g;
+                else if (d.Left - g - w >= wa.Left) ax = d.Left - g - w;
+                else { ax = Math.Max(wa.Left, Math.Min(d.Left, wa.Right - w)); ay = d.Bottom + g; }
+                if (ay + hgt > wa.Bottom) ay = wa.Bottom - hgt;
+                if (ay < wa.Top) ay = wa.Top;
+                _tx = ax; _ty = ay;
+                return;
+            }
+
+            int x = wa.Right - gap - w;
             int y;
-            if (wa.Top > b.Top) y = wa.Top + gap - margin;
-            else y = wa.Bottom - gap - hgt + margin;
-            if (wa.Left > b.Left) x = wa.Left + gap - margin;
-            if (y < wa.Top - margin) y = wa.Top - margin;
-            Native.SetWindowPos(new WindowInteropHelper(this).Handle, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE);
+            if (wa.Top > b.Top) y = wa.Top + gap;           // barra em cima
+            else y = wa.Bottom - gap - hgt;                 // barra embaixo (padrão)
+            if (wa.Left > b.Left && _anchor.X < wa.Left + w) x = wa.Left + gap; // barra na esquerda
+            if (y < wa.Top) y = wa.Top;
+            _tx = x; _ty = y;
         }
+
+        // ---------------- junto do aviso "Arquivo em Uso" ----------------
+
+        public IntPtr Dialog => _dialog;
+
+        public void AttachTo(IntPtr dialog, List<string> paths)
+        {
+            _dialog = dialog;
+            StartScan(paths);
+            ShowFlyout();
+            if (_follow == null)
+            {
+                _follow = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+                _follow.Tick += (s, e) =>
+                {
+                    if (_dialog == IntPtr.Zero || !IsWindow(_dialog) || !Native.IsWindowVisible(_dialog)) { HideFlyout(); return; }
+                    if (_animating) return;
+                    int ox = _tx, oy = _ty;
+                    ComputeTarget();
+                    if (ox != _tx || oy != _ty) MoveTo(_ty);
+                };
+            }
+            _follow.Start();
+        }
+
+        void OnRetryDialog(object sender, RoutedEventArgs e) => RetryAndClose();
+
+        void RetryAndClose()
+        {
+            var d = _dialog;
+            HideFlyout();
+            FileInUseWatcher.PressRetry(d);
+        }
+
+        // ---------------- rolagem suave ----------------
+
+        ScrollViewer _wheelSv;
+        double _wheelTarget;
+        bool _wheelRunning;
+
+        void OnSmoothWheel(object sender, MouseWheelEventArgs e)
+        {
+            var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
+            if (sv == null || sv.ScrollableHeight <= 0) return;
+            e.Handled = true;
+            if (sv != _wheelSv || !_wheelRunning) { _wheelSv = sv; _wheelTarget = sv.VerticalOffset; }
+            _wheelTarget = Math.Max(0, Math.Min(sv.ScrollableHeight, _wheelTarget - e.Delta * 0.9));
+            if (!_wheelRunning)
+            {
+                _wheelRunning = true;
+                CompositionTarget.Rendering += OnWheelFrame;
+            }
+        }
+
+        void OnWheelFrame(object sender, EventArgs e)
+        {
+            var sv = _wheelSv;
+            if (sv == null) { StopWheel(); return; }
+            double cur = sv.VerticalOffset;
+            double diff = _wheelTarget - cur;
+            if (Math.Abs(diff) < 0.5) { sv.ScrollToVerticalOffset(_wheelTarget); StopWheel(); return; }
+            sv.ScrollToVerticalOffset(cur + diff * 0.22);   // anda uma fração a cada quadro: começa rápido e freia
+        }
+
+        void StopWheel()
+        {
+            _wheelRunning = false;
+            CompositionTarget.Rendering -= OnWheelFrame;
+        }
+
+        static T FindParent<T>(DependencyObject d) where T : DependencyObject
+        {
+            while (d != null && d is not T) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            return d as T;
+        }
+
+        // ---------------- fundo acrílico (igual ao painel do Windows 11 e ao Vitals) ----------------
+
+        void ApplyBackdrop(IntPtr h)
+        {
+            bool ok = false;
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+                int round = DWMWCP_ROUND;
+                DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+                if (Environment.OSVersion.Version.Build >= 22621)
+                {
+                    var src = HwndSource.FromHwnd(h);
+                    if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+                    var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+                    DwmExtendFrameIntoClientArea(h, ref m);
+                    int type = DWMSBT_TRANSIENTWINDOW;
+                    ok = DwmSetWindowAttribute(h, DWMWA_SYSTEMBACKDROP_TYPE, ref type, sizeof(int)) == 0;
+                }
+            }
+            catch (Exception ex) { Log.Write("backdrop: " + ex.Message); }
+            // Sem botões de janela (o "X" que o Windows desenharia no canto).
+            int style = Native.GetWindowLong(h, GWL_STYLE);
+            Native.SetWindowLong(h, GWL_STYLE, style & ~(WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX));
+            // Tom escuro forte por cima do acrílico: só um toque leve da cor do papel de parede passa.
+            Surface.Background = ok
+                ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24))
+                : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
+        }
+
+        const int GWL_STYLE = -16, WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
+        const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_SYSTEMBACKDROP_TYPE = 38;
+        const int DWMWCP_ROUND = 2, DWMSBT_TRANSIENTWINDOW = 3;
+        const uint SWP_NOACTIVATE = 0x0010, SWP_ASYNCWINDOWPOS = 0x4000;
+        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS m);
+        [DllImport("dwmapi.dll")] static extern int DwmFlush();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
 
         // ---------------- procurar ----------------
 
@@ -220,6 +467,13 @@ namespace Utilo
             VM.Changed();
             await Task.Delay(500);
             await Scan(true);
+            AfterClose();
+        }
+
+        // Junto do aviso do Windows: se ficou livre, já aperta "Tentar Novamente" e some.
+        void AfterClose()
+        {
+            if (_mode == FlyoutMode.Attached && VM.State == "free" && IsOpen) RetryAndClose();
         }
 
         async void OnCloseAll(object sender, RoutedEventArgs e)
@@ -231,6 +485,7 @@ namespace Utilo
             VM.Changed();
             await Task.Delay(500);
             await Scan(true);
+            AfterClose();
         }
 
         void OnShowApp(object sender, RoutedEventArgs e)
@@ -357,42 +612,27 @@ namespace Utilo
             try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch { }
         }
 
-        // ---------------- escolher arquivo (aberto pelo menu Iniciar) ----------------
+        // ---------------- tela inicial: cards com ligar/desligar ----------------
 
-        void OnPickFile(object sender, RoutedEventArgs e)
-        {
-            _hold++;
-            try
-            {
-                var d = new Microsoft.Win32.OpenFileDialog { Title = "Qual arquivo está em uso?", Multiselect = true };
-                if (d.ShowDialog(this) == true) StartScan(d.FileNames.ToList());
-            }
-            finally { _hold--; Activate(); }
-        }
-
-        void OnPickFolder(object sender, RoutedEventArgs e)
-        {
-            _hold++;
-            try
-            {
-                var d = new Microsoft.Win32.OpenFolderDialog { Title = "Qual pasta está em uso?" };
-                if (d.ShowDialog(this) == true) StartScan(new List<string> { d.FolderName });
-            }
-            finally { _hold--; Activate(); }
-        }
-
-        // ---------------- configurações ----------------
-
-        void OnSettings(object sender, RoutedEventArgs e)
+        void LoadHome()
         {
             var st = Settings.Load();
+            VM.AvisoEnabled = st.AvisoArquivoEmUso;
+            if (VM.Addons.Any(x => x.Busy)) return;
             VM.Addons.Clear();
             foreach (var a in Addon.All)
                 VM.Addons.Add(new AddonVM(a) { Enabled = st.Enabled.Contains(a.Id) && a.Installed });
-            VM.Page = "settings";
         }
 
-        void OnBack(object sender, RoutedEventArgs e) => VM.Page = VM.Page == "notes" ? "settings" : "main";
+        void OnBack(object sender, RoutedEventArgs e) => VM.Page = _mode == FlyoutMode.Home ? "home" : "main";
+
+        void OnAvisoToggle(object sender, RoutedEventArgs e)
+        {
+            var st = Settings.Load();
+            st.AvisoArquivoEmUso = VM.AvisoEnabled;
+            st.Save();
+            SettingsChanged?.Invoke();
+        }
 
         async void OnAddonToggle(object sender, RoutedEventArgs e)
         {
@@ -403,7 +643,7 @@ namespace Utilo
             if (want && !a.Def.Installed)
             {
                 a.Busy = true;
-                a.Status = "Baixando o complemento...";
+                a.Status = "Baixando...";
                 var err = await a.Def.InstallAsync();
                 a.Busy = false;
                 if (err != null) { a.Enabled = false; a.StatusError = true; a.Status = err; return; }
@@ -413,7 +653,13 @@ namespace Utilo
             st.Enabled.Remove(a.Def.Id);
             if (want) st.Enabled.Add(a.Def.Id);
             st.Save();
-            Agent.Sync(st);
+            SettingsChanged?.Invoke();
+        }
+
+        void OnExit(object sender, RoutedEventArgs e)
+        {
+            HideFlyout();
+            if (Application.Current is App app) app.ExitApp();
         }
 
         void OnShowNotes(object sender, RoutedEventArgs e)
@@ -422,7 +668,7 @@ namespace Utilo
             var cur = App.VersionText;
             foreach (var n in ReleaseNotes.All())
             {
-                var card = new Border { CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x32)), BorderBrush = new SolidColorBrush(Color.FromRgb(0x38, 0x38, 0x38)), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 12), Margin = new Thickness(0, 0, 0, 6) };
+                var card = new Border { CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 12), Margin = new Thickness(0, 0, 0, 6) };
                 var sp = new StackPanel();
                 var head = new StackPanel { Orientation = Orientation.Horizontal };
                 head.Children.Add(new TextBlock { Text = "Versão " + n.Version, FontSize = 13, FontWeight = FontWeights.SemiBold });

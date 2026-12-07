@@ -18,6 +18,8 @@ namespace Utilo
     public sealed class Settings
     {
         public List<string> Enabled { get; set; } = new();
+        /// <summary>Aparecer junto do aviso "Arquivo em Uso" do Windows.</summary>
+        public bool AvisoArquivoEmUso { get; set; } = true;
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo");
         public static string FilePath => Path.Combine(Folder, "config.json");
@@ -77,8 +79,8 @@ namespace Utilo
             new Addon
             {
                 Id = "microfone", Assembly = "Utilo.Microfone.dll",
-                Title = "Microfone na bandeja",
-                Description = "Ícone de microfone ao lado do relógio com volume, botão de mudo e a lista de entradas para trocar com um clique.",
+                Title = "Microfone na barra de tarefas",
+                Description = "Ícone de microfone perto do relógio com volume, mudo e a lista de entradas para trocar com um clique.",
                 Glyph = "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
                 Color = Brushes_.Purple
             }
@@ -137,38 +139,7 @@ namespace Utilo
         }
     }
 
-    /// <summary>Processo em segundo plano (Utilo.exe --agent) que roda os complementos ativados.</summary>
-    public static class Agent
-    {
-        public const string MutexName = "Local\\Utilo.Agent.5C1E";
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-
-        public static bool IsRunning()
-        {
-            try { using var m = Mutex.OpenExisting(MutexName); return true; } catch { return false; }
-        }
-
-        /// <summary>Depois de mudar as configurações: liga/desliga o início com o Windows e abre o agente se precisar.</summary>
-        public static void Sync(Settings st)
-        {
-            bool any = st.Enabled.Any(id => Addon.All.Any(a => a.Id == id));
-            try
-            {
-                using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-                if (any) k.SetValue("Utilo", $"\"{Environment.ProcessPath}\" --agent");
-                else k.DeleteValue("Utilo", false);
-            }
-            catch (Exception ex) { Log.Write("run key: " + ex.Message); }
-            // o agente percebe sozinho a mudança no config.json; só precisa abrir se não estiver rodando
-            if (any && !IsRunning())
-            {
-                try { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--agent") { UseShellExecute = false }); }
-                catch (Exception ex) { Log.Write("agente: " + ex.Message); }
-            }
-        }
-    }
-
-    /// <summary>Carrega e descarrega as DLLs dos complementos dentro do agente.</summary>
+    /// <summary>Carrega e descarrega as DLLs dos complementos dentro do Utilo.</summary>
     public sealed class AddonHost
     {
         readonly Dictionary<string, Type> _running = new();

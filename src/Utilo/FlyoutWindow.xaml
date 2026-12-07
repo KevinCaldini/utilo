@@ -2,19 +2,22 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Utilo"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStyle="SingleBorderWindow" AllowsTransparency="False" Background="Transparent"
         ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize"
-        SizeToContent="Height" Width="412" ShowActivated="True"
+        SizeToContent="Height" Width="400" ShowActivated="True"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12"
         TextOptions.TextFormattingMode="Ideal"
         Foreground="#F2F2F2">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="-1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <SolidColorBrush x:Key="Accent" Color="#4CC2FF"/>
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Background" Value="#323232"/>
-            <Setter Property="BorderBrush" Value="#383838"/>
+            <Setter Property="Background" Value="#0FFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#17FFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,11,14,12"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
@@ -41,7 +44,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
-                        <Border x:Name="Bd" CornerRadius="6" Background="#323232" BorderBrush="#383838" BorderThickness="1" Margin="0,0,0,6">
+                        <Border x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -50,7 +53,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#393939"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/>
                                 <Setter TargetName="Mark" Property="Opacity" Value="1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -190,11 +193,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="4" Background="#3A3A3A" BorderBrush="#454545" BorderThickness="1" Padding="12,5,12,6">
+                        <Border x:Name="Bd" CornerRadius="4" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#F2F2F2" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#444444"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.5"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -230,23 +233,15 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <Grid x:Name="Clipper" ClipToBounds="True">
-    <Grid x:Name="Root" Margin="16" RenderTransformOrigin="0.5,1">
-        <Grid.RenderTransform>
-            <TranslateTransform x:Name="Slide" Y="0"/>
-        </Grid.RenderTransform>
 
-        <Border CornerRadius="8" Background="#2B2B2B">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black"/>
-            </Border.Effect>
-        </Border>
-
-        <Border CornerRadius="8" Background="#2B2B2B" BorderBrush="#3F3F3F" BorderThickness="1">
+    <Grid x:Name="Root">
+        <!-- O fundo é o acrílico do próprio Windows (igual ao painel de configurações rápidas, como no Vitals).
+             Em Windows sem suporte, o código coloca uma cor sólida aqui. -->
+        <Border x:Name="Surface" Background="Transparent">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -257,10 +252,9 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Image Source="pack://application:,,,/Assets/utilo.png" Width="20" Height="20" VerticalAlignment="Center"
-                           RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding MainVisibility}"/>
+                           RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding IconVisibility}"/>
                     <Button Style="{StaticResource IconButton}" Width="28" Height="28" Margin="-6,-4,-4,-4" Click="OnBack" ToolTip="Voltar"
                             Visibility="{Binding BackVisibility}">
                         <Path Width="12" Height="12" Stretch="Uniform" Data="M9,2 L3,8 L9,14 M3,8 H16"
@@ -284,37 +278,61 @@
                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3"
                               StrokeLineJoin="Round"/>
                     </Button>
-                    <Button Grid.Column="4" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="2,-4,0,-4" Click="OnSettings"
-                            ToolTip="Configurações" Visibility="{Binding GearVisibility}">
-                        <Path Width="14" Height="14" Stretch="Uniform" Data="M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.8,10 A2.8,2.8 0 1 1 7.2,10 A2.8,2.8 0 1 1 12.8,10 Z"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
-                              StrokeLineJoin="Round"/>
-                    </Button>
                 </Grid>
 
-                <!-- principal -->
-                <ScrollViewer x:Name="MainScroll" Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <!-- tela inicial: tudo em cards, cada um com seu botão de ligar/desligar -->
+                <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False" Visibility="{Binding HomeVisibility}">
+                    <StackPanel Margin="12,0,12,12">
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Path Width="18" Height="18" Stretch="Uniform" Stroke="#FFB04C" VerticalAlignment="Top" Margin="0,1,0,0"
+                                      Data="M5,2.5 H11.5 L15,6 V8.5 M5,2.5 V17.5 H9 M11.5,2.5 V6 H15 M18,18 L15.6,15.6 M16.4,13 A3,3 0 1 1 10.4,13 A3,3 0 1 1 16.4,13 Z"
+                                      StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <StackPanel Grid.Column="1" Margin="12,0,12,0">
+                                    <TextBlock Text="Quem está usando?" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Quando o Windows avisar que um arquivo ou pasta está em uso, o Utilo aparece do lado para fechar o programa. Também fica no botão direito do mouse."/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                          IsChecked="{Binding AvisoEnabled, Mode=TwoWay}" Click="OnAvisoToggle"/>
+                            </Grid>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Addons}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Path Data="{Binding Glyph}" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding GlyphBrush}" VerticalAlignment="Top" Margin="0,1,0,0"
+                                                  StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            <StackPanel Grid.Column="1" Margin="12,0,12,0">
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}"/>
+                                                <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" Foreground="{Binding StatusBrush}"
+                                                           Visibility="{Binding StatusVisibility}"/>
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Enabled, Mode=TwoWay}" IsEnabled="{Binding NotBusy}" Click="OnAddonToggle"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- quem está usando (botão direito ou junto do aviso do Windows) -->
+                <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Focusable="False" Visibility="{Binding MainVisibility}">
                 <StackPanel Margin="12,0,12,12">
-
-                    <!-- nada escolhido (aberto pelo menu Iniciar) -->
-                    <Border Style="{StaticResource Card}" Visibility="{Binding EmptyVisibility}" Padding="14,14,14,14">
-                        <StackPanel>
-                            <TextBlock Text="Qual arquivo está em uso?" Style="{StaticResource CardTitle}"/>
-                            <TextBlock Style="{StaticResource Hint}" Text="Clique com o botão direito no arquivo ou pasta e escolha &quot;Quem está usando?&quot;, ou escolha aqui."/>
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <Button Content="Escolher arquivo" Style="{StaticResource AccentPill}" Click="OnPickFile"/>
-                                <Button Content="Escolher pasta" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="OnPickFolder"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
 
                     <!-- procurando -->
                     <Border Style="{StaticResource Card}" Visibility="{Binding ScanningVisibility}">
                         <StackPanel>
                             <TextBlock Text="Procurando quem está usando..." Foreground="#C8C8C8"/>
                             <Grid Height="3" Margin="0,10,0,0" ClipToBounds="True">
-                                <Border CornerRadius="1.5" Background="#3E3E3E"/>
+                                <Border CornerRadius="1.5" Background="#30FFFFFF"/>
                                 <Border x:Name="ScanBar" Width="90" CornerRadius="1.5" Background="{StaticResource Accent}" HorizontalAlignment="Left">
                                     <Border.RenderTransform><TranslateTransform x:Name="ScanX" X="-90"/></Border.RenderTransform>
                                 </Border>
@@ -333,8 +351,12 @@
                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
                                 <TextBlock Text="Nenhum programa está usando" Style="{StaticResource CardTitle}"/>
                                 <TextBlock Style="{StaticResource Hint}" Text="Já pode apagar, mover ou renomear."/>
-                                <Button Content="Procurar como administrador" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,10,0,0"
-                                        Click="OnElevate" Visibility="{Binding AdminHintVisibility}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Content="Tentar de novo" Style="{StaticResource AccentPill}" Margin="0,0,8,0"
+                                            Click="OnRetryDialog" Visibility="{Binding RetryVisibility}"/>
+                                    <Button Content="Procurar como administrador" Style="{StaticResource Pill}"
+                                            Click="OnElevate" Visibility="{Binding AdminHintVisibility}"/>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -392,55 +414,23 @@
                 </StackPanel>
                 </ScrollViewer>
 
-                <!-- configurações -->
-                <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
-                              Visibility="{Binding SettingsVisibility}">
-                    <StackPanel Margin="12,0,12,12">
-                        <TextBlock Text="Complementos" Style="{StaticResource Section}"/>
-                        <ItemsControl ItemsSource="{Binding Addons}" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource Card}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <Path Data="{Binding Glyph}" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding GlyphBrush}" VerticalAlignment="Top" Margin="0,1,0,0"
-                                                  StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                            <StackPanel Grid.Column="1" Margin="12,0,12,0">
-                                                <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
-                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}"/>
-                                                <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" Foreground="{Binding StatusBrush}"
-                                                           Visibility="{Binding StatusVisibility}"/>
-                                            </StackPanel>
-                                            <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
-                                                      IsChecked="{Binding Enabled, Mode=TwoWay}" IsEnabled="{Binding NotBusy}" Click="OnAddonToggle"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <TextBlock Text="Sobre" Style="{StaticResource Section}" Margin="6,12,0,8"/>
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,12,0">
-                                    <TextBlock x:Name="VersionText" Text="Utilo" Style="{StaticResource CardTitle}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Text="O que mudou em cada versão."/>
-                                </StackPanel>
-                                <Button Grid.Column="1" Content="Notas de atualização" Click="OnShowNotes" Style="{StaticResource Pill}"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-
                 <!-- notas de atualização -->
                 <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                               Visibility="{Binding NotesVisibility}">
                     <StackPanel x:Name="NotesList" Margin="12,0,12,12"/>
                 </ScrollViewer>
 
-                <!-- rodapé -->
-                <Border Grid.Row="2" Background="#202020" CornerRadius="0,0,7,7" BorderBrush="#383838" BorderThickness="0,1,0,0"
+                <!-- rodapé da tela inicial -->
+                <Border Grid.Row="2" Background="#26000000" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0"
+                        Visibility="{Binding HomeFooterVisibility}">
+                    <Grid Margin="10,8">
+                        <Button Style="{StaticResource FooterLink}" Content="Notas de atualização" HorizontalAlignment="Left" Click="OnShowNotes"/>
+                        <Button Style="{StaticResource FooterLink}" Content="Sair do Utilo" HorizontalAlignment="Right" Click="OnExit"/>
+                    </Grid>
+                </Border>
+
+                <!-- rodapé da lista -->
+                <Border Grid.Row="2" Background="#26000000" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0"
                         Visibility="{Binding FooterVisibility}">
                     <Grid Margin="10,8">
                         <Button Style="{StaticResource FooterLink}" Content="Abrir Gerenciador de Tarefas" HorizontalAlignment="Left" Click="OnTaskManager"/>
@@ -450,6 +440,4 @@
             </Grid>
         </Border>
     </Grid>
-    </Grid>
-
 </Window>

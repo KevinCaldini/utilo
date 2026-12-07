@@ -6,4 +6,7 @@
 - Também mostra serviços do Windows, o Explorador de Arquivos e terminais abertos dentro da pasta, com o botão certo para cada um.
 - "Fechar todos" quando tem mais de um programa segurando.
 - Funciona com vários arquivos e pastas selecionados de uma vez.
-- Complementos opcionais nas configurações, baixados só quando você ativa: "Espiar com a barra de espaço", "Colar print como arquivo" "Cópia confiável" (Ctrl+Shift+V numa pasta: pausar, continuar, pular o que deu erro e conferir no fim) e "Microfone na bandeja" (volume, mudo e troca da entrada de áudio, no visual das Configurações Rápidas).
+- O Utilo fica rodando com um ícone perto do relógio. Clicando nele abre uma tela só, com tudo em cards e um botão para ligar ou desligar cada função.
+- Quando o Windows avisar "Arquivo em Uso" ou "Pasta em Uso" ao apagar, mover ou renomear, o Utilo aparece do lado do aviso mostrando quem está usando. Fechando o programa por ali, ele já aperta "Tentar Novamente" sozinho.
+- Complementos opcionais, baixados só quando você ativa: "Espiar com a barra de espaço", "Colar print como arquivo", "Cópia confiável" (Ctrl+Shift+V numa pasta: pausar, continuar, pular o que deu erro e conferir no fim) e "Microfone na barra de tarefas" (ícone de microfone com engrenagem perto do relógio, com volume, mudo e troca da entrada de áudio).
+- Visual igual ao do Vitals: fundo acrílico escuro do Windows 11, painéis que sobem da barra de tarefas, cards com borda fina e rolagem suave.

@@ -24,6 +24,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\utilo.ico" />

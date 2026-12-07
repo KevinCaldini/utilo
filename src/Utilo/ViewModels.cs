@@ -143,28 +143,34 @@ namespace Utilo
 
         public ObservableCollection<AddonVM> Addons { get; } = new();
 
-        // main | settings | notes
-        string _page = "main";
+        bool _aviso = true;
+        public bool AvisoEnabled { get => _aviso; set => Set(ref _aviso, value); }
+
+        /// <summary>Junto do aviso "Arquivo em Uso" do Windows (mostra "Tentar de novo").</summary>
+        public bool Attached { get; set; }
+
+        // home | main | notes
+        string _page = "home";
         public string Page
         {
             get => _page;
-            set { _page = value; Raise(nameof(Page), nameof(MainVisibility), nameof(GearVisibility), nameof(SettingsVisibility), nameof(NotesVisibility), nameof(BackVisibility), nameof(HeaderText), nameof(SubtitleVisibility), nameof(FooterVisibility), nameof(RefreshVisibility), nameof(AdminButtonVisibility)); }
+            set { _page = value; Raise(nameof(Page), nameof(MainVisibility), nameof(HomeVisibility), nameof(NotesVisibility), nameof(BackVisibility), nameof(IconVisibility), nameof(HeaderText), nameof(SubtitleVisibility), nameof(FooterVisibility), nameof(HomeFooterVisibility), nameof(RefreshVisibility), nameof(AdminButtonVisibility)); }
         }
         public Visibility MainVisibility => Vis(_page == "main");
-        public Visibility GearVisibility => Vis(_page == "main" && !App.IsElevated);
-        public Visibility SettingsVisibility => Vis(_page == "settings");
+        public Visibility HomeVisibility => Vis(_page == "home");
         public Visibility NotesVisibility => Vis(_page == "notes");
-        public Visibility BackVisibility => Vis(_page != "main");
-        public string HeaderText => _page switch { "notes" => "Notas de atualização", "settings" => "Configurações", _ => _title };
+        public Visibility BackVisibility => Vis(_page == "notes");
+        public Visibility IconVisibility => Vis(_page != "notes");
+        public Visibility HomeFooterVisibility => Vis(_page == "home");
+        public string HeaderText => _page switch { "notes" => "Notas de atualização", "home" => "Utilo", _ => _title };
 
         // empty (nada escolhido) | scanning | list | free | error
         string _state = "empty";
         public string State
         {
             get => _state;
-            set { _state = value; Raise(nameof(State), nameof(EmptyVisibility), nameof(ScanningVisibility), nameof(ListVisibility), nameof(FreeVisibility), nameof(ErrorVisibility), nameof(FooterVisibility), nameof(AdminHintVisibility), nameof(RefreshVisibility), nameof(AdminButtonVisibility), nameof(NoticeVisibility)); }
+            set { _state = value; Raise(nameof(State), nameof(ScanningVisibility), nameof(ListVisibility), nameof(FreeVisibility), nameof(ErrorVisibility), nameof(FooterVisibility), nameof(AdminHintVisibility), nameof(RefreshVisibility), nameof(AdminButtonVisibility), nameof(NoticeVisibility), nameof(RetryVisibility)); }
         }
-        public Visibility EmptyVisibility => Vis(_state == "empty");
         public Visibility ScanningVisibility => Vis(_state == "scanning");
         public Visibility ListVisibility => Vis(_state == "list");
         public Visibility FreeVisibility => Vis(_state == "free");
@@ -178,11 +184,12 @@ namespace Utilo
         public Visibility NoticeVisibility => Vis(!string.IsNullOrEmpty(_notice) && _state == "list");
 
         public Visibility AdminButtonVisibility => Vis(!App.IsElevated && _page == "main" && _state != "empty");
-        public Visibility AdminHintVisibility => Vis(!App.IsElevated && _state == "free");
+        public Visibility AdminHintVisibility => Vis(!App.IsElevated && _state == "free" && !Attached);
+        public Visibility RetryVisibility => Vis(Attached && _state == "free");
 
         public int ClosableCount => Items.Count(i => i.CanAct && i.State != ItemState.Done);
         public Visibility FooterVisibility => Vis(_page == "main" && _state == "list" && ClosableCount > 1);
-        public Visibility RefreshVisibility => Vis(_page == "main" && _state != "empty");
+        public Visibility RefreshVisibility => Vis(_page == "main" && _state != "empty" && _state != "scanning");
         public void Changed() => Raise(nameof(FooterVisibility), nameof(ClosableCount), nameof(RefreshVisibility), nameof(NoticeVisibility));
     }
 

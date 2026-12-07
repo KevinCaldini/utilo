@@ -10,6 +10,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Shell;
 using System.Windows.Threading;
 
 namespace Utilo.Addons.Microfone
@@ -19,7 +20,7 @@ namespace Utilo.Addons.Microfone
     {
         const string Ui = @"
 <Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-      x:Name='Clipper' ClipToBounds='True'>
+      x:Name='Clipper'>
   <Grid.Resources>
     <SolidColorBrush x:Key='Accent' Color='#4CC2FF'/>
     <Style x:Key='Slider' TargetType='Slider'>
@@ -93,12 +94,9 @@ namespace Utilo.Addons.Microfone
     </Style>
   </Grid.Resources>
 
-  <Grid x:Name='Root' Margin='16' RenderTransformOrigin='0.5,1'>
+  <Grid x:Name='Root'>
     <Grid.RenderTransform><TranslateTransform x:Name='Slide'/></Grid.RenderTransform>
-    <Border CornerRadius='8' Background='#2C2C2C'>
-      <Border.Effect><DropShadowEffect BlurRadius='28' ShadowDepth='8' Direction='270' Opacity='0.5' Color='Black'/></Border.Effect>
-    </Border>
-    <Border CornerRadius='8' Background='#2C2C2C' BorderBrush='#3F3F3F' BorderThickness='1'>
+    <Border x:Name='Surface' Background='Transparent'>
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
 
@@ -128,7 +126,7 @@ namespace Utilo.Addons.Microfone
         </StackPanel>
 
         <!-- rodapé -->
-        <Border Grid.Row='2' Background='#1C1C1C' CornerRadius='0,0,7,7' BorderBrush='#383838' BorderThickness='0,1,0,0'>
+        <Border Grid.Row='2' Background='#26000000' BorderBrush='#14FFFFFF' BorderThickness='0,1,0,0'>
           <Grid Margin='14,6,8,6'>
             <TextBlock x:Name='DeviceName' FontSize='12' Foreground='#C8C8C8' VerticalAlignment='Center' TextTrimming='CharacterEllipsis' Margin='0,0,40,0'/>
             <Button x:Name='SettingsBtn' Style='{StaticResource Icon}' Width='32' Height='32' HorizontalAlignment='Right' ToolTip='Configurações de som'>
@@ -152,17 +150,21 @@ namespace Utilo.Addons.Microfone
         readonly Path _slash;
         readonly StackPanel _devicesBox, _devices;
         readonly DispatcherTimer _poll;
-        bool _updating, _closing;
-        const double ShadowMargin = 16, Gap = 12;
+        bool _updating, _closing, _animating;
+        const double Gap = 12;
+        readonly Border _surface;
+        DateTime _shownAt;
+        int _tx, _ty, _animGen;
 
         T F<T>(string n) where T : class => (T)_root.FindName(n);
 
         public MicFlyout()
         {
             Title = "Microfone";
-            WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+            WindowStyle = WindowStyle.SingleBorderWindow; AllowsTransparency = false; Background = Brushes.Transparent;
+            WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
             ShowInTaskbar = false; Topmost = true; ResizeMode = ResizeMode.NoResize;
-            SizeToContent = SizeToContent.Height; Width = 392;
+            SizeToContent = SizeToContent.Height; Width = 360;
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 12;
             Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
@@ -170,7 +172,7 @@ namespace Utilo.Addons.Microfone
 
             _root = (Grid)XamlReader.Parse(Ui);
             Content = _root;
-            _rootInner = F<Grid>("Root"); _slide = F<TranslateTransform>("Slide"); _chevron = F<RotateTransform>("ChevronRot");
+            _rootInner = F<Grid>("Root"); _surface = F<Border>("Surface"); _slide = F<TranslateTransform>("Slide"); _chevron = F<RotateTransform>("ChevronRot");
             _vol = F<Slider>("Vol"); _volText = F<TextBlock>("VolText"); _deviceName = F<TextBlock>("DeviceName");
             _noDevices = F<TextBlock>("NoDevices"); _slash = F<Path>("MuteSlash");
             _devicesBox = F<StackPanel>("DevicesBox"); _devices = F<StackPanel>("Devices");
@@ -189,14 +191,24 @@ namespace Utilo.Addons.Microfone
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
             };
 
-            Deactivated += (s, e) => HideFlyout();
+            Deactivated += (s, e) =>
+            {
+                // logo depois de abrir o Windows às vezes tira o foco por um instante (o clique no ícone)
+                if ((DateTime.Now - _shownAt).TotalMilliseconds < 350 && !_closing)
+                {
+                    Dispatcher.BeginInvoke(new Action(() => { if (!_closing && IsVisible) { Activate(); SetForegroundWindow(new WindowInteropHelper(this).Handle); } }), DispatcherPriority.Input);
+                    return;
+                }
+                HideFlyout();
+            };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) HideFlyout(); };
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // WS_EX_TOOLWINDOW
+                ApplyBackdrop(h);
             };
-            SizeChanged += (s, e) => { if (IsVisible) Reposition(); };
+            SizeChanged += (s, e) => { if (IsVisible && !_animating) { ComputeTarget(); MoveTo(_ty); } };
 
             // volume mudado em outro lugar enquanto o painel está aberto
             _poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -291,18 +303,18 @@ namespace Utilo.Addons.Microfone
             GetCursorPos(out _anchor);
             RefreshDevices();
             RefreshVolume();
+            bool wasVisible = IsVisible && !_closing;
             _closing = false;
-            _rootInner.BeginAnimation(OpacityProperty, null);
-            _slide.BeginAnimation(TranslateTransform.YProperty, null);
-            _rootInner.Opacity = 0;
+            _shownAt = DateTime.Now;
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
             UpdateLayout();
-            Reposition();
+            double scale = Scale(out _, out _);
+            int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
+            int from = TaskbarOnTop() ? -px : px;
+            if (!wasVisible) { ComputeTarget(); MoveTo(_ty + from); }
             Activate();
             SetForegroundWindow(new WindowInteropHelper(this).Handle);
-            double from = Math.Min(Math.Max(_rootInner.ActualHeight * 0.35, 80), 220);
-            _slide.BeginAnimation(TranslateTransform.YProperty, Spline(from, 0, 300, 0.1, 0.9, 0.2, 1.0));
-            _rootInner.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(110)));
+            if (!wasVisible) StartSlide(true, from, 0, 230);
             _poll.Start();
         }
 
@@ -312,43 +324,108 @@ namespace Utilo.Addons.Microfone
             _closing = true;
             _poll.Stop();
             LastHidden = DateTime.Now;
-            double to = Math.Min(Math.Max(_rootInner.ActualHeight * 0.25, 60), 160);
-            var a = Spline(_slide.Y, to, 160, 0.7, 0.0, 1.0, 0.5);
-            a.Completed += (s, e) =>
-            {
-                if (!_closing) return;
-                Hide();
-                _closing = false;
-                _devicesBox.Visibility = Visibility.Collapsed;
-                _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
-                _chevron.Angle = 0;
-            };
-            _slide.BeginAnimation(TranslateTransform.YProperty, a);
-            _rootInner.BeginAnimation(OpacityProperty, new DoubleAnimation(_rootInner.Opacity, 0, TimeSpan.FromMilliseconds(160)) { BeginTime = TimeSpan.FromMilliseconds(20) });
+            double scale = Scale(out _, out _);
+            int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
+            StartSlide(false, 0, TaskbarOnTop() ? -px : px, 160);
         }
 
-        static DoubleAnimationUsingKeyFrames Spline(double from, double to, int ms, double x1, double y1, double x2, double y2)
+        // Igual ao Vitals e ao Utilo: a janela inteira desliza no ritmo da tela, por baixo da barra de tarefas.
+        void StartSlide(bool opening, int fromOffset, int toOffset, double ms)
         {
-            var a = new DoubleAnimationUsingKeyFrames();
-            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            a.KeyFrames.Add(new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), new KeySpline(x1, y1, x2, y2)));
-            return a;
+            int gen = ++_animGen;
+            _animating = true;
+            ComputeTarget();
+            var h = new WindowInteropHelper(this).Handle;
+            var tray = FindWindow("Shell_TrayWnd", null);
+            IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
+            int startY = opening ? _ty + fromOffset : (GetWindowRect(h, out var r) ? r.T : _ty);
+            int endY = _ty + toOffset, x = _tx;
+            var th = new System.Threading.Thread(() =>
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                int last = int.MinValue;
+                while (gen == _animGen)
+                {
+                    double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
+                    double k = opening ? 1 - Math.Pow(1 - t, 3.5) : t * t;
+                    int y = (int)Math.Round(startY + (endY - startY) * k);
+                    if (y != last) { last = y; SetWindowPos(h, after, x, y, 0, 0, 0x0001 | 0x0010 | 0x4000); }
+                    if (t >= 1) break;
+                    if (DwmFlush() != 0) System.Threading.Thread.Sleep(8);
+                }
+                if (gen != _animGen) return;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (gen != _animGen) return;
+                    _animating = false;
+                    if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } return; }
+                    if (!_closing) return;
+                    Hide();
+                    _closing = false;
+                    _devicesBox.Visibility = Visibility.Collapsed;
+                    _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
+                    _chevron.Angle = 0;
+                }));
+            }) { IsBackground = true, Name = "Utilo.MicSlide", Priority = System.Threading.ThreadPriority.AboveNormal };
+            th.Start();
         }
 
-        void Reposition()
+        void MoveTo(int y)
+        {
+            var tray = FindWindow("Shell_TrayWnd", null);
+            SetWindowPos(new WindowInteropHelper(this).Handle, tray != IntPtr.Zero ? tray : new IntPtr(-1), _tx, y, 0, 0, 0x0001 | 0x0010);
+        }
+
+        double Scale(out RECT wa, out RECT b)
         {
             var mon = MonitorFromPoint(_anchor, 2);
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-            if (!GetMonitorInfo(mon, ref mi)) return;
-            double scale = GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0 ? dx / 96.0 : 1;
-            var wa = mi.rcWork; var b = mi.rcMonitor;
-            int w = (int)Math.Round(ActualWidth * scale), h = (int)Math.Round(ActualHeight * scale);
-            int margin = (int)Math.Round(ShadowMargin * scale), gap = (int)Math.Round(Gap * scale);
-            int x = wa.R - gap - w + margin;
-            int y = wa.T > b.T ? wa.T + gap - margin : wa.B - gap - h + margin;
-            if (wa.L > b.L) x = wa.L + gap - margin;
-            SetWindowPos(new WindowInteropHelper(this).Handle, new IntPtr(-1), x, y, 0, 0, 0x0001);
+            GetMonitorInfo(mon, ref mi);
+            wa = mi.rcWork; b = mi.rcMonitor;
+            return GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0 ? dx / 96.0 : 1;
         }
+
+        bool TaskbarOnTop() { Scale(out var wa, out var b); return wa.T > b.T; }
+
+        void ComputeTarget()
+        {
+            double scale = Scale(out var wa, out var b);
+            int w = (int)Math.Round(ActualWidth * scale), h = (int)Math.Round(ActualHeight * scale);
+            int gap = (int)Math.Round(Gap * scale);
+            int x = wa.R - gap - w;
+            int y = wa.T > b.T ? wa.T + gap : wa.B - gap - h;
+            if (wa.L > b.L) x = wa.L + gap;
+            _tx = x; _ty = y;
+        }
+
+        // fundo acrílico das Configurações Rápidas do Windows 11 (o mesmo do Vitals)
+        void ApplyBackdrop(IntPtr h)
+        {
+            bool ok = false;
+            try
+            {
+                int v = 1; DwmSetWindowAttribute(h, 20, ref v, 4);         // modo escuro
+                v = 2; DwmSetWindowAttribute(h, 33, ref v, 4);             // cantos arredondados
+                if (Environment.OSVersion.Version.Build >= 22621)
+                {
+                    var src = HwndSource.FromHwnd(h);
+                    if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+                    var m = new MARGINS { L = -1, R = -1, T = -1, B = -1 };
+                    DwmExtendFrameIntoClientArea(h, ref m);
+                    v = 3; ok = DwmSetWindowAttribute(h, 38, ref v, 4) == 0; // acrílico transitório
+                }
+            }
+            catch { }
+            SetWindowLong(h, -16, GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000)); // sem botões de janela
+            _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
+        [DllImport("dwmapi.dll")] static extern int DwmFlush();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
 
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
