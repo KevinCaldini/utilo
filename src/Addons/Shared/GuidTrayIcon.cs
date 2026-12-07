@@ -85,7 +85,10 @@ namespace Utilo.Addons
             if (m.Msg == CallbackMsg)
             {
                 int ev = (int)((long)m.LParam & 0xFFFF);
-                if (ev == WM_LBUTTONUP || ev == NIN_SELECT || ev == NIN_KEYSELECT) Clicked?.Invoke(0);
+                if (ev != 0x200) Shell.Log($"ícone {_tipHint}: evento 0x{ev:X}");
+                // Com NOTIFYICON_VERSION_4 um clique chega como WM_LBUTTONUP *e* NIN_SELECT.
+                // Só o NIN_SELECT vale; tratar os dois abria e já fechava o painel (o "abre até a metade e some").
+                if (ev == NIN_SELECT || ev == NIN_KEYSELECT) Clicked?.Invoke(0);
                 else if (ev == WM_MBUTTONUP) Clicked?.Invoke(1);
                 else if (ev == WM_CONTEXTMENU) Clicked?.Invoke(2);
                 return;

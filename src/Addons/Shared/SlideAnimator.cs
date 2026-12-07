@@ -34,7 +34,7 @@ namespace Utilo.Addons
             CompositionTarget.Rendering += OnFrame;
             int gen = _gen;
             _watchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms + 250) };
-            _watchdog.Tick += (s, e) => { _watchdog?.Stop(); if (gen == _gen && Running) Finish(); };
+            _watchdog.Tick += (s, e) => { _watchdog?.Stop(); if (gen == _gen && Running) { Shell.Log("animação não terminou a tempo: indo direto para o fim"); Finish(); } };
             _watchdog.Start();
         }
 

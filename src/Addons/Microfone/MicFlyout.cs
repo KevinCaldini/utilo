@@ -193,6 +193,7 @@ namespace Utilo.Addons.Microfone
 
             Deactivated += (s, e) =>
             {
+                Trace($"perdeu o foco {(DateTime.Now - _shownAt).TotalMilliseconds:0} ms depois de abrir");
                 // logo depois de abrir o Windows às vezes tira o foco por um instante (o clique no ícone)
                 if ((DateTime.Now - _shownAt).TotalMilliseconds < 350 && !_closing)
                 {
@@ -207,7 +208,7 @@ namespace Utilo.Addons.Microfone
             {
                 if (!IsVisible) { _guard.Stop(); return; }
                 if (_closing || _animating || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
-                if (GetForegroundWindow() != new WindowInteropHelper(this).Handle) HideFlyout();
+                if (GetForegroundWindow() != new WindowInteropHelper(this).Handle) { Trace("sem foco: fechando pela trava"); HideFlyout(); }
             };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) HideFlyout(); };
             SourceInitialized += (s, e) =>
@@ -307,8 +308,11 @@ namespace Utilo.Addons.Microfone
             ShowFlyout();
         }
 
+        void Trace(string what) => Shell.Log($"painel: {what} (visível={IsVisible}, fechando={_closing}, animando={_animating})");
+
         public void ShowFlyout()
         {
+            Trace("abrir");
             GetCursorPos(out _anchor);
             RefreshDevices();
             RefreshVolume();
@@ -331,6 +335,7 @@ namespace Utilo.Addons.Microfone
 
         public void HideFlyout()
         {
+            Trace("fechar, chamado por " + (new System.Diagnostics.StackTrace(1, false).GetFrame(0)?.GetMethod()?.Name ?? "?"));
             if (!IsVisible || _closing) return;
             _closing = true;
             _poll.Stop();
@@ -352,9 +357,11 @@ namespace Utilo.Addons.Microfone
             var tray = FindWindow("Shell_TrayWnd", null);
             IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
             int startY = opening ? _ty + fromOffset : (GetWindowRect(h, out var r) ? r.T : _ty);
+            Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
             _anim.Start(h, after, _tx, startY, _ty + toOffset, ms, opening, () =>
             {
                 _animating = false;
+                Trace($"animação {(opening ? "abrir" : "fechar")} terminou");
                 if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } return; }
                 if (!_closing) return;
                 SlideAnimator.Cloak(h, true);

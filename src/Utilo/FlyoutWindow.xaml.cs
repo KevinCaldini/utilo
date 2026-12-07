@@ -72,8 +72,12 @@ namespace Utilo
 
         public bool IsOpen => IsVisible && !_closing;
 
+        void Trace(string what) => Log.Write($"painel {_mode}: {what} (visível={IsVisible}, fechando={_closing}, animando={_animating}, foco={(IsActive ? "sim" : "não")})");
+        static string Caller() { try { return new StackTrace(2, false).GetFrame(0)?.GetMethod()?.Name ?? "?"; } catch { return "?"; } }
+
         public void ShowFlyout()
         {
+            Trace("abrir, chamado por " + Caller());
             if (_mode == FlyoutMode.Attached)
             {
                 if (GetWindowRect(_dialog, out var r)) _anchor = new Native.POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
@@ -127,7 +131,7 @@ namespace Utilo
                 {
                     if (!IsVisible) { _guard.Stop(); return; }
                     if (_closing || _animating || _hold > 0 || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
-                    if (GetForegroundWindow() != new WindowInteropHelper(this).Handle) HideFlyout();
+                    if (GetForegroundWindow() != new WindowInteropHelper(this).Handle) { Trace("sem foco: fechando pela trava"); HideFlyout(); }
                 };
             }
             _guard.Start();
@@ -135,6 +139,7 @@ namespace Utilo
 
         void OnDeactivated()
         {
+            Trace($"perdeu o foco {(DateTime.Now - _shownAt).TotalMilliseconds:0} ms depois de abrir; na frente agora: {Utilo.Addons.Shell.ClassOf(GetForegroundWindow())}");
             if (_mode == FlyoutMode.Attached || _hold > 0 || _closing) return;
             // Logo depois de abrir, o Windows às vezes tira o foco por um instante
             // (o clique na bandeja). Nesse caso pega o foco de volta em vez de fechar.
@@ -153,6 +158,7 @@ namespace Utilo
 
         public void HideFlyout()
         {
+            Trace("fechar, chamado por " + Caller());
             if (!IsVisible || _closing) return;
             _closing = true;
             LastHidden = DateTime.Now;
@@ -186,9 +192,11 @@ namespace Utilo
             ComputeTarget();
             var h = new WindowInteropHelper(this).Handle;
             int startY = opening ? _ty + fromOffset : CurrentY(h);
+            Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
             _slide.Start(h, InsertAfter(), _tx, startY, _ty + toOffset, ms, opening, () =>
             {
                 _animating = false;
+                Trace($"animação {(opening ? "abrir" : "fechar")} terminou");
                 if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } }
                 else if (_closing) FinishHide();
             });
