@@ -357,8 +357,9 @@ namespace Utilo.Addons.Microfone
             _poll.Stop();
             LastHidden = DateTime.Now;
             double scale = Scale(out _, out _);
-            int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
-            StartSlide(false, 0, TaskbarOnTop() ? -px : px, 160);
+            // fecha descendo o painel inteiro para trás da barra (com a altura de agora, lista aberta ou não)
+            int px = (int)Math.Round((ActualHeight + Gap) * scale);
+            StartSlide(false, 0, TaskbarOnTop() ? -px : px, 190);
         }
 
         readonly SlideAnimator _anim = new();

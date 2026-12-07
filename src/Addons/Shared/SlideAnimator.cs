@@ -92,6 +92,47 @@ namespace Utilo.Addons
             return false;
         }
 
+        /// <summary>
+        /// Fecha a janelinha dos ícones ocultos (aberta quando o clique veio da setinha).
+        /// Primeiro aperta a própria setinha pela UI Automation (o Windows fecha do jeito dele); se não der, esconde a janela.
+        /// </summary>
+        public static void DismissOverflow()
+        {
+            if (!OverflowOpen()) return;
+            new Thread(() =>
+            {
+                try
+                {
+                    var bar = FindWindow("Shell_TrayWnd", null);
+                    var root = System.Windows.Automation.AutomationElement.FromHandle(bar);
+                    var cond = new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Button);
+                    foreach (System.Windows.Automation.AutomationElement b in root.FindAll(System.Windows.Automation.TreeScope.Descendants, cond))
+                    {
+                        string n = "", id = "";
+                        try { n = b.Current.Name ?? ""; id = b.Current.AutomationId ?? ""; } catch { }
+                        bool chevron = n.Contains("ocult", StringComparison.OrdinalIgnoreCase) || n.Contains("hidden", StringComparison.OrdinalIgnoreCase)
+                                    || id.Contains("Chevron", StringComparison.OrdinalIgnoreCase);
+                        if (!chevron) continue;
+                        Shell.Log($"fechando a janelinha dos ocultos pela setinha ({n})");
+                        if (b.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern, out var tp)) ((System.Windows.Automation.TogglePattern)tp).Toggle();
+                        else if (b.TryGetCurrentPattern(System.Windows.Automation.InvokePattern.Pattern, out var ip)) ((System.Windows.Automation.InvokePattern)ip).Invoke();
+                        Thread.Sleep(400);
+                        break;
+                    }
+                }
+                catch (Exception ex) { Shell.Log("setinha dos ocultos: " + ex.Message); }
+                if (OverflowOpen())
+                {
+                    Shell.Log("janelinha dos ocultos continua aberta: escondendo");
+                    foreach (var cls in new[] { "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow" })
+                    {
+                        var h = FindWindow(cls, null);
+                        if (h != IntPtr.Zero && IsWindowVisible(h)) ShowWindow(h, 0);
+                    }
+                }
+            }) { IsBackground = true, Name = "Utilo.Overflow" }.Start();
+        }
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
 

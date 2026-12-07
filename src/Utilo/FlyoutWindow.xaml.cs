@@ -166,8 +166,9 @@ namespace Utilo
             _follow?.Stop();
             if (_mode == FlyoutMode.Attached) { FinishHide(); return; }
             double scale = Native.GetMonitorScale(_anchor);
-            int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
-            StartSlide(false, 0, TaskbarOnTop() ? -px : px, 160);
+            // fecha descendo o painel inteiro para trás da barra (com a altura de agora, lista aberta ou não)
+            int px = (int)Math.Round((ActualHeight + Gap) * scale);
+            StartSlide(false, 0, TaskbarOnTop() ? -px : px, 190);
         }
 
         void FinishHide()
@@ -222,7 +223,7 @@ namespace Utilo
             t.Tick += (s, e) =>
             {
                 bool open = Utilo.Addons.SlideAnimator.OverflowOpen();
-                if (!IsVisible || _closing || _animating || !open || (DateTime.Now - started).TotalMilliseconds > 2000)
+                if (!IsVisible || _closing || _animating || !open || (DateTime.Now - started).TotalMilliseconds > 5000)
                 {
                     t.Stop();
                     if (IsVisible && !_closing && !_animating) MoveTo(_ty); // volta para logo abaixo da barra
@@ -231,6 +232,17 @@ namespace Utilo
                 Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOSIZE | 0x0002 /*NOMOVE*/ | SWP_NOACTIVATE);
             };
             Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOSIZE | 0x0002 | SWP_NOACTIVATE);
+            // fechar a janelinha pode tirar o foco do painel por um instante: não fecha por isso e pega o foco de volta
+            _hold++;
+            Utilo.Addons.SlideAnimator.DismissOverflow();
+            var back = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+            back.Tick += (s2, e2) =>
+            {
+                back.Stop();
+                _hold--;
+                if (IsVisible && !_closing) { Activate(); Native.SetForegroundWindow(h); }
+            };
+            back.Start();
             t.Start();
         }
 
