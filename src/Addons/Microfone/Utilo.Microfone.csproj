@@ -17,5 +17,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
   </ItemGroup>
 </Project>

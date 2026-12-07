@@ -112,6 +112,24 @@ namespace Utilo
                 Focus();
             }
             if (!wasVisible) StartSlide(true, from, 0, _mode == FlyoutMode.Attached ? 180 : 230);
+            if (_mode != FlyoutMode.Attached) StartGuard();
+        }
+
+        // trava de segurança: se o painel ficou aberto sem foco (trocou de janela bem na hora de abrir), fecha
+        System.Windows.Threading.DispatcherTimer _guard;
+        void StartGuard()
+        {
+            if (_guard == null)
+            {
+                _guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+                _guard.Tick += (s, e) =>
+                {
+                    if (!IsVisible) { _guard.Stop(); return; }
+                    if (_closing || _animating || _hold > 0 || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
+                    if (GetForegroundWindow() != new WindowInteropHelper(this).Handle) HideFlyout();
+                };
+            }
+            _guard.Start();
         }
 
         void OnDeactivated()
@@ -374,6 +392,7 @@ namespace Utilo
         [DllImport("dwmapi.dll")] static extern int DwmFlush();
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
 
         // ---------------- procurar ----------------

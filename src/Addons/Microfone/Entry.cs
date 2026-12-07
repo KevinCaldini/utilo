@@ -43,7 +43,7 @@ namespace Utilo.Addons.Microfone
         }
 
         static Forms.ContextMenuStrip _menu;
-        static MicTrayIcon _tray;
+        static GuidTrayIcon _tray;
 
         static void UseTray()
         {
@@ -53,7 +53,7 @@ namespace Utilo.Addons.Microfone
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
             });
-            _tray = new MicTrayIcon();
+            _tray = new GuidTrayIcon(GuidTrayIcon.MicGuid, "Microfone", visible: true);
             _tray.Clicked += b =>
             {
                 if (b == 0) _flyout?.Toggle();

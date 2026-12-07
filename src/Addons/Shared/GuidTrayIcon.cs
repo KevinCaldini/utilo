@@ -4,26 +4,32 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
-namespace Utilo.Addons.Microfone
+namespace Utilo.Addons
 {
     /// <summary>
-    /// Ícone do microfone na área de notificação, com identidade própria (GUID): o Windows trata ele
-    /// separado do ícone do Utilo, então cada um pode ficar visível ou na setinha sem arrastar o outro.
+    /// Ícone da área de notificação com identidade própria (GUID). O Utilo e o microfone usam GUIDs diferentes,
+    /// então o Windows trata cada um separado: um pode ficar visível e o outro na setinha.
     /// </summary>
-    sealed class MicTrayIcon : Forms.NativeWindow, IDisposable
+    public sealed class GuidTrayIcon : Forms.NativeWindow, IDisposable
     {
-        static readonly Guid IconGuid = new Guid("6E2B7C1A-3F4D-4B8E-9A51-0C7D2E8F4A13");
+        public static readonly Guid UtiloGuid = new Guid("B3A1D6E2-5C47-4F0B-8E29-7D1C4A9F6B20");
+        public static readonly Guid MicGuid = new Guid("6E2B7C1A-3F4D-4B8E-9A51-0C7D2E8F4A13");
+        readonly Guid IconGuid;
+        readonly bool _visible;
+        readonly string _tipHint;
         const int CallbackMsg = 0x8000 + 0x4D; // WM_APP + 'M'
         readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
         bool _useGuid = true, _added;
         IntPtr _hIcon;
-        string _tip = "Microfone";
+        string _tip;
 
         public event Action<int> Clicked; // 0 esquerdo, 1 meio, 2 direito
 
-        public MicTrayIcon()
+        /// <param name="visible">Como nasce: visível na barra (true) ou dentro da setinha (false).</param>
+        public GuidTrayIcon(Guid guid, string tip, bool visible)
         {
-            CreateHandle(new Forms.CreateParams { Caption = "Utilo.MicTray" });
+            IconGuid = guid; _tip = tip; _tipHint = tip; _visible = visible;
+            CreateHandle(new Forms.CreateParams { Caption = "Utilo.Tray." + guid.ToString("N")[..8] });
         }
 
         public void Update(System.Drawing.Icon icon, string tip)
@@ -61,7 +67,7 @@ namespace Utilo.Addons.Microfone
                 ok = Shell_NotifyIcon(NIM_ADD, ref d);
                 if (!ok) { _useGuid = false; d = Data(); ok = Shell_NotifyIcon(NIM_ADD, ref d); }
             }
-            if (!ok) { Shell.Log("ícone do microfone: NIM_ADD falhou"); return; }
+            if (!ok) { Shell.Log("ícone " + _tipHint + ": NIM_ADD falhou"); return; }
             _added = true;
             d.uTimeoutOrVersion = 4; // NOTIFYICON_VERSION_4
             Shell_NotifyIcon(NIM_SETVERSION, ref d);
@@ -88,44 +94,48 @@ namespace Utilo.Addons.Microfone
             base.WndProc(ref m);
         }
 
-        // Na primeira vez, deixa o microfone visível na barra (o do Utilo continua na setinha).
+        // Na primeira vez, coloca o ícone onde ele deve nascer (visível ou na setinha). Depois, vale o que a pessoa escolher.
         void PromoteOnce()
         {
-            var flag = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "mic-visible");
+            var flag = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "icone-" + IconGuid.ToString("N")[..8]);
             if (File.Exists(flag)) return;
-            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
             int tries = 0;
-            t.Tick += (s, e) =>
-            {
-                if (TryPromote(flag) || ++tries >= 10) t.Stop();
-            };
+            t.Tick += (s, e) => { tries++; if (TryPlace(flag, byTip: tries > 6) || tries >= 20) t.Stop(); };
             t.Start();
         }
 
-        bool TryPromote(string flag)
+        bool TryPlace(string flag, bool byTip)
         {
             try
             {
-                var exe = Environment.ProcessPath ?? "";
+                var exe = Path.GetFileName(Environment.ProcessPath ?? "Utilo.exe");
                 using var root = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
                 if (root == null) return false;
+                string g = IconGuid.ToString();
                 foreach (var name in root.GetSubKeyNames())
                 {
                     using var k = root.OpenSubKey(name, true);
                     if (k == null) continue;
                     var path = k.GetValue("ExecutablePath") as string ?? "";
-                    if (!path.EndsWith(Path.GetFileName(exe), StringComparison.OrdinalIgnoreCase)) continue;
-                    var tip = k.GetValue("InitialTooltip") as string ?? "";
-                    var guid = k.GetValue("IconGuid") as string ?? "";
-                    bool mine = guid.Contains(IconGuid.ToString(), StringComparison.OrdinalIgnoreCase) || tip.Contains("icrofone", StringComparison.OrdinalIgnoreCase);
+                    if (!path.EndsWith(exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    bool mine = false;
+                    foreach (var vn in k.GetValueNames())
+                        if ((k.GetValue(vn)?.ToString() ?? "").Contains(g, StringComparison.OrdinalIgnoreCase)) { mine = true; break; }
+                    if (!mine && byTip)
+                    {
+                        var tip = k.GetValue("InitialTooltip") as string ?? "";
+                        mine = _tipHint == "Utilo" ? tip == "Utilo" : tip.Contains("icrofone", StringComparison.OrdinalIgnoreCase);
+                    }
                     if (!mine) continue;
-                    k.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
+                    k.SetValue("IsPromoted", _visible ? 1 : 0, RegistryValueKind.DWord);
                     Directory.CreateDirectory(Path.GetDirectoryName(flag));
                     File.WriteAllText(flag, DateTime.Now.ToString("o"));
+                    Shell.Log($"ícone {_tipHint}: {(_visible ? "visível" : "na setinha")} ({name})");
                     return true;
                 }
             }
-            catch (Exception ex) { Shell.Log("mostrar microfone: " + ex.Message); }
+            catch (Exception ex) { Shell.Log("posição do ícone: " + ex.Message); }
             return false;
         }
 

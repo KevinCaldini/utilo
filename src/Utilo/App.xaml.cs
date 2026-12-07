@@ -159,7 +159,8 @@ namespace Utilo
 
         public static Settings Config { get; private set; }
 
-        Forms.NotifyIcon _tray;
+        Utilo.Addons.GuidTrayIcon _tray;
+        Forms.ContextMenuStrip _menu;
         System.Drawing.Icon _trayIcon;
         AddonHost _host;
         FileInUseWatcher _watcher;
@@ -191,11 +192,6 @@ namespace Utilo
             _watcher.Detected += OnFileInUse;
             _ = UpdateAddonsThenApply();
 
-            // o ícone do Utilo fica dentro da setinha dos ícones ocultos (desfaz o que o teste anterior fez)
-            var unpromote = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
-            int tries = 0;
-            unpromote.Tick += (s, ev) => { tries++; if (TrayPromoter.UndoOnce() || tries >= 5) unpromote.Stop(); };
-            unpromote.Start();
 
             if (showNow) Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout()), DispatcherPriority.ApplicationIdle);
         }
@@ -243,76 +239,43 @@ namespace Utilo
         {
             try { _trayIcon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/utilo.ico")).Stream, Forms.SystemInformation.SmallIconSize); }
             catch { _trayIcon = System.Drawing.SystemIcons.Application; }
-            _tray = new Forms.NotifyIcon { Text = "Utilo", Icon = _trayIcon };
-            _tray.MouseClick += (s, e) =>
+            _menu = new Forms.ContextMenuStrip();
+            _menu.Items.Add("Abrir o Utilo", null, (s, e) => _flyout.ShowFlyout());
+            _menu.Items.Add("Sair do Utilo", null, (s, e) => ExitApp());
+            // ícone próprio (GUID do Utilo), nasce dentro da setinha dos ícones ocultos
+            _tray = new Utilo.Addons.GuidTrayIcon(Utilo.Addons.GuidTrayIcon.UtiloGuid, "Utilo", visible: false);
+            _tray.Clicked += b => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (e.Button != Forms.MouseButtons.Left) return;
-                if (_flyout.IsOpen) { _flyout.HideFlyout(); return; }
-                if ((DateTime.Now - _flyout.LastHidden).TotalMilliseconds < 400) return;
-                _flyout.ShowFlyout();
-            };
-            var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Abrir o Utilo", null, (s, e) => _flyout.ShowFlyout());
-            menu.Items.Add("Sair do Utilo", null, (s, e) => ExitApp());
-            _tray.ContextMenuStrip = menu;
-            _tray.Visible = true;
+                if (b == 0)
+                {
+                    if (_flyout.IsOpen) { _flyout.HideFlyout(); return; }
+                    if ((DateTime.Now - _flyout.LastHidden).TotalMilliseconds < 400) return;
+                    _flyout.ShowFlyout();
+                }
+                else if (b == 2)
+                {
+                    SetForegroundWindow(_tray.Handle);
+                    _menu.Show(Forms.Cursor.Position);
+                }
+            }));
+            _tray.Update(_trayIcon, "Utilo");
         }
 
         public void ExitApp()
         {
             try { _host?.StopAll(); } catch { }
             try { _watcher.Enabled = false; } catch { }
-            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+            if (_tray != null) { _tray.Dispose(); _tray = null; }
             Shutdown();
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         protected override void OnExit(ExitEventArgs e)
         {
             try { _host?.StopAll(); } catch { }
-            try { if (_tray != null) _tray.Visible = false; } catch { }
+            try { _tray?.Dispose(); _tray = null; } catch { }
             base.OnExit(e);
-        }
-    }
-
-    /// <summary>O teste 3 colocava o ícone do Utilo direto na barra. Agora ele fica na setinha: desfaz uma vez.</summary>
-    internal static class TrayPromoter
-    {
-        public static bool UndoOnce()
-        {
-            try
-            {
-                var flag = Path.Combine(Settings.Folder, "tray-promoted");
-                if (!File.Exists(flag)) return true;
-                var exe = Environment.ProcessPath ?? "";
-                using var root = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
-                if (root == null) return false;
-                foreach (var name in root.GetSubKeyNames())
-                {
-                    using var k = root.OpenSubKey(name, true);
-                    var path = k?.GetValue("ExecutablePath") as string;
-                    if (path == null) continue;
-                    if (!string.Equals(ExpandKnownFolder(path), exe, StringComparison.OrdinalIgnoreCase)) continue;
-                    k.SetValue("IsPromoted", 0, RegistryValueKind.DWord);
-                    File.Delete(flag);
-                    return true;
-                }
-            }
-            catch { }
-            return false;
-        }
-
-        static string ExpandKnownFolder(string p)
-        {
-            var map = new (string guid, Environment.SpecialFolder folder)[]
-            {
-                ("{6D809377-6AF0-444B-8957-A3773F02200E}", Environment.SpecialFolder.ProgramFiles),
-                ("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", Environment.SpecialFolder.ProgramFilesX86),
-                ("{F38BF404-1D43-42F2-9305-67DE0B28FC23}", Environment.SpecialFolder.Windows),
-            };
-            foreach (var (guid, folder) in map)
-                if (p.StartsWith(guid, StringComparison.OrdinalIgnoreCase))
-                    return Environment.GetFolderPath(folder) + p.Substring(guid.Length);
-            return p;
         }
     }
 }

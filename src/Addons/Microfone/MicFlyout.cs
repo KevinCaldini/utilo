@@ -149,7 +149,7 @@ namespace Utilo.Addons.Microfone
         readonly TextBlock _volText, _deviceName, _noDevices;
         readonly Path _slash;
         readonly StackPanel _devicesBox, _devices;
-        readonly DispatcherTimer _poll;
+        readonly DispatcherTimer _poll, _guard;
         bool _updating, _closing, _animating;
         const double Gap = 12;
         readonly Border _surface;
@@ -201,6 +201,14 @@ namespace Utilo.Addons.Microfone
                 }
                 HideFlyout();
             };
+            // trava de segurança: se o painel ficou aberto sem foco (trocou de janela bem na hora de abrir), fecha
+            _guard = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _guard.Tick += (s, e) =>
+            {
+                if (!IsVisible) { _guard.Stop(); return; }
+                if (_closing || _animating || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
+                if (GetForegroundWindow() != new WindowInteropHelper(this).Handle) HideFlyout();
+            };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) HideFlyout(); };
             SourceInitialized += (s, e) =>
             {
@@ -208,7 +216,7 @@ namespace Utilo.Addons.Microfone
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // WS_EX_TOOLWINDOW
                 ApplyBackdrop(h);
             };
-            SizeChanged += (s, e) => { if (IsVisible && !_animating) { ComputeTarget(); MoveTo(_ty); } };
+            SizeChanged += (s, e) => KeepAboveTaskbar();
 
             // volume mudado em outro lugar enquanto o painel está aberto
             _poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -284,6 +292,7 @@ namespace Utilo.Addons.Microfone
             bool open = _devicesBox.Visibility != Visibility.Visible;
             if (open) RefreshDevices();
             _devicesBox.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            KeepAboveTaskbar();
             _chevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 90 : 0, TimeSpan.FromMilliseconds(150)));
         }
 
@@ -316,6 +325,7 @@ namespace Utilo.Addons.Microfone
             SetForegroundWindow(new WindowInteropHelper(this).Handle);
             if (!wasVisible) StartSlide(true, from, 0, 230);
             _poll.Start();
+            _guard.Start();
         }
 
         public void HideFlyout()
@@ -370,6 +380,15 @@ namespace Utilo.Addons.Microfone
             th.Start();
         }
 
+        // quando o conteúdo muda de altura (lista de entradas), o painel cresce para cima, nunca para baixo da barra
+        void KeepAboveTaskbar()
+        {
+            if (!IsVisible || _closing) return;
+            UpdateLayout();
+            if (!_animating) { ComputeTarget(); MoveTo(_ty); }
+            Dispatcher.BeginInvoke(new Action(() => { if (IsVisible && !_closing && !_animating) { ComputeTarget(); MoveTo(_ty); } }), DispatcherPriority.Loaded);
+        }
+
         void MoveTo(int y)
         {
             var tray = FindWindow("Shell_TrayWnd", null);
@@ -395,6 +414,7 @@ namespace Utilo.Addons.Microfone
             int x = wa.R - gap - w;
             int y = wa.T > b.T ? wa.T + gap : wa.B - gap - h;
             if (wa.L > b.L) x = wa.L + gap;
+            if (y < wa.T) y = wa.T;
             _tx = x; _ty = y;
         }
 
@@ -425,6 +445,7 @@ namespace Utilo.Addons.Microfone
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
         [DllImport("dwmapi.dll")] static extern int DwmFlush();
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
 
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
