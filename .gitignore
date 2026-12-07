@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+installer/*.exe
+*.user
+.vs/
+package/*.msix
+shell/*.dll
+cert/*.pfx

@@ -1,0 +1,4 @@
+LIBRARY UtiloShell
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

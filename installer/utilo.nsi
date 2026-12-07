@@ -1,0 +1,171 @@
+Unicode true
+!include "MUI2.nsh"
+!include "x64.nsh"
+!include "LogicLib.nsh"
+
+!define APPNAME "Utilo"
+!ifndef VERSION
+  !define VERSION "1.0.0"
+!endif
+!ifndef OUTNAME
+  !define OUTNAME "Utilo-Instalador-${VERSION}.exe"
+!endif
+!define PUBLISHER "Utilo"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Utilo"
+!define PKGNAME "Utilo.MenuDeContexto"
+!define VERB "Quem está usando?"
+
+Name "${APPNAME}"
+OutFile "${OUTNAME}"
+InstallDir "$PROGRAMFILES64\Utilo"
+InstallDirRegKey HKLM "Software\Utilo" "InstallDir"
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+BrandingText "Utilo ${VERSION}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "Utilo"
+VIAddVersionKey "FileDescription" "Instalador do Utilo"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "CompanyName" "${PUBLISHER}"
+VIAddVersionKey "LegalCopyright" "Utilo"
+
+!define MUI_ICON "utilo.ico"
+!define MUI_UNICON "utilo.ico"
+!define MUI_ABORTWARNING
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchUtilo
+!define MUI_FINISHPAGE_RUN_TEXT "Abrir o Utilo agora"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "PortugueseBR"
+
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "O Utilo precisa do Windows 64 bits."
+    Abort
+  ${EndIf}
+  SetRegView 64
+FunctionEnd
+
+; abre pelo explorer (como usuário normal, sem administrador)
+Function LaunchUtilo
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\Utilo.exe"'
+FunctionEnd
+
+Function un.onInit
+  SetRegView 64
+FunctionEnd
+
+!macro ClassicVerb ROOT
+  WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo" "MUIVerb" "${VERB}"
+  WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo" "Icon" '"$INSTDIR\Utilo.exe",0'
+  WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo" "MultiSelectModel" "Player"
+  WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo\command" "" '"$INSTDIR\Utilo.exe" "%1"'
+!macroend
+
+Section "Utilo" SecMain
+  SectionIn RO
+  nsExec::Exec 'taskkill /F /IM Utilo.exe'
+  Sleep 600
+
+  ; .NET 10 Desktop Runtime
+  FindFirst $0 $1 "$PROGRAMFILES64\dotnet\shared\Microsoft.WindowsDesktop.App\10.*"
+  FindClose $0
+  ${If} $1 == ""
+    DetailPrint "Baixando o .NET 10 Desktop Runtime da Microsoft (cerca de 55 MB)..."
+    nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile '$TEMP\utilo-dotnet10.exe'"`
+    Pop $2
+    ${If} ${FileExists} "$TEMP\utilo-dotnet10.exe"
+      DetailPrint "Instalando o .NET 10 Desktop Runtime..."
+      ExecWait '"$TEMP\utilo-dotnet10.exe" /install /quiet /norestart' $3
+      Delete "$TEMP\utilo-dotnet10.exe"
+    ${Else}
+      MessageBox MB_ICONEXCLAMATION "Não consegui baixar o .NET 10 Desktop Runtime. Verifique a internet ou instale manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)."
+    ${EndIf}
+  ${EndIf}
+
+  SetOutPath "$INSTDIR"
+  ; a DLL do menu pode estar carregada pelo Windows: renomeia a antiga em vez de sobrescrever
+  ${If} ${FileExists} "$INSTDIR\UtiloShell.dll"
+    Delete "$INSTDIR\UtiloShell.dll.old"
+    Rename "$INSTDIR\UtiloShell.dll" "$INSTDIR\UtiloShell.dll.old"
+    Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old"
+  ${EndIf}
+  File "..\publish\Utilo.exe"
+  File "..\shell\UtiloShell.dll"
+  File "..\publish\Utilo.msix"
+  File "utilo.cer"
+  File "utilo.ico"
+!ifdef WITH_ADDONS
+  ; versão de teste: os complementos vão junto (na versão publicada eles são baixados do GitHub)
+  SetOutPath "$INSTDIR\complementos"
+  File "..\publish\complementos\*.zip"
+  SetOutPath "$INSTDIR"
+!endif
+  WriteUninstaller "$INSTDIR\Desinstalar Utilo.exe"
+
+  ; menu clássico (Mostrar mais opções / Shift+F10)
+  DetailPrint "Adicionando o Utilo ao menu do botão direito..."
+  !insertmacro ClassicVerb "*"
+  !insertmacro ClassicVerb "Directory"
+
+  ; menu novo do Windows 11: pacote de identidade assinado
+  nsExec::ExecToLog 'certutil -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
+  Pop $2
+  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage; try { Add-AppxPackage -Path '$INSTDIR\Utilo.msix' -ExternalLocation '$INSTDIR' -ForceUpdateFromAnyVersion -ErrorAction Stop; 'ok' | Out-File -Encoding utf8 '$INSTDIR\menu.log' } catch { $$_ | Out-String | Out-File -Encoding utf8 '$INSTDIR\menu.log'; exit 1 }"`
+  Pop $2
+  ${If} $2 != 0
+    DetailPrint "O item no menu novo do Windows 11 não foi registrado (detalhes em menu.log). Ele continua em Mostrar mais opções."
+  ${EndIf}
+
+  SetShellVarContext all
+  CreateShortcut "$SMPROGRAMS\Utilo.lnk" "$INSTDIR\Utilo.exe" "" "$INSTDIR\Utilo.exe" 0
+
+  WriteRegStr HKLM "Software\Utilo" "InstallDir" "$INSTDIR"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "Utilo"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${UNINSTKEY}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\Utilo.exe"
+  WriteRegStr HKLM "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKLM "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Desinstalar Utilo.exe"'
+  WriteRegStr HKLM "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\Desinstalar Utilo.exe" /S'
+  WriteRegDWORD HKLM "${UNINSTKEY}" "NoModify" 1
+  WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
+  WriteRegStr HKLM "${UNINSTKEY}" "URLInfoAbout" "https://github.com/KevinCaldini/utilo"
+  WriteRegDWORD HKLM "${UNINSTKEY}" "EstimatedSize" 2000
+SectionEnd
+
+Section "Uninstall"
+  nsExec::Exec 'taskkill /F /IM Utilo.exe'
+  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage"`
+  Pop $2
+  nsExec::ExecToLog 'certutil -delstore TrustedPeople Utilo'
+  Pop $2
+  Sleep 600
+  DeleteRegKey HKLM "Software\Classes\*\shell\Utilo"
+  DeleteRegKey HKLM "Software\Classes\Directory\shell\Utilo"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Utilo"
+  SetShellVarContext all
+  Delete "$SMPROGRAMS\Utilo.lnk"
+  Delete "$INSTDIR\Utilo.exe"
+  Delete /REBOOTOK "$INSTDIR\UtiloShell.dll"
+  Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old"
+  Delete "$INSTDIR\Utilo.msix"
+  Delete "$INSTDIR\utilo.cer"
+  Delete "$INSTDIR\utilo.ico"
+  Delete "$INSTDIR\menu.log"
+  RMDir /r "$INSTDIR\complementos"
+  Delete "$INSTDIR\Desinstalar Utilo.exe"
+  RMDir /REBOOTOK "$INSTDIR"
+  DeleteRegKey HKLM "${UNINSTKEY}"
+  DeleteRegKey HKLM "Software\Utilo"
+  SetShellVarContext current
+  RMDir /r "$APPDATA\Utilo"
+  RMDir /r "$LOCALAPPDATA\Utilo"
+SectionEnd

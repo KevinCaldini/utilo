@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace Utilo.Addons.Espiar
+{
+    /// <summary>Complemento "Espiar com a barra de espaço". O Utilo chama Start(pasta) e Stop().</summary>
+    public static class Entry
+    {
+        static KeyboardHook _hook;
+        static PreviewWindow _win;
+        static string _dir;
+
+        public static void Start(string dir)
+        {
+            _dir = dir;
+            Shell.LogName = "espiar";
+            try { Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(dir); } catch { }
+            _hook = new KeyboardHook(OnKey);
+            Shell.Log("ativo");
+        }
+
+        public static void Stop()
+        {
+            _hook?.Dispose();
+            _hook = null;
+            try { _win?.CloseForGood(); } catch { }
+            _win = null;
+        }
+
+        const int VK_SPACE = 0x20;
+
+        static bool OnKey(int vk, bool down, bool repeat)
+        {
+            if (!down) return false;
+            // prévia na frente: Espaço/Esc fecham, setas trocam de arquivo, Enter abre
+            if (_win != null && _win.IsVisible && Shell.GetForegroundWindow() == _win.Handle)
+            {
+                if (KeyboardHook.Ctrl || KeyboardHook.Alt || KeyboardHook.Win) return false;
+                switch (vk)
+                {
+                    case VK_SPACE: case 0x1B: if (!repeat) Post(() => _win.HidePreview(true)); return true;
+                    case 0x25: Post(() => _win.Step(-1)); return true;
+                    case 0x27: Post(() => _win.Step(1)); return true;
+                    case 0x0D: if (!repeat) Post(() => _win.OpenCurrent()); return true;
+                }
+                return false;
+            }
+            if (vk != VK_SPACE) return false;
+            if (KeyboardHook.Ctrl || KeyboardHook.Alt || KeyboardHook.Shift || KeyboardHook.Win) return false;
+            var kind = Shell.ForegroundFileList(out IntPtr top);
+            if (kind == ExplorerKind.None) return false;
+            if (repeat) return true;
+            // Espaço de novo com a prévia aberta: fecha (igual ao Mac)
+            if (_win != null && _win.IsVisible) { Post(() => _win.HidePreview(false)); return true; }
+            Post(() => Open(top, kind));
+            return true;
+        }
+
+        static void Post(Action a) => Dispatcher.CurrentDispatcher.BeginInvoke(a, DispatcherPriority.Input);
+
+        static void Open(IntPtr top, ExplorerKind kind)
+        {
+            try
+            {
+                var view = Shell.ActiveView(top, kind);
+                var sel = Shell.SelectedPaths(view);
+                if (sel.Count == 0) return;
+                List<string> order;
+                if (sel.Count > 1) order = sel;
+                else
+                {
+                    order = File.Exists(sel[0]) ? Shell.ViewOrder(view) : new List<string>();
+                    if (!order.Contains(sel[0])) order = new List<string> { sel[0] };
+                }
+                _win ??= new PreviewWindow(_dir);
+                _win.ShowFor(sel[0], order, top);
+            }
+            catch (Exception ex) { Shell.Log("abrir: " + ex); }
+        }
+    }
+}

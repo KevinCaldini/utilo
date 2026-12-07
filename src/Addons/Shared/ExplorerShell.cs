@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Utilo.Addons
+{
+    /// <summary>Atalho de teclado global (WH_KEYBOARD_LL). O callback roda na thread da interface e precisa ser rápido.</summary>
+    public sealed class KeyboardHook : IDisposable
+    {
+        public delegate bool KeyHandler(int vk, bool down, bool repeat);
+        readonly KeyHandler _handler;
+        readonly HookProc _proc;
+        IntPtr _hook;
+        readonly HashSet<int> _down = new();
+
+        public KeyboardHook(KeyHandler handler)
+        {
+            _handler = handler;
+            _proc = Callback;
+            _hook = SetWindowsHookEx(13, _proc, GetModuleHandle(null), 0);
+            if (_hook == IntPtr.Zero) Trace("hook falhou: " + Marshal.GetLastWin32Error());
+        }
+
+        IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
+        {
+            if (code >= 0)
+            {
+                try
+                {
+                    int msg = wParam.ToInt32();
+                    var info = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                    bool injected = (info.flags & 0x10) != 0;
+                    if (!injected)
+                    {
+                        bool down = msg == 0x100 || msg == 0x104;
+                        bool repeat = down && !_down.Add(info.vkCode);
+                        if (!down) _down.Remove(info.vkCode);
+                        if (_handler(info.vkCode, down, repeat)) return (IntPtr)1;
+                    }
+                }
+                catch (Exception ex) { Trace("hook: " + ex.Message); }
+            }
+            return CallNextHookEx(_hook, code, wParam, lParam);
+        }
+
+        public void Dispose()
+        {
+            if (_hook != IntPtr.Zero) { UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; }
+        }
+
+        public static bool IsDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+        public static bool Ctrl => IsDown(0x11);
+        public static bool Shift => IsDown(0x10);
+        public static bool Alt => IsDown(0x12);
+        public static bool Win => IsDown(0x5B) || IsDown(0x5C);
+
+        delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+        [StructLayout(LayoutKind.Sequential)] struct KBDLLHOOKSTRUCT { public int vkCode, scanCode, flags, time; public IntPtr extra; }
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr mod, uint thread);
+        [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+        public static void Trace(string msg) => Shell.Log(msg);
+    }
+
+    public enum ExplorerKind { None, Window, Desktop }
+
+    /// <summary>Conversa com o Explorador de Arquivos: janela ativa, aba ativa, seleção e pasta atual.</summary>
+    public static class Shell
+    {
+        public static string LogName = "complementos";
+
+        public static void Log(string msg)
+        {
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "utilo.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{LogName}] {msg}{Environment.NewLine}");
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// O Explorador está na frente e o foco está na lista de arquivos (não renomeando, nem na barra de endereço/pesquisa)?
+        /// Rápido o suficiente para rodar dentro do hook de teclado.
+        /// </summary>
+        public static ExplorerKind ForegroundFileList(out IntPtr top)
+        {
+            top = GetForegroundWindow();
+            if (top == IntPtr.Zero) return ExplorerKind.None;
+            var cls = ClassOf(top);
+            ExplorerKind kind = cls == "CabinetWClass" || cls == "ExploreWClass" ? ExplorerKind.Window
+                              : cls == "Progman" || cls == "WorkerW" ? ExplorerKind.Desktop : ExplorerKind.None;
+            if (kind == ExplorerKind.None) return kind;
+
+            uint tid = GetWindowThreadProcessId(top, out _);
+            var gti = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+            if (!GetGUIThreadInfo(tid, ref gti)) return ExplorerKind.None;
+            if (gti.hwndCaret != IntPtr.Zero) return ExplorerKind.None; // tem cursor de texto: está digitando
+            var focus = ClassOf(gti.hwndFocus);
+            if (focus == "DirectUIHWND" || focus == "SysListView32")
+            {
+                // a lista de arquivos fica dentro de SHELLDLL_DefView; a barra de comandos e a pesquisa também são DirectUIHWND
+                for (var p = GetParent(gti.hwndFocus); p != IntPtr.Zero; p = GetParent(p))
+                    if (ClassOf(p) == "SHELLDLL_DefView") return kind;
+            }
+            return ExplorerKind.None;
+        }
+
+        public static string ClassOf(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return "";
+            var sb = new StringBuilder(128);
+            GetClassName(h, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        /// <summary>Objeto da aba ativa (InternetExplorer/ShellBrowserWindow) para a janela do Explorador, ou da área de trabalho.</summary>
+        public static dynamic ActiveView(IntPtr top, ExplorerKind kind)
+        {
+            var type = Type.GetTypeFromProgID("Shell.Application");
+            dynamic shell = Activator.CreateInstance(type);
+            try
+            {
+                if (kind == ExplorerKind.Desktop)
+                {
+                    var sw = (IShellWindows)shell.Windows();
+                    object loc = 0; // CSIDL_DESKTOP
+                    object root = null;
+                    return sw.FindWindowSW(ref loc, ref root, 8 /*SWC_DESKTOP*/, out _, 1 /*SWFO_NEEDDISPATCH*/);
+                }
+
+                IntPtr activeTab = FindWindowEx(top, IntPtr.Zero, "ShellTabWindowClass", null);
+                dynamic windows = shell.Windows();
+                dynamic fallback = null;
+                int n = windows.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    dynamic w = null;
+                    try { w = windows.Item(i); } catch { }
+                    if (w == null) continue;
+                    long hwnd;
+                    try { hwnd = (long)w.HWND; } catch { continue; }
+                    if (hwnd != top.ToInt64()) continue;
+                    fallback ??= w;
+                    if (activeTab == IntPtr.Zero) return w;
+                    try
+                    {
+                        var sp = (IServiceProvider)w;
+                        var sid = SID_STopLevelBrowser; var iid = typeof(IShellBrowserWindow).GUID;
+                        if (sp.QueryService(ref sid, ref iid, out object sb) == 0 && sb is IShellBrowserWindow b)
+                        {
+                            b.GetWindow(out IntPtr tab);
+                            Marshal.ReleaseComObject(b);
+                            if (tab == activeTab) return w;
+                        }
+                    }
+                    catch { }
+                }
+                return fallback;
+            }
+            catch (Exception ex) { Log("ActiveView: " + ex.Message); return null; }
+        }
+
+        public static List<string> SelectedPaths(dynamic view)
+        {
+            var list = new List<string>();
+            if (view == null) return list;
+            try
+            {
+                dynamic doc = view.Document;
+                dynamic items = doc.SelectedItems();
+                int n = items.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    try { string p = items.Item(i).Path; if (!string.IsNullOrEmpty(p)) list.Add(p); } catch { }
+                }
+                // o item com foco primeiro
+                try
+                {
+                    string f = doc.FocusedItem?.Path;
+                    if (f != null && list.Remove(f)) list.Insert(0, f);
+                }
+                catch { }
+            }
+            catch (Exception ex) { Log("SelectedPaths: " + ex.Message); }
+            return list;
+        }
+
+        public static string FolderPath(dynamic view)
+        {
+            if (view == null) return null;
+            try
+            {
+                string p = view.Document.Folder.Self.Path;
+                return Directory.Exists(p) ? p : null;
+            }
+            catch (Exception ex) { Log("FolderPath: " + ex.Message); return null; }
+        }
+
+        /// <summary>Lista os arquivos da pasta na ordem em que o Explorador está mostrando.</summary>
+        public static List<string> ViewOrder(dynamic view)
+        {
+            var list = new List<string>();
+            try
+            {
+                dynamic items = view.Document.Folder.Items();
+                int n = items.Count;
+                if (n > 5000) return list;
+                for (int i = 0; i < n; i++)
+                {
+                    try { dynamic it = items.Item(i); if (!(bool)it.IsFolder) list.Add((string)it.Path); } catch { }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        public static bool Select(dynamic view, string fileName)
+        {
+            try
+            {
+                dynamic doc = view.Document;
+                dynamic item = doc.Folder.ParseName(fileName);
+                if (item == null) return false;
+                doc.SelectItem(item, 1 | 4 | 8 | 16); // seleciona, tira o resto, mostra e foca
+                return true;
+            }
+            catch { return false; }
+        }
+
+        static readonly Guid SID_STopLevelBrowser = new("4C96BE40-915C-11CF-99D3-00AA004AE837");
+
+        [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IServiceProvider
+        {
+            [PreserveSig] int QueryService(ref Guid service, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object obj);
+        }
+
+        // IShellBrowser (só o primeiro método, herdado de IOleWindow)
+        [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IShellBrowserWindow
+        {
+            void GetWindow(out IntPtr hwnd);
+        }
+
+        [ComImport, Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+        interface IShellWindows
+        {
+            int Count { get; }
+            [return: MarshalAs(UnmanagedType.IDispatch)] object Item([MarshalAs(UnmanagedType.Struct)] object index);
+            [return: MarshalAs(UnmanagedType.IUnknown)] object _NewEnum();
+            void Register();
+            void RegisterPending();
+            void Revoke();
+            void OnNavigate();
+            void OnActivated();
+            [return: MarshalAs(UnmanagedType.IDispatch)]
+            object FindWindowSW([MarshalAs(UnmanagedType.Struct)] ref object loc, [MarshalAs(UnmanagedType.Struct)] ref object locRoot, int swClass, out int hwnd, int options);
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct GUITHREADINFO
+        {
+            public int cbSize, flags;
+            public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+            public RECT rcCaret;
+        }
+
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint tid, ref GUITHREADINFO info);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
+        [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    }
+}
