@@ -24,26 +24,19 @@ namespace Utilo.Addons.Microfone
             _flyout = new MicFlyout();
             _flyout.MuteChanged += UpdateIcon;
 
-            // primeiro tenta ficar dentro da barra de tarefas, perto do relógio; se não der, vai para a bandeja
-            _button = new TaskbarMicButton();
-            _button.Clicked += b => _ui.BeginInvoke(new Action(() => { if (b == 1) ToggleMute(); else _flyout.Toggle(); }));
-            if (!_button.TryStart())
+            // fica dentro da barra de tarefas, perto do relógio (separado do ícone do Utilo).
+            // Logo depois de ligar o PC a barra pode ainda não estar pronta: tenta de novo por um tempo.
+            if (!TryButton())
             {
-                _button = null;
-                Shell.Log("sem botão na barra, usando a bandeja");
-                _tray = new Forms.NotifyIcon { Visible = true };
-                _tray.MouseUp += (s, e) =>
+                int tries = 0;
+                var retry = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                retry.Tick += (s, e) =>
                 {
-                    if (e.Button == Forms.MouseButtons.Left) _flyout.Toggle();
-                    else if (e.Button == Forms.MouseButtons.Middle) ToggleMute();
+                    if (_flyout == null) { retry.Stop(); return; }
+                    if (TryButton()) { retry.Stop(); UpdateIcon(); return; }
+                    if (++tries >= 10) { retry.Stop(); UseTray(); UpdateIcon(); }
                 };
-                var menu = new Forms.ContextMenuStrip();
-                menu.Items.Add("Ligar ou desligar o microfone", null, (s, e) => ToggleMute());
-                menu.Items.Add("Configurações de som", null, (s, e) =>
-                {
-                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
-                });
-                _tray.ContextMenuStrip = menu;
+                retry.Start();
             }
             UpdateIcon();
             // mudo trocado por outro programa (Teams, Discord...): atualiza o ícone
@@ -51,6 +44,33 @@ namespace Utilo.Addons.Microfone
             _watch.Tick += (s, e) => UpdateIcon();
             _watch.Start();
             Shell.Log("ativo");
+        }
+
+        static bool TryButton()
+        {
+            var b = new TaskbarMicButton();
+            b.Clicked += x => _ui.BeginInvoke(new Action(() => { if (x == 1) ToggleMute(); else _flyout?.Toggle(); }));
+            if (!b.TryStart()) { Shell.Log("botão na barra ainda não deu"); return false; }
+            _button = b;
+            return true;
+        }
+
+        static void UseTray()
+        {
+            Shell.Log("sem botão na barra, usando a bandeja");
+            _tray = new Forms.NotifyIcon { Visible = true };
+            _tray.MouseUp += (s, e) =>
+            {
+                if (e.Button == Forms.MouseButtons.Left) _flyout.Toggle();
+                else if (e.Button == Forms.MouseButtons.Middle) ToggleMute();
+            };
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("Ligar ou desligar o microfone", null, (s, e) => ToggleMute());
+            menu.Items.Add("Configurações de som", null, (s, e) =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
+            });
+            _tray.ContextMenuStrip = menu;
         }
 
         public static void Stop()

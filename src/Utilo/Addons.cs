@@ -94,6 +94,30 @@ namespace Utilo
         public string ZipName => "Utilo-" + Id + ".zip";
         public bool Installed => File.Exists(DllPath);
 
+        // Qual cópia está instalada: a que veio com o instalador (teste) ou a versão do Utilo.
+        // Quando o Utilo é atualizado, o complemento é trocado também.
+        string StampPath => System.IO.Path.Combine(Dir, ".versao");
+        string LocalZip => System.IO.Path.Combine(AppContext.BaseDirectory, "complementos", ZipName);
+        string WantedStamp()
+        {
+            try
+            {
+                var f = new FileInfo(LocalZip);
+                if (f.Exists) return $"local:{f.Length}:{f.LastWriteTimeUtc.Ticks}";
+            }
+            catch { }
+            return "v" + App.VersionText;
+        }
+        public bool Outdated
+        {
+            get
+            {
+                if (!Installed) return false;
+                try { return !File.Exists(StampPath) || File.ReadAllText(StampPath).Trim() != WantedStamp(); }
+                catch { return true; }
+            }
+        }
+
         /// <summary>Baixa e instala o complemento. Primeiro tenta o GitHub; se o instalador trouxe uma cópia (versões de teste), usa ela.</summary>
         public async Task<string> InstallAsync()
         {
@@ -101,7 +125,7 @@ namespace Utilo
             try
             {
                 bool ok = false;
-                var local = System.IO.Path.Combine(AppContext.BaseDirectory, "complementos", ZipName);
+                var local = LocalZip;
                 if (File.Exists(local)) { File.Copy(local, tmp, true); ok = true; }
                 else
                 {
@@ -127,6 +151,7 @@ namespace Utilo
                     if (Directory.Exists(Dir)) { try { Directory.Delete(Dir, true); } catch { } }
                     Directory.CreateDirectory(Dir);
                     ZipFile.ExtractToDirectory(tmp, Dir, true);
+                    File.WriteAllText(StampPath, WantedStamp());
                 });
                 return Installed ? null : "O download veio incompleto. Tente de novo.";
             }

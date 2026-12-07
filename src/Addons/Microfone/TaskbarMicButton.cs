@@ -15,6 +15,7 @@ namespace Utilo.Addons.Microfone
     public sealed class TaskbarMicButton
     {
         public event Action<int> Clicked; // 0 esquerdo, 1 meio, 2 direito (chamado fora da linha da interface)
+        static int _count;
         Thread _thread;
         volatile IntPtr _hwnd;
         volatile bool _running;
@@ -70,7 +71,7 @@ namespace Utilo.Addons.Microfone
                 if (_proc == null)
                 {
                     _proc = Proc;
-                    _cls = "Utilo.TaskbarMic." + Environment.ProcessId;
+                    _cls = "Utilo.TaskbarMic." + Environment.ProcessId + "." + Interlocked.Increment(ref _count);
                     var wc = new WNDCLASSEX
                     {
                         cbSize = Marshal.SizeOf<WNDCLASSEX>(),

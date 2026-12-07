@@ -30,8 +30,8 @@ namespace Utilo.Addons.Microfone
 
             // engrenagem no canto, com um respiro em volta
             var gear = Geometry.Parse(GearData).Clone();
-            gear.Transform = new MatrixTransform(0.36, 0, 0, 0.36, 12.4 - 3.6, 12.4 - 3.6);
-            var hole = new EllipseGeometry(new Point(12.4, 12.4), 4.6, 4.6);
+            gear.Transform = new MatrixTransform(0.4, 0, 0, 0.4, 12.3 - 4.0, 12.3 - 4.0);
+            var hole = new EllipseGeometry(new Point(12.3, 12.3), 4.9, 4.9);
             mic = Geometry.Combine(mic, hole, GeometryCombineMode.Exclude, null);
 
             var g = new DrawingGroup();

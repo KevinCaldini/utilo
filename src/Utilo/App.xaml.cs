@@ -189,14 +189,27 @@ namespace Utilo
             _host = new AddonHost();
             _watcher = new FileInUseWatcher();
             _watcher.Detected += OnFileInUse;
-            ApplySettings();
+            _ = UpdateAddonsThenApply();
 
-            var promote = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            // o ícone do Utilo fica dentro da setinha dos ícones ocultos (desfaz o que o teste anterior fez)
+            var unpromote = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             int tries = 0;
-            promote.Tick += (s, ev) => { tries++; if (TrayPromoter.TryPromoteOnce() || tries >= 5) promote.Stop(); };
-            promote.Start();
+            unpromote.Tick += (s, ev) => { tries++; if (TrayPromoter.UndoOnce() || tries >= 5) unpromote.Stop(); };
+            unpromote.Start();
 
             if (showNow) Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout()), DispatcherPriority.ApplicationIdle);
+        }
+
+        // complementos ativados que ficaram de uma versão anterior são trocados antes de carregar
+        async System.Threading.Tasks.Task UpdateAddonsThenApply()
+        {
+            var st = Settings.Load();
+            foreach (var a in Addon.All.Where(a => st.Enabled.Contains(a.Id) && a.Outdated))
+            {
+                var err = await a.InstallAsync();
+                Log.Write("atualizar complemento " + a.Id + ": " + (err ?? "ok"));
+            }
+            ApplySettings();
         }
 
         void ApplySettings()
@@ -261,16 +274,15 @@ namespace Utilo
         }
     }
 
-    /// <summary>No Windows 11 ícones novos ficam escondidos no "^". Na primeira vez, mostra direto na barra.</summary>
+    /// <summary>O teste 3 colocava o ícone do Utilo direto na barra. Agora ele fica na setinha: desfaz uma vez.</summary>
     internal static class TrayPromoter
     {
-        public static bool TryPromoteOnce()
+        public static bool UndoOnce()
         {
             try
             {
-                var dir = Settings.Folder;
-                var flag = Path.Combine(dir, "tray-promoted");
-                if (File.Exists(flag)) return true;
+                var flag = Path.Combine(Settings.Folder, "tray-promoted");
+                if (!File.Exists(flag)) return true;
                 var exe = Environment.ProcessPath ?? "";
                 using var root = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
                 if (root == null) return false;
@@ -280,9 +292,8 @@ namespace Utilo
                     var path = k?.GetValue("ExecutablePath") as string;
                     if (path == null) continue;
                     if (!string.Equals(ExpandKnownFolder(path), exe, StringComparison.OrdinalIgnoreCase)) continue;
-                    k.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
-                    Directory.CreateDirectory(dir);
-                    File.WriteAllText(flag, DateTime.Now.ToString("o"));
+                    k.SetValue("IsPromoted", 0, RegistryValueKind.DWord);
+                    File.Delete(flag);
                     return true;
                 }
             }
