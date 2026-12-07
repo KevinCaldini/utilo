@@ -170,6 +170,8 @@ namespace Utilo.Addons.Espiar
                 DwmSetWindowAttribute(Handle, 33, ref round, 4);  // cantos arredondados
                 if (DwmSetWindowAttribute(Handle, 38, ref acrylic, 4) != 0) // fundo Acrylic (Windows 11)
                     Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
+                // sem os botões do Windows (minimizar, maximizar, X) que apareciam por cima dos nossos e não funcionavam
+                SetWindowLong(Handle, -16, GetWindowLong(Handle, -16) & ~(0x00080000 | 0x00020000 | 0x00010000));
             };
             PreviewKeyDown += (s, e) =>
             {
@@ -294,10 +296,41 @@ namespace Utilo.Addons.Espiar
             Top = wa.Top + (wa.Height - h) / 2;
 
             if (!IsVisible) Show();
-            Activate();
+            BringToFront();
             if (kind == Kind.Web) _ = NavigateAsync(path);
             else Focus();
         }
+
+        // Traz a prévia para a frente de verdade. O Windows só deixa quem está na frente passar o foco,
+        // então junta por um instante com a linha do Explorador (que está na frente) para poder passar.
+        void BringToFront()
+        {
+            var me = new WindowInteropHelper(this).Handle;
+            var fg = GetForegroundWindow();
+            uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, IntPtr.Zero) : 0;
+            uint myThread = GetCurrentThreadId();
+            bool attached = fgThread != 0 && fgThread != myThread && AttachThreadInput(myThread, fgThread, true);
+            try
+            {
+                SetWindowPos(me, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002); // por cima de tudo...
+                SetWindowPos(me, new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002); // ...e volta a ser janela normal, já na frente
+                BringWindowToTop(me);
+                SetForegroundWindow(me);
+                Activate();
+            }
+            finally { if (attached) AttachThreadInput(myThread, fgThread, false); }
+            if (GetForegroundWindow() != me) Shell.Log("prévia: o Windows não deixou vir para a frente");
+        }
+
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         // ---------------- conteúdo ----------------
 

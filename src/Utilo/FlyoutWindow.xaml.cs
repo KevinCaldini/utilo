@@ -229,9 +229,8 @@ namespace Utilo
                     if (IsVisible && !_closing && !_animating) MoveTo(_ty); // volta para logo abaixo da barra
                     return;
                 }
-                Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOSIZE | 0x0002 /*NOMOVE*/ | SWP_NOACTIVATE);
+                MoveTo(_ty); // logo abaixo da barra (a sombra não escurece a barra), mas acima da janelinha que está sumindo
             };
-            Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOSIZE | 0x0002 | SWP_NOACTIVATE);
             // fechar a janelinha pode tirar o foco do painel por um instante: não fecha por isso e pega o foco de volta
             _hold++;
             Utilo.Addons.SlideAnimator.DismissOverflow();

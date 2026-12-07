@@ -34,7 +34,7 @@ namespace Utilo.Addons.Espiar
 
         static bool OnKey(int vk, bool down, bool repeat)
         {
-            if (!down) return false;
+            if (!down) return vk == VK_SPACE && OnSpaceUp();
             // prévia na frente: Espaço/Esc fecham, setas trocam de arquivo, Enter abre
             if (_win != null && _win.IsVisible && Shell.GetForegroundWindow() == _win.Handle)
             {
@@ -52,11 +52,27 @@ namespace Utilo.Addons.Espiar
             if (KeyboardHook.Ctrl || KeyboardHook.Alt || KeyboardHook.Shift || KeyboardHook.Win) return false;
             var kind = Shell.ForegroundFileList(out IntPtr top);
             if (kind == ExplorerKind.None) return false;
-            if (repeat) return true;
-            // Espaço de novo com a prévia aberta: fecha (igual ao Mac)
-            if (_win != null && _win.IsVisible) { Post(() => _win.HidePreview(false)); return true; }
-            Post(() => Open(top, kind));
+            // Só um toque abre (apertar e soltar rápido). Segurar o Espaço não faz nada.
+            if (!repeat) { _spaceAt = DateTime.Now; _spaceHeld = false; _spaceTop = top; _spaceKind = kind; }
+            else _spaceHeld = true;
             return true;
+        }
+
+        static DateTime _spaceAt;
+        static bool _spaceHeld;
+        static IntPtr _spaceTop;
+        static ExplorerKind _spaceKind;
+
+        // soltou o Espaço: se foi um toque rápido no Explorador, abre (ou fecha, se a prévia já estava aberta)
+        static bool OnSpaceUp()
+        {
+            if (_spaceTop == IntPtr.Zero) return false;
+            var top = _spaceTop; var kind = _spaceKind;
+            _spaceTop = IntPtr.Zero;
+            if (_spaceHeld || (DateTime.Now - _spaceAt).TotalMilliseconds > 350) return false;
+            if (_win != null && _win.IsVisible) { Post(() => _win.HidePreview(false)); return false; }
+            Post(() => Open(top, kind));
+            return false;
         }
 
         static void Post(Action a) => Dispatcher.CurrentDispatcher.BeginInvoke(a, DispatcherPriority.Input);
