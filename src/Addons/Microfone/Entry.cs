@@ -8,7 +8,6 @@ namespace Utilo.Addons.Microfone
     /// <summary>Complemento "Microfone na bandeja": ícone ao lado do relógio que abre o painel do microfone.</summary>
     public static class Entry
     {
-        static Forms.NotifyIcon _tray;
         static MicFlyout _flyout;
         static Icon _icon;
         static bool? _lastMute;
@@ -24,20 +23,8 @@ namespace Utilo.Addons.Microfone
             _flyout = new MicFlyout();
             _flyout.MuteChanged += UpdateIcon;
 
-            // fica dentro da barra de tarefas, perto do relógio (separado do ícone do Utilo).
-            // Logo depois de ligar o PC a barra pode ainda não estar pronta: tenta de novo por um tempo.
-            if (!TryButton())
-            {
-                int tries = 0;
-                var retry = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                retry.Tick += (s, e) =>
-                {
-                    if (_flyout == null) { retry.Stop(); return; }
-                    if (TryButton()) { retry.Stop(); UpdateIcon(); return; }
-                    if (++tries >= 10) { retry.Stop(); UseTray(); UpdateIcon(); }
-                };
-                retry.Start();
-            }
+            // ícone próprio na área de notificação, separado do ícone do Utilo (dá para arrastar para perto do microfone do Windows)
+            UseTray();
             UpdateIcon();
             // mudo trocado por outro programa (Teams, Discord...): atualiza o ícone
             _watch = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -55,29 +42,38 @@ namespace Utilo.Addons.Microfone
             return true;
         }
 
+        static Forms.ContextMenuStrip _menu;
+        static MicTrayIcon _tray;
+
         static void UseTray()
         {
-            Shell.Log("sem botão na barra, usando a bandeja");
-            _tray = new Forms.NotifyIcon { Visible = true };
-            _tray.MouseUp += (s, e) =>
-            {
-                if (e.Button == Forms.MouseButtons.Left) _flyout.Toggle();
-                else if (e.Button == Forms.MouseButtons.Middle) ToggleMute();
-            };
-            var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Ligar ou desligar o microfone", null, (s, e) => ToggleMute());
-            menu.Items.Add("Configurações de som", null, (s, e) =>
+            _menu = new Forms.ContextMenuStrip();
+            _menu.Items.Add("Ligar ou desligar o microfone", null, (s, e) => ToggleMute());
+            _menu.Items.Add("Configurações de som", null, (s, e) =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
             });
-            _tray.ContextMenuStrip = menu;
+            _tray = new MicTrayIcon();
+            _tray.Clicked += b =>
+            {
+                if (b == 0) _flyout?.Toggle();
+                else if (b == 1) ToggleMute();
+                else
+                {
+                    SetForegroundWindow(_tray.Handle);
+                    _menu.Show(Forms.Cursor.Position);
+                }
+            };
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         public static void Stop()
         {
             _watch?.Stop();
             _button?.Stop(); _button = null;
-            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
+            if (_tray != null) { _tray.Dispose(); _tray = null; }
+            _menu?.Dispose(); _menu = null;
             try { _flyout?.Close(); } catch { }
             _flyout = null;
             _icon?.Dispose(); _icon = null;
@@ -97,8 +93,7 @@ namespace Utilo.Addons.Microfone
             if (_button != null) { _button.Muted = state; return; }
             if (_tray == null) return;
             string tip = !has ? "Sem microfone" : mute ? "Microfone desligado" : $"Microfone: {Math.Round(vol * 100)}%";
-            try { _tray.Text = tip.Length > 63 ? tip[..63] : tip; } catch { }
-            if (_lastMute == state && _icon != null) return;
+            if (_lastMute == state && _icon != null) { _tray.Update(null, tip); return; }
             _lastMute = state;
             bool light = false;
             try
@@ -109,7 +104,7 @@ namespace Utilo.Addons.Microfone
             catch { }
             var old = _icon;
             _icon = MicIcon.TrayIcon(Math.Max(16, Forms.SystemInformation.SmallIconSize.Width), light ? System.Windows.Media.Color.FromRgb(28, 28, 28) : System.Windows.Media.Colors.White, state);
-            _tray.Icon = _icon;
+            _tray.Update(_icon, tip);
             old?.Dispose();
         }
     }
