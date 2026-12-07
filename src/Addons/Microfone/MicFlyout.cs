@@ -184,7 +184,10 @@ namespace Utilo.Addons.Microfone
             };
             _vol.PreviewMouseWheel += (s, e) => { _vol.Value = Math.Clamp(_vol.Value + (e.Delta > 0 ? 2 : -2), 0, 100); e.Handled = true; };
             F<Button>("MuteBtn").Click += (s, e) => { if (Audio.Get(out _, out bool m)) { Audio.SetMute(!m); RefreshMute(); } };
-            F<Button>("ExpandBtn").Click += (s, e) => ToggleDevices();
+            var expand = F<Button>("ExpandBtn");
+            expand.ClickMode = ClickMode.Press; // abre já ao apertar, como no Windows
+            expand.Click += (s, e) => ToggleDevices();
+            PreviewMouseLeftButtonDown += (s, e) => Trace("clique em " + DescribeHit(e.OriginalSource as DependencyObject));
             F<Button>("SettingsBtn").Click += (s, e) =>
             {
                 HideFlyout();
@@ -296,6 +299,7 @@ namespace Utilo.Addons.Microfone
         void ToggleDevices()
         {
             bool open = _devicesBox.Visibility != Visibility.Visible;
+            Trace("lista de entradas: " + (open ? "abrir" : "fechar"));
             if (open) RefreshDevices();
             _devicesBox.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             KeepAboveTaskbar();
@@ -311,6 +315,13 @@ namespace Utilo.Addons.Microfone
             if (IsVisible && !_closing) { HideFlyout(); return; }
             if ((DateTime.Now - LastHidden).TotalMilliseconds < 250) return; // o clique no ícone acabou de fechar
             ShowFlyout();
+        }
+
+        static string DescribeHit(DependencyObject d)
+        {
+            for (; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d is FrameworkElement f && !string.IsNullOrEmpty(f.Name) && f.Name != "Bd") return f.Name;
+            return "?";
         }
 
         void Trace(string what) => Shell.Log($"painel: {what} (visível={IsVisible}, fechando={_closing}, animando={_animating})");
@@ -386,6 +397,7 @@ namespace Utilo.Addons.Microfone
             UpdateLayout();
             if (!_animating) { ComputeTarget(); MoveTo(_ty); }
             Dispatcher.BeginInvoke(new Action(() => { if (IsVisible && !_closing && !_animating) { ComputeTarget(); MoveTo(_ty); } }), DispatcherPriority.Loaded);
+            if (GetWindowRect(new WindowInteropHelper(this).Handle, out var r)) Trace($"altura agora {r.B - r.T}px, topo {r.T}");
         }
 
         void MoveTo(int y)

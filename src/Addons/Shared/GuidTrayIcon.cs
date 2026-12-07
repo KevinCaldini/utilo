@@ -22,6 +22,7 @@ namespace Utilo.Addons
         bool _useGuid = true, _added;
         IntPtr _hIcon;
         string _tip;
+        DateTime _dblAt = DateTime.MinValue;
 
         public event Action<int> Clicked; // 0 esquerdo, 1 meio, 2 direito
 
@@ -88,7 +89,9 @@ namespace Utilo.Addons
                 if (ev != 0x200) Shell.Log($"ícone {_tipHint}: evento 0x{ev:X}");
                 // Com NOTIFYICON_VERSION_4 um clique chega como WM_LBUTTONUP *e* NIN_SELECT.
                 // Só o NIN_SELECT vale; tratar os dois abria e já fechava o painel (o "abre até a metade e some").
-                if (ev == NIN_SELECT || ev == NIN_KEYSELECT) Clicked?.Invoke(0);
+                // o segundo clique de um clique duplo (0x203) não conta: senão o painel fecha e abre de novo
+                if (ev == 0x203) { _dblAt = DateTime.Now; return; }
+                if (ev == NIN_SELECT || ev == NIN_KEYSELECT) { if ((DateTime.Now - _dblAt).TotalMilliseconds > 600) Clicked?.Invoke(0); }
                 else if (ev == WM_MBUTTONUP) Clicked?.Invoke(1);
                 else if (ev == WM_CONTEXTMENU) Clicked?.Invoke(2);
                 return;

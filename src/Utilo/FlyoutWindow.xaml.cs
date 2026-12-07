@@ -198,7 +198,7 @@ namespace Utilo
             {
                 _animating = false;
                 Trace($"animação {(opening ? "abrir" : "fechar")} terminou");
-                if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); } }
+                if (opening) { if (!_closing) { ComputeTarget(); MoveTo(_ty); KeepAboveOverflow(); } }
                 else if (_closing) FinishHide();
             });
         }
@@ -209,6 +209,29 @@ namespace Utilo
             if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
             var tray = FindWindow("Shell_TrayWnd", null);
             return tray != IntPtr.Zero ? tray : Native.HWND_TOPMOST;
+        }
+
+        // Aberto pela setinha dos ocultos: a janelinha dela ainda some devagar e voltaria por cima do painel.
+        // Depois que o painel já subiu (não encosta mais na barra), fica por cima dela até ela sumir.
+        void KeepAboveOverflow()
+        {
+            if (!Utilo.Addons.SlideAnimator.OverflowOpen()) return;
+            var h = new WindowInteropHelper(this).Handle;
+            var started = DateTime.Now;
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            t.Tick += (s, e) =>
+            {
+                bool open = Utilo.Addons.SlideAnimator.OverflowOpen();
+                if (!IsVisible || _closing || _animating || !open || (DateTime.Now - started).TotalMilliseconds > 2000)
+                {
+                    t.Stop();
+                    if (IsVisible && !_closing && !_animating) MoveTo(_ty); // volta para logo abaixo da barra
+                    return;
+                }
+                Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOSIZE | 0x0002 /*NOMOVE*/ | SWP_NOACTIVATE);
+            };
+            Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOSIZE | 0x0002 | SWP_NOACTIVATE);
+            t.Start();
         }
 
         static int CurrentY(IntPtr h) => GetWindowRect(h, out var r) ? r.Top : 0;
