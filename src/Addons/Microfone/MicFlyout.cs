@@ -82,7 +82,7 @@ namespace Utilo.Addons.Microfone
           <Border x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Margin='0,0,0,2'>
             <Grid>
               <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='0,0,0,0' Visibility='{TemplateBinding Tag}'/>
-              <ContentPresenter Margin='14,12,12,13'/>
+              <ContentPresenter Margin='11,12,12,13'/>
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
@@ -101,7 +101,7 @@ namespace Utilo.Addons.Microfone
         <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
 
         <!-- volume -->
-        <Grid Margin='16,18,12,18'>
+        <Grid Margin='13,18,12,18'>
           <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
           <Button x:Name='MuteBtn' Style='{StaticResource Icon}' Width='34' Height='34' Margin='-6,0,6,0'>
             <Grid Width='18' Height='18'>
@@ -121,15 +121,15 @@ namespace Utilo.Addons.Microfone
         <!-- entradas -->
         <Border x:Name='DevicesWrap' Grid.Row='1' ClipToBounds='True' VerticalAlignment='Top'>
         <StackPanel x:Name='DevicesBox' Margin='4,0,4,10' Visibility='Collapsed' VerticalAlignment='Top'>
-          <TextBlock Text='Entrada de áudio' FontSize='14' FontWeight='SemiBold' Foreground='#FFFFFF' Margin='14,2,0,12'/>
+          <TextBlock Text='Entrada de áudio' FontSize='14' FontWeight='SemiBold' Foreground='#FFFFFF' Margin='11,2,0,12'/>
           <StackPanel x:Name='Devices'/>
-          <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='14' Foreground='#C8C8C8' Margin='14,4,0,8' Visibility='Collapsed'/>
+          <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='14' Foreground='#C8C8C8' Margin='11,4,0,8' Visibility='Collapsed'/>
         </StackPanel>
         </Border>
 
         <!-- rodapé -->
         <Border Grid.Row='2' Background='#26000000' BorderBrush='#14FFFFFF' BorderThickness='0,1,0,0'>
-          <Grid Margin='14,6,8,6'>
+          <Grid Margin='11,6,8,6'>
             <TextBlock x:Name='DeviceName' FontSize='12' Foreground='#C8C8C8' VerticalAlignment='Center' TextTrimming='CharacterEllipsis' Margin='0,0,40,0'/>
             <Button x:Name='SettingsBtn' Style='{StaticResource Icon}' Width='32' Height='32' HorizontalAlignment='Right' ToolTip='Configurações de som'>
               <Path Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.2' StrokeLineJoin='Round'
@@ -308,53 +308,62 @@ namespace Utilo.Addons.Microfone
             }
         }
 
-        // A lista de entradas abre como no painel de som do Windows: o painel cresce para cima, suave,
-        // e a lista vai aparecendo embaixo do volume. Fechar faz o caminho inverso.
+        // A lista de entradas: o painel muda de tamanho de uma vez só (tamanho e posição no mesmo passo, a base fica
+        // presa acima da barra) e a lista aparece deslizando e clareando. Redimensionar a janela a cada quadro deixava
+        // os nomes borrados e sobrepostos (o Windows estica o quadro antigo enquanto o novo não fica pronto).
         void ToggleDevices()
         {
             if (_listAnimating) return;
             bool open = _devicesBox.Visibility != Visibility.Visible;
             Trace("lista de entradas: " + (open ? "abrir" : "fechar"));
-            var h = new WindowInteropHelper(this).Handle;
-            if (!GetWindowRect(h, out var r)) { _devicesBox.Visibility = open ? Visibility.Visible : Visibility.Collapsed; return; }
-            double scale = Scale(out _, out _);
-            if (open) _devicesBox.Visibility = Visibility.Visible;
-            _devicesBox.Measure(new Size(_devWrap.ActualWidth > 0 ? _devWrap.ActualWidth : ActualWidth, double.PositiveInfinity));
-            double full = _devicesBox.DesiredSize.Height;
-            double from = open ? 0 : _devWrap.ActualHeight, to = open ? full : 0;
-            double startWin = ActualHeight;
-            int bottom = r.B, wpx = r.R - r.L;
-            var tray = FindWindow("Shell_TrayWnd", null);
-            IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
-
-            _listAnimating = true;
-            SizeToContent = SizeToContent.Manual;
-            _devWrap.Height = from;
-            _chevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 90 : 0, TimeSpan.FromMilliseconds(open ? 220 : 180)));
-            double ms = open ? 220 : 180;
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            EventHandler frame = null;
-            frame = (s, e) =>
+            _chevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 90 : 0, TimeSpan.FromMilliseconds(160)));
+            var tr = _devicesBox.RenderTransform as TranslateTransform;
+            if (tr == null) { tr = new TranslateTransform(); _devicesBox.RenderTransform = tr; }
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            if (open)
             {
-                double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
-                double k = open ? 1 - Math.Pow(1 - t, 3) : t * t * (3 - 2 * t);
-                double cur = from + (to - from) * k;
-                _devWrap.Height = cur;
-                double win = startWin + (cur - from);
-                Height = win;
-                int hpx = (int)Math.Round(win * scale);
-                SetWindowPos(h, after, r.L, bottom - hpx, wpx, hpx, 0x0010 /*NOACTIVATE*/);
-                if (t < 1) return;
-                CompositionTarget.Rendering -= frame;
-                if (!open) _devicesBox.Visibility = Visibility.Collapsed;
-                _devWrap.Height = double.NaN;
-                SizeToContent = SizeToContent.Height;
-                _listAnimating = false;
-                KeepAboveTaskbar();
-            };
-            CompositionTarget.Rendering += frame;
+                _devicesBox.Opacity = 0;
+                tr.Y = -10;
+                _devicesBox.Visibility = Visibility.Visible;
+                ResizeAtOnce();
+                _devicesBox.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+                tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+            }
+            else
+            {
+                _listAnimating = true;
+                var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(110));
+                fade.Completed += (s, e) =>
+                {
+                    _devicesBox.BeginAnimation(OpacityProperty, null);
+                    _devicesBox.Opacity = 1;
+                    _devicesBox.Visibility = Visibility.Collapsed;
+                    _listAnimating = false;
+                    ResizeAtOnce();
+                };
+                _devicesBox.BeginAnimation(OpacityProperty, fade);
+                tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -8, TimeSpan.FromMilliseconds(110)));
+            }
         }
 
+        // mede o conteúdo e aplica tamanho e posição numa chamada só (a base continua no mesmo lugar)
+        void ResizeAtOnce()
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            if (!IsVisible || !GetWindowRect(h, out var r)) return;
+            double scale = Scale(out _, out _);
+            _root.Measure(new Size(ActualWidth, double.PositiveInfinity));
+            double want = Math.Min(_root.DesiredSize.Height, MaxHeight);
+            _listAnimating = true; // o SizeChanged não reposiciona por conta própria agora
+            SizeToContent = SizeToContent.Manual;
+            Height = want;
+            int hpx = (int)Math.Round(want * scale);
+            var tray = FindWindow("Shell_TrayWnd", null);
+            SetWindowPos(h, tray != IntPtr.Zero ? tray : new IntPtr(-1), r.L, r.B - hpx, r.R - r.L, hpx, 0x0010);
+            UpdateLayout();
+            SizeToContent = SizeToContent.Height;
+            _listAnimating = false;
+        }
 
         // ---------------- abrir / fechar ----------------
 
@@ -387,6 +396,7 @@ namespace Utilo.Addons.Microfone
             _shownAt = DateTime.Now;
             if (!wasVisible && _devicesBox.Visibility == Visibility.Visible)
             {
+                _devicesBox.BeginAnimation(OpacityProperty, null); _devicesBox.Opacity = 1;
                 _devicesBox.Visibility = Visibility.Collapsed;
                 _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
                 _chevron.Angle = 0;
@@ -443,6 +453,7 @@ namespace Utilo.Addons.Microfone
                 Hide();
                 Trace("escondido");
                 _closing = false;
+                _devicesBox.BeginAnimation(OpacityProperty, null); _devicesBox.Opacity = 1;
                 _devicesBox.Visibility = Visibility.Collapsed;
                 _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
                 _chevron.Angle = 0;
