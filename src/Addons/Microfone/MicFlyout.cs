@@ -119,11 +119,13 @@ namespace Utilo.Addons.Microfone
         </Grid>
 
         <!-- entradas -->
-        <StackPanel x:Name='DevicesBox' Grid.Row='1' Margin='4,0,4,10' Visibility='Collapsed'>
+        <Border x:Name='DevicesWrap' Grid.Row='1' ClipToBounds='True' VerticalAlignment='Top'>
+        <StackPanel x:Name='DevicesBox' Margin='4,0,4,10' Visibility='Collapsed' VerticalAlignment='Top'>
           <TextBlock Text='Entrada de áudio' FontSize='14' FontWeight='SemiBold' Foreground='#FFFFFF' Margin='14,2,0,12'/>
           <StackPanel x:Name='Devices'/>
           <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='14' Foreground='#C8C8C8' Margin='14,4,0,8' Visibility='Collapsed'/>
         </StackPanel>
+        </Border>
 
         <!-- rodapé -->
         <Border Grid.Row='2' Background='#26000000' BorderBrush='#14FFFFFF' BorderThickness='0,1,0,0'>
@@ -149,6 +151,8 @@ namespace Utilo.Addons.Microfone
         readonly TextBlock _volText, _deviceName, _noDevices;
         readonly Path _slash;
         readonly StackPanel _devicesBox, _devices;
+        readonly Border _devWrap;
+        bool _listAnimating;
         readonly DispatcherTimer _poll, _guard;
         bool _updating, _closing, _animating;
         const double Gap = 12;
@@ -175,7 +179,7 @@ namespace Utilo.Addons.Microfone
             _rootInner = F<Grid>("Root"); _surface = F<Border>("Surface"); _slide = F<TranslateTransform>("Slide"); _chevron = F<RotateTransform>("ChevronRot");
             _vol = F<Slider>("Vol"); _volText = F<TextBlock>("VolText"); _deviceName = F<TextBlock>("DeviceName");
             _noDevices = F<TextBlock>("NoDevices"); _slash = F<Path>("MuteSlash");
-            _devicesBox = F<StackPanel>("DevicesBox"); _devices = F<StackPanel>("Devices");
+            _devicesBox = F<StackPanel>("DevicesBox"); _devWrap = F<Border>("DevicesWrap"); _devices = F<StackPanel>("Devices");
 
             _vol.ValueChanged += (s, e) =>
             {
@@ -219,7 +223,15 @@ namespace Utilo.Addons.Microfone
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // WS_EX_TOOLWINDOW
                 ApplyBackdrop(h);
+                // registro: mostra se o clique chega na janela (antes de qualquer coisa do WPF)
+                HwndSource.FromHwnd(h)?.AddHook((IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
+                {
+                    if (msg == 0x201) Trace($"WM_LBUTTONDOWN em x={(short)((long)lp & 0xFFFF)} y={(short)(((long)lp >> 16) & 0xFFFF)}");
+                    else if (msg == 0x21) Trace("WM_MOUSEACTIVATE");
+                    return IntPtr.Zero;
+                });
             };
+            Activated += (s, e) => Trace("ganhou o foco");
             SizeChanged += (s, e) => KeepAboveTaskbar();
 
             // volume mudado em outro lugar enquanto o painel está aberto
@@ -296,15 +308,53 @@ namespace Utilo.Addons.Microfone
             }
         }
 
+        // A lista de entradas abre como no painel de som do Windows: o painel cresce para cima, suave,
+        // e a lista vai aparecendo embaixo do volume. Fechar faz o caminho inverso.
         void ToggleDevices()
         {
+            if (_listAnimating) return;
             bool open = _devicesBox.Visibility != Visibility.Visible;
             Trace("lista de entradas: " + (open ? "abrir" : "fechar"));
-            if (open) RefreshDevices();
-            _devicesBox.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            KeepAboveTaskbar();
-            _chevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 90 : 0, TimeSpan.FromMilliseconds(150)));
+            var h = new WindowInteropHelper(this).Handle;
+            if (!GetWindowRect(h, out var r)) { _devicesBox.Visibility = open ? Visibility.Visible : Visibility.Collapsed; return; }
+            double scale = Scale(out _, out _);
+            if (open) _devicesBox.Visibility = Visibility.Visible;
+            _devicesBox.Measure(new Size(_devWrap.ActualWidth > 0 ? _devWrap.ActualWidth : ActualWidth, double.PositiveInfinity));
+            double full = _devicesBox.DesiredSize.Height;
+            double from = open ? 0 : _devWrap.ActualHeight, to = open ? full : 0;
+            double startWin = ActualHeight;
+            int bottom = r.B, wpx = r.R - r.L;
+            var tray = FindWindow("Shell_TrayWnd", null);
+            IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
+
+            _listAnimating = true;
+            SizeToContent = SizeToContent.Manual;
+            _devWrap.Height = from;
+            _chevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 90 : 0, TimeSpan.FromMilliseconds(open ? 220 : 180)));
+            double ms = open ? 220 : 180;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            EventHandler frame = null;
+            frame = (s, e) =>
+            {
+                double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / ms);
+                double k = open ? 1 - Math.Pow(1 - t, 3) : t * t * (3 - 2 * t);
+                double cur = from + (to - from) * k;
+                _devWrap.Height = cur;
+                double win = startWin + (cur - from);
+                Height = win;
+                int hpx = (int)Math.Round(win * scale);
+                SetWindowPos(h, after, r.L, bottom - hpx, wpx, hpx, 0x0010 /*NOACTIVATE*/);
+                if (t < 1) return;
+                CompositionTarget.Rendering -= frame;
+                if (!open) _devicesBox.Visibility = Visibility.Collapsed;
+                _devWrap.Height = double.NaN;
+                SizeToContent = SizeToContent.Height;
+                _listAnimating = false;
+                KeepAboveTaskbar();
+            };
+            CompositionTarget.Rendering += frame;
         }
+
 
         // ---------------- abrir / fechar ----------------
 
@@ -335,6 +385,12 @@ namespace Utilo.Addons.Microfone
             bool wasVisible = IsVisible && !_closing;
             _closing = false;
             _shownAt = DateTime.Now;
+            if (!wasVisible && _devicesBox.Visibility == Visibility.Visible)
+            {
+                _devicesBox.Visibility = Visibility.Collapsed;
+                _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
+                _chevron.Angle = 0;
+            }
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
             SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();
@@ -343,7 +399,9 @@ namespace Utilo.Addons.Microfone
             int from = TaskbarOnTop() ? -px : px;
             if (!wasVisible) { ComputeTarget(); MoveTo(_ty + from); }
             Activate();
-            SetForegroundWindow(new WindowInteropHelper(this).Handle);
+            bool fg = SetForegroundWindow(new WindowInteropHelper(this).Handle);
+            var cap = GetCapture();
+            Trace($"na frente={fg}, captura do mouse={(cap == IntPtr.Zero ? "ninguém" : Shell.ClassOf(cap))}, lista={(_devicesBox.Visibility == Visibility.Visible ? "aberta" : "fechada")}");
             if (!wasVisible) StartSlide(true, from, 0, 230);
             _poll.Start();
             _guard.Start();
@@ -394,7 +452,7 @@ namespace Utilo.Addons.Microfone
         // quando o conteúdo muda de altura (lista de entradas), o painel cresce para cima, nunca para baixo da barra
         void KeepAboveTaskbar()
         {
-            if (!IsVisible || _closing) return;
+            if (!IsVisible || _closing || _listAnimating) return;
             UpdateLayout();
             if (!_animating) { ComputeTarget(); MoveTo(_ty); }
             Dispatcher.BeginInvoke(new Action(() => { if (IsVisible && !_closing && !_animating) { ComputeTarget(); MoveTo(_ty); } }), DispatcherPriority.Loaded);
@@ -458,6 +516,7 @@ namespace Utilo.Addons.Microfone
         [DllImport("dwmapi.dll")] static extern int DwmFlush();
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr GetCapture();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
 
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }

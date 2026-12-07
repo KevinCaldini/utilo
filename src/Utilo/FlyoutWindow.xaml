@@ -287,7 +287,7 @@
                         <Border Style="{StaticResource Card}">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Path Width="18" Height="18" Stretch="Uniform" Stroke="#FFB04C" VerticalAlignment="Top" Margin="0,1,0,0"
+                                <Path Width="18" Height="18" Stretch="Uniform" Stroke="#FFB04C" VerticalAlignment="Center"
                                       Data="M5,2.5 H11.5 L15,6 V8.5 M5,2.5 V17.5 H9 M11.5,2.5 V6 H15 M18,18 L15.6,15.6 M16.4,13 A3,3 0 1 1 10.4,13 A3,3 0 1 1 16.4,13 Z"
                                       StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 <StackPanel Grid.Column="1" Margin="12,0,12,0">
@@ -304,7 +304,7 @@
                                     <Border Style="{StaticResource Card}">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <Path Data="{Binding Glyph}" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding GlyphBrush}" VerticalAlignment="Top" Margin="0,1,0,0"
+                                            <Path Data="{Binding Glyph}" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding GlyphBrush}" VerticalAlignment="Center"
                                                   StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             <StackPanel Grid.Column="1" Margin="12,0,12,0">
                                                 <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
@@ -344,7 +344,7 @@
                     <Border Style="{StaticResource Card}" Visibility="{Binding FreeVisibility}">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Grid Width="28" Height="28" VerticalAlignment="Top" Margin="0,1,0,0">
+                            <Grid Width="28" Height="28" VerticalAlignment="Center">
                                 <Ellipse Fill="#6CCB5F"/>
                                 <Path Data="M8.5,14.5 L12.3,18 L19.5,10.5" Stroke="#1C1C1C" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                             </Grid>
