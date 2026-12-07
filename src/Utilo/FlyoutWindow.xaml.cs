@@ -94,6 +94,7 @@ namespace Utilo
             catch { }
             _closing = false;
             _shownAt = DateTime.Now;
+            _overTop = _mode != FlyoutMode.Attached && Utilo.Addons.SlideAnimator.OverflowOpen();
             if (!IsVisible)
             {
                 Left = -32000; Top = -32000;
@@ -177,6 +178,7 @@ namespace Utilo
             _animating = false;
             Utilo.Addons.SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, true);
             Hide();
+            Trace("escondido");
             _closing = false;
             if (_mode == FlyoutMode.Home) VM.Page = "home";
             _dialog = IntPtr.Zero;
@@ -203,9 +205,11 @@ namespace Utilo
         }
 
         // Na frente de tudo, mas logo abaixo da barra de tarefas: assim o painel "sai" de dentro dela.
+        bool _overTop; // aberto pela setinha dos ocultos: fica por cima de tudo, senão a janelinha dela cobre o painel
+
         IntPtr InsertAfter()
         {
-            if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
+            if (_mode == FlyoutMode.Attached || _overTop) return Native.HWND_TOPMOST;
             var tray = FindWindow("Shell_TrayWnd", null);
             return tray != IntPtr.Zero ? tray : Native.HWND_TOPMOST;
         }

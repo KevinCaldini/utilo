@@ -80,6 +80,20 @@ namespace Utilo.Addons
             if (on) ShowWindow(h, 0 /*SW_HIDE*/);
         }
 
+        /// <summary>A janelinha dos ícones ocultos (setinha) está aberta? Ela fica por cima da barra por um instante.</summary>
+        public static bool OverflowOpen()
+        {
+            foreach (var cls in new[] { "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow" })
+            {
+                var h = FindWindow(cls, null);
+                if (h != IntPtr.Zero && IsWindowVisible(h)) return true;
+            }
+            return false;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+
         const uint SWP_NOSIZE = 0x0001, SWP_NOACTIVATE = 0x0010;
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
