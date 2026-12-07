@@ -6,4 +6,4 @@
 - Também mostra serviços do Windows, o Explorador de Arquivos e terminais abertos dentro da pasta, com o botão certo para cada um.
 - "Fechar todos" quando tem mais de um programa segurando.
 - Funciona com vários arquivos e pastas selecionados de uma vez.
-- Complementos opcionais nas configurações, baixados só quando você ativa: "Espiar com a barra de espaço" e "Colar print como arquivo".
+- Complementos opcionais nas configurações, baixados só quando você ativa: "Espiar com a barra de espaço", "Colar print como arquivo" e "Cópia confiável" (Ctrl+Shift+V numa pasta: pausar, continuar, pular o que deu erro e conferir no fim).

@@ -65,6 +65,14 @@ namespace Utilo
                 Description = "Com uma imagem copiada, Ctrl+V numa pasta do Explorador cria um arquivo .png ali.",
                 Glyph = "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6,15 L8.8,11.5 L10.8,13.6 L12.3,12 L14,15 Z",
                 Color = Brushes_.Green
+            },
+            new Addon
+            {
+                Id = "copia", Assembly = "Utilo.Copia.dll",
+                Title = "Cópia confiável",
+                Description = "Copie arquivos e aperte Ctrl+Shift+V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
+                Glyph = "M7,2.5 H14.5 L17.5,5.5 V14 H7 Z M4.5,6 V17.5 H13 M10,9.5 L11.6,11.1 L14.6,8.1",
+                Color = Brushes_.Yellow
             }
         };
 
