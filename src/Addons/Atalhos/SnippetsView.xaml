@@ -121,7 +121,12 @@
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border CornerRadius="4" Background="#26FFC83D" Padding="6,1,6,2" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding DraftVisibility}">
+                                        <TextBlock Text="Rascunho" FontSize="11" Foreground="#FFD36B"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </StackPanel>
                                 <Border Grid.Column="1" Style="{StaticResource Tag}" Margin="12,0,0,0">
                                     <TextBlock Text="{Binding Code}" FontSize="11.5" Foreground="#9BDCFF" FontFamily="Cascadia Mono, Consolas"
                                                MaxWidth="140" TextTrimming="CharacterEllipsis" ToolTip="{Binding Code}"/>
@@ -132,7 +137,7 @@
                             </Border>
                             <Grid Margin="0,7,0,0">
                                 <TextBlock Text="{Binding Meta}" FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"/>
-                                <Button Style="{StaticResource RowAction}" Click="OnDeleteRow" ToolTip="Apagar" HorizontalAlignment="Right" Margin="0,-4,-4,-4" Width="24" Height="24">
+                                <Button Style="{StaticResource TrashAction}" Click="OnDeleteRow" ToolTip="Apagar" HorizontalAlignment="Right" Margin="0,-4,-4,-4">
                                     <Path Width="11" Height="11" Stretch="Uniform" StrokeThickness="1.3" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                           Data="M3,5 H17 M8,5 V3.5 C8,3.2 8.2,3 8.5,3 H11.5 C11.8,3 12,3.2 12,3.5 V5 M5,5 L5.9,16 C6,16.6 6.4,17 7,17 H13 C13.6,17 14,16.6 14.1,16 L15,5 M8.5,8.5 V13.5 M11.5,8.5 V13.5"/>
@@ -206,7 +211,7 @@
                 <Grid Margin="12,10">
                     <Button x:Name="DeleteButton" Style="{StaticResource Pill}" Content="Apagar" HorizontalAlignment="Left" Click="OnDeleteEditing"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Style="{StaticResource Pill}" Content="Cancelar" Margin="0,0,8,0" Click="OnBack"/>
+                        <Button Style="{StaticResource Pill}" Content="Cancelar" Margin="0,0,8,0" Click="OnCancel"/>
                         <Button Style="{StaticResource AccentPill}" Content="Salvar" MinWidth="76" Click="OnSave"/>
                     </StackPanel>
                 </Grid>
@@ -257,6 +262,22 @@
                 <Grid Margin="12,10">
                     <Button Style="{StaticResource Pill}" Content="Procurar o programa no PC" HorizontalAlignment="Left" Click="OnBrowseExe"/>
                 </Grid>
+            </Border>
+        </Grid>
+        <!-- confirmação: sobe de baixo, dentro da própria tela -->
+        <Grid x:Name="Confirm" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="10">
+            <Border x:Name="ConfirmDim" Background="#99000000" MouseLeftButtonUp="OnConfirmDim"/>
+            <Border x:Name="ConfirmSheet" VerticalAlignment="Bottom" Margin="12,0,12,12" CornerRadius="8" Background="#2C2C2C"
+                    BorderBrush="#26FFFFFF" BorderThickness="1" Padding="16,14,16,14">
+                <Border.RenderTransform><TranslateTransform x:Name="ConfirmSlide"/></Border.RenderTransform>
+                <StackPanel>
+                    <TextBlock x:Name="ConfirmTitle" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ConfirmDetail" FontSize="12" Foreground="#A8A8A8" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                        <Button Style="{StaticResource Pill}" Content="Cancelar" Margin="0,0,8,0" Click="OnConfirmNo" MinWidth="76"/>
+                        <Button Style="{StaticResource DangerPill}" Content="Apagar" Click="OnConfirmYes" MinWidth="76"/>
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

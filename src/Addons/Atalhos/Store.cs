@@ -19,6 +19,22 @@ namespace Utilo.Addons.Atalhos
         [JsonIgnore] public string ImagePath => Path.Combine(Store.ImagesDir, Id + ".png");
     }
 
+    /// <summary>Atalho que estava sendo escrito e não foi salvo. Some sozinho 24 horas depois da última mexida.</summary>
+    public sealed class Draft
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        /// <summary>Atalho que estava sendo editado (null = era um atalho novo).</summary>
+        public string ForId { get; set; }
+        public string Title { get; set; } = "";
+        public string Code { get; set; } = "";
+        public string Text { get; set; } = "";
+        public bool HasImage { get; set; }
+        /// <summary>A imagem foi trocada ou tirada no rascunho (se não, vale a do atalho).</summary>
+        public bool ImageChanged { get; set; }
+        public DateTime Updated { get; set; } = DateTime.Now;
+        [JsonIgnore] public string ImagePath => Path.Combine(Store.DraftsDir, Id + ".png");
+    }
+
     public sealed class BlockedApp
     {
         /// <summary>Nome do processo, sem .exe (ex.: "WhatsApp").</summary>
@@ -37,7 +53,10 @@ namespace Utilo.Addons.Atalhos
     {
         public static string Root => Disk.AppData("Atalhos");
         public static string ImagesDir => Path.Combine(Root, "imagens");
+        public static string DraftsDir => Path.Combine(Root, "rascunhos");
+        static string DraftsPath => Path.Combine(Root, "rascunhos.json");
         static string ListPath => Path.Combine(Root, "atalhos.json");
+        public static List<Draft> Drafts { get; private set; } = new();
         static string ConfigPath => Path.Combine(Root, "config.json");
 
         public static List<Snippet> Items { get; private set; } = new();
@@ -50,7 +69,32 @@ namespace Utilo.Addons.Atalhos
             catch (Exception ex) { Shell.Log("ler atalhos: " + ex.Message); Items = new(); }
             try { if (File.Exists(ConfigPath)) Settings = JsonSerializer.Deserialize<SnipSettings>(File.ReadAllText(ConfigPath)) ?? new(); }
             catch { Settings = new(); }
+            try { if (File.Exists(DraftsPath)) Drafts = JsonSerializer.Deserialize<List<Draft>>(File.ReadAllText(DraftsPath)) ?? new(); }
+            catch { Drafts = new(); }
             Directory.CreateDirectory(ImagesDir);
+            PurgeDrafts();
+        }
+
+        /// <summary>Tira os rascunhos que ninguém mexeu nas últimas 24 horas.</summary>
+        public static void PurgeDrafts()
+        {
+            var old = Drafts.Where(d => d.Updated < DateTime.Now.AddHours(-24)).ToList();
+            foreach (var d in old) DeleteDraft(d, false);
+            if (old.Count > 0) SaveDrafts();
+        }
+
+        public static void SaveDrafts()
+        {
+            try { Disk.WriteAtomic(DraftsPath, JsonSerializer.Serialize(Drafts, new JsonSerializerOptions { WriteIndented = true })); }
+            catch (Exception ex) { Shell.Log("salvar rascunhos: " + ex.Message); }
+        }
+
+        public static void DeleteDraft(Draft d, bool save = true)
+        {
+            if (d == null) return;
+            Drafts.Remove(d);
+            try { if (File.Exists(d.ImagePath)) File.Delete(d.ImagePath); } catch { }
+            if (save) SaveDrafts();
         }
 
         public static void Save()

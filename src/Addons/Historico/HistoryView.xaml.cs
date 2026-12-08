@@ -228,6 +228,15 @@ namespace Utilo.Addons.Historico
 
         // ---------------- usar um item ----------------
 
+        /// <summary>Botão de copiar: só põe na área de transferência (Ctrl+V), a tela continua aberta.</summary>
+        void OnCopy(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not ClipVM vm) return;
+            var data = Build(vm.Item);
+            if (data != null && ClipKit.Set(data)) ShowToast();
+        }
+
+        /// <summary>Clique no item: cola direto no campo onde você estava digitando.</summary>
         async Task Use(ClipItem item)
         {
             var data = Build(item);

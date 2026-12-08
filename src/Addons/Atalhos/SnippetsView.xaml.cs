@@ -23,6 +23,10 @@ namespace Utilo.Addons.Atalhos
         Action _back;
         string _page = "list";
         Snippet _editing;          // null = novo
+        Draft _draft;              // rascunho que está aberto no editor
+        bool _resume;              // a tela fechou no meio da edição: volta direto para ela
+        string _origTitle = "", _origCode = "", _origText = "";
+        Action _confirmed;
         byte[] _image;             // imagem do atalho em edição (PNG)
         bool _imageChanged;
 
@@ -31,12 +35,23 @@ namespace Utilo.Addons.Atalhos
             InitializeComponent();
             _panel = panel;
             PreviewKeyDown += OnKey;
+            // clicou fora no meio da edição: guarda como rascunho
+            _panel.Hidden += () => { if (_page == "edit") { SaveDraft(); _resume = _draft != null; } };
         }
 
         public void Prepare(Action back)
         {
             _back = back;
             Search.Text = "";
+            HideConfirm(false);
+            Store.PurgeDrafts();
+            if (_resume && _draft != null && Store.Drafts.Contains(_draft))
+            {
+                _resume = false;
+                OpenDraft(_draft);
+                return;
+            }
+            _resume = false;
             Show("list", 0);
             Dispatcher.BeginInvoke(new Action(() => Search.Focus()), System.Windows.Threading.DispatcherPriority.Input);
         }
@@ -72,7 +87,8 @@ namespace Utilo.Addons.Atalhos
         {
             switch (_page)
             {
-                case "edit": case "settings": Show("list", -1); Search.Focus(); break;
+                case "edit": SaveDraft(); Show("list", -1); Search.Focus(); break;
+                case "settings": Show("list", -1); Search.Focus(); break;
                 case "pick": ShowSettings(-1); break;
                 default:
                     if (_back == null) break;
@@ -87,7 +103,8 @@ namespace Utilo.Addons.Atalhos
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
-                if (_page == "list") _panel.HidePanel(); else GoBack();
+                if (Confirm.Visibility == Visibility.Visible) HideConfirm(true);
+                else if (_page == "list") _panel.HidePanel(); else GoBack();
             }
             else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && _page == "edit")
             {
@@ -104,15 +121,18 @@ namespace Utilo.Addons.Atalhos
             var items = Store.Items.AsEnumerable();
             if (q.Length > 0)
                 items = items.Where(s => Has(s.Title, q) || Has(s.Code, q) || Has(s.Text, q));
-            var list = items.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase).Select(s => new SnipVM(s)).ToList();
+            var drafts = Store.Drafts.Where(d => q.Length == 0 || Has(d.Title, q) || Has(d.Code, q) || Has(d.Text, q))
+                .OrderByDescending(d => d.Updated).Select(d => new SnipVM(d));
+            var list = drafts.Concat(items.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase).Select(s => new SnipVM(s))).ToList();
             if (list.Count > 0) list[^1].IsLast = true;
             List.ItemsSource = list;
             Empty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             CountText.Text = q.Length > 0 ? "Resultados" : "Seus atalhos";
             CountNumber.Text = list.Count > 0 ? list.Count.ToString() : "";
-            CountText.Visibility = CountNumber.Visibility = Store.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            EmptyText.Text = Store.Items.Count == 0 ? "Nenhum atalho ainda" : "Nada encontrado";
-            EmptyNew.Visibility = Store.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            bool none = Store.Items.Count == 0 && Store.Drafts.Count == 0;
+            CountText.Visibility = CountNumber.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
+            EmptyText.Text = none ? "Nenhum atalho ainda" : "Nada encontrado";
+            EmptyNew.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         }
 
         static bool Has(string s, string q) => s != null && Cmp.IndexOf(s, q, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
@@ -123,36 +143,125 @@ namespace Utilo.Addons.Atalhos
         {
             var src = e.OriginalSource as DependencyObject;
             if (PanelWindow.FindParent<ButtonBase>(src) != null) return;
-            if (PanelWindow.FindParent<ListBoxItem>(src)?.DataContext is SnipVM vm) Edit(vm.Item);
+            if (PanelWindow.FindParent<ListBoxItem>(src)?.DataContext is not SnipVM vm) return;
+            if (vm.Draft != null) OpenDraft(vm.Draft); else Edit(vm.Item);
         }
 
         void OnDeleteRow(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is not SnipVM vm) return;
-            Store.Delete(vm.Item);
-            Refresh();
+            if (vm.Draft != null)
+                AskConfirm("Apagar este rascunho?", vm.Title, () => { Store.DeleteDraft(vm.Draft); Refresh(); });
+            else
+                AskConfirm("Apagar este atalho?", $"{vm.Title}  ·  {vm.Code}", () => { Store.Delete(vm.Item); Refresh(); });
         }
+
+        // ---------------- confirmação que sobe dentro da tela ----------------
+
+        void AskConfirm(string title, string detail, Action yes)
+        {
+            _confirmed = yes;
+            ConfirmTitle.Text = title;
+            ConfirmDetail.Text = detail;
+            Confirm.Visibility = Visibility.Visible;
+            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            ConfirmDim.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            ConfirmSlide.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(60, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+            ConfirmSheet.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+        }
+
+        void HideConfirm(bool animate)
+        {
+            _confirmed = null;
+            if (Confirm.Visibility != Visibility.Visible) return;
+            if (!animate) { Confirm.Visibility = Visibility.Collapsed; return; }
+            var a = new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(130));
+            a.Completed += (s, e) => { if (_confirmed == null) Confirm.Visibility = Visibility.Collapsed; };
+            ConfirmDim.BeginAnimation(OpacityProperty, a);
+            ConfirmSheet.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(130)));
+            ConfirmSlide.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(40, TimeSpan.FromMilliseconds(130)));
+        }
+
+        void OnConfirmYes(object sender, RoutedEventArgs e)
+        {
+            var a = _confirmed;
+            HideConfirm(true);
+            a?.Invoke();
+        }
+
+        void OnConfirmNo(object sender, RoutedEventArgs e) => HideConfirm(true);
+        void OnConfirmDim(object sender, MouseButtonEventArgs e) => HideConfirm(true);
 
         // ---------------- criar / editar ----------------
 
         void OnNew(object sender, RoutedEventArgs e) => Edit(null);
 
-        void Edit(Snippet s)
+        void OpenDraft(Draft d)
+        {
+            var s = d.ForId != null ? Store.Items.FirstOrDefault(x => x.Id == d.ForId) : null;
+            Edit(s, d);
+        }
+
+        void Edit(Snippet s, Draft d = null)
         {
             _editing = s;
-            TitleBox.Text = s?.Title ?? "";
-            CodeBox.Text = s?.Code ?? "";
-            BodyBox.Text = s?.Text ?? "";
+            _draft = d;
+            _origTitle = s?.Title ?? ""; _origCode = s?.Code ?? ""; _origText = s?.Text ?? "";
+            TitleBox.Text = d?.Title ?? _origTitle;
+            CodeBox.Text = d?.Code ?? _origCode;
+            BodyBox.Text = d?.Text ?? _origText;
             CodeError.Visibility = Visibility.Collapsed;
-            _image = s != null && s.HasImage && File.Exists(s.ImagePath) ? File.ReadAllBytes(s.ImagePath) : null;
-            _imageChanged = false;
+            if (d != null && d.ImageChanged)
+            {
+                _image = d.HasImage && File.Exists(d.ImagePath) ? File.ReadAllBytes(d.ImagePath) : null;
+                _imageChanged = true;
+            }
+            else
+            {
+                _image = s != null && s.HasImage && File.Exists(s.ImagePath) ? File.ReadAllBytes(s.ImagePath) : null;
+                _imageChanged = false;
+            }
             ShowImage();
-            DeleteButton.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
+            DeleteButton.Visibility = s == null && d == null ? Visibility.Collapsed : Visibility.Visible;
             Show("edit", 1);
             Dispatcher.BeginInvoke(new Action(() => (s == null ? TitleBox : BodyBox).Focus()), System.Windows.Threading.DispatcherPriority.Input);
         }
 
         void OnCodeChanged(object sender, TextChangedEventArgs e) => CodeError.Visibility = Visibility.Collapsed;
+
+        bool Dirty => TitleBox.Text != _origTitle || CodeBox.Text != _origCode || BodyBox.Text != _origText || _imageChanged;
+
+        /// <summary>Saiu do editor sem salvar: guarda o que foi escrito como rascunho.</summary>
+        void SaveDraft()
+        {
+            if (!Dirty)
+            {
+                // voltou tudo ao que era: o rascunho não serve mais
+                if (_draft != null) { Store.DeleteDraft(_draft); _draft = null; }
+                return;
+            }
+            var d = _draft ?? new Draft { ForId = _editing?.Id };
+            d.Title = TitleBox.Text; d.Code = CodeBox.Text; d.Text = BodyBox.Text;
+            d.ImageChanged = _imageChanged;
+            d.HasImage = _image != null;
+            try
+            {
+                if (_imageChanged && _image != null) { Directory.CreateDirectory(Store.DraftsDir); File.WriteAllBytes(d.ImagePath, _image); }
+                else if (File.Exists(d.ImagePath)) File.Delete(d.ImagePath);
+            }
+            catch (Exception ex) { Shell.Log("imagem do rascunho: " + ex.Message); }
+            d.Updated = DateTime.Now;
+            if (!Store.Drafts.Contains(d)) Store.Drafts.Add(d);
+            Store.SaveDrafts();
+            _draft = d;
+        }
+
+        void OnCancel(object sender, RoutedEventArgs e)
+        {
+            if (_draft != null) { Store.DeleteDraft(_draft); _draft = null; }
+            _origTitle = TitleBox.Text; _origCode = CodeBox.Text; _origText = BodyBox.Text; _imageChanged = false; // não vira rascunho
+            Show("list", -1);
+        }
 
         void OnSave(object sender, RoutedEventArgs e)
         {
@@ -181,13 +290,22 @@ namespace Utilo.Addons.Atalhos
             s.HasImage = _image != null;
             if (_editing == null) Store.Items.Add(s);
             Store.Save();
+            if (_draft != null) { Store.DeleteDraft(_draft); _draft = null; }
+            _editing = s; _origTitle = TitleBox.Text; _origCode = CodeBox.Text; _origText = BodyBox.Text; _imageChanged = false;
             Show("list", -1);
         }
 
         void OnDeleteEditing(object sender, RoutedEventArgs e)
         {
-            if (_editing != null) Store.Delete(_editing);
-            Show("list", -1);
+            var name = TitleBox.Text.Trim().Length > 0 ? TitleBox.Text.Trim() : CodeBox.Text.Trim();
+            AskConfirm(_editing != null ? "Apagar este atalho?" : "Apagar este rascunho?", name, () =>
+            {
+                if (_draft != null) { Store.DeleteDraft(_draft); _draft = null; }
+                if (_editing != null) Store.Delete(_editing);
+                _editing = null;
+                _origTitle = TitleBox.Text; _origCode = CodeBox.Text; _origText = BodyBox.Text; _imageChanged = false;
+                Show("list", -1);
+            });
         }
 
         // Ctrl+V com uma imagem copiada (e sem texto) dentro do texto: vira a imagem do atalho
@@ -417,6 +535,14 @@ namespace Utilo.Addons.Atalhos
     {
         public Snippet Item { get; }
         public SnipVM(Snippet s) { Item = s; }
+        /// <summary>Rascunho mostrado na lista (fica em cima, marcado como rascunho).</summary>
+        public SnipVM(Draft d)
+        {
+            Draft = d;
+            Item = new Snippet { Id = d.Id, Title = d.Title?.Trim().Length > 0 ? d.Title.Trim() : "Sem título", Code = d.Code?.Trim().Length > 0 ? d.Code.Trim() : "sem código", Text = d.Text, HasImage = d.HasImage };
+        }
+        public Draft Draft { get; }
+        public Visibility DraftVisibility => Draft != null ? Visibility.Visible : Visibility.Collapsed;
         public bool IsLast { get; set; }
         /// <summary>Uma linha só: o começo do texto e, depois, quantas linhas tem e se tem imagem.</summary>
         public string Line
@@ -448,6 +574,11 @@ namespace Utilo.Addons.Atalhos
                 var parts = new List<string>();
                 if (!string.IsNullOrEmpty(Item.Text)) parts.Add(n == 1 ? "1 linha" : n + " linhas");
                 if (Item.HasImage) parts.Add("com imagem");
+                if (Draft != null)
+                {
+                    var left = Draft.Updated.AddHours(24) - DateTime.Now;
+                    parts.Insert(0, left.TotalHours >= 1 ? $"some em {(int)left.TotalHours} h" : "some em menos de 1 h");
+                }
                 return string.Join(" · ", parts);
             }
         }

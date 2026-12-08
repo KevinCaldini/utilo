@@ -44,7 +44,7 @@ namespace Utilo.Addons.Historico
             Ensure();
             double sc = PanelWindow.Scale(new PanelWindow.POINT { X = x + w / 2, Y = y + h / 2 });
             if (Math.Abs(Settings.PanelHeight - h / sc) > 1) { Settings.PanelHeight = h / sc; Settings.Save(); }
-            _view.Prepare(back, IntPtr.Zero);
+            _view.Prepare(back, _watcher?.LastTarget ?? IntPtr.Zero);
             _panel.ShowInPlace(x, y, w, h);
         }
 

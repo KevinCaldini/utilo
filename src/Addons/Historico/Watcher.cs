@@ -24,6 +24,10 @@ namespace Utilo.Addons.Historico
         KeyboardHook _hook;
         DispatcherTimer _debounce;
         bool _swallowUp;
+        IntPtr _fgHook;
+        WinEventProc _fgProc;
+        /// <summary>Última janela de programa que esteve na frente (para colar nela quando o histórico abre pelo Utilo).</summary>
+        public volatile IntPtr LastTarget;
         public volatile bool ReplaceWinV;
 
         /// <summary>Windows + V apertado. Vem com a janela que estava na frente (para colar nela).</summary>
@@ -42,6 +46,9 @@ namespace Utilo.Addons.Historico
                 _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
                 _debounce.Tick += (s, e) => { _debounce.Stop(); Capture(); };
                 _hook = new KeyboardHook(OnKey);
+                _fgProc = OnForeground;
+                _fgHook = SetWinEventHook(3 /*EVENT_SYSTEM_FOREGROUND*/, 3, IntPtr.Zero, _fgProc, 0, 0, 0 /*WINEVENT_OUTOFCONTEXT*/);
+                Remember(PanelWindow.GetForegroundWindow());
             });
         }
 
@@ -52,6 +59,7 @@ namespace Utilo.Addons.Historico
                 _worker.Invoke(() =>
                 {
                     _hook?.Dispose();
+                    if (_fgHook != IntPtr.Zero) UnhookWinEvent(_fgHook);
                     if (_src != null) { RemoveClipboardFormatListener(_src.Handle); _src.Dispose(); }
                 });
             }
@@ -63,6 +71,22 @@ namespace Utilo.Addons.Historico
         {
             if (msg == 0x031D /*WM_CLIPBOARDUPDATE*/) { _debounce.Stop(); _debounce.Start(); }
             return IntPtr.Zero;
+        }
+
+        // ---------------- quem está na frente ----------------
+
+        static readonly string[] ShellClasses = { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland",
+            "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "Progman", "WorkerW", "ForegroundStaging", "MultitaskingViewFrame" };
+
+        void OnForeground(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time) => Remember(hwnd);
+
+        void Remember(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            if (KeySender.ProcessId(hwnd) == (uint)Environment.ProcessId) return;
+            var cls = Shell.ClassOf(hwnd);
+            if (cls != null && Array.IndexOf(ShellClasses, cls) >= 0) return;
+            LastTarget = hwnd;
         }
 
         // ---------------- Windows + V ----------------
@@ -197,6 +221,9 @@ namespace Utilo.Addons.Historico
         static string Hash(string s) => Hash(Encoding.UTF8.GetBytes(s));
         static string Hash(byte[] b) => Convert.ToHexString(SHA1.HashData(b));
 
+        delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr h);
         [DllImport("user32.dll", SetLastError = true)] static extern bool AddClipboardFormatListener(IntPtr h);
         [DllImport("user32.dll")] static extern bool RemoveClipboardFormatListener(IntPtr h);
     }
