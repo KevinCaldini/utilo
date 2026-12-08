@@ -692,9 +692,13 @@ namespace Utilo
                 foreach (var vm in VM.Addons) vm.Enabled = st.Enabled.Contains(vm.Def.Id) && vm.Def.Installed;
                 return;
             }
-            VM.Addons.Clear();
+            VM.Addons.Clear(); VM.TopAddons.Clear(); VM.OtherAddons.Clear();
             foreach (var a in Addon.All)
-                VM.Addons.Add(new AddonVM(a) { Enabled = st.Enabled.Contains(a.Id) && a.Installed });
+            {
+                var vm = new AddonVM(a) { Enabled = st.Enabled.Contains(a.Id) && a.Installed };
+                VM.Addons.Add(vm);
+                (a.Opens ? VM.TopAddons : VM.OtherAddons).Add(vm);
+            }
         }
 
         void OnBack(object sender, RoutedEventArgs e) => VM.Page = _mode == FlyoutMode.Home ? "home" : "main";

@@ -304,6 +304,29 @@
                 <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Focusable="False" Visibility="{Binding HomeVisibility}">
                     <StackPanel Margin="12,0,12,12">
+                        <ItemsControl ItemsSource="{Binding TopAddons}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource AddonCard}" MouseLeftButtonUp="OnAddonCardClick">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Path Data="{Binding Glyph}" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding GlyphBrush}" VerticalAlignment="Center"
+                                                  StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            <StackPanel Grid.Column="1" Margin="12,0,12,0">
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}"/>
+                                                <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" Foreground="{Binding StatusBrush}"
+                                                           Visibility="{Binding StatusVisibility}"/>
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Enabled, Mode=TwoWay}" IsEnabled="{Binding NotBusy}" Click="OnAddonToggle"/>
+                                            <Path Grid.Column="3" Data="M1,1 L5,5 L1,9" Stroke="#A8A8A8" StrokeThickness="1.4" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="{Binding ChevronVisibility}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <Border Style="{StaticResource Card}">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -318,7 +341,7 @@
                                           IsChecked="{Binding AvisoEnabled, Mode=TwoWay}" Click="OnAvisoToggle"/>
                             </Grid>
                         </Border>
-                        <ItemsControl ItemsSource="{Binding Addons}" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding OtherAddons}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Style="{StaticResource AddonCard}" MouseLeftButtonUp="OnAddonCardClick">

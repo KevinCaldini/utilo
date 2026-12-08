@@ -363,14 +363,16 @@ namespace Utilo.Addons.Historico
         public string Group => _inPinnedGroup ? "Fixados" : HistoryView.DayName(Item.Time.Date);
         public string TimeText => Item.Time.Date == DateTime.Today || _inPinnedGroup == false ? Item.Time.ToString("HH:mm") : Item.Time.ToString("dd/MM");
 
+        // ícones brancos e arredondados, no padrão do Windows 11
         public Geometry Glyph => Geometry.Parse(Item.Kind switch
         {
-            ClipKind.Link => "M8.5,11.5 L11.5,8.5 M9.2,5.6 L10.6,4.2 C12,2.8 14.2,2.8 15.6,4.2 C17,5.6 17,7.8 15.6,9.2 L14.2,10.6 M10.8,14.4 L9.4,15.8 C8,17.2 5.8,17.2 4.4,15.8 C3,14.4 3,12.2 4.4,10.8 L5.8,9.4",
-            ClipKind.Image => "M3,4.5 H17 V15.5 H3 Z M3,13 L7,9 L10.5,12.5 L12.5,10.5 L17,15 M13.6,7.4 A1.1,1.1 0 1 1 13.59,7.4 Z",
-            ClipKind.Files => "M2,5.5 C2,4.7 2.7,4 3.5,4 H7.6 L9.4,5.8 H16.5 C17.3,5.8 18,6.5 18,7.3 V15 C18,15.8 17.3,16.5 16.5,16.5 H3.5 C2.7,16.5 2,15.8 2,15 Z",
-            _ => "M4,4.5 H16 M4,8.5 H16 M4,12.5 H16 M4,16.5 H11"
+            ClipKind.Link => "M8.6,11.4 L11.4,8.6 M9.3,5.5 L10.5,4.3 C12,2.8 14.4,2.8 15.8,4.2 C17.2,5.6 17.2,8 15.7,9.5 L14.5,10.7 M10.7,14.5 L9.5,15.7 C8,17.2 5.6,17.2 4.2,15.8 C2.8,14.4 2.8,12 4.3,10.5 L5.5,9.3",
+            ClipKind.Image => "M5.5,3.5 H14.5 C16.2,3.5 17.5,4.8 17.5,6.5 V13.5 C17.5,15.2 16.2,16.5 14.5,16.5 H5.5 C3.8,16.5 2.5,15.2 2.5,13.5 V6.5 C2.5,4.8 3.8,3.5 5.5,3.5 Z M3.2,14.8 L7.6,10.4 C8,10 8.6,10 9,10.4 L12.4,13.8 M11.2,12.6 L12.6,11.2 C13,10.8 13.6,10.8 14,11.2 L17,14.2 M13.9,7.3 A1.2,1.2 0 1 1 13.89,7.3 Z",
+            ClipKind.Files => "M2.5,6 C2.5,4.6 3.6,3.5 5,3.5 H7.4 C7.9,3.5 8.4,3.7 8.8,4.1 L10,5.3 H15 C16.4,5.3 17.5,6.4 17.5,7.8 V14 C17.5,15.4 16.4,16.5 15,16.5 H5 C3.6,16.5 2.5,15.4 2.5,14 Z",
+            _ => "M6,2.5 H11.2 C11.6,2.5 12,2.7 12.3,3 L15.5,6.2 C15.8,6.5 16,6.9 16,7.3 V15.5 C16,16.6 15.1,17.5 14,17.5 H6 C4.9,17.5 4,16.6 4,15.5 V4.5 C4,3.4 4.9,2.5 6,2.5 Z M7,10 H13 M7,13 H11.5"
         });
-        public Brush GlyphBrush => Item.Kind switch { ClipKind.Link => Accent, ClipKind.Image => Green, ClipKind.Files => Yellow, _ => Lilac };
+        public Brush GlyphBrush => IconWhite;
+        static readonly SolidColorBrush IconWhite = Frozen(0xE6E6E6);
         public Brush TextBrush => Item.Kind == ClipKind.Link ? Accent : Text;
 
         public string Preview

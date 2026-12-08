@@ -144,6 +144,9 @@ namespace Utilo
         public Visibility SubtitleVisibility => Vis(!string.IsNullOrEmpty(_subtitle) && _page == "main");
 
         public ObservableCollection<AddonVM> Addons { get; } = new();
+        /// <summary>Os que têm tela própria ficam em cima, antes do "Quem está usando?".</summary>
+        public ObservableCollection<AddonVM> TopAddons { get; } = new();
+        public ObservableCollection<AddonVM> OtherAddons { get; } = new();
 
         bool _aviso = true;
         public bool AvisoEnabled { get => _aviso; set => Set(ref _aviso, value); }

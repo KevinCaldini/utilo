@@ -107,6 +107,9 @@ namespace Utilo.Addons.Atalhos
             var list = items.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase).Select(s => new SnipVM(s)).ToList();
             List.ItemsSource = list;
             Empty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            CountText.Text = q.Length > 0 ? "Resultados" : "Seus atalhos";
+            CountNumber.Text = list.Count > 0 ? list.Count.ToString() : "";
+            CountText.Visibility = CountNumber.Visibility = Store.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             EmptyText.Text = Store.Items.Count == 0 ? "Nenhum atalho ainda" : "Nada encontrado";
             EmptyNew.Visibility = Store.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -419,11 +422,26 @@ namespace Utilo.Addons.Atalhos
         {
             get
             {
-                var t = (Item.Text ?? "").Replace("\r\n", "\n").Trim('\n');
-                if (t.Length > 300) t = t.Substring(0, 300);
-                return t.Replace('\n', ' ');
+                // as duas primeiras linhas com texto, do jeito que foram escritas
+                var lines = (Item.Text ?? "").Replace("\r\n", "\n").Split('\n').Where(l => l.Trim().Length > 0).Take(2)
+                    .Select(l => l.Replace("\t", "    ").TrimEnd());
+                return string.Join("\n", lines);
             }
         }
+        public string Meta
+        {
+            get
+            {
+                int n = (Item.Text ?? "").Replace("\r\n", "\n").TrimEnd('\n').Split('\n').Length;
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(Item.Text)) parts.Add(n == 1 ? "1 linha" : n + " linhas");
+                if (Item.HasImage) parts.Add("com imagem");
+                return string.Join(" · ", parts);
+            }
+        }
+        public Geometry Glyph => Geometry.Parse(Item.HasImage && string.IsNullOrEmpty(Item.Text)
+            ? "M5.5,3.5 H14.5 C16.2,3.5 17.5,4.8 17.5,6.5 V13.5 C17.5,15.2 16.2,16.5 14.5,16.5 H5.5 C3.8,16.5 2.5,15.2 2.5,13.5 V6.5 C2.5,4.8 3.8,3.5 5.5,3.5 Z M3.2,14.8 L7.6,10.4 C8,10 8.6,10 9,10.4 L12.4,13.8 M11.2,12.6 L12.6,11.2 C13,10.8 13.6,10.8 14,11.2 L17,14.2 M13.9,7.3 A1.2,1.2 0 1 1 13.89,7.3 Z"
+            : "M6,2.5 H11.2 C11.6,2.5 12,2.7 12.3,3 L15.5,6.2 C15.8,6.5 16,6.9 16,7.3 V15.5 C16,16.6 15.1,17.5 14,17.5 H6 C4.9,17.5 4,16.6 4,15.5 V4.5 C4,3.4 4.9,2.5 6,2.5 Z M7,10 H13 M7,13 H11.5");
         public Visibility PreviewVisibility => string.IsNullOrWhiteSpace(Item.Text) ? Visibility.Collapsed : Visibility.Visible;
         public Visibility ImageVisibility => Item.HasImage ? Visibility.Visible : Visibility.Collapsed;
     }
