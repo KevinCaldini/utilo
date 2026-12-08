@@ -323,7 +323,8 @@
                                         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                         <Border x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
                                         <Border x:Name="Line" Height="2" CornerRadius="0,0,5,5" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="1,0"/>
-                                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="1,1,1,2" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                                        <!-- espaço por dentro em cima, embaixo e na esquerda; na direita não, para mostrar que o texto continua -->
+                                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="11,9,1,10" CanContentScroll="{TemplateBinding CanContentScroll}"/>
                                         <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScroll}" HorizontalAlignment="Right" Margin="0,2,0,2"
                                                    Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}"
                                                    ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
