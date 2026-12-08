@@ -22,6 +22,20 @@
             <Setter Property="Padding" Value="14,11,14,12"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
+        <!-- card de complemento: os que têm tela própria ficam clicáveis (hover mais claro com a marca azul) -->
+        <Style x:Key="AddonCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Opens}" Value="True"/>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="#1AFFFFFF"/>
+                    <Setter Property="BorderBrush" Value="#2A4CC2FF"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Foreground" Value="#A8A8A8"/>
@@ -307,9 +321,9 @@
                         <ItemsControl ItemsSource="{Binding Addons}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Style="{StaticResource Card}">
+                                    <Border Style="{StaticResource AddonCard}" MouseLeftButtonUp="OnAddonCardClick">
                                         <Grid>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <Path Data="{Binding Glyph}" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding GlyphBrush}" VerticalAlignment="Center"
                                                   StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             <StackPanel Grid.Column="1" Margin="12,0,12,0">
@@ -320,6 +334,8 @@
                                             </StackPanel>
                                             <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                                       IsChecked="{Binding Enabled, Mode=TwoWay}" IsEnabled="{Binding NotBusy}" Click="OnAddonToggle"/>
+                                            <Path Grid.Column="3" Data="M1,1 L5,5 L1,9" Stroke="#A8A8A8" StrokeThickness="1.4" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="{Binding ChevronVisibility}"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

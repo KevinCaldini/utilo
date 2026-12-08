@@ -75,9 +75,13 @@ namespace Utilo
         void Trace(string what) => Log.Write($"painel {_mode}: {what} (visível={IsVisible}, fechando={_closing}, animando={_animating}, foco={(IsActive ? "sim" : "não")})");
         static string Caller() { try { return new StackTrace(2, false).GetFrame(0)?.GetMethod()?.Name ?? "?"; } catch { return "?"; } }
 
-        public void ShowFlyout()
+        public void ShowFlyout() => ShowFlyout(false);
+
+        /// <summary>instant: volta de uma tela de complemento, no mesmo lugar e sem subir da barra.</summary>
+        public void ShowFlyout(bool instant)
         {
             Trace("abrir, chamado por " + Caller());
+            if (instant && IsVisible && !_closing) return;
             if (_mode == FlyoutMode.Attached)
             {
                 if (GetWindowRect(_dialog, out var r)) _anchor = new Native.POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
@@ -116,7 +120,13 @@ namespace Utilo
                 Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
                 Focus();
             }
-            if (!wasVisible) StartSlide(true, from, 0, _mode == FlyoutMode.Attached ? 180 : 230);
+            if (!wasVisible && instant)
+            {
+                ++_animGen; _slide.Stop(); _animating = false;
+                ComputeTarget(); MoveTo(_ty);
+                PageIn(Root);
+            }
+            else if (!wasVisible) StartSlide(true, from, 0, _mode == FlyoutMode.Attached ? 180 : 230);
             if (_mode != FlyoutMode.Attached) StartGuard();
         }
 
@@ -169,6 +179,24 @@ namespace Utilo
             // fecha descendo o painel inteiro para trás da barra (com a altura de agora, lista aberta ou não)
             int px = (int)Math.Round((ActualHeight + Gap) * scale);
             StartSlide(false, 0, TaskbarOnTop() ? -px : px, 190);
+        }
+
+        // volta da tela de um complemento: o conteúdo entra deslizando um pouco da esquerda
+        static void PageIn(UIElement page)
+        {
+            var tt = new TranslateTransform(-28, 0);
+            page.RenderTransform = tt;
+            tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-28, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+        }
+
+        /// <summary>Some na hora (abriu a tela de um complemento no lugar).</summary>
+        public void HideNow()
+        {
+            if (!IsVisible) return;
+            _closing = true;
+            LastHidden = DateTime.Now;
+            FinishHide();
         }
 
         void FinishHide()
@@ -757,7 +785,33 @@ namespace Utilo
         async void OnAddonToggle(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is not AddonVM a) return;
-            bool want = a.Enabled; // TwoWay: o clique já trocou
+            await SetAddon(a, a.Enabled); // TwoWay: o clique já trocou
+        }
+
+        // Card com tela própria (Histórico, Atalhos): o clique abre a tela no lugar do painel, mesmo tamanho.
+        async void OnAddonCardClick(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not AddonVM a || !a.Opens || a.Busy) return;
+            if (FindParent<System.Windows.Controls.Primitives.ToggleButton>(e.OriginalSource as DependencyObject) != null) return; // o botão de ligar
+            if (!a.Enabled)
+            {
+                a.Enabled = true;
+                if (!await SetAddon(a, true)) return;
+            }
+            if (Application.Current is not App app) return;
+            var h = new WindowInteropHelper(this).Handle;
+            if (!GetWindowRect(h, out var r)) return;
+            _hold++;
+            try
+            {
+                if (app.OpenAddon(a.Def, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, () => ShowFlyout(true)))
+                    HideNow();
+            }
+            finally { _hold--; }
+        }
+
+        async Task<bool> SetAddon(AddonVM a, bool want)
+        {
             a.StatusError = false;
             a.Status = null;
             if (want && !a.Def.Installed)
@@ -766,7 +820,7 @@ namespace Utilo
                 a.Status = "Baixando...";
                 var err = await a.Def.InstallAsync();
                 a.Busy = false;
-                if (err != null) { a.Enabled = false; a.StatusError = true; a.Status = err; return; }
+                if (err != null) { a.Enabled = false; a.StatusError = true; a.Status = err; return false; }
                 a.Status = null;
             }
             var st = Settings.Load();
@@ -774,6 +828,7 @@ namespace Utilo
             if (want) st.Enabled.Add(a.Def.Id);
             st.Save();
             SettingsChanged?.Invoke();
+            return true;
         }
 
         void OnExit(object sender, RoutedEventArgs e)

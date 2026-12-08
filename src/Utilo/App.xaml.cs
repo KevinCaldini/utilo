@@ -217,6 +217,9 @@ namespace Utilo
             _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
         }
 
+        /// <summary>Tela de um complemento no lugar do painel (mesma posição e tamanho).</summary>
+        public bool OpenAddon(Addon a, int x, int y, int w, int h, Action back) => _host != null && _host.Open(a, x, y, w, h, back);
+
         FlyoutWindow _attached;
 
         // o Windows mostrou "Arquivo em Uso": o Utilo aparece do lado com quem está usando

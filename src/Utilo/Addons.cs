@@ -56,9 +56,27 @@ namespace Utilo
     {
         public string Id, Title, Description, Glyph, Assembly;
         public Brush Color;
+        /// <summary>Tem tela própria: clicar no card abre ela no lugar do painel do Utilo.</summary>
+        public bool Opens;
 
         public static readonly Addon[] All =
         {
+            new Addon
+            {
+                Id = "historico", Assembly = "Utilo.Historico.dll", Opens = true,
+                Title = "Histórico da área de transferência",
+                Description = "Tudo o que você copia fica guardado, mesmo depois de desligar o PC. Windows + V abre com pesquisa e filtros.",
+                Glyph = "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6.5,9 H13.5 M6.5,12 H13.5 M6.5,15 H10.5",
+                Color = Brushes_.Teal
+            },
+            new Addon
+            {
+                Id = "atalhos", Assembly = "Utilo.Atalhos.dll", Opens = true,
+                Title = "Atalhos de texto",
+                Description = "Digite um código como /mcd em qualquer programa e ele vira o texto que você salvou.",
+                Glyph = "M2.5,5 H17.5 V15 H2.5 Z M5.5,8 H6.5 M8.5,8 H9.5 M11.5,8 H12.5 M14,8 H14.5 M5.5,10.5 H6.5 M14,10.5 H14.5 M7.5,12.5 H12.5",
+                Color = Brushes_.Pink
+            },
             new Addon
             {
                 Id = "espiar", Assembly = "Utilo.Espiar.dll",
@@ -209,6 +227,20 @@ namespace Utilo
                 return true;
             }
             catch (Exception ex) { Log.Write(method + " " + a.Id + ": " + ex); return false; }
+        }
+
+        /// <summary>Abre a tela do complemento no lugar do painel do Utilo (mesma posição e tamanho, em pixels).</summary>
+        public bool Open(Addon a, int x, int y, int w, int h, Action back)
+        {
+            if (!_running.TryGetValue(a.Id, out var t)) return false;
+            try
+            {
+                var m = t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static);
+                if (m == null) return false;
+                m.Invoke(null, new object[] { x, y, w, h, back });
+                return true;
+            }
+            catch (Exception ex) { Log.Write("abrir " + a.Id + ": " + ex); return false; }
         }
 
         public void StopAll()
