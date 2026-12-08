@@ -1,5 +1,15 @@
 # Notas de atualização do Utilo
 
+## 1.1.0
+- Novo complemento "Histórico da área de transferência": guarda tudo o que você copia (texto, links, imagens e arquivos), mesmo depois de desligar o PC.
+- Windows + V abre o histórico do Utilo no lugar do histórico do Windows (dá para desligar na engrenagem dele).
+- No histórico: pesquisa, filtros por tipo (Tudo, Texto, Links, Imagens, Arquivos), filtro por dia, itens fixados, botão de copiar e clique no item para colar direto no campo onde você estava digitando.
+- Na engrenagem do histórico: escolha por quanto tempo guardar (1 semana, 2 semanas, 30, 60, 90 dias ou para sempre) e limpe o histórico (os fixados ficam).
+- Novo complemento "Atalhos de texto": digite um código como /mcd em qualquer programa e ele vira o texto salvo, com a formatação exata (espaços, linhas em branco e tabulação) e uma imagem, se tiver. O que estava copiado volta sozinho.
+- Nos atalhos: lista com prévia do texto, pesquisa, botão + para criar, rascunho automático quando você sai sem salvar (some depois de 24 horas) e confirmação antes de apagar.
+- Na engrenagem dos atalhos: escolha os programas onde os atalhos não funcionam.
+- Os dois ficam no topo da tela do Utilo; clicando no card, a tela deles abre no mesmo lugar e do mesmo tamanho, com a seta para voltar.
+
 ## 1.0.1
 - Engrenagem no painel do Utilo com as configurações.
 - "Procurar atualizações": confere no GitHub se tem versão nova, baixa e instala com um clique. O Utilo abre de novo sozinho no fim.
