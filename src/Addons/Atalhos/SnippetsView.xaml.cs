@@ -105,6 +105,7 @@ namespace Utilo.Addons.Atalhos
             if (q.Length > 0)
                 items = items.Where(s => Has(s.Title, q) || Has(s.Code, q) || Has(s.Text, q));
             var list = items.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase).Select(s => new SnipVM(s)).ToList();
+            if (list.Count > 0) list[^1].IsLast = true;
             List.ItemsSource = list;
             Empty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             CountText.Text = q.Length > 0 ? "Resultados" : "Seus atalhos";
@@ -416,6 +417,17 @@ namespace Utilo.Addons.Atalhos
     {
         public Snippet Item { get; }
         public SnipVM(Snippet s) { Item = s; }
+        public bool IsLast { get; set; }
+        /// <summary>Uma linha só: o começo do texto e, depois, quantas linhas tem e se tem imagem.</summary>
+        public string Line
+        {
+            get
+            {
+                var first = (Item.Text ?? "").Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+                var meta = Meta;
+                return first.Length == 0 ? meta : meta.Length == 0 ? first : first + "  ·  " + meta;
+            }
+        }
         public string Code => Item.Code;
         public string Title => Item.Title;
         public string Preview
