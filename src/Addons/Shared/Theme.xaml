@@ -310,6 +310,44 @@
             </Setter>
         </Style>
 
+
+        <!-- caixa de várias linhas: a barrinha de rolar para o lado fica embaixo, fora da caixa -->
+        <Style x:Key="MultiBox" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False">
+                            <ScrollViewer.Template>
+                                <ControlTemplate TargetType="ScrollViewer">
+                                    <Grid>
+                                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <Border x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                                        <Border x:Name="Line" Height="2" CornerRadius="0,0,5,5" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="1,0"/>
+                                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="1,1,1,2" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                                        <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScroll}" HorizontalAlignment="Right" Margin="0,2,0,2"
+                                                   Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}"
+                                                   ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                                        <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal" Style="{StaticResource ThinScrollH}" Margin="2,3,2,0"
+                                                   Value="{TemplateBinding HorizontalOffset}" Maximum="{TemplateBinding ScrollableWidth}"
+                                                   ViewportSize="{TemplateBinding ViewportWidth}" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=TextBox}}" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#15FFFFFF"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource AncestorType=TextBox}}" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#1E1E1E"/>
+                                            <Setter TargetName="Line" Property="Opacity" Value="1"/>
+                                        </DataTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ScrollViewer.Template>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- filtro em pílula: azul só quando está escolhido -->
         <Style x:Key="Chip" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand"/>

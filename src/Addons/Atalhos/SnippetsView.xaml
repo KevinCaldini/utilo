@@ -122,8 +122,8 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                <Border Grid.Column="1" CornerRadius="4" Background="#0DFFFFFF" Padding="7,2,7,3" Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Code}" FontSize="11.5" Foreground="#A8A8A8" FontFamily="Cascadia Mono, Consolas"
+                                <Border Grid.Column="1" Style="{StaticResource Tag}" Margin="12,0,0,0">
+                                    <TextBlock Text="{Binding Code}" FontSize="11.5" Foreground="#9BDCFF" FontFamily="Cascadia Mono, Consolas"
                                                MaxWidth="140" TextTrimming="CharacterEllipsis" ToolTip="{Binding Code}"/>
                                 </Border>
                             </Grid>
@@ -168,7 +168,7 @@
                     <TextBlock x:Name="CodeError" Foreground="#FFB04C" FontSize="11.5" TextWrapping="Wrap" Margin="2,6,0,0" Visibility="Collapsed"/>
 
                     <TextBlock Text="Texto" Style="{StaticResource Label}" Margin="2,14,0,6"/>
-                    <TextBox x:Name="BodyBox" Style="{StaticResource FieldBox}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                    <TextBox x:Name="BodyBox" Style="{StaticResource MultiBox}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
                              MinLines="5" MaxLines="10" VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="8,7,8,9"
                              PreviewKeyDown="OnBodyKey"/>
 
