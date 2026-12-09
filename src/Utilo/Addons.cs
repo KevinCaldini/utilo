@@ -95,6 +95,14 @@ namespace Utilo
             },
             new Addon
             {
+                Id = "cartao", Assembly = "Utilo.Cartao.dll",
+                Title = "Cartão do arquivo",
+                Description = "Parou o mouse num arquivo ou pasta, aparece um cartão com tipo, tamanho, autor, a nota com o prazo e de onde ele veio.",
+                Glyph = "M4.5,3 H15.5 C16.3,3 17,3.7 17,4.5 V15.5 C17,16.3 16.3,17 15.5,17 H4.5 C3.7,17 3,16.3 3,15.5 V4.5 C3,3.7 3.7,3 4.5,3 Z M6.5,7 H9.5 M6.5,10 H13.5 M6.5,13 H11.5",
+                Color = Brushes_.Accent
+            },
+            new Addon
+            {
                 Id = "espiar", Assembly = "Utilo.Espiar.dll",
                 Title = "Espiar com a barra de espaço",
                 Description = "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia. Espaço de novo fecha.",
