@@ -62,7 +62,7 @@ namespace Utilo.Addons
                 ApplyBackdrop(h);
             };
             Deactivated += (s, e) => OnDeactivated();
-            PreviewMouseWheel += OnSmoothWheel;
+            SmoothWheel.Attach(this);
         }
 
         public UIElement Body { get => (UIElement)_host.Content; set => _host.Content = value; }
@@ -266,32 +266,6 @@ namespace Utilo.Addons
         }
 
         // ---------------- rolagem suave (igual à do Utilo) ----------------
-
-        ScrollViewer _wheelSv;
-        double _wheelTarget;
-        bool _wheelRunning;
-
-        void OnSmoothWheel(object sender, MouseWheelEventArgs e)
-        {
-            var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
-            while (sv != null && sv.ScrollableHeight <= 0) sv = FindParent<ScrollViewer>(VisualTreeHelper.GetParent(sv));
-            if (sv == null) return;
-            e.Handled = true;
-            if (sv != _wheelSv || !_wheelRunning) { _wheelSv = sv; _wheelTarget = sv.VerticalOffset; }
-            _wheelTarget = Math.Max(0, Math.Min(sv.ScrollableHeight, _wheelTarget - e.Delta * 0.9));
-            if (!_wheelRunning) { _wheelRunning = true; CompositionTarget.Rendering += OnWheelFrame; }
-        }
-
-        void OnWheelFrame(object sender, EventArgs e)
-        {
-            var sv = _wheelSv;
-            if (sv == null) { StopWheel(); return; }
-            double cur = sv.VerticalOffset, diff = _wheelTarget - cur;
-            if (Math.Abs(diff) < 0.5) { sv.ScrollToVerticalOffset(_wheelTarget); StopWheel(); return; }
-            sv.ScrollToVerticalOffset(cur + diff * 0.22);
-        }
-
-        void StopWheel() { _wheelRunning = false; CompositionTarget.Rendering -= OnWheelFrame; }
 
         public static T FindParent<T>(DependencyObject d) where T : DependencyObject
         {

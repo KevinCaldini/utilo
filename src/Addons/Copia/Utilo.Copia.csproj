@@ -17,5 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
   </ItemGroup>
 </Project>

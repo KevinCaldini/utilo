@@ -155,6 +155,8 @@ namespace Utilo.Addons
                 if (ro) File.SetAttributes(path, attr);
             }
             catch { }
+            // avisa o Explorador para redesenhar o ícone (quadradinho da nota) na hora
+            if (err == null) try { SHChangeNotify(dir ? 0x00001000 : 0x00002000, 0x0005 | 0x3000, path, IntPtr.Zero); } catch { }
             return err;
         }
 
@@ -177,5 +179,7 @@ namespace Utilo.Addons
         static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sa, uint disp, uint flags, IntPtr tmpl);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool DeleteFileW(string name);
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
     }
 }

@@ -37,6 +37,7 @@ namespace Utilo.Addons.Notas
             _ui = Dispatcher.CurrentDispatcher;
             NoteIndex.Load();
             NoteStream.Enabled = true;
+            ClassicVerb(true);
             _cts = new CancellationTokenSource();
             var token = _cts.Token;
             new Thread(() => PipeLoop(token)) { IsBackground = true, Name = "Utilo.Notas.Pipe" }.Start();
@@ -60,12 +61,33 @@ namespace Utilo.Addons.Notas
             // destrava a espera do pipe
             try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch { }
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador para de mostrar as notas
-            if (!StillEnabled()) NoteStream.Enabled = false;
+            if (!StillEnabled()) { NoteStream.Enabled = false; ClassicVerb(false); }
             try { _panel?.Close(); } catch { }
             try { _popup?.Close(); } catch { }
             try { _alert?.Close(); } catch { }
             _alert = null; _alerts.Clear();
             _panel = null; _view = null; _popup = null; _popupEditor = null;
+        }
+
+        /// <summary>"Adicionar nota" também no menu clássico (Mostrar mais opções), só para esta conta e só com o complemento ligado.</summary>
+        static void ClassicVerb(bool on)
+        {
+            foreach (var root in new[] { @"Software\Classes\*\shell\UtiloNota", @"Software\Classes\Directory\shell\UtiloNota" })
+            {
+                try
+                {
+                    if (!on) { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, false); continue; }
+                    var exe = Environment.ProcessPath;
+                    if (string.IsNullOrEmpty(exe)) return;
+                    using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(root);
+                    k.SetValue("MUIVerb", "Adicionar nota");
+                    var ico = Path.Combine(Path.GetDirectoryName(exe), "nota.ico");
+                    k.SetValue("Icon", File.Exists(ico) ? ico : "\"" + exe + "\",0");
+                    using var c = k.CreateSubKey("command");
+                    c.SetValue("", "\"" + exe + "\" --nota \"%1\"");
+                }
+                catch (Exception ex) { Shell.Log("menu clássico: " + ex.Message); }
+            }
         }
 
         static bool StillEnabled()

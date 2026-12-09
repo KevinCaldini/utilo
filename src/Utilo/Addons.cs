@@ -79,6 +79,14 @@ namespace Utilo
             },
             new Addon
             {
+                Id = "prateleira", Assembly = "Utilo.Prateleira.dll", Opens = true,
+                Title = "Prateleira",
+                Description = "Chacoalhe o mouse arrastando um arquivo e guarde arquivos, prints, links e textos para depois.",
+                Glyph = "M2.8,11.2 H6.9 L8.3,13.5 H11.7 L13.1,11.2 H17.2 V15.5 C17.2,16.4 16.5,17.1 15.6,17.1 H4.4 C3.5,17.1 2.8,16.4 2.8,15.5 Z M10,2.8 V9.2 M7.4,6.7 L10,9.3 L12.6,6.7",
+                Color = Brushes_.Teal
+            },
+            new Addon
+            {
                 Id = "atalhos", Assembly = "Utilo.Atalhos.dll", Opens = true,
                 Title = "Atalhos de texto",
                 Description = "Digite um código como /mcd em qualquer programa e ele vira o texto que você salvou.",
@@ -256,7 +264,12 @@ namespace Utilo
         /// <summary>Abre a tela do complemento no lugar do painel do Utilo (mesma posição e tamanho, em pixels).</summary>
         public bool Open(Addon a, int x, int y, int w, int h, Action back)
         {
-            if (!_running.TryGetValue(a.Id, out var t)) return false;
+            if (!_running.TryGetValue(a.Id, out var t))
+            {
+                // ligado mas não carregou (erro ao iniciar): tenta de novo antes de desistir
+                if (a.Installed) Start(a);
+                if (!_running.TryGetValue(a.Id, out t)) { Log.Write("abrir " + a.Id + ": complemento não está rodando"); return false; }
+            }
             try
             {
                 var m = t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static);

@@ -139,53 +139,48 @@ namespace Utilo.Addons.Notas
 
         void BuildDueChips()
         {
-            DueChips.Children.Clear();
+            DueList.Children.Clear();
             var today = DateTime.Today;
             var next = NextWorkday();
-            AddDueChip("Sem prazo", null);
-            AddDueChip("Hoje", today);
-            AddDueChip("Amanhã", today.AddDays(1));
-            AddDueChip(Cap(next.ToString("dddd", PtBr).Replace("-feira", "")), next);
-            var pick = new RadioButton { Style = (Style)FindResource("Chip"), GroupName = "prazo", Margin = new Thickness(0, 0, 5, 5), Tag = "pick" };
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            sp.Children.Add(new System.Windows.Shapes.Path
-            {
-                Width = 12, Height = 12, Stretch = Stretch.Uniform, StrokeThickness = 1.2, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center,
-                Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)),
-                Data = Geometry.Parse("M5,4.5 H15 C16.1,4.5 17,5.4 17,6.5 V15 C17,16.1 16.1,17 15,17 H5 C3.9,17 3,16.1 3,15 V6.5 C3,5.4 3.9,4.5 5,4.5 Z M3,8.5 H17 M7,2.8 V6 M13,2.8 V6")
-            });
-            sp.Children.Add(new TextBlock { Text = "Escolher dia…", VerticalAlignment = VerticalAlignment.Center });
-            pick.Content = sp;
-            pick.Click += OnPickDay;
-            DueChips.Children.Add(pick);
+            AddDueOption("Sem prazo", null);
+            AddDueOption("Hoje", today);
+            AddDueOption("Amanhã", today.AddDays(1));
+            AddDueOption(Cap(next.ToString("dddd", PtBr).Replace("-feira", "")), next);
             SyncChips();
         }
 
-        void AddDueChip(string text, DateTime? day)
+        void AddDueOption(string text, DateTime? day)
         {
-            var r = new RadioButton { Style = (Style)FindResource("Chip"), GroupName = "prazo", Content = text, Margin = new Thickness(0, 0, 5, 5), Tag = day };
+            var r = new RadioButton { Style = (Style)FindResource("OptionRow"), GroupName = "prazo", Content = text, Tag = day };
             r.Click += (s, e) =>
             {
                 _dueDay = day;
                 // hoje depois da hora padrão: avisa na próxima hora cheia
                 if (day == DateTime.Today && DateTime.Today + _dueTime <= DateTime.Now)
                     _dueTime = TimeSpan.FromHours(Math.Min(23, DateTime.Now.Hour + 1));
+                DuePopup.IsOpen = false;
                 UpdateDue();
             };
-            DueChips.Children.Add(r);
+            DueList.Children.Add(r);
+        }
+
+        void OnDueButton(object sender, RoutedEventArgs e)
+        {
+            DueButton.IsChecked = false;
+            SyncChips();
+            DuePopup.IsOpen = true;
         }
 
         void SyncChips()
         {
-            bool matched = false;
-            foreach (RadioButton r in DueChips.Children)
+            string label = null;
+            foreach (RadioButton r in DueList.Children)
             {
-                bool on = r.Tag is "pick" ? false : (r.Tag as DateTime?) == _dueDay;
-                if (r.Tag is null) on = _dueDay == null;
-                if (on) matched = true;
+                bool on = (r.Tag as DateTime?) == _dueDay;
                 r.IsChecked = on;
+                if (on) label = (string)r.Content;
             }
-            if (!matched) foreach (RadioButton r in DueChips.Children) if (r.Tag is "pick") r.IsChecked = true;
+            DueButtonText.Text = label ?? (_dueDay is DateTime d ? Cap(d.ToString("ddd, d 'de' MMM", PtBr).Replace(".", "")) : "Sem prazo");
         }
 
         void UpdateDue()
@@ -197,7 +192,7 @@ namespace Utilo.Addons.Notas
                 TimeText.Text = _dueTime.ToString(@"hh\:mm");
                 DueLine.Visibility = Visibility.Visible;
             }
-            else DueLine.Visibility = Visibility.Hidden;
+            else DueLine.Visibility = Visibility.Collapsed;
         }
 
         void OnTimeButton(object sender, RoutedEventArgs e)

@@ -11,7 +11,7 @@ namespace Utilo.Addons.Cartao
     {
         public static readonly CultureInfo PtBr = new("pt-BR");
 
-        public string Path, Name, Where, TypeName, Size, Author, Modified;
+        public string Path, Name, Where, TypeName, Size, Author, Modified, Created;
         public bool IsDir;
         public NoteData Note;
         public OriginInfo Origin;
@@ -31,6 +31,8 @@ namespace Utilo.Addons.Cartao
             {
                 var t = dir ? Directory.GetLastWriteTime(path) : File.GetLastWriteTime(path);
                 f.Modified = When(t);
+                var c = dir ? Directory.GetCreationTime(path) : File.GetCreationTime(path);
+                f.Created = c.ToString("d/M/yyyy");
             }
             catch { }
             if (!dir)

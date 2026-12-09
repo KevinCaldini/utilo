@@ -25,16 +25,35 @@
         <!-- card de complemento: os que têm tela própria ficam clicáveis (hover mais claro com a marca azul) -->
         <Style x:Key="AddonCard" TargetType="Border" BasedOn="{StaticResource Card}">
             <Style.Triggers>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding Opens}" Value="True"/>
-                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
-                    </MultiDataTrigger.Conditions>
+                <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#1AFFFFFF"/>
                     <Setter Property="BorderBrush" Value="#2A4CC2FF"/>
                     <Setter Property="Cursor" Value="Hand"/>
-                </MultiDataTrigger>
+                </Trigger>
             </Style.Triggers>
+        </Style>
+        <!-- setinha dos cards: só ela abre as configurações; quadradinho cinza ao passar o mouse -->
+        <Style x:Key="ChevronButton" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="6,-6,-8,-6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ToolTip" Value="Configurações"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="4" Background="Transparent">
+                            <Path Data="M1,1 L5,5 L1,9" Stroke="#A8A8A8" StrokeThickness="1.4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="#22FFFFFF"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bg" Property="Background" Value="#16FFFFFF"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -320,14 +339,14 @@
                                             </StackPanel>
                                             <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                                       IsChecked="{Binding Enabled, Mode=TwoWay}" IsEnabled="{Binding NotBusy}" Click="OnAddonToggle"/>
-                                            <Path Grid.Column="3" Data="M1,1 L5,5 L1,9" Stroke="#A8A8A8" StrokeThickness="1.4" Margin="12,0,0,0" VerticalAlignment="Center"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="{Binding ChevronVisibility}"/>
+                                            <Button Grid.Column="3" Style="{StaticResource ChevronButton}" VerticalAlignment="Center"
+                                                    Visibility="{Binding ChevronVisibility}" Click="OnAddonSettings"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource AddonCard}" MouseLeftButtonUp="OnWhoCardClick">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <Path Width="18" Height="18" Stretch="Uniform" Stroke="#FFB04C" VerticalAlignment="Center"
@@ -357,8 +376,8 @@
                                             </StackPanel>
                                             <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                                       IsChecked="{Binding Enabled, Mode=TwoWay}" IsEnabled="{Binding NotBusy}" Click="OnAddonToggle"/>
-                                            <Path Grid.Column="3" Data="M1,1 L5,5 L1,9" Stroke="#A8A8A8" StrokeThickness="1.4" Margin="12,0,0,0" VerticalAlignment="Center"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="{Binding ChevronVisibility}"/>
+                                            <Button Grid.Column="3" Style="{StaticResource ChevronButton}" VerticalAlignment="Center"
+                                                    Visibility="{Binding ChevronVisibility}" Click="OnAddonSettings"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

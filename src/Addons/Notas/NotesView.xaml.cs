@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Utilo.Addons.Notas
@@ -28,16 +29,21 @@ namespace Utilo.Addons.Notas
         {
             InitializeComponent();
             _panel = panel;
+            // "todas as cores" primeiro, depois uma bolinha para cada cor
+            var all = new ToggleButton { Style = (Style)FindResource("ColorFilter"), Tag = null, ToolTip = "Todas as cores", Margin = new Thickness(2), Background = RainbowBrush() };
+            all.Click += OnColorFilter;
+            ColorFilters.Children.Add(all);
             foreach (var (id, rgb, name) in NoteStream.Colors)
             {
                 var t = new ToggleButton
                 {
-                    Style = (Style)FindResource("ColorFilter"), Tag = id, ToolTip = name,
+                    Style = (Style)FindResource("ColorFilter"), Tag = id, ToolTip = name, Margin = new Thickness(2),
                     Background = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb))
                 };
                 t.Click += OnColorFilter;
                 ColorFilters.Children.Add(t);
             }
+            UpdateColorButton();
             NoteIndex.Changed += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true;
@@ -143,10 +149,78 @@ namespace Utilo.Addons.Notas
         void OnColorFilter(object sender, RoutedEventArgs e)
         {
             var t = (ToggleButton)sender;
-            foreach (ToggleButton o in ColorFilters.Children) if (o != t) o.IsChecked = false;
-            _color = t.IsChecked == true ? (string)t.Tag : null;
+            _color = t.Tag as string;
+            UpdateColorButton();
             Refresh();
+            CloseColors();
         }
+
+        static Brush RainbowBrush()
+        {
+            var g = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            uint[] c = { 0xFFC83D, 0x4CC2FF, 0x6CCB5F, 0xFF7A7A, 0xC9A0FF };
+            for (int i = 0; i < c.Length; i++) g.GradientStops.Add(new GradientStop(Color.FromRgb((byte)(c[i] >> 16), (byte)(c[i] >> 8), (byte)c[i]), i / (double)(c.Length - 1)));
+            g.Freeze();
+            return g;
+        }
+
+        // o botão mostra a cor escolhida (ou as cores todas, misturadas)
+        void UpdateColorButton()
+        {
+            Brush fill = RainbowBrush();
+            if (_color != null)
+            {
+                uint c = NoteStream.ColorRgb(_color);
+                fill = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c));
+            }
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            sp.Children.Add(new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, Fill = fill, VerticalAlignment = VerticalAlignment.Center });
+            sp.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)), StrokeThickness = 1.2, Margin = new Thickness(5, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round });
+            ColorButton.Content = sp;
+            ColorButton.ToolTip = _color == null ? "Filtrar por cor" : "Cor: " + NoteStream.Colors.FirstOrDefault(x => x.Id == _color).Name;
+            foreach (ToggleButton o in ColorFilters.Children) o.IsChecked = (o.Tag as string) == _color;
+        }
+
+        // clicou: as bolinhas descem uma embaixo da outra até formar uma coluna
+        void OnColorButton(object sender, RoutedEventArgs e)
+        {
+            if (ColorPopup.IsOpen) { CloseColors(); return; }
+            ColorPopup.HorizontalOffset = (ColorButton.ActualWidth - 30) / 2;
+            ColorPopup.IsOpen = true;
+            ColorButton.IsChecked = true;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            int i = 0;
+            foreach (FrameworkElement o in ColorFilters.Children)
+            {
+                var tt = new TranslateTransform(0, -26 * (i + 1));
+                o.RenderTransform = tt;
+                o.Opacity = 0;
+                var begin = TimeSpan.FromMilliseconds(22 * i);
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-26 * (i + 1), 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease, BeginTime = begin });
+                o.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { BeginTime = begin });
+                i++;
+            }
+            var st = new ScaleTransform(1, 0.2);
+            ColorColumn.RenderTransformOrigin = new Point(0.5, 0);
+            ColorColumn.RenderTransform = st;
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+        }
+
+        // escolheu (ou clicou fora): a coluna sobe de volta para dentro do botão
+        void CloseColors()
+        {
+            if (!ColorPopup.IsOpen) { ColorButton.IsChecked = false; return; }
+            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+            var st = ColorColumn.RenderTransform as ScaleTransform ?? new ScaleTransform(1, 1);
+            ColorColumn.RenderTransform = st;
+            var a = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease };
+            a.Completed += (s, e) => { ColorPopup.IsOpen = false; st.BeginAnimation(ScaleTransform.ScaleYProperty, null); };
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+            ColorColumn.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150)) { FillBehavior = FillBehavior.Stop });
+            ColorButton.IsChecked = false;
+        }
+
+        void OnColorPopupClosed(object sender, EventArgs e) => ColorButton.IsChecked = false;
 
         void OnSearchKey(object sender, KeyEventArgs e)
         {
