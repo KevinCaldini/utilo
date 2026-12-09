@@ -71,6 +71,14 @@ namespace Utilo
             },
             new Addon
             {
+                Id = "historicopc", Assembly = "Utilo.HistoricoPC.dll", Opens = true,
+                Title = "Histórico do PC",
+                Description = "Windows + H com o que foi criado, baixado, renomeado, movido ou apagado no PC.",
+                Glyph = "M3.2,10 A6.8,6.8 0 1 0 5.2,5.2 M2.6,2.8 V6.2 H6 M10,6.2 V10 L12.7,11.8",
+                Color = Brushes_.Mint
+            },
+            new Addon
+            {
                 Id = "atalhos", Assembly = "Utilo.Atalhos.dll", Opens = true,
                 Title = "Atalhos de texto",
                 Description = "Digite um código como /mcd em qualquer programa e ele vira o texto que você salvou.",

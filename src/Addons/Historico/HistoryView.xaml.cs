@@ -191,7 +191,7 @@ namespace Utilo.Addons.Historico
             DayButton.IsChecked = false;
             if ((DateTime.Now - _dayPopupClosed).TotalMilliseconds < 250) return; // o clique que fechou a lista
             DayList.Children.Clear();
-            AddDay("Qualquer dia", null);
+            AddDay("Todos os dias", null);
             var today = DateTime.Today;
             AddDay("Hoje", today);
             AddDay("Ontem", today.AddDays(-1));
@@ -206,7 +206,7 @@ namespace Utilo.Addons.Historico
             r.Click += (s, e) =>
             {
                 _day = day;
-                DayText.Text = day == null ? "Qualquer dia" : text;
+                DayText.Text = day == null ? "Todos os dias" : text;
                 DayButton.Tag = day == null ? null : "on";
                 DayPopup.IsOpen = false;
                 _limit = Page;
@@ -404,12 +404,34 @@ namespace Utilo.Addons.Historico
         }
         public Visibility TextVisibility => Item.Kind == ClipKind.Image ? Visibility.Collapsed : Visibility.Visible;
 
-        public string Detail => Item.Kind switch
+        // legenda embaixo: o tipo colorido (como no Histórico do PC) e um detalhe curto
+        public string KindText => Item.Kind switch
         {
-            ClipKind.Image => Item.ImageW > 0 ? $"{Item.ImageW} × {Item.ImageH}" : null,
-            ClipKind.Files => Item.Files?.Count > 0 ? Path.GetDirectoryName(Item.Files[0].TrimEnd('\\')) : null,
-            _ => null
+            ClipKind.Link => "Link",
+            ClipKind.Image => "Imagem",
+            ClipKind.Files => Item.Files?.Count > 1 ? "Arquivos" : "Arquivo",
+            _ => "Texto"
         };
+        static readonly SolidColorBrush KText = Frozen(0xC8C8C8), KImage = Frozen(0xF9A8D4), KFile = Frozen(0xFFB04C);
+        public Brush KindBrush => Item.Kind switch { ClipKind.Link => Accent, ClipKind.Image => KImage, ClipKind.Files => KFile, _ => KText };
+        public string DetailSep => string.IsNullOrEmpty(Detail) ? "" : " • ";
+
+        public string Detail
+        {
+            get
+            {
+                switch (Item.Kind)
+                {
+                    case ClipKind.Image: return Item.ImageW > 0 ? $"{Item.ImageW} × {Item.ImageH}" : null;
+                    case ClipKind.Files: return Item.Files?.Count > 0 ? Path.GetDirectoryName(Item.Files[0].TrimEnd('\\')) : null;
+                    case ClipKind.Link:
+                        try { var t = Item.Text.Trim(); if (!t.Contains("://")) t = "https://" + t; return new Uri(t).Host.Replace("www.", ""); } catch { return null; }
+                    default:
+                        var lines = (Item.Text ?? "").Replace("\r\n", "\n").Trim('\n').Split('\n').Length;
+                        return lines == 1 ? $"{(Item.Text ?? "").Length} caracteres" : $"{lines} linhas";
+                }
+            }
+        }
         public Visibility DetailVisibility => string.IsNullOrEmpty(Detail) ? Visibility.Collapsed : Visibility.Visible;
 
         public static bool IsImageFile(string p)

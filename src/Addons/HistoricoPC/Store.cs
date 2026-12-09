@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Threading;
+
+namespace Utilo.Addons.HistoricoPC
+{
+    /// <summary>O que aconteceu com o arquivo ou a pasta.</summary>
+    public enum ActKind { Criou, Baixou, Renomeou, Moveu, Apagou }
+
+    /// <summary>Uma linha do histórico.</summary>
+    public sealed class Activity
+    {
+        public string Id { get; set; }
+        public ActKind Kind { get; set; }
+        public DateTime Time { get; set; }
+        /// <summary>Onde o item está agora (no caso de apagado: onde estava).</summary>
+        public string Path { get; set; }
+        /// <summary>Renomeou/Moveu: o caminho de antes.</summary>
+        public string OldPath { get; set; }
+        public bool IsDir { get; set; }
+        /// <summary>Apagou para a Lixeira: onde o Windows guardou ($Recycle.Bin\...\$R...).</summary>
+        public string BinPath { get; set; }
+        /// <summary>Já foi restaurado pelo Utilo.</summary>
+        public bool Restored { get; set; }
+
+        [JsonIgnore] public string Name => System.IO.Path.GetFileName(Path?.TrimEnd('\\') ?? "") is { Length: > 0 } n ? n : Path;
+    }
+
+    public sealed class PcSettings
+    {
+        /// <summary>Por quantos dias guardar. 0 = para sempre.</summary>
+        public int Days { get; set; } = 30;
+        /// <summary>Windows + H abre o histórico (no lugar da digitação por voz do Windows).</summary>
+        public bool ReplaceWinH { get; set; } = true;
+        /// <summary>Esconde pastas do Windows, de programas, caches e arquivos temporários.</summary>
+        public bool HideSystem { get; set; } = true;
+        /// <summary>Nomes de pastas que nunca aparecem (em qualquer lugar).</summary>
+        public List<string> IgnoredFolders { get; set; } = new() { "node_modules", ".git" };
+        /// <summary>Discos desligados na engrenagem (ex.: "D:\").</summary>
+        public List<string> OffDrives { get; set; } = new();
+        public double PanelHeight { get; set; } = 0;
+
+        static string FilePath => System.IO.Path.Combine(Store.Root, "config.json");
+        public static PcSettings Load()
+        {
+            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PcSettings>(File.ReadAllText(FilePath)) ?? new(); } catch { }
+            return new PcSettings();
+        }
+        public void Save()
+        {
+            try { Disk.WriteAtomic(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
+            catch (Exception ex) { Shell.Log("config: " + ex.Message); }
+        }
+    }
+
+    /// <summary>O histórico salvo em %APPDATA%\Utilo\HistoricoPC. Tudo roda na linha da interface.</summary>
+    public static class Store
+    {
+        public const int MaxItems = 40000;
+        public static string Root => Disk.AppData("HistoricoPC");
+        static string IndexPath => System.IO.Path.Combine(Root, "historico.json");
+
+        public static readonly List<Activity> Items = new();   // mais novo primeiro
+        public static event Action Changed;
+        static DispatcherTimer _save, _notify;
+
+        public static void Load()
+        {
+            Items.Clear();
+            try
+            {
+                if (File.Exists(IndexPath))
+                {
+                    var list = JsonSerializer.Deserialize<List<Activity>>(File.ReadAllText(IndexPath));
+                    if (list != null) Items.AddRange(list.Where(i => i?.Path != null).OrderByDescending(i => i.Time));
+                }
+            }
+            catch (Exception ex) { Shell.Log("ler histórico: " + ex.Message); }
+            Purge(false);
+        }
+
+        public static void Purge(bool notify = true)
+        {
+            int days = Entry.Settings?.Days ?? 30;
+            var limit = days > 0 ? DateTime.Now.AddDays(-days) : DateTime.MinValue;
+            int before = Items.Count;
+            Items.RemoveAll(i => i.Time < limit);
+            if (Items.Count > MaxItems) Items.RemoveRange(MaxItems, Items.Count - MaxItems);
+            if (Items.Count != before) { SaveSoon(); if (notify) Changed?.Invoke(); }
+        }
+
+        public static void AddRange(IList<Activity> acts)
+        {
+            if (acts.Count == 0) return;
+            foreach (var a in acts.OrderBy(a => a.Time)) Items.Insert(0, a);
+            if (Items.Count > MaxItems) Items.RemoveRange(MaxItems, Items.Count - MaxItems);
+            Touch();
+        }
+
+        /// <summary>Algo mudou: salva e avisa a tela (juntando várias mudanças seguidas).</summary>
+        public static void Touch()
+        {
+            SaveSoon();
+            if (_notify == null)
+            {
+                _notify = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                _notify.Tick += (s, e) => { _notify.Stop(); Changed?.Invoke(); };
+            }
+            if (!_notify.IsEnabled) _notify.Start();
+        }
+
+        public static void Clear()
+        {
+            Items.Clear();
+            SaveSoon();
+            Changed?.Invoke();
+        }
+
+        public static void SaveSoon()
+        {
+            if (_save == null)
+            {
+                _save = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _save.Tick += (s, e) => { _save.Stop(); SaveNow(); };
+            }
+            _save.Stop();
+            _save.Start();
+        }
+
+        static readonly object _writeLock = new();
+
+        public static void SaveNow(bool wait = false)
+        {
+            _save?.Stop();
+            string json;
+            try { json = JsonSerializer.Serialize(Items); }
+            catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); return; }
+            void Write()
+            {
+                lock (_writeLock)
+                {
+                    try { Disk.WriteAtomic(IndexPath, json); }
+                    catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); }
+                }
+            }
+            if (wait) Write(); else System.Threading.Tasks.Task.Run(Write);
+        }
+    }
+}

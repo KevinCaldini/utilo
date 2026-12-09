@@ -13,7 +13,7 @@ rm -rf publish && mkdir -p publish/complementos
 ./shell/build.sh
 dotnet publish src/Utilo/Utilo.csproj -c Release -o publish
 
-for a in Historico Atalhos Espiar Colar Copia Microfone; do
+for a in Historico HistoricoPC Atalhos Espiar Colar Copia Microfone; do
   id=$(echo "$a" | tr 'A-Z' 'a-z')
   out=$(mktemp -d)
   dotnet publish "src/Addons/$a/Utilo.$a.csproj" -c Release -o "$out"

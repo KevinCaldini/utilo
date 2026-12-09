@@ -131,6 +131,7 @@ namespace Utilo
         public static readonly SolidColorBrush Orange = B(0xFFB04C);
         public static readonly SolidColorBrush Teal = B(0x4FD1C5);
         public static readonly SolidColorBrush Pink = B(0xF28BB4);
+        public static readonly SolidColorBrush Mint = B(0x6EE7B7);
         public static readonly SolidColorBrush Dim = B(0xA8A8A8);
     }
 
