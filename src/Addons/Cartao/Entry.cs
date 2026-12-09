@@ -213,7 +213,7 @@ namespace Utilo.Addons.Cartao
                 Task.Run(() =>
                 {
                     var s = FileFacts.FolderSize(f.Path, cts.Token);
-                    if (s != null) _ui.BeginInvoke(new Action(() => { if (!cts.IsCancellationRequested) CardView.SetSize(text, s); }));
+                    if (s != null) _ui.BeginInvoke(new Action(() => { if (!cts.IsCancellationRequested) { CardView.SetSize(text, s); _card?.Refit(); } }));
                 });
             }
         }

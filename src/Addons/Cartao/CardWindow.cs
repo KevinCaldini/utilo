@@ -177,6 +177,35 @@ namespace Utilo.Addons.Cartao
             _grow.BeginAnimation(ScaleTransform.ScaleYProperty, ay);
         }
 
+        /// <summary>O conteúdo mudou de tamanho (o tamanho da pasta chegou, por exemplo): ajusta a largura e a altura sem fechar.</summary>
+        public void Refit()
+        {
+            if (!IsVisible || _hiding || _sv.Content is not FrameworkElement body) return;
+            body.Width = double.NaN;
+            body.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double cw = Math.Ceiling(Math.Max(MinWidth_, Math.Min(MaxWidth_, body.DesiredSize.Width)));
+            (body.Tag as Action<double>)?.Invoke(cw);
+            body.Width = cw;
+            body.Measure(new Size(cw, double.PositiveInfinity));
+            double hDip = Math.Ceiling(body.DesiredSize.Height) + 2;
+            if (!GetWindowRect(Handle, out var r)) return;
+            var wa = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(r.Left + 40, r.Top + 40)).WorkingArea;
+            double sc = _scale;
+            int pad = (int)Math.Round(Pad * sc), margin = (int)Math.Round(8 * sc);
+            double maxDip = (wa.Height - 2 * margin) / sc;
+            if (hDip > maxDip) hDip = maxDip;
+            _fullH = hDip;
+            _card.Width = cw + 2;
+            _card.Height = hDip;
+            _sv.Height = hDip - 2;
+            int ww = (int)Math.Round((cw + 2) * sc) + 2 * pad, wh = (int)Math.Round(hDip * sc) + 2 * pad;
+            int x = r.Left, y = r.Top;
+            if (x + ww - pad > wa.Right - margin) x = wa.Right - margin - ww + pad;
+            if (y + wh - pad > wa.Bottom - margin) y = wa.Bottom - margin - wh + pad;
+            Width = ww / sc; Height = wh / sc;
+            SetWindowPos(Handle, HWND_TOPMOST, x, y, ww, wh, SWP_NOACTIVATE);
+        }
+
         void StopCard()
         {
             _grow.BeginAnimation(ScaleTransform.ScaleXProperty, null);

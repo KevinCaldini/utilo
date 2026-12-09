@@ -56,17 +56,15 @@ namespace Utilo.Addons.Cartao
             var names = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             names.Children.Add(new TextBlock { Text = f.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
             // embaixo do nome: a pasta à esquerda e a data de criação à direita
-            var sub = new Grid { Margin = new Thickness(0, 1, 0, 0) };
-            sub.ColumnDefinitions.Add(new ColumnDefinition());
-            sub.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            if (!string.IsNullOrEmpty(f.Where))
-                sub.Children.Add(new TextBlock { Text = f.Where, FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis });
+            var sub = new DockPanel { Margin = new Thickness(0, 1, 0, 0), LastChildFill = true };
+            // a data vem primeiro (encaixada à direita, sempre inteira); a pasta ocupa o resto e ganha "…" se faltar espaço
             if (!string.IsNullOrEmpty(f.Created))
             {
-                var cr = new TextBlock { Text = f.Created, ToolTip = "Criado em " + f.Created, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(10, 0, 0, 0) };
-                Grid.SetColumn(cr, 1);
+                var cr = new TextBlock { Text = f.Created, ToolTip = "Criado em " + f.Created, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(16, 0, 0, 0), TextWrapping = TextWrapping.NoWrap };
+                DockPanel.SetDock(cr, Dock.Right);
                 sub.Children.Add(cr);
             }
+            sub.Children.Add(new TextBlock { Text = f.Where ?? "", FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis });
             if (sub.Children.Count > 0) names.Children.Add(sub);
             Grid.SetColumn(names, 1);
             head.Children.Add(icon); head.Children.Add(names);
@@ -98,6 +96,7 @@ namespace Utilo.Addons.Cartao
             int ci = 0;
             Info(grid, 0, ci, "Tipo", f.TypeName); ci += 2;
             b.SizeText = Info(grid, 0, ci, "Tamanho", f.IsDir ? "Calculando…" : f.Size); ci += 2;
+            if (f.IsDir) b.SizeText.MinWidth = 118; // espaço para "152 itens · 127 MB" quando chegar
             if (author) { Info(grid, 0, ci, "Autor", f.Author); ci += 2; }
             Info(grid, 0, ci, "Modificado", f.Modified);
             root.Children.Add(grid);
