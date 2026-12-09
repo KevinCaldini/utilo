@@ -58,6 +58,14 @@ namespace Utilo
                 return;
             }
 
+            // botão direito (menu clássico) > Adicionar nota: entrega o caminho ao complemento Notas e sai
+            if (args.Count >= 2 && args[0] == "--nota")
+            {
+                var target = args[1];
+                System.Threading.Tasks.Task.Run(() => SendNote(target)).ContinueWith(_ => Dispatcher.Invoke(() => Shutdown()));
+                return;
+            }
+
             bool fresh = args.Remove("--fresh");
             bool tray = args.Remove("--tray") | args.Remove("--agent");
             var paths = ReadPaths(args);
@@ -75,6 +83,29 @@ namespace Utilo
             StartPipeServer();
             _flyout.StartScan(paths);
             Dispatcher.BeginInvoke(new Action(() => _flyout.ShowFlyout()), DispatcherPriority.ApplicationIdle);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+
+        static void SendNote(string path)
+        {
+            static bool Try(string p)
+            {
+                try
+                {
+                    using var c = new System.IO.Pipes.NamedPipeClientStream(".", "Utilo.Notas.5C1E", System.IO.Pipes.PipeDirection.Out);
+                    c.Connect(600);
+                    var b = System.Text.Encoding.UTF8.GetBytes(p);
+                    c.Write(b, 0, b.Length);
+                    return true;
+                }
+                catch { return false; }
+            }
+            try { AllowSetForegroundWindow(-1); } catch { }
+            if (Try(path)) return;
+            // o Utilo não está aberto: abre na bandeja e espera o complemento ficar pronto
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "--tray") { UseShellExecute = false }); } catch { }
+            for (int i = 0; i < 40; i++) { System.Threading.Thread.Sleep(250); if (Try(path)) return; }
         }
 
         static List<string> ReadPaths(List<string> args)

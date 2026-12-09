@@ -512,35 +512,40 @@ namespace Utilo.Addons.Prateleira
 
         static void AddFiles(string[] paths)
         {
+            // cada arquivo vira uma linha (o primeiro solto fica no topo)
             if (!Entry.Settings.CopyFiles)
             {
-                Store.Add(new ShelfItem { Kind = ItemKind.Files, Paths = paths.ToList() });
+                for (int i = paths.Length - 1; i >= 0; i--)
+                    Store.Add(new ShelfItem { Kind = ItemKind.Files, Paths = new List<string> { paths[i] } });
                 return;
             }
             // guarda uma cópia: continua na prateleira mesmo se o original for apagado ou movido
-            var it = new ShelfItem { Kind = ItemKind.Files, Owned = true };
             var disp = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             Task.Run(() =>
             {
-                var dir = System.IO.Path.Combine(Store.FilesDir, it.Id);
-                Directory.CreateDirectory(dir);
-                var copies = new List<string>();
+                var done = new List<ShelfItem>();
                 foreach (var p in paths)
                 {
+                    var it = new ShelfItem { Kind = ItemKind.Files, Owned = true };
                     try
                     {
+                        var dir = System.IO.Path.Combine(Store.FilesDir, it.Id);
+                        Directory.CreateDirectory(dir);
                         var dst = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(p.TrimEnd('\\')));
                         if (Directory.Exists(p)) CopyDir(p, dst);
                         else File.Copy(p, dst, true);
-                        copies.Add(dst);
+                        it.Paths = new List<string> { dst };
                     }
-                    catch (Exception ex) { Shell.Log("copiar " + p + ": " + ex.Message); }
+                    catch (Exception ex)
+                    {
+                        Shell.Log("copiar " + p + ": " + ex.Message);
+                        it = new ShelfItem { Kind = ItemKind.Files, Paths = new List<string> { p } };
+                    }
+                    done.Add(it);
                 }
                 disp.BeginInvoke(new Action(() =>
                 {
-                    if (copies.Count == 0) { Store.Add(new ShelfItem { Kind = ItemKind.Files, Paths = paths.ToList() }); return; }
-                    it.Paths = copies;
-                    Store.Add(it);
+                    for (int i = done.Count - 1; i >= 0; i--) Store.Add(done[i]);
                 }));
             });
         }
@@ -650,7 +655,9 @@ namespace Utilo.Addons.Prateleira
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
             int style = GetWindowLong(h, -16);
-            SetWindowLong(h, -16, style & ~0x00010000 /*sem maximizar*/);
+            // sem menu de sistema nem maximizar: o DWM deixa de desenhar os botões do Windows atrás dos nossos
+            // (o minimizar continua, para o botão da barra de tarefas funcionar)
+            SetWindowLong(h, -16, style & ~(0x00080000 | 0x00010000));
             _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         }
 

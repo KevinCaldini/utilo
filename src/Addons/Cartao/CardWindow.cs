@@ -86,25 +86,64 @@ namespace Utilo.Addons.Cartao
             var (x, y, below) = Place(cursor, item, w, h, sc, wa, margin);
 
             var hwnd = Handle;
+            bool swap = IsVisible && _surface.Opacity > 0.05 && GetWindowRect(hwnd, out var from);
+            GetWindowRect(hwnd, out var old);
             if (!IsVisible)
             {
                 // primeiro vai para o monitor certo (a escala muda), depois ganha o tamanho
                 SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
                 Show();
             }
-            else SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             double now = PanelWindow.Scale(cursor);
             Width = w / now; Height = h / now;
             UpdateLayout();
-            SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             _sv.ScrollToTop();
 
-            // sobe (ou desce) um pouquinho e aparece, como os painéis do Windows 11
-            var tt = new TranslateTransform(0, below ? 8 : -8);
+            if (swap)
+            {
+                // troca de arquivo (como o nome dos apps no Lumo): o conteúdo troca na hora e o cartão desliza até o novo lugar
+                _surface.BeginAnimation(OpacityProperty, null); _surface.Opacity = 1;
+                body.RenderTransform = null;
+                SlideTo(old.Left, old.Top, x, y, w, h);
+                return;
+            }
+            StopSlide();
+            SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+            // aparece: sobe 4 px e acende, rápido
+            var tt = new TranslateTransform(0, below ? 4 : -4);
             body.RenderTransform = tt;
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(below ? 8 : -8, 0, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
-            _surface.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130)));
+            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(below ? 4 : -4, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+            _surface.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
+        }
+
+        int _fx, _fy, _tx, _ty, _tw, _th;
+        DateTime _slideStart;
+        bool _sliding;
+
+        void SlideTo(int fx, int fy, int tx, int ty, int w, int h)
+        {
+            _fx = fx; _fy = fy; _tx = tx; _ty = ty; _tw = w; _th = h;
+            _slideStart = DateTime.UtcNow;
+            SetWindowPos(Handle, HWND_TOPMOST, fx, fy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            if (!_sliding) { _sliding = true; CompositionTarget.Rendering += OnSlide; }
+        }
+
+        void OnSlide(object sender, EventArgs e)
+        {
+            double t = Math.Min(1, (DateTime.UtcNow - _slideStart).TotalMilliseconds / 140.0);
+            double k = 1 - Math.Pow(1 - t, 3);
+            int x = (int)Math.Round(_fx + (_tx - _fx) * k), y = (int)Math.Round(_fy + (_ty - _fy) * k);
+            SetWindowPos(Handle, HWND_TOPMOST, x, y, _tw, _th, SWP_NOACTIVATE);
+            if (t >= 1) StopSlide();
+        }
+
+        void StopSlide()
+        {
+            if (!_sliding) return;
+            _sliding = false;
+            CompositionTarget.Rendering -= OnSlide;
         }
 
         /// <summary>
@@ -143,7 +182,8 @@ namespace Utilo.Addons.Cartao
         {
             if (!IsVisible || _hiding) return;
             _hiding = true;
-            var a = new DoubleAnimation(_surface.Opacity, 0, TimeSpan.FromMilliseconds(90));
+            StopSlide();
+            var a = new DoubleAnimation(_surface.Opacity, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             a.Completed += (s, e) => { if (_hiding) { Hide(); _hiding = false; } };
             _surface.BeginAnimation(OpacityProperty, a);
         }
@@ -151,6 +191,7 @@ namespace Utilo.Addons.Cartao
         public void HideNow()
         {
             _hiding = false;
+            StopSlide();
             _surface.BeginAnimation(OpacityProperty, null);
             Hide();
         }

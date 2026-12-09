@@ -93,7 +93,8 @@ namespace Utilo
             {
                 var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 double sc = Native.GetMonitorScale(_anchor);
-                MaxHeight = scr.WorkingArea.Height / sc - 2 * Gap;
+                // no máximo 2/3 da tela; o resto rola
+                MaxHeight = Math.Min(scr.Bounds.Height * 2.0 / 3.0, scr.WorkingArea.Height - 2 * Gap * sc) / sc;
             }
             catch { }
             _closing = false;
@@ -172,6 +173,7 @@ namespace Utilo
             if (!IsVisible || _closing) return;
             _closing = true;
             LastHidden = DateTime.Now;
+            _demo?.HideNow();
             _cts?.Cancel();
             _follow?.Stop();
             if (_mode == FlyoutMode.Attached) { FinishHide(); return; }
@@ -201,6 +203,7 @@ namespace Utilo
 
         void FinishHide()
         {
+            _demo?.HideNow();
             ++_animGen;
             _slide.Stop();
             _animating = false;
@@ -793,10 +796,42 @@ namespace Utilo
         }
 
         // Card com tela própria (Histórico, Atalhos): o clique abre a tela no lugar do painel, mesmo tamanho.
-        async void OnAddonCardClick(object sender, MouseButtonEventArgs e)
+        DemoWindow _demo;
+
+        // clique no card: janelinha com o vídeo da função (a setinha é que abre as configurações)
+        void OnAddonCardClick(object sender, MouseButtonEventArgs e)
         {
+            if ((sender as FrameworkElement)?.DataContext is not AddonVM a) return;
+            if (FindParent<System.Windows.Controls.Primitives.ButtonBase>(e.OriginalSource as DependencyObject) != null) return; // ligar/desligar ou a setinha
+            ShowDemo(a.Def.Id, a.Title, a.Description, a.Glyph, a.GlyphBrush);
+        }
+
+        void OnWhoCardClick(object sender, MouseButtonEventArgs e)
+        {
+            if (FindParent<System.Windows.Controls.Primitives.ButtonBase>(e.OriginalSource as DependencyObject) != null) return;
+            ShowDemo("quemusa", "Quem está usando?",
+                "Quando o Windows avisar que um arquivo ou pasta está em uso, o Utilo aparece do lado e mostra qual programa está segurando, para fechar com um clique.",
+                Geometry.Parse("M5,2.5 H11.5 L15,6 V8.5 M5,2.5 V17.5 H9 M11.5,2.5 V6 H15 M18,18 L15.6,15.6 M16.4,13 A3,3 0 1 1 10.4,13 A3,3 0 1 1 16.4,13 Z"),
+                new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x4C)));
+        }
+
+        void ShowDemo(string id, string title, string desc, Geometry glyph, Brush color)
+        {
+            try
+            {
+                var h = new WindowInteropHelper(this).Handle;
+                if (!GetWindowRect(h, out var r)) return;
+                _demo ??= new DemoWindow();
+                _demo.ShowFor(id, title, desc, glyph, color, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+            }
+            catch (Exception ex) { Log.Write("vídeo " + id + ": " + ex); }
+        }
+
+        async void OnAddonSettings(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
             if ((sender as FrameworkElement)?.DataContext is not AddonVM a || !a.Opens || a.Busy) return;
-            if (FindParent<System.Windows.Controls.Primitives.ToggleButton>(e.OriginalSource as DependencyObject) != null) return; // o botão de ligar
+            _demo?.HideNow();
             if (!a.Enabled)
             {
                 a.Enabled = true;
@@ -810,6 +845,7 @@ namespace Utilo
             {
                 if (app.OpenAddon(a.Def, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, () => ShowFlyout(true)))
                     HideNow();
+                else { a.StatusError = true; a.Status = "Não consegui abrir. Desligue e ligue de novo."; }
             }
             finally { _hold--; }
         }

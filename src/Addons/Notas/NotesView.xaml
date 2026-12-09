@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Utilo.Addons.Notas"
+             xmlns:a="clr-namespace:Utilo.Addons"
              Focusable="False">
     <UserControl.Resources>
         <ResourceDictionary>
@@ -39,6 +40,23 @@
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Dot" Property="Width" Value="16"/><Setter TargetName="Dot" Property="Height" Value="16"/></Trigger>
                                 <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="ColorPick" TargetType="ToggleButton">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" Width="34" Height="28" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/></Trigger>
+                                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/><Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/></Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -86,13 +104,21 @@
                      TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
             <Grid Grid.Row="1" Margin="12,0,10,6">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Todas" Tag="all" IsChecked="True" GroupName="kind" Checked="OnKindChecked"/>
-                    <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Com prazo" Tag="due" GroupName="kind" Checked="OnKindChecked"/>
-                    <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Arquivos" Tag="file" GroupName="kind" Checked="OnKindChecked"/>
+                <a:EvenPanel>
+                    <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Todas" Tag="all" IsChecked="True" GroupName="kind" Checked="OnKindChecked"/>
+                    <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Com prazo" Tag="due" GroupName="kind" Checked="OnKindChecked"/>
+                    <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Arquivos" Tag="file" GroupName="kind" Checked="OnKindChecked"/>
                     <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Pastas" Tag="dir" GroupName="kind" Checked="OnKindChecked"/>
-                </StackPanel>
-                <StackPanel x:Name="ColorFilters" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"/>
+                </a:EvenPanel>
+                <Grid Grid.Column="1" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <ToggleButton x:Name="ColorButton" Style="{StaticResource ColorPick}" Click="OnColorButton" ToolTip="Filtrar por cor"/>
+                    <Popup x:Name="ColorPopup" PlacementTarget="{Binding ElementName=ColorButton}" Placement="Bottom" HorizontalOffset="0" VerticalOffset="4"
+                           AllowsTransparency="True" StaysOpen="False" PopupAnimation="None" Closed="OnColorPopupClosed">
+                        <Border x:Name="ColorColumn" Background="#F22C2C30" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="15" Padding="2,4,2,4">
+                            <StackPanel x:Name="ColorFilters"/>
+                        </Border>
+                    </Popup>
+                </Grid>
             </Grid>
             <TextBlock x:Name="CountText" Grid.Row="2" FontSize="12" Foreground="#A8A8A8" Margin="18,4,0,6"/>
 

@@ -43,24 +43,32 @@ namespace Utilo.Addons.Prateleira
             Store.Purge(Settings.ForgetDays);
             Store.Changed += OnStoreChanged;
 
-            _mouseThread = new WorkerThread("Utilo.Prateleira");
-            _mouseThread.Invoke(() =>
+            try
             {
-                _shake = new MouseShake { Strength = Settings.Strength };
-                _shake.Shaken += (x, y) => _ui.BeginInvoke(new Action(() => OnShake(x, y)));
-                _shake.Released += () => _ui.BeginInvoke(new Action(OnReleased));
-            });
+                _mouseThread = new WorkerThread("Utilo.Prateleira");
+                _mouseThread.Invoke(() =>
+                {
+                    _shake = new MouseShake { Strength = Settings.Strength };
+                    _shake.Shaken += (x, y) => _ui.BeginInvoke(new Action(() => OnShake(x, y)));
+                    _shake.Released += () => _ui.BeginInvoke(new Action(OnReleased));
+                });
+            }
+            catch (Exception ex) { Shell.Log("chacoalho: " + ex); }
 
             // Ctrl + Shift + Espaço
-            _hotkeyWnd = new HwndSource(new HwndSourceParameters("Utilo.Prateleira.Atalho") { ParentWindow = new IntPtr(-3) /*HWND_MESSAGE*/ });
-            _hotkeyWnd.AddHook(HotkeyProc);
-            if (!RegisterHotKey(_hotkeyWnd.Handle, HotkeyId, 0x2 | 0x4 | 0x4000 /*CTRL|SHIFT|NOREPEAT*/, 0x20))
-                Shell.Log("Ctrl + Shift + Espaço já está em uso por outro programa");
+            try
+            {
+                _hotkeyWnd = new HwndSource(new HwndSourceParameters("Utilo.Prateleira.Atalho") { ParentWindow = new IntPtr(-3) /*HWND_MESSAGE*/ });
+                _hotkeyWnd.AddHook(HotkeyProc);
+                if (!RegisterHotKey(_hotkeyWnd.Handle, HotkeyId, 0x2 | 0x4 | 0x4000 /*CTRL|SHIFT|NOREPEAT*/, 0x20))
+                    Shell.Log("Ctrl + Shift + Espaço já está em uso por outro programa");
+            }
+            catch (Exception ex) { Shell.Log("atalho: " + ex); }
 
             _purge = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
             _purge.Tick += (s, e) => { Store.Purge(Settings.ForgetDays); _win?.Refresh(); };
             _purge.Start();
-            ApplyPrints();
+            try { ApplyPrints(); } catch (Exception ex) { Shell.Log("prints: " + ex); }
             Shell.Log($"ativa ({Store.Items.Count} itens)");
         }
 
@@ -85,14 +93,25 @@ namespace Utilo.Addons.Prateleira
         /// <summary>Aberto pelo card do Utilo: as configurações aparecem no lugar da tela do Utilo.</summary>
         public static void Open(int x, int y, int w, int h, Action back)
         {
-            if (_panel == null)
+            try
             {
-                _panel = new PanelWindow { Title = "Prateleira" };
-                _view = new SettingsView(_panel);
-                _panel.Body = _view;
+                if (_panel == null)
+                {
+                    _panel = new PanelWindow { Title = "Prateleira" };
+                    _view = new SettingsView(_panel);
+                    _panel.Body = _view;
+                }
+                _view.Prepare(back);
+                _panel.ShowInPlace(x, y, w, h);
             }
-            _view.Prepare(back);
-            _panel.ShowInPlace(x, y, w, h);
+            catch (Exception ex)
+            {
+                Shell.Log("abrir configurações: " + ex);
+                try { _panel?.Close(); } catch { }
+                _panel = null; _view = null;
+                // sem a tela de configurações, pelo menos abre a prateleira
+                OpenShelf();
+            }
         }
 
         // ---------------- janela ----------------

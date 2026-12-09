@@ -34,6 +34,8 @@ namespace Utilo.Addons.Cartao
         static IntPtr _fgAtShow;
         static int _seq;
         static CancellationTokenSource _sizeCts;
+        static HoverWatch _hover;
+        static volatile bool _open;
 
         public static void Start(string dir)
         {
@@ -44,6 +46,8 @@ namespace Utilo.Addons.Cartao
             new Thread(() => PipeLoop(token)) { IsBackground = true, Name = "Utilo.Cartao.Pipe" }.Start();
             Enabled = true;
             try { _usb = new UsbTracker(); _usb.Start(); } catch (Exception ex) { Shell.Log("pendrive: " + ex.Message); }
+            try { _hover = new HoverWatch((path, pt, zone) => _ui.BeginInvoke(new Action(() => Hover(path, pt, zone))), () => _open); }
+            catch (Exception ex) { Shell.Log("mouse: " + ex.Message); }
             Shell.Log("ativo");
         }
 
@@ -54,6 +58,7 @@ namespace Utilo.Addons.Cartao
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador volta a mostrar a dica normal
             if (!StillEnabled()) Enabled = false;
             _usb?.Dispose(); _usb = null;
+            _hover?.Dispose(); _hover = null;
             _track?.Stop();
             try { _card?.Close(); } catch { }
             _card = null;
@@ -101,7 +106,7 @@ namespace Utilo.Addons.Cartao
 
         // ---------------- mostrar ----------------
 
-        static void Hover(string path, PanelWindow.POINT pt)
+        static void Hover(string path, PanelWindow.POINT pt, CardWindow.RECT? known = null)
         {
             // o mesmo item de novo, com o cartão aberto: nada a fazer
             if (_card != null && _card.IsShown && string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)) return;
@@ -110,7 +115,7 @@ namespace Utilo.Addons.Cartao
             {
                 FileFacts facts = null;
                 try { facts = FileFacts.Load(path); } catch (Exception ex) { Shell.Log("ler " + path + ": " + ex.Message); }
-                var zone = ItemRect(pt);
+                var zone = known ?? ItemRect(pt);
                 _ui.BeginInvoke(new Action(() =>
                 {
                     if (seq != _seq || facts == null) return;
@@ -128,6 +133,7 @@ namespace Utilo.Addons.Cartao
             _path = f.Path; _zone = zone; _at = pt;
             var built = CardView.Build(f, () => Close(), () => { var p = _path; _path = null; Refresh(p); });
             _card.ShowAt(built.Root, pt, zone);
+            _open = true;
             _shownAt = DateTime.UtcNow;
             _fgAtShow = PanelWindow.GetForegroundWindow();
             _outSince = DateTime.MinValue;
@@ -159,6 +165,7 @@ namespace Utilo.Addons.Cartao
             _sizeCts?.Cancel();
             _track?.Stop();
             _path = null;
+            _open = false;
             _card?.FadeOut();
         }
 
@@ -176,7 +183,7 @@ namespace Utilo.Addons.Cartao
 
         static void Track()
         {
-            if (_card == null || !_card.IsShown) { _track.Stop(); return; }
+            if (_card == null || !_card.IsShown) { _track.Stop(); _open = false; return; }
             GetCursorPos(out var p);
             bool onCard = _card.Contains(p, 2);
             // clicou fora do cartão (ou começou a arrastar): some na hora

@@ -264,7 +264,12 @@ namespace Utilo
         /// <summary>Abre a tela do complemento no lugar do painel do Utilo (mesma posição e tamanho, em pixels).</summary>
         public bool Open(Addon a, int x, int y, int w, int h, Action back)
         {
-            if (!_running.TryGetValue(a.Id, out var t)) return false;
+            if (!_running.TryGetValue(a.Id, out var t))
+            {
+                // ligado mas não carregou (erro ao iniciar): tenta de novo antes de desistir
+                if (a.Installed) Start(a);
+                if (!_running.TryGetValue(a.Id, out t)) { Log.Write("abrir " + a.Id + ": complemento não está rodando"); return false; }
+            }
             try
             {
                 var m = t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static);
