@@ -219,8 +219,10 @@ public:
     {
         *tip = nullptr;
         if (_path.empty()) return E_FAIL;
+        // o cartão do Utilo aparece no lugar da dica do Windows
+        if (CardEnabled() && SendToCard(_path)) return E_FAIL;
         std::wstring note;
-        if (NotesEnabled() && !CardEnabled() && FastDrive(_path.c_str())) note = ReadNoteText(_path.c_str());
+        if (NotesEnabled() && FastDrive(_path.c_str())) note = ReadNoteText(_path.c_str());
         std::wstring base = DefaultTip(_path);
         std::wstring all = note.empty() ? base : (base.empty() ? note : note + L"\r\n\r\n" + base);
         if (all.empty()) return E_FAIL;
@@ -228,6 +230,24 @@ public:
     }
     IFACEMETHODIMP GetInfoFlags(DWORD* flags) override { *flags = 0; return S_OK; }
 };
+
+// cartão único ligado: passa o caminho sob o mouse para o Utilo (sem travar o Explorador)
+static bool SendToCard(const std::wstring& path)
+{
+    static const wchar_t* pipe = L"\\\\.\\pipe\\Utilo.Cartao.7A2D";
+    HANDLE h = CreateFileW(pipe, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+    {
+        if (GetLastError() != ERROR_PIPE_BUSY || !WaitNamedPipeW(pipe, 150)) return false;
+        h = CreateFileW(pipe, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return false;
+    }
+    std::string data = WideToUtf8(path);
+    DWORD w = 0;
+    BOOL ok = WriteFile(h, data.data(), (DWORD)data.size(), &w, nullptr);
+    CloseHandle(h);
+    return ok && w == data.size();
+}
 
 // ---------------- COM ----------------
 
