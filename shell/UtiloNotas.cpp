@@ -187,6 +187,8 @@ static std::wstring DefaultTip(const std::wstring& path)
     return out;
 }
 
+static bool SendToCard(const std::wstring& path);
+
 class InfoTip : public IQueryInfo, public IPersistFile
 {
     LONG _ref = 1;
