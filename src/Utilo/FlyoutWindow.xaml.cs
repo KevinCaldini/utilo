@@ -39,7 +39,7 @@ namespace Utilo
             DataContext = vm;
             if (mode == FlyoutMode.Attached) ShowActivated = false;
             Deactivated += (s, e) => OnDeactivated();
-            PreviewMouseWheel += OnSmoothWheel;
+            Utilo.Addons.SmoothWheel.Attach(this);
             PreviewKeyDown += (s, e) =>
             {
                 if (e.Key == Key.Escape) { if (VM.Page == "notes") OnBack(null, null); else HideFlyout(); }
@@ -361,40 +361,6 @@ namespace Utilo
         }
 
         // ---------------- rolagem suave ----------------
-
-        ScrollViewer _wheelSv;
-        double _wheelTarget;
-        bool _wheelRunning;
-
-        void OnSmoothWheel(object sender, MouseWheelEventArgs e)
-        {
-            var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
-            if (sv == null || sv.ScrollableHeight <= 0) return;
-            e.Handled = true;
-            if (sv != _wheelSv || !_wheelRunning) { _wheelSv = sv; _wheelTarget = sv.VerticalOffset; }
-            _wheelTarget = Math.Max(0, Math.Min(sv.ScrollableHeight, _wheelTarget - e.Delta * 0.9));
-            if (!_wheelRunning)
-            {
-                _wheelRunning = true;
-                CompositionTarget.Rendering += OnWheelFrame;
-            }
-        }
-
-        void OnWheelFrame(object sender, EventArgs e)
-        {
-            var sv = _wheelSv;
-            if (sv == null) { StopWheel(); return; }
-            double cur = sv.VerticalOffset;
-            double diff = _wheelTarget - cur;
-            if (Math.Abs(diff) < 0.5) { sv.ScrollToVerticalOffset(_wheelTarget); StopWheel(); return; }
-            sv.ScrollToVerticalOffset(cur + diff * 0.22);   // anda uma fração a cada quadro: começa rápido e freia
-        }
-
-        void StopWheel()
-        {
-            _wheelRunning = false;
-            CompositionTarget.Rendering -= OnWheelFrame;
-        }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject
         {

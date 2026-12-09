@@ -120,17 +120,24 @@ Section "Utilo" SecMain
   ${EndIf}
 
   SetOutPath "$INSTDIR"
+  ; sobras de instalações anteriores (DLLs que estavam em uso): apaga as que já foram liberadas
+  Delete "$INSTDIR\UtiloShell.dll.old*"
+  Delete "$INSTDIR\UtiloNotas.dll.old*"
   ; a DLL do menu pode estar carregada pelo Windows: renomeia a antiga em vez de sobrescrever
   ${If} ${FileExists} "$INSTDIR\UtiloShell.dll"
-    Delete "$INSTDIR\UtiloShell.dll.old"
-    Rename "$INSTDIR\UtiloShell.dll" "$INSTDIR\UtiloShell.dll.old"
-    Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old"
+    ; o Explorador pode estar com a antiga carregada: troca o nome (isso o Windows deixa) e apaga se der.
+    ; Se ainda estiver em uso, fica para a próxima instalação, sem pedir para reiniciar o PC.
+    System::Call 'kernel32::GetTickCount()i.r9'
+    Rename "$INSTDIR\UtiloShell.dll" "$INSTDIR\UtiloShell.dll.old$9"
+    Delete "$INSTDIR\UtiloShell.dll.old$9"
   ${EndIf}
   ; a DLL das notas fica carregada no Explorador: mesma coisa
   ${If} ${FileExists} "$INSTDIR\UtiloNotas.dll"
-    Delete "$INSTDIR\UtiloNotas.dll.old"
-    Rename "$INSTDIR\UtiloNotas.dll" "$INSTDIR\UtiloNotas.dll.old"
-    Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old"
+    ; o Explorador pode estar com a antiga carregada: troca o nome (isso o Windows deixa) e apaga se der.
+    ; Se ainda estiver em uso, fica para a próxima instalação, sem pedir para reiniciar o PC.
+    System::Call 'kernel32::GetTickCount()i.r9'
+    Rename "$INSTDIR\UtiloNotas.dll" "$INSTDIR\UtiloNotas.dll.old$9"
+    Delete "$INSTDIR\UtiloNotas.dll.old$9"
   ${EndIf}
   File "..\publish\Utilo.exe"
   File "..\shell\UtiloShell.dll"
@@ -165,6 +172,7 @@ Section "Utilo" SecMain
   ; entre os ~15 que o Windows carrega (em ordem alfabética), antes do OneDrive/Dropbox
   DeleteRegKey HKLM "${OVL}\   UtiloNota"
   DeleteRegKey HKLM "${OVL}\        UtiloNota"
+  ReadRegStr $8 HKLM "${OVL}\          UtiloNota1" ""
   !insertmacro NotaSelo "${NOTA_OVERLAY}" "1" "amarelo"
   !insertmacro NotaSelo "${NOTA_OVERLAY_AZUL}" "2" "azul"
   !insertmacro NotaSelo "${NOTA_OVERLAY_VERDE}" "3" "verde"
@@ -189,7 +197,8 @@ Section "Utilo" SecMain
   ${EndIf}
 
   ; o Explorador só lê os selos das notas ao abrir: oferece reiniciar agora (as janelas abertas do Explorador fecham)
-  ${IfNot} ${Silent}
+  ${If} $8 == ""
+  ${AndIfNot} ${Silent}
     MessageBox MB_YESNO|MB_ICONQUESTION "Para os selos das notas aparecerem nos ícones, o Explorador do Windows precisa reiniciar (as pastas abertas vão fechar). Reiniciar agora?" IDNO skipExplorer
       nsExec::Exec 'taskkill /F /IM explorer.exe'
       Sleep 2500
@@ -215,6 +224,8 @@ Section "Utilo" SecMain
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
   WriteRegStr HKLM "${UNINSTKEY}" "URLInfoAbout" "https://github.com/KevinCaldini/utilo"
   WriteRegDWORD HKLM "${UNINSTKEY}" "EstimatedSize" 2000
+  ; nunca pede para reiniciar o PC: o que ficou em uso é limpo na próxima instalação
+  SetRebootFlag false
 SectionEnd
 
 Section "Uninstall"
@@ -247,9 +258,9 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Utilo.lnk"
   Delete "$INSTDIR\Utilo.exe"
   Delete /REBOOTOK "$INSTDIR\UtiloShell.dll"
-  Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old"
+  Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old*"
   Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll"
-  Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old"
+  Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old*"
   RMDir /r "$INSTDIR\videos"
   Delete "$INSTDIR\nota.ico"
   Delete "$INSTDIR\nota-overlay.ico"

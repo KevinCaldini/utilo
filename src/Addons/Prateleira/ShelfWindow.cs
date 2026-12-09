@@ -156,7 +156,7 @@ namespace Utilo.Addons.Prateleira
             DragOver += OnDragOver;
             DragLeave += (s, e) => SetDragOver(false);
             Drop += OnDrop;
-            PreviewMouseWheel += (s, e) => { _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset - e.Delta * 0.6); e.Handled = true; };
+            SmoothWheel.Attach(this);
             Store.Changed += () => Dispatcher.BeginInvoke(new Action(Refresh));
             Refresh();
         }

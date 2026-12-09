@@ -17,7 +17,10 @@ namespace Utilo.Addons.Cartao
     /// </summary>
     public sealed class CardWindow : Window
     {
-        public const double CardWidth = 450;
+        /// <summary>O cartão acompanha o conteúdo: nem menor que isto...</summary>
+        public const double MinWidth_ = 300;
+        /// <summary>...nem maior que isto (o que passar disso quebra linha ou ganha "…").</summary>
+        public const double MaxWidth_ = 460;
         /// <summary>Espaço em volta do cartão para a sombra (DIP).</summary>
         const double Pad = 18;
         const double OpenMs = 190, CloseMs = 160;
@@ -39,7 +42,7 @@ namespace Utilo.Addons.Cartao
             ShowActivated = false;
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
-            Width = CardWidth + 2 * Pad;
+            Width = MaxWidth_ + 2 * Pad;
             Height = 200;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
@@ -56,7 +59,6 @@ namespace Utilo.Addons.Cartao
             _clip = new Grid { ClipToBounds = true, Children = { _sv } };
             _card = new Border
             {
-                Width = CardWidth + 2,
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(Pad),
@@ -72,6 +74,7 @@ namespace Utilo.Addons.Cartao
             // cantos do conteúdo acompanham os do cartão
             _clip.SizeChanged += (s, e) => _clip.Clip = new RectangleGeometry(new Rect(0, 0, _clip.ActualWidth, _clip.ActualHeight), 7, 7);
             Content = _card;
+            SmoothWheel.Attach(this);
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
@@ -102,12 +105,19 @@ namespace Utilo.Addons.Cartao
             var wa = screen.WorkingArea;
             double sc = PanelWindow.Scale(cursor);
 
-            body.Measure(new Size(CardWidth, double.PositiveInfinity));
+            // largura pelo conteúdo, com um mínimo e um máximo
+            body.Width = double.NaN;
+            body.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double cw = Math.Ceiling(Math.Max(MinWidth_, Math.Min(MaxWidth_, body.DesiredSize.Width)));
+            (body.Tag as Action<double>)?.Invoke(cw);
+            body.Width = cw;
+            body.Measure(new Size(cw, double.PositiveInfinity));
+            _card.Width = cw + 2;
             double hDip = Math.Ceiling(body.DesiredSize.Height) + 2;
             int margin = (int)Math.Round(8 * sc);
             double maxDip = (wa.Height - 2 * margin) / sc;
             if (hDip > maxDip) hDip = maxDip;
-            int w = (int)Math.Round((CardWidth + 2) * sc), h = (int)Math.Round(hDip * sc);
+            int w = (int)Math.Round((cw + 2) * sc), h = (int)Math.Round(hDip * sc);
             var (x, y, below) = Place(cursor, item, w, h, sc, wa, margin);
 
             var hwnd = Handle;

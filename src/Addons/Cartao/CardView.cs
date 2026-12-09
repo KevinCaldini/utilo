@@ -45,7 +45,7 @@ namespace Utilo.Addons.Cartao
         public static Built Build(FileFacts f, Action close, Action refresh)
         {
             var b = new Built();
-            var root = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Width = CardWindow.CardWidth - 28 };
+            var root = new StackPanel { Margin = new Thickness(14, 12, 14, 12) };
 
             // ---- cabeçalho: ícone, nome e onde está ----
             var head = new Grid();
@@ -76,14 +76,25 @@ namespace Utilo.Addons.Cartao
             var line = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Margin = new Thickness(0, 10, 0, 0) };
             root.Children.Add(line);
             var grid = new Grid { Margin = new Thickness(0, 9, 0, 0) };
-            // sem autor: o campo some e os outros ocupam o espaço
+            // sem autor: o campo some e os outros ocupam o espaço.
+            // Colunas no tamanho do texto, com um respiro fixo entre elas; se não couber na largura máxima, dividem o espaço.
             bool author = !string.IsNullOrWhiteSpace(f.Author);
             var cols = author ? new[] { 1.25, 0.8, 1.0, 1.25 } : new[] { 1.4, 0.9, 1.3 };
+            var data = new System.Collections.Generic.List<ColumnDefinition>();
             foreach (var wgt in cols)
             {
-                if (grid.ColumnDefinitions.Count > 0) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(wgt, GridUnitType.Star) });
+                if (grid.ColumnDefinitions.Count > 0) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+                var cd = new ColumnDefinition { Width = GridLength.Auto };
+                grid.ColumnDefinitions.Add(cd); data.Add(cd);
             }
+            root.Tag = new Action<double>(width =>
+            {
+                double inner = width - root.Margin.Left - root.Margin.Right;
+                bool fits = grid.DesiredSize.Width <= inner + 0.5;
+                for (int i = 0; i < data.Count; i++) data[i].Width = fits ? GridLength.Auto : new GridLength(cols[i], GridUnitType.Star);
+                // as colunas auto encostam à esquerda; a última vai até a borda
+                if (fits && data.Count > 0) data[^1].Width = new GridLength(1, GridUnitType.Star);
+            });
             int ci = 0;
             Info(grid, 0, ci, "Tipo", f.TypeName); ci += 2;
             b.SizeText = Info(grid, 0, ci, "Tamanho", f.IsDir ? "Calculando…" : f.Size); ci += 2;

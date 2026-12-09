@@ -123,6 +123,7 @@ namespace Utilo.Addons.Copia
         {
             _dest = dest;
             Title = move ? "Movendo" : "Copiando";
+            SmoothWheel.Attach(this);
             Width = 480;
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;

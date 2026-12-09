@@ -136,6 +136,7 @@ namespace Utilo.Addons.Espiar
         public PreviewWindow(string dir)
         {
             Title = "Espiar";
+            SmoothWheel.Attach(this);
             WindowStyle = WindowStyle.SingleBorderWindow;
             ResizeMode = ResizeMode.CanResize;
             ShowInTaskbar = false;

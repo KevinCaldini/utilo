@@ -19,6 +19,7 @@
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>
