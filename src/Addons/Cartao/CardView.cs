@@ -172,8 +172,8 @@ namespace Utilo.Addons.Cartao
                 Grid.SetColumn(txt, 1);
                 row.Children.Add(bubble); row.Children.Add(txt);
                 root.Children.Add(row);
-                // o endereço completo não aparece (fica no "Abrir o site" e no "Copiar link"); pendrive e e-mail continuam com o detalhe
-                if (!string.IsNullOrEmpty(o.Detail) && o.Detail != o.Host && o.Kind != OriginKind.Site && o.Kind != OriginKind.Internet)
+                // endereços não aparecem (ficam nos botões); só o pendrive mostra a pasta de origem
+                if (!string.IsNullOrEmpty(o.Detail) && o.Detail != o.Host && o.Kind == OriginKind.Usb)
                     root.Children.Add(new TextBlock { Text = o.Detail, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(40, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = o.Detail });
 
                 if (o.Kind == OriginKind.Usb)
