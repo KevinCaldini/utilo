@@ -55,8 +55,19 @@ namespace Utilo.Addons.Cartao
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
             var names = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             names.Children.Add(new TextBlock { Text = f.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
+            // embaixo do nome: a pasta à esquerda e a data de criação à direita
+            var sub = new Grid { Margin = new Thickness(0, 1, 0, 0) };
+            sub.ColumnDefinitions.Add(new ColumnDefinition());
+            sub.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (!string.IsNullOrEmpty(f.Where))
-                names.Children.Add(new TextBlock { Text = f.Where, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                sub.Children.Add(new TextBlock { Text = f.Where, FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!string.IsNullOrEmpty(f.Created))
+            {
+                var cr = new TextBlock { Text = f.Created, ToolTip = "Criado em " + f.Created, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(10, 0, 0, 0) };
+                Grid.SetColumn(cr, 1);
+                sub.Children.Add(cr);
+            }
+            if (sub.Children.Count > 0) names.Children.Add(sub);
             Grid.SetColumn(names, 1);
             head.Children.Add(icon); head.Children.Add(names);
             root.Children.Add(head);
@@ -65,15 +76,19 @@ namespace Utilo.Addons.Cartao
             var line = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Margin = new Thickness(0, 10, 0, 0) };
             root.Children.Add(line);
             var grid = new Grid { Margin = new Thickness(0, 9, 0, 0) };
-            foreach (var wgt in new[] { 1.25, 0.8, 1.0, 1.25 })
+            // sem autor: o campo some e os outros ocupam o espaço
+            bool author = !string.IsNullOrWhiteSpace(f.Author);
+            var cols = author ? new[] { 1.25, 0.8, 1.0, 1.25 } : new[] { 1.4, 0.9, 1.3 };
+            foreach (var wgt in cols)
             {
                 if (grid.ColumnDefinitions.Count > 0) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(wgt, GridUnitType.Star) });
             }
-            Info(grid, 0, 0, "Tipo", f.TypeName);
-            b.SizeText = Info(grid, 0, 2, "Tamanho", f.IsDir ? "Calculando…" : f.Size);
-            Info(grid, 0, 4, "Autor", f.Author);
-            Info(grid, 0, 6, "Modificado", f.Modified);
+            int ci = 0;
+            Info(grid, 0, ci, "Tipo", f.TypeName); ci += 2;
+            b.SizeText = Info(grid, 0, ci, "Tamanho", f.IsDir ? "Calculando…" : f.Size); ci += 2;
+            if (author) { Info(grid, 0, ci, "Autor", f.Author); ci += 2; }
+            Info(grid, 0, ci, "Modificado", f.Modified);
             root.Children.Add(grid);
 
             var buttons = new WrapPanel { Margin = new Thickness(0, 10, 0, -6) };
@@ -147,7 +162,8 @@ namespace Utilo.Addons.Cartao
                 Grid.SetColumn(txt, 1);
                 row.Children.Add(bubble); row.Children.Add(txt);
                 root.Children.Add(row);
-                if (!string.IsNullOrEmpty(o.Detail) && o.Detail != o.Host)
+                // o endereço completo não aparece (fica no "Abrir o site" e no "Copiar link"); pendrive e e-mail continuam com o detalhe
+                if (!string.IsNullOrEmpty(o.Detail) && o.Detail != o.Host && o.Kind != OriginKind.Site && o.Kind != OriginKind.Internet)
                     root.Children.Add(new TextBlock { Text = o.Detail, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(40, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = o.Detail });
 
                 if (o.Kind == OriginKind.Usb)
