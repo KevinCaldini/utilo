@@ -14,6 +14,9 @@ Unicode true
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Utilo"
 !define PKGNAME "Utilo.MenuDeContexto"
 !define VERB "Quem está usando?"
+!define NOTA_OVERLAY "{8619B7CA-5F3D-4B42-9BD2-6564EC540FA5}"
+!define NOTA_INFOTIP "{48B07F02-68C8-4479-A016-D3BBD5A8059A}"
+!define INFOTIP_KEY "shellex\{00021500-0000-0000-C000-000000000046}"
 
 Name "${APPNAME}"
 OutFile "${OUTNAME}"
@@ -104,8 +107,17 @@ Section "Utilo" SecMain
     Rename "$INSTDIR\UtiloShell.dll" "$INSTDIR\UtiloShell.dll.old"
     Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old"
   ${EndIf}
+  ; a DLL das notas fica carregada no Explorador: mesma coisa
+  ${If} ${FileExists} "$INSTDIR\UtiloNotas.dll"
+    Delete "$INSTDIR\UtiloNotas.dll.old"
+    Rename "$INSTDIR\UtiloNotas.dll" "$INSTDIR\UtiloNotas.dll.old"
+    Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old"
+  ${EndIf}
   File "..\publish\Utilo.exe"
   File "..\shell\UtiloShell.dll"
+  File "..\shell\UtiloNotas.dll"
+  File "nota.ico"
+  File "nota-overlay.ico"
   File "..\publish\Utilo.msix"
   File "utilo.cer"
   File "utilo.ico"
@@ -121,6 +133,22 @@ Section "Utilo" SecMain
   DetailPrint "Adicionando o Utilo ao menu do botão direito..."
   !insertmacro ClassicVerb "*"
   !insertmacro ClassicVerb "Directory"
+
+  ; notas no Explorador: quadradinho no ícone e a nota na dica ao passar o mouse
+  ; (só aparecem quando o complemento Notas está ligado)
+  DetailPrint "Preparando as notas no Explorador..."
+  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}" "" "Utilo - nota no ícone"
+  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}\InprocServer32" "" "$INSTDIR\UtiloNotas.dll"
+  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}\InprocServer32" "ThreadingModel" "Apartment"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\   UtiloNota" "" "${NOTA_OVERLAY}"
+  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}" "" "Utilo - nota na dica"
+  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}\InprocServer32" "" "$INSTDIR\UtiloNotas.dll"
+  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}\InprocServer32" "ThreadingModel" "Apartment"
+  WriteRegStr HKLM "Software\Classes\*\${INFOTIP_KEY}" "" "${NOTA_INFOTIP}"
+  WriteRegStr HKLM "Software\Classes\Directory\${INFOTIP_KEY}" "" "${NOTA_INFOTIP}"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_OVERLAY}" "Utilo - nota no ícone"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_INFOTIP}" "Utilo - nota na dica"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   ; menu novo do Windows 11: pacote de identidade assinado
   nsExec::ExecToLog 'certutil -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
@@ -157,12 +185,24 @@ Section "Uninstall"
   Sleep 600
   DeleteRegKey HKLM "Software\Classes\*\shell\Utilo"
   DeleteRegKey HKLM "Software\Classes\Directory\shell\Utilo"
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\   UtiloNota"
+  DeleteRegKey HKLM "Software\Classes\*\${INFOTIP_KEY}"
+  DeleteRegKey HKLM "Software\Classes\Directory\${INFOTIP_KEY}"
+  DeleteRegKey HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}"
+  DeleteRegKey HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}"
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_OVERLAY}"
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_INFOTIP}"
+  DeleteRegKey HKCU "Software\Utilo\Notas"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Utilo"
   SetShellVarContext all
   Delete "$SMPROGRAMS\Utilo.lnk"
   Delete "$INSTDIR\Utilo.exe"
   Delete /REBOOTOK "$INSTDIR\UtiloShell.dll"
   Delete /REBOOTOK "$INSTDIR\UtiloShell.dll.old"
+  Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll"
+  Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old"
+  Delete "$INSTDIR\nota.ico"
+  Delete "$INSTDIR\nota-overlay.ico"
   Delete "$INSTDIR\Utilo.msix"
   Delete "$INSTDIR\utilo.cer"
   Delete "$INSTDIR\utilo.ico"

@@ -1,0 +1,4 @@
+LIBRARY UtiloNotas
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

@@ -172,6 +172,17 @@
                                     <Run Text="{Binding KindText, Mode=OneWay}" Foreground="{Binding KindBrush, Mode=OneWay}" FontWeight="SemiBold"/>
                                     <Run Text=" • " Foreground="#6E6E6E"/><Run Text="{Binding Detail, Mode=OneWay}"/>
                                 </TextBlock>
+                                <!-- nota grudada no arquivo (complemento Notas) -->
+                                <Grid Margin="0,5,0,0" Visibility="{Binding NotaVisibility}">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                        <Canvas Width="20" Height="20">
+                                            <Path Fill="{Binding NotaBrush}" Data="M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z"/>
+                                            <Path Stroke="#73000000" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M6,7 H14 M6,10.5 H11 M17,12.5 H12.5 V17"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <TextBlock Grid.Column="1" Text="{Binding NotaText}" FontSize="11.5" Foreground="#E6E6E6" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
                             </StackPanel>
                             <Grid Grid.Column="2" VerticalAlignment="Center">
                                 <!-- normal: horário -->

@@ -87,6 +87,14 @@ namespace Utilo
             },
             new Addon
             {
+                Id = "notas", Assembly = "Utilo.Notas.dll", Opens = true,
+                Title = "Notas em arquivos e pastas",
+                Description = "Botão direito > Adicionar nota deixa um recado em qualquer arquivo ou pasta. Ele aparece ao passar o mouse.",
+                Glyph = "M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z M17,12.5 H13.5 C12.9,12.5 12.5,12.9 12.5,13.5 V17 M6.5,7 H13.5 M6.5,10 H11",
+                Color = Brushes_.Yellow
+            },
+            new Addon
+            {
                 Id = "espiar", Assembly = "Utilo.Espiar.dll",
                 Title = "Espiar com a barra de espaço",
                 Description = "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia. Espaço de novo fecha.",
