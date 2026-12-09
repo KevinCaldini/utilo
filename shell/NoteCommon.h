@@ -21,6 +21,20 @@ static bool NotesEnabled()
     return lastValue != 0;
 }
 
+// O cartão único do Utilo (HKCU\Software\Utilo\Cartao, Ativo = 1) mostra a nota no lugar da dica de texto.
+static bool CardEnabled()
+{
+    static volatile ULONGLONG lastCheck = 0;
+    static volatile LONG lastValue = 0;
+    ULONGLONG now = GetTickCount64();
+    if (lastCheck != 0 && now - lastCheck < 2000) return lastValue != 0;
+    DWORD v = 0, size = sizeof(v);
+    LONG r = RegGetValueW(HKEY_CURRENT_USER, L"Software\\Utilo\\Cartao", L"Ativo", RRF_RT_REG_DWORD, nullptr, &v, &size);
+    lastValue = (r == ERROR_SUCCESS && v == 1) ? 1 : 0;
+    lastCheck = now;
+    return lastValue != 0;
+}
+
 static std::wstring Utf8ToWide(const std::string& s)
 {
     if (s.empty()) return L"";

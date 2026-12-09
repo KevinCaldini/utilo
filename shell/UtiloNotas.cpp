@@ -220,7 +220,7 @@ public:
         *tip = nullptr;
         if (_path.empty()) return E_FAIL;
         std::wstring note;
-        if (NotesEnabled() && FastDrive(_path.c_str())) note = ReadNoteText(_path.c_str());
+        if (NotesEnabled() && !CardEnabled() && FastDrive(_path.c_str())) note = ReadNoteText(_path.c_str());
         std::wstring base = DefaultTip(_path);
         std::wstring all = note.empty() ? base : (base.empty() ? note : note + L"\r\n\r\n" + base);
         if (all.empty()) return E_FAIL;
