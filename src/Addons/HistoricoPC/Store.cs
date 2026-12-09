@@ -43,6 +43,12 @@ namespace Utilo.Addons.HistoricoPC
         /// <summary>Discos desligados na engrenagem (ex.: "D:\").</summary>
         public List<string> OffDrives { get; set; } = new();
         public double PanelHeight { get; set; } = 0;
+        /// <summary>Busca inteligente: lê o texto das imagens (desligada até a pessoa ativar).</summary>
+        public bool SmartSearch { get; set; } = false;
+        /// <summary>Fechou o aviso de "Ativar busca inteligente" na tela do histórico.</summary>
+        public bool SmartBannerHidden { get; set; } = false;
+        /// <summary>Pastas com imagens antigas para ler também.</summary>
+        public List<string> OcrFolders { get; set; } = new();
 
         static string FilePath => System.IO.Path.Combine(Store.Root, "config.json");
         public static PcSettings Load()

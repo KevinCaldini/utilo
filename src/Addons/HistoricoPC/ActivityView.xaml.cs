@@ -35,6 +35,11 @@ namespace Utilo.Addons.HistoricoPC
             _panel = panel;
             Store.Changed += () => { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; };
             PreviewKeyDown += OnKey;
+            TextIndex.CountChanged += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (SettingsPage.Visibility == Visibility.Visible) UpdateSmartStatus();
+                else if (_panel.IsVisible && Search.Text.Trim().Length > 1) Refresh();
+            }));
         }
 
         public void Prepare(Action back)
@@ -58,6 +63,8 @@ namespace Utilo.Addons.HistoricoPC
             GearButton.Visibility = Visibility.Visible;
             BackButton.Visibility = _back != null ? Visibility.Visible : Visibility.Collapsed;
             HeadIcon.Visibility = _back != null ? Visibility.Collapsed : Visibility.Visible;
+            var st0 = Entry.Settings;
+            SmartBanner.Visibility = !st0.SmartSearch && !st0.SmartBannerHidden ? Visibility.Visible : Visibility.Collapsed;
             if (animate) { PanelWindow.PageIn(ListPage, -1); if (_dirty) Refresh(); Search.Focus(); }
         }
 
@@ -67,6 +74,9 @@ namespace Utilo.Addons.HistoricoPC
             foreach (RadioButton r in DaysList.Children) r.IsChecked = (string)r.Tag == st.Days.ToString(CultureInfo.InvariantCulture);
             WinHSwitch.IsChecked = st.ReplaceWinH;
             SystemSwitch.IsChecked = st.HideSystem;
+            SmartSwitch.IsChecked = st.SmartSearch;
+            FillOcrFolders();
+            UpdateSmartStatus();
             FillDrives();
             FillIgnored();
             IgnoredEditor.Visibility = Visibility.Collapsed;
@@ -109,16 +119,33 @@ namespace Utilo.Addons.HistoricoPC
             var cmp = PtBr.CompareInfo;
             const CompareOptions opt = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
             IEnumerable<Activity> src = Store.Items;
+            HashSet<string> textHits = Entry.Settings.SmartSearch && q.Length >= 2
+                ? new HashSet<string>(TextIndex.Search(q), StringComparer.OrdinalIgnoreCase) : null;
             if (_kind != "all" && Enum.TryParse<ActKind>(_kind, out var k)) src = src.Where(i => i.Kind == k);
             if (_from is DateTime f) src = src.Where(i => i.Time >= f);
             if (_to is DateTime t) src = src.Where(i => i.Time < t);
             if (q.Length > 0)
                 src = src.Where(i => cmp.IndexOf(i.Name ?? "", q, opt) >= 0
                     || (i.OldPath != null && cmp.IndexOf(Path.GetFileName(i.OldPath), q, opt) >= 0)
-                    || cmp.IndexOf(i.Path, q, opt) >= 0);
+                    || cmp.IndexOf(i.Path, q, opt) >= 0
+                    || (textHits != null && i.Kind != ActKind.Apagou && textHits.Contains(i.Path)));
 
             var all = src.ToList();
-            var shown = all.Take(_limit).Select(i => new ActVM(i, q)).ToList();
+            var shown = all.Take(_limit).Select(i => new ActVM(i, q, SnippetFor(i, q, textHits))).ToList();
+            // imagens que não estão no histórico (das pastas escolhidas) mas têm o texto pesquisado
+            if (textHits != null && _kind == "all")
+            {
+                var seen = new HashSet<string>(all.Select(a => a.Path), StringComparer.OrdinalIgnoreCase);
+                foreach (var p in textHits)
+                {
+                    if (seen.Contains(p) || !File.Exists(p)) continue;
+                    var mt = File.GetLastWriteTime(p);
+                    if ((_from is DateTime f2 && mt < f2) || (_to is DateTime t2 && mt >= t2)) continue;
+                    var pseudo = new Activity { Id = p, Kind = ActKind.Criou, Path = p, Time = mt };
+                    shown.Add(new ActVM(pseudo, q, TextIndex.Snippet(TextIndex.TextOf(p), q), fromText: true));
+                    if (shown.Count > _limit + 200) break;
+                }
+            }
             var sel = (List.SelectedItem as ActVM)?.Item;
             var view = new ListCollectionView(shown);
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ActVM.Group)));
@@ -131,6 +158,91 @@ namespace Utilo.Addons.HistoricoPC
             CountText.Visibility = filtered && all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = Store.Items.Count == 0 ? "Nada por aqui ainda" : "Nada encontrado";
+        }
+
+        static string SnippetFor(Activity a, string q, HashSet<string> hits)
+        {
+            if (hits == null || !hits.Contains(a.Path)) return null;
+            if (PtBrCmp.IndexOf(a.Name ?? "", q, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0) return null;
+            return TextIndex.Snippet(TextIndex.TextOf(a.Path), q);
+        }
+        static readonly CompareInfo PtBrCmp = new CultureInfo("pt-BR").CompareInfo;
+
+        // ---------------- busca inteligente ----------------
+
+        void OnSmartOn(object sender, RoutedEventArgs e)
+        {
+            Entry.SetSmartSearch(true);
+            SmartBanner.Visibility = Visibility.Collapsed;
+            ShowToast("Busca inteligente ativada");
+        }
+
+        void OnSmartBannerClose(object sender, RoutedEventArgs e)
+        {
+            Entry.Settings.SmartBannerHidden = true;
+            Entry.Settings.Save();
+            SmartBanner.Visibility = Visibility.Collapsed;
+        }
+
+        void OnSmartToggle(object sender, RoutedEventArgs e)
+        {
+            Entry.SetSmartSearch(SmartSwitch.IsChecked == true);
+            FillOcrFolders();
+            UpdateSmartStatus();
+        }
+
+        void UpdateSmartStatus()
+        {
+            bool on = Entry.Settings.SmartSearch;
+            OcrFoldersCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (!on) { SmartStatus.Visibility = Visibility.Collapsed; return; }
+            int n = TextIndex.Count, pend = TextIndex.Pending;
+            SmartStatus.Text = TextIndex.NoEngine ? "O Windows não tem o leitor de texto para o idioma do seu PC."
+                : (n == 1 ? "1 imagem com texto" : n.ToString("N0", PtBr) + " imagens com texto") + (pend > 0 ? $" · {pend.ToString("N0", PtBr)} na fila" : "");
+            SmartStatus.Visibility = Visibility.Visible;
+        }
+
+        void FillOcrFolders()
+        {
+            OcrFolderList.Children.Clear();
+            foreach (var f in Entry.Settings.OcrFolders.ToList())
+            {
+                var g = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+                g.ColumnDefinitions.Add(new ColumnDefinition());
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.Children.Add(new TextBlock { Text = ActVM.Place(f), ToolTip = f, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                var x = new Button { Style = (Style)FindResource("IconButton"), Width = 24, Height = 24, ToolTip = "Tirar" };
+                x.Content = new System.Windows.Shapes.Path { Width = 8, Height = 8, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
+                    Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)) };
+                x.Click += (s, e) => { Entry.Settings.OcrFolders.Remove(f); Entry.Settings.Save(); FillOcrFolders(); };
+                Grid.SetColumn(x, 1);
+                g.Children.Add(x);
+                OcrFolderList.Children.Add(g);
+            }
+            OcrFolderList.Visibility = OcrFolderList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void OnAddOcrFolder(object sender, RoutedEventArgs e)
+        {
+            _panel.Hold++;
+            try
+            {
+                using var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Escolha a pasta com as imagens", UseDescriptionForTitle = true,
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures) };
+                var owner = new System.Windows.Forms.NativeWindow();
+                owner.AssignHandle(_panel.Handle);
+                System.Windows.Forms.DialogResult res;
+                try { res = dlg.ShowDialog(owner); } finally { owner.ReleaseHandle(); }
+                if (res != System.Windows.Forms.DialogResult.OK) return;
+                var p = dlg.SelectedPath;
+                if (string.IsNullOrEmpty(p) || Entry.Settings.OcrFolders.Any(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase))) return;
+                Entry.Settings.OcrFolders.Add(p);
+                Entry.Settings.Save();
+                TextIndex.Rescan();
+                FillOcrFolders();
+                UpdateSmartStatus();
+            }
+            finally { _panel.Hold--; _panel.Activate(); }
         }
 
         void OnSearchChanged(object sender, TextChangedEventArgs e) { _limit = Page; Refresh(); }
@@ -454,26 +566,28 @@ namespace Utilo.Addons.HistoricoPC
     {
         public Activity Item { get; }
         public string Query { get; }
-        public ActVM(Activity a, string q) { Item = a; Query = q; }
+        readonly string _snippet;
+        readonly bool _fromText;
+        public ActVM(Activity a, string q, string snippet = null, bool fromText = false) { Item = a; Query = q; _snippet = snippet; _fromText = fromText; }
 
         static SolidColorBrush B(uint c) { var b = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)); b.Freeze(); return b; }
-        static readonly SolidColorBrush Green = B(0x6CCB5F), Blue = B(0x4CC2FF), Lilac = B(0xC9A0FF), Orange = B(0xFFB04C), Red = B(0xFF7A7A), White = B(0xF2F2F2), Dim = B(0xCFCFCF);
+        static readonly SolidColorBrush Green = B(0x6CCB5F), Blue = B(0x4CC2FF), Lilac = B(0xC9A0FF), Orange = B(0xFFB04C), Red = B(0xFF7A7A), Pink = B(0xF9A8D4), White = B(0xF2F2F2), Dim = B(0xCFCFCF);
 
-        public string Group => ActivityView.DayName(Item.Time.Date);
-        public string TimeText => Item.Time.ToString("HH:mm");
+        public string Group => _fromText ? "Texto encontrado em imagens" : ActivityView.DayName(Item.Time.Date);
+        public string TimeText => _fromText ? Item.Time.ToString("dd/MM/yy") : Item.Time.ToString("HH:mm");
         public string Name => Item.Name;
         public string Path => Item.Path;
         public Brush NameBrush => IsDeleted ? Dim : White;
         public bool IsDeleted => Item.Kind == ActKind.Apagou && !Item.Restored;
 
-        public string KindText => Item.Kind == ActKind.Apagou && Item.Restored ? "Restaurado" : Item.Kind.ToString();
-        public Brush KindBrush => Item.Kind switch
+        public string KindText => _fromText ? "Imagem" : Item.Kind == ActKind.Apagou && Item.Restored ? "Restaurado" : Item.Kind.ToString();
+        public Brush KindBrush => _fromText ? Pink : Item.Kind switch
         {
             ActKind.Criou => Green, ActKind.Baixou => Blue, ActKind.Renomeou => Lilac, ActKind.Moveu => Orange,
             _ => Item.Restored ? Green : Red
         };
 
-        public string Detail => Item.Kind switch
+        public string Detail => _snippet != null ? "“" + _snippet + "”" : Item.Kind switch
         {
             ActKind.Renomeou => System.IO.Path.GetFileName(Item.OldPath) + "  →  " + Item.Name,
             ActKind.Moveu => Place(System.IO.Path.GetDirectoryName(Item.OldPath)) + "  →  " + Place(System.IO.Path.GetDirectoryName(Item.Path)),

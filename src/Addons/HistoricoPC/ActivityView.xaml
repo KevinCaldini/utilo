@@ -96,6 +96,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -123,9 +124,28 @@
                 <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Moveu" Tag="Moveu" GroupName="kind" Checked="OnKindChecked"/>
                 <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Apagou" Tag="Apagou" GroupName="kind" Checked="OnKindChecked"/>
             </StackPanel>
-            <TextBlock x:Name="CountText" Grid.Row="2" FontSize="12" Foreground="#A8A8A8" Margin="18,2,0,6" Visibility="Collapsed"/>
+            <!-- convite para a busca inteligente (some quando ativa ou quando fecha) -->
+            <Border x:Name="SmartBanner" Grid.Row="2" Style="{StaticResource Card}" Margin="12,0,12,8" Padding="12,10,6,11" Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Path Width="18" Height="18" Stretch="Uniform" Stroke="#4CC2FF" StrokeThickness="1.3" VerticalAlignment="Top" Margin="0,1,12,0"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3,7 V4.5 C3,3.7 3.7,3 4.5,3 H7 M13,3 H15.5 C16.3,3 17,3.7 17,4.5 V7 M17,13 V15.5 C17,16.3 16.3,17 15.5,17 H13 M7,17 H4.5 C3.7,17 3,16.3 3,15.5 V13 M6.5,8 H13.5 M6.5,10.5 H13.5 M6.5,13 H11"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="Busca inteligente" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="Ache prints e imagens pelo que está escrito nelas. A leitura é feita no seu PC, sem internet." Style="{StaticResource Hint}"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Style="{StaticResource AccentPill}" Content="Ativar" Click="OnSmartOn" VerticalAlignment="Center"/>
+                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="24" Height="24" Margin="4,-2,0,0" VerticalAlignment="Top" Click="OnSmartBannerClose" ToolTip="Fechar">
+                        <Path Width="8" Height="8" Stretch="Uniform" StrokeThickness="1.3" Data="M0,0 L8,8 M8,0 L0,8"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                </Grid>
+            </Border>
+            <TextBlock x:Name="CountText" Grid.Row="3" FontSize="12" Foreground="#A8A8A8" Margin="18,2,0,6" Visibility="Collapsed"/>
 
-            <ListBox x:Name="List" Grid.Row="3" Style="{StaticResource PlainList}" Padding="12,0,12,6" SelectionMode="Single"
+            <ListBox x:Name="List" Grid.Row="4" Style="{StaticResource PlainList}" Padding="12,0,12,6" SelectionMode="Single"
                      PreviewMouseLeftButtonUp="OnListClick">
                 <ListBox.GroupStyle>
                     <GroupStyle>
@@ -197,17 +217,17 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <StackPanel x:Name="Empty" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40" Visibility="Collapsed">
+            <StackPanel x:Name="Empty" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40" Visibility="Collapsed">
                 <Path Width="34" Height="34" Stretch="Uniform" Stroke="#6A6A6A" StrokeThickness="1.2" HorizontalAlignment="Center"
                       StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                       Data="M2.9,9 A6.1,6.1 0 1 0 4.7,4.7 M2.3,2.5 V5.6 H5.4 M9,5.6 V9 L11.4,10.6"/>
                 <TextBlock x:Name="EmptyText" Text="Nada por aqui ainda" Foreground="#A8A8A8" FontSize="13" Margin="0,10,0,0" HorizontalAlignment="Center"/>
             </StackPanel>
 
-            <Button x:Name="MoreButton" Grid.Row="4" Style="{StaticResource Pill}" Content="Mostrar mais" HorizontalAlignment="Center" Margin="0,0,0,12"
+            <Button x:Name="MoreButton" Grid.Row="5" Style="{StaticResource Pill}" Content="Mostrar mais" HorizontalAlignment="Center" Margin="0,0,0,12"
                     Click="OnMore" Visibility="Collapsed"/>
 
-            <Border x:Name="Toast" Grid.Row="3" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,16" CornerRadius="16"
+            <Border x:Name="Toast" Grid.Row="4" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,16" CornerRadius="16"
                     Background="#4CC2FF" Padding="14,6,14,7" Opacity="0" IsHitTestVisible="False">
                 <TextBlock x:Name="ToastText" Text="Restaurado" Foreground="Black" FontSize="12"/>
             </Border>
@@ -225,6 +245,32 @@
                         </StackPanel>
                         <CheckBox x:Name="WinHSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="OnWinHToggle"/>
                     </Grid>
+                </Border>
+
+                <TextBlock Text="Busca inteligente" Style="{StaticResource Section}" Margin="6,12,0,8"/>
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="Ler o texto das imagens" Style="{StaticResource CardTitle}"/>
+                            <TextBlock Text="Prints são lidos na hora; as outras imagens, quando o PC está parado. Fica tudo no seu PC." Style="{StaticResource Hint}"/>
+                            <TextBlock x:Name="SmartStatus" Style="{StaticResource Hint}" Foreground="#7E7E7E" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <CheckBox x:Name="SmartSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="OnSmartToggle"/>
+                    </Grid>
+                </Border>
+                <Border x:Name="OcrFoldersCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="Pastas com imagens antigas" FontSize="13"/>
+                                <TextBlock x:Name="OcrFoldersHint" Text="Imagens que já estavam no PC também entram na busca." Style="{StaticResource Hint}"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Pill}" Content="Adicionar" Click="OnAddOcrFolder"/>
+                        </Grid>
+                        <StackPanel x:Name="OcrFolderList" Margin="0,6,0,0"/>
+                    </StackPanel>
                 </Border>
 
                 <TextBlock Text="Guardar por" Style="{StaticResource Section}" Margin="6,12,0,8"/>

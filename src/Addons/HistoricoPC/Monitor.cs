@@ -308,6 +308,12 @@ namespace Utilo.Addons.HistoricoPC
         static void Merge(List<Activity> acts)
         {
             var now = DateTime.Now;
+            if (Entry.Settings?.SmartSearch == true)
+                foreach (var a in acts)
+                {
+                    if ((a.Kind == ActKind.Criou || a.Kind == ActKind.Baixou) && !a.IsDir) TextIndex.Add(a.Path);
+                    else if (a.Kind == ActKind.Renomeou || a.Kind == ActKind.Moveu) TextIndex.Moved(a.OldPath, a.Path);
+                }
             var add = new List<Activity>();
             foreach (var a in acts)
             {

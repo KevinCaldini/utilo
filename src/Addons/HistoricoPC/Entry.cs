@@ -30,6 +30,7 @@ namespace Utilo.Addons.HistoricoPC
             _replaceWinH = Settings.ReplaceWinH;
             _keys = new WorkerThread("Utilo.HistoricoPC");
             _keys.Invoke(() => _hook = new KeyboardHook(OnKey));
+            if (Settings.SmartSearch) TextIndex.Start();
             _purge = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             _purge.Tick += (s, e) => Store.Purge();
             _purge.Start();
@@ -39,6 +40,7 @@ namespace Utilo.Addons.HistoricoPC
         public static void Stop()
         {
             _purge?.Stop();
+            TextIndex.Stop();
             _monitor?.Dispose();
             _monitor = null;
             try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
@@ -64,6 +66,23 @@ namespace Utilo.Addons.HistoricoPC
             Settings.Save();
             _replaceWinH = Settings.ReplaceWinH;
             if (restartMonitor) _monitor?.Restart(Settings);
+        }
+
+        /// <summary>Liga ou desliga a busca inteligente. Desligando, apaga o que foi lido.</summary>
+        internal static void SetSmartSearch(bool on)
+        {
+            Settings.SmartSearch = on;
+            Settings.Save();
+            if (on)
+            {
+                TextIndex.Start();
+                // as imagens que já estão no histórico entram na fila
+                foreach (var a in Store.Items)
+                    if ((a.Kind == ActKind.Criou || a.Kind == ActKind.Baixou || a.Kind == ActKind.Renomeou || a.Kind == ActKind.Moveu) && !a.IsDir)
+                        TextIndex.Add(a.Path);
+                TextIndex.Rescan();
+            }
+            else TextIndex.Forget();
         }
 
         // ---------------- Windows + H ----------------
