@@ -5,31 +5,40 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shell;
+using System.Windows.Media.Effects;
 
 namespace Utilo.Addons.Cartao
 {
     /// <summary>
-    /// A janelinha do cartão: acrílico escuro do Windows 11, cantos arredondados, aparece ao lado do mouse sem roubar o foco
+    /// A janelinha do cartão: fundo escuro no tom do Windows 11, cantos arredondados, aparece ao lado do mouse sem roubar o foco
     /// do Explorador. Se não couber de um lado da tela, abre do outro (direita/esquerda e embaixo/em cima), no monitor do mouse.
+    /// Toda desenhada pelo próprio Utilo (janela transparente): assim ela abre expandindo para baixo e recolhe para cima
+    /// de uma vez só, sem o fundo do Windows piscar antes ou ficar para trás.
     /// </summary>
     public sealed class CardWindow : Window
     {
         public const double CardWidth = 380;
-        readonly Border _surface = new();
+        /// <summary>Espaço em volta do cartão para a sombra (DIP).</summary>
+        const double Pad = 18;
+        const double OpenMs = 170, CloseMs = 130, StartFrac = 0.45;
+
+        readonly Border _card;
+        readonly Grid _clip;
         readonly ScrollViewer _sv;
         bool _hiding;
+        double _fullH;
+        double _scale = 1;
 
         public CardWindow()
         {
-            WindowStyle = WindowStyle.SingleBorderWindow;
-            AllowsTransparency = false;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
             Background = Brushes.Transparent;
             ShowInTaskbar = false;
             ShowActivated = false;
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
-            Width = CardWidth;
+            Width = CardWidth + 2 * Pad;
             Height = 200;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
@@ -37,22 +46,35 @@ namespace Utilo.Addons.Cartao
             FontSize = 12;
             Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            WindowChrome.SetWindowChrome(this, new WindowChrome
-            {
-                CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1),
-                CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
-            });
             try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Cartao;component/Theme.xaml") }); }
             catch (Exception ex) { Shell.Log("tema: " + ex.Message); }
-            _sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+
+            _sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, VerticalAlignment = VerticalAlignment.Top };
             _sv.SetResourceReference(StyleProperty, "OverlayScroll");
-            _surface.Child = _sv;
-            Content = _surface;
+            // o conteúdo fica sempre do tamanho final; o cartão só mostra o pedaço de cima enquanto expande
+            _clip = new Grid { ClipToBounds = true, Children = { _sv } };
+            _card = new Border
+            {
+                Width = CardWidth + 2,
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(Pad),
+                CornerRadius = new CornerRadius(8),
+                Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x2B, 0x2B, 0x2D)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
+                Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Direction = 270, Opacity = 0.42, Color = Colors.Black, RenderingBias = RenderingBias.Performance },
+                Child = _clip
+            };
+            // cantos do conteúdo acompanham os do cartão
+            _clip.SizeChanged += (s, e) => _clip.Clip = new RectangleGeometry(new Rect(0, 0, _clip.ActualWidth, _clip.ActualHeight), 7, 7);
+            Content = _card;
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
-                ApplyBackdrop(h);
+                // sem o fade do Windows ao esconder: a saída é a nossa
+                int off = 1; DwmSetWindowAttribute(h, 3 /*DWMWA_TRANSITIONS_FORCEDISABLED*/, ref off, 4);
                 HwndSource.FromHwnd(h)?.AddHook(WndProc);
             };
         }
@@ -69,8 +91,8 @@ namespace Utilo.Addons.Cartao
         /// <summary>Mostra o cartão perto do mouse. <paramref name="item"/> é o retângulo do item sob o mouse (pixels).</summary>
         public void ShowAt(FrameworkElement body, PanelWindow.POINT cursor, RECT item)
         {
+            bool wasHiding = _hiding;
             _hiding = false;
-            Backdrop(true);
             _sv.Content = body;
             var sp = new System.Drawing.Point(cursor.X, cursor.Y);
             var screen = System.Windows.Forms.Screen.FromPoint(sp);
@@ -78,45 +100,59 @@ namespace Utilo.Addons.Cartao
             double sc = PanelWindow.Scale(cursor);
 
             body.Measure(new Size(CardWidth, double.PositiveInfinity));
-            double hDip = Math.Ceiling(body.DesiredSize.Height);
+            double hDip = Math.Ceiling(body.DesiredSize.Height) + 2;
             int margin = (int)Math.Round(8 * sc);
             double maxDip = (wa.Height - 2 * margin) / sc;
             if (hDip > maxDip) hDip = maxDip;
-            int w = (int)Math.Round(CardWidth * sc), h = (int)Math.Round(hDip * sc);
-
+            int w = (int)Math.Round((CardWidth + 2) * sc), h = (int)Math.Round(hDip * sc);
             var (x, y, below) = Place(cursor, item, w, h, sc, wa, margin);
 
             var hwnd = Handle;
-            bool swap = IsVisible && _surface.Opacity > 0.05 && GetWindowRect(hwnd, out var from);
+            bool swap = IsVisible && !wasHiding;
             GetWindowRect(hwnd, out var old);
+
+            // a janela tem a sombra em volta: fica Pad maior de cada lado
+            int pad = (int)Math.Round(Pad * sc);
+            int ww = w + 2 * pad, wh = h + 2 * pad;
             if (!IsVisible)
             {
                 // primeiro vai para o monitor certo (a escala muda), depois ganha o tamanho
-                SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-                Show();
+                SetWindowPos(hwnd, HWND_TOPMOST, x - pad, y - pad, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             }
-            double now = PanelWindow.Scale(cursor);
-            Width = w / now; Height = h / now;
-            UpdateLayout();
+            _scale = sc;
+            _fullH = hDip;
+            _sv.Height = hDip - 2;
             _sv.ScrollToTop();
+            Width = ww / sc; Height = wh / sc;
 
             if (swap)
             {
                 // troca de arquivo (como o nome dos apps no Lumo): o conteúdo troca na hora e o cartão desliza até o novo lugar
-                _surface.BeginAnimation(OpacityProperty, null); _surface.Opacity = 1;
-                body.RenderTransform = null;
-                SlideTo(old.Left, old.Top, x, y, w, h);
+                StopCard();
+                _card.Height = hDip;
+                Opacity = 1;
+                UpdateLayout();
+                SlideTo(old.Left, old.Top, x - pad, y - pad, ww, wh);
                 return;
             }
             StopSlide();
-            SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
-            // aparece: sobe 4 px e acende, rápido
-            var tt = new TranslateTransform(0, below ? 4 : -4);
-            body.RenderTransform = tt;
+            // aparece: nasce no lugar e expande para baixo, rápido
+            _card.Height = hDip * StartFrac;
+            Opacity = 0;
+            UpdateLayout();
+            SetWindowPos(hwnd, HWND_TOPMOST, x - pad, y - pad, ww, wh, SWP_NOACTIVATE);
+            if (!IsVisible) Show();
+            SetWindowPos(hwnd, HWND_TOPMOST, x - pad, y - pad, ww, wh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(below ? 4 : -4, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
-            _surface.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
+            _card.BeginAnimation(HeightProperty, new DoubleAnimation(hDip * StartFrac, hDip, TimeSpan.FromMilliseconds(OpenMs)) { EasingFunction = ease });
+            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(OpenMs * 0.7)) { EasingFunction = ease });
+        }
+
+        void StopCard()
+        {
+            _card.BeginAnimation(HeightProperty, null);
+            BeginAnimation(OpacityProperty, null);
         }
 
         int _fx, _fy, _tx, _ty, _tw, _th;
@@ -179,74 +215,38 @@ namespace Utilo.Addons.Cartao
             return (x, y, below);
         }
 
+        /// <summary>Sai fazendo o mesmo caminho ao contrário: recolhe para cima e apaga.</summary>
         public void FadeOut()
         {
             if (!IsVisible || _hiding) return;
+            _hiding = true;
             StopSlide();
-            // some de uma vez só: o próprio Windows faz o fade da janela inteira (conteúdo, acrílico e borda juntos).
-            // Apagar o conteúdo antes deixava o acrílico sozinho por um instante e parecia piscar duas vezes.
-            _surface.BeginAnimation(OpacityProperty, null);
-            Hide();
+            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+            double from = _card.ActualHeight > 0 ? _card.ActualHeight : _fullH;
+            _card.BeginAnimation(HeightProperty, new DoubleAnimation(from, _fullH * StartFrac, TimeSpan.FromMilliseconds(CloseMs)) { EasingFunction = ease });
+            var a = new DoubleAnimation(Opacity, 0, TimeSpan.FromMilliseconds(CloseMs)) { EasingFunction = ease };
+            a.Completed += (s, e) => { if (_hiding) { Hide(); _hiding = false; StopCard(); } };
+            BeginAnimation(OpacityProperty, a);
         }
 
         public void HideNow()
         {
             _hiding = false;
             StopSlide();
-            _surface.BeginAnimation(OpacityProperty, null);
+            StopCard();
             Hide();
         }
 
+        /// <summary>O mouse está sobre o cartão (sem contar a sombra)?</summary>
         public bool Contains(PanelWindow.POINT p, int pad)
         {
             if (!IsVisible || !GetWindowRect(Handle, out var r)) return false;
-            return p.X >= r.Left - pad && p.X < r.Right + pad && p.Y >= r.Top - pad && p.Y < r.Bottom + pad;
-        }
-
-        IntPtr _hwnd;
-        bool _acrylic, _backdropOff;
-
-        /// <summary>Liga/desliga o fundo acrílico e a borda que o Windows desenha.</summary>
-        void Backdrop(bool on)
-        {
-            if (_hwnd == IntPtr.Zero || _backdropOff == !on) return;
-            _backdropOff = !on;
-            try
-            {
-                if (_acrylic) { int type = on ? 3 : 1; DwmSetWindowAttribute(_hwnd, 38, ref type, 4); }
-                int border = on ? unchecked((int)0xFFFFFFFF) /*padrão*/ : unchecked((int)0xFFFFFFFE) /*nenhuma*/;
-                DwmSetWindowAttribute(_hwnd, 34, ref border, 4);
-            }
-            catch { }
-        }
-
-        void ApplyBackdrop(IntPtr h)
-        {
-            bool ok = false;
-            _hwnd = h;
-            try
-            {
-                int dark = 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
-                if (Environment.OSVersion.Version.Build >= 22621)
-                {
-                    var src = HwndSource.FromHwnd(h);
-                    if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
-                    var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-                    DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = 3; // DWMSBT_TRANSIENTWINDOW (acrílico)
-                    ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
-                }
-            }
-            catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
-            int style = GetWindowLong(h, -16);
-            SetWindowLong(h, -16, style & ~(0x00080000 | 0x00020000 | 0x00010000));
-            _acrylic = ok;
-            _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
+            int s = (int)Math.Round(Pad * _scale);
+            int bottom = r.Top + s + (int)Math.Round((_card.ActualHeight > 0 ? _card.ActualHeight : _fullH) * _scale);
+            return p.X >= r.Left + s - pad && p.X < r.Right - s + pad && p.Y >= r.Top + s - pad && p.Y < bottom + pad;
         }
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
         const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
         static readonly IntPtr HWND_TOPMOST = new(-1);
@@ -255,6 +255,5 @@ namespace Utilo.Addons.Cartao
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
-        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }
