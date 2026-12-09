@@ -44,6 +44,9 @@ namespace Utilo.Addons.Cartao
         {
             if (!GetCursorPos(out var p)) return;
             bool open = _cardShown();
+            // clicou (botão direito, por exemplo) antes do cartão aparecer: desiste até o mouse mudar de lugar
+            if (!open && ((GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 0x8000) != 0))
+            { _done = true; _last = p; return; }
             if (!open) _lastPath = null;
             if (Math.Abs(p.X - _last.X) > 3 || Math.Abs(p.Y - _last.Y) > 3)
             {
@@ -54,8 +57,8 @@ namespace Utilo.Addons.Cartao
             else
             {
                 if (_done) return;
-                // primeira vez: uma espera bem leve
-                if (!open && (DateTime.UtcNow - _stillSince).TotalMilliseconds < 140) return;
+                // primeiro cartão: espera o mouse ficar parado um pouco (não briga com o botão direito)
+                if (!open && (DateTime.UtcNow - _stillSince).TotalMilliseconds < Entry.FirstDelayMs) return;
             }
             _done = true;
             _resolvedAt = p;

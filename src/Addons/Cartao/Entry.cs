@@ -20,6 +20,8 @@ namespace Utilo.Addons.Cartao
     public static class Entry
     {
         public const string PipeName = "Utilo.Cartao.7A2D";
+        /// <summary>Quanto tempo o mouse fica parado antes do primeiro cartão aparecer (a troca entre arquivos é na hora).</summary>
+        public const int FirstDelayMs = 600;
         const string FlagKey = @"Software\Utilo\Cartao";
 
         static Dispatcher _ui;
@@ -110,6 +112,35 @@ namespace Utilo.Addons.Cartao
         {
             // o mesmo item de novo, com o cartão aberto: nada a fazer
             if (_card != null && _card.IsShown && string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)) return;
+            // primeiro cartão: nada de menu do botão direito aberto nem botão apertado
+            if (!_open && Busy()) return;
+            // veio da dica do Explorador (sem esperar): garante o mesmo tempo parado antes do primeiro cartão
+            if (known == null && !_open)
+            {
+                var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(0, FirstDelayMs - 450)) };
+                t.Tick += (s, e) =>
+                {
+                    t.Stop();
+                    GetCursorPos(out var now);
+                    if (Math.Abs(now.X - pt.X) > 4 || Math.Abs(now.Y - pt.Y) > 4 || Busy()) return;
+                    Load(path, pt, null);
+                };
+                t.Start();
+                return;
+            }
+            Load(path, pt, known);
+        }
+
+        /// <summary>Algum botão do mouse apertado ou um menu de contexto aberto.</summary>
+        static bool Busy()
+        {
+            if ((GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 0x8000) != 0) return true;
+            var m = FindWindow("#32768", null);
+            return m != IntPtr.Zero && IsWindowVisible(m);
+        }
+
+        static void Load(string path, PanelWindow.POINT pt, CardWindow.RECT? known)
+        {
             int seq = ++_seq;
             // já lido há pouco (e sem mudar): mostra na hora, sem ir ao disco
             if (known is CardWindow.RECT kz && Cached(path) is FileFacts hit) { Show(hit, pt, kz); return; }
@@ -122,6 +153,7 @@ namespace Utilo.Addons.Cartao
                 _ui.BeginInvoke(new Action(() =>
                 {
                     if (seq != _seq || facts == null) return;
+                    if (!_open && Busy()) return;
                     // a pessoa já saiu dali enquanto lia
                     GetCursorPos(out var now);
                     if (Math.Abs(now.X - pt.X) > 40 || Math.Abs(now.Y - pt.Y) > 40) { if (!Inside(now, zone)) return; }
@@ -279,5 +311,7 @@ namespace Utilo.Addons.Cartao
 
         [DllImport("user32.dll")] static extern bool GetCursorPos(out PanelWindow.POINT p);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string name);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     }
 }

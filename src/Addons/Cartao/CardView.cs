@@ -45,60 +45,58 @@ namespace Utilo.Addons.Cartao
         public static Built Build(FileFacts f, Action close, Action refresh)
         {
             var b = new Built();
-            var root = new StackPanel { Margin = new Thickness(16, 16, 16, 14), Width = CardWindow.CardWidth - 32 };
+            var root = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Width = CardWindow.CardWidth - 28 };
 
             // ---- cabeçalho: ícone, nome e onde está ----
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
-            var icon = new Image { Source = Utilo.Addons.HistoricoPC.FileIcons.For(f.Path, f.IsDir), Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Image { Source = Utilo.Addons.HistoricoPC.FileIcons.For(f.Path, f.IsDir), Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
-            var names = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var names = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             names.Children.Add(new TextBlock { Text = f.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
             if (!string.IsNullOrEmpty(f.Where))
-                names.Children.Add(new TextBlock { Text = f.Where, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                names.Children.Add(new TextBlock { Text = f.Where, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetColumn(names, 1);
             head.Children.Add(icon); head.Children.Add(names);
             root.Children.Add(head);
 
-            // ---- tipo, tamanho, autor, modificado ----
-            var grid = new Grid { Margin = new Thickness(0, 13, 0, 0) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.RowDefinitions.Add(new RowDefinition());
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(9) });
-            grid.RowDefinitions.Add(new RowDefinition());
-            var line = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Margin = new Thickness(0, 13, 0, 0) };
+            // ---- tipo, tamanho, autor, modificado: numa linha só ----
+            var line = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Margin = new Thickness(0, 10, 0, 0) };
             root.Children.Add(line);
-            grid.Margin = new Thickness(0, 12, 0, 0);
+            var grid = new Grid { Margin = new Thickness(0, 9, 0, 0) };
+            foreach (var wgt in new[] { 1.25, 0.8, 1.0, 1.25 })
+            {
+                if (grid.ColumnDefinitions.Count > 0) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(wgt, GridUnitType.Star) });
+            }
             Info(grid, 0, 0, "Tipo", f.TypeName);
             b.SizeText = Info(grid, 0, 2, "Tamanho", f.IsDir ? "Calculando…" : f.Size);
-            Info(grid, 2, 0, "Autor", f.Author);
-            Info(grid, 2, 2, "Modificado", f.Modified);
+            Info(grid, 0, 4, "Autor", f.Author);
+            Info(grid, 0, 6, "Modificado", f.Modified);
             root.Children.Add(grid);
 
-            var buttons = new WrapPanel { Margin = new Thickness(0, 15, 0, 0) };
+            var buttons = new WrapPanel { Margin = new Thickness(0, 10, 0, -6) };
             bool notesOn = NoteStream.Enabled;
 
             // ---- nota e prazo ----
             if (f.Note != null)
             {
                 var col = C(NoteStream.ColorRgb(f.Note.Color));
-                root.Children.Add(Section(G.Note, col, "Nota"));
                 var box = new Border
                 {
+                    Margin = new Thickness(0, 10, 0, 0),
                     CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(0x14, col.R, col.G, col.B)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, col.R, col.G, col.B)), BorderThickness = new Thickness(1)
                 };
                 var inner = new Grid();
-                inner.Children.Add(new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Background = new SolidColorBrush(col), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-1, 9, 0, 9) });
-                var content = new StackPanel { Margin = new Thickness(14, 9, 12, 10) };
+                inner.Children.Add(new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Background = new SolidColorBrush(col), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-1, 7, 0, 7) });
+                var content = new StackPanel { Margin = new Thickness(13, 7, 11, 8) };
                 content.Children.Add(new TextBlock { Text = f.Note.Text, FontSize = 12.5, Foreground = Text, TextWrapping = TextWrapping.Wrap, LineHeight = 18, MaxHeight = 18 * 6, TextTrimming = TextTrimming.WordEllipsis });
                 if (f.Note.Due is DateTime due)
                 {
                     var (badge, bc, late) = DueBadge(due);
-                    var row = new Grid { Margin = new Thickness(0, 9, 0, 0) };
+                    var row = new Grid { Margin = new Thickness(0, 6, 0, 0) };
                     row.ColumnDefinitions.Add(new ColumnDefinition());
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -133,25 +131,24 @@ namespace Utilo.Addons.Cartao
             var o = f.Origin;
             if (o != null)
             {
-                root.Children.Add(Section(G.Pin, Accent, "De onde veio"));
                 var (glyph, oc) = KindLook(o.Kind);
-                var row = new Grid();
+                var row = new Grid { Margin = new Thickness(0, 10, 0, 0) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 var bubble = new Border
                 {
-                    Width = 32, Height = 32, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center,
+                    Width = 30, Height = 30, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(Color.FromArgb(0x22, oc.R, oc.G, oc.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x44, oc.R, oc.G, oc.B)), BorderThickness = new Thickness(1),
-                    Child = Glyph(glyph, oc, 17)
+                    Child = Glyph(glyph, oc, 16)
                 };
-                var txt = new StackPanel { Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                var txt = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                 txt.Children.Add(new TextBlock { Text = o.Title, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(oc) });
-                txt.Children.Add(new TextBlock { Text = o.Host, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Text, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                txt.Children.Add(new TextBlock { Text = o.Host, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Text, Margin = new Thickness(0, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
                 Grid.SetColumn(txt, 1);
                 row.Children.Add(bubble); row.Children.Add(txt);
                 root.Children.Add(row);
                 if (!string.IsNullOrEmpty(o.Detail) && o.Detail != o.Host)
-                    root.Children.Add(new TextBlock { Text = o.Detail, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = o.Detail });
+                    root.Children.Add(new TextBlock { Text = o.Detail, FontSize = 11.5, Foreground = Dim, Margin = new Thickness(40, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = o.Detail });
 
                 if (o.Kind == OriginKind.Usb)
                 {
@@ -192,7 +189,7 @@ namespace Utilo.Addons.Cartao
             sp.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = Label });
             var v = new TextBlock
             {
-                Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0),
+                Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 12.5, Margin = new Thickness(0, 1, 0, 0),
                 Foreground = string.IsNullOrEmpty(value) ? Missing : Value, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = value
             };
             sp.Children.Add(v);
@@ -221,7 +218,7 @@ namespace Utilo.Addons.Cartao
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(Glyph(glyph, c, 13));
             sp.Children.Add(new TextBlock { Text = text, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Content = sp, Margin = new Thickness(0, 0, 6, 6), Height = 30 };
+            var b = new Button { Content = sp, Margin = new Thickness(0, 0, 6, 6), Height = 28 };
             b.SetResourceReference(FrameworkElement.StyleProperty, "Pill");
             b.Click += (s, e) => { try { click(); } catch (Exception ex) { Shell.Log("botão: " + ex.Message); } };
             return b;

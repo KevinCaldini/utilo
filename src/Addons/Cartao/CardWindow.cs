@@ -17,7 +17,7 @@ namespace Utilo.Addons.Cartao
     /// </summary>
     public sealed class CardWindow : Window
     {
-        public const double CardWidth = 380;
+        public const double CardWidth = 450;
         /// <summary>Espaço em volta do cartão para a sombra (DIP).</summary>
         const double Pad = 18;
         const double OpenMs = 190, CloseMs = 160;
