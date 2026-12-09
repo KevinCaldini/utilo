@@ -111,10 +111,13 @@ namespace Utilo.Addons.Cartao
             // o mesmo item de novo, com o cartão aberto: nada a fazer
             if (_card != null && _card.IsShown && string.Equals(path, _path, StringComparison.OrdinalIgnoreCase)) return;
             int seq = ++_seq;
+            // já lido há pouco (e sem mudar): mostra na hora, sem ir ao disco
+            if (known is CardWindow.RECT kz && Cached(path) is FileFacts hit) { Show(hit, pt, kz); return; }
             Task.Run(() =>
             {
                 FileFacts facts = null;
                 try { facts = FileFacts.Load(path); } catch (Exception ex) { Shell.Log("ler " + path + ": " + ex.Message); }
+                if (facts != null) Remember(path, facts);
                 var zone = known ?? ItemRect(pt);
                 _ui.BeginInvoke(new Action(() =>
                 {
@@ -125,6 +128,37 @@ namespace Utilo.Addons.Cartao
                     Show(facts, pt, zone);
                 }));
             });
+        }
+
+        // ---------------- o que já foi lido (passar de um arquivo para outro e voltar fica instantâneo) ----------------
+
+        static readonly object _cacheLock = new();
+        static readonly System.Collections.Generic.Dictionary<string, (FileFacts F, DateTime Write, DateTime At)> _cache = new(StringComparer.OrdinalIgnoreCase);
+
+        static DateTime WriteTime(string path)
+        {
+            try { return Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path); } catch { return DateTime.MinValue; }
+        }
+
+        static FileFacts Cached(string path)
+        {
+            lock (_cacheLock)
+            {
+                if (!_cache.TryGetValue(path, out var c)) return null;
+                if ((DateTime.UtcNow - c.At).TotalSeconds > 60 || c.Write != WriteTime(path)) { _cache.Remove(path); return null; }
+                // a nota não muda a data do arquivo: lê de novo (é rápido)
+                try { if (NoteStream.Enabled) c.F.Note = NoteStream.Read(path); } catch { }
+                return c.F;
+            }
+        }
+
+        static void Remember(string path, FileFacts f)
+        {
+            lock (_cacheLock)
+            {
+                if (_cache.Count > 300) _cache.Clear();
+                _cache[path] = (f, WriteTime(path), DateTime.UtcNow);
+            }
         }
 
         static void Show(FileFacts f, PanelWindow.POINT pt, CardWindow.RECT zone)
@@ -157,6 +191,7 @@ namespace Utilo.Addons.Cartao
             if (path == null) return;
             var f = FileFacts.Load(path);
             if (f == null) { Close(); return; }
+            Remember(path, f);
             Show(f, _at, _zone);
         }
 

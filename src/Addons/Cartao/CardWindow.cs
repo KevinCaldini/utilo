@@ -70,6 +70,7 @@ namespace Utilo.Addons.Cartao
         public void ShowAt(FrameworkElement body, PanelWindow.POINT cursor, RECT item)
         {
             _hiding = false;
+            Backdrop(true);
             _sv.Content = body;
             var sp = new System.Drawing.Point(cursor.X, cursor.Y);
             var screen = System.Windows.Forms.Screen.FromPoint(sp);
@@ -132,7 +133,7 @@ namespace Utilo.Addons.Cartao
 
         void OnSlide(object sender, EventArgs e)
         {
-            double t = Math.Min(1, (DateTime.UtcNow - _slideStart).TotalMilliseconds / 140.0);
+            double t = Math.Min(1, (DateTime.UtcNow - _slideStart).TotalMilliseconds / 90.0);
             double k = 1 - Math.Pow(1 - t, 3);
             int x = (int)Math.Round(_fx + (_tx - _fx) * k), y = (int)Math.Round(_fy + (_ty - _fy) * k);
             SetWindowPos(Handle, HWND_TOPMOST, x, y, _tw, _th, SWP_NOACTIVATE);
@@ -183,7 +184,9 @@ namespace Utilo.Addons.Cartao
             if (!IsVisible || _hiding) return;
             _hiding = true;
             StopSlide();
-            var a = new DoubleAnimation(_surface.Opacity, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            // o acrílico e a borda são do Windows e não acompanham a opacidade: saem na hora, e o cartão some inteiro de uma vez
+            Backdrop(false);
+            var a = new DoubleAnimation(_surface.Opacity, 0, TimeSpan.FromMilliseconds(110)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             a.Completed += (s, e) => { if (_hiding) { Hide(); _hiding = false; } };
             _surface.BeginAnimation(OpacityProperty, a);
         }
@@ -202,9 +205,27 @@ namespace Utilo.Addons.Cartao
             return p.X >= r.Left - pad && p.X < r.Right + pad && p.Y >= r.Top - pad && p.Y < r.Bottom + pad;
         }
 
+        IntPtr _hwnd;
+        bool _acrylic, _backdropOff;
+
+        /// <summary>Liga/desliga o fundo acrílico e a borda que o Windows desenha.</summary>
+        void Backdrop(bool on)
+        {
+            if (_hwnd == IntPtr.Zero || _backdropOff == !on) return;
+            _backdropOff = !on;
+            try
+            {
+                if (_acrylic) { int type = on ? 3 : 1; DwmSetWindowAttribute(_hwnd, 38, ref type, 4); }
+                int border = on ? unchecked((int)0xFFFFFFFF) /*padrão*/ : unchecked((int)0xFFFFFFFE) /*nenhuma*/;
+                DwmSetWindowAttribute(_hwnd, 34, ref border, 4);
+            }
+            catch { }
+        }
+
         void ApplyBackdrop(IntPtr h)
         {
             bool ok = false;
+            _hwnd = h;
             try
             {
                 int dark = 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
@@ -222,6 +243,7 @@ namespace Utilo.Addons.Cartao
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
             int style = GetWindowLong(h, -16);
             SetWindowLong(h, -16, style & ~(0x00080000 | 0x00020000 | 0x00010000));
+            _acrylic = ok;
             _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         }
 

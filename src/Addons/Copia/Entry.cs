@@ -10,18 +10,24 @@ namespace Utilo.Addons.Copia
     public static class Entry
     {
         static KeyboardHook _hook;
+        static WorkerThread _keys;
+        static Dispatcher _ui;
 
         public static void Start(string dir)
         {
             Shell.LogName = "copia";
-            _hook = new KeyboardHook(OnKey);
+            _ui = Dispatcher.CurrentDispatcher;
+            // o gancho de teclado fica numa linha própria: se a tela do Utilo travar um instante, o teclado do PC não atrasa
+            _keys = new WorkerThread("Utilo.Copia.Teclas");
+            _keys.Invoke(() => _hook = new KeyboardHook(OnKey));
             Shell.Log("ativo");
         }
 
         public static void Stop()
         {
-            _hook?.Dispose();
-            _hook = null;
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            _keys?.Dispose();
+            _hook = null; _keys = null;
         }
 
         static bool OnKey(int vk, bool down, bool repeat)
@@ -31,7 +37,7 @@ namespace Utilo.Addons.Copia
             var kind = Shell.ForegroundFileList(out IntPtr top);
             if (kind == ExplorerKind.None) return false;
             if (repeat) return true;
-            Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => Paste(top, kind)), DispatcherPriority.Input);
+            _ui.BeginInvoke(new Action(() => Paste(top, kind)), DispatcherPriority.Input);
             return true;
         }
 

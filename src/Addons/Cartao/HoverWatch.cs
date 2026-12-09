@@ -31,25 +31,34 @@ namespace Utilo.Addons.Cartao
             _thread = new WorkerThread("Utilo.Cartao.Mouse");
             _thread.Invoke(() =>
             {
-                _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(45) };
+                _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(25) };
                 _timer.Tick += (s, e) => Tick();
                 _timer.Start();
             });
         }
 
+        PanelWindow.POINT _resolvedAt;
+        string _lastPath;
+
         void Tick()
         {
             if (!GetCursorPos(out var p)) return;
+            bool open = _cardShown();
+            if (!open) _lastPath = null;
             if (Math.Abs(p.X - _last.X) > 3 || Math.Abs(p.Y - _last.Y) > 3)
             {
                 _last = p; _stillSince = DateTime.UtcNow; _done = false;
-                return;
+                // cartão aberto: acompanha o mouse enquanto ele anda, sem esperar parar
+                if (!open || (Math.Abs(p.X - _resolvedAt.X) <= 6 && Math.Abs(p.Y - _resolvedAt.Y) <= 6)) return;
             }
-            if (_done) return;
-            // primeira vez: uma espera bem leve; trocando de arquivo com o cartão aberto: quase na hora
-            double wait = _cardShown() ? 70 : 150;
-            if ((DateTime.UtcNow - _stillSince).TotalMilliseconds < wait) return;
+            else
+            {
+                if (_done) return;
+                // primeira vez: uma espera bem leve
+                if (!open && (DateTime.UtcNow - _stillSince).TotalMilliseconds < 140) return;
+            }
             _done = true;
+            _resolvedAt = p;
             if ((GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0) return;
             try { Resolve(p); } catch (Exception ex) { Shell.Log("mouse: " + ex.Message); }
         }
@@ -95,7 +104,8 @@ namespace Utilo.Addons.Cartao
                 var folder = FolderOf(root);
                 if (folder != null) path = Match(folder, name);
             }
-            if (path == null) return;
+            if (path == null || string.Equals(path, _lastPath, StringComparison.OrdinalIgnoreCase)) return;
+            _lastPath = path;
             _found(path, p, zone);
         }
 
