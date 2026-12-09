@@ -20,6 +20,7 @@
     <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
+    <Compile Include="..\Shared\NoteStream.cs" Link="NoteStream.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>
 </Project>

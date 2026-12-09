@@ -587,6 +587,26 @@ namespace Utilo.Addons.HistoricoPC
             _ => Item.Restored ? Green : Red
         };
 
+        // nota grudada no arquivo pelo complemento Notas (lida uma vez por linha)
+        NoteData _nota;
+        bool _notaRead;
+        NoteData Nota
+        {
+            get
+            {
+                if (_notaRead) return _nota;
+                _notaRead = true;
+                if (!IsDeleted && NotesOn) _nota = NoteStream.Read(Item.Path);
+                return _nota;
+            }
+        }
+        static bool NotesOn => (DateTime.Now - _notesChecked).TotalSeconds < 5 ? _notesOn : CheckNotes();
+        static bool _notesOn; static DateTime _notesChecked;
+        static bool CheckNotes() { _notesOn = NoteStream.Enabled; _notesChecked = DateTime.Now; return _notesOn; }
+        public Visibility NotaVisibility => Nota != null ? Visibility.Visible : Visibility.Collapsed;
+        public string NotaText => Nota?.Text.Replace("\n", "  ") ?? "";
+        public Brush NotaBrush => Nota == null ? Dim : B(NoteStream.ColorRgb(Nota.Color));
+
         public string Detail => _snippet != null ? "“" + _snippet + "”" : Item.Kind switch
         {
             ActKind.Renomeou => System.IO.Path.GetFileName(Item.OldPath) + "  →  " + Item.Name,
