@@ -23,7 +23,7 @@ namespace Utilo.Addons.Cartao
         public const double MaxWidth_ = 460;
         /// <summary>Espaço em volta do cartão para a sombra (DIP).</summary>
         const double Pad = 18;
-        const double OpenMs = 190, CloseMs = 160;
+        const double OpenMs = 190, CloseMs = 80;
 
         readonly Border _card;
         readonly Grid _clip;
@@ -110,7 +110,7 @@ namespace Utilo.Addons.Cartao
             body.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double cw = Math.Ceiling(Math.Max(MinWidth_, Math.Min(MaxWidth_, body.DesiredSize.Width)));
             (body.Tag as Action<double>)?.Invoke(cw);
-            body.Width = cw;
+            body.Width = Math.Max(0, cw - body.Margin.Left - body.Margin.Right); // Width não conta a margem; cw conta
             body.Measure(new Size(cw, double.PositiveInfinity));
             _card.Width = cw + 2;
             double hDip = Math.Ceiling(body.DesiredSize.Height) + 2;
@@ -185,7 +185,7 @@ namespace Utilo.Addons.Cartao
             body.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double cw = Math.Ceiling(Math.Max(MinWidth_, Math.Min(MaxWidth_, body.DesiredSize.Width)));
             (body.Tag as Action<double>)?.Invoke(cw);
-            body.Width = cw;
+            body.Width = Math.Max(0, cw - body.Margin.Left - body.Margin.Right); // Width não conta a margem; cw conta
             body.Measure(new Size(cw, double.PositiveInfinity));
             double hDip = Math.Ceiling(body.DesiredSize.Height) + 2;
             if (!GetWindowRect(Handle, out var r)) return;

@@ -265,7 +265,7 @@ namespace Utilo.Addons.Cartao
             if (onCard || Inside(p, _zone)) { _outSince = DateTime.MinValue; return; }
             // fora do item e do cartão: dá um tempinho para a pessoa atravessar até o cartão
             if (_outSince == DateTime.MinValue) _outSince = DateTime.UtcNow;
-            else if ((DateTime.UtcNow - _outSince).TotalMilliseconds > 300) Close();
+            else if ((DateTime.UtcNow - _outSince).TotalMilliseconds > 160) Close();
         }
 
         static bool IsExplorerLike(IntPtr fg, string cls)
