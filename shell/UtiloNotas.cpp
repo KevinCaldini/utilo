@@ -15,6 +15,14 @@
 
 // {8619B7CA-5F3D-4B42-9BD2-6564EC540FA5}
 static const CLSID CLSID_NotaOverlay = {0x8619b7ca, 0x5f3d, 0x4b42, {0x9b, 0xd2, 0x65, 0x64, 0xec, 0x54, 0x0f, 0xa5}};
+// {F957CC66-1A09-4BA3-BEC6-DC2423FEC2B6} selo azul
+static const CLSID CLSID_NotaOverlay_azul = {0xf957cc66, 0x1a09, 0x4ba3, {0xbe, 0xc6, 0xdc, 0x24, 0x23, 0xfe, 0xc2, 0xb6}};
+// {59335119-D349-4BD5-9214-51C4D6120E42} selo verde
+static const CLSID CLSID_NotaOverlay_verde = {0x59335119, 0xd349, 0x4bd5, {0x92, 0x14, 0x51, 0xc4, 0xd6, 0x12, 0x0e, 0x42}};
+// {5726E06A-9DE9-4E2F-BE29-821D91C70AFC} selo vermelho
+static const CLSID CLSID_NotaOverlay_vermelho = {0x5726e06a, 0x9de9, 0x4e2f, {0xbe, 0x29, 0x82, 0x1d, 0x91, 0xc7, 0x0a, 0xfc}};
+// {FC77CB5B-F823-4296-94FC-7CE0D5FF36D7} selo roxo
+static const CLSID CLSID_NotaOverlay_roxo = {0xfc77cb5b, 0xf823, 0x4296, {0x94, 0xfc, 0x7c, 0xe0, 0xd5, 0xff, 0x36, 0xd7}};
 // {48B07F02-68C8-4479-A016-D3BBD5A8059A}
 static const CLSID CLSID_NotaInfoTip = {0x48b07f02, 0x68c8, 0x4479, {0xa0, 0x16, 0xd3, 0xbb, 0xd5, 0xa8, 0x05, 0x9a}};
 
@@ -53,11 +61,35 @@ static bool FastDrive(const wchar_t* path)
 
 // ---------------- quadradinho no ícone ----------------
 
+// cor da nota: a 1ª linha do fluxo (amarelo, azul, verde, vermelho, roxo)
+static const wchar_t* kColors[] = {L"amarelo", L"azul", L"verde", L"vermelho", L"roxo"};
+
+static int NoteColorIndex(const wchar_t* path)
+{
+    std::wstring s(path);
+    if (s.size() > 3 && s.back() == L'\\') s.pop_back();
+    s += kNoteStream;
+    HANDLE h = CreateFileW(s.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    char buf[32] = {};
+    DWORD got = 0;
+    ReadFile(h, buf, sizeof(buf) - 1, &got, nullptr);
+    CloseHandle(h);
+    std::string first(buf, got);
+    if (first.size() >= 3 && (unsigned char)first[0] == 0xEF) first.erase(0, 3);
+    size_t nl = first.find_first_of("\r\n");
+    if (nl != std::string::npos) first.resize(nl);
+    for (int i = 0; i < 5; i++) if (Utf8ToWide(first) == kColors[i]) return i;
+    return 0; // cor desconhecida: amarelo
+}
+
+// Um selo por cor (o Windows só deixa um ícone por identificador). Cada um responde só pelas notas da sua cor.
 class Overlay : public IShellIconOverlayIdentifier
 {
     LONG _ref = 1;
+    int _color;
 public:
-    Overlay() { InterlockedIncrement(&g_objects); }
+    explicit Overlay(int color) : _color(color) { InterlockedIncrement(&g_objects); }
     virtual ~Overlay() { InterlockedDecrement(&g_objects); }
 
     IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
@@ -73,19 +105,23 @@ public:
     IFACEMETHODIMP IsMemberOf(LPCWSTR path, DWORD) override
     {
         if (!NotesEnabled() || !FastDrive(path)) return S_FALSE;
-        return HasNote(path) ? S_OK : S_FALSE;
+        if (!HasNote(path)) return S_FALSE;
+        return NoteColorIndex(path) == _color ? S_OK : S_FALSE;
     }
     IFACEMETHODIMP GetOverlayInfo(LPWSTR iconFile, int cch, int* index, DWORD* flags) override
     {
-        std::wstring f = ModuleDir() + L"\\nota-overlay.ico";
+        std::wstring f = ModuleDir() + L"\\nota-overlay-" + kColors[_color] + L".ico";
+        if (GetFileAttributesW(f.c_str()) == INVALID_FILE_ATTRIBUTES) f = ModuleDir() + L"\\nota-overlay.ico";
         if ((int)f.size() + 1 > cch) return E_FAIL;
         wcscpy_s(iconFile, cch, f.c_str());
         *index = 0;
         *flags = ISIOI_ICONFILE | ISIOI_ICONINDEX;
         return S_OK;
     }
-    IFACEMETHODIMP GetPriority(int* priority) override { *priority = 10; return S_OK; }
+    IFACEMETHODIMP GetPriority(int* priority) override { *priority = 0; return S_OK; }
 };
+
+template <int N> class OverlayOf : public Overlay { public: OverlayOf() : Overlay(N) {} };
 
 // ---------------- dica ao passar o mouse ----------------
 
@@ -290,7 +326,11 @@ extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID riid, void
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
     IClassFactory* f = nullptr;
-    if (clsid == CLSID_NotaOverlay) f = new (std::nothrow) Factory<Overlay>();
+    if (clsid == CLSID_NotaOverlay) f = new (std::nothrow) Factory<OverlayOf<0>>();
+    else if (clsid == CLSID_NotaOverlay_azul) f = new (std::nothrow) Factory<OverlayOf<1>>();
+    else if (clsid == CLSID_NotaOverlay_verde) f = new (std::nothrow) Factory<OverlayOf<2>>();
+    else if (clsid == CLSID_NotaOverlay_vermelho) f = new (std::nothrow) Factory<OverlayOf<3>>();
+    else if (clsid == CLSID_NotaOverlay_roxo) f = new (std::nothrow) Factory<OverlayOf<4>>();
     else if (clsid == CLSID_NotaInfoTip) f = new (std::nothrow) Factory<InfoTip>();
     else return CLASS_E_CLASSNOTAVAILABLE;
     if (!f) return E_OUTOFMEMORY;

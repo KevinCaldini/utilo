@@ -59,7 +59,7 @@ namespace Utilo.Addons.Prateleira
             WindowStyle = WindowStyle.SingleBorderWindow;
             ResizeMode = ResizeMode.CanMinimize;
             Background = Brushes.Transparent;
-            Topmost = true;
+            Topmost = Entry.Settings?.Pinned ?? false;
             Width = 340;
             SizeToContent = SizeToContent.Height;
             UseLayoutRounding = true;
@@ -179,6 +179,8 @@ namespace Utilo.Addons.Prateleira
             Entry.Settings.Pinned = !Entry.Settings.Pinned;
             Entry.Settings.Save();
             UpdatePin();
+            // fixada: fica por cima de tudo; solta: é uma janela normal e vai para trás quando outra ganha foco
+            Topmost = Entry.Settings.Pinned;
         }
 
         void UpdatePin() => _pin.Foreground = Entry.Settings.Pinned ? Visuals.Brush(Visuals.Blue) : Visuals.Gray(0xD0);
@@ -603,7 +605,10 @@ namespace Utilo.Addons.Prateleira
 
         void PlaceAndPop(int px, int py)
         {
+            // aparece na frente de tudo; se não estiver fixada, volta a ser uma janela normal (continua na frente até outra ganhar foco)
+            Topmost = true;
             SetWindowPos(Handle, new IntPtr(-1) /*TOPMOST*/, px, py, 0, 0, 0x1 | 0x10 /*NOSIZE|NOACTIVATE*/);
+            if (!Entry.Settings.Pinned) Topmost = false;
             // aparece crescendo um pouquinho, como os painéis do Windows 11
             var c = (FrameworkElement)Content;
             var st = new ScaleTransform(0.94, 0.94);

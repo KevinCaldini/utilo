@@ -15,6 +15,11 @@ Unicode true
 !define PKGNAME "Utilo.MenuDeContexto"
 !define VERB "Quem está usando?"
 !define NOTA_OVERLAY "{8619B7CA-5F3D-4B42-9BD2-6564EC540FA5}"
+!define NOTA_OVERLAY_AZUL "{F957CC66-1A09-4BA3-BEC6-DC2423FEC2B6}"
+!define NOTA_OVERLAY_VERDE "{59335119-D349-4BD5-9214-51C4D6120E42}"
+!define NOTA_OVERLAY_VERMELHO "{5726E06A-9DE9-4E2F-BE29-821D91C70AFC}"
+!define NOTA_OVERLAY_ROXO "{FC77CB5B-F823-4296-94FC-7CE0D5FF36D7}"
+!define OVL "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers"
 !define NOTA_INFOTIP "{48B07F02-68C8-4479-A016-D3BBD5A8059A}"
 !define INFOTIP_KEY "shellex\{00021500-0000-0000-C000-000000000046}"
 
@@ -72,6 +77,20 @@ Function un.onInit
   SetRegView 64
 FunctionEnd
 
+!macro NotaSelo CLSID NUM COR
+  WriteRegStr HKLM "Software\Classes\CLSID\${CLSID}" "" "Utilo - nota no ícone (${COR})"
+  WriteRegStr HKLM "Software\Classes\CLSID\${CLSID}\InprocServer32" "" "$INSTDIR\UtiloNotas.dll"
+  WriteRegStr HKLM "Software\Classes\CLSID\${CLSID}\InprocServer32" "ThreadingModel" "Apartment"
+  WriteRegStr HKLM "${OVL}\          UtiloNota${NUM}" "" "${CLSID}"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${CLSID}" "Utilo - nota no ícone (${COR})"
+!macroend
+
+!macro UnNotaSelo CLSID NUM
+  DeleteRegKey HKLM "${OVL}\          UtiloNota${NUM}"
+  DeleteRegKey HKLM "Software\Classes\CLSID\${CLSID}"
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${CLSID}"
+!macroend
+
 !macro ClassicVerb ROOT
   WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo" "MUIVerb" "${VERB}"
   WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo" "Icon" '"$INSTDIR\Utilo.exe",0'
@@ -118,6 +137,7 @@ Section "Utilo" SecMain
   File "..\shell\UtiloNotas.dll"
   File "nota.ico"
   File "nota-overlay.ico"
+  File "nota-overlay-*.ico"
   File "..\publish\Utilo.msix"
   File "utilo.cer"
   File "utilo.ico"
@@ -141,12 +161,15 @@ Section "Utilo" SecMain
   ; notas no Explorador: quadradinho no ícone e a nota na dica ao passar o mouse
   ; (só aparecem quando o complemento Notas está ligado)
   DetailPrint "Preparando as notas no Explorador..."
-  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}" "" "Utilo - nota no ícone"
-  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}\InprocServer32" "" "$INSTDIR\UtiloNotas.dll"
-  WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}\InprocServer32" "ThreadingModel" "Apartment"
-  ; o Windows só usa os ~15 primeiros (em ordem alfabética): espaços na frente para ficar antes do OneDrive/Dropbox
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\   UtiloNota"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\        UtiloNota" "" "${NOTA_OVERLAY}"
+  ; um selo por cor (o Windows só aceita um ícone por identificador); nomes com espaços na frente para ficar
+  ; entre os ~15 que o Windows carrega (em ordem alfabética), antes do OneDrive/Dropbox
+  DeleteRegKey HKLM "${OVL}\   UtiloNota"
+  DeleteRegKey HKLM "${OVL}\        UtiloNota"
+  !insertmacro NotaSelo "${NOTA_OVERLAY}" "1" "amarelo"
+  !insertmacro NotaSelo "${NOTA_OVERLAY_AZUL}" "2" "azul"
+  !insertmacro NotaSelo "${NOTA_OVERLAY_VERDE}" "3" "verde"
+  !insertmacro NotaSelo "${NOTA_OVERLAY_VERMELHO}" "4" "vermelho"
+  !insertmacro NotaSelo "${NOTA_OVERLAY_ROXO}" "5" "roxo"
   WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}" "" "Utilo - nota na dica"
   WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}\InprocServer32" "" "$INSTDIR\UtiloNotas.dll"
   WriteRegStr HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}\InprocServer32" "ThreadingModel" "Apartment"
@@ -163,6 +186,18 @@ Section "Utilo" SecMain
   Pop $2
   ${If} $2 != 0
     DetailPrint "O item no menu novo do Windows 11 não foi registrado (detalhes em menu.log). Ele continua em Mostrar mais opções."
+  ${EndIf}
+
+  ; o Explorador só lê os selos das notas ao abrir: oferece reiniciar agora (as janelas abertas do Explorador fecham)
+  ${IfNot} ${Silent}
+    MessageBox MB_YESNO|MB_ICONQUESTION "Para os selos das notas aparecerem nos ícones, o Explorador do Windows precisa reiniciar (as pastas abertas vão fechar). Reiniciar agora?" IDNO skipExplorer
+      nsExec::Exec 'taskkill /F /IM explorer.exe'
+      Sleep 2500
+      FindWindow $3 "Shell_TrayWnd"
+      ${If} $3 == 0
+        Exec '"$WINDIR\explorer.exe"'
+      ${EndIf}
+    skipExplorer:
   ${EndIf}
 
   SetShellVarContext all
@@ -191,8 +226,13 @@ Section "Uninstall"
   Sleep 600
   DeleteRegKey HKLM "Software\Classes\*\shell\Utilo"
   DeleteRegKey HKLM "Software\Classes\Directory\shell\Utilo"
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\   UtiloNota"
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\        UtiloNota"
+  DeleteRegKey HKLM "${OVL}\   UtiloNota"
+  DeleteRegKey HKLM "${OVL}\        UtiloNota"
+  !insertmacro UnNotaSelo "${NOTA_OVERLAY}" "1"
+  !insertmacro UnNotaSelo "${NOTA_OVERLAY_AZUL}" "2"
+  !insertmacro UnNotaSelo "${NOTA_OVERLAY_VERDE}" "3"
+  !insertmacro UnNotaSelo "${NOTA_OVERLAY_VERMELHO}" "4"
+  !insertmacro UnNotaSelo "${NOTA_OVERLAY_ROXO}" "5"
   DeleteRegKey HKCU "Software\Classes\*\shell\UtiloNota"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\UtiloNota"
   DeleteRegKey HKLM "Software\Classes\*\${INFOTIP_KEY}"
@@ -213,6 +253,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\videos"
   Delete "$INSTDIR\nota.ico"
   Delete "$INSTDIR\nota-overlay.ico"
+  Delete "$INSTDIR\nota-overlay-*.ico"
   Delete "$INSTDIR\Utilo.msix"
   Delete "$INSTDIR\utilo.cer"
   Delete "$INSTDIR\utilo.ico"
