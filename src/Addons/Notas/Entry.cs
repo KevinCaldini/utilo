@@ -27,7 +27,9 @@ namespace Utilo.Addons.Notas
         static PanelWindow _popup;
         static NoteEditor _popupEditor;
         static CancellationTokenSource _cts;
-        static DispatcherTimer _refresh;
+        static DispatcherTimer _refresh, _dueTimer;
+        static PanelWindow _alert;
+        static readonly System.Collections.Generic.Queue<NoteEntry> _alerts = new();
 
         public static void Start(string dir)
         {
@@ -42,12 +44,18 @@ namespace Utilo.Addons.Notas
             _refresh = new DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
             _refresh.Tick += (s, e) => Task.Run(NoteIndex.Refresh);
             _refresh.Start();
+            _dueTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _dueTimer.Tick += (s, e) => CheckDue();
+            _dueTimer.Start();
+            // PC desligado na hora do prazo: avisa logo depois de abrir
+            _ui.BeginInvoke(new Action(CheckDue), DispatcherPriority.ApplicationIdle);
             Shell.Log($"ativo ({NoteIndex.Items.Count} notas)");
         }
 
         public static void Stop()
         {
             _refresh?.Stop();
+            _dueTimer?.Stop();
             _cts?.Cancel();
             // destrava a espera do pipe
             try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch { }
@@ -55,6 +63,8 @@ namespace Utilo.Addons.Notas
             if (!StillEnabled()) NoteStream.Enabled = false;
             try { _panel?.Close(); } catch { }
             try { _popup?.Close(); } catch { }
+            try { _alert?.Close(); } catch { }
+            _alert = null; _alerts.Clear();
             _panel = null; _view = null; _popup = null; _popupEditor = null;
         }
 
@@ -173,6 +183,103 @@ namespace Utilo.Addons.Notas
                 Data = Geometry.Parse("M6,7 H14 M6,10 H11")
             });
             return c;
+        }
+
+        // ---------------- aviso do prazo ----------------
+
+        static void CheckDue()
+        {
+            foreach (var e in NoteIndex.DueNow())
+            {
+                NoteIndex.MarkWarned(e);
+                if (File.Exists(e.Path) || Directory.Exists(e.Path)) _alerts.Enqueue(e);
+            }
+            if (_alert == null || !_alert.IsVisible) ShowNextAlert();
+        }
+
+        static void ShowNextAlert()
+        {
+            if (_alerts.Count == 0) return;
+            var e = _alerts.Dequeue();
+            if (_alert == null)
+            {
+                _alert = new PanelWindow { Title = "Prazo", Hold = 1, Width = 364 };
+                _alert.Hidden += () => _ui.BeginInvoke(new Action(ShowNextAlert), DispatcherPriority.Background);
+            }
+            var body = BuildAlert(e);
+            _alert.Body = body;
+            body.Measure(new Size(364, double.PositiveInfinity));
+            // aparece sem tirar o foco de quem está digitando
+            var prev = PanelWindow.GetForegroundWindow();
+            _alert.ShowSliding(Math.Ceiling(body.DesiredSize.Height));
+            if (prev != IntPtr.Zero) PanelWindow.SetForegroundWindow(prev);
+        }
+
+        static FrameworkElement BuildAlert(NoteEntry e)
+        {
+            var theme = new NoteEditor().Resources.MergedDictionaries[0];
+            var root = new StackPanel { Margin = new Thickness(14, 12, 14, 14) };
+            root.Resources.MergedDictionaries.Add(theme);
+
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.Children.Add(new Viewbox { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Child = NoteGlyph() });
+            var app = new TextBlock { Text = "Utilo", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(app, 1); head.Children.Add(app);
+            var x = new Button { Width = 26, Height = 26, Margin = new Thickness(0, -4, -4, -4), ToolTip = "Fechar" };
+            x.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
+            x.Content = new System.Windows.Shapes.Path { Width = 9, Height = 9, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M0,0 L10,10 M10,0 L0,10"), Stroke = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)) };
+            x.Click += (s, a) => _alert.HidePanel();
+            Grid.SetColumn(x, 2); head.Children.Add(x);
+            root.Children.Add(head);
+
+            var row = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.Children.Add(new Image { Source = HistoricoPC.FileIcons.For(e.Path, e.IsDir), Width = 34, Height = 34, VerticalAlignment = VerticalAlignment.Top });
+            var txt = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
+            bool today = e.Due?.Date == DateTime.Today;
+            txt.Children.Add(new TextBlock { Text = (today ? "Prazo hoje: " : "Prazo atrasado: ") + e.Name, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            txt.Children.Add(new TextBlock { Text = e.Text, FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(0xD6, 0xD6, 0xD6)), Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, MaxHeight = 54, TextTrimming = TextTrimming.CharacterEllipsis });
+            Grid.SetColumn(txt, 1); row.Children.Add(txt);
+            root.Children.Add(row);
+
+            var buttons = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+            for (int i = 0; i < 5; i++) buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 1 ? new GridLength(6) : new GridLength(1, GridUnitType.Star) });
+            Button Btn(string text, bool accent, int col, Action act)
+            {
+                var b = new Button { Content = text };
+                b.SetResourceReference(FrameworkElement.StyleProperty, accent ? "AccentPill" : "Pill");
+                b.Click += (s, a) => { act(); _alert.HidePanel(); };
+                Grid.SetColumn(b, col);
+                buttons.Children.Add(b);
+                return b;
+            }
+            Btn("Abrir", true, 0, () =>
+            {
+                try
+                {
+                    if (Directory.Exists(e.Path)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + e.Path + "\"") { UseShellExecute = true });
+                    else System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Path) { UseShellExecute = true });
+                }
+                catch (Exception ex) { Shell.Log("abrir: " + ex.Message); }
+            });
+            Btn("Amanhã", false, 2, () =>
+            {
+                var d = e.Due ?? DateTime.Now;
+                var next = DateTime.Today.AddDays(1) + d.TimeOfDay;
+                var err = NoteIndex.SetDue(e.Path, next);
+                if (err != null) Shell.Log("adiar: " + err);
+            });
+            Btn("Concluído", false, 4, () =>
+            {
+                var err = NoteIndex.SetDue(e.Path, null);
+                if (err != null) Shell.Log("concluir: " + err);
+            });
+            root.Children.Add(buttons);
+            return root;
         }
 
         [DllImport("user32.dll")] static extern bool GetCursorPos(out PanelWindow.POINT p);

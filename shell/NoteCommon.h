@@ -3,6 +3,7 @@
 #pragma once
 #include <windows.h>
 #include <string>
+#include <cstdio>
 
 static const wchar_t* kNoteStream = L":Utilo.Nota";
 static const wchar_t* kNotePipe = L"\\\\.\\pipe\\Utilo.Notas.5C1E";
@@ -89,10 +90,37 @@ static std::wstring ReadNoteText(const wchar_t* path)
     if (a == std::string::npos) return L"";
     size_t b = data.find('\n', a + 1);
     if (b == std::string::npos) return L"";
-    std::wstring text = Utf8ToWide(data.substr(b + 1));
+    std::string rest = data.substr(b + 1);
+    std::wstring due;
+    if (rest.compare(0, 7, "@prazo ") == 0)
+    {
+        size_t nl = rest.find('\n');
+        std::string line = rest.substr(7, nl == std::string::npos ? std::string::npos : nl - 7);
+        rest = nl == std::string::npos ? "" : rest.substr(nl + 1);
+        int Y = 0, M = 0, D = 0, h = 0, m = 0;
+        if (sscanf(line.c_str(), "%d-%d-%dT%d:%d", &Y, &M, &D, &h, &m) == 5)
+        {
+            static const wchar_t* days[] = {L"domingo", L"segunda", L"terça", L"quarta", L"quinta", L"sexta", L"sábado"};
+            SYSTEMTIME st = {};
+            st.wYear = (WORD)Y; st.wMonth = (WORD)M; st.wDay = (WORD)D; st.wHour = (WORD)h; st.wMinute = (WORD)m;
+            FILETIME ft;
+            SystemTimeToFileTime(&st, &ft);
+            FileTimeToSystemTime(&ft, &st); // preenche o dia da semana
+            SYSTEMTIME now;
+            GetLocalTime(&now);
+            FILETIME fn;
+            SystemTimeToFileTime(&now, &fn);
+            wchar_t buf[96];
+            swprintf(buf, 96, L"Prazo: %ls, %02d/%02d às %02d:%02d", days[st.wDayOfWeek % 7], D, M, h, m);
+            due = buf;
+            if (CompareFileTime(&ft, &fn) < 0) due += L" (atrasado)";
+        }
+    }
+    std::wstring text = Utf8ToWide(rest);
     // tira linhas em branco do fim e troca \n por \r\n
     while (!text.empty() && (text.back() == L'\n' || text.back() == L'\r' || text.back() == L' ')) text.pop_back();
     std::wstring out;
     for (wchar_t c : text) { if (c == L'\r') continue; if (c == L'\n') out += L"\r\n"; else out += c; }
+    if (!due.empty() && !out.empty()) out += L"\r\n" + due;
     return out;
 }

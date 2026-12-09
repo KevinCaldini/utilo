@@ -13,12 +13,14 @@ namespace Utilo.Addons
         public string Text = "";
         public string Color = "amarelo";
         public DateTime Updated = DateTime.UtcNow;
+        /// <summary>Prazo (hora local): nesse dia e hora o Utilo avisa. Null = sem prazo.</summary>
+        public DateTime? Due;
     }
 
     /// <summary>
     /// A nota fica guardada dentro do próprio arquivo ou pasta, num fluxo alternativo do NTFS (":Utilo.Nota").
     /// Assim ela vai junto quando o item é renomeado, movido ou copiado pelo Explorador, e o conteúdo do arquivo não é tocado.
-    /// Formato (UTF-8): 1ª linha = cor, 2ª linha = data (UTC, ISO), o resto = texto.
+    /// Formato (UTF-8): 1ª linha = cor, 2ª linha = data (UTC, ISO), 3ª linha opcional "@prazo 2026-12-11T09:00" (hora local), o resto = texto.
     /// </summary>
     public static class NoteStream
     {
@@ -72,6 +74,8 @@ namespace Utilo.Addons
             catch { return null; }
         }
 
+        public const string DuePrefix = "@prazo ";
+
         public static NoteData Parse(string all)
         {
             if (string.IsNullOrEmpty(all)) return null;
@@ -80,7 +84,16 @@ namespace Utilo.Addons
             var n = new NoteData();
             if (parts.Length > 0) n.Color = Array.Exists(Colors, c => c.Id == parts[0].Trim()) ? parts[0].Trim() : "amarelo";
             if (parts.Length > 1 && DateTime.TryParse(parts[1].Trim(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var d)) n.Updated = d;
-            n.Text = parts.Length > 2 ? parts[2].TrimEnd() : "";
+            var rest = parts.Length > 2 ? parts[2] : "";
+            if (rest.StartsWith(DuePrefix))
+            {
+                int nl = rest.IndexOf('\n');
+                var line = (nl < 0 ? rest : rest.Substring(0, nl)).Substring(DuePrefix.Length).Trim();
+                if (DateTime.TryParseExact(line, "yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var due))
+                    n.Due = DateTime.SpecifyKind(due, DateTimeKind.Local);
+                rest = nl < 0 ? "" : rest.Substring(nl + 1);
+            }
+            n.Text = rest.TrimEnd();
             return n.Text.Length == 0 ? null : n;
         }
 
@@ -89,7 +102,9 @@ namespace Utilo.Addons
         {
             bool dir = Directory.Exists(path);
             if (!dir && !File.Exists(path)) return "O arquivo não existe mais.";
-            var text = note.Color + "\n" + note.Updated.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") + "\n" + (note.Text ?? "").Replace("\r\n", "\n");
+            var text = note.Color + "\n" + note.Updated.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") + "\n"
+                + (note.Due is DateTime due ? DuePrefix + due.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture) + "\n" : "")
+                + (note.Text ?? "").Replace("\r\n", "\n");
             var bytes = Encoding.UTF8.GetBytes(text);
             return Keep(path, dir, () =>
             {

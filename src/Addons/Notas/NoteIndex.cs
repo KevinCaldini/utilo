@@ -16,6 +16,10 @@ namespace Utilo.Addons.Notas
         public string Text { get; set; }
         public string Color { get; set; }
         public DateTime Updated { get; set; }
+        /// <summary>Prazo (hora local) ou null.</summary>
+        public DateTime? Due { get; set; }
+        /// <summary>Prazo que já foi avisado (para não avisar duas vezes).</summary>
+        public DateTime? Warned { get; set; }
         /// <summary>Número de série do disco e número do arquivo no NTFS: acham o item de novo se ele for movido ou renomeado.</summary>
         public uint Volume { get; set; }
         public ulong FileId { get; set; }
@@ -58,11 +62,11 @@ namespace Utilo.Addons.Notas
         }
 
         /// <summary>Grava a nota no arquivo e atualiza a lista. Texto vazio apaga.</summary>
-        public static string Set(string path, string text, string color)
+        public static string Set(string path, string text, string color, DateTime? due)
         {
             text = (text ?? "").Trim();
             if (text.Length == 0) return Remove(path);
-            var note = new NoteData { Text = text, Color = color, Updated = DateTime.UtcNow };
+            var note = new NoteData { Text = text, Color = color, Updated = DateTime.UtcNow, Due = due };
             var err = NoteStream.Write(path, note);
             if (err != null) return err;
             Track(path, note);
@@ -88,7 +92,7 @@ namespace Utilo.Addons.Notas
                 _items.Add(new NoteEntry
                 {
                     Path = path, IsDir = Directory.Exists(path), Text = note.Text, Color = note.Color, Updated = note.Updated,
-                    Volume = vol, FileId = id
+                    Due = note.Due, Volume = vol, FileId = id
                 });
             }
             Save();
@@ -126,10 +130,10 @@ namespace Utilo.Addons.Notas
                     changed = true; // apagado ou a nota foi tirada por fora
                     continue;
                 }
-                if (!Same(path, e.Path) || n.Text != e.Text || n.Color != e.Color)
+                if (!Same(path, e.Path) || n.Text != e.Text || n.Color != e.Color || n.Due != e.Due)
                 {
                     changed = true;
-                    e.Path = path; e.Text = n.Text; e.Color = n.Color; e.Updated = n.Updated;
+                    e.Path = path; e.Text = n.Text; e.Color = n.Color; e.Updated = n.Updated; e.Due = n.Due;
                     e.IsDir = Directory.Exists(path);
                 }
                 keep.Add(e);
@@ -148,6 +152,33 @@ namespace Utilo.Addons.Notas
             bool known;
             lock (_lock) known = _items.Any(i => Same(i.Path, path));
             if (!known) Track(path, n);
+        }
+
+        /// <summary>Prazos que chegaram e ainda não foram avisados (se o PC estava desligado, avisa ao ligar).</summary>
+        public static List<NoteEntry> DueNow()
+        {
+            var now = DateTime.Now;
+            lock (_lock) return _items.Where(i => i.Due is DateTime d && d <= now && i.Warned != d && !InRecycleBin(i.Path)).ToList();
+        }
+
+        public static void MarkWarned(NoteEntry e)
+        {
+            lock (_lock) foreach (var i in _items) if (Same(i.Path, e.Path)) i.Warned = i.Due;
+            Save();
+        }
+
+        /// <summary>Troca só o prazo (aviso: "Amanhã" adia, "Concluído" tira), mantendo a nota.</summary>
+        public static string SetDue(string path, DateTime? due)
+        {
+            var n = NoteStream.Read(path);
+            if (n == null) return "A nota não existe mais.";
+            n.Due = due;
+            var err = NoteStream.Write(path, n);
+            if (err != null) return err;
+            lock (_lock) foreach (var i in _items) if (Same(i.Path, path)) { i.Due = due; i.Warned = null; }
+            Save();
+            Changed?.Invoke();
+            return null;
         }
 
         public static bool Same(string a, string b) => string.Equals(a?.TrimEnd('\\'), b?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);

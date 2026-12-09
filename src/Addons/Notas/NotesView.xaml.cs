@@ -110,14 +110,22 @@ namespace Utilo.Addons.Notas
             const CompareOptions opt = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
             var all = NoteIndex.Items;
             IEnumerable<NoteEntry> src = all.Where(i => !NoteIndex.InRecycleBin(i.Path));
-            if (_kind == "file") src = src.Where(i => !i.IsDir);
+            if (_kind == "due") src = src.Where(i => i.Due != null);
+            else if (_kind == "file") src = src.Where(i => !i.IsDir);
             else if (_kind == "dir") src = src.Where(i => i.IsDir);
             if (_color != null) src = src.Where(i => i.Color == _color);
             if (q.Length > 0)
                 src = src.Where(i => cmp.IndexOf(i.Text ?? "", q, opt) >= 0 || cmp.IndexOf(i.Name, q, opt) >= 0 || cmp.IndexOf(i.Path, q, opt) >= 0);
-            var shown = src.OrderByDescending(i => i.Updated).Select(i => new NoteVM(i)).ToList();
+            // com prazo primeiro (o mais perto no topo), depois as outras pela mais recente
+            var list = src.ToList();
+            bool anyDue = list.Any(i => i.Due != null), anyFree = list.Any(i => i.Due == null);
+            var shown = list.Where(i => i.Due != null).OrderBy(i => i.Due)
+                .Concat(list.Where(i => i.Due == null).OrderByDescending(i => i.Updated))
+                .Select(i => new NoteVM(i, anyDue && anyFree)).ToList();
             var sel = (List.SelectedItem as NoteVM)?.Item.Path;
-            List.ItemsSource = shown;
+            var view = new System.Windows.Data.ListCollectionView(shown);
+            if (anyDue && anyFree) view.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(NoteVM.Group)));
+            List.ItemsSource = view;
             if (sel != null) List.SelectedItem = shown.FirstOrDefault(v => v.Item.Path == sel);
             CountText.Text = shown.Count == 1 ? "1 nota" : shown.Count.ToString("N0", PtBr) + " notas";
             CountText.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -235,7 +243,32 @@ namespace Utilo.Addons.Notas
     {
         static readonly CultureInfo PtBr = new("pt-BR");
         public NoteEntry Item { get; }
-        public NoteVM(NoteEntry e) { Item = e; }
+        readonly bool _grouped;
+        public NoteVM(NoteEntry e, bool grouped = false) { Item = e; _grouped = grouped; }
+        public string Group => Item.Due != null ? "Próximos prazos" : "Sem prazo";
+
+        static SolidColorBrush Fz(byte a, uint c) { var b = new SolidColorBrush(Color.FromArgb(a, (byte)(c >> 16), (byte)(c >> 8), (byte)c)); b.Freeze(); return b; }
+        static readonly SolidColorBrush Orange = Fz(255, 0xFFB04C), OrangeBack = Fz(0x26, 0xFFB04C), Red = Fz(255, 0xFF7A7A), RedBack = Fz(0x26, 0xFF7A7A);
+        bool Late => Item.Due is DateTime d && d <= DateTime.Now;
+        public Visibility DueVisibility => Item.Due != null ? Visibility.Visible : Visibility.Collapsed;
+        public Brush DueBrush => Late ? Red : Orange;
+        public Brush DueBack => Late ? RedBack : OrangeBack;
+        public string DueText
+        {
+            get
+            {
+                if (Item.Due is not DateTime d) return "";
+                var today = DateTime.Today;
+                string day = d.Date == today ? "Hoje" : d.Date == today.AddDays(1) ? "Amanhã" : d.Date == today.AddDays(-1) ? "Ontem"
+                    : d.Date > today && d.Date < today.AddDays(7) ? NotesCap(d.ToString("dddd", PtBr).Replace("-feira", "")) + ", " + d.ToString("dd/MM")
+                    : d.ToString(d.Year == today.Year ? "dd/MM" : "dd/MM/yyyy");
+                if (Late) return d.Date == today ? "Hoje, " + d.ToString("HH:mm") : "Atrasado · " + day.ToLower(PtBr);
+                return d.Date == today ? "Hoje, " + d.ToString("HH:mm") : day;
+            }
+        }
+        static string NotesCap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
+        /// <summary>Com prazo, a data da nota sai (o prazo já está ali).</summary>
+        public string WhenPart => Item.Due != null ? "" : "  •  " + When;
 
         public string Name => Item.Name;
         public string Path => Item.Path;

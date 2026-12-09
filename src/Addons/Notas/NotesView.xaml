@@ -88,6 +88,7 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal">
                     <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Todas" Tag="all" IsChecked="True" GroupName="kind" Checked="OnKindChecked"/>
+                    <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Com prazo" Tag="due" GroupName="kind" Checked="OnKindChecked"/>
                     <RadioButton Style="{StaticResource Chip}" Margin="0,0,5,0" Content="Arquivos" Tag="file" GroupName="kind" Checked="OnKindChecked"/>
                     <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Pastas" Tag="dir" GroupName="kind" Checked="OnKindChecked"/>
                 </StackPanel>
@@ -97,6 +98,15 @@
 
             <ListBox x:Name="List" Grid.Row="3" Style="{StaticResource PlainList}" Padding="12,0,12,6" SelectionMode="Single"
                      PreviewMouseLeftButtonUp="OnListClick">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Section}" Margin="6,4,0,8"/>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <Grid>
@@ -114,9 +124,20 @@
                                     <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" Foreground="#E6E6E6" TextWrapping="Wrap"
                                                TextTrimming="CharacterEllipsis" MaxHeight="50" LineHeight="16.5"/>
                                 </Grid>
-                                <TextBlock FontSize="11.5" Foreground="#A8A8A8" Margin="0,5,0,0" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding Place, Mode=OneWay}"/><Run Text=" • " Foreground="#6E6E6E"/><Run Text="{Binding When, Mode=OneWay}"/>
-                                </TextBlock>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <!-- prazo: laranja; atrasado: vermelho -->
+                                    <Border CornerRadius="4" Background="{Binding DueBack}" Padding="6,1,7,2" Margin="0,0,7,0" Visibility="{Binding DueVisibility}" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Width="10" Height="10" Stretch="Uniform" Stroke="{Binding DueBrush}" StrokeThickness="1.3" VerticalAlignment="Center" Margin="0,1,5,0"
+                                                  Data="M5,4.5 H15 C16.1,4.5 17,5.4 17,6.5 V15 C17,16.1 16.1,17 15,17 H5 C3.9,17 3,16.1 3,15 V6.5 C3,5.4 3.9,4.5 5,4.5 Z M3,8.5 H17 M7,2.8 V6 M13,2.8 V6"/>
+                                            <TextBlock Text="{Binding DueText}" Foreground="{Binding DueBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" FontSize="11.5" Foreground="#A8A8A8" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                        <Run Text="{Binding Place, Mode=OneWay}"/><Run Text="{Binding WhenPart, Mode=OneWay}" Foreground="#A8A8A8"/>
+                                    </TextBlock>
+                                </Grid>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,-3,-2,0" Style="{StaticResource ShowOnHover}">
                                 <Button Style="{StaticResource RowAction}" Click="OnOpenFolder" ToolTip="Abrir a pasta">
