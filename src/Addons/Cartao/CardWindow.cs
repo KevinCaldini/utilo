@@ -20,11 +20,12 @@ namespace Utilo.Addons.Cartao
         public const double CardWidth = 380;
         /// <summary>Espaço em volta do cartão para a sombra (DIP).</summary>
         const double Pad = 18;
-        const double OpenMs = 170, CloseMs = 130, StartFrac = 0.45;
+        const double OpenMs = 190, CloseMs = 160;
 
         readonly Border _card;
         readonly Grid _clip;
         readonly ScrollViewer _sv;
+        readonly ScaleTransform _grow = new(1, 1);
         bool _hiding;
         double _fullH;
         double _scale = 1;
@@ -64,7 +65,9 @@ namespace Utilo.Addons.Cartao
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(1),
                 Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Direction = 270, Opacity = 0.42, Color = Colors.Black, RenderingBias = RenderingBias.Performance },
-                Child = _clip
+                Child = _clip,
+                RenderTransformOrigin = new Point(0, 0),
+                RenderTransform = _grow
             };
             // cantos do conteúdo acompanham os do cartão
             _clip.SizeChanged += (s, e) => _clip.Clip = new RectangleGeometry(new Rect(0, 0, _clip.ActualWidth, _clip.ActualHeight), 7, 7);
@@ -128,31 +131,49 @@ namespace Utilo.Addons.Cartao
             if (swap)
             {
                 // troca de arquivo (como o nome dos apps no Lumo): o conteúdo troca na hora e o cartão desliza até o novo lugar
-                StopCard();
+                // se ainda estiver se abrindo, termina de abrir normalmente
                 _card.Height = hDip;
-                Opacity = 1;
                 UpdateLayout();
                 SlideTo(old.Left, old.Top, x - pad, y - pad, ww, wh);
                 return;
             }
             StopSlide();
 
-            // aparece: nasce no lugar e expande para baixo, rápido
-            _card.Height = hDip * StartFrac;
-            Opacity = 0;
+            // aparece: nasce do canto de cima à esquerda e se abre inteiro, rápido
+            _card.Height = hDip;
+            // voltando enquanto recolhia: continua de onde estava; senão começa do zero
+            double start = wasHiding ? _grow.ScaleX : 0;
+            StopCard();
+            _grow.ScaleX = _grow.ScaleY = start;
+            Opacity = 1;
             UpdateLayout();
             SetWindowPos(hwnd, HWND_TOPMOST, x - pad, y - pad, ww, wh, SWP_NOACTIVATE);
             if (!IsVisible) Show();
             SetWindowPos(hwnd, HWND_TOPMOST, x - pad, y - pad, ww, wh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            _card.BeginAnimation(HeightProperty, new DoubleAnimation(hDip * StartFrac, hDip, TimeSpan.FromMilliseconds(OpenMs)) { EasingFunction = ease });
-            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(OpenMs * 0.7)) { EasingFunction = ease });
+            // começa no próximo quadro, já com a janela na tela: assim a animação aparece inteira, desde o zero
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_hiding || !IsVisible) return;
+                Grow(1, OpenMs, new CubicEase { EasingMode = EasingMode.EaseOut }, null);
+            }), System.Windows.Threading.DispatcherPriority.Render);
+        }
+
+        void Grow(double to, double ms, IEasingFunction ease, EventHandler done)
+        {
+            var ax = new DoubleAnimation(_grow.ScaleX, to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease };
+            var ay = new DoubleAnimation(_grow.ScaleY, to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease };
+            if (done != null) ay.Completed += done;
+            _grow.BeginAnimation(ScaleTransform.ScaleXProperty, ax);
+            _grow.BeginAnimation(ScaleTransform.ScaleYProperty, ay);
         }
 
         void StopCard()
         {
-            _card.BeginAnimation(HeightProperty, null);
+            _grow.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            _grow.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            _grow.ScaleX = _grow.ScaleY = 1;
             BeginAnimation(OpacityProperty, null);
+            Opacity = 1;
         }
 
         int _fx, _fy, _tx, _ty, _tw, _th;
@@ -215,18 +236,13 @@ namespace Utilo.Addons.Cartao
             return (x, y, below);
         }
 
-        /// <summary>Sai fazendo o mesmo caminho ao contrário: recolhe para cima e apaga.</summary>
+        /// <summary>Sai fazendo o mesmo caminho ao contrário: fecha inteiro de volta no canto de cima à esquerda.</summary>
         public void FadeOut()
         {
             if (!IsVisible || _hiding) return;
             _hiding = true;
             StopSlide();
-            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-            double from = _card.ActualHeight > 0 ? _card.ActualHeight : _fullH;
-            _card.BeginAnimation(HeightProperty, new DoubleAnimation(from, _fullH * StartFrac, TimeSpan.FromMilliseconds(CloseMs)) { EasingFunction = ease });
-            var a = new DoubleAnimation(Opacity, 0, TimeSpan.FromMilliseconds(CloseMs)) { EasingFunction = ease };
-            a.Completed += (s, e) => { if (_hiding) { Hide(); _hiding = false; StopCard(); } };
-            BeginAnimation(OpacityProperty, a);
+            Grow(0, CloseMs, new CubicEase { EasingMode = EasingMode.EaseIn }, (s, e) => { if (_hiding) { Hide(); _hiding = false; StopCard(); } });
         }
 
         public void HideNow()
@@ -242,7 +258,7 @@ namespace Utilo.Addons.Cartao
         {
             if (!IsVisible || !GetWindowRect(Handle, out var r)) return false;
             int s = (int)Math.Round(Pad * _scale);
-            int bottom = r.Top + s + (int)Math.Round((_card.ActualHeight > 0 ? _card.ActualHeight : _fullH) * _scale);
+            int bottom = r.Top + s + (int)Math.Round(_fullH * _scale);
             return p.X >= r.Left + s - pad && p.X < r.Right - s + pad && p.Y >= r.Top + s - pad && p.Y < bottom + pad;
         }
 
