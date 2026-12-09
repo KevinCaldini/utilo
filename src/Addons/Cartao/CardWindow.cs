@@ -182,13 +182,11 @@ namespace Utilo.Addons.Cartao
         public void FadeOut()
         {
             if (!IsVisible || _hiding) return;
-            _hiding = true;
             StopSlide();
-            // o acrílico e a borda são do Windows e não acompanham a opacidade: saem na hora, e o cartão some inteiro de uma vez
-            Backdrop(false);
-            var a = new DoubleAnimation(_surface.Opacity, 0, TimeSpan.FromMilliseconds(110)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            a.Completed += (s, e) => { if (_hiding) { Hide(); _hiding = false; } };
-            _surface.BeginAnimation(OpacityProperty, a);
+            // some de uma vez só: o próprio Windows faz o fade da janela inteira (conteúdo, acrílico e borda juntos).
+            // Apagar o conteúdo antes deixava o acrílico sozinho por um instante e parecia piscar duas vezes.
+            _surface.BeginAnimation(OpacityProperty, null);
+            Hide();
         }
 
         public void HideNow()
