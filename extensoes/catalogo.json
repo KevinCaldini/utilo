@@ -110,6 +110,17 @@
       "detalhes": "Um ícone de microfone perto do relógio com volume, mudo e a lista de entradas de áudio para trocar com um clique.",
       "glyph": "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
       "cor": "#B59CFF"
+    },
+    {
+      "id": "contagotas",
+      "assembly": "Utilo.ContaGotas.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Conta-gotas e paletas",
+      "resumo": "Capture cores da tela e organize em pastas com os códigos prontos.",
+      "detalhes": "Um visor com zoom segue o cursor e mostra a cor ao vivo. \"Cor exata\" copia o pixel; \"Cor inteligente\" lê um raio ao redor (a roda do mouse muda o tamanho) e ignora ruído e bordas suavizadas. Guarda as 9 últimas, organiza em pastas e subpastas e mostra a escala tonal com HEX, RGB, HSL, CMYK, .NET e CSS para copiar com um clique. A janela pode ficar fixa no topo.",
+      "glyph": "M13.6,2.6 a2.1,2.1 0 0 1 3,3 L14.4,7.8 L15.4,8.8 L14,10.2 L9.8,6 L11.2,4.6 L12.2,5.6 Z M10.6,6.8 L4.4,13 L3.6,16.4 L7,15.6 L13.2,9.4",
+      "cor": "#FF8C69"
     }
   ]
 }
