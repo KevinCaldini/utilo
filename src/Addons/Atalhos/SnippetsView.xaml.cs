@@ -227,7 +227,21 @@ namespace Utilo.Addons.Atalhos
             Dispatcher.BeginInvoke(new Action(() => (s == null ? TitleBox : BodyBox).Focus()), System.Windows.Threading.DispatcherPriority.Input);
         }
 
-        void OnCodeChanged(object sender, TextChangedEventArgs e) => CodeError.Visibility = Visibility.Collapsed;
+        void OnCodeChanged(object sender, TextChangedEventArgs e) { CodeError.Visibility = Visibility.Collapsed; UpdateSlots(); }
+
+        void OnBodyChanged(object sender, TextChangedEventArgs e) => UpdateSlots();
+
+        // [] no texto: mostra como usar com as palavras na ordem
+        void UpdateSlots()
+        {
+            if (SlotsInfo == null || BodyBox == null) return;
+            int n = Slots.Count(BodyBox.Text);
+            SlotsInfo.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (n == 0) return;
+            var code = CodeBox.Text.Trim().Length > 0 ? CodeBox.Text.Trim() : "/código";
+            var words = string.Join(" ", Enumerable.Range(1, n).Select(i => "palavra" + i));
+            SlotsInfo.Text = (n == 1 ? "1 campo [] · " : n + " campos [] · ") + "digite " + code + " " + words;
+        }
 
         bool Dirty => TitleBox.Text != _origTitle || CodeBox.Text != _origCode || BodyBox.Text != _origText || _imageChanged;
 

@@ -1,7 +1,10 @@
 {
   "extensoes": [
     {
-      "id": "historico", "assembly": "Utilo.Historico.dll", "versao": "1.0.0", "abre": true,
+      "id": "historico",
+      "assembly": "Utilo.Historico.dll",
+      "versao": "1.0.0",
+      "abre": true,
       "titulo": "Histórico da área de transferência",
       "resumo": "Tudo o que você copia fica guardado, com pesquisa e filtros.",
       "detalhes": "Guarda tudo o que você copia (texto, links, imagens e arquivos), mesmo depois de desligar o PC. Windows + V abre o histórico do Utilo com pesquisa, filtros por tipo e por dia, itens fixados e clique para colar direto onde você estava digitando.",
@@ -10,7 +13,10 @@
       "cor": "#4FD1C5"
     },
     {
-      "id": "historicopc", "assembly": "Utilo.HistoricoPC.dll", "versao": "1.0.0", "abre": true,
+      "id": "historicopc",
+      "assembly": "Utilo.HistoricoPC.dll",
+      "versao": "1.0.0",
+      "abre": true,
       "titulo": "Histórico do PC",
       "resumo": "O que foi criado, baixado, renomeado, movido ou apagado no PC.",
       "detalhes": "Windows + H mostra uma linha do tempo com tudo o que aconteceu nos seus arquivos: criados, baixados, renomeados, movidos e apagados. A busca inteligente também encontra o texto escrito dentro das imagens.",
@@ -19,7 +25,10 @@
       "cor": "#6EE7B7"
     },
     {
-      "id": "prateleira", "assembly": "Utilo.Prateleira.dll", "versao": "1.0.0", "abre": true,
+      "id": "prateleira",
+      "assembly": "Utilo.Prateleira.dll",
+      "versao": "1.0.0",
+      "abre": true,
       "titulo": "Prateleira",
       "resumo": "Guarde arquivos, prints, links e textos para depois.",
       "detalhes": "Chacoalhe o mouse enquanto arrasta um arquivo e a prateleira aparece para você soltar ali. Guarde arquivos, prints, links e textos e arraste de volta quando precisar. Ctrl + Shift + Espaço também abre.",
@@ -28,15 +37,21 @@
       "cor": "#4FD1C5"
     },
     {
-      "id": "atalhos", "assembly": "Utilo.Atalhos.dll", "versao": "1.0.0", "abre": true,
+      "id": "atalhos",
+      "assembly": "Utilo.Atalhos.dll",
+      "versao": "1.0.0",
+      "abre": true,
       "titulo": "Atalhos de texto",
       "resumo": "Digite um código como /mcd e ele vira o texto que você salvou.",
-      "detalhes": "Cadastre textos prontos com um código curto, como /mcd. Digitando o código em qualquer programa, ele vira o texto salvo com a formatação exata e até uma imagem. O que estava copiado volta sozinho.",
+      "detalhes": "Cadastre textos prontos com um código curto, como /mcd. Digitando o código em qualquer programa, ele vira o texto salvo com a formatação exata e até uma imagem. Use [] no texto para preencher na hora: com \"Olá [], seu pedido [] chegou.\" no código /ped, digitar /ped José 1234 vira \"Olá José, seu pedido 1234 chegou.\" Palavras com espaço vão entre aspas. O que estava copiado volta sozinho.",
       "glyph": "M2.5,5 H17.5 V15 H2.5 Z M5.5,8 H6.5 M8.5,8 H9.5 M11.5,8 H12.5 M14,8 H14.5 M5.5,10.5 H6.5 M14,10.5 H14.5 M7.5,12.5 H12.5",
       "cor": "#F28BB4"
     },
     {
-      "id": "notas", "assembly": "Utilo.Notas.dll", "versao": "1.0.0", "abre": true,
+      "id": "notas",
+      "assembly": "Utilo.Notas.dll",
+      "versao": "1.0.0",
+      "abre": true,
       "titulo": "Notas em arquivos e pastas",
       "resumo": "Deixe um recado em qualquer arquivo ou pasta.",
       "detalhes": "Botão direito > Adicionar nota deixa um recado em qualquer arquivo ou pasta, com cor e prazo. A nota aparece ao passar o mouse e o Utilo avisa no dia do prazo.",
@@ -44,7 +59,9 @@
       "cor": "#FFC83D"
     },
     {
-      "id": "cartao", "assembly": "Utilo.Cartao.dll", "versao": "1.0.0",
+      "id": "cartao",
+      "assembly": "Utilo.Cartao.dll",
+      "versao": "1.0.0",
       "titulo": "Cartão do arquivo",
       "resumo": "Tipo, tamanho, autor, nota e de onde veio ao parar o mouse.",
       "detalhes": "Parou o mouse em um arquivo ou pasta, aparece um cartão com o tipo, o tamanho, o autor, a nota com o prazo e de onde ele veio (site, WhatsApp, e-mail ou pendrive).",
@@ -52,7 +69,9 @@
       "cor": "#4CC2FF"
     },
     {
-      "id": "espiar", "assembly": "Utilo.Espiar.dll", "versao": "1.0.0",
+      "id": "espiar",
+      "assembly": "Utilo.Espiar.dll",
+      "versao": "1.0.0",
       "titulo": "Espiar com a barra de espaço",
       "resumo": "Prévia de qualquer arquivo apertando Espaço no Explorador.",
       "detalhes": "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia grande, sem abrir o programa. Espaço de novo fecha.",
@@ -61,7 +80,9 @@
       "cor": "#4CC2FF"
     },
     {
-      "id": "colar", "assembly": "Utilo.Colar.dll", "versao": "1.0.0",
+      "id": "colar",
+      "assembly": "Utilo.Colar.dll",
+      "versao": "1.0.0",
       "titulo": "Colar print como arquivo",
       "resumo": "Ctrl + V numa pasta cria um .png com a imagem copiada.",
       "detalhes": "Com uma imagem copiada (um print, por exemplo), aperte Ctrl + V numa pasta do Explorador e o Utilo cria um arquivo .png ali.",
@@ -70,7 +91,9 @@
       "cor": "#6CCB5F"
     },
     {
-      "id": "copia", "assembly": "Utilo.Copia.dll", "versao": "1.0.0",
+      "id": "copia",
+      "assembly": "Utilo.Copia.dll",
+      "versao": "1.0.0",
       "titulo": "Cópia confiável",
       "resumo": "Copie arquivos com pausa, sem parar nos erros e com conferência.",
       "detalhes": "Copie arquivos e aperte Ctrl + Shift + V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
@@ -79,7 +102,9 @@
       "cor": "#FFC83D"
     },
     {
-      "id": "microfone", "assembly": "Utilo.Microfone.dll", "versao": "1.0.0",
+      "id": "microfone",
+      "assembly": "Utilo.Microfone.dll",
+      "versao": "1.0.0",
       "titulo": "Microfone na barra de tarefas",
       "resumo": "Volume, mudo e troca da entrada de áudio perto do relógio.",
       "detalhes": "Um ícone de microfone perto do relógio com volume, mudo e a lista de entradas de áudio para trocar com um clique.",

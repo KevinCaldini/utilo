@@ -176,7 +176,8 @@
                     <TextBlock Text="Texto" Style="{StaticResource Label}" Margin="2,14,0,6"/>
                     <TextBox x:Name="BodyBox" Style="{StaticResource MultiBox}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
                              MinLines="5" MaxLines="10" VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="8,7,8,9"
-                             PreviewKeyDown="OnBodyKey"/>
+                             PreviewKeyDown="OnBodyKey" TextChanged="OnBodyChanged"/>
+                    <TextBlock x:Name="SlotsInfo" Foreground="#4CC2FF" FontSize="11.5" TextWrapping="Wrap" Margin="2,6,0,0" Visibility="Collapsed"/>
 
                     <TextBlock Text="Imagem" Style="{StaticResource Label}" Margin="2,14,0,6"/>
                     <Button x:Name="AddImageButton" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="OnAddImage">
