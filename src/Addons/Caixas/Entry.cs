@@ -9,13 +9,15 @@ using System.Windows.Threading;
 namespace Utilo.Addons.Caixas
 {
     /// <summary>
-    /// Extensão "Caixas na área de trabalho": caixas presas à área de trabalho, com uma grade de L×A espaços para arquivos.
-    /// Cada caixa guarda os arquivos numa pasta oculta dentro da própria Área de Trabalho, então cada camada
-    /// (extensão Camadas) tem as suas caixas. Caixas viram gavetas (recolhem até o título), rolam ou passam páginas.
+    /// Extensão "Gaveteiros": gaveteiros de escritório na área de trabalho, com 1 a 3 gavetas cada.
+    /// Cria-se pelo botão direito da área de trabalho, em Novo > Gaveteiro (o Windows cria um arquivo .gaveteiro vazio
+    /// e a extensão troca esse arquivo por um gaveteiro no mesmo lugar). Cada gaveta guarda os atalhos numa pasta oculta
+    /// dentro da própria Área de Trabalho, então cada camada (extensão Camadas) tem os seus gaveteiros.
     /// </summary>
     public static class Entry
     {
-        static readonly List<BoxWindow> _open = new();
+        static readonly List<CabinetWindow> _open = new();
+        public const string Ext = ".gaveteiro";
         static DispatcherTimer _watch;
         static string _desk;
         static CaixasWindow _win;
@@ -24,6 +26,7 @@ namespace Utilo.Addons.Caixas
         {
             Shell.LogName = "caixas";
             Store.Load();
+            NewMenu.Register();
             _watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _watch.Tick += (_, __) => Check();
             _watch.Start();
@@ -54,7 +57,8 @@ namespace Utilo.Addons.Caixas
         static void Check()
         {
             var d = DesktopFolder.Current();
-            if (d == null || string.Equals(d, _desk, StringComparison.OrdinalIgnoreCase)) return;
+            if (d != null && string.Equals(d, _desk, StringComparison.OrdinalIgnoreCase)) { FromNewMenu(); return; }
+            if (d == null) return;
             _desk = d;
             CloseAll();
             foreach (var b in Store.For(d)) OpenBox(b, animate: true);
@@ -67,12 +71,40 @@ namespace Utilo.Addons.Caixas
             _open.Clear();
         }
 
+        /// <summary>Novo > Gaveteiro criou um arquivo .gaveteiro: vira um gaveteiro onde o arquivo apareceu.</summary>
+        static void FromNewMenu()
+        {
+            if (_desk == null) return;
+            string[] made;
+            try { made = Directory.GetFiles(_desk, "*" + Ext); } catch { return; }
+            foreach (var f in made)
+            {
+                var stem = Path.GetFileNameWithoutExtension(f);
+                var at = DesktopIcons.Find(stem, Path.GetFileName(f));
+                try { File.Delete(f); } catch (Exception ex) { Shell.Log("apagar " + f + ": " + ex.Message); continue; }
+                double k = Dpi();
+                double left, top;
+                if (at is System.Drawing.Rectangle r) { left = r.Left / k; top = r.Top / k; }
+                else { var p = System.Windows.Forms.Cursor.Position; left = p.X / k - 40; top = p.Y / k - 20; }
+                var wa = System.Windows.SystemParameters.WorkArea;
+                left = Math.Max(wa.Left + 8, Math.Min(left, wa.Right - 220)); top = Math.Max(wa.Top + 8, Math.Min(top, wa.Bottom - 240));
+                int n = Store.For(_desk).Count() + 1;
+                Create("Gaveteiro" + (n > 1 ? " " + n : ""), left, top);
+                Shell.Log("gaveteiro criado pelo menu Novo");
+            }
+        }
+
+        static double Dpi()
+        {
+            try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); return g.DpiX / 96.0; } catch { return 1; }
+        }
+
         static void OpenBox(Box b, bool animate)
         {
             try
             {
                 Directory.CreateDirectory(Store.FolderOf(b, _desk));
-                var w = new BoxWindow(b, Store.FolderOf(b, _desk));
+                var w = new CabinetWindow(b, _desk);
                 w.Closed += (_, __) => _open.Remove(w);
                 _open.Add(w);
                 w.Appear(animate);
@@ -80,11 +112,11 @@ namespace Utilo.Addons.Caixas
             catch (Exception ex) { Shell.Log("abrir caixa: " + ex.Message); }
         }
 
-        public static Box Create(string name)
+        public static Box Create(string name, double? left = null, double? top = null)
         {
             if (_desk == null) return null;
             int n = Store.For(_desk).Count();
-            var b = new Box { Id = Guid.NewGuid().ToString("N").Substring(0, 8), Desktop = _desk, Name = name, Left = 60 + 28 * n, Top = 80 + 28 * n };
+            var b = new Box { Id = Guid.NewGuid().ToString("N").Substring(0, 8), Desktop = _desk, Name = name, Left = left ?? 60 + 28 * n, Top = top ?? 80 + 28 * n };
             Store.D.Boxes.Add(b);
             Store.Save();
             OpenBox(b, true);
@@ -101,7 +133,8 @@ namespace Utilo.Addons.Caixas
             {
                 if (Directory.Exists(folder))
                 {
-                    foreach (var p in Directory.EnumerateFileSystemEntries(folder)) Files.MoveInto(p, b.Desktop);
+                    for (int i = 0; i < 3; i++)
+                        foreach (var p in Store.Items(b, b.Desktop, i)) Files.MoveInto(p, b.Desktop);
                     Directory.Delete(folder, true);
                 }
             }
@@ -122,16 +155,20 @@ namespace Utilo.Addons.Caixas
     {
         public string Id { get; set; }
         public string Desktop { get; set; }
-        public string Name { get; set; } = "Caixa";
+        public string Name { get; set; } = "Gaveteiro";
         public double Left { get; set; }
         public double Top { get; set; }
-        public int Cols { get; set; } = 4;
-        public int Rows { get; set; } = 2;
-        public bool Collapsed { get; set; }
-        /// <summary>"rolar" ou "paginas".</summary>
-        public string Scroll { get; set; } = "rolar";
-        /// <summary>"deslizar", "desdobrar" ou "aparecer".</summary>
-        public string Opening { get; set; } = "deslizar";
+        /// <summary>Quantas gavetas (1 a 3).</summary>
+        public int Drawers { get; set; } = 3;
+        /// <summary>Largura e altura do gaveteiro (altura 0: a padrão para o número de gavetas).</summary>
+        public double Width { get; set; } = 200;
+        public double Height { get; set; }
+        /// <summary>Nome de cada gaveta (vazio: "Gaveta 1"...).</summary>
+        public List<string> Labels { get; set; } = new();
+        /// <summary>Como os atalhos saem da gaveta: "grade" ou "coluna".</summary>
+        public string Mode { get; set; } = "grade";
+        /// <summary>Por gaveta: vazio segue o do gaveteiro.</summary>
+        public List<string> Modes { get; set; } = new();
         public string Color { get; set; } = "#4CC2FF";
     }
 
@@ -151,6 +188,29 @@ namespace Utilo.Addons.Caixas
         {
             try { Disk.WriteAtomic(File_, JsonSerializer.Serialize(D, new JsonSerializerOptions { WriteIndented = true })); }
             catch (Exception ex) { Shell.Log("gravar: " + ex.Message); }
+        }
+
+        /// <summary>Pasta de cada gaveta: a primeira é a pasta do gaveteiro (as caixas antigas viram a gaveta 1), as outras ficam dentro dela.</summary>
+        public static string DrawerFolder(Box b, string desk, int i)
+        {
+            var root = FolderOf(b, desk);
+            return i == 0 ? root : Path.Combine(root, "gaveta" + (i + 1));
+        }
+
+        public static List<string> Items(Box b, string desk, int i) => Items(b, desk, DrawerFolder(b, desk, i));
+
+        public static List<string> Items(Box b, string desk, string folder)
+        {
+            try
+            {
+                if (!Directory.Exists(folder)) return new List<string>();
+                bool first = string.Equals(folder, FolderOf(b, desk), StringComparison.OrdinalIgnoreCase);
+                return Directory.EnumerateFileSystemEntries(folder)
+                    .Where(p => (File.GetAttributes(p) & FileAttributes.Hidden) == 0)
+                    .Where(p => !first || !(Path.GetFileName(p) is "gaveta2" or "gaveta3"))
+                    .OrderBy(p => Directory.Exists(p) ? 0 : 1).ThenBy(p => Path.GetFileName(p), StringComparer.CurrentCultureIgnoreCase).ToList();
+            }
+            catch { return new List<string>(); }
         }
 
         public static IEnumerable<Box> For(string desk) => D.Boxes.Where(b => string.Equals(b.Desktop, desk, StringComparison.OrdinalIgnoreCase));
@@ -241,5 +301,26 @@ namespace Utilo.Addons.Caixas
         }
 
         [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
+    }
+
+    /// <summary>"Gaveteiro" no menu Novo do botão direito do Windows (só para o usuário atual, sem pedir administrador).</summary>
+    static class NewMenu
+    {
+        const string ProgId = "Utilo.Gaveteiro";
+
+        public static void Register()
+        {
+            try
+            {
+                using var ext = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + Entry.Ext);
+                if (ext.GetValue("") as string != ProgId) ext.SetValue("", ProgId);
+                using (var sn = ext.CreateSubKey("ShellNew")) if (sn.GetValue("NullFile") == null) sn.SetValue("NullFile", "");
+                using var pid = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgId);
+                if (pid.GetValue("") as string != "Gaveteiro") pid.SetValue("", "Gaveteiro");
+                using var icon = pid.CreateSubKey("DefaultIcon");
+                if (icon.GetValue("") == null) icon.SetValue("", @"%SystemRoot%\System32\imageres.dll,-1023");
+            }
+            catch (Exception ex) { Shell.Log("menu Novo: " + ex.Message); }
+        }
     }
 }

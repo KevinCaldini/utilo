@@ -22,6 +22,7 @@
     <Compile Include="..\Shared\MicaKit.cs" Link="MicaKit.cs" />
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
     <Compile Include="..\Shared\ShellImage.cs" Link="ShellImage.cs" />
+    <Compile Include="..\Shared\DesktopIcons.cs" Link="DesktopIcons.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>
 </Project>

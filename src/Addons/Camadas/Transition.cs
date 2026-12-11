@@ -101,13 +101,23 @@ namespace Utilo.Addons.Camadas
             var labels = new Canvas { Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Direction = 315, Opacity = 0.9, Color = Colors.Black, RenderingBias = RenderingBias.Performance } };
             var font = SystemFonts.IconFontFamily;
             double size = SystemFonts.IconFontSize;
+            int found = 0;
             foreach (var it in items)
             {
-                double ix = (it.Icon.X - area.Left) / k, iy = (it.Icon.Y - area.Top) / k, iw = it.Icon.Width / k, ih = it.Icon.Height / k;
-                double side = Math.Min(iconPx / k, Math.Min(iw, ih));
-                var src = paths.TryGetValue(it.Name, out var path) ? Image(path, iconPx) : null;
+                double side = iconPx / k;
+                double lx = (it.Label.X - area.Left) / k, ly = (it.Label.Y - area.Top) / k, lw = it.Label.Width / k;
+                // retângulo do ícone; se o Explorer não devolver um válido, o ícone vai centralizado em cima do nome
+                double ix, iy, iw, ih;
+                if (it.Icon.Width >= 16 && it.Icon.Height >= 16)
+                {
+                    ix = (it.Icon.X - area.Left) / k; iy = (it.Icon.Y - area.Top) / k; iw = it.Icon.Width / k; ih = it.Icon.Height / k;
+                    side = Math.Min(side, Math.Max(iw, ih));
+                }
+                else { iw = ih = side + 8; ix = lx + lw / 2 - iw / 2; iy = ly - ih - 2; }
+                var src = Find(paths, it.Name, iconPx);
                 if (src != null)
                 {
+                    found++;
                     var img = new Image { Source = src, Width = side, Height = side, Stretch = Stretch.Uniform };
                     RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                     Canvas.SetLeft(img, ix + (iw - side) / 2);
@@ -124,7 +134,14 @@ namespace Utilo.Addons.Camadas
                 Canvas.SetTop(tb, (it.Label.Y - area.Top) / k + 1);
                 labels.Children.Add(tb);
             }
+            if (found < items.Count) Shell.Log($"ícones redesenhados: {found} de {items.Count} com imagem");
             return new Grid { Children = { icons, labels } };
+        }
+
+        static BitmapSource Find(Dictionary<string, string> paths, string name, int px)
+        {
+            if (paths.TryGetValue(name, out var path) && Image(path, px) is BitmapSource b) return b;
+            return null;
         }
 
         static BitmapSource Image(string path, int px)
@@ -132,6 +149,16 @@ namespace Utilo.Addons.Camadas
             var key = path + "|" + px;
             if (Cache.TryGetValue(key, out var b)) return b;
             b = ShellImage.Get(path, px);
+            if (b == null && System.IO.File.Exists(path))
+            {
+                // reserva: o ícone associado do arquivo
+                try
+                {
+                    using var ic = System.Drawing.Icon.ExtractAssociatedIcon(path);
+                    if (ic != null) { b = Imaging.CreateBitmapSourceFromHIcon(ic.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); b.Freeze(); }
+                }
+                catch { }
+            }
             if (Cache.Count > 400) Cache.Clear();
             if (b != null) Cache[key] = b;
             return b;
@@ -153,6 +180,22 @@ namespace Utilo.Addons.Camadas
         static Dictionary<string, string> DesktopPaths()
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            // primeiro os arquivos das pastas (nome com e sem extensão), depois o que o Explorer mostra (Lixeira etc.)
+            foreach (var dir in new[] { Desktop.Current(), Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) })
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(dir) || !System.IO.Directory.Exists(dir)) continue;
+                    foreach (var f in System.IO.Directory.EnumerateFileSystemEntries(dir))
+                    {
+                        var fn = System.IO.Path.GetFileName(f);
+                        if (fn.StartsWith(".") || fn.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
+                        map.TryAdd(fn, f);
+                        map.TryAdd(System.IO.Path.GetFileNameWithoutExtension(f), f);
+                    }
+                }
+                catch { }
+            }
             try
             {
                 dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
@@ -162,7 +205,7 @@ namespace Utilo.Addons.Camadas
                 {
                     dynamic it = items.Item(i);
                     string name = it.Name, path = it.Path;
-                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(path) && !map.ContainsKey(name)) map[name] = path;
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(path)) map[name] = path; // o nome que o Explorer mostra vale mais
                 }
             }
             catch (Exception ex) { Shell.Log("itens da área de trabalho: " + ex.Message); }

@@ -4,10 +4,10 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Threading;
 
-namespace Utilo.Addons.Camadas
+namespace Utilo.Addons
 {
     /// <summary>
-    /// Os ícones da Área de Trabalho (a lista SysListView32 dentro do Explorer).
+    /// Os ícones da Área de Trabalho (a lista SysListView32 dentro do Explorer). Usado pelas Camadas e pelos Gaveteiros.
     /// Guarda e devolve a posição de cada ícone por camada: o Windows rearruma os ícones quando a pasta troca.
     /// </summary>
     public static class DesktopIcons
@@ -16,8 +16,33 @@ namespace Utilo.Addons.Camadas
 
         public static IntPtr ListView()
         {
-            var v = Desktop.DefView();
+            var v = DefView();
             return v == IntPtr.Zero ? IntPtr.Zero : FindWindowEx(v, IntPtr.Zero, "SysListView32", null);
+        }
+
+        /// <summary>A janela da Área de Trabalho que guarda a lista de ícones (dentro de Progman ou de um WorkerW).</summary>
+        public static IntPtr DefView()
+        {
+            var progman = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Progman", null);
+            var v = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (v != IntPtr.Zero) return v;
+            IntPtr w = IntPtr.Zero;
+            while ((w = FindWindowEx(IntPtr.Zero, w, "WorkerW", null)) != IntPtr.Zero)
+            {
+                v = FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null);
+                if (v != IntPtr.Zero) return v;
+            }
+            return IntPtr.Zero;
+        }
+
+        /// <summary>Onde está (em pixels da tela) o ícone com este nome, ou nulo.</summary>
+        public static System.Drawing.Rectangle? Find(params string[] names)
+        {
+            foreach (var it in Snapshot())
+                foreach (var n in names)
+                    if (string.Equals(it.Name, n, StringComparison.OrdinalIgnoreCase))
+                        return it.Icon.Width >= 8 ? it.Icon : it.Label;
+            return null;
         }
 
         public static int Count(IntPtr lv) => lv == IntPtr.Zero ? -1 : (int)SendMessage(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
