@@ -176,6 +176,18 @@
       "detalhes": "Cada caixa tem uma grade do tamanho que você escolher (largura × altura). Arraste arquivos para dentro para guardar e para fora para tirar; clique duplo abre. A caixa vira gaveta com um clique no título, abrindo com a animação que preferir (deslizar, desdobrar ou aparecer). Quando não couber tudo, rola ou passa páginas com a roda do mouse. Com a extensão Camadas, cada camada tem as próprias caixas.",
       "glyph": "M3,5 h14 v4 h-14 Z M4,9 v7 h12 v-7 M8,12 h4",
       "cor": "#5EEAD4"
+    },
+    {
+      "id": "temporeverso",
+      "assembly": "Utilo.TempoReverso.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Tempo Reverso",
+      "resumo": "Ctrl+Shift+T em qualquer lugar: reabra o que fechou e desfaça o que mudou.",
+      "detalhes": "Fora do navegador, Ctrl+Shift+T abre a linha do tempo do que acabou de sumir. Programas e janelas fechadas reabrem no mesmo lugar e tamanho, pastas do Explorador voltam (inclusive abas), notificações dispensadas aparecem de novo para ler, copiar ou abrir o app, e arquivos renomeados, movidos ou excluídos nas suas pastas podem ser desfeitos (os excluídos voltam da Lixeira). Dentro do navegador o atalho continua reabrindo abas como sempre.",
+      "glyph": "M4.5,10 a5.5,5.5 0 1 0 1.6,-3.9 M4,3.5 v3.2 h3.2 M10,7 v3.2 l2.2,1.6",
+      "atalho": "Ctrl + Shift + T",
+      "cor": "#FF8CC6"
     }
   ]
 }

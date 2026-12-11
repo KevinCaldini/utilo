@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media.Imaging;
 
-namespace Utilo.Addons.Caixas
+namespace Utilo.Addons
 {
     /// <summary>Ícone grande (ou miniatura, para imagens e vídeos) do jeito que o Explorador mostra.</summary>
     public static class ShellImage
