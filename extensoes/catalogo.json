@@ -154,6 +154,28 @@
       "detalhes": "Arraste sobre a parte que quer acompanhar (um vídeo, um chat, um gráfico) ou clique numa janela para pegá-la inteira. Ela aparece ao vivo numa janelinha sempre no topo, que você move e redimensiona mantendo a proporção. Cliques, botão direito e rolagem dentro do PiP vão para o programa original. Passe o mouse para ver a barrinha: mover, ligar ou desligar os cliques, ir para a janela original e fechar. Dá para ter vários ao mesmo tempo.",
       "glyph": "M2.5,4.5 h15 v11 h-15 Z M10,10 h6 v4.5 h-6 Z",
       "cor": "#5ED47A"
+    },
+    {
+      "id": "camadas",
+      "assembly": "Utilo.Camadas.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Camadas da área de trabalho",
+      "resumo": "Várias áreas de trabalho, cada uma com seus atalhos, arquivos e caixas.",
+      "detalhes": "Uma ilha no alto da tela mostra as camadas. A principal, com o ícone do Windows, é a sua Área de Trabalho de sempre e não pode ser excluída. No + você cria outras, cada uma com ícone e cor. Trocar de camada troca tudo o que aparece na área de trabalho, com animação de profundidade, vertical ou horizontal. A barra de tarefas continua igual. Ao fechar o Utilo a Área de Trabalho original volta, e ao abrir a última camada aparece de novo.",
+      "glyph": "M10,3 L17,6.5 L10,10 L3,6.5 Z M3,10 L10,13.5 L17,10 M3,13.5 L10,17 L17,13.5",
+      "cor": "#FFB04C"
+    },
+    {
+      "id": "caixas",
+      "assembly": "Utilo.Caixas.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Caixas na área de trabalho",
+      "resumo": "Organize a área de trabalho em caixas com gaveta, grade e páginas.",
+      "detalhes": "Cada caixa tem uma grade do tamanho que você escolher (largura × altura). Arraste arquivos para dentro para guardar e para fora para tirar; clique duplo abre. A caixa vira gaveta com um clique no título, abrindo com a animação que preferir (deslizar, desdobrar ou aparecer). Quando não couber tudo, rola ou passa páginas com a roda do mouse. Com a extensão Camadas, cada camada tem as próprias caixas.",
+      "glyph": "M3,5 h14 v4 h-14 Z M4,9 v7 h12 v-7 M8,12 h4",
+      "cor": "#5EEAD4"
     }
   ]
 }

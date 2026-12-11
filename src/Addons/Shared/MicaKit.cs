@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shell;
 
-namespace Utilo.Addons.Print
+namespace Utilo.Addons
 {
     /// <summary>Janela no padrão Windows 11 do Utilo: Mica, cantos arredondados, botões de legenda próprios.</summary>
     public class MicaWindow : Window
@@ -17,14 +17,14 @@ namespace Utilo.Addons.Print
         protected readonly Grid Body = new();
         readonly Grid _root = new();
 
-        public MicaWindow(string title, bool minimize = true)
+        public MicaWindow(string title, bool minimize = true, string brandGlyph = null, string brandIcon = null)
         {
             Title = title;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13;
             Foreground = U.B("#F2F2F2"); Background = U.B("#202020");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Print;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/" + GetType().Assembly.GetName().Name + ";component/Theme.xaml") }); } catch { }
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
 
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
@@ -37,7 +37,8 @@ namespace Utilo.Addons.Print
             caps.Children.Add(close);
             Bar.Children.Add(caps);
             var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            brand.Children.Add(U.Glyph(U.Camera, U.B("#4CC2FF"), 16));
+            if (brandIcon != null) brand.Children.Add(U.Icon(brandIcon, 15, "#4CC2FF"));
+            else brand.Children.Add(U.Glyph(brandGlyph ?? U.Camera, U.B("#4CC2FF"), 16));
             brand.Children.Add(new TextBlock { Text = title, FontSize = 12, Foreground = U.B("#E8E8E8"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             Bar.Children.Add(brand);
             _root.Children.Add(Bar);
@@ -95,7 +96,7 @@ namespace Utilo.Addons.Print
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
     }
 
-    static class U
+    public static class U
     {
         public const string Camera = "M3,6.5 a1.5,1.5 0 0 1 1.5,-1.5 H6.5 L8,3 H12 L13.5,5 H15.5 a1.5,1.5 0 0 1 1.5,1.5 V15 a1.5,1.5 0 0 1 -1.5,1.5 H4.5 A1.5,1.5 0 0 1 3,15 Z M10,7.5 a3,3 0 1 0 0.01,0 Z";
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");

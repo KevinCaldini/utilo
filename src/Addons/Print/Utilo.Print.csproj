@@ -20,6 +20,7 @@
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
     <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
     <Compile Include="..\Shared\ScreenSelector.cs" Link="ScreenSelector.cs" />
+    <Compile Include="..\Shared\MicaKit.cs" Link="MicaKit.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>
 </Project>
