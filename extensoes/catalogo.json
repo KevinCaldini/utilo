@@ -121,6 +121,17 @@
       "detalhes": "Um visor com zoom segue o cursor e mostra a cor ao vivo. \"Cor exata\" copia o pixel; \"Cor inteligente\" lê um raio ao redor (a roda do mouse muda o tamanho) e ignora ruído e bordas suavizadas. Guarda as 9 últimas, organiza em pastas e subpastas e mostra a escala tonal com HEX, RGB, HSL, CMYK, .NET e CSS para copiar com um clique. A janela pode ficar fixa no topo.",
       "glyph": "M13.6,2.6 a2.1,2.1 0 0 1 3,3 L14.4,7.8 L15.4,8.8 L14,10.2 L9.8,6 L11.2,4.6 L12.2,5.6 Z M10.6,6.8 L4.4,13 L3.6,16.4 L7,15.6 L13.2,9.4",
       "cor": "#FF8C69"
+    },
+    {
+      "id": "colagem",
+      "assembly": "Utilo.Colagem.dll",
+      "versao": "1.0.0",
+      "abre": false,
+      "titulo": "Colagem inteligente",
+      "resumo": "O Ctrl+V decide sozinho se cola com ou sem formatação.",
+      "detalhes": "Em campos simples, chats, e-mail e formulários da web o texto chega limpo, sem cores, fontes ou tamanhos trazidos de outro lugar. Em editores de documento como Word, Google Docs, Notion e PowerPoint a formatação é mantida. Funciona em segundo plano, sem atalho novo.",
+      "glyph": "M7,3 h6 v2 h-6 Z M5,4 h1.5 v1.6 h7 V4 H15 v13 H5 Z M8,9 h4 M8,12 h4",
+      "cor": "#4CC2FF"
     }
   ]
 }
