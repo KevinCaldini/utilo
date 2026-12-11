@@ -45,6 +45,35 @@ namespace Utilo.Addons
             return null;
         }
 
+        /// <summary>Se a Área de Trabalho estiver renomeando um ícone (caixa de texto aberta), cancela.</summary>
+        public static bool CancelRename()
+        {
+            var lv = ListView();
+            if (lv == IntPtr.Zero) return false;
+            if (SendMessage(lv, 0x1018 /*LVM_GETEDITCONTROL*/, IntPtr.Zero, IntPtr.Zero) == IntPtr.Zero) return false;
+            SendMessage(lv, 0x10B3 /*LVM_CANCELEDITLABEL*/, IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }
+
+        /// <summary>Avisa o Explorador que o arquivo sumiu, para o ícone não ficar "fantasma" na Área de Trabalho.</summary>
+        public static void NotifyDeleted(string path, string folder)
+        {
+            try
+            {
+                var p = Marshal.StringToHGlobalUni(path);
+                var f = Marshal.StringToHGlobalUni(folder);
+                try
+                {
+                    SHChangeNotify(0x00000004 /*SHCNE_DELETE*/, 0x0005 /*SHCNF_PATHW*/, p, IntPtr.Zero);
+                    SHChangeNotify(0x00001000 /*SHCNE_UPDATEDIR*/, 0x0005 | 0x1000 /*FLUSH*/, f, IntPtr.Zero);
+                }
+                finally { Marshal.FreeHGlobal(p); Marshal.FreeHGlobal(f); }
+            }
+            catch { }
+        }
+
+        [DllImport("shell32.dll")] static extern void SHChangeNotify(int ev, uint flags, IntPtr a, IntPtr b);
+
         public static int Count(IntPtr lv) => lv == IntPtr.Zero ? -1 : (int)SendMessage(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
 
         public static void Show(bool on)

@@ -26,7 +26,7 @@ namespace Utilo.Addons.Caixas
     /// </summary>
     public sealed class CabinetWindow : Window
     {
-        public const double HeadH = 30, Gap = 6, Pad = 8;
+        public const double HeadH = 24, Gap = 6, Pad = 7, FeetH = 7;
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
 
@@ -35,7 +35,17 @@ namespace Utilo.Addons.Caixas
         readonly Border _frame;
         readonly StackPanel _stack = new();
         readonly TextBlock _title = new() { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8)) };
-        readonly List<(Border el, TranslateTransform slide, TextBlock count, Border handle)> _drawers = new();
+        readonly List<DrawerParts> _drawers = new();
+        Border _carcass;
+        static readonly Brush FrontEdge = new LinearGradientBrush(Color.FromArgb(0x3A, 255, 255, 255), Color.FromArgb(0x0E, 255, 255, 255), 90);
+
+        sealed class DrawerParts
+        {
+            public Grid Slot; public Border Front, Handle, Hover; public TranslateTransform Slide; public ScaleTransform Scale;
+            public TextBlock Count; public DropShadowEffect Shadow; public GradientStop H1, H2;
+        }
+
+        static LinearGradientBrush Steel(byte top, byte bottom) => new(Color.FromRgb(top, top, top), Color.FromRgb(bottom, bottom, bottom), 90);
         readonly FileSystemWatcher _fsw;
         readonly DispatcherTimer _reload = new() { Interval = TimeSpan.FromMilliseconds(250) };
         DrawerOut _out;
@@ -51,16 +61,21 @@ namespace Utilo.Addons.Caixas
             UseLayoutRounding = true;
             try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
 
-            // topo: nome e opções; arrastar pelo topo move o gaveteiro
-            var head = new DockPanel { Height = HeadH, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, Margin = new Thickness(Pad + 2, 2, 4, 0) };
-            var more = new Button { Content = new TextBlock { Text = "", FontFamily = IconFont, FontSize = 13 }, ToolTip = "Opções do gaveteiro", Width = 28, Height = 24, Cursor = Cursors.Hand };
+            // o desenho: tampo (com o nome; arrastar por ele move o gaveteiro), corpo com as gavetas e os pezinhos
+            var more = new Button { Content = new TextBlock { Text = "\uE712", FontFamily = IconFont, FontSize = 12 }, ToolTip = "Opções do gaveteiro", Width = 24, Height = 20, Cursor = Cursors.Hand, Opacity = 0, VerticalAlignment = VerticalAlignment.Center };
             more.SetResourceReference(StyleProperty, "IconButton");
             more.Click += (_, __) => CaixasWindow.Open(Box);
             DockPanel.SetDock(more, Dock.Right);
-            head.Children.Add(more);
-            head.Children.Add(_title);
+            _title.FontSize = 11; _title.Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8));
+            var headRow = new DockPanel { Margin = new Thickness(10, 0, 2, 0), Children = { more, _title } };
+            var head = new Border
+            {
+                Height = HeadH, Margin = new Thickness(-4, 0, -4, 0), CornerRadius = new CornerRadius(6, 6, 2, 2), Cursor = Cursors.SizeAll,
+                Background = Steel(0x50, 0x41), BorderBrush = FrontEdge, BorderThickness = new Thickness(1, 1, 1, 0), Child = headRow
+            };
             head.MouseLeftButtonDown += (_, e) =>
             {
+                if (e.OriginalSource is DependencyObject d && IsInside(d, more)) return;
                 CloseDrawer(false);
                 try { DragMove(); } catch { }
                 Box.Left = Left + 10; Box.Top = Top + 10;
@@ -68,14 +83,20 @@ namespace Utilo.Addons.Caixas
             };
             head.MouseRightButtonUp += (_, e) => { e.Handled = true; CaixasWindow.Open(Box); };
 
-            var body = new DockPanel();
-            DockPanel.SetDock(head, Dock.Top);
-            body.Children.Add(head);
-            _stack.Margin = new Thickness(Pad, 2, Pad, Pad);
-            body.Children.Add(_stack);
+            _stack.Margin = new Thickness(0);
+            _carcass = new Border
+            {
+                CornerRadius = new CornerRadius(2, 2, 7, 7), Background = Steel(0x37, 0x2B), BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)),
+                BorderThickness = new Thickness(1, 0, 1, 1), Padding = new Thickness(Pad), Child = _stack
+            };
+            var feet = new Grid { Height = FeetH };
+            foreach (var al in new[] { HorizontalAlignment.Left, HorizontalAlignment.Right })
+                feet.Children.Add(new Border { Width = 22, CornerRadius = new CornerRadius(0, 0, 3, 3), Background = new SolidColorBrush(Color.FromRgb(0x1B, 0x1B, 0x1B)), HorizontalAlignment = al, Margin = new Thickness(12, 0, 12, 0) });
+            var body = new StackPanel { Children = { head, _carcass, feet } };
+            body.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Opacity = 0.35, Direction = 270 };
 
             // canto de baixo: muda largura e altura
-            var grip = new Thumb { Width = 14, Height = 14, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.SizeNWSE, Margin = new Thickness(0, 0, 2, 2), Opacity = 0.0 };
+            var grip = new Thumb { Width = 14, Height = 14, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.SizeNWSE, Margin = new Thickness(0, 0, 0, FeetH), Opacity = 0.0 };
             grip.Template = GripTemplate();
             grip.DragDelta += (_, e) =>
             {
@@ -87,14 +108,9 @@ namespace Utilo.Addons.Caixas
             var g = new Grid();
             g.Children.Add(body);
             g.Children.Add(grip);
-            _frame = new Border
-            {
-                CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0xE0, 0x24, 0x24, 0x24)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, 255, 255, 255)), BorderThickness = new Thickness(1), Child = g, Margin = new Thickness(10),
-                Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.3 }
-            };
-            _frame.MouseEnter += (_, __) => grip.BeginAnimation(OpacityProperty, new DoubleAnimation(0.8, TimeSpan.FromMilliseconds(150)));
-            _frame.MouseLeave += (_, __) => grip.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(250)));
+            _frame = new Border { Background = Brushes.Transparent, Child = g, Margin = new Thickness(10, 10, 10, 14) };
+            _frame.MouseEnter += (_, __) => { grip.BeginAnimation(OpacityProperty, new DoubleAnimation(0.8, TimeSpan.FromMilliseconds(150))); more.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150))); };
+            _frame.MouseLeave += (_, __) => { grip.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(250))); more.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(250))); };
             Content = _frame;
 
             AllowDrop = true;
@@ -119,9 +135,17 @@ namespace Utilo.Addons.Caixas
         }
 
         int N => Math.Clamp(Box.Drawers, 1, 3);
-        double MinHeight_() => HeadH + Pad + 2 + N * 44 + (N - 1) * Gap + 4;
-        double DrawerH => Math.Max(44, (TotalHeight() - HeadH - Pad - 2 - (N - 1) * Gap) / N);
-        double TotalHeight() => Box.Height > 0 ? Box.Height : HeadH + Pad + 2 + N * 62 + (N - 1) * Gap;
+        const double Chrome = HeadH + Pad * 2 + 1 + FeetH;
+        double MinHeight_() => Chrome + N * 50 + (N - 1) * Gap;
+        double DrawerH => Math.Max(50, (TotalHeight() - Chrome - (N - 1) * Gap) / N);
+        double TotalHeight() => Box.Height > 0 ? Box.Height : Chrome + N * 66 + (N - 1) * Gap;
+
+        static bool IsInside(DependencyObject d, DependencyObject parent)
+        {
+            for (; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d == parent) return true;
+            return false;
+        }
 
         public void Appear(bool animate)
         {
@@ -135,9 +159,9 @@ namespace Utilo.Addons.Caixas
 
         public void Flash()
         {
-            _frame.BorderBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
+            _carcass.BorderBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
-            t.Tick += (_, __) => { t.Stop(); _frame.BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, 255, 255, 255)); };
+            t.Tick += (_, __) => { t.Stop(); _carcass.BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)); };
             t.Start();
         }
 
@@ -156,34 +180,80 @@ namespace Utilo.Addons.Caixas
 
         void Layout()
         {
-            _stack.Width = Box.Width - Pad * 2;
+            _stack.Width = Box.Width - Pad * 2 - 2;
             double h = DrawerH;
             for (int i = 0; i < _drawers.Count; i++)
             {
-                _drawers[i].el.Height = h;
-                _drawers[i].el.Margin = new Thickness(0, 0, 0, i < _drawers.Count - 1 ? Gap : 0);
+                _drawers[i].Slot.Height = h;
+                _drawers[i].Slot.Margin = new Thickness(0, 0, 0, i < _drawers.Count - 1 ? Gap : 0);
             }
         }
 
-        Border Drawer(int i)
+        /// <summary>Uma gaveta desenhada: frente de metal com o porta-etiqueta (o nome) e o puxador; atrás dela, o vão com as pastas.</summary>
+        Grid Drawer(int i)
         {
-            var handle = new Border { Width = 34, Height = 5, CornerRadius = new CornerRadius(2.5), Background = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 9, 0, 0) };
-            var label = new TextBlock { Text = Label(i), FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0xD8, 0xD8)), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var count = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
-            var names = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 12, 10, 0), Children = { label, count } };
-            var bg = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255));
-            var slide = new TranslateTransform();
-            var el = new Border
+            var d = new DrawerParts();
+            // o vão da gaveta, com as abas das pastas suspensas (aparece quando a gaveta é puxada)
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 2, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (var (w, c) in new[] { (20.0, Color.FromRgb(0xC9, 0xA8, 0x62)), (16.0, Color.FromRgb(0x5E, 0x8F, 0xBF)), (22.0, Color.FromRgb(0xD9, 0xC7, 0x8E)), (14.0, Color.FromRgb(0x7F, 0xA8, 0x6A)) })
+                tabs.Children.Add(new Border { Width = w, Height = 9, Margin = new Thickness(0, 0, 5, 0), CornerRadius = new CornerRadius(2, 2, 0, 0), Background = new SolidColorBrush(c) });
+            var cavity = new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14)), Child = tabs, ClipToBounds = true };
+
+            // porta-etiqueta: moldura de metal com o papel e o nome da gaveta
+            var label = new TextBlock { Text = Label(i), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0x2E, 0x2E)), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            var holder = new Border
             {
-                CornerRadius = new CornerRadius(7), Background = bg, BorderBrush = new SolidColorBrush(Color.FromArgb(0x1E, 255, 255, 255)), BorderThickness = new Thickness(1),
-                Child = new Grid { Children = { handle, names } }, Cursor = Cursors.Hand, RenderTransform = slide, ToolTip = null
+                Height = 19, MinWidth = 58, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Center,
+                Background = new LinearGradientBrush(Color.FromRgb(0xF1, 0xEF, 0xEA), Color.FromRgb(0xE2, 0xDF, 0xD8), 90),
+                BorderBrush = new LinearGradientBrush(Color.FromRgb(0xB4, 0xB4, 0xB4), Color.FromRgb(0x78, 0x78, 0x78), 90), BorderThickness = new Thickness(1.5), Child = label
             };
-            el.MouseEnter += (_, __) => { if (_open != i) bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x1E, 255, 255, 255), TimeSpan.FromMilliseconds(120))); };
-            el.MouseLeave += (_, __) => { if (_open != i) bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x12, 255, 255, 255), TimeSpan.FromMilliseconds(220))); };
-            el.MouseLeftButtonUp += (_, __) => { if (_open == i) CloseDrawer(true); else OpenDrawer(i); };
-            el.MouseRightButtonUp += (_, e) => { e.Handled = true; CaixasWindow.Open(Box); };
-            _drawers.Add((el, slide, count, handle));
-            return el;
+            holder.SetBinding(MaxWidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = _stack, Converter = new Scale(0.62) });
+
+            // puxador
+            d.H1 = new GradientStop(Color.FromRgb(0xC4, 0xC4, 0xC4), 0); d.H2 = new GradientStop(Color.FromRgb(0x78, 0x78, 0x78), 1);
+            d.Handle = new Border
+            {
+                Width = 48, Height = 9, Margin = new Thickness(0, 7, 0, 0), CornerRadius = new CornerRadius(4.5), HorizontalAlignment = HorizontalAlignment.Center,
+                Background = new LinearGradientBrush(new GradientStopCollection { d.H1, d.H2 }, 90), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)), BorderThickness = new Thickness(0.8),
+                Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1.5, Direction = 270, Opacity = 0.5 }
+            };
+            d.Count = new TextBlock { FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(0xA6, 0xA6, 0xA6)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 10, 0) };
+            var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { holder, d.Handle } };
+            var bevel = new Border { Margin = new Thickness(4), CornerRadius = new CornerRadius(3), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, 0, 0, 0)), BorderThickness = new Thickness(1) };
+            d.Hover = new Border { CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), Opacity = 0, IsHitTestVisible = false };
+
+            d.Slide = new TranslateTransform(); d.Scale = new ScaleTransform(1, 1);
+            d.Shadow = new DropShadowEffect { BlurRadius = 5, ShadowDepth = 1.5, Direction = 270, Opacity = 0.35 };
+            d.Front = new Border
+            {
+                CornerRadius = new CornerRadius(4), Background = Steel(0x4A, 0x3A), BorderBrush = FrontEdge, BorderThickness = new Thickness(1),
+                Child = new Grid { Children = { bevel, d.Hover, center, d.Count } }, Cursor = Cursors.Hand, Effect = d.Shadow,
+                RenderTransformOrigin = new Point(0.5, 0), RenderTransform = new TransformGroup { Children = { d.Scale, d.Slide } }
+            };
+            d.Slot = new Grid { Children = { cavity, d.Front } };
+
+            d.Front.MouseEnter += (_, __) => { d.Hover.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120))); HandleAccent(d, true); };
+            d.Front.MouseLeave += (_, __) => { d.Hover.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(220))); if (_open != i) HandleAccent(d, false); };
+            d.Front.MouseLeftButtonUp += (_, __) => { if (_open == i) CloseDrawer(true); else OpenDrawer(i); };
+            d.Front.MouseRightButtonUp += (_, e) => { e.Handled = true; CaixasWindow.Open(Box); };
+            _drawers.Add(d);
+            return d.Slot;
+        }
+
+        /// <summary>O puxador fica azul de acento com o mouse em cima ou com a gaveta aberta.</summary>
+        static void HandleAccent(DrawerParts d, bool on)
+        {
+            var dur = TimeSpan.FromMilliseconds(on ? 120 : 220);
+            d.H1.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(on ? Color.FromRgb(0x8A, 0xDB, 0xFF) : Color.FromRgb(0xC4, 0xC4, 0xC4), dur));
+            d.H2.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(on ? Color.FromRgb(0x2B, 0x9C, 0xE0) : Color.FromRgb(0x78, 0x78, 0x78), dur));
+        }
+
+        sealed class Scale : System.Windows.Data.IValueConverter
+        {
+            readonly double _k;
+            public Scale(double k) => _k = k;
+            public object Convert(object v, Type t, object p, System.Globalization.CultureInfo c) => v is double d && d > 0 ? d * _k : double.PositiveInfinity;
+            public object ConvertBack(object v, Type t, object p, System.Globalization.CultureInfo c) => System.Windows.Data.Binding.DoNothing;
         }
 
         string Label(int i) => Box.Labels != null && i < Box.Labels.Count && !string.IsNullOrWhiteSpace(Box.Labels[i]) ? Box.Labels[i] : "Gaveta " + (i + 1);
@@ -194,7 +264,7 @@ namespace Utilo.Addons.Caixas
             for (int i = 0; i < _drawers.Count; i++)
             {
                 int n = Store.Items(Box, _desk, i).Count;
-                _drawers[i].count.Text = n == 0 ? "" : n.ToString();
+                _drawers[i].Count.Text = n == 0 ? "" : n.ToString();
             }
         }
 
@@ -204,11 +274,9 @@ namespace Utilo.Addons.Caixas
         {
             if (_open >= 0) CloseDrawer(true);
             _open = i;
-            var (el, slide, _, handle) = _drawers[i];
-            slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-10, TimeSpan.FromMilliseconds(200)) { EasingFunction = EaseOut });
-            ((SolidColorBrush)el.Background).BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x26, 255, 255, 255), TimeSpan.FromMilliseconds(150)));
-            handle.Background = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
-            el.BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 0x4C, 0xC2, 0xFF));
+            var d = _drawers[i];
+            var el = d.Slot;
+            Pull(d, true);
             // a gaveta em coordenadas de tela (DIP)
             var p = el.TransformToAncestor(this).Transform(new Point(0, 0));
             var drawer = new Rect(Left + p.X, Top + p.Y, el.ActualWidth, el.ActualHeight);
@@ -219,14 +287,26 @@ namespace Utilo.Addons.Caixas
         public void CloseDrawer(bool animate)
         {
             if (_open < 0) return;
-            var (el, slide, _, handle) = _drawers[_open];
-            slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(animate ? 220 : 0)) { EasingFunction = EaseOut });
-            ((SolidColorBrush)el.Background).BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x12, 255, 255, 255), TimeSpan.FromMilliseconds(200)));
-            handle.Background = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255));
-            el.BorderBrush = new SolidColorBrush(Color.FromArgb(0x1E, 255, 255, 255));
+            var d = _drawers[_open];
+            Pull(d, false, animate);
+            if (!d.Front.IsMouseOver) HandleAccent(d, false);
             _open = -1;
             var o = _out; _out = null;
             if (o != null) { if (animate) o.Retract(); else o.Close(); }
+        }
+
+        /// <summary>Puxa a gaveta para fora (ela desce um pouco, cresce e mostra o vão com as pastas) ou empurra de volta.</summary>
+        void Pull(DrawerParts d, bool open, bool animate = true)
+        {
+            var dur = TimeSpan.FromMilliseconds(animate ? (open ? 240 : 200) : 0);
+            IEasingFunction e = open ? new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 } : EaseOut;
+            Panel.SetZIndex(d.Slot, open ? 2 : 0);
+            d.Slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(open ? 9 : 0, dur) { EasingFunction = e });
+            d.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 1.05 : 1, dur) { EasingFunction = e });
+            d.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 1.05 : 1, dur) { EasingFunction = e });
+            d.Shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty, new DoubleAnimation(open ? 14 : 5, dur));
+            d.Shadow.BeginAnimation(DropShadowEffect.ShadowDepthProperty, new DoubleAnimation(open ? 5 : 1.5, dur));
+            if (open) HandleAccent(d, true);
         }
 
         // ---------------- soltar arquivos numa gaveta ----------------
@@ -235,8 +315,9 @@ namespace Utilo.Addons.Caixas
         {
             for (int i = 0; i < _drawers.Count; i++)
             {
-                var q = e.GetPosition(_drawers[i].el);
-                if (q.X >= -4 && q.Y >= -Gap / 2 && q.X <= _drawers[i].el.ActualWidth + 4 && q.Y <= _drawers[i].el.ActualHeight + Gap / 2) return i;
+                var el = _drawers[i].Slot;
+                var q = e.GetPosition(el);
+                if (q.X >= -4 && q.Y >= -Gap / 2 && q.X <= el.ActualWidth + 4 && q.Y <= el.ActualHeight + Gap / 2) return i;
             }
             return -1;
         }
@@ -264,7 +345,7 @@ namespace Utilo.Addons.Caixas
         void Mark(int i)
         {
             for (int k = 0; k < _drawers.Count; k++)
-                if (k != _open) _drawers[k].el.BorderBrush = new SolidColorBrush(k == i ? Color.FromRgb(0x4C, 0xC2, 0xFF) : Color.FromArgb(0x1E, 255, 255, 255));
+                if (k != _open) _drawers[k].Front.BorderBrush = k == i ? new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)) : FrontEdge;
         }
 
         static ControlTemplate GripTemplate()

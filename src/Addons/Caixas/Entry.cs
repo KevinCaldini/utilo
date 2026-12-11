@@ -60,6 +60,7 @@ namespace Utilo.Addons.Caixas
             if (d != null && string.Equals(d, _desk, StringComparison.OrdinalIgnoreCase)) { FromNewMenu(); return; }
             if (d == null) return;
             _desk = d;
+            DesktopIcons.NotifyDeleted(Path.Combine(d, "~"), d);
             CloseAll();
             foreach (var b in Store.For(d)) OpenBox(b, animate: true);
             _win?.Rebuild();
@@ -71,7 +72,8 @@ namespace Utilo.Addons.Caixas
             _open.Clear();
         }
 
-        /// <summary>Novo > Gaveteiro criou um arquivo .gaveteiro: vira um gaveteiro onde o arquivo apareceu.</summary>
+        /// <summary>Novo > Gaveteiro criou um arquivo .gaveteiro: vira um gaveteiro onde o arquivo apareceu.
+        /// O arquivo é apagado na hora (cancelando a renomeação que o Windows abre), e o Explorador é avisado para o ícone não ficar para trás.</summary>
         static void FromNewMenu()
         {
             if (_desk == null) return;
@@ -79,19 +81,39 @@ namespace Utilo.Addons.Caixas
             try { made = Directory.GetFiles(_desk, "*" + Ext); } catch { return; }
             foreach (var f in made)
             {
-                var stem = Path.GetFileNameWithoutExtension(f);
-                var at = DesktopIcons.Find(stem, Path.GetFileName(f));
-                try { File.Delete(f); } catch (Exception ex) { Shell.Log("apagar " + f + ": " + ex.Message); continue; }
+                if (_handled.Contains(f)) { TryDelete(f); continue; }
+                _handled.Add(f);
+                System.Drawing.Rectangle? at = null;
+                try { at = DesktopIcons.Find(Path.GetFileNameWithoutExtension(f), Path.GetFileName(f)); } catch { }
+                try { DesktopIcons.CancelRename(); } catch { }
+                TryDelete(f);
                 double k = Dpi();
                 double left, top;
                 if (at is System.Drawing.Rectangle r) { left = r.Left / k; top = r.Top / k; }
                 else { var p = System.Windows.Forms.Cursor.Position; left = p.X / k - 40; top = p.Y / k - 20; }
                 var wa = System.Windows.SystemParameters.WorkArea;
-                left = Math.Max(wa.Left + 8, Math.Min(left, wa.Right - 220)); top = Math.Max(wa.Top + 8, Math.Min(top, wa.Bottom - 240));
+                left = Math.Max(wa.Left + 8, Math.Min(left, wa.Right - 220)); top = Math.Max(wa.Top + 8, Math.Min(top, wa.Bottom - 300));
                 int n = Store.For(_desk).Count() + 1;
                 Create("Gaveteiro" + (n > 1 ? " " + n : ""), left, top);
                 Shell.Log("gaveteiro criado pelo menu Novo");
             }
+            _handled.RemoveWhere(x => !File.Exists(x));
+        }
+
+        static readonly HashSet<string> _handled = new(StringComparer.OrdinalIgnoreCase);
+
+        static void TryDelete(string f)
+        {
+            try
+            {
+                if (File.Exists(f))
+                {
+                    File.SetAttributes(f, FileAttributes.Normal);
+                    File.Delete(f);
+                }
+            }
+            catch (Exception ex) { Shell.Log("apagar " + f + ": " + ex.Message); }
+            DesktopIcons.NotifyDeleted(f, Path.GetDirectoryName(f));
         }
 
         static double Dpi()
