@@ -12,7 +12,7 @@ namespace Utilo.Addons.Camadas
     /// </summary>
     public static class DesktopIcons
     {
-        const int LVM_GETITEMCOUNT = 0x1004, LVM_GETITEMPOSITION = 0x1010, LVM_SETITEMPOSITION32 = 0x1031, LVM_GETITEMTEXTW = 0x1073;
+        const int LVM_GETITEMCOUNT = 0x1004, LVM_GETITEMPOSITION = 0x1010, LVM_SETITEMPOSITION32 = 0x1031, LVM_GETITEMTEXTW = 0x1073, LVM_GETITEMRECT = 0x100E;
 
         public static IntPtr ListView()
         {
@@ -88,6 +88,43 @@ namespace Utilo.Addons.Camadas
             });
         }
 
+        public sealed class Item
+        {
+            public string Name;
+            /// <summary>Retângulos do ícone e do nome, em pixels da tela.</summary>
+            public System.Drawing.Rectangle Icon, Label;
+        }
+
+        /// <summary>Cada ícone como está na tela agora: nome, onde fica o desenho e onde fica o nome.</summary>
+        public static List<Item> Snapshot()
+        {
+            var list = new List<Item>();
+            if (!Environment.Is64BitProcess) return list;
+            var lv = ListView();
+            int n = Count(lv);
+            if (n <= 0) return list;
+            var names = Names(lv, n);
+            if (names == null) return list;
+            var origin = new POINT();
+            ClientToScreen(lv, ref origin);
+            WithRemote(lv, (hp, mem) =>
+            {
+                System.Drawing.Rectangle Rect(int i, int code)
+                {
+                    var r = new byte[16];
+                    BitConverter.GetBytes(code).CopyTo(r, 0);
+                    WriteProcessMemory(hp, mem, r, 16, out _);
+                    SendMessage(lv, LVM_GETITEMRECT, new IntPtr(i), mem);
+                    ReadProcessMemory(hp, mem, r, 16, out _);
+                    int l = BitConverter.ToInt32(r, 0), t = BitConverter.ToInt32(r, 4), rr = BitConverter.ToInt32(r, 8), b = BitConverter.ToInt32(r, 12);
+                    return new System.Drawing.Rectangle(l + origin.X, t + origin.Y, rr - l, b - t);
+                }
+                for (int i = 0; i < n; i++)
+                    list.Add(new Item { Name = names[i], Icon = Rect(i, 1 /*LVIR_ICON*/), Label = Rect(i, 2 /*LVIR_LABEL*/) });
+            });
+            return list;
+        }
+
         static string[] Names(IntPtr lv, int n)
         {
             var r = new string[n];
@@ -153,6 +190,8 @@ namespace Utilo.Addons.Camadas
             }
         }
 
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);

@@ -31,7 +31,7 @@ namespace Utilo
 
             var featured = all.Where(a => a.Featured).ToList();
             if (featured.Count < 3) featured.AddRange(all.Where(a => !featured.Contains(a)).Take(3 - featured.Count));
-            var recTitle = Ui.Section("Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 2);
+            var recTitle = StoreTitle("Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 4);
             sp.Children.Add(recTitle);
             sp.Children.Add(new Carousel(this, featured));
 
@@ -41,13 +41,18 @@ namespace Utilo
                 .OrderByDescending(a => Version.TryParse(a.Release, out var v) ? v : new Version(0, 0)).ThenBy(a => a.Title, StringComparer.CurrentCulture).ToList();
             if (news.Count > 0)
             {
-                sp.Children.Add(Ui.Section("Novidades"));
+                sp.Children.Add(StoreTitle("Novidades"));
                 sp.Children.Add(CardGrid(news));
             }
-            sp.Children.Add(Ui.Section("Todos os apps"));
+            sp.Children.Add(StoreTitle("Todos os apps"));
             sp.Children.Add(CardGrid(all));
             return Page("Loja", sp);
         }
+
+        static TextBlock StoreTitle(string text) => new()
+        {
+            Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.B("#F2F2F2"), Margin = new Thickness(2, 26, 0, 12)
+        };
 
         /// <summary>Grade de até 3 colunas; 2 ou 1 quando a janela fica estreita.</summary>
         FrameworkElement CardGrid(List<Addon> items)
@@ -65,7 +70,7 @@ namespace Utilo
         /// <summary>Card da grade: imagem à esquerda (1,3 parte), texto, peso e botão à direita (1,7 parte).</summary>
         FrameworkElement AppCard(Addon a)
         {
-            var g = new Grid { Height = 156 };
+            var g = new Grid { Height = 168 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.7, GridUnitType.Star) });
             var frame = MediaFrame(a, 34, out _, out _);
@@ -76,7 +81,7 @@ namespace Utilo
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             right.RowDefinitions.Add(new RowDefinition());
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            right.Children.Add(new TextBlock { Text = a.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxHeight = 40, TextTrimming = TextTrimming.CharacterEllipsis });
+            right.Children.Add(new TextBlock { Text = a.Title, FontSize = 16.5, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap, MaxHeight = 46, TextTrimming = TextTrimming.CharacterEllipsis });
             var sum = new TextBlock { Text = a.Summary, FontSize = 12, Foreground = Ui.B("#B0B0B0"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 6), LineHeight = 16 };
             Grid.SetRow(sum, 1); right.Children.Add(sum);
             var act = InstallArea(a, false);
@@ -362,7 +367,7 @@ namespace Utilo
                 right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 right.RowDefinitions.Add(new RowDefinition());
                 right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                right.Children.Add(new TextBlock { Text = a.Title, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
+                right.Children.Add(new TextBlock { Text = a.Title, FontSize = 26, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
                 var d = new TextBlock { Text = a.Details, FontSize = 12.5, LineHeight = 18, Foreground = Ui.B("#C8C8C8"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 10) };
                 Grid.SetRow(d, 1); right.Children.Add(d);
                 var act = _hub.InstallArea(a, true);

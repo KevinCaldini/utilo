@@ -30,16 +30,19 @@ namespace Utilo.Addons.TempoReverso
             WindowStartupLocation = WindowStartupLocation.Manual;
             Body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Body.RowDefinitions.Add(new RowDefinition());
-            var chips = new WrapPanel { Margin = new Thickness(16, 0, 16, 10) };
+            var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(16, 2, 10, 12) };
             foreach (var (id, name) in new[] { ("tudo", "Tudo"), ("janelas", "Janelas"), ("notificacoes", "Notificações"), ("arquivos", "Arquivos") })
             {
                 var c = U.Chip(name, "filtro");
                 c.IsChecked = id == _filter;
                 c.Checked += (_, __) => { _filter = id; _sel = 0; Fill(); };
+                c.HorizontalAlignment = HorizontalAlignment.Stretch; c.HorizontalContentAlignment = HorizontalAlignment.Center;
                 chips.Children.Add(c);
             }
             Body.Children.Add(chips);
-            _scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Padding = new Thickness(16, 0, 16, 16) };
+            // o estilo da rolagem fina ignora Padding: a margem vai na própria lista
+            _list.Margin = new Thickness(16, 0, 16, 16);
+            _scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
             _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
             Grid.SetRow(_scroll, 1);
             Body.Children.Add(_scroll);
@@ -105,7 +108,7 @@ namespace Utilo.Addons.TempoReverso
             foreach (var e in items)
             {
                 var day = Day(e.Time);
-                if (day != lastDay) { _list.Children.Add(new TextBlock { Text = day, FontSize = 12, Foreground = U.B("#A8A8A8"), Margin = new Thickness(2, _rows.Count == 0 ? 0 : 10, 0, 6) }); lastDay = day; }
+                if (day != lastDay) { _list.Children.Add(new TextBlock { Text = day, FontSize = 12, Foreground = U.B("#A8A8A8"), Margin = new Thickness(4, _rows.Count == 0 ? 2 : 12, 0, 8) }); lastDay = day; }
                 var row = Row(e);
                 _rows.Add((row, e));
                 _list.Children.Add(row);
@@ -157,11 +160,11 @@ namespace Utilo.Addons.TempoReverso
             if (icon is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
             var tile = new Border
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Top,
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1), Child = icon
             };
             var d = new DockPanel();
-            var time = new TextBlock { Text = Ago(e.Time), FontSize = 11.5, Foreground = U.B("#8A8A8A"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 2, 0, 0) };
+            var time = new TextBlock { Text = Ago(e.Time), FontSize = 11.5, Foreground = U.B("#8A8A8A"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
             DockPanel.SetDock(time, Dock.Right);
             d.Children.Add(time);
             DockPanel.SetDock(tile, Dock.Left);
@@ -185,6 +188,7 @@ namespace Utilo.Addons.TempoReverso
             d.Children.Add(text);
             var card = U.Card(d);
             card.Padding = new Thickness(12, 10, 12, 10);
+            card.Margin = new Thickness(0, 0, 0, 4);
             card.Cursor = Cursors.Hand;
             card.MouseEnter += (_, __) => { int i = _rows.FindIndex(r => r.ev == e); if (i >= 0 && i != _sel) { _sel = i; Paint(); } };
             card.MouseLeftButtonUp += (_, a) => { if (a.OriginalSource is DependencyObject o && IsButton(o)) return; Act(e); };

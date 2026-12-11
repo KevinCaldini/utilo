@@ -67,7 +67,9 @@ namespace Utilo.Addons.TempoReverso
         {
             if (!Native.IsWindowVisible(h) || Native.GetWindow(h, 4) != IntPtr.Zero) return false;
             int st = Native.GetWindowLong(h, -16), ex = Native.GetWindowLong(h, -20);
-            if ((st & 0x00C00000) != 0x00C00000 || (ex & 0x80) != 0) return false;
+            if ((st & 0x00C00000) != 0x00C00000 || (ex & 0x80) != 0 || (ex & 0x08000000) != 0) return false;
+            Native.GetWindowRect(h, out var r);
+            if (r.R - r.L < 240 || r.B - r.T < 160) return false; // barrinhas e sobreposições não são janelas de verdade
             var cls = Shell.ClassOf(h);
             if (cls is "CabinetWClass" or "Progman" or "WorkerW" or "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "#32770") return false;
             Native.GetWindowThreadProcessId(h, out uint pid);

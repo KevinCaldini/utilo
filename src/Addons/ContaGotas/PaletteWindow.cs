@@ -16,8 +16,9 @@ using Path = System.Windows.Shapes.Path;
 namespace Utilo.Addons.ContaGotas
 {
     /// <summary>
-    /// Janela do conta-gotas: capturar (exata ou inteligente), as 9 últimas cores, pastas com subpastas,
-    /// tabela de cores e a tela de inspeção com a escala tonal e os formatos para copiar.
+    /// Janela do conta-gotas. À esquerda, uma coluna fina: o conta-gotas no alto (tela principal) e as pastas salvas.
+    /// A tela principal mostra a cor atual com a escala tonal, os formatos para copiar (Color, .NET e CSS) e as 9 recentes;
+    /// embaixo fica o menu: capturar (exata ou inteligente), salvar e copiar. Cada pasta mostra subpastas e a grade de cores.
     /// Fixar no topo deixa a janela visível por cima dos outros programas.
     /// </summary>
     public sealed class PaletteWindow : Window
@@ -34,10 +35,13 @@ namespace Utilo.Addons.ContaGotas
         readonly Stack<(string page, string folder, object arg)> _back = new();
         public event Action<bool> PickRequested;
 
+        readonly StackPanel _rail = new();
+        Rgb? _current;
+
         public PaletteWindow()
         {
             Title = "Conta-gotas";
-            Width = 420; Height = 660; MinWidth = 380; MinHeight = 480;
+            Width = 440; Height = 560; MinWidth = 400; MinHeight = 460;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13;
             Foreground = K.B("#F2F2F2"); Background = K.B("#202020");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
@@ -48,26 +52,30 @@ namespace Utilo.Addons.ContaGotas
             if (!double.IsNaN(Store.D.Left)) { WindowStartupLocation = WindowStartupLocation.Manual; Left = Store.D.Left; Top = Store.D.Top; }
             else WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
+            // coluna da esquerda: o conta-gotas no alto (tela principal) e as pastas salvas embaixo dele
             var root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
-            root.RowDefinitions.Add(new RowDefinition());
-            var bar = new DockPanel();
-            var caps = new StackPanel { Orientation = Orientation.Horizontal };
-            DockPanel.SetDock(caps, Dock.Right);
-            _pin = Caption(Topmost ? "" : "", Topmost ? "Soltar do topo" : "Fixar no topo", (_, __) => TogglePin());
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+            root.ColumnDefinitions.Add(new ColumnDefinition());
+            var railScroll = new ScrollViewer { Content = _rail, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+            var railBox = new Border { Background = K.B("#0AFFFFFF"), BorderBrush = K.B("#12FFFFFF"), BorderThickness = new Thickness(0, 0, 1, 0), Child = railScroll };
+            root.Children.Add(railBox);
+
+            var main = new Grid();
+            Grid.SetColumn(main, 1);
+            main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
+            main.RowDefinitions.Add(new RowDefinition());
+            var caps = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            caps.Children.Add(Caption("\uE713", "Opções", (_, __) => Go("config", null, null)));
+            _pin = Caption(Topmost ? "\uE77A" : "\uE718", Topmost ? "Soltar do topo" : "Fixar no topo", (_, __) => TogglePin());
             caps.Children.Add(_pin);
-            caps.Children.Add(Caption("", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
-            var close = Caption("", "Fechar", (_, __) => Hide());
+            caps.Children.Add(Caption("\uE921", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
+            var close = Caption("\uE8BB", "Fechar", (_, __) => Hide());
             close.Tag = "close";
             caps.Children.Add(close);
-            bar.Children.Add(caps);
-            var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            brand.Children.Add(K.Glyph(Eyedropper, K.B("#4CC2FF"), 16));
-            brand.Children.Add(new TextBlock { Text = "Conta-gotas", FontSize = 12, Foreground = K.B("#E8E8E8"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-            bar.Children.Add(brand);
-            root.Children.Add(bar);
+            main.Children.Add(caps);
             Grid.SetRow(_host, 1);
-            root.Children.Add(_host);
+            main.Children.Add(_host);
+            root.Children.Add(main);
             Content = root;
 
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
@@ -79,14 +87,16 @@ namespace Utilo.Addons.ContaGotas
                 if (e.Key == Key.Escape && !(Keyboard.FocusedElement is TextBox)) { if (_back.Count > 0) GoBack(); else Hide(); e.Handled = true; }
                 else if (e.Key == Key.Back && !(Keyboard.FocusedElement is TextBox) && _back.Count > 0) { GoBack(); e.Handled = true; }
             };
-            Store.Changed += () => Dispatcher.BeginInvoke(new Action(() => { if (IsVisible && _page is "home" or "folder") Rebuild(); }));
+            Store.Changed += () => Dispatcher.BeginInvoke(new Action(() => { BuildRail(); if (IsVisible && _page is "home" or "folder") Rebuild(); }));
             SmoothWheel.Attach(this);
+            if (Store.D.Recents.Count > 0) _current = Rgb.Parse(Store.D.Recents[0].Hex);
+            BuildRail();
             Go("home", null, null, false);
         }
 
         Button Caption(string glyph, string tip, RoutedEventHandler click)
         {
-            var b = new Button { Width = 46, Focusable = false, Content = K.Icon(glyph, 10, "#E0E0E0"), ToolTip = tip, Template = K.CaptionTemplate() };
+            var b = new Button { Width = 46, Height = 40, Focusable = false, Content = K.Icon(glyph, glyph == "\uE713" ? 13 : 10, "#E0E0E0"), ToolTip = tip, Template = K.CaptionTemplate() };
             WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             b.Click += click;
             return b;
@@ -97,7 +107,7 @@ namespace Utilo.Addons.ContaGotas
             Topmost = !Topmost;
             Store.D.Topmost = Topmost;
             Store.Save(false);
-            _pin.Content = K.Icon(Topmost ? "" : "", 10, Topmost ? "#4CC2FF" : "#E0E0E0");
+            _pin.Content = K.Icon(Topmost ? "\uE77A" : "\uE718", 10, Topmost ? "#4CC2FF" : "#E0E0E0");
             _pin.ToolTip = Topmost ? "Soltar do topo" : "Fixar no topo";
         }
 
@@ -131,6 +141,81 @@ namespace Utilo.Addons.ContaGotas
             Background = K.B("#202020");
         }
 
+        // ---------------- coluna da esquerda ----------------
+
+        /// <summary>Posição de cada tela na coluna, para saber para que lado deslizar.</summary>
+        int RailIndex(string page, string folder)
+        {
+            if (page == "home" || page == null) return 0;
+            if (page == "config") return 10000;
+            var top = Store.Path_(folder).FirstOrDefault();
+            var roots = Store.Subfolders(null).ToList();
+            int i = top == null ? -1 : roots.FindIndex(f => f.Id == top.Id);
+            return i < 0 ? 0 : i + 1;
+        }
+
+        void BuildRail()
+        {
+            _rail.Children.Clear();
+            var home = RailButton(K.Glyph(Eyedropper, K.B("#4CC2FF"), 18), "Conta-gotas", _page is "home" or "inspect" or null);
+            home.MouseLeftButtonUp += (_, __) => GoRail("home", null);
+            home.Margin = new Thickness(0, 6, 0, 0);
+            _rail.Children.Add(home);
+            _rail.Children.Add(new Border { Height = 1, Background = K.B("#18FFFFFF"), Margin = new Thickness(14, 8, 14, 8) });
+            var topNow = _page is "folder" or "inspectsaved" ? Store.Path_(_folder).FirstOrDefault()?.Id : null;
+            foreach (var f in Store.Subfolders(null))
+            {
+                var b = RailButton(FolderMosaic(f), f.Name, f.Id == topNow);
+                var id = f.Id;
+                b.MouseLeftButtonUp += (_, __) => GoRail("folder", id);
+                _rail.Children.Add(b);
+            }
+            var add = RailButton(K.Icon("\uE710", 14, "#C8C8C8"), "Nova pasta", false);
+            add.MouseLeftButtonUp += (_, __) => { GoRail("home", null); NewFolder(null); };
+            _rail.Children.Add(add);
+        }
+
+        void GoRail(string page, string folder)
+        {
+            if (page == _page && folder == _folder) return;
+            bool forward = RailIndex(page, folder) >= RailIndex(_page, _folder);
+            _back.Clear();
+            Go(page, folder, null, true, forward, false);
+        }
+
+        /// <summary>Botão quadrado da coluna: hover levemente mais claro; o selecionado ganha o fundo e a marca azul.</summary>
+        Border RailButton(UIElement content, string tip, bool selected)
+        {
+            if (content is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
+            var idle = selected ? Color.FromArgb(0x1A, 255, 255, 255) : Colors.Transparent;
+            var bg = new SolidColorBrush(idle);
+            var g = new Grid { Children = { content } };
+            if (selected) g.Children.Add(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = K.B("#4CC2FF"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-1, 0, 0, 0) });
+            var b = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(6), Background = bg, Child = g, ToolTip = tip, Cursor = Cursors.Hand, Margin = new Thickness(0, 2, 0, 2), HorizontalAlignment = HorizontalAlignment.Center };
+            WindowChrome.SetIsHitTestVisibleInChrome(b, true); // o primeiro botão fica na altura da barra de título
+            b.MouseEnter += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x22, 255, 255, 255), TimeSpan.FromMilliseconds(110)));
+            b.MouseLeave += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(idle, TimeSpan.FromMilliseconds(220)));
+            return b;
+        }
+
+        /// <summary>Ícone da pasta na coluna: as 4 primeiras cores dela; vazia, o ícone de pasta.</summary>
+        static FrameworkElement FolderMosaic(Folder f)
+        {
+            var cols = Store.ColorsIn(f.Id).Take(4).Select(c => Rgb.Parse(c.Hex)).ToList();
+            if (cols.Count == 0) return K.Icon("\uE8B7", 16, "#FFC83D");
+            var g = new UniformGrid { Rows = 2, Columns = 2, Width = 22, Height = 22 };
+            for (int i = 0; i < 4; i++)
+            {
+                var c = cols[i % cols.Count];
+                g.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(c.Wpf), Margin = new Thickness(0.75),
+                    CornerRadius = new CornerRadius(i == 0 ? 4 : 1, i == 1 ? 4 : 1, i == 3 ? 4 : 1, i == 2 ? 4 : 1)
+                });
+            }
+            return new Border { Child = g, BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(5) };
+        }
+
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS m);
@@ -147,12 +232,13 @@ namespace Utilo.Addons.ContaGotas
             _page = page; _folder = folder; _arg = arg;
             var view = page switch
             {
-                "inspect" => InspectView((Rgb)arg, null),
-                "inspectsaved" => InspectView(Rgb.Parse(((SavedColor)arg).Hex), (SavedColor)arg),
+                "inspectsaved" => SavedView((SavedColor)arg),
                 "config" => ConfigView(),
-                _ => ListView(folder),
+                "folder" => FolderView(folder),
+                _ => HomeView(),
             };
             Swap(view, animate, forward);
+            BuildRail();
         }
 
         void GoBack()
@@ -191,17 +277,17 @@ namespace Utilo.Addons.ContaGotas
             view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(190)) { BeginTime = TimeSpan.FromMilliseconds(50) });
         }
 
-        /// <summary>Tela com cabeçalho (seta de voltar quando dá) e conteúdo rolando.</summary>
-        FrameworkElement Screen(string title, UIElement body, UIElement right = null, bool back = false)
+        /// <summary>Tela com título (seta de voltar quando dá), conteúdo rolando e, se tiver, a barra fixa embaixo.</summary>
+        FrameworkElement Screen(string title, UIElement body, UIElement right = null, bool back = false, UIElement bottom = null)
         {
             var dock = new DockPanel();
-            var head = new Grid { Margin = new Thickness(back ? 10 : 18, 4, 12, 10), MinHeight = 32 };
+            var head = new Grid { Margin = new Thickness(back ? 10 : 18, 0, 12, 10), MinHeight = 32 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (back)
             {
-                var b = K.IconButton("", "Voltar", (_, __) => GoBack(), 13);
+                var b = K.IconButton("\uE72B", "Voltar", (_, __) => GoBack(), 13);
                 b.Margin = new Thickness(0, 0, 6, 0);
                 head.Children.Add(b);
             }
@@ -210,249 +296,103 @@ namespace Utilo.Addons.ContaGotas
             if (right != null) { Grid.SetColumn(right, 2); head.Children.Add(right); }
             DockPanel.SetDock(head, Dock.Top);
             dock.Children.Add(head);
+            if (bottom != null)
+            {
+                var bar = new Border { BorderBrush = K.B("#12FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10, 16, 12), Child = bottom };
+                DockPanel.SetDock(bar, Dock.Bottom);
+                dock.Children.Add(bar);
+            }
             var sv = new ScrollViewer { Style = (Style)TryFindResource("OverlayScroll"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            sv.Content = new Border { Padding = new Thickness(14, 0, 14, 16), Child = body };
+            sv.Content = new Border { Padding = new Thickness(16, 0, 16, 16), Child = body };
             dock.Children.Add(sv);
             return dock;
         }
 
-        // ---------------- início e pastas ----------------
+        // ---------------- tela principal: a cor atual, as recentes e o menu de copiar embaixo ----------------
 
-        FrameworkElement ListView(string folderId)
+        FrameworkElement HomeView()
         {
             var sp = new StackPanel();
-            bool root = folderId == null;
-            if (root)
-            {
-                // capturar: exata ou inteligente
-                var pick = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-                pick.ColumnDefinitions.Add(new ColumnDefinition());
-                pick.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-                pick.ColumnDefinitions.Add(new ColumnDefinition());
-                var exact = PickCard(Eyedropper, "Cor exata", "O pixel debaixo do cursor", false);
-                var smart = PickCard(Target, "Cor inteligente", "A cor que domina a região", true);
-                Grid.SetColumn(smart, 2);
-                pick.Children.Add(exact); pick.Children.Add(smart);
-                sp.Children.Add(pick);
+            var bottom = new Grid();
+            bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bottom.ColumnDefinitions.Add(new ColumnDefinition());
+            bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var pick = K.IconButton("\uEF3C", "Capturar a cor exata do pixel", (_, __) => PickRequested?.Invoke(false), 15);
+            pick.Content = K.Glyph(Eyedropper, K.B("#E6E6E6"), 17);
+            var smart = K.IconButton("", "Cor inteligente: a que domina a região", (_, __) => PickRequested?.Invoke(true), 15);
+            smart.Content = K.Glyph(Target, K.B("#E6E6E6"), 17);
+            smart.Margin = new Thickness(4, 0, 0, 0);
+            Grid.SetColumn(smart, 1);
+            bottom.Children.Add(pick); bottom.Children.Add(smart);
+            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            Grid.SetColumn(actions, 3);
+            bottom.Children.Add(actions);
 
-                sp.Children.Add(K.Section("Recentes"));
-                var grid = new UniformGrid { Columns = 9, Rows = 1, HorizontalAlignment = HorizontalAlignment.Stretch };
-                for (int i = 0; i < 9; i++)
+            if (_current is not Rgb current)
+            {
+                sp.Children.Add(new TextBlock { Text = "\uEF3C", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 40, Foreground = K.B("#40FFFFFF"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 70, 0, 14) });
+                sp.Children.Add(new TextBlock { Text = "Nenhuma cor ainda", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
+                var go = K.Pill("Capturar cor", "accent", (_, __) => PickRequested?.Invoke(false));
+                go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 16, 0, 0);
+                sp.Children.Add(go);
+                return Screen("Conta-gotas", sp, null, false, bottom);
+            }
+
+            var saveHost = new ContentControl { Focusable = false };
+            Rgb chosen = current;
+            var inspector = Inspector(current, null, c => chosen = c);
+            sp.Children.Add(inspector);
+
+            sp.Children.Add(new TextBlock { Text = "Recentes", FontSize = 12, Foreground = K.B("#A8A8A8"), Margin = new Thickness(2, 18, 0, 8) });
+            var grid = new UniformGrid { Columns = 9, Rows = 1 };
+            for (int i = 0; i < 9; i++)
+            {
+                if (i < Store.D.Recents.Count)
                 {
-                    if (i < Store.D.Recents.Count)
-                    {
-                        var r = Store.D.Recents[i];
-                        var c = Rgb.Parse(r.Hex);
-                        var sw = K.Swatch(c, 30);
-                        sw.Margin = new Thickness(2);
-                        sw.Cursor = Cursors.Hand;
-                        sw.ToolTip = c.Hex + "  ·  " + ColorMath.Name(c);
-                        sw.MouseLeftButtonUp += (_, __) => Go("inspect", _folder, c);
-                        grid.Children.Add(sw);
-                    }
-                    else grid.Children.Add(new Border { Height = 30, Margin = new Thickness(2), CornerRadius = new CornerRadius(6), BorderBrush = K.B("#14FFFFFF"), BorderThickness = new Thickness(1) });
+                    var c = Rgb.Parse(Store.D.Recents[i].Hex);
+                    var sw = K.Swatch(c, 30);
+                    sw.Margin = new Thickness(2); sw.Cursor = Cursors.Hand; sw.Width = double.NaN;
+                    sw.ToolTip = c.Hex + "  ·  " + ColorMath.Name(c);
+                    if (c.Hex == current.Hex) { sw.BorderBrush = K.B("#4CC2FF"); sw.BorderThickness = new Thickness(2); }
+                    sw.MouseLeftButtonUp += (_, __) => { _current = c; Go("home", null, null, false); };
+                    grid.Children.Add(sw);
                 }
-                sp.Children.Add(grid);
+                else grid.Children.Add(new Border { Height = 30, Margin = new Thickness(2), CornerRadius = new CornerRadius(6), BorderBrush = K.B("#14FFFFFF"), BorderThickness = new Thickness(1) });
             }
+            sp.Children.Add(grid);
+            sp.Children.Add(saveHost);
+            _newFolderHost = saveHost;
 
-            var headRow = new Grid { Margin = new Thickness(2, 18, 0, 8) };
-            headRow.ColumnDefinitions.Add(new ColumnDefinition());
-            headRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            headRow.Children.Add(new TextBlock { Text = root ? "Pastas" : "Dentro desta pasta", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            var add = K.IconButton("", "Nova pasta", (_, __) => NewFolder(folderId), 14);
-            Grid.SetColumn(add, 1); headRow.Children.Add(add);
-            sp.Children.Add(headRow);
-            var newBox = new ContentControl { Focusable = false };
-            sp.Children.Add(newBox);
-            _newFolderHost = newBox;
-
-            var subs = Store.Subfolders(folderId).ToList();
-            foreach (var f in subs) sp.Children.Add(FolderRow(f));
-            var colors = Store.ColorsIn(folderId).ToList();
-            if (colors.Count > 0)
-            {
-                if (subs.Count > 0 || root) sp.Children.Add(new Border { Height = 6 });
-                sp.Children.Add(TableHeader());
-                foreach (var c in colors) sp.Children.Add(ColorRow(c));
-            }
-            if (subs.Count == 0 && colors.Count == 0)
-            {
-                var t = new TextBlock { Text = root ? "Nenhuma cor salva" : "Pasta vazia", Foreground = K.B("#8A8A8A"), Margin = new Thickness(4, 4, 0, 0) };
-                sp.Children.Add(t);
-            }
-
-            if (root)
-            {
-                var gear = K.IconButton("", "Opções", (_, __) => Go("config", null, null), 14);
-                return Screen("Cores", sp, gear);
-            }
-            var f0 = Store.FolderById(folderId);
-            var tools = new StackPanel { Orientation = Orientation.Horizontal };
-            tools.Children.Add(K.IconButton("", "Renomear", (_, __) => RenameFolder(f0), 14));
-            tools.Children.Add(K.IconButton("", "Apagar pasta", (_, __) => AskDeleteFolder(f0), 14));
-            var path = string.Join(" › ", Store.Path_(folderId).Select(p => p.Name));
-            return Screen(path, sp, tools, true);
+            var save = K.Pill("Salvar", null, (_, __) => ShowSave(saveHost, chosen));
+            var copy = K.Pill("Copiar", "accent", null);
+            copy.Click += (_, __) => Copy(ColorMath.FormatById(Store.D.DefaultFormat).Make(chosen, ColorMath.Name(chosen)), copy);
+            copy.ToolTip = "Copia em " + ColorMath.FormatById(Store.D.DefaultFormat).Label;
+            copy.Margin = new Thickness(6, 0, 0, 0);
+            actions.Children.Add(save); actions.Children.Add(copy);
+            return Screen("Conta-gotas", sp, null, false, bottom);
         }
 
-        FrameworkElement PickCard(string glyph, string title, string sub, bool smart)
-        {
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.Children.Add(K.Tile(glyph, K.B(smart ? "#B59CFF" : "#4CC2FF"), 34));
-            var t = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            t.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            t.Children.Add(new TextBlock { Text = sub, FontSize = 11.5, Foreground = K.B("#A8A8A8"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
-            Grid.SetColumn(t, 1); g.Children.Add(t);
-            var card = K.Card(g, true, new Thickness(10));
-            card.MouseLeftButtonUp += (_, __) => PickRequested?.Invoke(smart);
-            return card;
-        }
-
-        FrameworkElement FolderRow(Folder f)
-        {
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(K.Icon("", 16, "#FFC83D"));
-            var t = new TextBlock { Text = f.Name, Margin = new Thickness(12, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            Grid.SetColumn(t, 1); g.Children.Add(t);
-            // prévia: até 5 cores da pasta
-            var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            foreach (var c in Store.ColorsIn(f.Id).Take(5)) { var d = K.Swatch(Rgb.Parse(c.Hex), 12); d.CornerRadius = new CornerRadius(3); d.Margin = new Thickness(2, 0, 0, 0); dots.Children.Add(d); }
-            Grid.SetColumn(dots, 2); g.Children.Add(dots);
-            var n = new TextBlock { Text = Store.CountDeep(f.Id).ToString(), Foreground = K.B("#9C9C9C"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(n, 3); g.Children.Add(n);
-            var card = K.Card(g, true, new Thickness(14, 10, 14, 10));
-            card.MouseLeftButtonUp += (_, __) => Go("folder", f.Id, null);
-            return card;
-        }
-
-        static ColumnDefinition[] Cols() => new[]
-        {
-            new ColumnDefinition { Width = new GridLength(40) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-            new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(78) },
-        };
-
-        FrameworkElement TableHeader()
-        {
-            var g = new Grid { Margin = new Thickness(13, 0, 13, 4) };
-            foreach (var c in Cols()) g.ColumnDefinitions.Add(c);
-            string[] h = { "", "Título", "Nome", "Data" };
-            for (int i = 1; i < 4; i++)
-            {
-                var t = new TextBlock { Text = h[i], FontSize = 11.5, Foreground = K.B("#9C9C9C") };
-                Grid.SetColumn(t, i); g.Children.Add(t);
-            }
-            return g;
-        }
-
-        FrameworkElement ColorRow(SavedColor sc)
-        {
-            var c = Rgb.Parse(sc.Hex);
-            var g = new Grid();
-            foreach (var col in Cols()) g.ColumnDefinitions.Add(col);
-            var sw = K.Swatch(c, 28);
-            sw.HorizontalAlignment = HorizontalAlignment.Left;
-            sw.Cursor = Cursors.Hand;
-            sw.ToolTip = "Copiar " + ColorMath.FormatById(Store.D.DefaultFormat).Label;
-            sw.MouseLeftButtonUp += (_, e) => { e.Handled = true; Copy(ColorMath.FormatById(Store.D.DefaultFormat).Make(c, sc.Title ?? ColorMath.Name(c)), sw); };
-            g.Children.Add(sw);
-            var title = new TextBlock { Text = string.IsNullOrWhiteSpace(sc.Title) ? "–" : sc.Title, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0), Foreground = K.B(string.IsNullOrWhiteSpace(sc.Title) ? "#7A7A7A" : "#F2F2F2") };
-            Grid.SetColumn(title, 1); g.Children.Add(title);
-            var name = new TextBlock { Text = ColorMath.Name(c), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = K.B("#C8C8C8"), Margin = new Thickness(0, 0, 8, 0) };
-            Grid.SetColumn(name, 2); g.Children.Add(name);
-            var date = new TextBlock { Text = sc.Date.ToString("dd/MM/yyyy"), VerticalAlignment = VerticalAlignment.Center, Foreground = K.B("#A8A8A8"), FontSize = 12 };
-            Grid.SetColumn(date, 3); g.Children.Add(date);
-            var card = K.Card(g, true, new Thickness(12, 7, 12, 7));
-            card.Margin = new Thickness(0, 0, 0, 4);
-            card.MouseLeftButtonUp += (_, __) => Go("inspectsaved", _folder, sc);
-            return card;
-        }
-
-        ContentControl _newFolderHost;
-
-        void NewFolder(string parent)
-        {
-            AskName(_newFolderHost, "Nome da pasta", "", name =>
-            {
-                Store.D.Folders.Add(new Folder { Name = name, ParentId = parent });
-                Store.Save();
-            });
-        }
-
-        void RenameFolder(Folder f)
-        {
-            if (f == null) return;
-            AskName(_newFolderHost, "Nome da pasta", f.Name, name => { f.Name = name; Store.Save(); Rebuild(); });
-        }
-
-        void AskDeleteFolder(Folder f)
-        {
-            if (f == null) return;
-            int n = Store.CountDeep(f.Id);
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var msg = new TextBlock { Text = n == 0 ? "Apagar a pasta?" : $"Apagar a pasta e {(n == 1 ? "1 cor" : n + " cores")}?", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), TextWrapping = TextWrapping.Wrap };
-            var yes = K.Pill("Apagar", "danger", (_, __) => { var parent = f.ParentId; Store.DeleteFolder(f.Id); Store.Save(false); _back.Clear(); Go(parent == null ? "home" : "folder", parent, null, true, false, false); });
-            var no = K.Pill("Cancelar", null, (_, __) => _newFolderHost.Content = null);
-            no.Margin = new Thickness(6, 0, 0, 0);
-            row.Children.Add(msg); row.Children.Add(yes); row.Children.Add(no);
-            _newFolderHost.Content = K.Card(row, false, new Thickness(12, 9, 12, 9));
-        }
-
-        void AskName(ContentControl host, string placeholder, string value, Action<string> ok)
-        {
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var box = new TextBox { Style = (Style)TryFindResource("FieldBox"), Tag = placeholder, Text = value, MaxLength = 60 };
-            g.Children.Add(box);
-            void Commit()
-            {
-                var n = box.Text.Trim();
-                host.Content = null;
-                if (n.Length > 0) ok(n);
-            }
-            var save = K.Pill("Salvar", "accent", (_, __) => Commit());
-            save.Margin = new Thickness(8, 0, 0, 0);
-            Grid.SetColumn(save, 1); g.Children.Add(save);
-            box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(); else if (e.Key == Key.Escape) { host.Content = null; e.Handled = true; } };
-            host.Content = new Border { Margin = new Thickness(0, 0, 0, 8), Child = g };
-            Dispatcher.BeginInvoke(new Action(() => { box.Focus(); box.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
-        }
-
-        // ---------------- inspeção ----------------
-
-        public void Inspect(Rgb c)
-        {
-            _back.Clear();
-            _page = "home"; _folder = null;
-            Go("inspect", null, c);
-        }
-
-        FrameworkElement InspectView(Rgb main, SavedColor saved)
+        /// <summary>Escala tonal (a cor no meio, mais clara à esquerda, mais escura à direita), abas e os formatos para copiar.</summary>
+        StackPanel Inspector(Rgb main, SavedColor saved, Action<Rgb> changed)
         {
             var sp = new StackPanel();
-            string name = ColorMath.Name(main);
             Rgb current = main;
             var cards = new StackPanel();
             string tab = "Color";
-
-            // barra de degradê: 2 mais claros, a cor no meio (bloco duplo, já selecionada) e 2 mais escuros
-            var bar = new Grid { Height = 56 };
+            var bar = new Grid { Height = 64 };
             int[] steps = { -2, -1, 0, 1, 2 };
             var blocks = new List<Border>();
+            var meta = new TextBlock { Foreground = K.B("#A8A8A8"), FontSize = 12, Margin = new Thickness(2, 8, 0, 0) };
+            void Meta() => meta.Text = current.Hex + "  ·  " + (saved?.Title ?? ColorMath.Name(current)) + (saved != null ? "  ·  " + saved.Date.ToString("dd/MM/yyyy") : "");
             for (int i = 0; i < steps.Length; i++)
             {
-                bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(steps[i] == 0 ? 2 : 1, GridUnitType.Star) });
+                bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(steps[i] == 0 ? 2.4 : 1, GridUnitType.Star) });
                 var shade = ColorMath.Shade(main, steps[i]);
                 var b = new Border
                 {
                     Background = new SolidColorBrush(shade.Wpf), Cursor = Cursors.Hand, ToolTip = shade.Hex,
-                    CornerRadius = new CornerRadius(i == 0 ? 8 : 0, i == steps.Length - 1 ? 8 : 0, i == steps.Length - 1 ? 8 : 0, i == 0 ? 8 : 0),
-                    BorderThickness = new Thickness(0), BorderBrush = Brushes.White
+                    CornerRadius = new CornerRadius(i == 0 ? 7 : 0, i == steps.Length - 1 ? 7 : 0, i == steps.Length - 1 ? 7 : 0, i == 0 ? 7 : 0)
                 };
                 Grid.SetColumn(b, i);
                 int idx = i;
@@ -460,7 +400,8 @@ namespace Utilo.Addons.ContaGotas
                 {
                     current = ColorMath.Shade(main, steps[idx]);
                     for (int k = 0; k < blocks.Count; k++) Select(blocks[k], k == idx);
-                    Fill();
+                    changed?.Invoke(current);
+                    Meta(); Fill();
                 };
                 blocks.Add(b);
                 bar.Children.Add(b);
@@ -472,22 +413,18 @@ namespace Utilo.Addons.ContaGotas
                 b.BorderBrush = 0.299 * lum.R + 0.587 * lum.G + 0.114 * lum.B > 170 ? K.B("#202020") : Brushes.White;
             }
             Select(blocks[2], true);
-            var barBox = new Border { CornerRadius = new CornerRadius(8), BorderBrush = K.B("#20FFFFFF"), BorderThickness = new Thickness(1), Child = bar, Margin = new Thickness(0, 2, 0, 0) };
-            sp.Children.Add(barBox);
-
-            var meta = new TextBlock { Foreground = K.B("#A8A8A8"), FontSize = 12, Margin = new Thickness(2, 8, 0, 0) };
-            meta.Text = name + (saved != null ? "  ·  " + saved.Date.ToString("dd/MM/yyyy") : "");
+            sp.Children.Add(new Border { CornerRadius = new CornerRadius(8), BorderBrush = K.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = bar });
+            Meta();
             sp.Children.Add(meta);
 
-            // abas no estilo da barra de tarefas: só o texto e a linha embaixo
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 10) };
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-6, 12, 0, 8) };
             var tabButtons = new List<(string, Border, TextBlock)>();
             foreach (var tname in new[] { "Color", ".NET", "CSS" })
             {
                 var txt = new TextBlock { Text = tname, FontSize = 13.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
                 var line = new Border { Height = 3, Width = 16, CornerRadius = new CornerRadius(1.5), Background = K.B("#4CC2FF"), HorizontalAlignment = HorizontalAlignment.Center };
                 var st = new StackPanel { Children = { txt, line } };
-                var btn = new Border { Padding = new Thickness(14, 6, 14, 2), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = st, CornerRadius = new CornerRadius(4) };
+                var btn = new Border { Padding = new Thickness(12, 6, 12, 2), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = st, CornerRadius = new CornerRadius(4) };
                 K.Hover(btn);
                 string tn = tname;
                 btn.MouseLeftButtonUp += (_, __) => { tab = tn; MarkTabs(); Fill(); };
@@ -508,6 +445,7 @@ namespace Utilo.Addons.ContaGotas
             sp.Children.Add(tabs);
             sp.Children.Add(cards);
 
+            // cada formato numa linha: rótulo apagado à esquerda, o valor e o copiar à direita (clicar na linha também copia)
             void Fill()
             {
                 cards.Children.Clear();
@@ -516,77 +454,215 @@ namespace Utilo.Addons.ContaGotas
                 {
                     var value = f.Make(current, label);
                     var g = new Grid();
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
                     g.ColumnDefinitions.Add(new ColumnDefinition());
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    g.Children.Add(new TextBlock { Text = f.Label, Foreground = K.B("#A8A8A8"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                    g.Children.Add(new TextBlock { Text = f.Label, Foreground = K.B("#9A9A9A"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
                     var v = new TextBlock { Text = value, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = value, Margin = new Thickness(0, 0, 8, 0) };
                     Grid.SetColumn(v, 1); g.Children.Add(v);
-                    var copy = K.IconButton("", "Copiar", null, 13);
-                    copy.Click += (_, __) => Copy(value, copy);
-                    Grid.SetColumn(copy, 2); g.Children.Add(copy);
-                    var card = K.Card(g, false, new Thickness(12, 4, 6, 4));
+                    var ic = K.Icon("\uE8C8", 13, "#C8C8C8");
+                    ic.Opacity = 0.55;
+                    Grid.SetColumn(ic, 2); g.Children.Add(ic);
+                    var card = K.Card(g, true, new Thickness(12, 9, 12, 9));
                     card.Margin = new Thickness(0, 0, 0, 4);
+                    card.MouseEnter += (_, __) => ic.Opacity = 1;
+                    card.MouseLeave += (_, __) => ic.Opacity = 0.55;
+                    card.MouseLeftButtonUp += (_, __) => Copy(value, card);
                     cards.Children.Add(card);
                 }
             }
             Fill();
+            return sp;
+        }
 
-            // salvar / título / excluir
-            var actions = new ContentControl { Focusable = false, Margin = new Thickness(0, 12, 0, 0) };
-            sp.Children.Add(actions);
-            void ShowActions()
+        /// <summary>Escolher a pasta e o título e guardar a cor.</summary>
+        void ShowSave(ContentControl host, Rgb color)
+        {
+            var box = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var title = new TextBox { Style = (Style)TryFindResource("FieldBox"), Tag = "Título (opcional)", MaxLength = 60, Margin = new Thickness(0, 0, 0, 8) };
+            box.Children.Add(title);
+            string chosen = null;
+            var list = new StackPanel();
+            void AddOpt(string id, string label)
             {
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                if (saved == null)
-                    row.Children.Add(K.Pill("Salvar cor", "accent", (_, __) => ShowSave()));
-                else
-                {
-                    row.Children.Add(K.Pill("Editar título", null, (_, __) => AskName(actions, "Título (opcional)", saved.Title ?? "", t => { saved.Title = t; Store.Save(false); Rebuild(); })));
-                    var del = K.Pill("Excluir", "danger", (_, __) => { Store.D.Colors.Remove(saved); Store.Save(false); GoBack(); });
-                    del.Margin = new Thickness(6, 0, 0, 0);
-                    row.Children.Add(del);
-                }
-                actions.Content = row;
+                var rb = new RadioButton { Style = (Style)TryFindResource("OptionRow"), Content = label, GroupName = "onde", IsChecked = id == chosen };
+                rb.Checked += (_, __) => chosen = id;
+                list.Children.Add(rb);
             }
-            void ShowSave()
+            AddOpt(null, "Avulsa (sem pasta)");
+            foreach (var f in AllFolders()) AddOpt(f.id, f.label);
+            var where = new ScrollViewer { Style = (Style)TryFindResource("OverlayScroll"), MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list, Focusable = false };
+            box.Children.Add(K.Card(where, false, new Thickness(4)));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancel = K.Pill("Cancelar", null, (_, __) => host.Content = null);
+            row.Children.Add(cancel);
+            var ok = K.Pill("Salvar", "accent", (_, __) =>
             {
-                var box = new StackPanel();
-                var title = new TextBox { Style = (Style)TryFindResource("FieldBox"), Tag = "Título (opcional)", MaxLength = 60, Margin = new Thickness(0, 0, 0, 8) };
-                box.Children.Add(title);
-                // onde guardar: avulsa ou em uma pasta (subpastas com o caminho)
-                string chosen = _folder;
-                var list = new StackPanel();
-                void AddOpt(string id, string label)
-                {
-                    var rb = new RadioButton { Style = (Style)TryFindResource("OptionRow"), Content = label, GroupName = "onde", IsChecked = id == chosen };
-                    rb.Checked += (_, __) => chosen = id;
-                    list.Children.Add(rb);
-                }
-                AddOpt(null, "Avulsa (sem pasta)");
-                foreach (var f in AllFolders()) AddOpt(f.id, f.label);
-                var where = new ScrollViewer { Style = (Style)TryFindResource("OverlayScroll"), MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list, Focusable = false };
-                box.Children.Add(K.Card(where, false, new Thickness(4)));
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                row.Children.Add(K.Pill("Salvar", "accent", (_, __) =>
-                {
-                    var sc = new SavedColor { Hex = current.Hex, Title = string.IsNullOrWhiteSpace(title.Text) ? null : title.Text.Trim(), FolderId = chosen };
-                    Store.D.Colors.Add(sc);
-                    Store.Save(false);
-                    _back.Clear();
-                    _page = sc.FolderId == null ? "home" : "folder"; _folder = sc.FolderId;
-                    Go(_page, _folder, null, true, false, false);
-                }));
-                var cancel = K.Pill("Cancelar", null, (_, __) => ShowActions());
-                cancel.Margin = new Thickness(6, 0, 0, 0);
-                row.Children.Add(cancel);
-                box.Children.Add(row);
-                actions.Content = box;
-                Dispatcher.BeginInvoke(new Action(() => title.Focus()), System.Windows.Threading.DispatcherPriority.Input);
-            }
-            ShowActions();
+                Store.D.Colors.Add(new SavedColor { Hex = color.Hex, Title = string.IsNullOrWhiteSpace(title.Text) ? null : title.Text.Trim(), FolderId = chosen });
+                Store.Save();
+                host.Content = null;
+                Toast("Salva!", this._view);
+            });
+            ok.Margin = new Thickness(6, 0, 0, 0);
+            row.Children.Add(ok);
+            box.Children.Add(row);
+            host.Content = box;
+            U_Rise(box);
+            Dispatcher.BeginInvoke(new Action(() => { title.Focus(); box.BringIntoView(); }), System.Windows.Threading.DispatcherPriority.Input);
+        }
 
-            return Screen(saved?.Title ?? current.Hex, sp, null, true);
+        static void U_Rise(FrameworkElement e)
+        {
+            var t = new TranslateTransform(0, 10);
+            e.RenderTransform = t;
+            t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            e.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+        }
+
+        // ---------------- pasta: subpastas e a grade de cores ----------------
+
+        FrameworkElement FolderView(string folderId)
+        {
+            var f0 = Store.FolderById(folderId);
+            if (f0 == null) return HomeView();
+            var sp = new StackPanel();
+            var newBox = new ContentControl { Focusable = false };
+            sp.Children.Add(newBox);
+            _newFolderHost = newBox;
+            foreach (var f in Store.Subfolders(folderId)) sp.Children.Add(FolderRow(f));
+            var colors = Store.ColorsIn(folderId).ToList();
+            if (colors.Count > 0)
+            {
+                var wrap = new UniformGrid { Columns = 4, Margin = new Thickness(-4, Store.Subfolders(folderId).Any() ? 8 : 0, -4, 0) };
+                foreach (var c in colors) wrap.Children.Add(ColorTile(c));
+                wrap.SizeChanged += (_, e) => { int cols = Math.Max(3, (int)(e.NewSize.Width / 90)); if (wrap.Columns != cols) wrap.Columns = cols; };
+                sp.Children.Add(wrap);
+            }
+            else if (!Store.Subfolders(folderId).Any())
+                sp.Children.Add(new TextBlock { Text = "Pasta vazia. Salve uma cor pelo conta-gotas.", Foreground = K.B("#8A8A8A"), Margin = new Thickness(2, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
+
+            var tools = new StackPanel { Orientation = Orientation.Horizontal };
+            tools.Children.Add(K.IconButton("\uE8F4", "Nova subpasta", (_, __) => NewFolder(folderId), 14));
+            tools.Children.Add(K.IconButton("\uE8AC", "Renomear", (_, __) => RenameFolder(f0), 14));
+            tools.Children.Add(K.IconButton("\uE74D", "Apagar pasta", (_, __) => AskDeleteFolder(f0), 14));
+            var path = string.Join(" › ", Store.Path_(folderId).Select(p => p.Name));
+            return Screen(path, sp, tools, _back.Count > 0);
+        }
+
+        /// <summary>Cor salva: amostra grande, título (ou o nome da cor) e o hex embaixo.</summary>
+        FrameworkElement ColorTile(SavedColor sc)
+        {
+            var c = Rgb.Parse(sc.Hex);
+            var sp = new StackPanel();
+            sp.Children.Add(new Border { Height = 52, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(c.Wpf), BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(1) });
+            sp.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(sc.Title) ? ColorMath.Name(c) : sc.Title, FontSize = 12, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            sp.Children.Add(new TextBlock { Text = c.Hex, FontSize = 11, Foreground = K.B("#9A9A9A"), Margin = new Thickness(2, 1, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") });
+            var card = K.Card(sp, true, new Thickness(6));
+            card.Margin = new Thickness(4);
+            card.ToolTip = "Abrir";
+            card.MouseLeftButtonUp += (_, __) => Go("inspectsaved", _folder, sc);
+            return card;
+        }
+
+        FrameworkElement FolderRow(Folder f)
+        {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(K.Icon("\uE8B7", 16, "#FFC83D"));
+            var t = new TextBlock { Text = f.Name, Margin = new Thickness(12, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            Grid.SetColumn(t, 1); g.Children.Add(t);
+            var n = new TextBlock { Text = Store.CountDeep(f.Id).ToString(), Foreground = K.B("#9C9C9C"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(n, 2); g.Children.Add(n);
+            var card = K.Card(g, true, new Thickness(14, 10, 14, 10));
+            card.Margin = new Thickness(0, 0, 0, 4);
+            card.MouseLeftButtonUp += (_, __) => Go("folder", f.Id, null);
+            return card;
+        }
+
+        ContentControl _newFolderHost;
+
+        void NewFolder(string parent)
+        {
+            AskName(_newFolderHost, "Nome da pasta", "", name =>
+            {
+                var f = new Folder { Name = name, ParentId = parent };
+                Store.D.Folders.Add(f);
+                Store.Save(false);
+                BuildRail();
+                if (parent == null) GoRail("folder", f.Id); else Rebuild();
+            });
+        }
+
+        void RenameFolder(Folder f)
+        {
+            if (f == null) return;
+            AskName(_newFolderHost, "Nome da pasta", f.Name, name => { f.Name = name; Store.Save(false); BuildRail(); Rebuild(); });
+        }
+
+        void AskDeleteFolder(Folder f)
+        {
+            if (f == null) return;
+            int n = Store.CountDeep(f.Id);
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var msg = new TextBlock { Text = n == 0 ? "Apagar a pasta?" : $"Apagar a pasta e {(n == 1 ? "1 cor" : n + " cores")}?", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), TextWrapping = TextWrapping.Wrap };
+            var btns = new StackPanel { Orientation = Orientation.Horizontal };
+            var no = K.Pill("Cancelar", null, (_, __) => _newFolderHost.Content = null);
+            var yes = K.Pill("Apagar", "danger", (_, __) => { var parent = f.ParentId; Store.DeleteFolder(f.Id); Store.Save(false); _back.Clear(); Go(parent == null ? "home" : "folder", parent, null, true, false, false); });
+            yes.Margin = new Thickness(6, 0, 0, 0);
+            btns.Children.Add(no); btns.Children.Add(yes);
+            Grid.SetColumn(btns, 1);
+            row.Children.Add(msg); row.Children.Add(btns);
+            _newFolderHost.Content = K.Card(row, false, new Thickness(12, 9, 12, 9));
+        }
+
+        void AskName(ContentControl host, string placeholder, string value, Action<string> ok)
+        {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var box = new TextBox { Style = (Style)TryFindResource("FieldBox"), Tag = placeholder, Text = value, MaxLength = 60 };
+            g.Children.Add(box);
+            void Commit()
+            {
+                var n = box.Text.Trim();
+                host.Content = null;
+                if (n.Length > 0) ok(n);
+            }
+            var save = K.Pill("Salvar", "accent", (_, __) => Commit());
+            save.Margin = new Thickness(8, 0, 0, 0);
+            Grid.SetColumn(save, 1); g.Children.Add(save);
+            box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(); else if (e.Key == Key.Escape) { host.Content = null; e.Handled = true; } };
+            host.Content = new Border { Margin = new Thickness(0, 12, 0, 8), Child = g };
+            Dispatcher.BeginInvoke(new Action(() => { box.Focus(); box.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        // ---------------- cor salva ----------------
+
+        /// <summary>Depois de capturar: a cor vira a atual da tela principal.</summary>
+        public void Inspect(Rgb c)
+        {
+            _back.Clear();
+            _current = c;
+            Go("home", null, null, _page != "home", false, false);
+        }
+
+        FrameworkElement SavedView(SavedColor saved)
+        {
+            var sp = new StackPanel();
+            sp.Children.Add(Inspector(Rgb.Parse(saved.Hex), saved, null));
+            var host = new ContentControl { Focusable = false };
+            sp.Children.Add(host);
+            _newFolderHost = host;
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            row.Children.Add(K.Pill("Editar título", null, (_, __) => AskName(host, "Título (opcional)", saved.Title ?? "", t => { saved.Title = t; Store.Save(false); Rebuild(); })));
+            var del = K.Pill("Excluir", "danger", (_, __) => { Store.D.Colors.Remove(saved); Store.Save(false); GoBack(); });
+            del.Margin = new Thickness(6, 0, 0, 0);
+            row.Children.Add(del);
+            return Screen(saved.Title ?? saved.Hex, sp, null, true, row);
         }
 
         static IEnumerable<(string id, string label)> AllFolders()

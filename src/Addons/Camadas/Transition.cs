@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Windows.Media.Effects;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,20 +9,21 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using D = System.Drawing;
 
 namespace Utilo.Addons.Camadas
 {
     /// <summary>
-    /// Animação da troca de camada, só nos ícones. O papel de parede e o resto da tela ficam parados.
-    /// Fotografa a área de trabalho com os ícones (A) e sem eles (B, a lista do Explorer escondida por um instante),
-    /// troca a pasta, devolve as posições dos ícones e fotografa de novo (C). A diferença entre A e B vira a camada
-    /// dos ícones antigos, a de C e B a dos novos, com fundo transparente. A cobertura (fora das capturas) mostra B
-    /// parado e anima só as duas camadas de ícones: profundidade, vertical ou horizontal (avançar sai para a esquerda).
+    /// Animação da troca de camada, só nos ícones: o papel de parede (mesmo animado) e o resto da tela seguem ao vivo.
+    /// Nada é fotografado. Os ícones da camada atual são redesenhados numa janela transparente por cima, exatamente
+    /// onde estão (nome, posição e imagem lidos da lista do Explorer), e a lista de verdade se esconde por um instante.
+    /// A pasta troca, as posições guardadas voltam, os ícones novos são redesenhados também, e só as duas camadas de
+    /// ícones se mexem: profundidade, vertical ou horizontal (avançar sai para a esquerda, como na Arca).
+    /// No fim a lista de verdade aparece de novo e a janela some.
     /// </summary>
     public static class Transition
     {
         static bool _running;
+        static readonly Dictionary<string, BitmapSource> Cache = new(StringComparer.OrdinalIgnoreCase);
 
         public static void Run(Action apply, Action<Action> settle, string mode, bool forward)
         {
@@ -37,50 +40,44 @@ namespace Utilo.Addons.Camadas
             try
             {
                 var area = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
-                var a = Grab(area);
-                var bg = new Image { Source = a, Stretch = Stretch.Fill };
-                var oldImg = new Image { Stretch = Stretch.Fill };
-                var newImg = new Image { Stretch = Stretch.Fill, Opacity = 0 };
-                var grid = new Grid { ClipToBounds = true };
-                grid.Children.Add(bg);
-                grid.Children.Add(newImg);
-                grid.Children.Add(oldImg);
+                var oldItems = DesktopIcons.Snapshot();
+                var grid = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
                 w = new Window
                 {
                     WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
-                    Background = Brushes.Black, Content = grid, Left = -32000, Top = -32000, Width = 10, Height = 10, Title = "Camadas"
+                    Background = Brushes.Transparent, Content = grid, Left = -32000, Top = -32000, Width = 10, Height = 10, Title = "Camadas"
                 };
+                w.SourceInitialized += (_, __) => Glass(new WindowInteropHelper((Window)w).Handle);
                 w.Show();
                 var h = new WindowInteropHelper(w).Handle;
-                SetWindowDisplayAffinity(h, 0x11);
                 SetWindowPos(h, new IntPtr(-1), area.Left, area.Top, area.Width, area.Height, 0x0010 | 0x0040);
+                w.UpdateLayout();
+                double k = VisualTreeHelper.GetDpi(w).DpiScaleX;
+                var oldLayer = Layer(oldItems, area, k);
+                grid.Children.Add(oldLayer);
                 var win = w;
-                DesktopIcons.Show(false);
-                After(110, () =>
+                // o desenho entra primeiro, a lista de verdade sai logo depois: a troca não aparece
+                After(40, () =>
                 {
                     try
                     {
-                        var b = Grab(area);
-                        bg.Source = b;
-                        oldImg.Source = Icons(a, b);
+                        DesktopIcons.Show(false);
                         apply();
-                        settle(() => After(60, () =>
+                        settle(() =>
                         {
                             try
                             {
-                                DesktopIcons.Show(true);
-                                After(220, () =>
+                                DesktopIcons.Show(false);
+                                var newLayer = Layer(DesktopIcons.Snapshot(), area, k);
+                                grid.Children.Insert(0, newLayer);
+                                Animate(grid, oldLayer, newLayer, mode, forward, () =>
                                 {
-                                    try
-                                    {
-                                        newImg.Source = Icons(Grab(area), b);
-                                        Animate(grid, oldImg, newImg, mode, forward, () => { try { win.Close(); } catch { } _running = false; });
-                                    }
-                                    catch (Exception ex) { Fail("animar", ex); }
+                                    DesktopIcons.Show(true);
+                                    After(60, () => { try { win.Close(); } catch { } _running = false; });
                                 });
                             }
-                            catch (Exception ex) { Fail("mostrar", ex); }
-                        }));
+                            catch (Exception ex) { Fail("animar", ex); }
+                        });
                     }
                     catch (Exception ex) { Fail("trocar", ex); }
                 });
@@ -95,35 +92,97 @@ namespace Utilo.Addons.Camadas
             t.Start();
         }
 
-        /// <summary>
-        /// Separa o que está por cima do fundo: onde a foto com ícones é igual à sem ícones fica transparente;
-        /// onde difere, a cor volta pré-multiplicada (com = alfa·ícone + (1−alfa)·fundo), sem halo.
-        /// </summary>
-        static BitmapSource Icons(BitmapSource with, BitmapSource without)
+        /// <summary>Os ícones redesenhados: imagem do Explorer no lugar do ícone e o nome branco com sombra, como no Windows.</summary>
+        static FrameworkElement Layer(List<DesktopIcons.Item> items, System.Drawing.Rectangle area, double k)
         {
-            int w = with.PixelWidth, h = with.PixelHeight, stride = w * 4;
-            var p = new byte[stride * h]; var q = new byte[stride * h];
-            new FormatConvertedBitmap(with, PixelFormats.Bgra32, null, 0).CopyPixels(p, stride, 0);
-            new FormatConvertedBitmap(without, PixelFormats.Bgra32, null, 0).CopyPixels(q, stride, 0);
-            var o = new byte[p.Length];
-            for (int i = 0; i < p.Length; i += 4)
+            var paths = DesktopPaths();
+            int iconPx = IconPx(k);
+            var icons = new Canvas();
+            var labels = new Canvas { Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Direction = 315, Opacity = 0.9, Color = Colors.Black, RenderingBias = RenderingBias.Performance } };
+            var font = SystemFonts.IconFontFamily;
+            double size = SystemFonts.IconFontSize;
+            foreach (var it in items)
             {
-                int d = Math.Max(Math.Abs(p[i] - q[i]), Math.Max(Math.Abs(p[i + 1] - q[i + 1]), Math.Abs(p[i + 2] - q[i + 2])));
-                if (d <= 6) continue;
-                double al = d >= 48 ? 1 : (d - 6) / 42.0;
-                double inv = 1 - al;
-                int lim = (int)(al * 255);
-                o[i] = (byte)Math.Clamp((int)(p[i] - inv * q[i]), 0, lim);
-                o[i + 1] = (byte)Math.Clamp((int)(p[i + 1] - inv * q[i + 1]), 0, lim);
-                o[i + 2] = (byte)Math.Clamp((int)(p[i + 2] - inv * q[i + 2]), 0, lim);
-                o[i + 3] = (byte)lim;
+                double ix = (it.Icon.X - area.Left) / k, iy = (it.Icon.Y - area.Top) / k, iw = it.Icon.Width / k, ih = it.Icon.Height / k;
+                double side = Math.Min(iconPx / k, Math.Min(iw, ih));
+                var src = paths.TryGetValue(it.Name, out var path) ? Image(path, iconPx) : null;
+                if (src != null)
+                {
+                    var img = new Image { Source = src, Width = side, Height = side, Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                    Canvas.SetLeft(img, ix + (iw - side) / 2);
+                    Canvas.SetTop(img, iy + (ih - side) / 2);
+                    icons.Children.Add(img);
+                }
+                var tb = new TextBlock
+                {
+                    Text = it.Name, FontFamily = font, FontSize = size, Foreground = Brushes.White, TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                    Width = Math.Max(20, it.Label.Width / k), MaxHeight = Math.Ceiling(size * 1.34 * 2) + 1
+                };
+                Canvas.SetLeft(tb, (it.Label.X - area.Left) / k);
+                Canvas.SetTop(tb, (it.Label.Y - area.Top) / k + 1);
+                labels.Children.Add(tb);
             }
-            var r = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, o, stride);
-            r.Freeze();
-            return r;
+            return new Grid { Children = { icons, labels } };
         }
 
-        static void Animate(Grid host, Image oldImg, Image newImg, string mode, bool forward, Action done)
+        static BitmapSource Image(string path, int px)
+        {
+            var key = path + "|" + px;
+            if (Cache.TryGetValue(key, out var b)) return b;
+            b = ShellImage.Get(path, px);
+            if (Cache.Count > 400) Cache.Clear();
+            if (b != null) Cache[key] = b;
+            return b;
+        }
+
+        /// <summary>Tamanho dos ícones da Área de Trabalho (Exibir > ícones pequenos, médios ou grandes), em pixels.</summary>
+        static int IconPx(double k)
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\Shell\Bags\1\Desktop");
+                if (key?.GetValue("IconSize") is int v && v >= 16 && v <= 256) return (int)Math.Round(v * k);
+            }
+            catch { }
+            return (int)Math.Round(48 * k);
+        }
+
+        /// <summary>Nome que a Área de Trabalho mostra → caminho do item (arquivos, Lixeira e os ícones do sistema).</summary>
+        static Dictionary<string, string> DesktopPaths()
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+                dynamic items = sh.NameSpace(0).Items();
+                int n = items.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    dynamic it = items.Item(i);
+                    string name = it.Name, path = it.Path;
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(path) && !map.ContainsKey(name)) map[name] = path;
+                }
+            }
+            catch (Exception ex) { Shell.Log("itens da área de trabalho: " + ex.Message); }
+            return map;
+        }
+
+        /// <summary>Janela sem moldura e transparente pelo próprio Windows (sem o modo de camadas, que pesa em tela cheia).</summary>
+        static void Glass(IntPtr h)
+        {
+            SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80 | 0x08000000 | 0x20); // ferramenta, sem foco, deixa o clique passar
+            var src = HwndSource.FromHwnd(h);
+            if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+            var m = new MARGINS { L = -1, R = -1, T = -1, B = -1 };
+            DwmExtendFrameIntoClientArea(h, ref m);
+            int v = 1; DwmSetWindowAttribute(h, 33, ref v, 4);           // sem cantos arredondados
+            int none = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref none, 4); // sem borda
+            int nob = 1; DwmSetWindowAttribute(h, 38, ref nob, 4);       // sem Mica/Acrílico
+        }
+
+        static void Animate(Grid host, FrameworkElement oldImg, FrameworkElement newImg, string mode, bool forward, Action done)
         {
             var dur = TimeSpan.FromMilliseconds(mode == "z" ? 300 : 340);
             var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
@@ -160,22 +219,11 @@ namespace Utilo.Addons.Camadas
             }
         }
 
-        static BitmapSource Grab(D.Rectangle b)
-        {
-            using var bmp = new D.Bitmap(b.Width, b.Height, D.Imaging.PixelFormat.Format32bppArgb);
-            using (var g = D.Graphics.FromImage(bmp)) g.CopyFromScreen(b.Left, b.Top, 0, 0, bmp.Size, D.CopyPixelOperation.SourceCopy);
-            var h = bmp.GetHbitmap();
-            try
-            {
-                var s = Imaging.CreateBitmapSourceFromHBitmap(h, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                s.Freeze();
-                return s;
-            }
-            finally { DeleteObject(h); }
-        }
-
-        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
-        [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
+        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     }
 }

@@ -122,6 +122,18 @@ namespace Utilo.Addons.TempoReverso
 
         public static void Add(Ev e)
         {
+            if (e.Kind == "janela")
+            {
+                // um programa que fecha várias janelas juntas (barras, sobreposições) vira um item só: a maior janela;
+                // e a mesma janela de novo substitui a anterior em vez de repetir
+                var twin = Items.FirstOrDefault(x => x.Kind == "janela" && string.Equals(x.Exe, e.Exe, StringComparison.OrdinalIgnoreCase)
+                    && ((e.Time - x.Time).TotalSeconds < 3 || x.Title == e.Title));
+                if (twin != null)
+                {
+                    if ((e.Time - twin.Time).TotalSeconds < 3 && (long)twin.W * twin.H >= (long)e.W * e.H) return;
+                    Items.Remove(twin);
+                }
+            }
             Items.Insert(0, e);
             if (Items.Count > Max) Items.RemoveRange(Max, Items.Count - Max);
             Touch();

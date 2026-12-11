@@ -16,7 +16,7 @@ namespace Utilo.Addons.Camadas
 {
     /// <summary>
     /// A ilha no alto da tela: flutua 8 px abaixo da borda, toda arredondada, com as camadas.
-    /// "Sempre aberta" fica sempre à mostra; "Escondida" aparece quando o mouse para na borda de cima por meio segundo
+    /// "Sempre aberta" fica à mostra sempre que a Área de Trabalho aparece (some por cima de outros programas); "Escondida" aparece quando o mouse para na borda de cima por meio segundo
     /// e some quando ele sai. Botão direito: nova camada, editar a camada e as configurações.
     /// Some quando um programa está em tela cheia.
     /// </summary>
@@ -29,10 +29,10 @@ namespace Utilo.Addons.Camadas
         readonly Border _pill;
         readonly TranslateTransform _slide = new();
         readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(700) };
+        readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(250) };
         readonly DispatcherTimer _edge = new() { Interval = TimeSpan.FromMilliseconds(80) };
         Popup _menu;
-        bool _shown, _fullscreen, _light;
+        bool _shown, _fullscreen, _light, _onDesktop = true;
         double _dwell, _away;
 
         static bool Hidden => Store.D.IslandMode == "escondida";
@@ -58,6 +58,8 @@ namespace Utilo.Addons.Camadas
             _watch.Tick += (_, __) =>
             {
                 HideOnFullscreen();
+                bool desk = Desktop.IsVisible();
+                if (desk != _onDesktop) { _onDesktop = desk; ApplyMode(true); }
                 if (_light != (MicaWindow.SupportsLight && ThemeKit.Light)) { Paint(); Rebuild(); }
             };
             _edge.Tick += (_, __) => Edge();
@@ -100,7 +102,8 @@ namespace Utilo.Addons.Camadas
         /// <summary>Muda entre sempre aberta e escondida.</summary>
         public void ApplyMode(bool animate)
         {
-            if (!Hidden) Reveal(true, animate);
+            // sempre aberta: só com a Área de Trabalho à mostra, nunca por cima de outros programas
+            if (!Hidden) Reveal(_onDesktop || _pill.IsMouseOver || _menu?.IsOpen == true, animate);
             else if (!_pill.IsMouseOver && _menu?.IsOpen != true) Reveal(false, animate);
         }
 
