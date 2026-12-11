@@ -69,7 +69,7 @@ namespace Utilo.Addons.Print
                 t.Stop();
                 try
                 {
-                    new Selector().Start(img =>
+                    new ScreenSelector().Start(img =>
                     {
                         _capturing = false;
                         if (img == null) { if (hadEditor) _editor.BringUp(); return; }

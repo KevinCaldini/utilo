@@ -143,6 +143,17 @@
       "detalhes": "Arraste para escolher a área, ou clique numa janela para pegá-la inteira. Antes de copiar dá para pôr setas, retângulos, destaques de marca-texto e recortar, com desfazer. O print vai para a área de transferência como imagem e como arquivo, então cola em chats, e-mails e sites. O arquivo temporário é apagado depois de colado ou quando passa o tempo limite que você escolher. Fica fora do histórico da área de transferência.",
       "glyph": "M3,6.5 a1.5,1.5 0 0 1 1.5,-1.5 H6.5 L8,3 H12 L13.5,5 H15.5 a1.5,1.5 0 0 1 1.5,1.5 V15 a1.5,1.5 0 0 1 -1.5,1.5 H4.5 A1.5,1.5 0 0 1 3,15 Z M10,7.5 a3,3 0 1 0 0.01,0 Z",
       "cor": "#C792EA"
+    },
+    {
+      "id": "pip",
+      "assembly": "Utilo.Pip.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "PiP de qualquer janela",
+      "resumo": "Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo.",
+      "detalhes": "Arraste sobre a parte que quer acompanhar (um vídeo, um chat, um gráfico) ou clique numa janela para pegá-la inteira. Ela aparece ao vivo numa janelinha sempre no topo, que você move e redimensiona mantendo a proporção. Cliques, botão direito e rolagem dentro do PiP vão para o programa original. Passe o mouse para ver a barrinha: mover, ligar ou desligar os cliques, ir para a janela original e fechar. Dá para ter vários ao mesmo tempo.",
+      "glyph": "M2.5,4.5 h15 v11 h-15 Z M10,10 h6 v4.5 h-6 Z",
+      "cor": "#5ED47A"
     }
   ]
 }

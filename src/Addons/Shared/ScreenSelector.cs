@@ -9,13 +9,13 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using D = System.Drawing;
 
-namespace Utilo.Addons.Print
+namespace Utilo.Addons
 {
     /// <summary>
     /// Seleção da área: congela a tela inteira, escurece e deixa arrastar um retângulo.
     /// Clique sem arrastar pega a janela sob o cursor. Enter pega a tela toda; Esc ou botão direito cancelam.
     /// </summary>
-    public sealed class Selector
+    public sealed class ScreenSelector
     {
         readonly Window _w;
         readonly Canvas _canvas = new();
@@ -33,9 +33,10 @@ namespace Utilo.Addons.Print
         Point? _start;
         Rect _sel;
         Action<BitmapSource> _done;
+        Action<System.Drawing.Rectangle?> _doneRegion;
         bool _finished;
 
-        public Selector()
+        public ScreenSelector()
         {
             _size.Child = _sizeText;
             _canvas.Children.Add(_shot);
@@ -78,9 +79,14 @@ namespace Utilo.Addons.Print
             _w.Deactivated += (_, __) => { if (!_finished) Finish(Rect.Empty); };
         }
 
-        public void Start(Action<BitmapSource> done)
+        /// <summary>Devolve o recorte da tela congelada (nulo se cancelado).</summary>
+        public void Start(Action<BitmapSource> done) { _done = done; Begin(); }
+
+        /// <summary>Devolve o retângulo escolhido em pixels da tela (nulo se cancelado).</summary>
+        public void StartRegion(Action<System.Drawing.Rectangle?> done) { _doneRegion = done; Begin(); }
+
+        void Begin()
         {
-            _done = done;
             _vs = System.Windows.Forms.SystemInformation.VirtualScreen;
             using (var bmp = new D.Bitmap(_vs.Width, _vs.Height, D.Imaging.PixelFormat.Format32bppArgb))
             {
@@ -157,13 +163,21 @@ namespace Utilo.Addons.Print
             if (_finished) return;
             _finished = true;
             BitmapSource result = null;
+            System.Drawing.Rectangle? region = null;
             if (!r.IsEmpty && r.Width >= 1 && r.Height >= 1)
             {
                 r.Intersect(new Rect(0, 0, _canvas.ActualWidth, _canvas.ActualHeight));
-                if (!r.IsEmpty) { var c = new CroppedBitmap(_full, ToPixels(r)); c.Freeze(); result = c; }
+                if (!r.IsEmpty)
+                {
+                    var px = ToPixels(r);
+                    region = new System.Drawing.Rectangle(_vs.Left + px.X, _vs.Top + px.Y, px.Width, px.Height);
+                    if (_done != null) { var c = new CroppedBitmap(_full, px); c.Freeze(); result = c; }
+                }
             }
             try { _w.Close(); } catch { }
+            _full = null;
             _done?.Invoke(result);
+            _doneRegion?.Invoke(region);
         }
 
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
