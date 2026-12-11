@@ -151,6 +151,7 @@ Section "Utilo" SecMain
   ; vídeos curtos que mostram cada função (abrem ao clicar no card)
   SetOutPath "$INSTDIR\videos"
   File "videos\*.mp4"
+  File "videos\*.jpg"
   SetOutPath "$INSTDIR"
 !ifdef WITH_ADDONS
   ; versão de teste: os complementos vão junto (na versão publicada eles são baixados do GitHub)

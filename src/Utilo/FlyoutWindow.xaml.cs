@@ -387,7 +387,7 @@ namespace Utilo
             catch (Exception ex) { Log.Write("backdrop: " + ex.Message); }
             // Sem botões de janela (o "X" que o Windows desenharia no canto).
             int style = Native.GetWindowLong(h, GWL_STYLE);
-            Native.SetWindowLong(h, GWL_STYLE, style & ~(WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX));
+            Native.SetWindowLong(h, GWL_STYLE, (style & ~(WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | 0x00C00000 | 0x00040000)) | unchecked((int)0x80000000)); // popup: sombra leve como a dos painéis do Windows
             // Tom escuro forte por cima do acrílico: só um toque leve da cor do papel de parede passa.
             Surface.Background = ok
                 ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24))

@@ -13,132 +13,6 @@ namespace Utilo
 {
     public sealed partial class HubWindow
     {
-        // ======================= Loja =======================
-
-        FrameworkElement StoreView()
-        {
-            var grid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -8, 0) };
-            foreach (var a in Addon.All.OrderBy(a => a.Title, StringComparer.CurrentCulture))
-                grid.Children.Add(StoreCard(a));
-            grid.SizeChanged += (_, e) =>
-            {
-                int cols = e.NewSize.Width >= 980 ? 3 : e.NewSize.Width >= 520 ? 2 : 1;
-                if (grid.Columns != cols) grid.Columns = cols;
-            };
-            return Page("Loja", grid);
-        }
-
-        FrameworkElement StoreCard(Addon a)
-        {
-            var g = new Grid { Height = 76 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            // ícone grande à esquerda, da altura do card
-            var tile = Ui.Tile(a.Glyph, a.Color, 76);
-            g.Children.Add(tile);
-            var right = new Grid { Margin = new Thickness(14, 0, 0, 0) };
-            right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            right.RowDefinitions.Add(new RowDefinition());
-            right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var title = new TextBlock { Text = a.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
-            right.Children.Add(title);
-            var sum = new TextBlock { Text = a.Summary, FontSize = 12, Foreground = Ui.B("#A8A8A8"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0), MaxHeight = 34 };
-            Grid.SetRow(sum, 1); right.Children.Add(sum);
-            FrameworkElement status = null;
-            if (a.UpdateAvailable) status = Ui.Badge("Atualização", "#4CC2FF");
-            else if (a.Installed) status = Ui.Badge("Instalado", "#6CCB5F");
-            if (status != null) { status.HorizontalAlignment = HorizontalAlignment.Left; Grid.SetRow(status, 2); right.Children.Add(status); }
-            Grid.SetColumn(right, 1); g.Children.Add(right);
-            var card = Ui.Card(g, true, new Thickness(10, 10, 14, 10));
-            card.Margin = new Thickness(0, 0, 8, 8);
-            card.MouseLeftButtonUp += (_, __) => OpenDetail(a);
-            return card;
-        }
-
-        // detalhes: painel lateral com o vídeo, a descrição e o botão de instalar
-        void OpenDetail(Addon a)
-        {
-            var dock = new DockPanel();
-            var sub = "Versão " + (a.Installed ? a.InstalledVersionText : a.Version) + (string.IsNullOrEmpty(a.Shortcut) ? "" : "  ·  " + a.Shortcut);
-            var head = PanelHead(a, sub);
-            DockPanel.SetDock(head, Dock.Top);
-            dock.Children.Add(head);
-
-            var status = new TextBlock { FontSize = 12, Foreground = Ui.B("#FFB04C"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-            var actions = new StackPanel { Orientation = Orientation.Horizontal };
-            var foot = new StackPanel { Margin = new Thickness(24, 16, 24, 20), Children = { actions, status } };
-            var footBorder = new Border { BorderBrush = Ui.B("#14FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
-            DockPanel.SetDock(footBorder, Dock.Bottom);
-            dock.Children.Add(footBorder);
-
-            var sp = new StackPanel { Margin = new Thickness(24, 0, 24, 20) };
-            sp.Children.Add(VideoBox(a));
-            sp.Children.Add(new TextBlock { Text = a.Details, FontSize = 13.5, LineHeight = 21, Foreground = Ui.B("#D6D6D6"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 18, 0, 0) });
-            dock.Children.Add(new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp });
-
-            void Fill()
-            {
-                actions.Children.Clear();
-                if (!a.Installed)
-                {
-                    var install = Ui.Button("Instalar", "\uE896", "accent");
-                    install.Padding = new Thickness(18, 0, 18, 0);
-                    install.Click += async (_, __) =>
-                    {
-                        install.IsEnabled = false;
-                        ((TextBlock)((StackPanel)install.Content).Children[1]).Text = "Baixando...";
-                        status.Visibility = Visibility.Collapsed;
-                        var err = await _app.InstallAddon(a);
-                        if (err != null) { status.Text = err; status.Visibility = Visibility.Visible; Fill(); return; }
-                        AfterChange();
-                        Fill();
-                    };
-                    actions.Children.Add(install);
-                    return;
-                }
-                if (a.UpdateAvailable)
-                {
-                    var up = Ui.Button("Atualizar", "\uE896", "accent");
-                    up.Margin = new Thickness(0, 0, 8, 0);
-                    up.Click += async (_, __) => await UpdateOne(a, up, status);
-                    actions.Children.Add(up);
-                }
-                if (_app.Host.CanLaunch(a))
-                {
-                    var open = Ui.Button("Abrir", "\uE8A7", a.UpdateAvailable ? null : "accent", (_, __) => Launch(a));
-                    open.Margin = new Thickness(0, 0, 8, 0);
-                    actions.Children.Add(open);
-                }
-                actions.Children.Add(Ui.Button("Excluir", "\uE74D", null, (_, __) => AskRemove(a)));
-            }
-            Fill();
-            OpenPanel(dock);
-        }
-
-        /// <summary>Vídeo curto em loop mostrando a extensão (do instalador ou do GitHub).</summary>
-        FrameworkElement VideoBox(Addon a)
-        {
-            _video?.Stop();
-            var box = new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Background = Ui.B("#102A4C"), BorderBrush = Ui.B("#17FFFFFF"), BorderThickness = new Thickness(1) };
-            var placeholder = Ui.Glyph(a.Glyph, Ui.Alpha(a.Color, 0x90), 48, 1.2);
-            placeholder.HorizontalAlignment = HorizontalAlignment.Center;
-            var g = new Grid { Children = { placeholder } };
-            var v = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Stop, IsMuted = true, Stretch = Stretch.UniformToFill };
-            v.MediaEnded += (_, __) => { v.Position = TimeSpan.Zero; v.Play(); };
-            v.MediaOpened += (_, __) => placeholder.Visibility = Visibility.Collapsed;
-            v.MediaFailed += (_, e) => Log.Write("vídeo " + a.Id + ": " + e.ErrorException?.Message);
-            g.Children.Add(v);
-            box.Child = g;
-            box.SizeChanged += (_, e) =>
-            {
-                if (Math.Abs(box.Height - e.NewSize.Width * 9 / 16) > 0.5) box.Height = e.NewSize.Width * 9 / 16;
-                g.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, box.ActualWidth - 2), Math.Max(0, box.ActualHeight - 2)), 5, 5);
-            };
-            try { v.Source = new Uri(a.VideoSource); v.Play(); } catch { }
-            _video = v;
-            return box;
-        }
-
         void AfterChange()
         {
             BuildNav();
@@ -191,12 +65,12 @@ namespace Utilo
             if (mine.Count == 0)
             {
                 var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0) };
-                var ic = Ui.Icon("\uE71D", 40, "#6A6A6A");
+                var ic = Ui.Icon("\uE8F1", 40, "#6A6A6A");
                 sp.Children.Add(ic);
                 var t = Ui.T("Nenhuma extensão instalada", 15, "#D6D6D6");
                 t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 16, 0, 18);
                 sp.Children.Add(t);
-                var b = Ui.Button("Abrir a Loja", "\uE719", "accent", (_, __) => Go("loja"));
+                var b = Ui.Button("Abrir a Loja", "\uE80F", "accent", (_, __) => Go("loja"));
                 b.HorizontalAlignment = HorizontalAlignment.Center;
                 sp.Children.Add(b);
                 list.Children.Add(sp);
@@ -241,6 +115,13 @@ namespace Utilo
                 re.Click += (_, e) => { e.Handled = true; _app.Restart("meusapps"); };
                 btns.Children.Add(re);
             }
+            if (_app.Host.CanLaunch(a))
+            {
+                bool fav = App.Config.Pinned.Contains(a.Id);
+                var star = Ui.IconButton(fav ? "\uE735" : "\uE734", fav ? "Tirar dos favoritos" : "Favoritar", (_, e) => { e.Handled = true; SetFavorite(a, !App.Config.Pinned.Contains(a.Id)); Refresh(); });
+                if (fav) ((TextBlock)star.Content).Foreground = Ui.B("#FCD34D");
+                btns.Children.Add(star);
+            }
             btns.Children.Add(Ui.IconButton("\uE74D", "Excluir", (_, e) => { e.Handled = true; AskRemove(a); }));
             var more = Ui.IconButton("\uE712", "Opções", (_, e) => { e.Handled = true; OpenOptions(a); });
             more.Margin = new Thickness(2, 0, -4, 0);
@@ -256,6 +137,14 @@ namespace Utilo
             return card;
         }
 
+        void SetFavorite(Addon a, bool on)
+        {
+            App.Config.Pinned.Remove(a.Id);
+            if (on) App.Config.Pinned.Add(a.Id);
+            App.Config.Save();
+            BuildNav();
+        }
+
         static T FindParent<T>(DependencyObject d) where T : DependencyObject
         {
             while (d != null) { if (d is T t) return t; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); }
@@ -266,7 +155,7 @@ namespace Utilo
         void OpenOptions(Addon a)
         {
             var dock = new DockPanel();
-            var head = PanelHead(a, "Versão " + a.InstalledVersionText);
+            var head = PanelHead(a, "Versão " + a.InstalledVersionText + (string.IsNullOrEmpty(a.SizeText) ? "" : "  ·  " + a.SizeText));
             DockPanel.SetDock(head, Dock.Top);
             dock.Children.Add(head);
 
@@ -287,13 +176,11 @@ namespace Utilo
             }), "\uE7E8"));
             if (_app.Host.CanLaunch(a))
             {
-                sp.Children.Add(Ui.SettingRow("Fixar no menu", null, Ui.Switch(App.Config.Pinned.Contains(a.Id), on =>
+                sp.Children.Add(Ui.SettingRow("Favorito", "Aparece no menu da esquerda para abrir com um clique.", Ui.Switch(App.Config.Pinned.Contains(a.Id), on =>
                 {
-                    App.Config.Pinned.Remove(a.Id);
-                    if (on) App.Config.Pinned.Add(a.Id);
-                    App.Config.Save();
-                    BuildNav();
-                }), "\uE718"));
+                    SetFavorite(a, on);
+                    RebuildUnderPanel();
+                }), "\uE734"));
                 sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a), "\uE765"));
             }
             if (_app.Host.HasOwnSettings(a))

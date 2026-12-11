@@ -13,9 +13,6 @@ rm -rf publish && mkdir -p publish/complementos publish/extensoes
 # cada extensão tem a própria versão (<Version> do .csproj dela); o catálogo é acertado antes de entrar no Utilo
 EXTS=$(python3 tools/catalogo.py)
 
-./shell/build.sh
-dotnet publish src/Utilo/Utilo.csproj -c Release -o publish
-
 # publish/complementos: vão dentro do instalador de teste
 # publish/extensoes: Utilo-<id>-<versao>.zip, para o lançamento "extensoes" no GitHub
 while read -r id dir ver; do
@@ -26,7 +23,12 @@ while read -r id dir ver; do
   cp "publish/complementos/Utilo-$id.zip" "publish/extensoes/Utilo-$id-$ver.zip"
   rm -rf "$out"
 done <<< "$EXTS"
+# o peso de cada extensão entra no catálogo antes de ele ir para dentro do Utilo
+python3 tools/catalogo.py --tamanhos publish/complementos
 cp extensoes/catalogo.json publish/complementos/catalogo.json
+
+./shell/build.sh
+dotnet publish src/Utilo/Utilo.csproj -c Release -o publish
 
 pkg=$(mktemp -d)
 cp -r package/Assets "$pkg/"

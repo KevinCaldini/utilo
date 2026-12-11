@@ -23,7 +23,7 @@ namespace Utilo
     /// </summary>
     public sealed partial class HubWindow : Window
     {
-        const double NavCollapsed = 52, NavExpanded = 244;
+        const double NavCollapsed = 76, NavExpanded = 248;
         static readonly string[] Order = { "loja", "meusapps", "config", "sobre" };
 
         readonly App _app;
@@ -39,7 +39,6 @@ namespace Utilo
         readonly Button _maxBtn;
         string _page;
         FrameworkElement _view;
-        MediaElement _video;
 
         public HubWindow(App app)
         {
@@ -105,6 +104,7 @@ namespace Utilo
             _panel.Child = _panelHost;
             _overlay.Children.Add(_panel);
             stack.Children.Add(_overlay);
+            stack.Children.Add(_expandLayer);
             stack.Children.Add(_dialogLayer);
             content.Child = stack;
             body.Children.Add(content);
@@ -146,6 +146,7 @@ namespace Utilo
         void HideHub()
         {
             ClosePanel(true);
+            CloseExpand(true);
             CloseDialog();
             Hide();
         }
@@ -156,6 +157,7 @@ namespace Utilo
             if (e.Key == Key.Escape)
             {
                 if (_dialogLayer.Visibility == Visibility.Visible) CloseDialog();
+                else if (CloseExpand(false)) { }
                 else if (_panelOpen) ClosePanel();
                 else HideHub();
                 e.Handled = true;
@@ -196,26 +198,31 @@ namespace Utilo
 
         void BuildNav()
         {
+            bool open = App.Config.NavExpanded;
             _navTop.Children.Clear();
-            var burger = NavButton("\uE700", null, "Menu", null, null, false);
-            burger.Click += (_, __) => ToggleNav();
-            burger.Margin = new Thickness(0, 2, 0, 6);
-            _navTop.Children.Add(burger);
-            _navTop.Children.Add(NavPage("\uE719", "Loja", "loja"));
-            _navTop.Children.Add(NavPage("\uE71D", "Meus Apps", "meusapps"));
+            // recolhido: ícone de abrir o painel; aberto: setinha para a esquerda no canto direito
+            var toggle = new Button
+            {
+                Style = Ui.Res<Style>("HubNavBtn"), Height = 40, Margin = new Thickness(0, 2, 0, 8),
+                Content = Ui.Icon(open ? "\uE76B" : "\uE8A0", open ? 13 : 17, "#D6D6D6"),
+                HorizontalContentAlignment = open ? HorizontalAlignment.Right : HorizontalAlignment.Center,
+                ToolTip = open ? "Recolher o menu" : "Abrir o menu", Name = "nav_menu"
+            };
+            if (open) { toggle.Width = 40; toggle.HorizontalAlignment = HorizontalAlignment.Right; }
+            toggle.Click += (_, __) => ToggleNav();
+            _navTop.Children.Add(toggle);
+            _navTop.Children.Add(NavPage("\uE80F", "Loja", "loja", true));
+            _navTop.Children.Add(NavPage("\uE8F1", "Meus Apps", "meusapps", true));
 
             _navPins.Children.Clear();
             var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed).ToList();
             if (pins.Count > 0)
             {
-                var head = new Grid { Height = 30, Margin = new Thickness(0, 10, 0, 2) };
-                head.Children.Add(new Border { Height = 1, Background = Ui.B("#1AFFFFFF"), Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = App.Config.NavExpanded ? 0 : 1 });
-                head.Children.Add(new TextBlock { Text = "Favoritos", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Ui.B("#9C9C9C"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = App.Config.NavExpanded ? 1 : 0 });
-                head.Tag = "pinhead";
-                _navPins.Children.Add(head);
+                if (open) _navPins.Children.Add(new TextBlock { Text = "Favoritos", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Ui.B("#9C9C9C"), Margin = new Thickness(14, 14, 0, 6) });
+                else _navPins.Children.Add(new Border { Height = 1, Background = Ui.B("#1AFFFFFF"), Margin = new Thickness(14, 12, 14, 8) });
                 foreach (var a in pins)
                 {
-                    var b = NavButton(null, a, a.Title, null, null, false);
+                    var b = NavButton(null, a, a.Title, a.Id, false, false);
                     var addon = a;
                     b.Click += (_, __) => Launch(addon);
                     _navPins.Children.Add(b);
@@ -223,41 +230,58 @@ namespace Utilo
             }
 
             _navBottom.Children.Clear();
-            _navBottom.Children.Add(NavPage("\uE713", "Configurações", "config"));
-            _navBottom.Children.Add(NavPage("\uE946", "Sobre", "sobre"));
-            UpdateNavTips();
+            _navBottom.Children.Add(NavPage("\uE713", "Configurações", "config", false));
+            _navBottom.Children.Add(NavPage("\uE946", "Sobre", "sobre", false));
         }
 
-        Button NavPage(string glyph, string text, string page)
+        Button NavPage(string glyph, string text, string page, bool big)
         {
-            var b = NavButton(glyph, null, text, null, page, _page == page);
+            var b = NavButton(glyph, null, text, page, _page == page, big);
             b.Click += (_, __) => Go(page);
             return b;
         }
 
-        Button NavButton(string glyph, Addon addon, string text, UIElement right, string page, bool selected)
-        {
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            FrameworkElement icon = addon != null ? Ui.Glyph(addon.Glyph, addon.Color, 16) : Ui.Icon(glyph, 16, "#E6E6E6");
-            icon.HorizontalAlignment = HorizontalAlignment.Center;
-            g.Children.Add(icon);
-            var t = new TextBlock { Text = text, FontSize = 13.5, Foreground = Ui.B("#F0F0F0"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 0, 8, 1) };
-            Grid.SetColumn(t, 1);
-            g.Children.Add(t);
-            var b = new Button { Style = Ui.Res<Style>("HubNavBtn"), Content = g, Tag = selected ? "sel" : null };
-            b.SetValue(FrameworkElement.NameProperty, "nav_" + (page ?? addon?.Id ?? "menu"));
-            b.DataContext = text;
-            return b;
-        }
-
-        void UpdateNavTips()
+        /// <summary>
+        /// Item do menu no estilo da Microsoft Store. Recolhido: ícone grande com o nome embaixo (Loja e Meus Apps)
+        /// ou só o ícone, com a dica ao passar o mouse. Aberto: ícone e nome lado a lado.
+        /// </summary>
+        Button NavButton(string glyph, Addon addon, string text, string key, bool selected, bool big)
         {
             bool open = App.Config.NavExpanded;
-            foreach (var p in new[] { _navTop, _navPins, _navBottom })
-                foreach (var b in p.Children.OfType<Button>())
-                    b.ToolTip = open && b.Name != "nav_menu" ? null : b.DataContext as string;
+            FrameworkElement Icon(double size) => addon != null ? Ui.Glyph(addon.Glyph, addon.Color, size) : Ui.Icon(glyph, size, "#E6E6E6");
+            UIElement content;
+            double height;
+            if (open)
+            {
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+                g.ColumnDefinitions.Add(new ColumnDefinition());
+                var ic = Icon(big ? 20 : 18); ic.HorizontalAlignment = HorizontalAlignment.Center;
+                g.Children.Add(ic);
+                var t = new TextBlock { Text = text, FontSize = big ? 14.5 : 13.5, Foreground = Ui.B("#F0F0F0"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 8, 1) };
+                Grid.SetColumn(t, 1); g.Children.Add(t);
+                content = g;
+                height = big ? 48 : 42;
+            }
+            else if (big)
+            {
+                var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var ic = Icon(22); ic.HorizontalAlignment = HorizontalAlignment.Center;
+                sp.Children.Add(ic);
+                sp.Children.Add(new TextBlock { Text = text, FontSize = 11, Foreground = Ui.B("#D6D6D6"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                content = sp;
+                height = 62;
+            }
+            else
+            {
+                var ic = Icon(addon != null ? 20 : 18); ic.HorizontalAlignment = HorizontalAlignment.Center;
+                content = new Grid { Children = { ic } };
+                height = 44;
+            }
+            var b = new Button { Style = Ui.Res<Style>("HubNavBtn"), Content = content, Tag = selected ? "sel" : null, Height = height, Margin = new Thickness(0, 2, 0, 2) };
+            b.SetValue(FrameworkElement.NameProperty, "nav_" + (key ?? "x"));
+            if (!open && !big) b.ToolTip = text;
+            return b;
         }
 
         void ToggleNav()
@@ -265,13 +289,10 @@ namespace Utilo
             App.Config.NavExpanded = !App.Config.NavExpanded;
             App.Config.Save();
             var to = App.Config.NavExpanded ? NavExpanded : NavCollapsed;
+            BuildNav();
             _nav.BeginAnimation(WidthProperty, new DoubleAnimation(_nav.ActualWidth, to, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            foreach (var head in _navPins.Children.OfType<Grid>().Where(x => (string)x.Tag == "pinhead"))
-            {
-                head.Children[0].BeginAnimation(OpacityProperty, new DoubleAnimation(App.Config.NavExpanded ? 0 : 1, TimeSpan.FromMilliseconds(150)));
-                head.Children[1].BeginAnimation(OpacityProperty, new DoubleAnimation(App.Config.NavExpanded ? 1 : 0, TimeSpan.FromMilliseconds(150)));
-            }
-            UpdateNavTips();
+            foreach (var p in new[] { _navTop, _navPins, _navBottom })
+                p.BeginAnimation(OpacityProperty, new DoubleAnimation(0.4, 1, TimeSpan.FromMilliseconds(220)));
         }
 
         void MarkNav()
@@ -286,6 +307,7 @@ namespace Utilo
         public void Go(string page, bool animate = true)
         {
             ClosePanel(true);
+            CloseExpand(true);
             CloseDialog();
             int from = Array.IndexOf(Order, _page ?? ""), to = Array.IndexOf(Order, page);
             bool forward = from < 0 || to >= from;
@@ -407,7 +429,6 @@ namespace Utilo
         void ClosePanel(bool now = false)
         {
             if (_overlay.Visibility != Visibility.Visible) return;
-            _video?.Stop();
             _capture = null;
             _panelOpen = false;
             int gen = ++_panelGen;
@@ -493,7 +514,7 @@ namespace Utilo
         public void CatalogChanged()
         {
             if (!IsVisible) return;
-            if (_panelOpen) return; // não mexe com o painel aberto
+            if (_panelOpen || _expandLayer.Visibility == Visibility.Visible) return; // não mexe com o painel aberto
             if (_page == "loja" || _page == "meusapps" || _page == "config") Refresh();
         }
 

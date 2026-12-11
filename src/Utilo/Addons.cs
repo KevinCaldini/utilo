@@ -68,7 +68,11 @@ namespace Utilo
     /// </summary>
     public sealed class Addon
     {
-        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256;
+        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256, Release;
+        /// <summary>Tamanho do pacote em bytes (o build escreve no catálogo).</summary>
+        public long Size;
+        /// <summary>Aparece em Recomendados.</summary>
+        public bool Featured;
         public Brush Color;
         /// <summary>Tem uma tela para abrir (clicar na linha em Meus Apps aciona a ferramenta).</summary>
         public bool Opens;
@@ -114,6 +118,9 @@ namespace Utilo
                     Shortcut = S("atalho"), Glyph = S("glyph") ?? "M4,4 H16 V16 H4 Z", ColorHex = S("cor") ?? "#4CC2FF",
                     Url = S("url"), Sha256 = S("sha256"),
                     Opens = e.TryGetProperty("abre", out var o) && o.ValueKind == JsonValueKind.True,
+                    Featured = e.TryGetProperty("destaque", out var f) && f.ValueKind == JsonValueKind.True,
+                    Size = e.TryGetProperty("tamanho", out var z) && z.ValueKind == JsonValueKind.Number ? z.GetInt64() : 0,
+                    Release = S("lancamento"),
                 };
                 if (string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Assembly)) continue;
                 try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch { a.Color = Brushes_.Accent; }
@@ -204,6 +211,28 @@ namespace Utilo
 
         /// <summary>O instalador de teste trouxe uma cópia diferente da instalada.</summary>
         public bool LocalUpdate => Installed && File.Exists(LocalZip) && UpdateAvailable;
+
+        /// <summary>Imagem de capa (um quadro do vídeo), do instalador ou do GitHub.</summary>
+        public string PosterSource
+        {
+            get
+            {
+                var f = Path.Combine(AppContext.BaseDirectory, "videos", Id + ".jpg");
+                return File.Exists(f) ? f : VideoBase + Id + ".jpg";
+            }
+        }
+
+        /// <summary>"7 MB", "340 KB"... vazio quando o catálogo não diz.</summary>
+        public string SizeText
+        {
+            get
+            {
+                if (Size <= 0) return "";
+                if (Size < 1024 * 1024) return Math.Max(1, (int)Math.Round(Size / 1024.0)) + " KB";
+                double mb = Size / (1024.0 * 1024.0);
+                return (mb < 10 ? mb.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) : Math.Round(mb).ToString()) + " MB";
+            }
+        }
 
         public string VideoSource
         {

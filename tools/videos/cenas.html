@@ -204,6 +204,155 @@ SC.prateleira={dur:8.4,cam:[760,330,1.2],build(){
   caps(t,[[0.2,2.4,'Arraste um arquivo e chacoalhe o mouse'],[2.55,4.3,'Ele fica guardado na Prateleira'],[4.45,8.3,'Depois é só arrastar para onde quiser']]);
 }};
 
+// ================================================================ extensões novas
+function win(id,x,y,w,h,title,body,icon=''){return `<div class="win" id="${id}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="bar" style="height:34px">${icon}<span style="margin-left:${icon?10:0}px;flex:1">${title}</span><span style="opacity:.6;letter-spacing:14px">— ▢ ✕</span></div><div style="position:relative;height:calc(100% - 34px)">${body}</div></div>`;}
+function desk(items,x=40,y=40){return items.map((f,i)=>`<div class="fi" id="${f[0]}" style="position:absolute;left:${x}px;top:${y+i*104}px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)">${f[1]}<div class="nm">${f[2]}</div></div>`).join('');}
+const PHOTO=`<svg width="100%" height="100%" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".55" stop-color="#ff5e7e"/><stop offset="1" stop-color="#6a3cc9"/></linearGradient></defs><rect width="400" height="260" fill="url(#sky)"/><circle cx="290" cy="120" r="44" fill="#ffd36b"/><path d="M0 200 L90 130 L160 185 L240 120 L330 190 L400 150 L400 260 L0 260Z" fill="#2b1f4f"/><path d="M0 230 L120 175 L210 225 L300 180 L400 220 L400 260 L0 260Z" fill="#1a1433"/></svg>`;
+const GL={drop:'M13.6,2.6 a2.1,2.1 0 0 1 3,3 L14.4,7.8 L15.4,8.8 L14,10.2 L9.8,6 L11.2,4.6 L12.2,5.6 Z M10.6,6.8 L4.4,13 L3.6,16.4 L7,15.6 L13.2,9.4',
+ cam:'M3,6.5 a1.5,1.5 0 0 1 1.5,-1.5 H6.5 L8,3 H12 L13.5,5 H15.5 a1.5,1.5 0 0 1 1.5,1.5 V15 a1.5,1.5 0 0 1 -1.5,1.5 H4.5 A1.5,1.5 0 0 1 3,15 Z M10,7.5 a3,3 0 1 0 0.01,0 Z',
+ rev:'M4.5,10 a5.5,5.5 0 1 0 1.6,-3.9 M4,3.5 v3.2 h3.2 M10,7 v3.2 l2.2,1.6',box:'M3,5 h14 v4 h-14 Z M4,9 v7 h12 v-7 M8,12 h4',arrow:'M4,16 L15,5 M8,5 H15 V12'};
+
+SC.contagotas={dur:7.2,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=win('w1',90,60,640,440,'Fotos — praia.jpg',`<div style="position:absolute;inset:0">${PHOTO}</div>`)+
+  `<div class="fly" id="lp" style="left:0;top:0;width:150px;opacity:0;border-radius:8px"><div id="zm" style="height:110px;display:grid;grid-template-columns:repeat(15,1fr)"></div>
+   <div style="display:flex;align-items:center;padding:8px 10px"><span id="sw" style="width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,.2)"></span><div style="margin-left:9px"><div id="hx" style="font:600 13px Consolas,monospace"></div><div class="d" style="margin:0">Cor exata</div></div></div></div>
+  <div class="fly" id="pal" style="left:820px;top:90px;width:340px;height:440px;padding:14px;opacity:0">
+   <div style="display:flex;align-items:center;margin-bottom:14px">${ICO(GL.drop,'#4CC2FF',16)}<span style="margin-left:10px;font-size:12.5px">Conta-gotas</span></div>
+   <div style="display:flex;gap:8px;margin-bottom:12px"><div class="card" style="flex:1;text-align:center">Cor exata</div><div class="card" style="flex:1;text-align:center">Cor inteligente</div></div>
+   <div class="h" style="margin:6px 0 8px">Recentes</div><div id="rec" style="display:flex;gap:6px"></div>
+   <div class="h" style="margin:16px 0 8px">Inspeção</div>
+   <div id="tone" style="display:flex;height:34px;border-radius:6px;overflow:hidden"></div>
+   <div id="fmts" style="margin-top:10px"></div></div>
+   <div class="fly" id="ok" style="left:930px;top:470px;padding:7px 14px;opacity:0">Copiado!</div>`;
+  const rec=['#3b82f6','#22c55e','#eab308','#a855f7','#ef4444','#14b8a6','#f97316','#64748b'];
+  $('rec').innerHTML='<span id="newc" style="width:28px;height:28px;border-radius:6px;transform:scale(0)"></span>'+rec.map(c=>`<span style="width:28px;height:28px;border-radius:6px;background:${c}"></span>`).join('');
+},render(t){
+  const K=[[0,640,560],[1.0,380,250],[2.2,520,200],[2.6,510,190],[3.0,510,190],[7.2,510,190]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[2.9]),t<3.0?1:1-P(t,3.0,3.2));
+  const pick=[255,Math.round(lerp(150,215,P(t,1,2.6))),Math.round(lerp(110,107,P(t,1,2.6)))];
+  const hex='#'+pick.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  const lp=$('lp');lp.style.left=(cx+20)+'px';lp.style.top=(cy+20)+'px';lp.style.opacity=Math.min(P(t,.9,1.1),1-P(t,2.95,3.05));
+  let z='';for(let i=0;i<165;i++){const k=(i%15-7)*6+(Math.floor(i/15)-5)*4;z+=`<span style="background:rgb(${pick[0]},${clamp(pick[1]+k,0,255)},${clamp(pick[2]-k,0,255)});${i==82?'outline:1.5px solid #fff;z-index:2':''}"></span>`;}
+  $('zm').innerHTML=z;$('sw').style.background=hex;$('hx').textContent=hex;
+  const pv=EO(P(t,3.1,3.4));const pal=$('pal');pal.style.opacity=pv;pal.style.transform=`translateY(${(1-pv)*30}px)`;
+  const nc=$('newc');nc.style.background='#FFD76B';nc.style.transform=`scale(${EO(P(t,3.5,3.8))})`;
+  $('tone').innerHTML=['#7a5a10','#b88a1c','#FFD76B','#FFD76B','#ffe39b','#fff0cc'].map((c,i)=>`<span style="flex:1;background:${c};${i==2?'outline:2px solid #fff;outline-offset:-2px':''}"></span>`).join('');
+  $('tone').style.opacity=P(t,3.7,4.0);
+  $('fmts').innerHTML=[['HEX','#FFD76B'],['RGB','rgb(255, 215, 107)'],['CSS','--amarelo-sol: #FFD76B;']].map(f=>`<div class="row" style="opacity:${P(t,4.0,4.4)}"><div class="rt"><div class="d" style="margin:0">${f[0]}</div><div style="font:12.5px Consolas,monospace">${f[1]}</div></div>${ICO(G.copy,'#bbb',14)}</div>`).join('');
+  pop($('ok'),Math.min(EO(P(t,3.2,3.4)),1-P(t,4.6,4.9)),6);
+  caps(t,[[0.2,3.0,'Aponte para qualquer cor da tela'],[3.15,7.1,'Ela vai para a paleta com HEX, RGB, CSS e .NET']]);
+}};
+
+SC.colagem={dur:8.0,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=win('web',60,50,560,300,'Navegador — receita.com',`<div style="padding:22px 26px"><div id="src" style="font:700 26px Georgia,serif;color:#ff7a59;background:rgba(255,122,89,.12)">Bolo de cenoura</div><div style="font:15px Georgia,serif;color:#ddd;margin-top:10px;line-height:1.6">Rende 12 fatias e fica pronto em 40 minutos.</div></div>`)+
+  win('chat',660,60,560,330,'WhatsApp',`<div style="position:absolute;left:16px;right:16px;bottom:16px" class="box" id="in"><span id="plain" style="opacity:0">Bolo de cenoura</span></div><div style="position:absolute;right:16px;top:20px;background:#1f5d45;border-radius:8px;padding:8px 12px">Manda a receita?</div>`)+
+  win('doc',360,400,620,230,'Documento — Word',`<div style="background:#f3f3f3;position:absolute;inset:0;padding:24px 30px"><div id="rich" style="opacity:0;font:700 26px Georgia,serif;color:#ff7a59">Bolo de cenoura</div></div>`);
+},render(t){
+  $('key').textContent=t<4.6?'Ctrl + V':'Ctrl + V';$('key').style.opacity=Math.min(P(t,1.6,1.8),1-P(t,2.6,2.8))+Math.min(P(t,4.8,5.0),1-P(t,5.8,6.0));
+  const K=[[0,640,560],[1.2,900,350],[4.2,900,350],[4.6,660,560],[8,660,560]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.3,4.7]));
+  const s=$('src');s.style.outline=(t>.3&&t<1.2)?'2px solid #4CC2FF':'none';
+  $('plain').style.opacity=P(t,2.0,2.2);$('rich').style.opacity=P(t,5.2,5.4);
+  $('chat').style.outline=(t>1.2&&t<4.3)?'1px solid rgba(76,194,255,.6)':'';$('doc').style.outline=t>4.6?'1px solid rgba(76,194,255,.6)':'';
+  caps(t,[[0.2,1.5,'Copie um texto com formatação'],[1.6,4.4,'No chat ele chega limpo'],[4.6,7.9,'No editor de documentos, com a formatação']]);
+}};
+
+SC.print={dur:8.4,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=win('w1',120,60,720,460,'Relatório de vendas',`<div style="padding:20px"><div class="h" style="font-size:16px">Vendas por mês</div><div style="display:flex;align-items:flex-end;gap:16px;height:220px;margin-top:24px">${[50,80,65,120,150,110,170].map((h,i)=>`<div style="flex:1;height:${h}px;background:${i==6?'#4CC2FF':'#3a5f86'};border-radius:4px 4px 0 0"></div>`).join('')}</div></div>`)+
+  `<svg id="dim" class="abs" width="1280" height="720" style="left:0;top:0;opacity:0;z-index:20"><defs><mask id="mk"><rect width="1280" height="720" fill="#fff"/><rect id="hole" fill="#000"/></mask></defs><rect width="1280" height="720" fill="rgba(0,0,0,.5)" mask="url(#mk)"/><rect id="frm" fill="none" stroke="#4CC2FF" stroke-width="1.5"/></svg>
+  <div class="fly" id="ed" style="left:700px;top:120px;width:500px;height:400px;opacity:0;z-index:25"><div style="display:flex;align-items:center;padding:10px 14px">${ICO(GL.cam,'#4CC2FF',16)}<span style="margin-left:10px;flex:1">Print</span><span class="chip on" style="flex:none;width:34px">↗</span><span class="chip" style="flex:none;width:34px;margin-left:5px">▭</span><span class="chip" style="flex:none;width:34px;margin-left:5px">▮</span><span class="acc" id="cp" style="margin-left:14px">Copiar</span></div>
+   <div style="margin:6px 16px;height:320px;background:#202020;border-radius:4px;position:relative;overflow:hidden"><div style="display:flex;align-items:flex-end;gap:14px;height:240px;padding:30px 24px 0">${[110,80,150,170].map((h,i)=>`<div style="flex:1;height:${h}px;background:${i==3?'#4CC2FF':'#3a5f86'};border-radius:4px 4px 0 0"></div>`).join('')}</div>
+   <svg class="abs" style="left:0;top:0" width="468" height="320"><line id="ar" x1="120" y1="250" x2="120" y2="250" stroke="#FF4D4F" stroke-width="6" stroke-linecap="round"/><polygon id="ah" points="" fill="#FF4D4F"/></svg></div></div>
+  <div class="fly" id="ok" style="left:880px;top:540px;padding:7px 14px;opacity:0;z-index:26">Copiado! Some depois de colar</div>`;
+},render(t){
+  const K=[[0,640,600],[0.8,470,170],[1.0,470,170],[2.0,820,420],[2.2,820,420],[3.0,830,420],[3.3,820,410],[3.6,960,250],[4.0,960,250],[4.4,1160,140],[8.4,1160,140]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.0,2.05,3.6,4.45]));
+  $('key').textContent='Atalho do Print';$('key').style.opacity=Math.min(P(t,.1,.3),1-P(t,.8,1.0));
+  const d=$('dim');d.style.opacity=Math.min(P(t,.4,.6),1-P(t,2.1,2.3));
+  const x2=t<1?470:Math.min(cx,820),y2=t<1?170:Math.min(cy,420);
+  for(const id of ['hole','frm']){const r=$(id);r.setAttribute('x',470);r.setAttribute('y',170);r.setAttribute('width',Math.max(0,x2-470));r.setAttribute('height',Math.max(0,y2-170));}
+  const ev=EO(P(t,2.2,2.5));const ed=$('ed');ed.style.opacity=Math.min(ev,1-P(t,4.6,4.8));ed.style.transform=`translateY(${(1-ev)*24}px)`;
+  const ap=E(P(t,3.6,4.0));const X2=lerp(120,350,ap),Y2=lerp(250,70,ap);const ar=$('ar');ar.setAttribute('x2',X2);ar.setAttribute('y2',Y2);
+  if(ap>.05){const ang=Math.atan2(Y2-250,X2-120),hx=X2+Math.cos(ang)*8,hy=Y2+Math.sin(ang)*8,l=20,w=12;$('ah').setAttribute('points',`${hx},${hy} ${hx-Math.cos(ang)*l+Math.sin(ang)*w},${hy-Math.sin(ang)*l-Math.cos(ang)*w} ${hx-Math.cos(ang)*l-Math.sin(ang)*w},${hy-Math.sin(ang)*l+Math.cos(ang)*w}`);}
+  pop($('ok'),Math.min(EO(P(t,4.5,4.7)),1-P(t,7.9,8.3)),6);
+  caps(t,[[0.15,2.2,'Arraste para escolher a área'],[2.3,4.4,'Marque com setas, destaques ou recorte'],[4.5,8.3,'Copie e cole. O arquivo some sozinho']]);
+}};
+
+SC.pip={dur:8.0,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=win('vid',80,50,700,430,'Aula ao vivo — navegador',`<div id="screen" style="position:absolute;left:20px;top:16px;width:420px;height:240px;border-radius:6px;overflow:hidden;background:#000"></div><div style="position:absolute;left:460px;top:16px;right:20px;color:#bbb;font-size:12px;line-height:22px">Chat da aula<br>Ana: ótima explicação<br>Leo: pode repetir?<br>Bia: 👏</div>`)+
+  win('doc',360,200,760,420,'Anotações — Bloco de Notas',`<div style="padding:20px;font:14px Consolas,monospace;color:#ddd;line-height:24px" id="notes"></div>`)+
+  `<svg id="dim" class="abs" width="1280" height="720" style="left:0;top:0;opacity:0;z-index:20"><defs><mask id="mk2"><rect width="1280" height="720" fill="#fff"/><rect id="hole2" fill="#000"/></mask></defs><rect width="1280" height="720" fill="rgba(0,0,0,.5)" mask="url(#mk2)"/><rect id="frm2" fill="none" stroke="#4CC2FF" stroke-width="1.5"/></svg>
+  <div id="pip" class="abs" style="left:860px;top:420px;width:336px;height:192px;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.18);opacity:0;z-index:35;background:#000"><div id="pscreen" style="width:100%;height:100%"></div></div>`;
+},render(t){
+  const frame=k=>`<div style="width:100%;height:100%;background:linear-gradient(${120+k*40}deg,#1e3a8a,#0ea5e9 ${50+Math.sin(k*3)*20}%,#22c55e);position:relative"><div style="position:absolute;left:${20+((k*60)%300)}px;top:60%;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.85)"></div><div style="position:absolute;left:14px;top:12px;color:#fff;font:600 14px Segoe UI">Equação do 2º grau</div></div>`;
+  $('screen').innerHTML=frame(t);$('pscreen').innerHTML=frame(t);
+  const doc=$('doc');doc.style.zIndex=t>3.2?10:1;$('vid').style.zIndex=t>3.2?1:5;
+  $('key').textContent='Atalho do PiP';$('key').style.opacity=Math.min(P(t,.1,.3),1-P(t,.8,1.0));
+  const K=[[0,640,600],[0.8,100,66],[1.0,100,66],[2.0,520,322],[2.2,520,322],[3.2,700,400],[8,700,400]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.0,2.1]));
+  $('dim').style.opacity=Math.min(P(t,.4,.6),1-P(t,2.1,2.3));
+  const x2=t<1?100:Math.min(cx,520),y2=t<1?66:Math.min(cy,322);
+  for(const id of ['hole2','frm2']){const r=$(id);r.setAttribute('x',100);r.setAttribute('y',66);r.setAttribute('width',Math.max(0,x2-100));r.setAttribute('height',Math.max(0,y2-66));}
+  const pv=EO(P(t,2.3,2.6));const p=$('pip');p.style.opacity=pv;p.style.transform=`translateY(${(1-pv)*24}px)`;
+  const txt='Δ = b² − 4ac\nx = (−b ± √Δ) / 2a\nExemplo: x² − 5x + 6 = 0';$('notes').innerText=txt.slice(0,Math.round(txt.length*P(t,3.6,7.2)));
+  caps(t,[[0.15,2.3,'Escolha um pedaço de qualquer janela'],[2.4,8,'Ele fica ao vivo, por cima de tudo']]);
+}};
+
+SC.camadas={dur:8.0,cam:[640,330,1.0],build(){
+  const L1=[['a1',FOLDER(),'Projetos'],['a2',DOCF('#2563eb','DOC'),'Proposta.docx'],['a3',DOCF('#16a34a','XLS'),'Orçamento.xlsx']];
+  const L2=[['b1',FOLDER(),'Jogos'],['b2',DOCF('#dc2626','MP4'),'Gameplay.mp4'],['b3',DOCF('#a855f7','PNG'),'Wallpaper.png']];
+  const ic=(g,c,on,id)=>`<span id="${id}" style="width:38px;height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:${on?'rgba(255,255,255,.12)':'transparent'}">${g.startsWith('W')?`<svg width="15" height="15" viewBox="0 0 20 20"><path d="M3,3 h6.5 v6.5 h-6.5 Z M10.5,3 h6.5 v6.5 h-6.5 Z M3,10.5 h6.5 v6.5 h-6.5 Z M10.5,10.5 h6.5 v6.5 h-6.5 Z" fill="${c}"/></svg>`:ICO(g,c,17)}</span>`;
+  $('scene').innerHTML=`<div id="d1" class="abs" style="inset:0">${desk(L1)}</div><div id="d2" class="abs" style="inset:0;opacity:0">${desk(L2)}</div>
+  <div id="isl" class="abs" style="left:50%;top:0;transform:translateX(-50%);height:6px;width:120px;background:rgba(32,32,32,.95);border:1px solid rgba(255,255,255,.18);border-top:none;border-radius:0 0 14px 14px;overflow:hidden;z-index:40;display:flex;align-items:center;justify-content:center;gap:2px">
+   <div id="row" style="display:flex;gap:2px;opacity:0">${ic('W','#4CC2FF',1,'l0')}${ic('M4,3 H14 L16,5 V17 H4 Z','#5ED47A',0,'l1')}${ic('M3,7 h14 v8 h-14 Z M7,7 V5 h6 v2','#FFB04C',0,'l2')}<span style="width:1px;height:18px;background:rgba(255,255,255,.15);margin:0 6px"></span>${ICO(G.plus,'#ccc',15)}</div></div>`;
+},render(t){
+  const l2=rect('l2');
+  const K=[[0,640,500],[1.0,640,4],[1.4,l2.x,l2.y],[2.6,l2.x,l2.y],[3.2,700,300],[8,700,300]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[2.5]));
+  const op=Math.min(EO(P(t,1.0,1.3)),1-P(t,3.0,3.3));const isl=$('isl');isl.style.height=lerp(6,50,op)+'px';isl.style.width=lerp(120,230,op)+'px';$('row').style.opacity=op;
+  const sw=E(P(t,2.6,3.1));$('d1').style.transform=`translateX(${-sw*500}px)`;$('d1').style.opacity=1-sw;$('d2').style.transform=`translateX(${(1-sw)*500}px)`;$('d2').style.opacity=sw;
+  $('l0').style.background=t<2.55?'rgba(255,255,255,.12)':'transparent';$('l2').style.background=t>=2.55?'rgba(255,255,255,.12)':'transparent';
+  caps(t,[[0.2,2.5,'A ilha no alto mostra suas camadas'],[2.6,7.9,'Cada camada tem os próprios arquivos e atalhos']]);
+}};
+
+SC.caixas={dur:8.0,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=desk([['g1',DOCF('#2563eb','DOC'),'Contrato.docx'],['g2',DOCF('#16a34a','XLS'),'Metas.xlsx'],['g3',DOCF('#dc2626','PDF'),'Nota fiscal.pdf']])+
+  `<div class="fly" id="bx" style="left:520px;top:140px;width:384px;padding:0;border-radius:8px;background:rgba(30,30,30,.86)"><div style="height:2px;background:#5EEAD4;margin:0 10px"></div>
+   <div style="display:flex;align-items:center;height:34px;padding:0 10px"><span id="chev" style="font-size:10px;width:20px;color:#ccc">▾</span><span class="h" style="font-size:12.5px">Trabalho</span><span class="d" id="cnt" style="margin:0 0 0 8px">2</span></div>
+   <div id="body" style="overflow:hidden;height:180px"><div style="display:grid;grid-template-columns:repeat(4,84px);gap:4px;padding:8px" id="gridb">
+    <div class="fi" style="width:84px">${FOLDER(40)}<div class="nm">Clientes</div></div><div class="fi" style="width:84px">${DOCF('#ea580c','PPT',40)}<div class="nm">Pitch.pptx</div></div><div class="fi" id="newf" style="width:84px;opacity:0">${DOCF('#2563eb','DOC',40)}<div class="nm">Contrato.docx</div></div></div></div></div>`;
+},render(t){
+  const g=rect('g1');
+  const K=[[0,640,600],[0.8,g.x,g.y],[1.0,g.x,g.y],[2.0,760,260],[2.2,760,260],[3.4,560,157],[3.6,560,157],[4.6,560,157],[5.0,560,157],[8,560,157]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.0,2.1,3.6,5.6]));
+  const drag=t>1.0&&t<2.1;const gh=$('ghost');gh.style.opacity=drag?.85:0;if(!gh.dataset.k){gh.dataset.k=1;gh.innerHTML=DOCF('#2563eb','DOC',52).replace(/^<svg[^>]*>|<\/svg>$/g,'');gh.setAttribute('viewBox','0 0 48 48');}
+  gh.style.left=(cx-10)+'px';gh.style.top=(cy+6)+'px';
+  $('g1').style.opacity=t<1.0?1:0;$('newf').style.opacity=EO(P(t,2.1,2.35));$('cnt').textContent=t>2.1?'3':'2';
+  $('bx').style.borderColor=(t>1.7&&t<2.1)?'#4CC2FF':'rgba(255,255,255,.12)';
+  const col=E(P(t,3.6,3.9))*(1-E(P(t,5.6,5.9)));$('body').style.height=lerp(180,0,col)+'px';$('chev').textContent=col>.5?'▸':'▾';
+  caps(t,[[0.2,2.3,'Arraste arquivos para a caixa'],[2.4,5.5,'Um clique no título vira gaveta'],[5.6,7.9,'E abre com a animação que você escolher']]);
+}};
+
+SC.temporeverso={dur:8.4,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=win('xl',140,70,760,430,'Orçamento 2027.xlsx — Excel',`<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:#333;margin:12px">${Array.from({length:48},(_,i)=>`<div style="background:#1e1e1e;height:30px;font-size:11px;color:#bbb;padding:8px">${i<6?['Mês','Receita','Custo','Lucro','Meta','%'][i]:(i%6==0?['Jan','Fev','Mar','Abr','Mai','Jun','Jul'][i/6-1]:Math.round(1000+Math.sin(i)*400))}</div>`).join('')}</div>`,`<span style="width:16px;height:16px;border-radius:3px;background:#16a34a"></span>`)+
+  `<div class="fly" id="tr" style="left:840px;top:150px;width:400px;height:470px;padding:14px;opacity:0">
+   <div style="display:flex;align-items:center;margin-bottom:12px">${ICO(GL.rev,'#FF8CC6',17)}<span style="font-size:13.5px;margin-left:10px">Tempo Reverso</span></div>
+   <div style="display:flex;gap:5px;margin-bottom:12px"><span class="chip on">Tudo</span><span class="chip">Janelas</span><span class="chip">Notificações</span><span class="chip">Arquivos</span></div>
+   <div class="d" style="margin:0 0 8px 2px">Hoje</div>
+   <div class="row" id="r1" style="border-color:rgba(76,194,255,.5)"><span class="ri" style="background:#16a34a33"><span style="width:16px;height:16px;border-radius:3px;background:#16a34a"></span></span><div class="rt"><div style="font-size:12.5px">Orçamento 2027.xlsx — Excel</div><div class="d" style="margin-top:1px">Janela fechada · Excel</div></div><span class="tm">agora</span></div>
+   <div class="row"><span class="ri" style="background:#C792EA22">${ICO('M10,3 a5,5 0 0 1 5,5 v4 l1.5,2 h-13 L5,12 V8 a5,5 0 0 1 5,-5 Z M8,16 a2,2 0 0 0 4,0','#C792EA')}</span><div class="rt"><div style="font-size:12.5px">Reunião às 15h</div><div class="d" style="margin-top:1px">Outlook</div></div><span class="tm">há 3 min</span></div>
+   <div class="row"><span class="ri" style="background:#FCD34D22">${FOLDER(18)}</span><div class="rt"><div style="font-size:12.5px">Clientes</div><div class="d" style="margin-top:1px">Pasta fechada</div></div><span class="tm">há 6 min</span></div>
+   <div class="row"><span class="ri" style="background:#FF6B6B22">${ICO(G.trash,'#FF6B6B')}</span><div class="rt"><div style="font-size:12.5px">contrato-final.pdf</div><div class="d" style="margin-top:1px">Excluído de Documentos</div></div><span class="tm">há 9 min</span></div></div>`;
+},render(t){
+  const xl=$('xl');const cv=1-E(P(t,.6,.9))+E(P(t,4.6,4.9));xl.style.opacity=clamp(cv);xl.style.transform=`scale(${.96+.04*clamp(cv)})`;
+  $('key').textContent='Ctrl + Shift + T';$('key').style.opacity=Math.min(P(t,1.6,1.8),1-P(t,2.8,3.0));
+  const tv=Math.min(EO(P(t,2.0,2.3)),1-P(t,4.5,4.7));const tr=$('tr');tr.style.opacity=tv;tr.style.transform=`translateY(${(1-tv)*40}px)`;
+  const r=rect('r1');
+  const K=[[0,890,82],[0.5,890,82],[1.4,640,560],[3.0,640,560],[3.6,r.x,r.y],[4.2,r.x,r.y],[8.4,r.x-200,r.y+120]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[.6,4.3]));
+  caps(t,[[0.2,1.7,'Fechou sem querer?'],[1.8,4.4,'Ctrl + Shift + T mostra o que sumiu'],[4.5,8.3,'Um clique e volta no mesmo lugar']]);
+}};
+
 let CUR=null;
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}

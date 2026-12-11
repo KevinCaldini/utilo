@@ -14,6 +14,18 @@ for proj in (root / "src" / "Addons").glob("*/Utilo.*.csproj"):
     projects[name + ".dll"] = (proj.parent.name, ver)
 
 changed = False
+# --tamanhos <pasta>: grava o peso de cada Utilo-<id>.zip no catálogo (a Loja mostra "7 MB" ao lado do botão)
+if len(sys.argv) > 2 and sys.argv[1] == "--tamanhos":
+    folder = pathlib.Path(sys.argv[2])
+    for e in cat["extensoes"]:
+        z = folder / f"Utilo-{e['id']}.zip"
+        if z.exists() and e.get("tamanho") != z.stat().st_size:
+            e["tamanho"] = z.stat().st_size
+            changed = True
+    if changed:
+        cat_path.write_text(json.dumps(cat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    sys.exit(0)
+
 for e in cat["extensoes"]:
     folder, ver = projects[e["assembly"]]
     if e.get("versao") != ver:

@@ -26,11 +26,13 @@ namespace Utilo
         }
 
         /// <summary>Ícone do Windows 11 (Segoe Fluent Icons).</summary>
-        public static TextBlock Icon(string glyph, double size = 16, string color = null) => new()
+        public static TextBlock Icon(string glyph, double size = 16, string color = null)
         {
-            Text = glyph, FontFamily = IconFont, FontSize = size, Foreground = color == null ? null : B(color),
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
-        };
+            // sem cor: herda do botão (pôr Foreground = null apagava o ícone)
+            var t = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = size, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            if (color != null) t.Foreground = B(color);
+            return t;
+        }
 
         /// <summary>Ícone de traço das extensões (desenho 20×20 do catálogo).</summary>
         public static FrameworkElement Glyph(string data, Brush color, double size = 16, double stroke = 1.4)

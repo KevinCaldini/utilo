@@ -10,7 +10,9 @@
       "detalhes": "Guarda tudo o que você copia (texto, links, imagens e arquivos), mesmo depois de desligar o PC. Windows + V abre o histórico do Utilo com pesquisa, filtros por tipo e por dia, itens fixados e clique para colar direto onde você estava digitando.",
       "atalho": "Windows + V",
       "glyph": "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6.5,9 H13.5 M6.5,12 H13.5 M6.5,15 H10.5",
-      "cor": "#4FD1C5"
+      "cor": "#4FD1C5",
+      "lancamento": "1.1.0",
+      "tamanho": 43256
     },
     {
       "id": "historicopc",
@@ -22,7 +24,9 @@
       "detalhes": "Windows + H mostra uma linha do tempo com tudo o que aconteceu nos seus arquivos: criados, baixados, renomeados, movidos e apagados. A busca inteligente também encontra o texto escrito dentro das imagens.",
       "atalho": "Windows + H",
       "glyph": "M3.2,10 A6.8,6.8 0 1 0 5.2,5.2 M2.6,2.8 V6.2 H6 M10,6.2 V10 L12.7,11.8",
-      "cor": "#6EE7B7"
+      "cor": "#6EE7B7",
+      "lancamento": "1.2.0",
+      "tamanho": 64172
     },
     {
       "id": "prateleira",
@@ -34,7 +38,9 @@
       "detalhes": "Chacoalhe o mouse enquanto arrasta um arquivo e a prateleira aparece para você soltar ali. Guarde arquivos, prints, links e textos e arraste de volta quando precisar. Ctrl + Shift + Espaço também abre.",
       "atalho": "Ctrl + Shift + Espaço",
       "glyph": "M2.8,11.2 H6.9 L8.3,13.5 H11.7 L13.1,11.2 H17.2 V15.5 C17.2,16.4 16.5,17.1 15.6,17.1 H4.4 C3.5,17.1 2.8,16.4 2.8,15.5 Z M10,2.8 V9.2 M7.4,6.7 L10,9.3 L12.6,6.7",
-      "cor": "#4FD1C5"
+      "cor": "#4FD1C5",
+      "lancamento": "1.2.0",
+      "tamanho": 48406
     },
     {
       "id": "atalhos",
@@ -45,7 +51,9 @@
       "resumo": "Digite um código como /mcd e ele vira o texto que você salvou.",
       "detalhes": "Cadastre textos prontos com um código curto, como /mcd. Digitando o código em qualquer programa, ele vira o texto salvo com a formatação exata e até uma imagem. Use [] no texto para preencher na hora: com \"Olá [], seu pedido [] chegou.\" no código /ped, digitar /ped José 1234 vira \"Olá José, seu pedido 1234 chegou.\" Palavras com espaço vão entre aspas. O que estava copiado volta sozinho.",
       "glyph": "M2.5,5 H17.5 V15 H2.5 Z M5.5,8 H6.5 M8.5,8 H9.5 M11.5,8 H12.5 M14,8 H14.5 M5.5,10.5 H6.5 M14,10.5 H14.5 M7.5,12.5 H12.5",
-      "cor": "#F28BB4"
+      "cor": "#F28BB4",
+      "lancamento": "1.1.0",
+      "tamanho": 45120
     },
     {
       "id": "notas",
@@ -56,7 +64,9 @@
       "resumo": "Deixe um recado em qualquer arquivo ou pasta.",
       "detalhes": "Botão direito > Adicionar nota deixa um recado em qualquer arquivo ou pasta, com cor e prazo. A nota aparece ao passar o mouse e o Utilo avisa no dia do prazo.",
       "glyph": "M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z M17,12.5 H13.5 C12.9,12.5 12.5,12.9 12.5,13.5 V17 M6.5,7 H13.5 M6.5,10 H11",
-      "cor": "#FFC83D"
+      "cor": "#FFC83D",
+      "lancamento": "1.2.0",
+      "tamanho": 51810
     },
     {
       "id": "cartao",
@@ -66,7 +76,9 @@
       "resumo": "Tipo, tamanho, autor, nota e de onde veio ao parar o mouse.",
       "detalhes": "Parou o mouse em um arquivo ou pasta, aparece um cartão com o tipo, o tamanho, o autor, a nota com o prazo e de onde ele veio (site, WhatsApp, e-mail ou pendrive).",
       "glyph": "M4.5,3 H15.5 C16.3,3 17,3.7 17,4.5 V15.5 C17,16.3 16.3,17 15.5,17 H4.5 C3.7,17 3,16.3 3,15.5 V4.5 C3,3.7 3.7,3 4.5,3 Z M6.5,7 H9.5 M6.5,10 H13.5 M6.5,13 H11.5",
-      "cor": "#4CC2FF"
+      "cor": "#4CC2FF",
+      "lancamento": "1.2.0",
+      "tamanho": 52023
     },
     {
       "id": "espiar",
@@ -77,7 +89,9 @@
       "detalhes": "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia grande, sem abrir o programa. Espaço de novo fecha.",
       "atalho": "Espaço",
       "glyph": "M1.5,10 C3.6,5.9 6.6,4 10,4 C13.4,4 16.4,5.9 18.5,10 C16.4,14.1 13.4,16 10,16 C6.6,16 3.6,14.1 1.5,10 Z M12.6,10 A2.6,2.6 0 1 1 7.4,10 A2.6,2.6 0 1 1 12.6,10 Z",
-      "cor": "#4CC2FF"
+      "cor": "#4CC2FF",
+      "lancamento": "1.0.0",
+      "tamanho": 308365
     },
     {
       "id": "colar",
@@ -88,7 +102,9 @@
       "detalhes": "Com uma imagem copiada (um print, por exemplo), aperte Ctrl + V numa pasta do Explorador e o Utilo cria um arquivo .png ali.",
       "atalho": "Ctrl + V",
       "glyph": "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6,15 L8.8,11.5 L10.8,13.6 L12.3,12 L14,15 Z",
-      "cor": "#6CCB5F"
+      "cor": "#6CCB5F",
+      "lancamento": "1.0.0",
+      "tamanho": 12834
     },
     {
       "id": "copia",
@@ -99,7 +115,9 @@
       "detalhes": "Copie arquivos e aperte Ctrl + Shift + V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
       "atalho": "Ctrl + Shift + V",
       "glyph": "M7,2.5 H14.5 L17.5,5.5 V14 H7 Z M4.5,6 V17.5 H13 M10,9.5 L11.6,11.1 L14.6,8.1",
-      "cor": "#FFC83D"
+      "cor": "#FFC83D",
+      "lancamento": "1.0.0",
+      "tamanho": 25438
     },
     {
       "id": "microfone",
@@ -109,7 +127,9 @@
       "resumo": "Volume, mudo e troca da entrada de áudio perto do relógio.",
       "detalhes": "Um ícone de microfone perto do relógio com volume, mudo e a lista de entradas de áudio para trocar com um clique.",
       "glyph": "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
-      "cor": "#B59CFF"
+      "cor": "#B59CFF",
+      "lancamento": "1.0.0",
+      "tamanho": 35193
     },
     {
       "id": "contagotas",
@@ -120,7 +140,10 @@
       "resumo": "Capture cores da tela e organize em pastas com os códigos prontos.",
       "detalhes": "Um visor com zoom segue o cursor e mostra a cor ao vivo. \"Cor exata\" copia o pixel; \"Cor inteligente\" lê um raio ao redor (a roda do mouse muda o tamanho) e ignora ruído e bordas suavizadas. Guarda as 9 últimas, organiza em pastas e subpastas e mostra a escala tonal com HEX, RGB, HSL, CMYK, .NET e CSS para copiar com um clique. A janela pode ficar fixa no topo.",
       "glyph": "M13.6,2.6 a2.1,2.1 0 0 1 3,3 L14.4,7.8 L15.4,8.8 L14,10.2 L9.8,6 L11.2,4.6 L12.2,5.6 Z M10.6,6.8 L4.4,13 L3.6,16.4 L7,15.6 L13.2,9.4",
-      "cor": "#FF8C69"
+      "cor": "#FF8C69",
+      "lancamento": "1.2.0",
+      "destaque": true,
+      "tamanho": 46481
     },
     {
       "id": "colagem",
@@ -131,7 +154,9 @@
       "resumo": "O Ctrl+V decide sozinho se cola com ou sem formatação.",
       "detalhes": "Em campos simples, chats, e-mail e formulários da web o texto chega limpo, sem cores, fontes ou tamanhos trazidos de outro lugar. Em editores de documento como Word, Google Docs, Notion e PowerPoint a formatação é mantida. Funciona em segundo plano, sem atalho novo.",
       "glyph": "M7,3 h6 v2 h-6 Z M5,4 h1.5 v1.6 h7 V4 H15 v13 H5 Z M8,9 h4 M8,12 h4",
-      "cor": "#4CC2FF"
+      "cor": "#4CC2FF",
+      "lancamento": "1.2.0",
+      "tamanho": 13763
     },
     {
       "id": "print",
@@ -142,7 +167,10 @@
       "resumo": "Recorte a tela, marque com setas e destaques e cole. O arquivo some sozinho.",
       "detalhes": "Arraste para escolher a área, ou clique numa janela para pegá-la inteira. Antes de copiar dá para pôr setas, retângulos, destaques de marca-texto e recortar, com desfazer. O print vai para a área de transferência como imagem e como arquivo, então cola em chats, e-mails e sites. O arquivo temporário é apagado depois de colado ou quando passa o tempo limite que você escolher. Fica fora do histórico da área de transferência.",
       "glyph": "M3,6.5 a1.5,1.5 0 0 1 1.5,-1.5 H6.5 L8,3 H12 L13.5,5 H15.5 a1.5,1.5 0 0 1 1.5,1.5 V15 a1.5,1.5 0 0 1 -1.5,1.5 H4.5 A1.5,1.5 0 0 1 3,15 Z M10,7.5 a3,3 0 1 0 0.01,0 Z",
-      "cor": "#C792EA"
+      "cor": "#C792EA",
+      "lancamento": "1.2.0",
+      "destaque": true,
+      "tamanho": 34365
     },
     {
       "id": "pip",
@@ -153,7 +181,10 @@
       "resumo": "Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo.",
       "detalhes": "Arraste sobre a parte que quer acompanhar (um vídeo, um chat, um gráfico) ou clique numa janela para pegá-la inteira. Ela aparece ao vivo numa janelinha sempre no topo, que você move e redimensiona mantendo a proporção. Cliques, botão direito e rolagem dentro do PiP vão para o programa original. Passe o mouse para ver a barrinha: mover, ligar ou desligar os cliques, ir para a janela original e fechar. Dá para ter vários ao mesmo tempo.",
       "glyph": "M2.5,4.5 h15 v11 h-15 Z M10,10 h6 v4.5 h-6 Z",
-      "cor": "#5ED47A"
+      "cor": "#5ED47A",
+      "lancamento": "1.2.0",
+      "destaque": true,
+      "tamanho": 26536
     },
     {
       "id": "camadas",
@@ -164,7 +195,10 @@
       "resumo": "Várias áreas de trabalho, cada uma com seus atalhos, arquivos e caixas.",
       "detalhes": "Uma ilha no alto da tela mostra as camadas. A principal, com o ícone do Windows, é a sua Área de Trabalho de sempre e não pode ser excluída. No + você cria outras, cada uma com ícone e cor. Trocar de camada troca tudo o que aparece na área de trabalho, com animação de profundidade, vertical ou horizontal. A barra de tarefas continua igual. Ao fechar o Utilo a Área de Trabalho original volta, e ao abrir a última camada aparece de novo.",
       "glyph": "M10,3 L17,6.5 L10,10 L3,6.5 Z M3,10 L10,13.5 L17,10 M3,13.5 L10,17 L17,13.5",
-      "cor": "#FFB04C"
+      "cor": "#FFB04C",
+      "lancamento": "1.2.0",
+      "destaque": true,
+      "tamanho": 34967
     },
     {
       "id": "caixas",
@@ -175,7 +209,9 @@
       "resumo": "Organize a área de trabalho em caixas com gaveta, grade e páginas.",
       "detalhes": "Cada caixa tem uma grade do tamanho que você escolher (largura × altura). Arraste arquivos para dentro para guardar e para fora para tirar; clique duplo abre. A caixa vira gaveta com um clique no título, abrindo com a animação que preferir (deslizar, desdobrar ou aparecer). Quando não couber tudo, rola ou passa páginas com a roda do mouse. Com a extensão Camadas, cada camada tem as próprias caixas.",
       "glyph": "M3,5 h14 v4 h-14 Z M4,9 v7 h12 v-7 M8,12 h4",
-      "cor": "#5EEAD4"
+      "cor": "#5EEAD4",
+      "lancamento": "1.2.0",
+      "tamanho": 38342
     },
     {
       "id": "temporeverso",
@@ -187,7 +223,10 @@
       "detalhes": "Fora do navegador, Ctrl+Shift+T abre a linha do tempo do que acabou de sumir. Programas e janelas fechadas reabrem no mesmo lugar e tamanho, pastas do Explorador voltam (inclusive abas), notificações dispensadas aparecem de novo para ler, copiar ou abrir o app, e arquivos renomeados, movidos ou excluídos nas suas pastas podem ser desfeitos (os excluídos voltam da Lixeira). Dentro do navegador o atalho continua reabrindo abas como sempre.",
       "glyph": "M4.5,10 a5.5,5.5 0 1 0 1.6,-3.9 M4,3.5 v3.2 h3.2 M10,7 v3.2 l2.2,1.6",
       "atalho": "Ctrl + Shift + T",
-      "cor": "#FF8CC6"
+      "cor": "#FF8CC6",
+      "lancamento": "1.2.0",
+      "destaque": true,
+      "tamanho": 44758
     }
   ]
 }
