@@ -156,6 +156,7 @@ Section "Utilo" SecMain
   ; versão de teste: os complementos vão junto (na versão publicada eles são baixados do GitHub)
   SetOutPath "$INSTDIR\complementos"
   File "..\publish\complementos\*.zip"
+  File "..\publish\complementos\catalogo.json"
   SetOutPath "$INSTDIR"
 !endif
   WriteUninstaller "$INSTDIR\Desinstalar Utilo.exe"

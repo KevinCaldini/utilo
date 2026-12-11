@@ -397,6 +397,8 @@ namespace Utilo.Addons.Atalhos
 
         void OnSettings(object sender, RoutedEventArgs e) => ShowSettings(1);
 
+        internal void ShowSettingsNow() => ShowSettings(0);
+
         void ShowSettings(int dir)
         {
             BlockedList.Children.Clear();

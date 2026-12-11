@@ -68,6 +68,8 @@ namespace Utilo.Addons.Historico
             if (animate) { PanelWindow.PageIn(ListPage, -1); if (_dirty) Refresh(); Search.Focus(); }
         }
 
+        internal void ShowSettings() => OnSettings(null, null);
+
         void OnSettings(object sender, RoutedEventArgs e)
         {
             var st = Entry.Settings;

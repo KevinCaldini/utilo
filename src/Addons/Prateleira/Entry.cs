@@ -90,6 +90,22 @@ namespace Utilo.Addons.Prateleira
             _state = State.Hidden;
         }
 
+        /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): abre a prateleira.</summary>
+        public static void Launch() => OpenShelf();
+
+        /// <summary>Opções da extensão (Meus Apps > três pontinhos > Mais opções): sobe da barra de tarefas.</summary>
+        public static void Options()
+        {
+            if (_panel == null)
+            {
+                _panel = new PanelWindow { Title = "Prateleira" };
+                _view = new SettingsView(_panel);
+                _panel.Body = _view;
+            }
+            _view.Prepare(null);
+            _panel.ShowSliding(600);
+        }
+
         /// <summary>Aberto pelo card do Utilo: as configurações aparecem no lugar da tela do Utilo.</summary>
         public static void Open(int x, int y, int w, int h, Action back)
         {

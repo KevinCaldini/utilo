@@ -17,7 +17,18 @@ namespace Utilo
     /// <summary>Configurações salvas em %APPDATA%\Utilo\config.json.</summary>
     public sealed class Settings
     {
-        public List<string> Enabled { get; set; } = new();
+        /// <summary>Formato antigo (até a 1.1): lista do que estava ligado. Lido uma vez para migrar.</summary>
+        public List<string> Enabled { get; set; }
+        /// <summary>Extensões instaladas mas pausadas (não rodam).</summary>
+        public List<string> Paused { get; set; } = new();
+        /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
+        public List<string> Pinned { get; set; } = new();
+        /// <summary>Atalho de teclado para acionar cada extensão ("modificadores:tecla").</summary>
+        public Dictionary<string, string> Hotkeys { get; set; } = new();
+        /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
+        public List<string> PendingRemoval { get; set; } = new();
+        /// <summary>Menu lateral aberto (com os nomes) ou recolhido (só ícones).</summary>
+        public bool NavExpanded { get; set; }
         /// <summary>Aparecer junto do aviso "Arquivo em Uso" do Windows.</summary>
         public bool AvisoArquivoEmUso { get; set; } = true;
         /// <summary>Procura, baixa e avisa sozinho quando tem versão nova no GitHub.</summary>
@@ -51,110 +62,109 @@ namespace Utilo
         }
     }
 
-    /// <summary>Um complemento opcional. Só é baixado na primeira vez que a pessoa ativa.</summary>
+    /// <summary>
+    /// Uma extensão da Loja. A lista vem do catálogo (extensoes/catalogo.json): uma cópia vai dentro do Utilo
+    /// e a mais nova é lida do GitHub, então extensões novas e versões novas aparecem sem atualizar o Utilo.
+    /// </summary>
     public sealed class Addon
     {
-        public string Id, Title, Description, Glyph, Assembly;
+        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256;
         public Brush Color;
-        /// <summary>Tem tela própria: clicar no card abre ela no lugar do painel do Utilo.</summary>
+        /// <summary>Tem uma tela para abrir (clicar na linha em Meus Apps aciona a ferramenta).</summary>
         public bool Opens;
+        /// <summary>Removida nesta sessão (a DLL ainda está carregada; a pasta some na próxima abertura).</summary>
+        public bool Removed;
 
-        public static readonly Addon[] All =
+        public const string CatalogUrl = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/extensoes/catalogo.json";
+        public const string ExtReleaseBase = "https://github.com/KevinCaldini/utilo/releases/download/extensoes/";
+        public const string LegacyBase = "https://github.com/KevinCaldini/utilo/releases/latest/download/";
+        public const string VideoBase = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/installer/videos/";
+
+        public static List<Addon> All { get; private set; } = LoadEmbedded();
+        public static event Action CatalogChanged;
+        public static Addon Find(string id) => All.FirstOrDefault(a => a.Id == id);
+
+        // ---------------- catálogo ----------------
+
+        static List<Addon> LoadEmbedded()
         {
-            new Addon
+            try
             {
-                Id = "historico", Assembly = "Utilo.Historico.dll", Opens = true,
-                Title = "Histórico da área de transferência",
-                Description = "Tudo o que você copia fica guardado, mesmo depois de desligar o PC. Windows + V abre com pesquisa e filtros.",
-                Glyph = "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6.5,9 H13.5 M6.5,12 H13.5 M6.5,15 H10.5",
-                Color = Brushes_.Teal
-            },
-            new Addon
-            {
-                Id = "historicopc", Assembly = "Utilo.HistoricoPC.dll", Opens = true,
-                Title = "Histórico do PC",
-                Description = "Windows + H com o que foi criado, baixado, renomeado, movido ou apagado no PC.",
-                Glyph = "M3.2,10 A6.8,6.8 0 1 0 5.2,5.2 M2.6,2.8 V6.2 H6 M10,6.2 V10 L12.7,11.8",
-                Color = Brushes_.Mint
-            },
-            new Addon
-            {
-                Id = "prateleira", Assembly = "Utilo.Prateleira.dll", Opens = true,
-                Title = "Prateleira",
-                Description = "Chacoalhe o mouse arrastando um arquivo e guarde arquivos, prints, links e textos para depois.",
-                Glyph = "M2.8,11.2 H6.9 L8.3,13.5 H11.7 L13.1,11.2 H17.2 V15.5 C17.2,16.4 16.5,17.1 15.6,17.1 H4.4 C3.5,17.1 2.8,16.4 2.8,15.5 Z M10,2.8 V9.2 M7.4,6.7 L10,9.3 L12.6,6.7",
-                Color = Brushes_.Teal
-            },
-            new Addon
-            {
-                Id = "atalhos", Assembly = "Utilo.Atalhos.dll", Opens = true,
-                Title = "Atalhos de texto",
-                Description = "Digite um código como /mcd em qualquer programa e ele vira o texto que você salvou.",
-                Glyph = "M2.5,5 H17.5 V15 H2.5 Z M5.5,8 H6.5 M8.5,8 H9.5 M11.5,8 H12.5 M14,8 H14.5 M5.5,10.5 H6.5 M14,10.5 H14.5 M7.5,12.5 H12.5",
-                Color = Brushes_.Pink
-            },
-            new Addon
-            {
-                Id = "notas", Assembly = "Utilo.Notas.dll", Opens = true,
-                Title = "Notas em arquivos e pastas",
-                Description = "Botão direito > Adicionar nota deixa um recado em qualquer arquivo ou pasta. Ele aparece ao passar o mouse.",
-                Glyph = "M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z M17,12.5 H13.5 C12.9,12.5 12.5,12.9 12.5,13.5 V17 M6.5,7 H13.5 M6.5,10 H11",
-                Color = Brushes_.Yellow
-            },
-            new Addon
-            {
-                Id = "cartao", Assembly = "Utilo.Cartao.dll",
-                Title = "Cartão do arquivo",
-                Description = "Parou o mouse num arquivo ou pasta, aparece um cartão com tipo, tamanho, autor, a nota com o prazo e de onde ele veio.",
-                Glyph = "M4.5,3 H15.5 C16.3,3 17,3.7 17,4.5 V15.5 C17,16.3 16.3,17 15.5,17 H4.5 C3.7,17 3,16.3 3,15.5 V4.5 C3,3.7 3.7,3 4.5,3 Z M6.5,7 H9.5 M6.5,10 H13.5 M6.5,13 H11.5",
-                Color = Brushes_.Accent
-            },
-            new Addon
-            {
-                Id = "espiar", Assembly = "Utilo.Espiar.dll",
-                Title = "Espiar com a barra de espaço",
-                Description = "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia. Espaço de novo fecha.",
-                Glyph = "M1.5,10 C3.6,5.9 6.6,4 10,4 C13.4,4 16.4,5.9 18.5,10 C16.4,14.1 13.4,16 10,16 C6.6,16 3.6,14.1 1.5,10 Z M12.6,10 A2.6,2.6 0 1 1 7.4,10 A2.6,2.6 0 1 1 12.6,10 Z",
-                Color = Brushes_.Accent
-            },
-            new Addon
-            {
-                Id = "colar", Assembly = "Utilo.Colar.dll",
-                Title = "Colar print como arquivo",
-                Description = "Com uma imagem copiada, Ctrl+V numa pasta do Explorador cria um arquivo .png ali.",
-                Glyph = "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6,15 L8.8,11.5 L10.8,13.6 L12.3,12 L14,15 Z",
-                Color = Brushes_.Green
-            },
-            new Addon
-            {
-                Id = "copia", Assembly = "Utilo.Copia.dll",
-                Title = "Cópia confiável",
-                Description = "Copie arquivos e aperte Ctrl+Shift+V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
-                Glyph = "M7,2.5 H14.5 L17.5,5.5 V14 H7 Z M4.5,6 V17.5 H13 M10,9.5 L11.6,11.1 L14.6,8.1",
-                Color = Brushes_.Yellow
-            },
-            new Addon
-            {
-                Id = "microfone", Assembly = "Utilo.Microfone.dll",
-                Title = "Microfone na barra de tarefas",
-                Description = "Ícone de microfone perto do relógio com volume, mudo e a lista de entradas para trocar com um clique.",
-                Glyph = "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
-                Color = Brushes_.Purple
+                using var s = typeof(Addon).Assembly.GetManifestResourceStream("catalogo.json");
+                using var r = new StreamReader(s);
+                return Parse(r.ReadToEnd());
             }
-        };
+            catch (Exception ex) { Log.Write("catálogo embutido: " + ex.Message); return new List<Addon>(); }
+        }
 
-        public const string ReleaseBase = "https://github.com/KevinCaldini/utilo/releases/latest/download/";
+        /// <summary>O catálogo que veio junto com o instalador de teste ganha do embutido e do GitHub.</summary>
+        static string LocalCatalog => Path.Combine(AppContext.BaseDirectory, "complementos", "catalogo.json");
+
+        static List<Addon> Parse(string json)
+        {
+            var list = new List<Addon>();
+            using var doc = JsonDocument.Parse(json);
+            foreach (var e in doc.RootElement.GetProperty("extensoes").EnumerateArray())
+            {
+                string S(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                var a = new Addon
+                {
+                    Id = S("id"), Assembly = S("assembly"), Version = S("versao") ?? "1.0.0",
+                    Title = S("titulo"), Summary = S("resumo"), Details = S("detalhes") ?? S("resumo"),
+                    Shortcut = S("atalho"), Glyph = S("glyph") ?? "M4,4 H16 V16 H4 Z", ColorHex = S("cor") ?? "#4CC2FF",
+                    Url = S("url"), Sha256 = S("sha256"),
+                    Opens = e.TryGetProperty("abre", out var o) && o.ValueKind == JsonValueKind.True,
+                };
+                if (string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Assembly)) continue;
+                try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch { a.Color = Brushes_.Accent; }
+                list.Add(a);
+            }
+            return list;
+        }
+
+        /// <summary>Lê o catálogo mais novo (do instalador de teste ou do GitHub). Sem internet, fica o embutido.</summary>
+        public static async Task RefreshCatalogAsync()
+        {
+            string json = null;
+            try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch { }
+            if (json == null)
+            {
+                try
+                {
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Utilo/" + App.VersionText);
+                    using var resp = await http.GetAsync(CatalogUrl + "?t=" + DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute);
+                    if (resp.IsSuccessStatusCode) json = await resp.Content.ReadAsStringAsync();
+                }
+                catch (Exception ex) { Log.Write("catálogo: " + ex.Message); }
+            }
+            if (json == null) return;
+            try
+            {
+                var fresh = Parse(json);
+                if (fresh.Count == 0) return;
+                // extensões que sumiram do catálogo mas estão instaladas continuam aparecendo
+                foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) fresh.Add(old);
+                foreach (var f in fresh) f.Removed = All.FirstOrDefault(o => o.Id == f.Id)?.Removed ?? false;
+                All = fresh;
+                CatalogChanged?.Invoke();
+            }
+            catch (Exception ex) { Log.Write("catálogo inválido: " + ex.Message); }
+        }
+
+        // ---------------- arquivos ----------------
 
         public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "Complementos");
-        public string Dir => System.IO.Path.Combine(Root, Id);
-        public string DllPath => System.IO.Path.Combine(Dir, Assembly);
-        public string ZipName => "Utilo-" + Id + ".zip";
-        public bool Installed => File.Exists(DllPath);
+        public string Dir => Path.Combine(Root, Id);
+        string StagingDir => Dir + ".novo";
+        public string DllPath => Path.Combine(Dir, Assembly);
+        public bool OnDisk => File.Exists(DllPath);
+        public bool Installed => OnDisk && !Removed;
+        /// <summary>Versão nova já baixada, esperando o Utilo reabrir para trocar.</summary>
+        public bool Staged => Directory.Exists(StagingDir);
 
-        // Qual cópia está instalada: a que veio com o instalador (teste) ou a versão do Utilo.
-        // Quando o Utilo é atualizado, o complemento é trocado também.
-        string StampPath => System.IO.Path.Combine(Dir, ".versao");
-        string LocalZip => System.IO.Path.Combine(AppContext.BaseDirectory, "complementos", ZipName);
+        string StampPath => Path.Combine(Dir, ".versao");
+        string LocalZip => Path.Combine(AppContext.BaseDirectory, "complementos", "Utilo-" + Id + ".zip");
         string WantedStamp()
         {
             try
@@ -163,54 +173,100 @@ namespace Utilo
                 if (f.Exists) return $"local:{f.Length}:{f.LastWriteTimeUtc.Ticks}";
             }
             catch { }
-            return "v" + App.VersionText;
+            return Version;
         }
-        public bool Outdated
+
+        public string InstalledStamp { get { try { return File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : ""; } catch { return ""; } } }
+
+        /// <summary>Versão para mostrar na tela.</summary>
+        public string InstalledVersionText
         {
             get
             {
-                if (!Installed) return false;
-                try { return !File.Exists(StampPath) || File.ReadAllText(StampPath).Trim() != WantedStamp(); }
-                catch { return true; }
+                var s = InstalledStamp;
+                if (System.Version.TryParse(s, out _)) return s;
+                return s.StartsWith("local:") ? Version + " (teste)" : Version;
             }
         }
 
-        /// <summary>Baixa e instala o complemento. Primeiro tenta o GitHub; se o instalador trouxe uma cópia (versões de teste), usa ela.</summary>
-        public async Task<string> InstallAsync()
+        public bool UpdateAvailable
         {
-            var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-" + Id + "-" + Guid.NewGuid().ToString("N") + ".zip");
+            get
+            {
+                if (!Installed || Staged) return false;
+                var have = InstalledStamp;
+                var want = WantedStamp();
+                if (have == want) return false;
+                if (want.StartsWith("local:") || !System.Version.TryParse(have, out var h)) return true; // teste ou formato antigo ("v1.1.0")
+                return System.Version.TryParse(want, out var w) && w > h;
+            }
+        }
+
+        /// <summary>O instalador de teste trouxe uma cópia diferente da instalada.</summary>
+        public bool LocalUpdate => Installed && File.Exists(LocalZip) && UpdateAvailable;
+
+        public string VideoSource
+        {
+            get
+            {
+                var f = Path.Combine(AppContext.BaseDirectory, "videos", Id + ".mp4");
+                return File.Exists(f) ? f : VideoBase + Id + ".mp4";
+            }
+        }
+
+        /// <summary>
+        /// Baixa e instala. Primeiro a cópia do instalador de teste; senão o GitHub (versão da extensão e, se não achar,
+        /// o arquivo do último lançamento). staged: a DLL está em uso, então fica em uma pasta ao lado até o Utilo reabrir.
+        /// </summary>
+        public async Task<string> InstallAsync(bool staged = false)
+        {
+            var tmp = Path.Combine(Path.GetTempPath(), "utilo-" + Id + "-" + Guid.NewGuid().ToString("N") + ".zip");
             try
             {
                 bool ok = false;
-                var local = LocalZip;
-                if (File.Exists(local)) { File.Copy(local, tmp, true); ok = true; }
+                if (File.Exists(LocalZip)) { File.Copy(LocalZip, tmp, true); ok = true; }
                 else
                 {
-                    try
+                    var urls = new List<string>();
+                    if (!string.IsNullOrEmpty(Url)) urls.Add(Url);
+                    urls.Add(ExtReleaseBase + $"Utilo-{Id}-{Version}.zip");
+                    urls.Add(LegacyBase + $"Utilo-{Id}.zip");
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Utilo/" + App.VersionText);
+                    foreach (var u in urls)
                     {
-                        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-                        http.DefaultRequestHeaders.UserAgent.ParseAdd("Utilo/" + App.VersionText);
-                        using var resp = await http.GetAsync(ReleaseBase + ZipName);
-                        if (resp.IsSuccessStatusCode)
+                        try
                         {
-                            await using var fs = File.Create(tmp);
-                            await resp.Content.CopyToAsync(fs);
+                            using var resp = await http.GetAsync(u);
+                            if (!resp.IsSuccessStatusCode) { Log.Write($"download {u}: HTTP {(int)resp.StatusCode}"); continue; }
+                            await using (var fs = File.Create(tmp)) await resp.Content.CopyToAsync(fs);
+                            if (!string.IsNullOrEmpty(Sha256) && u != urls[^1])
+                            {
+                                using var sha = System.Security.Cryptography.SHA256.Create();
+                                await using var rs = File.OpenRead(tmp);
+                                var got = Convert.ToHexString(await sha.ComputeHashAsync(rs));
+                                if (!got.Equals(Sha256, StringComparison.OrdinalIgnoreCase)) { Log.Write("download " + u + ": arquivo diferente do esperado"); continue; }
+                            }
                             ok = true;
+                            break;
                         }
-                        else Log.Write($"download {ZipName}: HTTP {(int)resp.StatusCode}");
+                        catch (Exception ex) { Log.Write("download " + u + ": " + ex.Message); }
                     }
-                    catch (Exception ex) { Log.Write("download " + ZipName + ": " + ex.Message); }
                 }
                 if (!ok) return "Não consegui baixar. Verifique a internet e tente de novo.";
 
+                var target = staged ? StagingDir : Dir;
+                var stamp = WantedStamp();
                 await Task.Run(() =>
                 {
-                    if (Directory.Exists(Dir)) { try { Directory.Delete(Dir, true); } catch { } }
-                    Directory.CreateDirectory(Dir);
-                    ZipFile.ExtractToDirectory(tmp, Dir, true);
-                    File.WriteAllText(StampPath, WantedStamp());
+                    if (Directory.Exists(target)) { try { Directory.Delete(target, true); } catch { } }
+                    Directory.CreateDirectory(target);
+                    ZipFile.ExtractToDirectory(tmp, target, true);
+                    File.WriteAllText(Path.Combine(target, ".versao"), stamp);
                 });
-                return Installed ? null : "O download veio incompleto. Tente de novo.";
+                if (!File.Exists(Path.Combine(target, Assembly))) return "O download veio incompleto. Tente de novo.";
+                Removed = false;
+                return null;
             }
             catch (Exception ex)
             {
@@ -219,31 +275,79 @@ namespace Utilo
             }
             finally { try { File.Delete(tmp); } catch { } }
         }
+
+        /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
+        public static void Housekeeping(Settings st)
+        {
+            try
+            {
+                if (!Directory.Exists(Root)) return;
+                foreach (var id in st.PendingRemoval.ToList())
+                {
+                    try { var d = Path.Combine(Root, id); if (Directory.Exists(d)) Directory.Delete(d, true); st.PendingRemoval.Remove(id); }
+                    catch (Exception ex) { Log.Write("remover " + id + ": " + ex.Message); }
+                }
+                foreach (var staged in Directory.GetDirectories(Root, "*.novo"))
+                {
+                    var dir = staged.Substring(0, staged.Length - 5);
+                    // o Utilo anterior pode estar terminando de fechar: tenta algumas vezes
+                    for (int i = 0; i < 6; i++)
+                    {
+                        try
+                        {
+                            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                            Directory.Move(staged, dir);
+                            Log.Write("extensão atualizada: " + Path.GetFileName(dir));
+                            break;
+                        }
+                        catch (Exception ex) { if (i == 5) Log.Write("trocar " + dir + ": " + ex.Message); else System.Threading.Thread.Sleep(400); }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("arrumar extensões: " + ex.Message); }
+        }
+
+        /// <summary>Até a 1.1 havia um botão de ligar/desligar por complemento: o que estava desligado vira pausado.</summary>
+        public static void Migrate(Settings st)
+        {
+            if (st.Enabled == null) return;
+            foreach (var a in All)
+                if (a.OnDisk && !st.Enabled.Contains(a.Id) && !st.Paused.Contains(a.Id)) st.Paused.Add(a.Id);
+            st.Enabled = null;
+            st.Save();
+        }
     }
 
-    /// <summary>Carrega e descarrega as DLLs dos complementos dentro do Utilo.</summary>
+    /// <summary>Carrega as DLLs das extensões dentro do Utilo e chama o que cada uma oferece.</summary>
     public sealed class AddonHost
     {
         readonly Dictionary<string, Type> _running = new();
+        readonly Dictionary<string, Type> _loaded = new();
 
-        public bool Apply(Settings st)
+        public bool IsLoaded(string id) => _loaded.ContainsKey(id);
+        public bool IsRunning(string id) => _running.ContainsKey(id);
+
+        public void Apply(Settings st)
         {
             foreach (var a in Addon.All)
             {
-                bool want = st.Enabled.Contains(a.Id) && a.Installed;
+                bool want = a.Installed && !st.Paused.Contains(a.Id);
                 if (want && !_running.ContainsKey(a.Id)) Start(a);
                 else if (!want && _running.TryGetValue(a.Id, out var t)) { Call(t, "Stop", a); _running.Remove(a.Id); }
             }
-            return _running.Count > 0;
         }
 
         void Start(Addon a)
         {
             try
             {
-                var asm = Assembly.LoadFrom(a.DllPath);
-                var t = asm.GetTypes().FirstOrDefault(x => x.Name == "Entry" && x.GetMethod("Start") != null);
-                if (t == null) { Log.Write("complemento sem Entry: " + a.Id); return; }
+                if (!_loaded.TryGetValue(a.Id, out var t))
+                {
+                    var asm = System.Reflection.Assembly.LoadFrom(a.DllPath);
+                    t = asm.GetTypes().FirstOrDefault(x => x.Name == "Entry" && x.GetMethod("Start") != null);
+                    if (t == null) { Log.Write("extensão sem Entry: " + a.Id); return; }
+                    _loaded[a.Id] = t;
+                }
                 if (Call(t, "Start", a)) _running[a.Id] = t;
             }
             catch (Exception ex) { Log.Write("carregar " + a.Id + ": " + ex); }
@@ -261,15 +365,55 @@ namespace Utilo
             catch (Exception ex) { Log.Write(method + " " + a.Id + ": " + ex); return false; }
         }
 
-        /// <summary>Abre a tela do complemento no lugar do painel do Utilo (mesma posição e tamanho, em pixels).</summary>
-        public bool Open(Addon a, int x, int y, int w, int h, Action back)
+        Type Running(Addon a)
         {
-            if (!_running.TryGetValue(a.Id, out var t))
+            if (_running.TryGetValue(a.Id, out var t)) return t;
+            if (a.Installed) Start(a);
+            return _running.TryGetValue(a.Id, out t) ? t : null;
+        }
+
+        /// <summary>Tem uma tela própria para abrir (a linha em Meus Apps aciona).</summary>
+        public bool CanLaunch(Addon a)
+        {
+            if (!_loaded.TryGetValue(a.Id, out var t)) return a.Opens;
+            return t.GetMethod("Launch", BindingFlags.Public | BindingFlags.Static) != null || t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static) != null;
+        }
+
+        /// <summary>Tem tela de opções própria.</summary>
+        public bool HasOwnSettings(Addon a) =>
+            _loaded.TryGetValue(a.Id, out var t) && t.GetMethod("Options", BindingFlags.Public | BindingFlags.Static) != null;
+
+        /// <summary>Abre a tela de opções da extensão (sobe da barra de tarefas).</summary>
+        public bool OpenOptions(Addon a)
+        {
+            var t = Running(a);
+            var m = t?.GetMethod("Options", BindingFlags.Public | BindingFlags.Static);
+            if (m == null) return false;
+            try { m.Invoke(null, null); return true; }
+            catch (Exception ex) { Log.Write("opções " + a.Id + ": " + ex); return false; }
+        }
+
+        /// <summary>Aciona a ferramenta: o painel dela sobe da barra de tarefas, como os do Windows.</summary>
+        public bool Launch(Addon a)
+        {
+            var t = Running(a);
+            if (t == null) { Log.Write("acionar " + a.Id + ": não está rodando"); return false; }
+            try
             {
-                // ligado mas não carregou (erro ao iniciar): tenta de novo antes de desistir
-                if (a.Installed) Start(a);
-                if (!_running.TryGetValue(a.Id, out t)) { Log.Write("abrir " + a.Id + ": complemento não está rodando"); return false; }
+                var m = t.GetMethod("Launch", BindingFlags.Public | BindingFlags.Static);
+                if (m != null) { m.Invoke(null, null); return true; }
+                // extensão antiga, sem Launch: abre a tela dela no canto do relógio
+                var r = FlyoutRect();
+                return Open(a, r.X, r.Y, r.Width, r.Height);
             }
+            catch (Exception ex) { Log.Write("acionar " + a.Id + ": " + ex); return false; }
+        }
+
+        /// <summary>Abre a tela própria da extensão no lugar pedido (pixels da tela).</summary>
+        public bool Open(Addon a, int x, int y, int w, int h, Action back = null)
+        {
+            var t = Running(a);
+            if (t == null) return false;
             try
             {
                 var m = t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static);
@@ -280,12 +424,107 @@ namespace Utilo
             catch (Exception ex) { Log.Write("abrir " + a.Id + ": " + ex); return false; }
         }
 
+        /// <summary>Lugar do painel flutuante: canto do relógio, 400 de largura, acima da barra de tarefas.</summary>
+        public static System.Drawing.Rectangle FlyoutRect()
+        {
+            Native.GetCursorPos(out var p);
+            var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(p.X, p.Y));
+            var wa = scr.WorkingArea;
+            double sc = Native.GetMonitorScale(new Native.POINT { X = wa.Right - 10, Y = wa.Bottom - 10 });
+            int gap = (int)Math.Round(12 * sc);
+            int w = (int)Math.Round(400 * sc);
+            int h = (int)Math.Min(Math.Round(640 * sc), wa.Height - 2 * gap);
+            return new System.Drawing.Rectangle(wa.Right - gap - w, wa.Bottom - gap - h, w, h);
+        }
+
+        public void Stop(Addon a)
+        {
+            if (_running.TryGetValue(a.Id, out var t)) { Call(t, "Stop", a); _running.Remove(a.Id); }
+        }
+
         public void StopAll()
         {
             foreach (var a in Addon.All)
                 if (_running.TryGetValue(a.Id, out var t)) Call(t, "Stop", a);
             _running.Clear();
         }
+    }
+
+    /// <summary>Atalhos de teclado globais que acionam extensões (RegisterHotKey).</summary>
+    public sealed class Hotkeys : IDisposable
+    {
+        readonly System.Windows.Interop.HwndSource _src;
+        readonly Dictionary<int, string> _ids = new();
+        int _next = 0x5100;
+        public event Action<string> Pressed;
+
+        public Hotkeys()
+        {
+            var p = new System.Windows.Interop.HwndSourceParameters("UtiloHotkeys") { ParentWindow = new IntPtr(-3), WindowStyle = 0 };
+            _src = new System.Windows.Interop.HwndSource(p);
+            _src.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
+            {
+                if (msg == 0x0312 && _ids.TryGetValue(w.ToInt32(), out var id)) { handled = true; Pressed?.Invoke(id); }
+                return IntPtr.Zero;
+            });
+        }
+
+        /// <summary>Registra de novo todos os atalhos. Devolve os que o Windows recusou (já usados por outro programa).</summary>
+        public List<string> Apply(Dictionary<string, string> map)
+        {
+            foreach (var k in _ids.Keys) UnregisterHotKey(_src.Handle, k);
+            _ids.Clear();
+            var failed = new List<string>();
+            foreach (var kv in map)
+            {
+                if (!TryParse(kv.Value, out int mods, out int vk)) continue;
+                int id = _next++;
+                if (RegisterHotKey(_src.Handle, id, mods | 0x4000 /*NOREPEAT*/, vk)) _ids[id] = kv.Key;
+                else failed.Add(kv.Key);
+            }
+            return failed;
+        }
+
+        public static bool TryParse(string s, out int mods, out int vk)
+        {
+            mods = vk = 0;
+            if (string.IsNullOrEmpty(s)) return false;
+            var p = s.Split(':');
+            return p.Length == 2 && int.TryParse(p[0], out mods) && int.TryParse(p[1], out vk) && vk != 0;
+        }
+
+        public static string Text(string s)
+        {
+            if (!TryParse(s, out int mods, out int vk)) return null;
+            var parts = new List<string>();
+            if ((mods & 2) != 0) parts.Add("Ctrl");
+            if ((mods & 1) != 0) parts.Add("Alt");
+            if ((mods & 4) != 0) parts.Add("Shift");
+            if ((mods & 8) != 0) parts.Add("Windows");
+            var key = System.Windows.Input.KeyInterop.KeyFromVirtualKey(vk);
+            string name = key switch
+            {
+                System.Windows.Input.Key.Space => "Espaço",
+                System.Windows.Input.Key.Return => "Enter",
+                System.Windows.Input.Key.OemComma => ",",
+                System.Windows.Input.Key.OemPeriod => ".",
+                System.Windows.Input.Key.OemMinus => "-",
+                System.Windows.Input.Key.OemPlus => "=",
+                >= System.Windows.Input.Key.D0 and <= System.Windows.Input.Key.D9 => ((int)(key - System.Windows.Input.Key.D0)).ToString(),
+                _ => key.ToString()
+            };
+            parts.Add(name);
+            return string.Join(" + ", parts);
+        }
+
+        public void Dispose()
+        {
+            foreach (var k in _ids.Keys) UnregisterHotKey(_src.Handle, k);
+            _src.Dispose();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, int mods, int vk);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     }
 
     public static class Log

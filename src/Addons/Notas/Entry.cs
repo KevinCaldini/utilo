@@ -101,6 +101,19 @@ namespace Utilo.Addons.Notas
             catch { return true; }
         }
 
+        /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>
+        public static void Launch()
+        {
+            if (_panel == null)
+            {
+                _panel = new PanelWindow { Title = "Notas" };
+                _view = new NotesView(_panel);
+                _panel.Body = _view;
+            }
+            _view.Prepare(null);
+            _panel.ShowSliding(640);
+        }
+
         /// <summary>Aberto pelo card do Utilo: aparece no mesmo lugar e do mesmo tamanho da tela do Utilo.</summary>
         public static void Open(int x, int y, int w, int h, Action back)
         {
