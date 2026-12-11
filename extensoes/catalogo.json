@@ -12,7 +12,7 @@
       "glyph": "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6.5,9 H13.5 M6.5,12 H13.5 M6.5,15 H10.5",
       "cor": "#4FD1C5",
       "lancamento": "1.1.0",
-      "tamanho": 43259
+      "tamanho": 43267
     },
     {
       "id": "historicopc",
@@ -26,7 +26,7 @@
       "glyph": "M3.2,10 A6.8,6.8 0 1 0 5.2,5.2 M2.6,2.8 V6.2 H6 M10,6.2 V10 L12.7,11.8",
       "cor": "#6EE7B7",
       "lancamento": "1.2.0",
-      "tamanho": 64181
+      "tamanho": 64184
     },
     {
       "id": "prateleira",
@@ -40,7 +40,7 @@
       "glyph": "M2.8,11.2 H6.9 L8.3,13.5 H11.7 L13.1,11.2 H17.2 V15.5 C17.2,16.4 16.5,17.1 15.6,17.1 H4.4 C3.5,17.1 2.8,16.4 2.8,15.5 Z M10,2.8 V9.2 M7.4,6.7 L10,9.3 L12.6,6.7",
       "cor": "#4FD1C5",
       "lancamento": "1.2.0",
-      "tamanho": 48714
+      "tamanho": 48719
     },
     {
       "id": "atalhos",
@@ -53,7 +53,7 @@
       "glyph": "M2.5,5 H17.5 V15 H2.5 Z M5.5,8 H6.5 M8.5,8 H9.5 M11.5,8 H12.5 M14,8 H14.5 M5.5,10.5 H6.5 M14,10.5 H14.5 M7.5,12.5 H12.5",
       "cor": "#F28BB4",
       "lancamento": "1.1.0",
-      "tamanho": 45126
+      "tamanho": 45134
     },
     {
       "id": "notas",
@@ -66,7 +66,7 @@
       "glyph": "M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z M17,12.5 H13.5 C12.9,12.5 12.5,12.9 12.5,13.5 V17 M6.5,7 H13.5 M6.5,10 H11",
       "cor": "#FFC83D",
       "lancamento": "1.2.0",
-      "tamanho": 51812
+      "tamanho": 51818
     },
     {
       "id": "cartao",
@@ -78,7 +78,7 @@
       "glyph": "M4.5,3 H15.5 C16.3,3 17,3.7 17,4.5 V15.5 C17,16.3 16.3,17 15.5,17 H4.5 C3.7,17 3,16.3 3,15.5 V4.5 C3,3.7 3.7,3 4.5,3 Z M6.5,7 H9.5 M6.5,10 H13.5 M6.5,13 H11.5",
       "cor": "#4CC2FF",
       "lancamento": "1.2.0",
-      "tamanho": 52020
+      "tamanho": 52034
     },
     {
       "id": "espiar",
@@ -91,7 +91,7 @@
       "glyph": "M1.5,10 C3.6,5.9 6.6,4 10,4 C13.4,4 16.4,5.9 18.5,10 C16.4,14.1 13.4,16 10,16 C6.6,16 3.6,14.1 1.5,10 Z M12.6,10 A2.6,2.6 0 1 1 7.4,10 A2.6,2.6 0 1 1 12.6,10 Z",
       "cor": "#4CC2FF",
       "lancamento": "1.0.0",
-      "tamanho": 308364
+      "tamanho": 308367
     },
     {
       "id": "colar",
@@ -104,7 +104,7 @@
       "glyph": "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6,15 L8.8,11.5 L10.8,13.6 L12.3,12 L14,15 Z",
       "cor": "#6CCB5F",
       "lancamento": "1.0.0",
-      "tamanho": 12833
+      "tamanho": 12838
     },
     {
       "id": "copia",
@@ -117,7 +117,7 @@
       "glyph": "M7,2.5 H14.5 L17.5,5.5 V14 H7 Z M4.5,6 V17.5 H13 M10,9.5 L11.6,11.1 L14.6,8.1",
       "cor": "#FFC83D",
       "lancamento": "1.0.0",
-      "tamanho": 25435
+      "tamanho": 25441
     },
     {
       "id": "microfone",
@@ -129,7 +129,7 @@
       "glyph": "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
       "cor": "#B59CFF",
       "lancamento": "1.0.0",
-      "tamanho": 35189
+      "tamanho": 35193
     },
     {
       "id": "contagotas",
@@ -143,7 +143,7 @@
       "cor": "#FF8C69",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 51224
+      "tamanho": 51227
     },
     {
       "id": "colagem",
@@ -156,7 +156,7 @@
       "glyph": "M7,3 h6 v2 h-6 Z M5,4 h1.5 v1.6 h7 V4 H15 v13 H5 Z M8,9 h4 M8,12 h4",
       "cor": "#4CC2FF",
       "lancamento": "1.2.0",
-      "tamanho": 13763
+      "tamanho": 13771
     },
     {
       "id": "print",
@@ -170,7 +170,7 @@
       "cor": "#C792EA",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 36001
+      "tamanho": 36010
     },
     {
       "id": "pip",
@@ -184,7 +184,7 @@
       "cor": "#5ED47A",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 26541
+      "tamanho": 26546
     },
     {
       "id": "camadas",
@@ -192,26 +192,26 @@
       "versao": "1.0.0",
       "abre": true,
       "titulo": "Camadas da área de trabalho",
-      "resumo": "Várias áreas de trabalho, cada uma com seus atalhos, arquivos e gaveteiros.",
+      "resumo": "Várias áreas de trabalho, cada uma com seus atalhos, arquivos e pastas.",
       "detalhes": "Uma ilha no alto da tela mostra as camadas. A principal, com o ícone do Windows, é a sua Área de Trabalho de sempre e não pode ser excluída. Clicando com o botão direito na ilha você cria outras, cada uma com ícone e cor. Trocar de camada troca tudo o que aparece na área de trabalho, com animação de profundidade, vertical ou horizontal. A barra de tarefas continua igual. Ao fechar o Utilo a Área de Trabalho original volta, e ao abrir a última camada aparece de novo.",
       "glyph": "M10,3 L17,6.5 L10,10 L3,6.5 Z M3,10 L10,13.5 L17,10 M3,13.5 L10,17 L17,13.5",
       "cor": "#FFB04C",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 48545
+      "tamanho": 49465
     },
     {
       "id": "caixas",
       "assembly": "Utilo.Caixas.dll",
       "versao": "1.0.0",
       "abre": true,
-      "titulo": "Gaveteiros",
-      "resumo": "Gaveteiros na área de trabalho, com até 3 gavetas para guardar atalhos.",
-      "detalhes": "Clique com o botão direito na área de trabalho e escolha Novo > Gaveteiro. Cada gaveteiro tem de 1 a 3 gavetas, com nome próprio. Arraste atalhos e arquivos para uma gaveta para guardar. Clicando na gaveta, os atalhos saem para o lado em grade ou numa coluna que rola, e clicando de novo eles voltam para dentro. Pelo canto de baixo você muda a largura e a altura. Com a extensão Camadas, cada camada tem os próprios gaveteiros.",
-      "glyph": "M3,5 h14 v4 h-14 Z M4,9 v7 h12 v-7 M8,12 h4",
+      "titulo": "Pastas",
+      "resumo": "Pastas abertas na área de trabalho para organizar atalhos e arquivos.",
+      "detalhes": "Clique com o botão direito na área de trabalho e escolha Novo > Pasta do Utilo. A pasta fica aberta na área de trabalho, no visual do Windows 11, e cabe quantos arquivos você quiser. Arraste atalhos e arquivos para dentro para guardar e arraste para fora para tirar. Pelo botão direito você define o máximo de colunas e de linhas; passando das linhas, a pasta rola. Dá também para renomear, trocar a cor e recolher. Com a extensão Camadas, cada camada tem as próprias pastas.",
+      "glyph": "M3,6 a1,1 0 0 1 1,-1 h4 l2,2 h6 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-12 a1,1 0 0 1 -1,-1 Z",
       "cor": "#5EEAD4",
       "lancamento": "1.2.0",
-      "tamanho": 48291
+      "tamanho": 45995
     },
     {
       "id": "temporeverso",
@@ -226,7 +226,7 @@
       "cor": "#FF8CC6",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 47703
+      "tamanho": 48349
     }
   ]
 }

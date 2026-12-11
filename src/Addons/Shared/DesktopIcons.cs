@@ -7,7 +7,7 @@ using System.Windows.Threading;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// Os ícones da Área de Trabalho (a lista SysListView32 dentro do Explorer). Usado pelas Camadas e pelos Gaveteiros.
+    /// Os ícones da Área de Trabalho (a lista SysListView32 dentro do Explorer). Usado pelas Camadas e pelas Pastas.
     /// Guarda e devolve a posição de cada ícone por camada: o Windows rearruma os ícones quando a pasta troca.
     /// </summary>
     public static class DesktopIcons

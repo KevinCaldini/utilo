@@ -13,7 +13,10 @@ namespace Utilo.Addons
         /// <summary>Tenta a miniatura do Explorador; se falhar, o ícone grande da lista do sistema; por último, o ícone associado.</summary>
         public static BitmapSource Get(string path, int px)
         {
-            var r = Factory(path, px);
+            // imagens: a miniatura da própria foto, como a Área de Trabalho mostra (a não ser que o Windows esteja em "sempre mostrar ícones")
+            var r = IsImage(path) && !IconsOnly() ? Picture(path, px) : null;
+            if (r != null) return r;
+            r = Factory(path, px);
             if (r != null) return r;
             r = SystemIcon(path, px);
             if (r != null) return r;
@@ -34,15 +37,50 @@ namespace Utilo.Addons
             return null;
         }
 
+        static readonly string[] ImageExt = { ".png", ".jpg", ".jpeg", ".jfif", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".ico", ".heic", ".heif", ".avif", ".jxr", ".wdp", ".dds" };
+        static bool IsImage(string path) => Array.IndexOf(ImageExt, System.IO.Path.GetExtension(path).ToLowerInvariant()) >= 0;
+
+        static bool? _iconsOnly; static DateTime _iconsOnlyAt;
+        static bool IconsOnly()
+        {
+            if (_iconsOnly == null || (DateTime.Now - _iconsOnlyAt).TotalSeconds > 30)
+            {
+                _iconsOnlyAt = DateTime.Now;
+                try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"); _iconsOnly = k?.GetValue("IconsOnly") is int v && v != 0; }
+                catch { _iconsOnly = false; }
+            }
+            return _iconsOnly.Value;
+        }
+
+        /// <summary>Lê a própria imagem já no tamanho pedido (sem travar o arquivo).</summary>
+        static BitmapSource Picture(string path, int px)
+        {
+            try
+            {
+                var bi = new BitmapImage();
+                bi.BeginInit();
+                bi.CacheOption = BitmapCacheOption.OnLoad;
+                bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                bi.UriSource = new Uri(path);
+                bi.DecodePixelWidth = px * 2;
+                bi.EndInit();
+                bi.Freeze();
+                return bi;
+            }
+            catch { return null; }
+        }
+
         static BitmapSource Factory(string path, int px)
         {
             try
             {
                 var iid = typeof(IShellItemImageFactory).GUID;
-                if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var factory) != 0 || factory == null) return null;
+                int hr = SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var factory);
+                if (hr != 0 || factory == null) { Note("item", hr, path); return null; }
                 try
                 {
-                    if (factory.GetImage(new SIZE { cx = px, cy = px }, 0x0 /*RESIZETOFIT*/, out var hbmp) != 0 || hbmp == IntPtr.Zero) return null;
+                    hr = factory.GetImage(new SIZE { cx = px, cy = px }, 0x0 /*RESIZETOFIT*/, out var hbmp);
+                    if (hr != 0 || hbmp == IntPtr.Zero) { Note("imagem", hr, path); return null; }
                     try { return FromHBitmap(hbmp); }
                     finally { DeleteObject(hbmp); }
                 }
@@ -53,6 +91,13 @@ namespace Utilo.Addons
                 if (!_logged) { _logged = true; try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-shellimage.log"), DateTime.Now + " " + ex + "\n"); } catch { } }
                 return null;
             }
+        }
+
+        static int _notes;
+        static void Note(string what, int hr, string path)
+        {
+            if (_notes++ > 20) return;
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-shellimage.log"), $"{DateTime.Now} {what} 0x{hr:X8} {System.IO.Path.GetExtension(path)}\n"); } catch { }
         }
 
         /// <summary>Ícone da lista de imagens do sistema (a mesma que a Área de Trabalho usa): 256 px ou 48 px.</summary>

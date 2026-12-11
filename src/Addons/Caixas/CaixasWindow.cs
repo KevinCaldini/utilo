@@ -9,15 +9,15 @@ using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.Caixas
 {
-    /// <summary>Janela dos gaveteiros da camada atual: criar e, para cada um, nome, quantas gavetas, o nome de cada gaveta e como os atalhos saem.</summary>
+    /// <summary>Janela das pastas da camada atual: criar e, para cada uma, nome, colunas, linhas e cor.</summary>
     public sealed class CaixasWindow : MicaWindow
     {
-        static readonly string[] Colors = { "#4CC2FF", "#5ED47A", "#FFB04C", "#FF6B6B", "#C792EA", "#FCD34D", "#5EEAD4", "#FF8CC6" };
+        static readonly string[] Colors = { "#FFC83D", "#4CC2FF", "#5ED47A", "#FFB04C", "#FF6B6B", "#C792EA", "#5EEAD4", "#FF8CC6" };
         readonly Grid _host = new() { ClipToBounds = true };
         FrameworkElement _view;
         Box _editing;
 
-        public CaixasWindow() : base("Caixas", true, null, "")
+        public CaixasWindow() : base("Pastas", true, null, "")
         {
             Width = 440; Height = 600; MinWidth = 400; MinHeight = 460;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -71,7 +71,7 @@ namespace Utilo.Addons.Caixas
             var add = U.Pill("Nova caixa", "", "accent", (_, __) => { var b = Entry.Create("Caixa " + (Entry.Current.Count() + 1)); if (b != null) Edit(b); });
             DockPanel.SetDock(add, Dock.Right);
             head.Children.Add(add);
-            head.Children.Add(new TextBlock { Text = "Gaveteiros desta área de trabalho", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new TextBlock { Text = "Pastas desta área de trabalho", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             sp.Children.Add(head);
             foreach (var b in Entry.Current) sp.Children.Add(Row(b));
             return Page(sp);
@@ -86,8 +86,7 @@ namespace Utilo.Addons.Caixas
                 Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Foreground = new SolidColorBrush(col), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
-            int count = 0;
-            for (int i = 0; i < b.Drawers; i++) count += Store.Items(b, b.Desktop, i).Count;
+            int count = Store.Items(b, b.Desktop).Count;
             var d = new DockPanel();
             var edit = U.IconButton("", "Opções", (_, __) => Edit(b));
             DockPanel.SetDock(edit, Dock.Right);
@@ -95,7 +94,7 @@ namespace Utilo.Addons.Caixas
             d.Children.Add(tile);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             text.Children.Add(new TextBlock { Text = b.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = $"{b.Drawers} {(b.Drawers == 1 ? "gaveta" : "gavetas")} · {count} {(count == 1 ? "atalho" : "atalhos")}", FontSize = 12, Foreground = U.B("#A8A8A8") });
+            text.Children.Add(new TextBlock { Text = $"{count} {(count == 1 ? "item" : "itens")} · {b.Cols} × {b.Rows}", FontSize = 12, Foreground = U.B("#A8A8A8") });
             d.Children.Add(text);
             var card = U.Card(d);
             card.Padding = new Thickness(12, 10, 10, 10);
@@ -119,44 +118,27 @@ namespace Utilo.Addons.Caixas
             name.TextChanged += (_, __) => { var t = name.Text.Trim(); if (t.Length > 0) { b.Name = t; title.Text = t; Entry.Apply(b); } };
             sp.Children.Add(name);
 
-            sp.Children.Add(Section("Gavetas"));
-            var labels = new StackPanel();
-            void Labels()
-            {
-                labels.Children.Clear();
-                for (int i = 0; i < b.Drawers; i++)
-                {
-                    int k = i;
-                    while (b.Labels.Count <= k) b.Labels.Add("");
-                    while (b.Modes.Count <= k) b.Modes.Add("");
-                    var row = new Grid { Margin = new Thickness(0, i == 0 ? 0 : 10, 0, 0) };
-                    row.ColumnDefinitions.Add(new ColumnDefinition());
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var box = new TextBox { Text = b.Labels[k], MaxLength = 30, Tag = "Gaveta " + (k + 1), Margin = new Thickness(0, 0, 8, 0) };
-                    box.SetResourceReference(StyleProperty, "FieldBox");
-                    box.TextChanged += (_, __) => { b.Labels[k] = box.Text.Trim(); Entry.Apply(b); };
-                    row.Children.Add(box);
-                    var mode = Chips("modo" + k, new[] { ("", "Igual"), ("grade", "Grade"), ("coluna", "Coluna") }, b.Modes[k] ?? "", v => { b.Modes[k] = v; Entry.Apply(b); });
-                    Grid.SetColumn(mode, 1); row.Children.Add(mode);
-                    labels.Children.Add(row);
-                }
-            }
-            sp.Children.Add(U.Card(Chips("quantas", new[] { ("1", "1 gaveta"), ("2", "2 gavetas"), ("3", "3 gavetas") }, b.Drawers.ToString(), v => { b.Drawers = int.Parse(v); b.Height = 0; Entry.Apply(b); Labels(); })));
-            sp.Children.Add(new TextBlock { Text = "Nome de cada gaveta e como ela abre", FontSize = 12, Foreground = U.B("#A8A8A8"), Margin = new Thickness(2, 10, 0, 6) });
-            Labels();
-            sp.Children.Add(U.Card(labels));
-
-            sp.Children.Add(Section("Como os atalhos saem"));
-            sp.Children.Add(U.Card(Chips("abertura", new[] { ("grade", "Grade ao lado"), ("coluna", "Uma coluna") }, b.Mode, v => { b.Mode = v; Entry.Apply(b); })));
-
-            sp.Children.Add(Section("Tamanho"));
+            sp.Children.Add(Section("Layout"));
             var size = new StackPanel();
-            size.Children.Add(Stepper("Largura", () => (int)Math.Round(b.Width / 20), v => { b.Width = Math.Clamp(v * 20, 160, 520); Entry.Apply(b); }, 8, 26));
+            size.Children.Add(Stepper("Máximo de colunas", () => b.Cols, v => { b.Cols = v; Entry.Apply(b); }, 1, 12));
             size.Children.Add(new Border { Height = 1, Background = U.B("#14FFFFFF"), Margin = new Thickness(0, 8, 0, 8) });
-            size.Children.Add(Stepper("Altura", () => (int)Math.Round((b.Height > 0 ? b.Height : 46 + b.Drawers * 68) / 20), v => { b.Height = Math.Clamp(v * 20, 60 + b.Drawers * 44, 720); Entry.Apply(b); }, 4, 36));
+            size.Children.Add(Stepper("Máximo de linhas", () => b.Rows, v => { b.Rows = v; Entry.Apply(b); }, 1, 12));
             sp.Children.Add(U.Card(size));
 
-            var del = new Button { Content = "Excluir gaveteiro", Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand };
+            sp.Children.Add(Section("Cor"));
+            var colors = new WrapPanel();
+            foreach (var hex in Colors)
+            {
+                var c = Parse(hex);
+                var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2),
+                    BorderBrush = string.Equals(hex, b.Color, StringComparison.OrdinalIgnoreCase) ? Brushes.White : Brushes.Transparent };
+                var h = hex;
+                dot.MouseLeftButtonUp += (_, __) => { b.Color = h; Entry.Apply(b); foreach (Border o in colors.Children) o.BorderBrush = Brushes.Transparent; dot.BorderBrush = Brushes.White; };
+                colors.Children.Add(dot);
+            }
+            sp.Children.Add(U.Card(colors));
+
+            var del = new Button { Content = "Excluir pasta", Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand };
             del.SetResourceReference(StyleProperty, "DangerPill");
             del.Click += (_, __) => Confirm(b, sp);
             sp.Children.Add(del);
@@ -194,7 +176,7 @@ namespace Utilo.Addons.Caixas
             if (sp.Children[^1] is Border x && x.Tag as string == "confirm") return;
             var box = new StackPanel();
             box.Children.Add(new TextBlock { Text = "Excluir \"" + b.Name + "\"?", FontSize = 14, FontWeight = FontWeights.SemiBold });
-            box.Children.Add(new TextBlock { Text = "Os atalhos das gavetas voltam soltos para a área de trabalho.", FontSize = 12, Foreground = U.B("#A8A8A8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
+            box.Children.Add(new TextBlock { Text = "Os arquivos dela voltam soltos para a área de trabalho.", FontSize = 12, Foreground = U.B("#A8A8A8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             var yes = new Button { Content = "Excluir", Cursor = Cursors.Hand };
             yes.SetResourceReference(StyleProperty, "DangerPill");
