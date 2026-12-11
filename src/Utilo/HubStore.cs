@@ -31,7 +31,7 @@ namespace Utilo
 
             var featured = all.Where(a => a.Featured).ToList();
             if (featured.Count < 3) featured.AddRange(all.Where(a => !featured.Contains(a)).Take(3 - featured.Count));
-            var recTitle = Ui.Section("Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 12);
+            var recTitle = Ui.Section("Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 2);
             sp.Children.Add(recTitle);
             sp.Children.Add(new Carousel(this, featured));
 
@@ -68,11 +68,9 @@ namespace Utilo
             var g = new Grid { Height = 156 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.7, GridUnitType.Star) });
-            var poster = Poster(a, 40);
-            var posterBox = new Border { CornerRadius = new CornerRadius(5, 0, 0, 5), ClipToBounds = true, Child = poster };
-            posterBox.SizeChanged += (_, e) => poster.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 0, 0);
-            posterBox.Clip = null;
-            g.Children.Add(posterBox);
+            var frame = MediaFrame(a, 34, out _, out _);
+            frame.Margin = new Thickness(8, 8, 0, 8);
+            g.Children.Add(frame);
 
             var right = new Grid { Margin = new Thickness(14, 12, 12, 12) };
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -87,8 +85,6 @@ namespace Utilo
 
             var card = Ui.Card(g, true, new Thickness(0));
             card.Margin = new Thickness(0, 0, 10, 10);
-            // cantos arredondados também na imagem
-            card.SizeChanged += (_, e) => g.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 5, 5);
             card.MouseLeftButtonUp += (_, e) =>
             {
                 if (FindParent<ButtonBase>(e.OriginalSource as DependencyObject) != null) return;
@@ -97,11 +93,54 @@ namespace Utilo
             return card;
         }
 
+        /// <summary>
+        /// Moldura da imagem e do vídeo: cantos arredondados e borda fina. Com o mouse em cima escurece de leve
+        /// e mostra o botão de play: clicar abre o vídeo.
+        /// </summary>
+        static Border MediaFrame(Addon a, double glyph, out Grid inner, out FrameworkElement poster, bool play = true)
+        {
+            inner = new Grid();
+            poster = Poster(a, glyph);
+            inner.Children.Add(poster);
+            var frame = new Border { CornerRadius = new CornerRadius(6), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            var i = inner;
+            frame.SizeChanged += (_, e) => i.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 5, 5);
+            if (play) AddPlay(frame, inner);
+            return frame;
+        }
+
+        static void AddPlay(FrameworkElement hover, Grid inner)
+        {
+            var veil = new Border { Background = Ui.Fixed("#40000000") };
+            var circle = new Border
+            {
+                Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.Fixed("#B0202020"), BorderBrush = Ui.Fixed("#40FFFFFF"), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = "\uF5B0", FontFamily = Ui.IconFont, FontSize = 16, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) },
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(0.85, 0.85)
+            };
+            var layer = new Grid { Opacity = 0, IsHitTestVisible = false, Children = { veil, circle } };
+            Panel.SetZIndex(layer, 10);
+            inner.Children.Add(layer);
+            hover.Cursor = Cursors.Hand;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            void To(bool on)
+            {
+                var d = TimeSpan.FromMilliseconds(on ? 160 : 200);
+                layer.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, d) { EasingFunction = ease });
+                var st = (ScaleTransform)circle.RenderTransform;
+                st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1 : 0.85, d) { EasingFunction = ease });
+                st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1 : 0.85, d) { EasingFunction = ease });
+            }
+            hover.MouseEnter += (_, __) => { if (hover.IsEnabled && hover.Tag is not "noplay") To(true); };
+            hover.MouseLeave += (_, __) => To(false);
+        }
+
         /// <summary>Capa da extensão: um quadro do vídeo; sem imagem, um fundo na cor dela com o ícone grande.</summary>
         static FrameworkElement Poster(Addon a, double glyph)
         {
             var c = ((SolidColorBrush)a.Color).Color;
-            var bg = new LinearGradientBrush(Color.FromRgb((byte)(c.R * 0.35), (byte)(c.G * 0.35), (byte)(c.B * 0.35)), Color.FromRgb(0x1A, 0x1A, 0x1A), 45);
+            var bg = new LinearGradientBrush(Ui.C("#1A1A1A"), Color.FromArgb(0x50, c.R, c.G, c.B), 45);
             var g = new Grid { Background = bg };
             var ic = Ui.Glyph(a.Glyph, Ui.Alpha(a.Color, 0xD0), glyph, 1.3);
             ic.HorizontalAlignment = HorizontalAlignment.Center;
@@ -166,8 +205,6 @@ namespace Utilo
             Fill();
             return sp;
         }
-
-        static Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
         static MediaElement Video(Addon a, Grid host, UIElement poster)
         {
@@ -278,13 +315,14 @@ namespace Utilo
 
         sealed class Carousel : StackPanel
         {
-            const double CardH = 250;
+            const double CardH = 290;
             readonly HubWindow _hub;
             readonly List<Addon> _items;
-            readonly Grid _stage = new() { Height = CardH + 24, ClipToBounds = true };
+            readonly Grid _stage = new() { Height = CardH + 8, ClipToBounds = true };
             readonly List<(Border card, ScaleTransform s, TranslateTransform t, MediaElement v, Addon a)> _cards = new();
             readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 4) };
             readonly DispatcherTimer _auto = new() { Interval = TimeSpan.FromSeconds(6) };
+            readonly List<Border> _frames = new();
             int _index;
 
             public Carousel(HubWindow hub, List<Addon> items)
@@ -309,24 +347,18 @@ namespace Utilo
 
             (Border, ScaleTransform, TranslateTransform, MediaElement, Addon) Build(Addon a, int i)
             {
-                var c = ((SolidColorBrush)a.Color).Color;
-                var solid = Mix(Color.FromRgb(0x1C, 0x1C, 0x1C), c, 0.16);
                 var g = new Grid();
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42, GridUnitType.Star) });
-                // vídeo inteiro à esquerda; a pontinha da direita vira a cor sólida do card
-                var media = new Grid();
-                var poster = Poster(a, 56);
-                media.Children.Add(poster);
+                // vídeo numa moldura arredondada com borda fina, dentro do card cinza
+                var frame = MediaFrame(a, 56, out var media, out var poster, play: false);
+                frame.Margin = new Thickness(12);
                 var v = Video(a, media, poster);
-                media.Children.Add(new Border
-                {
-                    HorizontalAlignment = HorizontalAlignment.Right, Width = 120,
-                    Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, solid.R, solid.G, solid.B), 0), new GradientStop(solid, 1) }, new Point(0, 0), new Point(1, 0))
-                });
-                g.Children.Add(media);
+                AddPlay(frame, media);
+                _frames.Add(frame);
+                g.Children.Add(frame);
 
-                var right = new Grid { Margin = new Thickness(6, 22, 22, 18) };
+                var right = new Grid { Margin = new Thickness(10, 22, 22, 18) };
                 right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 right.RowDefinitions.Add(new RowDefinition());
                 right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -339,10 +371,9 @@ namespace Utilo
 
                 var card = new Border
                 {
-                    Height = CardH, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(solid), BorderBrush = Ui.B("#20FFFFFF"), BorderThickness = new Thickness(1),
+                    Height = CardH, CornerRadius = new CornerRadius(10), Background = Ui.B("#2C2C2C"), BorderBrush = Ui.B("#1CFFFFFF"), BorderThickness = new Thickness(1),
                     Child = g, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand
                 };
-                card.SizeChanged += (_, e) => g.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 9, 9);
                 var s = new ScaleTransform(1, 1); var t = new TranslateTransform();
                 card.RenderTransformOrigin = new Point(0.5, 0.5);
                 card.RenderTransform = new TransformGroup { Children = { s, t } };
@@ -388,6 +419,7 @@ namespace Utilo
                     double op = Math.Abs(r) > 1 ? 0 : center ? 1 : 0.75;
                     Panel.SetZIndex(card, center ? 3 : Math.Abs(r) == 1 ? 2 : 1);
                     card.IsHitTestVisible = Math.Abs(r) <= 1;
+                    _frames[i].Tag = center ? null : "noplay";
                     // os de trás ficam levemente desfocados, só para dar profundidade
                     card.Effect = center ? null : new BlurEffect { Radius = 2.5, RenderingBias = RenderingBias.Performance };
                     t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, dur) { EasingFunction = ease });

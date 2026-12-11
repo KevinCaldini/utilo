@@ -17,8 +17,11 @@ namespace Utilo
 
         public static T Res<T>(string key) where T : class => Application.Current.Resources[key] as T;
 
-        public static SolidColorBrush B(string hex) { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(hex); b.Freeze(); return b; }
-        public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+        /// <summary>Cor do tema: escrita nas cores do escuro, convertida quando o Utilo está no claro.</summary>
+        public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); return b; }
+        public static Color C(string hex) => Utilo.Addons.ThemeKit.Map((Color)ColorConverter.ConvertFromString(hex));
+        /// <summary>Cor fixa, igual nos dois temas.</summary>
+        public static SolidColorBrush Fixed(string hex) { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(hex); b.Freeze(); return b; }
         public static Brush Alpha(Brush brush, byte a)
         {
             var c = (brush as SolidColorBrush)?.Color ?? Colors.White;
@@ -127,6 +130,36 @@ namespace Utilo
             var c = new CheckBox { Style = Res<Style>("HubSwitch"), IsChecked = on };
             c.Click += (_, __) => changed(c.IsChecked == true);
             return c;
+        }
+
+        /// <summary>Escolha entre poucas opções lado a lado; só a escolhida fica com o azul de acento.</summary>
+        public static Border Segmented(string[] options, int selected, Action<int> changed)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var box = new Border { CornerRadius = new CornerRadius(5), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
+            var items = new Border[options.Length];
+            void Paint(int sel)
+            {
+                for (int i = 0; i < items.Length; i++)
+                {
+                    bool on = i == sel;
+                    items[i].Background = on ? B("#4CC2FF") : Brushes.Transparent;
+                    ((TextBlock)items[i].Child).Foreground = on ? B("#000000") : B("#E6E6E6");
+                    items[i].Tag = on;
+                }
+            }
+            for (int i = 0; i < options.Length; i++)
+            {
+                int idx = i;
+                var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
+                it.MouseEnter += (_, __) => { if (it.Tag is not true) it.Background = B("#12FFFFFF"); };
+                it.MouseLeave += (_, __) => { if (it.Tag is not true) it.Background = Brushes.Transparent; };
+                it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };
+                items[i] = it;
+                row.Children.Add(it);
+            }
+            Paint(selected);
+            return box;
         }
 
         /// <summary>kind: null (normal), "accent" ou "danger".</summary>

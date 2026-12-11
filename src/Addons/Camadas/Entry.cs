@@ -23,6 +23,7 @@ namespace Utilo.Addons.Camadas
         public static void Start(string dir)
         {
             Shell.LogName = "camadas";
+            MicaWindow.SupportsLight = true;
             _ui = Dispatcher.CurrentDispatcher;
             Store.Load();
             Layers.Reconcile();
@@ -35,6 +36,7 @@ namespace Utilo.Addons.Camadas
 
         public static void Stop()
         {
+            DesktopIcons.Show(true);
             try { _island?.Close(); } catch { }
             try { _win?.Close(); } catch { }
             _island = null; _win = null;
@@ -51,6 +53,8 @@ namespace Utilo.Addons.Camadas
             return _win;
         }
 
+        internal static void IslandMode() => _island?.ApplyMode(true);
+
         internal static void Refresh() { _island?.Rebuild(); _win?.Rebuild(); }
     }
 
@@ -62,6 +66,8 @@ namespace Utilo.Addons.Camadas
         public string Icon { get; set; }
         public string Color { get; set; }
         public string Folder { get; set; }
+        /// <summary>Posição de cada ícone desta camada, pelo nome.</summary>
+        public Dictionary<string, int[]> Positions { get; set; }
         public bool IsMain => Id == MainId;
     }
 
@@ -72,7 +78,8 @@ namespace Utilo.Addons.Camadas
         public List<Layer> Layers { get; set; } = new();
         /// <summary>"z" (profundidade), "v" (vertical) ou "h" (horizontal).</summary>
         public string Animation { get; set; } = "z";
-        public bool AlwaysOpen { get; set; }
+        /// <summary>"aberta" (sempre à mostra) ou "escondida" (aparece com o mouse parado na borda de cima).</summary>
+        public string IslandMode { get; set; } = "aberta";
 
         public static Store D { get; private set; } = new();
         static string File_ => Path.Combine(Disk.AppData("Camadas"), "camadas.json");
@@ -164,6 +171,7 @@ namespace Utilo.Addons.Camadas
             if (l == null) return;
             if (!l.IsMain) Directory.CreateDirectory(l.Folder);
             int from = Store.D.Layers.FindIndex(x => x.Id == Store.D.Active), to = Store.D.Layers.IndexOf(l);
+            SavePositions();
             Action apply = () =>
             {
                 if (!Desktop.Set(l.Folder)) return;
@@ -172,8 +180,23 @@ namespace Utilo.Addons.Camadas
                 Switched?.Invoke();
                 Entry.Refresh();
             };
-            if (animate && Desktop.IsVisible()) Transition.Run(apply, Store.D.Animation, to >= from);
-            else apply();
+            Action<Action> settle = done => DesktopIcons.RestoreWhenReady(l.Positions, done);
+            if (animate && Desktop.IsVisible()) Transition.Run(apply, settle, Store.D.Animation, to >= from);
+            else { apply(); settle(null); }
+        }
+
+        /// <summary>Guarda onde está cada ícone da camada atual.</summary>
+        public static void SavePositions()
+        {
+            try
+            {
+                var cur = Store.Current;
+                var pos = DesktopIcons.Read();
+                if (cur == null || pos == null || !Same(cur.Folder, Desktop.Current())) return;
+                cur.Positions = pos;
+                Store.Save();
+            }
+            catch (Exception ex) { Shell.Log("guardar posições: " + ex.Message); }
         }
 
         /// <summary>Volta a Área de Trabalho original sem esquecer qual camada estava aberta.</summary>
@@ -182,7 +205,7 @@ namespace Utilo.Addons.Camadas
             var main = Store.D.OriginalDesktop;
             if (string.IsNullOrEmpty(main)) return;
             var cur = Desktop.Current();
-            if (cur != null && !Same(cur, main)) Desktop.Set(main);
+            if (cur != null && !Same(cur, main)) { SavePositions(); Desktop.Set(main); }
         }
 
         static bool IsUnderRoot(string p) => p != null && p.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);

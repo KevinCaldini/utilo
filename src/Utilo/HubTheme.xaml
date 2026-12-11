@@ -87,7 +87,7 @@
         </Setter>
     </Style>
     <Style x:Key="HubDangerBtn" TargetType="Button" BasedOn="{StaticResource HubBtn}">
-        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="Foreground" Value="White"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -137,7 +137,7 @@
                         <MultiTrigger>
                             <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True"/><Condition Property="Tag" Value="close"/></MultiTrigger.Conditions>
                             <Setter TargetName="Bd" Property="Background" Value="#C42B1C"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter Property="Foreground" Value="White"/>
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

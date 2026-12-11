@@ -97,15 +97,26 @@ namespace Utilo.Addons.Camadas
             sp.Children.Add(U.Card(chips));
 
             sp.Children.Add(Section("Ilha"));
-            var always = U.Switch();
-            always.IsChecked = Store.D.AlwaysOpen;
-            always.Checked += (_, __) => { Store.D.AlwaysOpen = true; Store.Save(); Entry.Refresh(); };
-            always.Unchecked += (_, __) => { Store.D.AlwaysOpen = false; Store.Save(); Entry.Refresh(); };
-            var d = new DockPanel();
-            DockPanel.SetDock(always, Dock.Right);
-            d.Children.Add(always);
-            d.Children.Add(new TextBlock { Text = "Sempre aberta", FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
-            sp.Children.Add(U.Card(d));
+            var modes = new WrapPanel();
+            var note = new TextBlock
+            {
+                Text = "A ilha fica escondida e aparece quando você para o mouse na borda de cima da tela por meio segundo.",
+                FontSize = 12, Foreground = U.B("#A8A8A8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 10, 0, 0)
+            };
+            foreach (var (id, name) in new[] { ("aberta", "Sempre aberta"), ("escondida", "Escondida") })
+            {
+                var c = U.Chip(name, "ilha");
+                c.IsChecked = Store.D.IslandMode == id;
+                c.Checked += (_, __) =>
+                {
+                    Store.D.IslandMode = id; Store.Save();
+                    note.Visibility = id == "escondida" ? Visibility.Visible : Visibility.Collapsed;
+                    Entry.IslandMode();
+                };
+                modes.Children.Add(c);
+            }
+            note.Visibility = Store.D.IslandMode == "escondida" ? Visibility.Visible : Visibility.Collapsed;
+            sp.Children.Add(U.Card(new StackPanel { Children = { modes, note } }));
             return Page(sp);
         }
 
@@ -115,7 +126,7 @@ namespace Utilo.Addons.Camadas
             var tile = new Border
             {
                 Width = 36, Height = 36, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(U.A(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(U.A(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1),
                 Child = LayerIcon(l, col, 17)
             };
             var d = new DockPanel();
@@ -123,7 +134,7 @@ namespace Utilo.Addons.Camadas
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(right, Dock.Right);
             if (active)
-                right.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x33, 0x4C, 0xC2, 0xFF)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 3), Child = new TextBlock { Text = "Atual", FontSize = 11, Foreground = U.B("#9FDCFF") }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+                right.Children.Add(new Border { Background = new SolidColorBrush(U.A(0x33, 0x4C, 0xC2, 0xFF)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 3), Child = new TextBlock { Text = "Atual", FontSize = 11, Foreground = U.B("#9FDCFF") }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             else
                 right.Children.Add(U.IconButton("", "Ir para esta camada", (_, __) => Layers.Switch(l.Id)));
             right.Children.Add(U.IconButton("", "Editar", (_, __) => Edit(l)));
@@ -137,8 +148,8 @@ namespace Utilo.Addons.Camadas
             card.Padding = new Thickness(12, 10, 10, 10);
             card.Cursor = Cursors.Hand;
             var bg = (SolidColorBrush)card.Background; var bd = (SolidColorBrush)card.BorderBrush;
-            card.MouseEnter += (_, __) => { bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x17, 255, 255, 255), TimeSpan.FromMilliseconds(120))); bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x3A, 0x4C, 0xC2, 0xFF), TimeSpan.FromMilliseconds(120))); };
-            card.MouseLeave += (_, __) => { bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0D, 255, 255, 255), TimeSpan.FromMilliseconds(240))); bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x16, 255, 255, 255), TimeSpan.FromMilliseconds(240))); };
+            card.MouseEnter += (_, __) => { bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(U.A(0x17, 255, 255, 255), TimeSpan.FromMilliseconds(120))); bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(U.A(0x3A, 0x4C, 0xC2, 0xFF), TimeSpan.FromMilliseconds(120))); };
+            card.MouseLeave += (_, __) => { bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(U.A(0x0D, 255, 255, 255), TimeSpan.FromMilliseconds(240))); bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(U.A(0x16, 255, 255, 255), TimeSpan.FromMilliseconds(240))); };
             card.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is DependencyObject o && FindButton(o)) return; if (!active) Layers.Switch(l.Id); };
             return card;
         }
@@ -175,8 +186,8 @@ namespace Utilo.Addons.Camadas
             void Paint()
             {
                 var c = Parse(color);
-                preview.Background = new SolidColorBrush(Color.FromArgb(0x22, c.R, c.G, c.B));
-                preview.BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, c.R, c.G, c.B));
+                preview.Background = new SolidColorBrush(U.A(0x22, c.R, c.G, c.B));
+                preview.BorderBrush = new SolidColorBrush(U.A(0x48, c.R, c.G, c.B));
                 preview.Child = LayerIcon(new Layer { Id = l?.Id ?? "x", Icon = icon }, c, 26);
             }
             Paint();

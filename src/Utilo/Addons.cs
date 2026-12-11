@@ -37,6 +37,8 @@ namespace Utilo
         public bool StartWithWindows { get; set; } = true;
         /// <summary>Última versão que rodou: para avisar "Utilo atualizado".</summary>
         public string LastRunVersion { get; set; }
+        /// <summary>Tema: "auto" (segue o Windows), "claro" ou "escuro".</summary>
+        public string Theme { get; set; } = "auto";
         public static bool Existed => File.Exists(FilePath);
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo");

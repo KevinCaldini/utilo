@@ -65,7 +65,7 @@ namespace Utilo
             if (mine.Count == 0)
             {
                 var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0) };
-                var ic = Ui.Icon("\uE8F1", 40, "#6A6A6A");
+                var ic = Ui.Icon("\uE71D", 40, "#6A6A6A");
                 sp.Children.Add(ic);
                 var t = Ui.T("Nenhuma extensão instalada", 15, "#D6D6D6");
                 t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 16, 0, 18);
@@ -319,6 +319,12 @@ namespace Utilo
             }), "\uE895"));
 
             sp.Children.Add(Ui.Section("Geral"));
+            var themes = new[] { "auto", "claro", "escuro" };
+            sp.Children.Add(Ui.SettingRow("Tema", null, Ui.Segmented(new[] { "Automático", "Claro", "Escuro" }, Math.Max(0, Array.IndexOf(themes, App.Config.Theme ?? "auto")), i =>
+            {
+                App.Config.Theme = themes[i]; App.Config.Save();
+                Dispatcher.BeginInvoke(new Action(_app.ApplyTheme), System.Windows.Threading.DispatcherPriority.Background);
+            }), "\uE790"));
             sp.Children.Add(Ui.SettingRow("Iniciar com o Windows", null, Ui.Switch(App.Config.StartWithWindows, on =>
             {
                 App.Config.StartWithWindows = on; _app.ApplySettings();

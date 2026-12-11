@@ -118,7 +118,7 @@ namespace Utilo
                 _frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
                 ((TextBlock)_maxBtn.Content).Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
             };
-            Closing += (_, e) => { e.Cancel = true; HideHub(); };
+            Closing += (_, e) => { if (_disposed) return; e.Cancel = true; HideHub(); };
             PreviewKeyDown += OnKey;
             Utilo.Addons.SmoothWheel.Attach(this);
             BuildNav();
@@ -141,6 +141,20 @@ namespace Utilo
             Show();
             Activate();
             Topmost = true; Topmost = false;
+        }
+
+        bool _disposed;
+        public string CurrentPage => _page;
+
+        /// <summary>Fecha de verdade (troca de tema: uma janela nova toma o lugar desta).</summary>
+        public void Dispose() { _disposed = true; Close(); }
+
+        public void TakePlaceOf(HubWindow old)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            var r = old.RestoreBounds.IsEmpty ? new Rect(old.Left, old.Top, old.Width, old.Height) : old.RestoreBounds;
+            Left = r.Left; Top = r.Top; Width = r.Width; Height = r.Height;
+            if (old.WindowState == WindowState.Maximized) WindowState = WindowState.Maximized;
         }
 
         void HideHub()
@@ -170,8 +184,7 @@ namespace Utilo
             SetWindowLong(h, -16, GetWindowLong(h, -16) & ~0x00080000 /* WS_SYSMENU */);
             try
             {
-                int dark = 1;
-                DwmSetWindowAttribute(h, 20, ref dark, sizeof(int));
+                Utilo.Addons.ThemeKit.ApplyFrame(h);
                 int round = 2;
                 DwmSetWindowAttribute(h, 33, ref round, sizeof(int));
                 if (Environment.OSVersion.Version.Build >= 22621)
@@ -212,7 +225,7 @@ namespace Utilo
             toggle.Click += (_, __) => ToggleNav();
             _navTop.Children.Add(toggle);
             _navTop.Children.Add(NavPage("\uE80F", "Loja", "loja", true));
-            _navTop.Children.Add(NavPage("\uE8F1", "Meus Apps", "meusapps", true));
+            _navTop.Children.Add(NavPage("\uE71D", "Meus Apps", "meusapps", true));
 
             _navPins.Children.Clear();
             var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed).ToList();

@@ -17,6 +17,13 @@ namespace Utilo.Addons
         protected readonly Grid Body = new();
         readonly Grid _root = new();
 
+        /// <summary>
+        /// A extensão já desenha as telas pelas cores do tema (U.B, U.A): segue o tema claro do Utilo.
+        /// Desligado, as janelas dela continuam escuras. Cada extensão tem a própria cópia deste campo.
+        /// </summary>
+        public static bool SupportsLight;
+        internal static bool Light => SupportsLight && ThemeKit.Light;
+
         public MicaWindow(string title, bool minimize = true, string brandGlyph = null, string brandIcon = null)
         {
             Title = title;
@@ -24,7 +31,12 @@ namespace Utilo.Addons
             Foreground = U.B("#F2F2F2"); Background = U.B("#202020");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/" + GetType().Assembly.GetName().Name + ";component/Theme.xaml") }); } catch { }
+            try
+            {
+                var themed = Light ? ThemeKit.Load(GetType().Assembly, "Theme.xaml.txt") : null;
+                Resources.MergedDictionaries.Add(themed ?? new ResourceDictionary { Source = new Uri("pack://application:,,,/" + GetType().Assembly.GetName().Name + ";component/Theme.xaml") });
+            }
+            catch { }
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
 
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
@@ -73,7 +85,7 @@ namespace Utilo.Addons
             SetWindowLong(h, -16, GetWindowLong(h, -16) & ~0x00080000);
             try
             {
-                int dark = 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
+                int dark = Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
                 int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
@@ -101,7 +113,11 @@ namespace Utilo.Addons
         public const string Camera = "M3,6.5 a1.5,1.5 0 0 1 1.5,-1.5 H6.5 L8,3 H12 L13.5,5 H15.5 a1.5,1.5 0 0 1 1.5,1.5 V15 a1.5,1.5 0 0 1 -1.5,1.5 H4.5 A1.5,1.5 0 0 1 3,15 Z M10,7.5 a3,3 0 1 0 0.01,0 Z";
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-        public static SolidColorBrush B(string hex) { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(hex); b.Freeze(); return b; }
+        /// <summary>Cor do tema: escrita nas cores do escuro, convertida no claro (quando a extensão segue o tema).</summary>
+        public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(Map((Color)ColorConverter.ConvertFromString(hex))); b.Freeze(); return b; }
+        public static Color Map(Color c) => MicaWindow.Light ? ThemeKit.ToLight(c) : c;
+        public static Color A(byte a, byte r, byte g, byte b) => Map(Color.FromArgb(a, r, g, b));
+        public static Color Rgb(byte r, byte g, byte b) => Map(Color.FromRgb(r, g, b));
 
         public static TextBlock Icon(string glyph, double size, string color) => new()
         {
@@ -163,8 +179,8 @@ namespace Utilo.Addons
 
         public static Border Card(UIElement child) => new()
         {
-            CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(0x0D, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255)), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(A(0x0D, 255, 255, 255)),
+            BorderBrush = new SolidColorBrush(A(0x16, 255, 255, 255)), BorderThickness = new Thickness(1),
             Padding = new Thickness(16, 12, 16, 12), Child = child, Margin = new Thickness(0, 0, 0, 6)
         };
 
@@ -184,7 +200,7 @@ namespace Utilo.Addons
             var b = new Border
             {
                 Background = B("#2B2B2B"), CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 7, 12, 8), BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 12 },
+                Child = new TextBlock { Text = text, Foreground = B("#FFFFFF"), FontSize = 12 },
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20), IsHitTestVisible = false
             };
             Grid.SetRowSpan(b, 9);
@@ -212,7 +228,7 @@ namespace Utilo.Addons
             bg.AppendChild(cp);
             t.VisualTree = bg;
             var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-            hover.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), "Bg"));
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(A(0x14, 255, 255, 255)), "Bg"));
             t.Triggers.Add(hover);
             var close = new MultiTrigger();
             close.Conditions.Add(new Condition(UIElement.IsMouseOverProperty, true));

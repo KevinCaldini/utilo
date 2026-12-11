@@ -225,6 +225,8 @@ namespace Utilo
             Addon.Migrate(Config);
             Config.Save();
             EnsureStartup();
+            ApplyTheme();
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, __) => Dispatcher.BeginInvoke(new Action(ApplyTheme));
 
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
             new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => ShowHub(null))); }) { IsBackground = true }.Start();
@@ -265,6 +267,32 @@ namespace Utilo
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
             _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
             return failed;
+        }
+
+        bool? _light;
+
+        /// <summary>Aplica o tema escolhido (ou o do Windows, no automático). Trocou: recria a janela principal nas cores novas.</summary>
+        public void ApplyTheme()
+        {
+            Utilo.Addons.ThemeKit.Choice = Config.Theme ?? "auto";
+            bool light = Utilo.Addons.ThemeKit.Light;
+            if (_light == light) return;
+            bool first = _light == null;
+            _light = light;
+            if (first && !light) return; // o XAML já vem nas cores do escuro
+            try
+            {
+                var dict = Utilo.Addons.ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt");
+                if (dict != null) { Resources.MergedDictionaries.Clear(); Resources.MergedDictionaries.Add(dict); }
+            }
+            catch (Exception ex) { Log.Write("tema: " + ex.Message); }
+            if (_hub == null) return;
+            var old = _hub;
+            bool visible = old.IsVisible;
+            _hub = new HubWindow(this);
+            _hub.TakePlaceOf(old);
+            if (visible) _hub.BringUp(old.CurrentPage);
+            old.Dispose();
         }
 
         public void ShowHub(string page)
