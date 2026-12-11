@@ -42,7 +42,9 @@ namespace Utilo.Addons.ContaGotas
         public PaletteWindow()
         {
             Title = "Conta-gotas";
-            Width = 440; Height = 560; MinWidth = 400; MinHeight = 460;
+            // alto o bastante para as cores recentes aparecerem sem rolar (limitado à altura da tela)
+            double room = SystemParameters.WorkArea.Height - 16;
+            Width = 440; MinWidth = 400; MinHeight = Math.Min(680, room); Height = Math.Min(760, room);
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13;
             Foreground = K.B("#F2F2F2"); Background = K.B("#202020");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
