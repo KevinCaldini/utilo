@@ -113,7 +113,83 @@ namespace Utilo.Addons.Microfone
             finally { Marshal.ReleaseComObject(pc); }
         }
 
+        // ---------------- nível da voz ----------------
+        // O medidor do Windows só mostra o sinal com alguém gravando, então enquanto o painel está aberto
+        // abrimos uma captura vazia (igual às Configurações de som) e lemos o pico.
+
+        static IAudioClient _client;
+        static IAudioMeterInformation _meter;
+
+        public static void StartMeter()
+        {
+            StopMeter();
+            var en = Enumerator();
+            try
+            {
+                if (en.GetDefaultAudioEndpoint(eCapture, eConsole, out var d) != 0 || d == null) return;
+                try
+                {
+                    var mi = typeof(IAudioMeterInformation).GUID;
+                    if (d.Activate(ref mi, CLSCTX_ALL, IntPtr.Zero, out object m) == 0) _meter = m as IAudioMeterInformation;
+                    var ci = typeof(IAudioClient).GUID;
+                    if (d.Activate(ref ci, CLSCTX_ALL, IntPtr.Zero, out object c) == 0 && c is IAudioClient client)
+                    {
+                        if (client.GetMixFormat(out IntPtr fmt) == 0)
+                        {
+                            try
+                            {
+                                var g = Guid.Empty;
+                                if (client.Initialize(0, 0, 10_000_000, 0, fmt, ref g) == 0 && client.Start() == 0) _client = client;
+                                else Marshal.ReleaseComObject(client);
+                            }
+                            finally { Marshal.FreeCoTaskMem(fmt); }
+                        }
+                        else Marshal.ReleaseComObject(client);
+                    }
+                }
+                finally { Marshal.ReleaseComObject(d); }
+            }
+            catch { StopMeter(); }
+            finally { Marshal.ReleaseComObject(en); }
+        }
+
+        public static void StopMeter()
+        {
+            try { if (_client != null) { _client.Stop(); Marshal.ReleaseComObject(_client); } } catch { }
+            try { if (_meter != null) Marshal.ReleaseComObject(_meter); } catch { }
+            _client = null; _meter = null;
+        }
+
+        /// <summary>Pico do sinal agora, de 0 a 1.</summary>
+        public static float Peak()
+        {
+            try { return _meter != null && _meter.GetPeakValue(out float v) == 0 ? v : 0; } catch { return 0; }
+        }
+
         // ---------------- interop ----------------
+
+        [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioMeterInformation
+        {
+            [PreserveSig] int GetPeakValue(out float peak);
+        }
+
+        [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioClient
+        {
+            [PreserveSig] int Initialize(int shareMode, int flags, long bufferDuration, long periodicity, IntPtr format, ref Guid session);
+            [PreserveSig] int GetBufferSize(out uint frames);
+            [PreserveSig] int GetStreamLatency(out long latency);
+            [PreserveSig] int GetCurrentPadding(out uint frames);
+            [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
+            [PreserveSig] int GetMixFormat(out IntPtr format);
+            [PreserveSig] int GetDevicePeriod(out long def, out long min);
+            [PreserveSig] int Start();
+            [PreserveSig] int Stop();
+            [PreserveSig] int Reset();
+            [PreserveSig] int SetEventHandle(IntPtr h);
+            [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+        }
 
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
         [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyConfigClient { }

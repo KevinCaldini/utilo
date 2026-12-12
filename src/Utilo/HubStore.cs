@@ -247,7 +247,7 @@ namespace Utilo
             info.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var text = new StackPanel { Margin = new Thickness(0, 0, 20, 0) };
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
-            var tile = Ui.Tile(a.Glyph, a.Color, 34); tile.Margin = new Thickness(0, 0, 12, 0);
+            var tile = Ui.AppIcon(a, 30); tile.Margin = new Thickness(0, 0, 12, 0);
             titleRow.Children.Add(tile);
             titleRow.Children.Add(new TextBlock { Text = a.Title, FontSize = 19, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, VerticalAlignment = VerticalAlignment.Center });
             text.Children.Add(titleRow);

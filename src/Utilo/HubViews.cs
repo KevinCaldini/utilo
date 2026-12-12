@@ -32,13 +32,14 @@ namespace Utilo
 
         async Task UpdateOne(Addon a, Button b, TextBlock status)
         {
-            b.IsEnabled = false;
-            ((TextBlock)((StackPanel)b.Content).Children[1]).Text = "Baixando...";
+            void Label(string t) { if (b?.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = t; }
+            if (b != null) b.IsEnabled = false;
+            Label("Baixando...");
             var err = await _app.UpdateAddon(a);
             if (err != null)
             {
-                b.IsEnabled = true;
-                ((TextBlock)((StackPanel)b.Content).Children[1]).Text = "Atualizar";
+                if (b != null) b.IsEnabled = true;
+                Label("Atualizar");
                 if (status != null) { status.Text = err; status.Visibility = Visibility.Visible; }
                 else Toast(err);
                 return;
@@ -86,7 +87,7 @@ namespace Utilo
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(Ui.Tile(a.Glyph, a.Color, 40));
+            g.Children.Add(Ui.AppIcon(a, 32));
             var text = new StackPanel { Margin = new Thickness(14, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = a.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
             string sub;
@@ -101,14 +102,7 @@ namespace Utilo
             Grid.SetColumn(text, 1); g.Children.Add(text);
 
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (a.UpdateAvailable)
-            {
-                var up = Ui.Button("Atualizar", "\uE896", "accent");
-                up.Height = 30; up.Margin = new Thickness(0, 0, 6, 0);
-                up.Click += async (_, e) => { e.Handled = true; await UpdateOne(a, up, null); };
-                btns.Children.Add(up);
-            }
-            else if (a.Staged)
+            if (a.Staged)
             {
                 var re = Ui.Button("Reabrir", "\uE72C");
                 re.Height = 30; re.Margin = new Thickness(0, 0, 6, 0);
@@ -121,6 +115,14 @@ namespace Utilo
                 var star = Ui.IconButton(fav ? "\uE735" : "\uE734", fav ? "Tirar dos favoritos" : "Favoritar", (_, e) => { e.Handled = true; SetFavorite(a, !App.Config.Pinned.Contains(a.Id)); Refresh(); });
                 if (fav) ((TextBlock)star.Content).Foreground = Ui.B("#FCD34D");
                 btns.Children.Add(star);
+            }
+            // atualizar: botão pequeno, à direita da estrela, só quando há versão nova
+            if (a.UpdateAvailable)
+            {
+                Button up = null;
+                up = Ui.IconButton("\uE896", "Atualizar", async (_, e) => { e.Handled = true; up.IsEnabled = false; await UpdateOne(a, null, null); up.IsEnabled = true; });
+                ((TextBlock)up.Content).Foreground = Ui.B("#4CC2FF");
+                btns.Children.Add(up);
             }
             btns.Children.Add(Ui.IconButton("\uE74D", "Excluir", (_, e) => { e.Handled = true; AskRemove(a); }));
             var more = Ui.IconButton("\uE712", "Opções", (_, e) => { e.Handled = true; OpenOptions(a); });
@@ -371,8 +373,9 @@ namespace Utilo
 
         async Task UpdateAll(Button b)
         {
-            b.IsEnabled = false;
-            ((TextBlock)((StackPanel)b.Content).Children[1]).Text = "Baixando...";
+            void Label(string t) { if (b?.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = t; }
+            if (b != null) b.IsEnabled = false;
+            Label("Baixando...");
             bool restart = false;
             var errors = new List<string>();
             foreach (var a in Addon.All.Where(a => a.UpdateAvailable).ToList())

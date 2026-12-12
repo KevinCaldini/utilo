@@ -71,6 +71,8 @@ namespace Utilo
     public sealed class Addon
     {
         public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256, Release;
+        /// <summary>Ícone colorido em camadas (desenho, preenchimento), no padrão das extensões.</summary>
+        public List<string[]> Icon;
         /// <summary>Tamanho do pacote em bytes (o build escreve no catálogo).</summary>
         public long Size;
         /// <summary>Aparece em Recomendados.</summary>
@@ -123,6 +125,10 @@ namespace Utilo
                     Featured = e.TryGetProperty("destaque", out var f) && f.ValueKind == JsonValueKind.True,
                     Size = e.TryGetProperty("tamanho", out var z) && z.ValueKind == JsonValueKind.Number ? z.GetInt64() : 0,
                     Release = S("lancamento"),
+                    Icon = e.TryGetProperty("icone", out var ic) && ic.ValueKind == JsonValueKind.Array
+                        ? ic.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Array && l.GetArrayLength() == 2)
+                            .Select(l => new[] { l[0].GetString(), l[1].GetString() }).ToList()
+                        : null,
                 };
                 if (string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Assembly)) continue;
                 try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch { a.Color = Brushes_.Accent; }
@@ -307,12 +313,20 @@ namespace Utilo
             finally { try { File.Delete(tmp); } catch { } }
         }
 
+        static readonly string[] Retired = { "print" };
+
         /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
         public static void Housekeeping(Settings st)
         {
             try
             {
                 if (!Directory.Exists(Root)) return;
+                // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
+                foreach (var id in Retired)
+                {
+                    if (!st.PendingRemoval.Contains(id) && Directory.Exists(Path.Combine(Root, id))) st.PendingRemoval.Add(id);
+                    st.Pinned.Remove(id); st.Hotkeys.Remove(id); st.Paused.Remove(id);
+                }
                 foreach (var id in st.PendingRemoval.ToList())
                 {
                     try { var d = Path.Combine(Root, id); if (Directory.Exists(d)) Directory.Delete(d, true); st.PendingRemoval.Remove(id); }

@@ -124,7 +124,7 @@ namespace Utilo
 
         FrameworkElement Item(Addon a)
         {
-            var tile = Ui.Tile(a.Glyph, a.Color, Tile);
+            var tile = Ui.AppIcon(a, 34);
             tile.HorizontalAlignment = HorizontalAlignment.Center;
             var bg = new SolidColorBrush(Colors.Transparent);
             var b = new Border { Child = tile, Background = bg, CornerRadius = new CornerRadius(6), Margin = new Thickness(2), Cursor = Cursors.Hand, ToolTip = a.Title };

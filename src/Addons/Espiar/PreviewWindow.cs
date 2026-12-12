@@ -296,10 +296,21 @@ namespace Utilo.Addons.Espiar
             Left = wa.Left + (wa.Width - w) / 2;
             Top = wa.Top + (wa.Height - h) / 2;
 
-            if (!IsVisible) Show();
+            if (!IsVisible) { _root.Opacity = 0; Show(); Appear(); }
             BringToFront();
             if (kind == Kind.Web) _ = NavigateAsync(path);
             else Focus();
+        }
+
+        // aparece como as janelas do Windows 11: sobe um pouco e clareia, rápido e suave
+        void Appear()
+        {
+            var t = new System.Windows.Media.TranslateTransform(0, 12);
+            _root.RenderTransform = t;
+            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            var d = TimeSpan.FromMilliseconds(220);
+            _root.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, d) { EasingFunction = ease });
+            t.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(12, 0, d) { EasingFunction = ease });
         }
 
         // Traz a prévia para a frente de verdade. O Windows só deixa quem está na frente passar o foco,

@@ -135,7 +135,7 @@ namespace Utilo
 
         public void BringUp(string page)
         {
-            if (page != null || _page == null) Go(page ?? (Addon.All.Any(a => a.Installed) ? "meusapps" : "loja"), animate: _page != null && IsVisible);
+            if (page != null || _page == null) Go(page ?? "loja", animate: _page != null && IsVisible);
             else if (!IsVisible) Refresh(); // estava escondida: mostra o estado de agora
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Show();
@@ -147,7 +147,7 @@ namespace Utilo
         /// (nem piscar na barra de tarefas). Só fica ativa se a antiga estava.</summary>
         public void ShowQuietly(string page, bool active, bool minimized)
         {
-            Go(page ?? (Addon.All.Any(a => a.Installed) ? "meusapps" : "loja"), animate: false);
+            Go(page ?? "loja", animate: false);
             ShowActivated = active;
             if (minimized) WindowState = WindowState.Minimized;
             Show();
@@ -226,7 +226,7 @@ namespace Utilo
             _navTop.Children.Clear();
             _navTop.Children.Add(new Border { Height = 6 });
             _navTop.Children.Add(NavPage("\uE80F", "Loja", "loja"));
-            _navTop.Children.Add(NavPage("\uE71D", "Meus Apps", "meusapps"));
+            _navTop.Children.Add(NavPage("\uE8F1", "Meus Apps", "meusapps"));
 
             _navPins.Children.Clear();
             var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed).ToList();
@@ -257,7 +257,7 @@ namespace Utilo
         /// <summary>Item da barra: só o ícone, centralizado, com o nome na dica do projeto.</summary>
         Button NavButton(string glyph, Addon addon, string text, string key, bool selected)
         {
-            FrameworkElement ic = addon != null ? Ui.Tile(addon.Glyph, addon.Color, 28) : Ui.Icon(glyph, 19, "#E6E6E6");
+            FrameworkElement ic = addon != null ? Ui.AppIcon(addon, 24) : Ui.Icon(glyph, 19, "#E6E6E6");
             ic.HorizontalAlignment = HorizontalAlignment.Center;
             var b = new Button
             {
@@ -436,7 +436,7 @@ namespace Utilo
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(Ui.Tile(a.Glyph, a.Color, 56));
+            g.Children.Add(Ui.AppIcon(a, 46));
             var sp = new StackPanel { Margin = new Thickness(16, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(new TextBlock { Text = a.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
             if (!string.IsNullOrEmpty(sub)) { var m = Ui.Muted(sub); m.Margin = new Thickness(0, 3, 0, 0); sp.Children.Add(m); }

@@ -50,6 +50,44 @@ namespace Utilo
             return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 20, Height = 20, Children = { p } }, VerticalAlignment = VerticalAlignment.Center };
         }
 
+        /// <summary>Ícone da extensão: objeto colorido em camadas (como a pasta do Windows), com a cor mais clara
+        /// em cima, como luz batendo de cima. Sem desenho em camadas no catálogo, usa o quadrado antigo.</summary>
+        public static FrameworkElement AppIcon(Addon a, double size)
+        {
+            if (a.Icon == null || a.Icon.Count == 0) return Tile(a.Glyph, a.Color, size);
+            var c = a.Color is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x2B, 0x7B, 0xE4);
+            Color Mix(Color x, Color y, double t) => Color.FromRgb((byte)(x.R + (y.R - x.R) * t), (byte)(x.G + (y.G - x.G) * t), (byte)(x.B + (y.B - x.B) * t));
+            Brush Fill(string f) => f switch
+            {
+                "g" => new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90),
+                "g2" => new LinearGradientBrush(Mix(c, Colors.White, 0.12), Mix(c, Colors.Black, 0.15), 90),
+                "d" => new SolidColorBrush(Mix(c, Colors.Black, 0.22)),
+                "dd" => new SolidColorBrush(Mix(c, Colors.Black, 0.45)),
+                "c" => new SolidColorBrush(c),
+                "w" => Brushes.White,
+                "w8" => new SolidColorBrush(Color.FromArgb(0xD1, 255, 255, 255)),
+                "w5" => new SolidColorBrush(Color.FromArgb(0x8C, 255, 255, 255)),
+                "w2" => new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255)),
+                "ink" => new SolidColorBrush(Color.FromArgb(0x73, 110, 70, 0)),
+                "sun" => new SolidColorBrush(Color.FromRgb(0xFF, 0xD5, 0x4A)),
+                _ => new SolidColorBrush(c)
+            };
+            var canvas = new Canvas { Width = 20, Height = 20 };
+            foreach (var l in a.Icon)
+            {
+                try
+                {
+                    bool stroke = l[0].StartsWith("S:");
+                    var p = new Path { Data = Geometry.Parse(stroke ? l[0].Substring(2) : l[0]) };
+                    if (stroke) { p.Stroke = Fill(l[1]); p.StrokeThickness = 1.7; p.StrokeStartLineCap = p.StrokeEndLineCap = PenLineCap.Round; p.StrokeLineJoin = PenLineJoin.Round; }
+                    else p.Fill = Fill(l[1]);
+                    canvas.Children.Add(p);
+                }
+                catch { }
+            }
+            return new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
+        }
+
         /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,
         /// fundo pastel da cor dela com um degradê suave puxado para o branco, um véu de vidro fosco bem leve
         /// e o desenho na cor forte. Sem sombra e sem borda 3D. Nada de Effect, para o ícone ficar nítido.</summary>

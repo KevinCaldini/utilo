@@ -64,10 +64,10 @@ namespace Utilo.Addons.Microfone
       </Setter.Value></Setter>
     </Style>
     <Style x:Key='Icon' TargetType='Button'>
-      <Setter Property='Focusable' Value='False'/><Setter Property='Foreground' Value='#F2F2F2'/>
+      <Setter Property='Focusable' Value='False'/><Setter Property='Foreground' Value='#F2F2F2'/><Setter Property='Background' Value='Transparent'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='Transparent' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+          <Border x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14FFFFFF'/></Trigger>
             <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Background' Value='#0AFFFFFF'/></Trigger>
@@ -79,14 +79,14 @@ namespace Utilo.Addons.Microfone
       <Setter Property='Focusable' Value='False'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Margin='0,0,0,2'>
+          <Border x:Name='Bd' CornerRadius='6' Background='{TemplateBinding Background}' BorderBrush='#12FFFFFF' BorderThickness='1' Margin='0,0,0,4'>
             <Grid>
-              <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='0,0,0,0' Visibility='{TemplateBinding Tag}'/>
-              <ContentPresenter Margin='11,12,12,13'/>
+              <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='-1,0,0,0' Visibility='{TemplateBinding Tag}'/>
+              <ContentPresenter Margin='13,10,12,11'/>
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14FFFFFF'/></Trigger>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#17FFFFFF'/></Trigger>
             <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Background' Value='#0AFFFFFF'/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -97,47 +97,43 @@ namespace Utilo.Addons.Microfone
   <Grid x:Name='Root'>
     <Grid.RenderTransform><TranslateTransform x:Name='Slide'/></Grid.RenderTransform>
     <Border x:Name='Surface' Background='Transparent'>
-      <Grid>
-        <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
-
-        <!-- volume -->
-        <Grid Margin='13,18,12,18'>
-          <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-          <Button x:Name='MuteBtn' Style='{StaticResource Icon}' Width='34' Height='34' Margin='-6,0,6,0'>
-            <Grid Width='18' Height='18'>
-              <Path Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12'
-                    Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>
-              <Path x:Name='MuteSlash' Data='M2,2 L16,16' Stroke='#F2F2F2' StrokeThickness='1.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' Visibility='Collapsed'/>
-            </Grid>
-          </Button>
-          <Slider x:Name='Vol' Grid.Column='1' Style='{StaticResource Slider}' VerticalAlignment='Center' Margin='6,0,10,0'/>
-          <TextBlock x:Name='VolText' Grid.Column='2' FontSize='12' Foreground='#C8C8C8' VerticalAlignment='Center' Width='30' TextAlignment='Right' Margin='0,0,4,1'/>
-          <Button x:Name='ExpandBtn' Grid.Column='3' Style='{StaticResource Icon}' Width='34' Height='34' ToolTip='Escolher a entrada'>
-            <Path x:Name='Chevron' Data='M1,1 L5,5 L1,9' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'
-                  RenderTransformOrigin='0.5,0.5'><Path.RenderTransform><RotateTransform x:Name='ChevronRot'/></Path.RenderTransform></Path>
+      <StackPanel Margin='0,0,0,12'>
+        <!-- título, com a engrenagem em cima como nas Configurações Rápidas -->
+        <Grid Margin='16,12,10,8'>
+          <StackPanel Orientation='Horizontal' VerticalAlignment='Center'>
+            <Path Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12' Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' VerticalAlignment='Center'/>
+            <TextBlock Text='Microfone' FontSize='14' Foreground='#FFFFFF' Margin='12,0,0,1' VerticalAlignment='Center'/>
+          </StackPanel>
+          <Button x:Name='SettingsBtn' Style='{StaticResource Icon}' Width='32' Height='32' HorizontalAlignment='Right' ToolTip='Configurações de som'>
+            <Path Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.2' StrokeLineJoin='Round' Data='M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.8,10 A2.8,2.8 0 1 1 7.2,10 A2.8,2.8 0 1 1 12.8,10 Z'/>
           </Button>
         </Grid>
 
-        <!-- entradas -->
-        <Border x:Name='DevicesWrap' Grid.Row='1' ClipToBounds='True' VerticalAlignment='Top'>
-        <StackPanel x:Name='DevicesBox' Margin='4,0,4,10' Visibility='Collapsed' VerticalAlignment='Top'>
-          <TextBlock Text='Entrada de áudio' FontSize='14' FontWeight='SemiBold' Foreground='#FFFFFF' Margin='11,2,0,12'/>
-          <StackPanel x:Name='Devices'/>
-          <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='14' Foreground='#C8C8C8' Margin='11,4,0,8' Visibility='Collapsed'/>
-        </StackPanel>
+        <!-- volume e nível da voz -->
+        <Border Margin='12,0,12,0' CornerRadius='6' Background='#0DFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Padding='12,10,14,12'>
+          <StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+              <Button x:Name='MuteBtn' Style='{StaticResource Icon}' Width='34' Height='34' Background='#14FFFFFF'>
+                <Grid Width='18' Height='18'>
+                  <Path Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>
+                  <Path x:Name='MuteSlash' Data='M2,2 L16,16' Stroke='#F2F2F2' StrokeThickness='1.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' Visibility='Collapsed'/>
+                </Grid>
+              </Button>
+              <Slider x:Name='Vol' Grid.Column='1' Style='{StaticResource Slider}' VerticalAlignment='Center' Margin='12,0,12,0'/>
+              <TextBlock x:Name='VolText' Grid.Column='2' FontSize='13' Foreground='#E6E6E6' VerticalAlignment='Center' Width='26' TextAlignment='Right' Margin='0,0,0,1'/>
+            </Grid>
+            <UniformGrid x:Name='Meter' Rows='1' Margin='2,12,0,0' Height='4'/>
+          </StackPanel>
         </Border>
 
-        <!-- rodapé -->
-        <Border Grid.Row='2' Background='#26000000' BorderBrush='#14FFFFFF' BorderThickness='0,1,0,0'>
-          <Grid Margin='11,6,8,6'>
-            <TextBlock x:Name='DeviceName' FontSize='12' Foreground='#C8C8C8' VerticalAlignment='Center' TextTrimming='CharacterEllipsis' Margin='0,0,40,0'/>
-            <Button x:Name='SettingsBtn' Style='{StaticResource Icon}' Width='32' Height='32' HorizontalAlignment='Right' ToolTip='Configurações de som'>
-              <Path Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.2' StrokeLineJoin='Round'
-                    Data='M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.8,10 A2.8,2.8 0 1 1 7.2,10 A2.8,2.8 0 1 1 12.8,10 Z'/>
-            </Button>
-          </Grid>
-        </Border>
-      </Grid>
+        <!-- entradas -->
+        <TextBlock Text='Entrada' FontSize='12' FontWeight='SemiBold' Foreground='#B8B8B8' Margin='16,14,0,8'/>
+        <StackPanel x:Name='DevicesBox' Margin='12,0,12,0'>
+          <StackPanel x:Name='Devices'/>
+          <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='13' Foreground='#C8C8C8' Margin='4,4,0,4' Visibility='Collapsed'/>
+        </StackPanel>
+      </StackPanel>
     </Border>
   </Grid>
 </Grid>";
@@ -146,12 +142,13 @@ namespace Utilo.Addons.Microfone
         public DateTime LastHidden { get; private set; } = DateTime.MinValue;
         readonly Grid _root, _rootInner;
         readonly TranslateTransform _slide;
-        readonly RotateTransform _chevron;
         readonly Slider _vol;
-        readonly TextBlock _volText, _deviceName, _noDevices;
+        readonly TextBlock _volText, _noDevices;
+        readonly UniformGrid _meter;
+        readonly DispatcherTimer _meterTick;
+        const int Bars = 28;
         readonly Path _slash;
         readonly StackPanel _devicesBox, _devices;
-        readonly Border _devWrap;
         bool _listAnimating;
         readonly DispatcherTimer _poll, _guard;
         bool _updating, _closing, _animating;
@@ -176,21 +173,23 @@ namespace Utilo.Addons.Microfone
 
             _root = (Grid)XamlReader.Parse(Ui);
             Content = _root;
-            _rootInner = F<Grid>("Root"); _surface = F<Border>("Surface"); _slide = F<TranslateTransform>("Slide"); _chevron = F<RotateTransform>("ChevronRot");
-            _vol = F<Slider>("Vol"); _volText = F<TextBlock>("VolText"); _deviceName = F<TextBlock>("DeviceName");
+            _rootInner = F<Grid>("Root"); _surface = F<Border>("Surface"); _slide = F<TranslateTransform>("Slide");
+            _vol = F<Slider>("Vol"); _volText = F<TextBlock>("VolText"); _meter = F<UniformGrid>("Meter");
             _noDevices = F<TextBlock>("NoDevices"); _slash = F<Path>("MuteSlash");
-            _devicesBox = F<StackPanel>("DevicesBox"); _devWrap = F<Border>("DevicesWrap"); _devices = F<StackPanel>("Devices");
+            _devicesBox = F<StackPanel>("DevicesBox"); _devices = F<StackPanel>("Devices");
+            for (int i = 0; i < Bars; i++)
+                _meter.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 3, 0), Background = Off });
+            _meterTick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
+            _meterTick.Tick += (s, e) => PaintMeter();
 
             _vol.ValueChanged += (s, e) =>
             {
                 _volText.Text = ((int)Math.Round(_vol.Value)).ToString();
-                if (!_updating) { Audio.SetVolume((float)(_vol.Value / 100)); if (Audio.Get(out _, out bool m) && m && _vol.Value > 0) { Audio.SetMute(false); RefreshMute(); } }
+                // só grava no Windows quando é a pessoa mexendo no controle (nunca ao abrir ou atualizar o painel)
+                if (!_updating && (_vol.IsMouseOver || _vol.IsMouseCaptureWithin)) { Audio.SetVolume((float)(_vol.Value / 100)); if (Audio.Get(out _, out bool m) && m && _vol.Value > 0) { Audio.SetMute(false); RefreshMute(); } }
             };
             _vol.PreviewMouseWheel += (s, e) => { _vol.Value = Math.Clamp(_vol.Value + (e.Delta > 0 ? 2 : -2), 0, 100); e.Handled = true; };
             F<Button>("MuteBtn").Click += (s, e) => { if (Audio.Get(out _, out bool m)) { Audio.SetMute(!m); RefreshMute(); } };
-            var expand = F<Button>("ExpandBtn");
-            expand.ClickMode = ClickMode.Press; // abre já ao apertar, como no Windows
-            expand.Click += (s, e) => ToggleDevices();
             PreviewMouseLeftButtonDown += (s, e) => Trace("clique em " + DescribeHit(e.OriginalSource as DependencyObject));
             F<Button>("SettingsBtn").Click += (s, e) =>
             {
@@ -274,13 +273,17 @@ namespace Utilo.Addons.Microfone
             if (gen != _devGen) return;
             _devices.Children.Clear();
             _noDevices.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            var def = list.FirstOrDefault(d => d.IsDefault);
-            _deviceName.Text = def?.Name ?? "Sem microfone";
             foreach (var d in list)
             {
                 var row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                if (d.IsDefault)
+                {
+                    var check = new Path { Data = Geometry.Parse("M1,5 L4.5,8.5 L11,1.5"), Stroke = Accent, StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 1, 2, 0) };
+                    Grid.SetColumn(check, 2); row.Children.Add(check);
+                }
                 var icon = new Path
                 {
                     Data = Geometry.Parse("M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5"),
@@ -288,13 +291,13 @@ namespace Utilo.Addons.Microfone
                     Stroke = Brushes.White,
                     StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
                 };
-                var text = new TextBlock { Text = d.Name, FontSize = 14, FontWeight = FontWeights.Normal, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = d.Name };
+                var text = new TextBlock { Text = d.Name, FontSize = 13, FontWeight = FontWeights.Normal, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = d.Name };
                 Grid.SetColumn(text, 1);
                 row.Children.Add(icon); row.Children.Add(text);
                 var b = new Button
                 {
                     Style = (Style)_root.FindResource("Row"), Content = row,
-                    Background = d.IsDefault ? new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
+                    Background = new SolidColorBrush(Color.FromArgb(d.IsDefault ? (byte)0x14 : (byte)0x0B, 0xFF, 0xFF, 0xFF)),
                     Tag = d.IsDefault ? Visibility.Visible : Visibility.Collapsed
                 };
                 var id = d.Id;
@@ -308,61 +311,19 @@ namespace Utilo.Addons.Microfone
             }
         }
 
-        // A lista de entradas: o painel muda de tamanho de uma vez só (tamanho e posição no mesmo passo, a base fica
-        // presa acima da barra) e a lista aparece deslizando e clareando. Redimensionar a janela a cada quadro deixava
-        // os nomes borrados e sobrepostos (o Windows estica o quadro antigo enquanto o novo não fica pronto).
-        void ToggleDevices()
-        {
-            if (_listAnimating) return;
-            bool open = _devicesBox.Visibility != Visibility.Visible;
-            Trace("lista de entradas: " + (open ? "abrir" : "fechar"));
-            _chevron.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 90 : 0, TimeSpan.FromMilliseconds(160)));
-            var tr = _devicesBox.RenderTransform as TranslateTransform;
-            if (tr == null) { tr = new TranslateTransform(); _devicesBox.RenderTransform = tr; }
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            if (open)
-            {
-                _devicesBox.Opacity = 0;
-                tr.Y = -10;
-                _devicesBox.Visibility = Visibility.Visible;
-                ResizeAtOnce();
-                _devicesBox.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
-                tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
-            }
-            else
-            {
-                _listAnimating = true;
-                var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(110));
-                fade.Completed += (s, e) =>
-                {
-                    _devicesBox.BeginAnimation(OpacityProperty, null);
-                    _devicesBox.Opacity = 1;
-                    _devicesBox.Visibility = Visibility.Collapsed;
-                    _listAnimating = false;
-                    ResizeAtOnce();
-                };
-                _devicesBox.BeginAnimation(OpacityProperty, fade);
-                tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -8, TimeSpan.FromMilliseconds(110)));
-            }
-        }
+        static readonly SolidColorBrush Accent = Freeze(new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)));
+        static readonly SolidColorBrush Off = Freeze(new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)));
+        static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
+        double _level;
 
-        // mede o conteúdo e aplica tamanho e posição numa chamada só (a base continua no mesmo lugar)
-        void ResizeAtOnce()
+        // nível da voz em bolinhas, como na prévia da Loja: sobe rápido e desce suave
+        void PaintMeter()
         {
-            var h = new WindowInteropHelper(this).Handle;
-            if (!IsVisible || !GetWindowRect(h, out var r)) return;
-            double scale = Scale(out _, out _);
-            _root.Measure(new Size(ActualWidth, double.PositiveInfinity));
-            double want = Math.Min(_root.DesiredSize.Height, MaxHeight);
-            _listAnimating = true; // o SizeChanged não reposiciona por conta própria agora
-            SizeToContent = SizeToContent.Manual;
-            Height = want;
-            int hpx = (int)Math.Round(want * scale);
-            var tray = FindWindow("Shell_TrayWnd", null);
-            SetWindowPos(h, tray != IntPtr.Zero ? tray : new IntPtr(-1), r.L, r.B - hpx, r.R - r.L, hpx, 0x0010);
-            UpdateLayout();
-            SizeToContent = SizeToContent.Height;
-            _listAnimating = false;
+            bool muted = false; try { Audio.Get(out _, out muted); } catch { }
+            double peak = muted ? 0 : Math.Sqrt(Math.Clamp(Audio.Peak(), 0f, 1f));
+            _level = peak > _level ? peak : Math.Max(peak, _level - 0.06);
+            int lit = (int)Math.Round(_level * Bars);
+            for (int i = 0; i < Bars; i++) ((Border)_meter.Children[i]).Background = i < lit ? Accent : Off;
         }
 
         // ---------------- abrir / fechar ----------------
@@ -394,13 +355,7 @@ namespace Utilo.Addons.Microfone
             bool wasVisible = IsVisible && !_closing;
             _closing = false;
             _shownAt = DateTime.Now;
-            if (!wasVisible && _devicesBox.Visibility == Visibility.Visible)
-            {
-                _devicesBox.BeginAnimation(OpacityProperty, null); _devicesBox.Opacity = 1;
-                _devicesBox.Visibility = Visibility.Collapsed;
-                _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
-                _chevron.Angle = 0;
-            }
+            if (!wasVisible) { _level = 0; Audio.StartMeter(); _meterTick.Start(); }
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
             SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();
@@ -411,7 +366,7 @@ namespace Utilo.Addons.Microfone
             Activate();
             bool fg = SetForegroundWindow(new WindowInteropHelper(this).Handle);
             var cap = GetCapture();
-            Trace($"na frente={fg}, captura do mouse={(cap == IntPtr.Zero ? "ninguém" : Shell.ClassOf(cap))}, lista={(_devicesBox.Visibility == Visibility.Visible ? "aberta" : "fechada")}");
+            Trace($"na frente={fg}, captura do mouse={(cap == IntPtr.Zero ? "ninguém" : Shell.ClassOf(cap))}");
             if (!wasVisible) StartSlide(true, from, 0, 230);
             _poll.Start();
             _guard.Start();
@@ -453,10 +408,7 @@ namespace Utilo.Addons.Microfone
                 Hide();
                 Trace("escondido");
                 _closing = false;
-                _devicesBox.BeginAnimation(OpacityProperty, null); _devicesBox.Opacity = 1;
-                _devicesBox.Visibility = Visibility.Collapsed;
-                _chevron.BeginAnimation(RotateTransform.AngleProperty, null);
-                _chevron.Angle = 0;
+                _meterTick.Stop(); Audio.StopMeter();
             });
         }
 
