@@ -1,5 +1,8 @@
 # Notas de atualização do Utilo
 
+## 1.2.1
+- Correção: o painel do Microfone abria estreito, com o volume sumido e os nomes das entradas cortados. Agora ele abre sempre na largura certa.
+
 ## 1.2.0
 - O Utilo virou uma loja de apps: tela principal com Loja, Meus Apps, favoritos na barra lateral, Configurações e Sobre. Cada extensão tem capa, vídeo, tamanho e o botão Abrir.
 - A Loja abre com os Recomendados em carrossel, a seção "Atualizações disponíveis" quando tem versão nova de alguma extensão e a lista com todos os apps.
