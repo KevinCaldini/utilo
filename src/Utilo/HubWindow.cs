@@ -265,6 +265,11 @@ namespace Utilo
                 Height = 46, Margin = new Thickness(0, 2, 0, 2), ToolTip = text
             };
             b.SetValue(FrameworkElement.NameProperty, "nav_" + (key ?? "x"));
+            // dica ao lado do ícone, como na Microsoft Store, sem cobrir o item de cima
+            ToolTipService.SetPlacement(b, System.Windows.Controls.Primitives.PlacementMode.Right);
+            ToolTipService.SetHorizontalOffset(b, 6);
+            ToolTipService.SetVerticalOffset(b, (46 - 30) / 2.0);
+            ToolTipService.SetInitialShowDelay(b, 300);
             return b;
         }
 

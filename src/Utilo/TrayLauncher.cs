@@ -47,7 +47,7 @@ namespace Utilo
             _backdrop.RenderTransform = _counter;
             _backdrop.Width = _w; _backdrop.Height = _h + Gap;
             _backdrop.VerticalAlignment = VerticalAlignment.Top;
-            var tint = new Border { Background = Ui.B("#B8202020") };
+            var tint = new Border { Background = Ui.B("#D62A2A2A") };
             var sheen = new Border { Background = new LinearGradientBrush(Color.FromArgb(0x0C, 255, 255, 255), Color.FromArgb(0x00, 255, 255, 255), 90) };
             var outline = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new LinearGradientBrush(Color.FromArgb(0x22, 255, 255, 255), Color.FromArgb(0x10, 255, 255, 255), 90), IsHitTestVisible = false };
             var body = new Grid { Width = _w, Height = _h, Children = { _backdrop, tint, sheen, grid, outline } };

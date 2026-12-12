@@ -160,7 +160,7 @@ namespace Utilo
             dock.Children.Add(head);
 
             var foot = new Border { BorderBrush = Ui.B("#14FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 16, 24, 20) };
-            var del = Ui.Button("Excluir extensão", "\uE74D", "danger", (_, __) => AskRemove(a));
+            var del = Ui.Button("Excluir extensão", "\uE74D", null, (_, __) => AskRemove(a));
             del.HorizontalAlignment = HorizontalAlignment.Left;
             foot.Child = del;
             DockPanel.SetDock(foot, Dock.Bottom);
@@ -275,7 +275,8 @@ namespace Utilo
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var logo = Ui.Logo(32); logo.Margin = new Thickness(0, 0, 14, 0);
+            // mesma coluna de ícone das outras linhas (ícone 16 + margens 2/16)
+            var logo = Ui.Logo(20); logo.Margin = new Thickness(0, 0, 14, 0); logo.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(logo);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(new TextBlock { Text = "Utilo " + Updater.CurrentText, FontSize = 13.5 });
@@ -293,7 +294,7 @@ namespace Utilo
                 btn.Click += async (_, __) => await CheckUpdates();
             }
             Grid.SetColumn(btn, 2); g.Children.Add(btn);
-            sp.Children.Add(Ui.Card(g));
+            sp.Children.Add(Ui.Card(g, false, new Thickness(16, 13, 16, 13)));
 
             var outdated = Addon.All.Where(a => a.UpdateAvailable).ToList();
             if (outdated.Count > 0)
