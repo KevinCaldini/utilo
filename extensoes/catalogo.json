@@ -37,7 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 43260
+      "tamanho": 44861
     },
     {
       "id": "historicopc",
@@ -64,7 +64,7 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 64711
+      "tamanho": 66040
     },
     {
       "id": "prateleira",
@@ -87,7 +87,7 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 48711
+      "tamanho": 50263
     },
     {
       "id": "atalhos",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 45125
+      "tamanho": 46784
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 51813
+      "tamanho": 53211
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 52026
+      "tamanho": 53419
     },
     {
       "id": "espiar",
@@ -234,7 +234,7 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 308739
+      "tamanho": 310333
     },
     {
       "id": "colar",
@@ -268,7 +268,7 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12831
+      "tamanho": 12837
     },
     {
       "id": "copia",
@@ -294,7 +294,7 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 25880
+      "tamanho": 27469
     },
     {
       "id": "microfone",
@@ -323,7 +323,7 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39057
+      "tamanho": 39061
     },
     {
       "id": "contagotas",
@@ -354,7 +354,7 @@
       ],
       "cor": "#F2792B",
       "destaque": true,
-      "tamanho": 51247
+      "tamanho": 52778
     },
     {
       "id": "colagem",
@@ -392,7 +392,7 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16344
+      "tamanho": 16348
     },
     {
       "id": "pip",
@@ -419,7 +419,7 @@
       ],
       "cor": "#4A7FC8",
       "destaque": true,
-      "tamanho": 29304
+      "tamanho": 29557
     },
     {
       "id": "caixas",
@@ -481,7 +481,7 @@
         ]
       ],
       "cor": "#F5B83D",
-      "tamanho": 54602
+      "tamanho": 54604
     },
     {
       "id": "temporeverso",
@@ -509,7 +509,7 @@
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
       "destaque": true,
-      "tamanho": 48344
+      "tamanho": 48350
     }
   ]
 }
