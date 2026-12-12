@@ -19,5 +19,7 @@
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
     <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
   </ItemGroup>
 </Project>

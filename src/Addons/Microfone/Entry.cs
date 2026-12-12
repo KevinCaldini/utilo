@@ -10,7 +10,7 @@ namespace Utilo.Addons.Microfone
     {
         static MicFlyout _flyout;
         static Icon _icon;
-        static bool? _lastMute;
+        static bool? _lastMute, _lastLight;
         static System.Windows.Threading.DispatcherTimer _watch;
 
         static TaskbarMicButton _button;
@@ -42,17 +42,10 @@ namespace Utilo.Addons.Microfone
             return true;
         }
 
-        static Forms.ContextMenuStrip _menu;
         static GuidTrayIcon _tray;
 
         static void UseTray()
         {
-            _menu = new Forms.ContextMenuStrip();
-            _menu.Items.Add("Ligar ou desligar o microfone", null, (s, e) => ToggleMute());
-            _menu.Items.Add("Configurações de som", null, (s, e) =>
-            {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
-            });
             _tray = new GuidTrayIcon(GuidTrayIcon.MicGuid, "Microfone", visible: true);
             _tray.Clicked += b =>
             {
@@ -60,8 +53,12 @@ namespace Utilo.Addons.Microfone
                 else if (b == 1) ToggleMute();
                 else
                 {
-                    SetForegroundWindow(_tray.Handle);
-                    _menu.Show(Forms.Cursor.Position);
+                    bool muted = false; try { Audio.Get(out _, out muted); } catch { }
+                    TrayMenu.Show(new[]
+                    {
+                        new TrayMenu.Item { Glyph = muted ? "\uE720" : "\uF781", Text = muted ? "Ligar o microfone" : "Desligar o microfone", Act = ToggleMute },
+                        new TrayMenu.Item { Glyph = "\uE713", Text = "Configurações de som", Act = () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { } } },
+                    });
                 }
             };
         }
@@ -73,7 +70,6 @@ namespace Utilo.Addons.Microfone
             _watch?.Stop();
             _button?.Stop(); _button = null;
             if (_tray != null) { _tray.Dispose(); _tray = null; }
-            _menu?.Dispose(); _menu = null;
             try { _flyout?.Close(); } catch { }
             _flyout = null;
             _icon?.Dispose(); _icon = null;
@@ -93,8 +89,6 @@ namespace Utilo.Addons.Microfone
             if (_button != null) { _button.Muted = state; return; }
             if (_tray == null) return;
             string tip = !has ? "Sem microfone" : mute ? "Microfone desligado" : $"Microfone: {Math.Round(vol * 100)}%";
-            if (_lastMute == state && _icon != null) { _tray.Update(null, tip); return; }
-            _lastMute = state;
             bool light = false;
             try
             {
@@ -102,8 +96,11 @@ namespace Utilo.Addons.Microfone
                 light = k?.GetValue("SystemUsesLightTheme") is int v && v == 1;
             }
             catch { }
+            // redesenha quando muda o mudo ou o tema da barra (no claro, cinza bem escuro em vez de branco)
+            if (_lastMute == state && _lastLight == light && _icon != null) { _tray.Update(null, tip); return; }
+            _lastMute = state; _lastLight = light;
             var old = _icon;
-            _icon = MicIcon.TrayIcon(Math.Max(16, Forms.SystemInformation.SmallIconSize.Width), light ? System.Windows.Media.Color.FromRgb(28, 28, 28) : System.Windows.Media.Colors.White, state);
+            _icon = MicIcon.TrayIcon(Math.Max(16, Forms.SystemInformation.SmallIconSize.Width), light ? System.Windows.Media.Color.FromRgb(0x3A, 0x3A, 0x3A) : System.Windows.Media.Colors.White, state);
             _tray.Update(_icon, tip);
             old?.Dispose();
         }

@@ -123,6 +123,7 @@ namespace Utilo.Addons.Copia
         {
             _dest = dest;
             Title = move ? "Movendo" : "Copiando";
+            SmoothWheel.Attach(this);
             Width = 480;
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
@@ -133,13 +134,15 @@ namespace Utilo.Addons.Copia
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, GlassFrameThickness = new Thickness(-1), ResizeBorderThickness = new Thickness(0), UseAeroCaptionButtons = false });
             _root = (Grid)XamlReader.Parse(Ui);
             Content = _root;
+            _root.Opacity = 0;
+            ContentRendered += (_, __) => Appear();
             foreach (var n in new[] { "Replace", "Skip", "Both", "OpenDest", "Retry", "PauseBtn", "CancelBtn" })
                 WindowChrome.SetIsHitTestVisibleInChrome(F<Button>(n), true);
 
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
-                int on = 1, round = 2, mica = 2;
+                int on = Utilo.Addons.ThemeKit.Light ? 0 : 1, round = 2, mica = 2;
                 DwmSetWindowAttribute(h, 20, ref on, 4);
                 DwmSetWindowAttribute(h, 33, ref round, 4);
                 if (DwmSetWindowAttribute(h, 38, ref mica, 4) != 0) Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
@@ -286,5 +289,16 @@ namespace Utilo.Addons.Copia
         }
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+
+        // aparece como as janelas do Windows 11: sobe um pouco e clareia, rápido e suave
+        void Appear()
+        {
+            var t = new System.Windows.Media.TranslateTransform(0, 12);
+            _root.RenderTransform = t;
+            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            var d = TimeSpan.FromMilliseconds(220);
+            _root.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, d) { EasingFunction = ease });
+            t.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(12, 0, d) { EasingFunction = ease });
+        }
     }
 }

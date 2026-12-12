@@ -33,6 +33,26 @@ namespace Utilo.Addons.Atalhos
             _panel = null; _view = null;
         }
 
+        /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>
+        public static void Launch()
+        {
+            if (_panel == null)
+            {
+                _panel = new PanelWindow { Title = "Atalhos de texto" };
+                _view = new SnippetsView(_panel);
+                _panel.Body = _view;
+            }
+            _view.Prepare(null);
+            _panel.ShowSliding(640);
+        }
+
+        /// <summary>Opções da extensão (Meus Apps > três pontinhos > Mais opções).</summary>
+        public static void Options()
+        {
+            Launch();
+            _view.ShowSettingsNow();
+        }
+
         /// <summary>Aberto pelo card do Utilo: aparece no mesmo lugar e do mesmo tamanho da tela do Utilo.</summary>
         public static void Open(int x, int y, int w, int h, Action back)
         {

@@ -62,7 +62,7 @@ namespace Utilo.Addons
                 ApplyBackdrop(h);
             };
             Deactivated += (s, e) => OnDeactivated();
-            PreviewMouseWheel += OnSmoothWheel;
+            SmoothWheel.Attach(this);
         }
 
         public UIElement Body { get => (UIElement)_host.Content; set => _host.Content = value; }
@@ -267,32 +267,6 @@ namespace Utilo.Addons
 
         // ---------------- rolagem suave (igual à do Utilo) ----------------
 
-        ScrollViewer _wheelSv;
-        double _wheelTarget;
-        bool _wheelRunning;
-
-        void OnSmoothWheel(object sender, MouseWheelEventArgs e)
-        {
-            var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
-            while (sv != null && sv.ScrollableHeight <= 0) sv = FindParent<ScrollViewer>(VisualTreeHelper.GetParent(sv));
-            if (sv == null) return;
-            e.Handled = true;
-            if (sv != _wheelSv || !_wheelRunning) { _wheelSv = sv; _wheelTarget = sv.VerticalOffset; }
-            _wheelTarget = Math.Max(0, Math.Min(sv.ScrollableHeight, _wheelTarget - e.Delta * 0.9));
-            if (!_wheelRunning) { _wheelRunning = true; CompositionTarget.Rendering += OnWheelFrame; }
-        }
-
-        void OnWheelFrame(object sender, EventArgs e)
-        {
-            var sv = _wheelSv;
-            if (sv == null) { StopWheel(); return; }
-            double cur = sv.VerticalOffset, diff = _wheelTarget - cur;
-            if (Math.Abs(diff) < 0.5) { sv.ScrollToVerticalOffset(_wheelTarget); StopWheel(); return; }
-            sv.ScrollToVerticalOffset(cur + diff * 0.22);
-        }
-
-        void StopWheel() { _wheelRunning = false; CompositionTarget.Rendering -= OnWheelFrame; }
-
         public static T FindParent<T>(DependencyObject d) where T : DependencyObject
         {
             while (d != null && d is not T) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
@@ -306,7 +280,7 @@ namespace Utilo.Addons
             bool ok = false;
             try
             {
-                int dark = 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
+                int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
                 int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
@@ -319,8 +293,13 @@ namespace Utilo.Addons
                 }
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
+            // janela "popup" (sem barra de título por baixo): o Windows desenha a sombra leve dos painéis e menus,
+            // e não a sombra grande e escura de janela ativa
             int style = GetWindowLong(h, -16);
-            SetWindowLong(h, -16, style & ~(0x00080000 | 0x00020000 | 0x00010000));
+            style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
+            style |= unchecked((int)0x80000000);
+            SetWindowLong(h, -16, style);
+            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         }
 

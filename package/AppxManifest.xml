@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pacote de identidade (sparse package): só serve para o item "Quem está usando?" aparecer no menu novo do Windows 11.
+<!-- Pacote de identidade (sparse package): só serve para os itens "Quem está usando?" e "Adicionar nota" aparecerem no menu novo do Windows 11.
      Os arquivos de verdade ficam na pasta de instalação (ExternalLocation). -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
@@ -35,9 +35,11 @@
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
               <desktop5:Verb Id="UtiloQuemUsa" Clsid="9FE3A781-A4A3-402E-8C2D-19DFE829D426" />
+              <desktop5:Verb Id="UtiloNota" Clsid="5DF7C0DE-285B-46F7-B78D-54FA86F3F799" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory">
               <desktop5:Verb Id="UtiloQuemUsa" Clsid="9FE3A781-A4A3-402E-8C2D-19DFE829D426" />
+              <desktop5:Verb Id="UtiloNota" Clsid="5DF7C0DE-285B-46F7-B78D-54FA86F3F799" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
@@ -45,6 +47,7 @@
           <com:ComServer>
             <com:SurrogateServer DisplayName="Utilo">
               <com:Class Id="9FE3A781-A4A3-402E-8C2D-19DFE829D426" Path="UtiloShell.dll" ThreadingModel="STA" />
+              <com:Class Id="5DF7C0DE-285B-46F7-B78D-54FA86F3F799" Path="UtiloShell.dll" ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>

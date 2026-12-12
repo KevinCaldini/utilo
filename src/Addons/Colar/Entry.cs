@@ -11,20 +11,26 @@ namespace Utilo.Addons.Colar
     public static class Entry
     {
         static KeyboardHook _hook;
+        static WorkerThread _keys;
+        static Dispatcher _ui;
         static uint CF_PNG;
 
         public static void Start(string dir)
         {
             Shell.LogName = "colar";
             CF_PNG = RegisterClipboardFormat("PNG");
-            _hook = new KeyboardHook(OnKey);
+            _ui = Dispatcher.CurrentDispatcher;
+            // o gancho de teclado fica numa linha própria: se a tela do Utilo travar um instante, o teclado do PC não atrasa
+            _keys = new WorkerThread("Utilo.Colar.Teclas");
+            _keys.Invoke(() => _hook = new KeyboardHook(OnKey));
             Shell.Log("ativo");
         }
 
         public static void Stop()
         {
-            _hook?.Dispose();
-            _hook = null;
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            _keys?.Dispose();
+            _hook = null; _keys = null;
         }
 
         static bool OnKey(int vk, bool down, bool repeat)
@@ -35,7 +41,7 @@ namespace Utilo.Addons.Colar
             if (kind == ExplorerKind.None) return false;
             if (!HasImageOnly()) return false; // arquivos copiados: o Explorador cola normalmente
             // não segura a tecla: com só imagem na área de transferência o Explorador não faz nada
-            Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => Paste(top, kind)), DispatcherPriority.Input);
+            _ui.BeginInvoke(new Action(() => Paste(top, kind)), DispatcherPriority.Input);
             return false;
         }
 

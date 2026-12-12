@@ -16,13 +16,12 @@ using System.Windows.Media.Animation;
 
 namespace Utilo
 {
-    /// <summary>Scan: botão direito > Quem está usando?  Home: tela do ícone da bandeja.  Attached: junto do aviso "Arquivo em Uso".</summary>
-    public enum FlyoutMode { Scan, Home, Attached }
+    /// <summary>Scan: botão direito > Quem está usando?  Attached: junto do aviso "Arquivo em Uso".</summary>
+    public enum FlyoutMode { Scan, Attached }
 
     public partial class FlyoutWindow : Window
     {
         public event Action Finished;
-        public event Action SettingsChanged;
         public DateTime LastHidden { get; private set; } = DateTime.MinValue;
         const double Gap = 12;          // distância da barra de tarefas, como no Windows 11
 
@@ -35,14 +34,14 @@ namespace Utilo
             InitializeComponent();
             _mode = mode;
             vm.Attached = mode == FlyoutMode.Attached;
-            vm.Page = mode == FlyoutMode.Home ? "home" : "main";
+            vm.Page = "main";
             DataContext = vm;
             if (mode == FlyoutMode.Attached) ShowActivated = false;
             Deactivated += (s, e) => OnDeactivated();
-            PreviewMouseWheel += OnSmoothWheel;
+            Utilo.Addons.SmoothWheel.Attach(this);
             PreviewKeyDown += (s, e) =>
             {
-                if (e.Key == Key.Escape) { if (VM.Page == "notes") OnBack(null, null); else HideFlyout(); }
+                if (e.Key == Key.Escape) HideFlyout();
                 else if (e.Key == Key.F5 && VM.Page == "main") OnRefresh(null, null);
             };
             SourceInitialized += (s, e) =>
@@ -88,12 +87,12 @@ namespace Utilo
             }
             else Native.GetCursorPos(out _anchor);
             bool wasVisible = IsVisible && !_closing;
-            if (_mode == FlyoutMode.Home && !wasVisible) { VM.Page = "home"; LoadHome(); }
             try
             {
                 var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 double sc = Native.GetMonitorScale(_anchor);
-                MaxHeight = scr.WorkingArea.Height / sc - 2 * Gap;
+                // no máximo 2/3 da tela; o resto rola
+                MaxHeight = Math.Min(scr.Bounds.Height * 2.0 / 3.0, scr.WorkingArea.Height - 2 * Gap * sc) / sc;
             }
             catch { }
             _closing = false;
@@ -208,7 +207,6 @@ namespace Utilo
             Hide();
             Trace("escondido");
             _closing = false;
-            if (_mode == FlyoutMode.Home) VM.Page = "home";
             _dialog = IntPtr.Zero;
             Finished?.Invoke();
         }
@@ -359,40 +357,6 @@ namespace Utilo
 
         // ---------------- rolagem suave ----------------
 
-        ScrollViewer _wheelSv;
-        double _wheelTarget;
-        bool _wheelRunning;
-
-        void OnSmoothWheel(object sender, MouseWheelEventArgs e)
-        {
-            var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
-            if (sv == null || sv.ScrollableHeight <= 0) return;
-            e.Handled = true;
-            if (sv != _wheelSv || !_wheelRunning) { _wheelSv = sv; _wheelTarget = sv.VerticalOffset; }
-            _wheelTarget = Math.Max(0, Math.Min(sv.ScrollableHeight, _wheelTarget - e.Delta * 0.9));
-            if (!_wheelRunning)
-            {
-                _wheelRunning = true;
-                CompositionTarget.Rendering += OnWheelFrame;
-            }
-        }
-
-        void OnWheelFrame(object sender, EventArgs e)
-        {
-            var sv = _wheelSv;
-            if (sv == null) { StopWheel(); return; }
-            double cur = sv.VerticalOffset;
-            double diff = _wheelTarget - cur;
-            if (Math.Abs(diff) < 0.5) { sv.ScrollToVerticalOffset(_wheelTarget); StopWheel(); return; }
-            sv.ScrollToVerticalOffset(cur + diff * 0.22);   // anda uma fração a cada quadro: começa rápido e freia
-        }
-
-        void StopWheel()
-        {
-            _wheelRunning = false;
-            CompositionTarget.Rendering -= OnWheelFrame;
-        }
-
         static T FindParent<T>(DependencyObject d) where T : DependencyObject
         {
             while (d != null && d is not T) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
@@ -423,7 +387,7 @@ namespace Utilo
             catch (Exception ex) { Log.Write("backdrop: " + ex.Message); }
             // Sem botões de janela (o "X" que o Windows desenharia no canto).
             int style = Native.GetWindowLong(h, GWL_STYLE);
-            Native.SetWindowLong(h, GWL_STYLE, style & ~(WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX));
+            Native.SetWindowLong(h, GWL_STYLE, (style & ~(WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | 0x00C00000 | 0x00040000)) | unchecked((int)0x80000000)); // popup: sombra leve como a dos painéis do Windows
             // Tom escuro forte por cima do acrílico: só um toque leve da cor do papel de parede passa.
             Surface.Background = ok
                 ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24))
@@ -680,196 +644,5 @@ namespace Utilo
             try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch { }
         }
 
-        // ---------------- tela inicial: cards com ligar/desligar ----------------
-
-        void LoadHome()
-        {
-            var st = Settings.Load();
-            VM.AvisoEnabled = st.AvisoArquivoEmUso;
-            if (VM.Addons.Any(x => x.Busy)) return;
-            if (VM.Addons.Count == Addon.All.Length)
-            {
-                foreach (var vm in VM.Addons) vm.Enabled = st.Enabled.Contains(vm.Def.Id) && vm.Def.Installed;
-                return;
-            }
-            VM.Addons.Clear(); VM.TopAddons.Clear(); VM.OtherAddons.Clear();
-            foreach (var a in Addon.All)
-            {
-                var vm = new AddonVM(a) { Enabled = st.Enabled.Contains(a.Id) && a.Installed };
-                VM.Addons.Add(vm);
-                (a.Opens ? VM.TopAddons : VM.OtherAddons).Add(vm);
-            }
-        }
-
-        void OnBack(object sender, RoutedEventArgs e) => VM.Page = _mode == FlyoutMode.Home ? "home" : "main";
-
-        // ---------------- configurações (engrenagem) ----------------
-
-        bool _checking;
-
-        void OnSettings(object sender, RoutedEventArgs e)
-        {
-            var st = Settings.Load();
-            AutoUpdateSwitch.IsChecked = st.AutoUpdate;
-            StartupSwitch.IsChecked = st.StartWithWindows;
-            RefreshUpdateCard();
-            VM.Page = "settings";
-        }
-
-        public void RefreshUpdateCard()
-        {
-            VersionText.Text = "Utilo " + Updater.CurrentText;
-            if (Updater.Ready != null) ShowReady(Updater.Ready);
-            else if (!_checking) { UpdateStatus.Text = "Veja se tem uma versão nova do Utilo."; UpdateButton.Content = "Procurar atualizações"; UpdateButton.Style = (Style)FindResource("Pill"); }
-        }
-
-        async void OnCheckUpdates(object sender, RoutedEventArgs e)
-        {
-            if (Updater.Ready != null) { InstallReady(); return; }
-            if (_checking) return;
-            _checking = true;
-            UpdateButton.IsEnabled = false;
-            UpdateStatus.Text = "Procurando...";
-            try
-            {
-                var (r, info) = await Updater.CheckAsync();
-                switch (r)
-                {
-                    case Updater.Result.Found:
-                        UpdateStatus.Text = $"Versão {info.Version} encontrada. Baixando...";
-                        if (await Updater.DownloadAsync(info)) ShowReady(info);
-                        else UpdateStatus.Text = "Não consegui baixar a versão nova. Tente de novo mais tarde.";
-                        break;
-                    case Updater.Result.UpToDate: UpdateStatus.Text = "Você já tem a versão mais nova."; break;
-                    case Updater.Result.NoReleases: UpdateStatus.Text = "Ainda não tem nenhuma versão publicada."; break;
-                    default: UpdateStatus.Text = "Sem conexão com a internet. Tente de novo mais tarde."; break;
-                }
-            }
-            finally { _checking = false; UpdateButton.IsEnabled = true; }
-        }
-
-        void ShowReady(UpdateInfo info)
-        {
-            UpdateStatus.Text = $"A versão {info.Version} está pronta. Leva poucos segundos e o Utilo abre de novo sozinho.";
-            UpdateButton.Content = "Atualizar agora";
-            UpdateButton.Style = (Style)FindResource("AccentPill");
-        }
-
-        void InstallReady()
-        {
-            _hold++;
-            bool ok = Application.Current is App app && app.InstallUpdate();
-            _hold--;
-            if (!ok) UpdateStatus.Text = "A atualização foi cancelada. Clique de novo quando quiser.";
-        }
-
-        void OnAutoUpdate(object sender, RoutedEventArgs e)
-        {
-            var st = Settings.Load();
-            st.AutoUpdate = AutoUpdateSwitch.IsChecked == true;
-            st.Save();
-        }
-
-        void OnStartupToggle(object sender, RoutedEventArgs e)
-        {
-            var st = Settings.Load();
-            st.StartWithWindows = StartupSwitch.IsChecked == true;
-            st.Save();
-            SettingsChanged?.Invoke();
-        }
-
-        void OnAvisoToggle(object sender, RoutedEventArgs e)
-        {
-            var st = Settings.Load();
-            st.AvisoArquivoEmUso = VM.AvisoEnabled;
-            st.Save();
-            SettingsChanged?.Invoke();
-        }
-
-        async void OnAddonToggle(object sender, RoutedEventArgs e)
-        {
-            if ((sender as FrameworkElement)?.DataContext is not AddonVM a) return;
-            await SetAddon(a, a.Enabled); // TwoWay: o clique já trocou
-        }
-
-        // Card com tela própria (Histórico, Atalhos): o clique abre a tela no lugar do painel, mesmo tamanho.
-        async void OnAddonCardClick(object sender, MouseButtonEventArgs e)
-        {
-            if ((sender as FrameworkElement)?.DataContext is not AddonVM a || !a.Opens || a.Busy) return;
-            if (FindParent<System.Windows.Controls.Primitives.ToggleButton>(e.OriginalSource as DependencyObject) != null) return; // o botão de ligar
-            if (!a.Enabled)
-            {
-                a.Enabled = true;
-                if (!await SetAddon(a, true)) return;
-            }
-            if (Application.Current is not App app) return;
-            var h = new WindowInteropHelper(this).Handle;
-            if (!GetWindowRect(h, out var r)) return;
-            _hold++;
-            try
-            {
-                if (app.OpenAddon(a.Def, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, () => ShowFlyout(true)))
-                    HideNow();
-            }
-            finally { _hold--; }
-        }
-
-        async Task<bool> SetAddon(AddonVM a, bool want)
-        {
-            a.StatusError = false;
-            a.Status = null;
-            if (want && !a.Def.Installed)
-            {
-                a.Busy = true;
-                a.Status = "Baixando...";
-                var err = await a.Def.InstallAsync();
-                a.Busy = false;
-                if (err != null) { a.Enabled = false; a.StatusError = true; a.Status = err; return false; }
-                a.Status = null;
-            }
-            var st = Settings.Load();
-            st.Enabled.Remove(a.Def.Id);
-            if (want) st.Enabled.Add(a.Def.Id);
-            st.Save();
-            SettingsChanged?.Invoke();
-            return true;
-        }
-
-        void OnExit(object sender, RoutedEventArgs e)
-        {
-            HideFlyout();
-            if (Application.Current is App app) app.ExitApp();
-        }
-
-        void OnShowNotes(object sender, RoutedEventArgs e)
-        {
-            NotesList.Children.Clear();
-            var cur = App.VersionText;
-            foreach (var n in ReleaseNotes.All())
-            {
-                var card = new Border { CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 12), Margin = new Thickness(0, 0, 0, 6) };
-                var sp = new StackPanel();
-                var head = new StackPanel { Orientation = Orientation.Horizontal };
-                head.Children.Add(new TextBlock { Text = "Versão " + n.Version, FontSize = 13, FontWeight = FontWeights.SemiBold });
-                if (n.Version == cur)
-                    head.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = Brushes_.Accent, Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                        Child = new TextBlock { Text = "ATUAL", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black } });
-                sp.Children.Add(head);
-                foreach (var it in n.Items)
-                {
-                    var row = new Grid { Margin = new Thickness(0, 5, 0, 0) };
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-                    row.ColumnDefinitions.Add(new ColumnDefinition());
-                    row.Children.Add(new TextBlock { Text = "•", Foreground = Brushes_.Dim });
-                    var tb = new TextBlock { Text = it, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0xD6, 0xD6, 0xD6)), FontSize = 12 };
-                    Grid.SetColumn(tb, 1);
-                    row.Children.Add(tb);
-                    sp.Children.Add(row);
-                }
-                card.Child = sp;
-                NotesList.Children.Add(card);
-            }
-            VM.Page = "notes";
-        }
     }
 }
