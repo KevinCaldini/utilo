@@ -166,6 +166,13 @@ namespace Utilo.Addons.Microfone
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
             ShowInTaskbar = false; Topmost = true; ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.Height; Width = 360;
+            // a largura é fixa: se algo de fora mexer nela (na primeira vez que a janela aparece), volta na hora
+            SizeChanged += (_, e) =>
+            {
+                if (Math.Abs(ActualWidth - 360) < 1) return;
+                Trace($"largura mudou para {ActualWidth:0}: volta para 360");
+                Dispatcher.BeginInvoke(new Action(() => { if (Math.Abs(ActualWidth - 360) >= 1) { Width = 360; SizeToContent = SizeToContent.Height; } }), DispatcherPriority.Send);
+            };
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 12;
             Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
@@ -364,6 +371,7 @@ namespace Utilo.Addons.Microfone
             if (SizeToContent != SizeToContent.Height) SizeToContent = SizeToContent.Height;
             if (Math.Abs(Width - 360) > 0.5) Width = 360;
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            if (Math.Abs(ActualWidth - 360) >= 1) { Width = 360; SizeToContent = SizeToContent.Height; }
             SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();
             double scale = Scale(out _, out _);
