@@ -37,7 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 44858
+      "tamanho": 44860
     },
     {
       "id": "historicopc",
@@ -64,7 +64,7 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 66039
+      "tamanho": 66038
     },
     {
       "id": "prateleira",
@@ -87,7 +87,7 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 50299
+      "tamanho": 50297
     },
     {
       "id": "atalhos",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 46779
+      "tamanho": 46777
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 53206
+      "tamanho": 53207
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 53417
+      "tamanho": 53416
     },
     {
       "id": "espiar",
@@ -234,7 +234,7 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 310331
+      "tamanho": 310330
     },
     {
       "id": "colar",
@@ -268,7 +268,7 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12830
+      "tamanho": 12834
     },
     {
       "id": "copia",
@@ -323,7 +323,7 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39076
+      "tamanho": 39073
     },
     {
       "id": "contagotas",
@@ -354,7 +354,7 @@
       ],
       "cor": "#F2792B",
       "destaque": true,
-      "tamanho": 52786
+      "tamanho": 52781
     },
     {
       "id": "colagem",
@@ -392,7 +392,7 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16344
+      "tamanho": 16345
     },
     {
       "id": "pip",
@@ -481,7 +481,7 @@
         ]
       ],
       "cor": "#F5B83D",
-      "tamanho": 54609
+      "tamanho": 54608
     },
     {
       "id": "temporeverso",

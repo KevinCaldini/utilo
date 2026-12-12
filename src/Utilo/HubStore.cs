@@ -411,35 +411,34 @@ namespace Utilo
             // do meio a imagem vai entrando forte. Calculado pela largura de agora, então vale em qualquer tamanho.
             (int w, int h) _maskSize;
 
-            // Os cards dos lados se desfazem no fundo como se estivessem corrompendo: perto da borda só fundo, depois
-            // uma faixa estreita de quadradinhos que vão sumindo (mais densos perto do card do meio) e o resto nítido.
-            // A faixa acompanha o espaço dos lados, então aparece também com a janela pequena.
+            // Os cards dos lados se desfazem no fundo: perto da borda só fundo, depois uma faixa estreita em degradê
+            // suave com granulado fino (pixel a pixel, na resolução real da tela) e o resto nítido. A faixa acompanha
+            // o espaço dos lados, então aparece também com a janela pequena.
             void Blend(double W, double x0)
             {
                 double H = _stage.ActualHeight;
                 if (W < 1 || H < 1) return;
-                const int cell = 3;
-                int cw = (int)Math.Ceiling(W / cell), ch = (int)Math.Ceiling(H / cell);
-                if (_maskSize == (cw, ch)) return;
-                _maskSize = (cw, ch);
+                var dpi = VisualTreeHelper.GetDpi(_stage);
+                int pw = (int)Math.Ceiling(W * dpi.DpiScaleX), ph = (int)Math.Ceiling(H * dpi.DpiScaleY);
+                if (_maskSize == (pw, ph)) return;
+                _maskSize = (pw, ph);
                 double side = Math.Max(24, x0 - 8);
-                double solid = side * 0.22, band = Math.Max(34, Math.Min(80, side * 0.16));
+                double solid = side * 0.22, band = Math.Max(40, Math.Min(90, side * 0.18));
                 var rng = new Random(7);
-                var px = new byte[cw * ch * 4];
-                var noise = new double[ch, cw];
-                for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) noise[y, x] = rng.NextDouble();
-                for (int x = 0; x < cw; x++)
+                var px = new byte[pw * ph * 4];
+                for (int x = 0; x < pw; x++)
                 {
-                    double cx = (x + 0.5) * cell, d = Math.Min(cx, W - cx);
+                    double cx = (x + 0.5) / dpi.DpiScaleX, d = Math.Min(cx, W - cx);
                     double p = Math.Clamp((d - solid) / band, 0, 1);
                     p = p * p * (3 - 2 * p);
-                    for (int y = 0; y < ch; y++)
+                    double grain = 0.45 * Math.Sin(Math.PI * p); // granulado só no meio da faixa
+                    for (int y = 0; y < ph; y++)
                     {
-                        double a = p <= 0 ? 0 : p >= 1 ? 1 : Math.Clamp((p - noise[y, x]) * 5 + 0.5, 0, 1);
-                        px[(y * cw + x) * 4 + 3] = (byte)Math.Round(a * 255);
+                        double a = grain <= 0 ? p : Math.Clamp(p + (rng.NextDouble() - 0.5) * grain, 0, 1);
+                        px[(y * pw + x) * 4 + 3] = (byte)Math.Round(a * 255);
                     }
                 }
-                var bmp = BitmapSource.Create(cw, ch, 96, 96, PixelFormats.Bgra32, null, px, cw * 4);
+                var bmp = BitmapSource.Create(pw, ph, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Bgra32, null, px, pw * 4);
                 bmp.Freeze();
                 var brush = new ImageBrush(bmp) { Stretch = Stretch.Fill };
                 RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
