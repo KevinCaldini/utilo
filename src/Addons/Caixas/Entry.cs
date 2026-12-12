@@ -82,7 +82,7 @@ namespace Utilo.Addons.Caixas
             try
             {
                 DeskGrid.Refresh();
-                var sig = (DeskGrid.Sx, DeskGrid.Sy, DeskGrid.Ox, DeskGrid.Oy, DeskGrid.Lv.X * 7 + DeskGrid.Lv.Y);
+                var sig = (DeskGrid.Sx, DeskGrid.Sy, DeskGrid.L0, DeskGrid.T0, DeskGrid.Lv.X * 7 + DeskGrid.Lv.Y);
                 if (sig != _gridSig) { _gridSig = sig; foreach (var w in _open) w.Place(false); }
                 Evict();
             }
@@ -135,16 +135,23 @@ namespace Utilo.Addons.Caixas
                 if (_desk == null) return;
                 var occ = new HashSet<(int, int)>(Current.Where(b => b.Col >= 0).SelectMany(Cells));
                 if (occ.Count == 0) return;
+                var snap = DesktopIcons.Snapshot();
                 var pos = DesktopIcons.Read();
-                if (pos == null || pos.Count == 0) return;
-                var taken = new HashSet<(int, int)>(pos.Values.Select(DeskGrid.OfIcon));
+                if (pos == null || pos.Count == 0 || snap.Count == 0) return;
+                // mesma chave que Read usa para nomes repetidos (#2, #3...)
+                var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var icons = new List<(string key, (int c, int r) cell)>();
+                foreach (var it in snap)
+                {
+                    seen[it.Name] = seen.TryGetValue(it.Name, out var k) ? k + 1 : 1;
+                    icons.Add((seen[it.Name] == 1 ? it.Name : it.Name + "#" + seen[it.Name], DeskGrid.OfIcon(it.Icon)));
+                }
+                var taken = new HashSet<(int, int)>(icons.Select(i => i.cell));
                 var moves = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
                 int cols = DeskGrid.Cols, rows = DeskGrid.Rows;
-                foreach (var kv in pos)
+                foreach (var (key, cell) in icons)
                 {
-                    if (kv.Key.EndsWith(Ext, StringComparison.OrdinalIgnoreCase)) continue;
-                    var cell = DeskGrid.OfIcon(kv.Value);
-                    if (!occ.Contains(cell)) continue;
+                    if (key.EndsWith(Ext, StringComparison.OrdinalIgnoreCase) || !occ.Contains(cell) || !pos.TryGetValue(key, out var p)) continue;
                     (int, int)? best = null;
                     for (int d = 1; d < cols + rows && best == null; d++)
                         for (int dx = -d; dx <= d && best == null; dx++)
@@ -155,7 +162,7 @@ namespace Utilo.Addons.Caixas
                                 if (t.Item1 < 0 || t.Item2 < 0 || t.Item1 >= cols || t.Item2 >= rows || occ.Contains(t) || taken.Contains(t)) continue;
                                 best = t;
                             }
-                    if (best is (int bc, int br)) { taken.Add((bc, br)); moves[kv.Key] = DeskGrid.IconPos(bc, br); }
+                    if (best is (int bc, int br)) { taken.Add((bc, br)); moves[key] = new[] { p[0] + (bc - cell.c) * DeskGrid.Sx, p[1] + (br - cell.r) * DeskGrid.Sy }; }
                 }
                 if (moves.Count > 0) { DesktopIcons.Apply(moves); Shell.Log("ícones tirados de baixo das pastas: " + moves.Count); }
             }
@@ -185,7 +192,7 @@ namespace Utilo.Addons.Caixas
                 TryDelete(f);
                 DeskGrid.Refresh();
                 (int c, int r) cell;
-                if (at is System.Drawing.Rectangle r) cell = DeskGrid.Nearest(r.Left - (DeskGrid.Sx - r.Width) / 2.0, r.Top - 2);
+                if (at is System.Drawing.Rectangle r) cell = DeskGrid.OfIcon(r);
                 else { var p = System.Windows.Forms.Cursor.Position; cell = DeskGrid.Nearest(p.X - DeskGrid.Sx / 2.0, p.Y - DeskGrid.Sy / 2.0); }
                 int n = Store.For(_desk).Count() + 1;
                 Create("Pasta" + (n > 1 ? " " + n : ""), cell.c, cell.r);
@@ -237,7 +244,7 @@ namespace Utilo.Addons.Caixas
             if (col == null || row == null)
             {
                 // sem lugar indicado: a primeira vaga vazia (sem ícone nem pasta), começando pelo canto de cima à direita
-                var icons = new HashSet<(int, int)>((DesktopIcons.Read() ?? new()).Values.Select(DeskGrid.OfIcon));
+                var icons = new HashSet<(int, int)>(DesktopIcons.Snapshot().Where(i => i.Icon.Width > 4).Select(i => DeskGrid.OfIcon(i.Icon)));
                 var folders = new HashSet<(int, int)>(Current.Where(x => x.Col >= 0).SelectMany(Cells));
                 col = DeskGrid.Cols - 1; row = 0;
                 for (int c = DeskGrid.Cols - 1, found = 0; c >= 0 && found == 0; c--)
@@ -293,6 +300,8 @@ namespace Utilo.Addons.Caixas
         public int Col { get; set; } = -1;
         public int Row { get; set; } = -1;
         public string Color { get; set; } = "#2B2B2B";
+        /// <summary>Esconde o nome embaixo da pasta.</summary>
+        public bool HideName { get; set; }
     }
 
     public sealed class Store

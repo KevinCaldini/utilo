@@ -24,43 +24,52 @@ namespace Utilo.Addons.Caixas
     /// </summary>
     public static class DeskGrid
     {
-        public static int Sx = 76, Sy = 96, Ox, Oy;
+        /// <summary>Tamanho da vaga; L0/T0: onde fica, dentro da lista, a borda esquerda da 1ª vaga e o topo do 1º ícone.</summary>
+        public static int Sx = 76, Sy = 96, L0, T0;
         public static System.Drawing.Rectangle Lv;
         static int _workBottom;
+        public static double Dpi = 1;
+        /// <summary>Distância (pixels) entre o topo da janela da pasta e o topo do desenho dela.</summary>
+        public static int TopPad => (int)Math.Round((FolderWindow.Inset + 2) * Dpi);
 
         public static void Refresh()
         {
             try
             {
+                try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); Dpi = g.DpiX / 96.0; } catch { }
                 var (sx, sy) = DesktopIcons.Spacing();
                 var lv = DesktopIcons.Client();
                 if (sx >= 24 && sy >= 24) { Sx = sx; Sy = sy; }
                 if (lv.Width > 0) Lv = lv;
                 else if (Lv.Width == 0) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; Lv = new System.Drawing.Rectangle(b.X, b.Y, b.Width, b.Height); }
                 _workBottom = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea.Bottom;
-                var pos = DesktopIcons.Read();
-                if (pos != null && pos.Count > 0)
+                var icons = DesktopIcons.Snapshot().Where(i => i.Icon.Width > 4).ToList();
+                if (icons.Count > 0)
                 {
-                    Ox = pos.Values.Select(p => ((p[0] % Sx) + Sx) % Sx).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
-                    Oy = pos.Values.Select(p => ((p[1] % Sy) + Sy) % Sy).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+                    // o centro do ícone é o centro da vaga; o topo do ícone é a referência da linha
+                    int cx = icons.Select(i => (((i.Icon.Left + i.Icon.Width / 2 - Lv.X) % Sx) + Sx) % Sx).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+                    int ty = icons.Select(i => (((i.Icon.Top - Lv.Y) % Sy) + Sy) % Sy).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+                    L0 = cx - Sx / 2; if (L0 < -Sx / 2) L0 += Sx;
+                    T0 = ty; if (T0 > Sy / 2) T0 -= Sy;
                 }
+                else { L0 = 0; T0 = TopPad; }
             }
             catch (Exception ex) { Shell.Log("grade: " + ex.Message); }
         }
 
-        public static int Cols => Math.Max(1, (Lv.Width - Ox) / Sx);
-        public static int Rows => Math.Max(1, (_workBottom - Lv.Y - Oy) / Sy);
+        public static int Cols => Math.Max(1, (Lv.Width - Math.Max(0, L0)) / Sx);
+        public static int Rows => Math.Max(1, (_workBottom - Lv.Y - Math.Max(0, T0 - TopPad)) / Sy);
 
-        /// <summary>Retângulo (pixels da tela) de n×n vagas a partir da coluna c e linha r.</summary>
-        public static System.Drawing.Rectangle Rect(int c, int r, int n) => new(Lv.X + Ox + c * Sx, Lv.Y + Oy + r * Sy, n * Sx, n * Sy);
+        /// <summary>Retângulo (pixels da tela) da janela de uma pasta n×n na coluna c e linha r.</summary>
+        public static System.Drawing.Rectangle Rect(int c, int r, int n) => new(Lv.X + L0 + c * Sx, Lv.Y + T0 - TopPad + r * Sy, n * Sx, n * Sy);
 
-        /// <summary>A vaga mais perto de um ponto da tela (o canto de cima à esquerda).</summary>
+        /// <summary>A vaga mais perto do canto de cima à esquerda de uma janela de pasta.</summary>
         public static (int c, int r) Nearest(double x, double y, int n = 1) =>
-            (Math.Clamp((int)Math.Round((x - Lv.X - Ox) / Sx), 0, Math.Max(0, Cols - n)), Math.Clamp((int)Math.Round((y - Lv.Y - Oy) / Sy), 0, Math.Max(0, Rows - n)));
+            (Math.Clamp((int)Math.Round((x - Lv.X - L0) / Sx), 0, Math.Max(0, Cols - n)), Math.Clamp((int)Math.Round((y + TopPad - Lv.Y - T0) / Sy), 0, Math.Max(0, Rows - n)));
 
-        /// <summary>Vaga de um ícone pela posição dele na lista (coordenadas da lista).</summary>
-        public static (int c, int r) OfIcon(int[] p) => ((int)Math.Round((p[0] - Ox) / (double)Sx), (int)Math.Round((p[1] - Oy) / (double)Sy));
-        public static int[] IconPos(int c, int r) => new[] { Ox + c * Sx, Oy + r * Sy };
+        /// <summary>Vaga de um ícone da área de trabalho pelo retângulo da imagem dele (pixels da tela).</summary>
+        public static (int c, int r) OfIcon(System.Drawing.Rectangle icon) =>
+            ((int)Math.Floor((icon.Left + icon.Width / 2.0 - Lv.X - L0) / Sx), (int)Math.Round((icon.Top - Lv.Y - T0) / (double)Sy));
     }
 
     /// <summary>
@@ -85,7 +94,7 @@ namespace Utilo.Addons.Caixas
         readonly string _desk, _folder;
         readonly Grid _root = new();
         readonly Border _tile, _hover;
-        readonly TextBlock _label;
+        readonly TextBlock _label, _halo;
         readonly FileSystemWatcher _fsw;
         readonly DispatcherTimer _reload = new() { Interval = TimeSpan.FromMilliseconds(250) };
         List<string> _items = new();
@@ -111,9 +120,17 @@ namespace Utilo.Addons.Caixas
             {
                 FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Foreground = Brushes.White,
-                Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = 0.9, RenderingBias = RenderingBias.Performance }
+                Effect = new DropShadowEffect { BlurRadius = 2, ShadowDepth = 1.2, Direction = 315, Opacity = 1, Color = Colors.Black, RenderingBias = RenderingBias.Quality }
+            };
+            // a sombra do Windows: um halo escuro e suave atrás das letras, mais a sombra curta embaixo à direita
+            _halo = new TextBlock
+            {
+                FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Foreground = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)),
+                Effect = new BlurEffect { Radius = 5, RenderingBias = RenderingBias.Quality }, IsHitTestVisible = false
             };
             _root.Children.Add(_tile);
+            _root.Children.Add(_halo);
             _root.Children.Add(_label);
             _root.Background = Brushes.Transparent;
             Content = _root;
@@ -218,9 +235,9 @@ namespace Utilo.Addons.Caixas
             _tile.CornerRadius = new CornerRadius(Math.Min(Side * 0.22, 20));
             _hover.CornerRadius = _tile.CornerRadius;
             LabelTop = Inset + (N == 1 ? 2 : 0) + Side + 3;
-            _label.Margin = new Thickness(2, LabelTop, 2, 0);
-            _label.MaxWidth = Width - 4;
-            _label.MaxHeight = N == 1 ? 32 : 17;
+            _label.Margin = _halo.Margin = new Thickness(2, LabelTop, 2, 0);
+            _label.MaxWidth = _halo.MaxWidth = Width - 4;
+            _label.MaxHeight = _halo.MaxHeight = N == 1 ? 32 : 17;
             Paint();
         }
 
@@ -232,7 +249,8 @@ namespace Utilo.Addons.Caixas
             byte a = lum > 0.8 ? (byte)0x2A : lum < 0.25 ? (byte)0x70 : (byte)0x5C;
             _tile.Background = new LinearGradientBrush(Color.FromArgb((byte)Math.Min(255, a + 0x10), c.R, c.G, c.B), Color.FromArgb(a, c.R, c.G, c.B), 90);
             _tile.BorderBrush = new LinearGradientBrush(Color.FromArgb(0x48, 255, 255, 255), Color.FromArgb(0x16, 255, 255, 255), 90);
-            _label.Text = Box.Name;
+            _label.Text = _halo.Text = Box.Name;
+            _label.Visibility = _halo.Visibility = Box.HideName ? Visibility.Hidden : Visibility.Visible;
             Title = Box.Name;
         }
 
@@ -244,6 +262,7 @@ namespace Utilo.Addons.Caixas
             int n = N;
             int cells = n == 1 ? 0 : n * n;
             var content = new Grid();
+            if (_hover.Parent is Panel old) old.Children.Remove(_hover);
             content.Children.Add(_hover);
             if (_items.Count == 0)
             {
@@ -468,7 +487,8 @@ namespace Utilo.Addons.Caixas
             }
             list.Children.Add(colors);
             list.Children.Add(Sep());
-            list.Children.Add(MenuRow("", "Renomear", () => { pop.IsOpen = false; Rename(); }));
+            list.Children.Add(MenuRow("", "Renomear", () => { pop.IsOpen = false; Box.HideName = false; Paint(); Rename(); }));
+            list.Children.Add(MenuRow(Box.HideName ? "" : "", Box.HideName ? "Mostrar o nome" : "Esconder o nome", () => { pop.IsOpen = false; Box.HideName = !Box.HideName; Entry.Changed(Box); Paint(); }));
             list.Children.Add(MenuRow("", "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch { } }));
             var del = MenuRow("", "Excluir pasta", null);
             var delText = (TextBlock)((StackPanel)del.Child).Children[1];
@@ -522,7 +542,7 @@ namespace Utilo.Addons.Caixas
         {
             var tb = new TextBox { Text = Box.Name, MaxLength = 40, FontSize = 12, Width = Math.Max(90, Width - 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, LabelTop - 3, 0, 0) };
             tb.SetResourceReference(StyleProperty, "FieldBox");
-            _label.Visibility = Visibility.Hidden;
+            _label.Visibility = _halo.Visibility = Visibility.Hidden;
             _root.Children.Add(tb);
             bool done = false;
             void Commit(bool keep)
@@ -531,7 +551,6 @@ namespace Utilo.Addons.Caixas
                 var t = tb.Text.Trim();
                 if (keep && t.Length > 0) { Box.Name = t; Entry.Changed(Box); }
                 _root.Children.Remove(tb);
-                _label.Visibility = Visibility.Visible;
                 Paint();
             }
             tb.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(true); else if (e.Key == Key.Escape) Commit(false); };
@@ -571,6 +590,7 @@ namespace Utilo.Addons.Caixas
         bool _closing, _dragging;
         Point? _dragStart; string _dragPath;
         int _dirX, _dirY;
+        Color _tint;
 
         public FolderFlyout(FolderWindow owner, Box box, string folder, string desk, List<string> items, Rect anchorPx)
         {
@@ -592,20 +612,32 @@ namespace Utilo.Addons.Caixas
             DockPanel.SetDock(head, Dock.Top);
             body.Children.Add(head);
             body.Children.Add(new Border { Child = _sv, Margin = new Thickness(Pad - 4, 0, Pad - 4, Pad) });
+            // mica do Windows: vidro desfocado com o cinza #2E2E2E, puxando de leve para a cor da pasta (como no Lumo)
+            double mix = lum > 0.8 ? 0.06 : lum < 0.25 ? 0.0 : 0.16;
+            byte M(byte a, byte b) => (byte)Math.Round(a + (b - a) * mix);
+            _tint = Color.FromRgb(M(0x2E, c.R), M(0x2E, c.G), M(0x2E, c.B));
             _panel = new Border
             {
-                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xEC, 0x2B, 0x2B, 0x2B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)),
-                BorderThickness = new Thickness(1), Child = body, Margin = new Thickness(12), RenderTransform = _slide,
-                Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Direction = 270, Opacity = 0.4 }
+                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)),
+                BorderThickness = new Thickness(1), Child = body, RenderTransform = _slide, Opacity = 0
             };
             Content = _panel;
+            Opacity = 0; // só aparece depois de posicionado (sem piscar no lugar errado)
             SmoothWheel.Attach(this);
             AllowDrop = true;
             DragOver += (_, e) => { e.Effects = DropKit.Effect(e, _folder); e.Handled = true; };
             Drop += (_, e) => { DropKit.Drop(e, _folder); e.Handled = true; };
             Deactivated += (_, __) => { if (!_dragging) Retract(); };
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Retract(); };
-            SourceInitialized += (_, __) => Position();
+            SourceInitialized += (_, __) =>
+            {
+                var h = new WindowInteropHelper(this).Handle;
+                HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
+                int v = 2; DwmSetWindowAttribute(h, 33, ref v, 4); // cantos arredondados do Windows 11
+                v = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref v, 4);
+                Glass(h);
+                Position();
+            };
             Fill();
         }
 
@@ -632,7 +664,7 @@ namespace Utilo.Addons.Caixas
             if (h == IntPtr.Zero) return;
             double k = VisualTreeHelper.GetDpi(this).DpiScaleX;
             _panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double w = (_panel.DesiredSize.Width) * k, ht = (_panel.DesiredSize.Height) * k, m = 12 * k, gap = 6 * k;
+            double w = (_panel.DesiredSize.Width) * k, ht = (_panel.DesiredSize.Height) * k, m = 0, gap = 8 * k;
             var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)_anchor.X, (int)_anchor.Y)).WorkingArea;
             bool preferRight = _anchor.X + _anchor.Width / 2 < scr.Left + scr.Width / 2.0;
             bool rightFits = _anchor.Right + gap + w - m <= scr.Right, leftFits = _anchor.Left - gap - w + m >= scr.Left;
@@ -661,8 +693,30 @@ namespace Utilo.Addons.Caixas
             _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-14 * _dirX, 0, dur) { EasingFunction = ease });
             _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-14 * _dirY, 0, dur) { EasingFunction = ease });
             _panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            Opacity = 1;
             Activate();
         }
+
+        /// <summary>Desfoque atrás do painel que continua mesmo sem foco (o mesmo do Lumo).</summary>
+        static void Glass(IntPtr h)
+        {
+            var accent = new AccentPolicy { State = 4 /*ACRYLICBLURBEHIND*/, Flags = 2, Gradient = 0x01000000 };
+            int size = Marshal.SizeOf(accent);
+            var ptr = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.StructureToPtr(accent, ptr, false);
+                var data = new WinCompData { Attribute = 19, Data = ptr, Size = size };
+                SetWindowCompositionAttribute(h, ref data);
+            }
+            catch { }
+            finally { Marshal.FreeHGlobal(ptr); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct AccentPolicy { public int State, Flags; public uint Gradient; public int Animation; }
+        [StructLayout(LayoutKind.Sequential)] struct WinCompData { public int Attribute; public IntPtr Data; public int Size; }
+        [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref WinCompData d);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
         public void Retract()
         {
