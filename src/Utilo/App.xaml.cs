@@ -288,10 +288,10 @@ namespace Utilo
             catch (Exception ex) { Log.Write("tema: " + ex.Message); }
             if (_hub == null) return;
             var old = _hub;
-            bool visible = old.IsVisible;
+            bool visible = old.IsVisible, active = old.IsActive, minimized = old.WindowState == WindowState.Minimized;
             _hub = new HubWindow(this);
             _hub.TakePlaceOf(old);
-            if (visible) _hub.BringUp(old.CurrentPage);
+            if (visible) _hub.ShowQuietly(old.CurrentPage, active, minimized);
             old.Dispose();
         }
 

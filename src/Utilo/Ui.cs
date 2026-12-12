@@ -50,13 +50,32 @@ namespace Utilo
             return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 20, Height = 20, Children = { p } }, VerticalAlignment = VerticalAlignment.Center };
         }
 
-        /// <summary>Quadrado colorido pelo tipo, com o ícone no meio.</summary>
-        public static Border Tile(string glyph, Brush color, double size = 40) => new()
+        /// <summary>Ícone da extensão no jeito dos ícones do Windows 11: quadrado arredondado com degradê da cor dela,
+        /// um brilho suave em cima e o desenho em branco (escuro quando a cor é clara demais).</summary>
+        public static Border Tile(string glyph, Brush color, double size = 40)
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size >= 56 ? 10 : 6),
-            Background = Alpha(color, 0x22), BorderBrush = Alpha(color, 0x48), BorderThickness = new Thickness(1),
-            Child = Glyph(glyph, color, size * 0.5, size >= 56 ? 1.3 : 1.5), VerticalAlignment = VerticalAlignment.Center
-        };
+            var c = color is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x4C, 0xC2, 0xFF);
+            Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+            double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
+            var ink = lum > 0.72 ? new SolidColorBrush(Color.FromArgb(0xE0, 0x1A, 0x1A, 0x1A)) : Brushes.White;
+            double r = Math.Round(size * 0.24);
+            var sheen = new Border
+            {
+                CornerRadius = new CornerRadius(r, r, 0, 0), VerticalAlignment = VerticalAlignment.Top, Height = size * 0.5, IsHitTestVisible = false,
+                Background = new LinearGradientBrush(Color.FromArgb(0x38, 255, 255, 255), Color.FromArgb(0x00, 255, 255, 255), 90)
+            };
+            var art = Glyph(glyph, ink, size * 0.56, size >= 56 ? 1.5 : 1.7);
+            art.HorizontalAlignment = HorizontalAlignment.Center;
+            art.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = 0.25 };
+            return new Border
+            {
+                Width = size, Height = size, CornerRadius = new CornerRadius(r), VerticalAlignment = VerticalAlignment.Center,
+                Background = new LinearGradientBrush(Mix(c, Colors.White, 0.18), Mix(c, Colors.Black, 0.2), 90),
+                BorderBrush = new LinearGradientBrush(Color.FromArgb(0x55, 255, 255, 255), Color.FromArgb(0x14, 255, 255, 255), 90), BorderThickness = new Thickness(1),
+                Child = new Grid { Children = { sheen, art } },
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = size * 0.18, ShadowDepth = size * 0.04, Direction = 270, Opacity = 0.28 }
+            };
+        }
 
         public static TextBlock T(string text, double size = 13, string color = "#F2F2F2", FontWeight? weight = null) => new()
         {

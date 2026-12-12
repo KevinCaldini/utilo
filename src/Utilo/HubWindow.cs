@@ -143,6 +143,17 @@ namespace Utilo
             Topmost = true; Topmost = false;
         }
 
+        /// <summary>Troca de tema com o Utilo aberto: a janela nova aparece no lugar da antiga sem roubar o foco
+        /// (nem piscar na barra de tarefas). Só fica ativa se a antiga estava.</summary>
+        public void ShowQuietly(string page, bool active, bool minimized)
+        {
+            Go(page ?? (Addon.All.Any(a => a.Installed) ? "meusapps" : "loja"), animate: false);
+            ShowActivated = active;
+            if (minimized) WindowState = WindowState.Minimized;
+            Show();
+            if (active) Activate();
+        }
+
         bool _disposed;
         public string CurrentPage => _page;
 
