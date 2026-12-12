@@ -28,6 +28,8 @@ namespace Utilo.Addons.TempoReverso
         {
             Width = 420; Height = 560; ResizeMode = ResizeMode.NoResize; ShowActivated = true;
             WindowStartupLocation = WindowStartupLocation.Manual;
+            // painel preso no canto como os do Windows: sem faixa de título para arrastar
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
             Body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Body.RowDefinitions.Add(new RowDefinition());
             var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(16, 2, 10, 12) };

@@ -45,6 +45,7 @@ namespace Utilo
         static bool _light;
 
         static readonly ConditionalWeakTable<Window, object> Attached = new();
+        static readonly ConditionalWeakTable<Window, System.Runtime.CompilerServices.StrongBox<int>> Framed = new();
         static int _version = 1;
 
         // O WPF só manda o evento Loaded para os elementos que têm alguém ouvindo, então não dá para pegar elemento
@@ -76,6 +77,7 @@ namespace Utilo
             }
             w.LayoutUpdated += (_, __) => Later();
             w.SourceInitialized += (_, __) => Frame(w);
+            w.IsVisibleChanged += (_, __) => { if (w.IsVisible) Frame(w); };
             Frame(w);
             Later();
         }
@@ -198,17 +200,34 @@ namespace Utilo
             {
                 var h = new WindowInteropHelper(w).Handle;
                 if (h == IntPtr.Zero) return;
+                var done = Framed.GetValue(w, _ => new System.Runtime.CompilerServices.StrongBox<int>());
+                if (done.Value == _version) return; // já repintada neste tema
+                if (w.IsVisible) done.Value = _version;
                 int dark = _light ? 0 : 1;
                 DwmSetWindowAttribute(h, 20, ref dark, 4);
                 // o Mica/acrílico só pega o modo novo quando o tipo de fundo é aplicado de novo e a borda é redesenhada
-                if (DwmGetWindowAttribute(h, 38, out int type, 4) == 0 && type > 1) { DwmSetWindowAttribute(h, 38, ref type, 4); }
+                // (repetir o mesmo valor não faz nada: passa por "sem fundo" e volta)
+                if (DwmGetWindowAttribute(h, 38, out int type, 4) == 0 && type > 1)
+                {
+                    int none = 1;
+                    DwmSetWindowAttribute(h, 38, ref none, 4);
+                    DwmSetWindowAttribute(h, 38, ref type, 4);
+                }
                 SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+                // e o DWM só repinta o material quando a janela muda de tamanho: 1 px a mais e de volta
+                if (w.IsVisible && w.WindowState == WindowState.Normal && GetWindowRect(h, out var r))
+                {
+                    SetWindowPos(h, IntPtr.Zero, 0, 0, r.R - r.L + 1, r.B - r.T, 0x0002 | 0x0004 | 0x0010);
+                    SetWindowPos(h, IntPtr.Zero, 0, 0, r.R - r.L, r.B - r.T, 0x0002 | 0x0004 | 0x0010);
+                }
             }
             catch { }
         }
 
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
         static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast"); // o menu da bandeja já nasce no tema

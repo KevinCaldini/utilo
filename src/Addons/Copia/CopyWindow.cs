@@ -142,7 +142,7 @@ namespace Utilo.Addons.Copia
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
-                int on = 1, round = 2, mica = 2;
+                int on = Utilo.Addons.ThemeKit.Light ? 0 : 1, round = 2, mica = 2;
                 DwmSetWindowAttribute(h, 20, ref on, 4);
                 DwmSetWindowAttribute(h, 33, ref round, 4);
                 if (DwmSetWindowAttribute(h, 38, ref mica, 4) != 0) Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));

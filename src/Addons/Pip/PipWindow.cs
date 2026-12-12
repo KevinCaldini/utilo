@@ -90,7 +90,7 @@ namespace Utilo.Addons.Pip
             Handle = new WindowInteropHelper(this).Handle;
             _hs = HwndSource.FromHwnd(Handle);
             _hs.AddHook(Hook);
-            int dark = 1; Native.DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+            int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; Native.DwmSetWindowAttribute(Handle, 20, ref dark, 4);
             int round = 2; Native.DwmSetWindowAttribute(Handle, 33, ref round, 4);
             if (Native.DwmRegisterThumbnail(Handle, _src, out _thumb) != 0) { Shell.Log("miniatura falhou"); _thumb = IntPtr.Zero; }
             UpdateThumb(0);

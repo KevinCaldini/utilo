@@ -49,7 +49,7 @@ namespace Utilo.Addons.Prateleira
             {
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80 /*TOOLWINDOW*/ | 0x08000000 /*NOACTIVATE*/);
-                int dark = 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
+                int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
                 int round = 3; DwmSetWindowAttribute(h, 33, ref round, 4);   // cantos levemente arredondados
                 bool ok = false;
                 if (Environment.OSVersion.Version.Build >= 22621)

@@ -39,6 +39,7 @@ namespace Utilo.Addons.Pip
                         _selecting = false;
                         if (r is not System.Drawing.Rectangle region) return;
                         var src = SourceAt(region);
+                        Shell.Log("pip: área " + region + " → " + (src == IntPtr.Zero ? "nenhuma janela" : Shell.ClassOf(src)));
                         if (src == IntPtr.Zero || IsDesktop(src))
                         {
                             var c = new System.Drawing.Point(region.Left + region.Width / 2, region.Top + region.Height / 2);
@@ -66,7 +67,7 @@ namespace Utilo.Addons.Pip
             var mine = _open.Select(p => p.Handle).ToHashSet();
             for (IntPtr h = Native.GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = Native.GetWindow(h, 2))
             {
-                if (mine.Contains(h) || !Native.IsWindowVisible(h) || Native.IsIconic(h)) continue;
+                if (mine.Contains(h) || !Native.IsWindowVisible(h) || Native.IsIconic(h) || ScreenSelector.Overlay(h)) continue;
                 Native.DwmGetWindowAttribute(h, 14, out int cloaked, 4);
                 if (cloaked != 0) continue;
                 if (Native.DwmGetWindowAttribute(h, 9, out Native.RECT b, Marshal.SizeOf<Native.RECT>()) != 0) Native.GetWindowRect(h, out b);

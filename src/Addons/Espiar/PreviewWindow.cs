@@ -166,7 +166,7 @@ namespace Utilo.Addons.Espiar
             SourceInitialized += (s, e) =>
             {
                 Handle = new WindowInteropHelper(this).Handle;
-                int on = 1, round = 2, acrylic = 3;
+                int on = Utilo.Addons.ThemeKit.Light ? 0 : 1, round = 2, acrylic = 3;
                 DwmSetWindowAttribute(Handle, 20, ref on, 4);     // modo escuro
                 DwmSetWindowAttribute(Handle, 33, ref round, 4);  // cantos arredondados
                 if (DwmSetWindowAttribute(Handle, 38, ref acrylic, 4) != 0) // fundo Acrylic (Windows 11)

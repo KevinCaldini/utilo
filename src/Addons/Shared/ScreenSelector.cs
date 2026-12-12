@@ -147,7 +147,7 @@ namespace Utilo.Addons
             var self = new WindowInteropHelper(_w).Handle;
             for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, 2))
             {
-                if (h == self || !IsWindowVisible(h) || IsIconic(h)) continue;
+                if (h == self || !IsWindowVisible(h) || IsIconic(h) || Overlay(h)) continue;
                 int cloaked = 0; DwmGetWindowAttribute(h, 14, out cloaked, 4);
                 if (cloaked != 0) continue;
                 if (DwmGetWindowAttribute(h, 9, out RECT r, Marshal.SizeOf<RECT>()) != 0) GetWindowRect(h, out r);
@@ -183,6 +183,21 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+        /// <summary>
+        /// Camadas invisíveis por cima de tudo (a da NVIDIA, gravadores de tela, avisos que deixam o clique passar):
+        /// não são janelas de verdade e não podem ser escolhidas no lugar do que está embaixo delas.
+        /// </summary>
+        public static bool Overlay(IntPtr h)
+        {
+            long ex = GetWindowLongPtr(h, -20).ToInt64();
+            if ((ex & 0x20) != 0) return true;                                   // WS_EX_TRANSPARENT: o clique atravessa
+            if ((ex & 0x08000000) != 0 && (ex & 0x8) != 0) return true;          // WS_EX_NOACTIVATE + WS_EX_TOPMOST
+            if ((ex & 0x80000) != 0 && GetLayeredWindowAttributes(h, out _, out byte a, out uint f) && (f & 2) != 0 && a == 0) return true; // camada 100% transparente
+            return false;
+        }
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
         [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);

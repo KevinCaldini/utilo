@@ -85,7 +85,7 @@ namespace Utilo.Addons
             SetWindowLong(h, -16, GetWindowLong(h, -16) & ~0x00080000);
             try
             {
-                int dark = Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
+                int dark = ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
                 int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
