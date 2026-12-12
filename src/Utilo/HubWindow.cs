@@ -272,7 +272,7 @@ namespace Utilo
         Button NavButton(string glyph, Addon addon, string text, string key, bool selected, bool big)
         {
             bool open = App.Config.NavExpanded;
-            FrameworkElement Icon(double size) => addon != null ? Ui.Glyph(addon.Glyph, addon.Color, size) : Ui.Icon(glyph, size, "#E6E6E6");
+            FrameworkElement Icon(double size) => addon != null ? Ui.Tile(addon.Glyph, addon.Color, size + 4) : Ui.Icon(glyph, size, "#E6E6E6");
             UIElement content;
             double height;
             if (open)

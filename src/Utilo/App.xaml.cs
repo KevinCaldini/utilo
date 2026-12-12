@@ -460,6 +460,8 @@ namespace Utilo
             return true;
         }
 
+        TrayLauncher _launcher;
+
         void CreateTray()
         {
             try { _trayIcon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/utilo.ico")).Stream, Forms.SystemInformation.SmallIconSize); }
@@ -473,8 +475,12 @@ namespace Utilo
             {
                 if (b == 0)
                 {
-                    if (_hub != null && _hub.IsActive) { _hub.Hide(); return; }
-                    ShowHub(null);
+                    // painel rápido no centro da barra; clicar de novo fecha
+                    if (_launcher != null) { _launcher.Retract(); return; }
+                    if ((DateTime.Now - TrayLauncher.LastClosed).TotalMilliseconds < 300) return;
+                    _launcher = new TrayLauncher(this);
+                    _launcher.Closed += (_, __) => _launcher = null;
+                    _launcher.Show();
                 }
                 else if (b == 2)
                 {
