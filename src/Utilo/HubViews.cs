@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Utilo
 {
@@ -137,6 +138,47 @@ namespace Utilo
                 if (_app.Host.CanLaunch(a)) Launch(a); else OpenOptions(a);
             };
             return card;
+        }
+
+        /// <summary>Ícone "i": ao passar o mouse, abre um vídeo curto mostrando a diferença entre as opções.</summary>
+        static FrameworkElement InfoVideo(string file)
+        {
+            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Cursor = System.Windows.Input.Cursors.Help, Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
+            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "videos", file);
+            if (!System.IO.File.Exists(path)) return icon;
+            MediaElement media = null;
+            var frame = new Border
+            {
+                Width = 360, Height = 202, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.B("#202020"),
+                BorderBrush = Ui.B("#22FFFFFF"), BorderThickness = new Thickness(1), Margin = new Thickness(12),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0.35 }
+            };
+            var shift = new TranslateTransform();
+            var holder = new Grid { Children = { frame }, RenderTransform = shift, Opacity = 0 };
+            var pop = new System.Windows.Controls.Primitives.Popup
+            {
+                Child = holder, PlacementTarget = icon, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, AllowsTransparency = true,
+                HorizontalOffset = -170, VerticalOffset = 4, StaysOpen = true
+            };
+            icon.MouseEnter += (_, __) =>
+            {
+                icon.Background = Ui.B("#14FFFFFF");
+                media = new MediaElement { Source = new Uri(path), LoadedBehavior = MediaState.Manual, IsMuted = true, Stretch = Stretch.UniformToFill };
+                media.MediaEnded += (_, ___) => { media.Position = TimeSpan.Zero; media.Play(); };
+                frame.Child = new Border { CornerRadius = new CornerRadius(7), ClipToBounds = true, Child = media };
+                pop.IsOpen = true; media.Play();
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                holder.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
+                shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+            };
+            icon.MouseLeave += (_, __) =>
+            {
+                icon.Background = Brushes.Transparent;
+                pop.IsOpen = false;
+                try { media?.Stop(); media?.Close(); } catch { }
+                frame.Child = null; media = null;
+            };
+            return icon;
         }
 
         void SetFavorite(Addon a, bool on)
@@ -328,6 +370,13 @@ namespace Utilo
                 App.Config.Theme = themes[i]; App.Config.Save();
                 Dispatcher.BeginInvoke(new Action(_app.ApplyTheme), System.Windows.Threading.DispatcherPriority.Background);
             }), "\uE790"));
+            {
+                var seg = Ui.Segmented(new[] { "Ajustar automaticamente", "Largura máxima" }, App.Config.TrayWide ? 1 : 0, i => { App.Config.TrayWide = i == 1; App.Config.Save(); });
+                var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                right.Children.Add(InfoVideo("painel-bandeja.mp4"));
+                right.Children.Add(seg);
+                sp.Children.Add(Ui.SettingRow("Painel da bandeja", null, right, "\uE8A9"));
+            }
             sp.Children.Add(Ui.SettingRow("Iniciar com o Windows", null, Ui.Switch(App.Config.StartWithWindows, on =>
             {
                 App.Config.StartWithWindows = on; _app.ApplySettings();

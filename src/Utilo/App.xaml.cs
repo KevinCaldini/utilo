@@ -41,6 +41,9 @@ namespace Utilo
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            // dicas (nome ao passar o mouse) aparecem em 0,3 s em todo o Utilo, não no segundo padrão do WPF
+            System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
+            System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); ev.Handled = true; };
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();

@@ -38,7 +38,7 @@
       ],
       "cor": "#2B7BE4",
       "lancamento": "1.1.0",
-      "tamanho": 43261
+      "tamanho": 43264
     },
     {
       "id": "historicopc",
@@ -66,7 +66,7 @@
       ],
       "cor": "#14A39A",
       "lancamento": "1.2.0",
-      "tamanho": 64182
+      "tamanho": 64712
     },
     {
       "id": "prateleira",
@@ -145,7 +145,7 @@
       ],
       "cor": "#687789",
       "lancamento": "1.1.0",
-      "tamanho": 45128
+      "tamanho": 45129
     },
     {
       "id": "notas",
@@ -176,7 +176,7 @@
       ],
       "cor": "#F2C230",
       "lancamento": "1.2.0",
-      "tamanho": 51816
+      "tamanho": 51815
     },
     {
       "id": "cartao",
@@ -210,7 +210,7 @@
       ],
       "cor": "#13A9C4",
       "lancamento": "1.2.0",
-      "tamanho": 52030
+      "tamanho": 52026
     },
     {
       "id": "espiar",
@@ -241,7 +241,7 @@
       ],
       "cor": "#3D7BF0",
       "lancamento": "1.0.0",
-      "tamanho": 308746
+      "tamanho": 308742
     },
     {
       "id": "colar",
@@ -333,7 +333,7 @@
       ],
       "cor": "#8462E8",
       "lancamento": "1.0.0",
-      "tamanho": 35321
+      "tamanho": 35320
     },
     {
       "id": "contagotas",
@@ -365,7 +365,7 @@
       "cor": "#F2792B",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 51243
+      "tamanho": 51247
     },
     {
       "id": "colagem",
@@ -404,7 +404,7 @@
       ],
       "cor": "#6BB82E",
       "lancamento": "1.2.0",
-      "tamanho": 16347
+      "tamanho": 16348
     },
     {
       "id": "pip",
@@ -432,35 +432,7 @@
       "cor": "#4A7FC8",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 26543
-    },
-    {
-      "id": "camadas",
-      "assembly": "Utilo.Camadas.dll",
-      "versao": "1.0.0",
-      "abre": true,
-      "titulo": "Camadas da área de trabalho",
-      "resumo": "Várias áreas de trabalho, cada uma com seus atalhos, arquivos e pastas.",
-      "detalhes": "Uma ilha no alto da tela mostra as camadas. A principal, com o ícone do Windows, é a sua Área de Trabalho de sempre e não pode ser excluída. Clicando com o botão direito na ilha você cria outras, cada uma com ícone e cor. Trocar de camada troca tudo o que aparece na área de trabalho, com animação de profundidade, vertical ou horizontal. A barra de tarefas continua igual. Ao fechar o Utilo a Área de Trabalho original volta, e ao abrir a última camada aparece de novo.",
-      "glyph": "M10,3 L17,6.5 L10,10 L3,6.5 Z M3,10 L10,13.5 L17,10 M3,13.5 L10,17 L17,13.5",
-      "icone": [
-        [
-          "M10,10.6 L18,14 L10,17.6 L2,14 Z",
-          "dd"
-        ],
-        [
-          "M10,7 L18,10.4 L10,14 L2,10.4 Z",
-          "d"
-        ],
-        [
-          "M10,2.6 L18,6.6 L10,10.6 L2,6.6 Z",
-          "g"
-        ]
-      ],
-      "cor": "#19A974",
-      "lancamento": "1.2.0",
-      "destaque": true,
-      "tamanho": 49660
+      "tamanho": 26541
     },
     {
       "id": "caixas",
@@ -483,7 +455,7 @@
       ],
       "cor": "#F5B83D",
       "lancamento": "1.2.0",
-      "tamanho": 54605
+      "tamanho": 54602
     },
     {
       "id": "temporeverso",
@@ -512,7 +484,7 @@
       "cor": "#4F6BED",
       "lancamento": "1.2.0",
       "destaque": true,
-      "tamanho": 48347
+      "tamanho": 48346
     }
   ]
 }

@@ -76,6 +76,7 @@ namespace Utilo.Addons.HistoricoPC
             foreach (RadioButton r in DaysList.Children) r.IsChecked = (string)r.Tag == st.Days.ToString(CultureInfo.InvariantCulture);
             WinHSwitch.IsChecked = st.ReplaceWinH;
             SystemSwitch.IsChecked = st.HideSystem;
+            AdvancedSwitch.IsChecked = st.Advanced;
             SmartSwitch.IsChecked = st.SmartSearch;
             FillOcrFolders();
             UpdateSmartStatus();
@@ -120,7 +121,7 @@ namespace Utilo.Addons.HistoricoPC
             var q = Search.Text.Trim();
             var cmp = PtBr.CompareInfo;
             const CompareOptions opt = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-            IEnumerable<Activity> src = Store.Items;
+            IEnumerable<Activity> src = Store.Items.Where(Entry.Settings.Shows);
             HashSet<string> textHits = Entry.Settings.SmartSearch && q.Length >= 2
                 ? new HashSet<string>(TextIndex.Search(q), StringComparer.OrdinalIgnoreCase) : null;
             if (_kind != "all" && Enum.TryParse<ActKind>(_kind, out var k)) src = src.Where(i => i.Kind == k);
@@ -435,6 +436,13 @@ namespace Utilo.Addons.HistoricoPC
             st.Days = days;
             Entry.ApplySettings(false);
             Store.Purge();
+        }
+
+        void OnAdvancedToggle(object sender, RoutedEventArgs e)
+        {
+            Entry.Settings.Advanced = AdvancedSwitch.IsChecked == true;
+            Entry.ApplySettings(false);
+            _dirty = true; // a lista é refeita ao voltar para ela
         }
 
         void OnSystemToggle(object sender, RoutedEventArgs e)

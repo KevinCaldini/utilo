@@ -18,7 +18,21 @@ namespace Utilo
     /// </summary>
     public sealed class TrayLauncher : Window
     {
-        const double Cell = 60, Tile = 40, Pad = 10, Gap = 12, Cols = 5;
+        const double Cell = 60, Tile = 40, Pad = 10, Gap = 12;
+        const int MaxPerRow = 7;
+
+        /// <summary>
+        /// Automático: até 7 numa linha só; a partir de 8, divide em linhas equilibradas (8 = 4+4, 9 = 5+4...).
+        /// Largura máxima: uma linha tão larga quanto a tela deixar.
+        /// </summary>
+        public static (int cols, int rows) Layout(int n, bool wide, double screenWidth)
+        {
+            if (n <= 0) return (1, 1);
+            int cap = wide ? Math.Max(1, (int)((screenWidth - 48 - Pad * 2) / Cell)) : MaxPerRow;
+            int rows = (int)Math.Ceiling(n / (double)cap);
+            int cols = (int)Math.Ceiling(n / (double)rows);
+            return (cols, rows);
+        }
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         public static DateTime LastClosed;
         readonly App _app;
@@ -36,8 +50,7 @@ namespace Utilo
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Ui.B("#F2F2F2");
 
             var apps = Addon.All.Where(a => a.Installed && a.Opens && !App.Config.Paused.Contains(a.Id)).ToList();
-            int cols = (int)Math.Max(1, Math.Min(Cols, apps.Count));
-            int rows = (int)Math.Max(1, Math.Ceiling(apps.Count / (double)cols));
+            var (cols, rows) = Layout(apps.Count, App.Config.TrayWide, SystemParameters.WorkArea.Width);
             _w = cols * Cell + Pad * 2; _h = rows * Cell + Pad * 2;
             var grid = new WrapPanel { ItemWidth = Cell, ItemHeight = Cell, Width = cols * Cell, Margin = new Thickness(Pad) };
             foreach (var a in apps) grid.Children.Add(Item(a));

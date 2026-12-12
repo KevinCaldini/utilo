@@ -301,6 +301,18 @@
                     <StackPanel x:Name="DriveList"/>
                 </Border>
 
+                <TextBlock Text="Exibição" Style="{StaticResource Section}" Margin="6,12,0,8"/>
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="Exibição avançada" FontSize="13"/>
+                            <TextBlock Text="Mostra também programas (.exe, .dll), atalhos, configurações e outros arquivos internos. Desligada, aparecem só pastas, fotos, vídeos, músicas, documentos, planilhas, apresentações e compactados." Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <CheckBox x:Name="AdvancedSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="OnAdvancedToggle"/>
+                    </Grid>
+                </Border>
+
                 <TextBlock Text="Não mostrar" Style="{StaticResource Section}" Margin="6,12,0,8"/>
                 <Border Style="{StaticResource Card}">
                     <Grid>

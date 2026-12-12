@@ -21,6 +21,8 @@ namespace Utilo
         public List<string> Enabled { get; set; }
         /// <summary>Extensões instaladas mas pausadas (não rodam).</summary>
         public List<string> Paused { get; set; } = new();
+        /// <summary>Painel da bandeja na largura máxima da tela (em vez de se ajustar sozinho).</summary>
+        public bool TrayWide { get; set; }
         /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
         public List<string> Pinned { get; set; } = new();
         /// <summary>Atalho de teclado para acionar cada extensão ("modificadores:tecla").</summary>
@@ -313,7 +315,34 @@ namespace Utilo
             finally { try { File.Delete(tmp); } catch { } }
         }
 
-        static readonly string[] Retired = { "print" };
+        /// <summary>
+        /// A extensão Camadas trocava a pasta da Área de Trabalho. Ela saiu do Utilo: se a Área de Trabalho
+        /// ficou apontando para uma camada (o Utilo fechou no meio), volta para a original. Os arquivos das
+        /// camadas continuam em %USERPROFILE%\Camadas, nada é apagado.
+        /// </summary>
+        static void RestoreDesktopFromLayers()
+        {
+            try
+            {
+                var store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "Camadas", "camadas.json");
+                if (!File.Exists(store)) return;
+                using var doc = JsonDocument.Parse(File.ReadAllText(store));
+                if (!doc.RootElement.TryGetProperty("OriginalDesktop", out var o) || o.ValueKind != JsonValueKind.String) return;
+                var main = o.GetString();
+                var cur = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                var layers = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Camadas") + Path.DirectorySeparatorChar;
+                if (string.IsNullOrEmpty(main) || !Directory.Exists(main) || !cur.StartsWith(layers, StringComparison.OrdinalIgnoreCase)) return;
+                var id = new Guid("B4BFCC3A-DB2C-424C-B029-7FE99A87C641");
+                int hr = SHSetKnownFolderPath(ref id, 0, IntPtr.Zero, main);
+                Log.Write("camadas: área de trabalho devolvida para " + main + " (" + hr + ")");
+            }
+            catch (Exception ex) { Log.Write("camadas: " + ex.Message); }
+        }
+
+        [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int SHSetKnownFolderPath(ref Guid id, uint flags, IntPtr token, string path);
+
+        static readonly string[] Retired = { "print", "camadas" };
 
         /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
         public static void Housekeeping(Settings st)
@@ -322,6 +351,7 @@ namespace Utilo
             {
                 if (!Directory.Exists(Root)) return;
                 // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
+                RestoreDesktopFromLayers();
                 foreach (var id in Retired)
                 {
                     if (!st.PendingRemoval.Contains(id) && Directory.Exists(Path.Combine(Root, id))) st.PendingRemoval.Add(id);

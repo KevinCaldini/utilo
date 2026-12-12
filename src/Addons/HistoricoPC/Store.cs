@@ -38,6 +38,23 @@ namespace Utilo.Addons.HistoricoPC
         public bool ReplaceWinH { get; set; } = true;
         /// <summary>Esconde pastas do Windows, de programas, caches e arquivos temporários.</summary>
         public bool HideSystem { get; set; } = true;
+        /// <summary>Exibição avançada: mostra também programas, atalhos, configurações e arquivos internos.</summary>
+        public bool Advanced { get; set; } = false;
+
+        /// <summary>Tipos que fazem sentido para a pessoa: fotos, vídeos, músicas, documentos, planilhas, apresentações e compactados.</summary>
+        public static readonly HashSet<string> UserTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".avif", ".svg", ".ico", ".raw", ".cr2", ".nef", ".psd", ".ai", ".fig", ".xcf",
+            ".mp4", ".mov", ".mkv", ".avi", ".wmv", ".webm", ".m4v", ".flv", ".3gp",
+            ".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".wma", ".opus",
+            ".pdf", ".doc", ".docx", ".odt", ".rtf", ".txt", ".md", ".epub",
+            ".xls", ".xlsx", ".xlsm", ".ods", ".csv",
+            ".ppt", ".pptx", ".odp", ".key",
+            ".zip", ".rar", ".7z", ".tar", ".gz",
+        };
+
+        /// <summary>Aparece na lista? Pastas sempre; arquivos só dos tipos acima, a não ser na exibição avançada.</summary>
+        public bool Shows(Activity a) => Advanced || a.IsDir || UserTypes.Contains(System.IO.Path.GetExtension(a.Path ?? ""));
         /// <summary>Nomes de pastas que nunca aparecem (em qualquer lugar).</summary>
         public List<string> IgnoredFolders { get; set; } = new() { "node_modules", ".git" };
         /// <summary>Discos desligados na engrenagem (ex.: "D:\").</summary>
