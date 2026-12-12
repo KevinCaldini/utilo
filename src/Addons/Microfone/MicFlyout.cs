@@ -313,6 +313,8 @@ namespace Utilo.Addons.Microfone
 
         static readonly SolidColorBrush Accent = Freeze(new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)));
         static readonly SolidColorBrush Off = Freeze(new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)));
+        static readonly SolidColorBrush AccentLight = Freeze(new SolidColorBrush(Color.FromRgb(0x00, 0x5F, 0xB8)));
+        static readonly SolidColorBrush OffLight = Freeze(new SolidColorBrush(Color.FromArgb(0x1F, 0x00, 0x00, 0x00)));
         static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
         double _level;
 
@@ -323,7 +325,9 @@ namespace Utilo.Addons.Microfone
             double peak = muted ? 0 : Math.Sqrt(Math.Clamp(Audio.Peak(), 0f, 1f));
             _level = peak > _level ? peak : Math.Max(peak, _level - 0.06);
             int lit = (int)Math.Round(_level * Bars);
-            for (int i = 0; i < Bars; i++) ((Border)_meter.Children[i]).Background = i < lit ? Accent : Off;
+            bool light = ThemeKit.Light;
+            var on = light ? AccentLight : Accent; var off = light ? OffLight : Off;
+            for (int i = 0; i < Bars; i++) ((Border)_meter.Children[i]).Background = i < lit ? on : off;
         }
 
         // ---------------- abrir / fechar ----------------

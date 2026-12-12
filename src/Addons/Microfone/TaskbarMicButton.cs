@@ -181,7 +181,7 @@ namespace Utilo.Addons.Microfone
                 light = Convert.ToInt32(k?.GetValue("SystemUsesLightTheme") ?? 0) == 1;
             }
             catch { }
-            var color = light ? System.Windows.Media.Color.FromRgb(0x1A, 0x1A, 0x1A) : System.Windows.Media.Colors.White;
+            var color = light ? System.Windows.Media.Color.FromRgb(0x3A, 0x3A, 0x3A) : System.Windows.Media.Colors.White;
             var px = MicIcon.Render(_w, _h, _scale, color, _muted, _hover);
             // o "hover" só aparece com alfa; sem nada desenhado o clique passaria direto, então põe um fundo quase invisível
             for (int i = 3; i < px.Length; i += 4) if (px[i] == 0) { px[i] = 1; }

@@ -198,7 +198,6 @@ namespace Utilo
         public static Settings Config { get; private set; }
 
         Utilo.Addons.GuidTrayIcon _tray;
-        Forms.ContextMenuStrip _menu;
         System.Drawing.Icon _trayIcon;
         AddonHost _host;
         Hotkeys _hotkeys;
@@ -228,6 +227,7 @@ namespace Utilo
             Addon.Migrate(Config);
             Config.Save();
             EnsureStartup();
+            AddonTheme.Install();
             ApplyTheme();
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, __) => Dispatcher.BeginInvoke(new Action(ApplyTheme));
 
@@ -256,6 +256,8 @@ namespace Utilo
                 var err = await a.InstallAsync();
                 Log.Write("atualizar extensão " + a.Id + ": " + (err ?? "ok"));
             }
+            Addon.Settling = false;
+            _hub?.CatalogChanged();
             ApplySettings();
             await Addon.RefreshCatalogAsync();
         }
@@ -279,6 +281,7 @@ namespace Utilo
         {
             Utilo.Addons.ThemeKit.Choice = Config.Theme ?? "auto";
             bool light = Utilo.Addons.ThemeKit.Light;
+            AddonTheme.Refresh();
             if (_light == light) return;
             bool first = _light == null;
             _light = light;
@@ -469,9 +472,6 @@ namespace Utilo
         {
             try { _trayIcon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/utilo.ico")).Stream, Forms.SystemInformation.SmallIconSize); }
             catch { _trayIcon = System.Drawing.SystemIcons.Application; }
-            _menu = new Forms.ContextMenuStrip();
-            _menu.Items.Add("Abrir o Utilo", null, (s, e) => ShowHub(null));
-            _menu.Items.Add("Sair do Utilo", null, (s, e) => ExitApp());
             // ícone próprio (GUID do Utilo), nasce dentro da setinha dos ícones ocultos
             _tray = new Utilo.Addons.GuidTrayIcon(Utilo.Addons.GuidTrayIcon.UtiloGuid, "Utilo", visible: false);
             _tray.Clicked += b => Dispatcher.BeginInvoke(new Action(() =>
@@ -487,8 +487,13 @@ namespace Utilo
                 }
                 else if (b == 2)
                 {
-                    SetForegroundWindow(_tray.Handle);
-                    _menu.Show(Forms.Cursor.Position);
+                    Utilo.Addons.TrayMenu.Show(new[]
+                    {
+                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE8A7", Text = "Abrir o Utilo", Act = () => ShowHub(null) },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE713", Text = "Configurações", Act = () => ShowHub("config") },
+                        Utilo.Addons.TrayMenu.Item.Sep(),
+                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE711", Text = "Sair do Utilo", Act = ExitApp },
+                    });
                 }
             }));
             _tray.Update(_trayIcon, "Utilo");

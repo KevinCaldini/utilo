@@ -39,6 +39,13 @@ namespace Utilo
                 .OrderByDescending(r => Version.TryParse(r, out var v) ? v : new Version(0, 0)).Take(2).ToList();
             var news = all.Where(a => a.Release != null && releases.Contains(a.Release))
                 .OrderByDescending(a => Version.TryParse(a.Release, out var v) ? v : new Version(0, 0)).ThenBy(a => a.Title, StringComparer.CurrentCulture).ToList();
+            // atualizados: o mesmo card, já com o botão Atualizar (para quem não vai até as Configurações)
+            var updates = all.Where(a => a.ShowUpdate).ToList();
+            if (updates.Count > 0)
+            {
+                sp.Children.Add(StoreTitle("Atualizações disponíveis"));
+                sp.Children.Add(CardGrid(updates));
+            }
             if (news.Count > 0)
             {
                 sp.Children.Add(StoreTitle("Novidades"));
@@ -191,7 +198,7 @@ namespace Utilo
                         AfterChange();
                     };
                 }
-                else if (a.UpdateAvailable)
+                else if (a.ShowUpdate)
                 {
                     b = Ui.Button("Atualizar", "", "accent");
                     b.Click += async (_, e) => { e.Handled = true; await UpdateOne(a, b, null); };
@@ -333,6 +340,12 @@ namespace Utilo
             public Carousel(HubWindow hub, List<Addon> items)
             {
                 _hub = hub; _items = items;
+                // os cards dos lados somem suave na borda, em vez de aparecerem cortados
+                _stage.OpacityMask = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0), new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.09),
+                    new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.91), new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 1)
+                }, 0);
                 Children.Add(_stage);
                 Children.Add(_dots);
                 for (int i = 0; i < items.Count; i++)

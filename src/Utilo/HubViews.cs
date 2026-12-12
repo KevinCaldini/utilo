@@ -118,7 +118,7 @@ namespace Utilo
                 btns.Children.Add(star);
             }
             // atualizar: botão pequeno, à direita da estrela, só quando há versão nova
-            if (a.UpdateAvailable)
+            if (a.ShowUpdate)
             {
                 Button up = null;
                 up = Ui.IconButton("\uE896", "Atualizar", async (_, e) => { e.Handled = true; up.IsEnabled = false; await UpdateOne(a, null, null); up.IsEnabled = true; });
@@ -342,7 +342,7 @@ namespace Utilo
             Grid.SetColumn(btn, 2); g.Children.Add(btn);
             sp.Children.Add(Ui.Card(g, false, new Thickness(16, 13, 16, 13)));
 
-            var outdated = Addon.All.Where(a => a.UpdateAvailable).ToList();
+            var outdated = Addon.All.Where(a => a.ShowUpdate).ToList();
             if (outdated.Count > 0)
             {
                 var eg = new Grid();
@@ -405,7 +405,7 @@ namespace Utilo
             {
                 await Addon.RefreshCatalogAsync();
                 var (r, info) = await Updater.CheckAsync();
-                int ext = Addon.All.Count(a => a.UpdateAvailable);
+                int ext = Addon.All.Count(a => a.ShowUpdate);
                 string extText = ext == 0 ? "" : ext == 1 ? " 1 extensão tem versão nova." : $" {ext} extensões têm versão nova.";
                 switch (r)
                 {
@@ -429,7 +429,7 @@ namespace Utilo
             Label("Baixando...");
             bool restart = false;
             var errors = new List<string>();
-            foreach (var a in Addon.All.Where(a => a.UpdateAvailable).ToList())
+            foreach (var a in Addon.All.Where(a => a.ShowUpdate).ToList())
             {
                 bool loaded = _app.Host.IsLoaded(a.Id);
                 var err = await a.InstallAsync(staged: loaded);

@@ -219,6 +219,12 @@ namespace Utilo
             }
         }
 
+        /// <summary>O Utilo ainda está trocando as cópias que vieram no instalador (logo ao abrir).</summary>
+        public static bool Settling = true;
+
+        /// <summary>Mostrar "Atualizar"? Não enquanto o Utilo troca sozinho as cópias do instalador ao abrir (era o botão que piscava).</summary>
+        public bool ShowUpdate => UpdateAvailable && !(Settling && (LocalUpdate || InstalledStamp.StartsWith("v")));
+
         /// <summary>O instalador de teste trouxe uma cópia diferente da instalada.</summary>
         public bool LocalUpdate => Installed && File.Exists(LocalZip) && UpdateAvailable;
 
