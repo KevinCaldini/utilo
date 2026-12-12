@@ -143,7 +143,7 @@ namespace Utilo
         /// <summary>Ícone "i": ao passar o mouse, abre um vídeo curto mostrando a diferença entre as opções.</summary>
         static FrameworkElement InfoVideo(string file)
         {
-            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Cursor = System.Windows.Input.Cursors.Help, Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
+            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
             var path = System.IO.Path.Combine(AppContext.BaseDirectory, "videos", file);
             if (!System.IO.File.Exists(path)) return icon;
             MediaElement media = null;
@@ -165,7 +165,9 @@ namespace Utilo
                 icon.Background = Ui.B("#14FFFFFF");
                 media = new MediaElement { Source = new Uri(path), LoadedBehavior = MediaState.Manual, IsMuted = true, Stretch = Stretch.UniformToFill };
                 media.MediaEnded += (_, ___) => { media.Position = TimeSpan.Zero; media.Play(); };
-                frame.Child = new Border { CornerRadius = new CornerRadius(7), ClipToBounds = true, Child = media };
+                // o vídeo é recortado no mesmo canto arredondado da moldura (Border não recorta o filho sozinho)
+                var clip = new Grid { Children = { media }, Clip = new RectangleGeometry(new Rect(0, 0, 358, 200), 7, 7) };
+                frame.Child = clip;
                 pop.IsOpen = true; media.Play();
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
                 holder.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });

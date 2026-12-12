@@ -70,6 +70,8 @@ namespace Utilo
                 "w2" => new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255)),
                 "ink" => new SolidColorBrush(Color.FromArgb(0x73, 110, 70, 0)),
                 "sun" => new SolidColorBrush(Color.FromRgb(0xFF, 0xD5, 0x4A)),
+                "gt" => new LinearGradientBrush(Color.FromArgb(0xC7, Mix(c, Colors.White, 0.38).R, Mix(c, Colors.White, 0.38).G, Mix(c, Colors.White, 0.38).B), Color.FromArgb(0xE0, c.R, c.G, c.B), 90),
+                _ when f.StartsWith("#") => (Brush)new BrushConverter().ConvertFrom(f),
                 _ => new SolidColorBrush(c)
             };
             var canvas = new Canvas { Width = 20, Height = 20 };
