@@ -1,5 +1,27 @@
 # Notas de atualização do Utilo
 
+## 1.2.0
+- O Utilo virou uma loja de apps: tela principal com Loja, Meus Apps, favoritos na barra lateral, Configurações e Sobre. Cada extensão tem capa, vídeo, tamanho e o botão Abrir.
+- A Loja abre com os Recomendados em carrossel, a seção "Atualizações disponíveis" quando tem versão nova de alguma extensão e a lista com todos os apps.
+- Cada extensão agora tem versão própria e se atualiza sozinha, sem precisar de um Utilo novo. O botão de atualizar fica pequeno, ao lado da estrela, em Meus Apps.
+- Painel rápido no ícone do Utilo perto do relógio: um clique mostra os apps em acrílico, como o menu da setinha do Windows. Em Configurações dá para escolher entre ajustar automaticamente ou usar a largura máxima da tela.
+- Nova extensão "Histórico do PC" (Windows + H): o que foi criado, baixado, renomeado, movido ou apagado, com busca que lê o texto das imagens. Arquivos do sistema ficam escondidos, com a opção "Exibição avançada" para mostrar tudo.
+- Nova extensão "Prateleira": chacoalhe o mouse arrastando um arquivo e guarde arquivos, prints, links e textos para depois.
+- Nova extensão "Notas em arquivos e pastas": deixe um recado em qualquer arquivo ou pasta, com prazo e aviso no dia.
+- Nova extensão "Cartão do arquivo": tipo, tamanho, autor, nota e de onde veio ao parar o mouse em cima.
+- Nova extensão "Conta-gotas e paletas": captura a cor exata ou a cor inteligente de uma área e organiza em pastas, com HEX, RGB, HSL, CMYK, .NET e CSS.
+- Nova extensão "Colagem inteligente": o Ctrl+V se adapta ao programa (texto limpo, formatado ou em colunas na planilha).
+- Nova extensão "PiP de qualquer janela": recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo, ao vivo. Na área de trabalho aparece um aviso dizendo que não dá.
+- Nova extensão "Pastas": pastas na grade de ícones da área de trabalho (1x1, 2x2 ou 3x3) com atalhos clicáveis.
+- Nova extensão "Tempo Reverso" (Ctrl+Shift+T): reabra programas, janelas e pastas que fechou, veja notificações dispensadas e desfaça arquivos renomeados, movidos ou apagados.
+- Atalhos de texto: colchetes [] no texto são preenchidos, na ordem, pelas palavras digitadas depois do código.
+- Microfone redesenhado: título com engrenagem, volume com o nível da voz ao vivo e a lista de entradas em cards.
+- Tema claro e escuro em tudo, inclusive nas telas das extensões, seguindo o Windows ou a sua escolha.
+- Visual: ícones novos e coloridos para cada extensão (também no cabeçalho de cada uma), menu do botão direito na bandeja no estilo do Windows 11, dicas que aparecem em 0,3 s, rolagem suave em todas as telas e animação de entrada nas janelas.
+- Correção: o volume do microfone não muda mais sozinho ao abrir o painel.
+- Correção: o Tempo Reverso não pode mais ser arrastado pela tela e não mostra janelas repetidas.
+- Correção: o Utilo não rouba mais o foco quando o tema do Windows muda.
+
 ## 1.1.0
 - Novo complemento "Histórico da área de transferência": guarda tudo o que você copia (texto, links, imagens e arquivos), mesmo depois de desligar o PC.
 - Windows + V abre o histórico do Utilo no lugar do histórico do Windows (dá para desligar na engrenagem dele).
