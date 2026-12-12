@@ -360,6 +360,9 @@ namespace Utilo.Addons.Microfone
             _closing = false;
             _shownAt = DateTime.Now;
             if (!wasVisible) { _level = 0; Audio.StartMeter(); _meterTick.Start(); }
+            // largura fixa do painel: nada de fora (troca de tema, DPI) pode deixar ele estreito
+            if (SizeToContent != SizeToContent.Height) SizeToContent = SizeToContent.Height;
+            if (Math.Abs(Width - 360) > 0.5) Width = 360;
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
             SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
             UpdateLayout();

@@ -146,7 +146,7 @@ namespace Utilo
             foreach (Window w in Application.Current.Windows)
             {
                 if (!IsAddonWindow(w)) continue;
-                Frame(w);
+                Frame(w, true);
                 Walk(w);
             }
         }
@@ -249,7 +249,7 @@ namespace Utilo
         }
 
         // barra e borda do Windows (e o acrílico) no tema certo
-        static void Frame(Window w)
+        static void Frame(Window w, bool themeChanged = false)
         {
             try
             {
@@ -270,7 +270,7 @@ namespace Utilo
                 }
                 SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
                 // e o DWM só repinta o material quando a janela muda de tamanho: 1 px a mais e de volta
-                if (w.IsVisible && w.WindowState == WindowState.Normal && GetWindowRect(h, out var r))
+                if (themeChanged && w.IsVisible && w.WindowState == WindowState.Normal && w.SizeToContent == SizeToContent.Manual && w.ResizeMode != ResizeMode.NoResize && GetWindowRect(h, out var r))
                 {
                     SetWindowPos(h, IntPtr.Zero, 0, 0, r.R - r.L + 1, r.B - r.T, 0x0002 | 0x0004 | 0x0010);
                     SetWindowPos(h, IntPtr.Zero, 0, 0, r.R - r.L, r.B - r.T, 0x0002 | 0x0004 | 0x0010);
