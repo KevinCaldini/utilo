@@ -1,0 +1,42 @@
+name: Lançamento
+
+# Cria os lançamentos no GitHub quando lancamento/latest.json muda na main:
+# "extensoes" (pacotes dos apps da Loja, Utilo-<id>-<versão>.zip) e vX.Y.Z (instalador e notas).
+on:
+  push:
+    branches: [main]
+    paths: [lancamento/latest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extensões
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view extensoes >/dev/null 2>&1; then
+            gh release create extensoes --title "Extensões do Utilo" --latest=false \
+              --notes "Pacotes dos apps da Loja do Utilo. O Utilo baixa daqui sozinho quando você instala ou atualiza um app."
+          fi
+          gh release upload extensoes lancamento/extensoes/*.zip --clobber
+      - name: Utilo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(jq -r .version lancamento/latest.json)
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION já existe"; exit 0
+          fi
+          # cópias sem a versão no nome, para quem ainda está numa versão antiga do Utilo
+          mkdir -p legado
+          for z in lancamento/extensoes/Utilo-*.zip; do
+            n=$(basename "$z"); cp "$z" "legado/$(echo "$n" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+\.zip$/.zip/')"
+          done
+          gh release create "v$VERSION" "lancamento/Utilo-Instalador-$VERSION.exe" legado/*.zip \
+            --title "Utilo $VERSION" --notes-file "lancamento/notas-$VERSION.md" --latest
