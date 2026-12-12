@@ -94,7 +94,7 @@ namespace Utilo.Addons.Caixas
             d.Children.Add(tile);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             text.Children.Add(new TextBlock { Text = b.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = $"{count} {(count == 1 ? "item" : "itens")} · {b.Cols} × {b.Rows}", FontSize = 12, Foreground = U.B("#A8A8A8") });
+            text.Children.Add(new TextBlock { Text = $"{count} {(count == 1 ? "item" : "itens")} · {b.Size} × {b.Size}", FontSize = 12, Foreground = U.B("#A8A8A8") });
             d.Children.Add(text);
             var card = U.Card(d);
             card.Padding = new Thickness(12, 10, 10, 10);
@@ -118,16 +118,12 @@ namespace Utilo.Addons.Caixas
             name.TextChanged += (_, __) => { var t = name.Text.Trim(); if (t.Length > 0) { b.Name = t; title.Text = t; Entry.Apply(b); } };
             sp.Children.Add(name);
 
-            sp.Children.Add(Section("Layout"));
-            var size = new StackPanel();
-            size.Children.Add(Stepper("Máximo de colunas", () => b.Cols, v => { b.Cols = v; Entry.Apply(b); }, 1, 12));
-            size.Children.Add(new Border { Height = 1, Background = U.B("#14FFFFFF"), Margin = new Thickness(0, 8, 0, 8) });
-            size.Children.Add(Stepper("Máximo de linhas", () => b.Rows, v => { b.Rows = v; Entry.Apply(b); }, 1, 12));
-            sp.Children.Add(U.Card(size));
+            sp.Children.Add(Section("Tamanho"));
+            sp.Children.Add(U.Card(Chips("tamanho", new[] { ("1", "1 × 1"), ("2", "2 × 2"), ("3", "3 × 3") }, b.Size.ToString(), v => Entry.Resize(b, int.Parse(v)))));
 
             sp.Children.Add(Section("Cor"));
             var colors = new WrapPanel();
-            foreach (var hex in Colors)
+            foreach (var hex in FolderWindow.Palette.Select(x => x.hex))
             {
                 var c = Parse(hex);
                 var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2),

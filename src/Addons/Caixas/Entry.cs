@@ -57,13 +57,109 @@ namespace Utilo.Addons.Caixas
         static void Check()
         {
             var d = DesktopFolder.Current();
-            if (d != null && string.Equals(d, _desk, StringComparison.OrdinalIgnoreCase)) { FromNewMenu(); return; }
+            if (d != null && string.Equals(d, _desk, StringComparison.OrdinalIgnoreCase))
+            {
+                FromNewMenu();
+                // a cada ~2 s: a grade mudou (tamanho de ícone, escala)? algum ícone caiu embaixo de uma pasta?
+                if (++_ticks % 7 == 0) Keep();
+                return;
+            }
             if (d == null) return;
             _desk = d;
             DesktopIcons.NotifyDeleted(Path.Combine(d, "~"), d);
             CloseAll();
-            foreach (var b in Store.For(d)) OpenBox(b, animate: true);
+            DeskGrid.Refresh();
+            foreach (var b in Store.For(d)) { Spot(b); OpenBox(b, animate: true); }
+            Evict();
             _win?.Rebuild();
+        }
+
+        static int _ticks;
+        static (int, int, int, int, int) _gridSig;
+
+        static void Keep()
+        {
+            try
+            {
+                DeskGrid.Refresh();
+                var sig = (DeskGrid.Sx, DeskGrid.Sy, DeskGrid.Ox, DeskGrid.Oy, DeskGrid.Lv.X * 7 + DeskGrid.Lv.Y);
+                if (sig != _gridSig) { _gridSig = sig; foreach (var w in _open) w.Place(false); }
+                Evict();
+            }
+            catch (Exception ex) { Shell.Log("grade: " + ex.Message); }
+        }
+
+        /// <summary>Pastas antigas (posição livre) ganham uma vaga na grade.</summary>
+        static void Spot(Box b)
+        {
+            if (b.Col >= 0 && b.Row >= 0) return;
+            double k = Dpi();
+            var (c, r) = DeskGrid.Nearest(b.Left * k, b.Top * k, b.Size);
+            (b.Col, b.Row) = FreeSpot(b, c, r, b.Size);
+            Store.Save();
+        }
+
+        static IEnumerable<(int c, int r)> Cells(Box b)
+        {
+            int n = Math.Clamp(b.Size, 1, 3);
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) yield return (b.Col + i, b.Row + j);
+        }
+
+        /// <summary>A vaga livre (sem outra pasta) mais perto de (c, r) onde cabe uma pasta n×n.</summary>
+        public static (int c, int r) FreeSpot(Box self, int c, int r, int n)
+        {
+            var taken = new HashSet<(int, int)>(Current.Where(b => b != self && b.Col >= 0).SelectMany(Cells));
+            int cols = DeskGrid.Cols, rows = DeskGrid.Rows;
+            bool Fits(int x, int y)
+            {
+                if (x < 0 || y < 0 || x + n > cols || y + n > rows) return false;
+                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (taken.Contains((x + i, y + j))) return false;
+                return true;
+            }
+            for (int d = 0; d < Math.Max(cols, rows); d++)
+                for (int dx = -d; dx <= d; dx++)
+                    for (int dy = -d; dy <= d; dy++)
+                    {
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != d) continue;
+                        if (Fits(c + dx, r + dy)) return (c + dx, r + dy);
+                    }
+            return (Math.Clamp(c, 0, Math.Max(0, cols - n)), Math.Clamp(r, 0, Math.Max(0, rows - n)));
+        }
+
+        /// <summary>Ícones da área de trabalho que ficaram embaixo de uma pasta vão para a vaga livre mais perto,
+        /// como o Windows faz com os próprios ícones (não funciona com "Organizar ícones automaticamente" ligado).</summary>
+        public static void Evict()
+        {
+            try
+            {
+                if (_desk == null) return;
+                var occ = new HashSet<(int, int)>(Current.Where(b => b.Col >= 0).SelectMany(Cells));
+                if (occ.Count == 0) return;
+                var pos = DesktopIcons.Read();
+                if (pos == null || pos.Count == 0) return;
+                var taken = new HashSet<(int, int)>(pos.Values.Select(DeskGrid.OfIcon));
+                var moves = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
+                int cols = DeskGrid.Cols, rows = DeskGrid.Rows;
+                foreach (var kv in pos)
+                {
+                    if (kv.Key.EndsWith(Ext, StringComparison.OrdinalIgnoreCase)) continue;
+                    var cell = DeskGrid.OfIcon(kv.Value);
+                    if (!occ.Contains(cell)) continue;
+                    (int, int)? best = null;
+                    for (int d = 1; d < cols + rows && best == null; d++)
+                        for (int dx = -d; dx <= d && best == null; dx++)
+                            for (int dy = -d; dy <= d && best == null; dy++)
+                            {
+                                if (Math.Abs(dx) + Math.Abs(dy) != d) continue;
+                                var t = (cell.c + dx, cell.r + dy);
+                                if (t.Item1 < 0 || t.Item2 < 0 || t.Item1 >= cols || t.Item2 >= rows || occ.Contains(t) || taken.Contains(t)) continue;
+                                best = t;
+                            }
+                    if (best is (int bc, int br)) { taken.Add((bc, br)); moves[kv.Key] = DeskGrid.IconPos(bc, br); }
+                }
+                if (moves.Count > 0) { DesktopIcons.Apply(moves); Shell.Log("ícones tirados de baixo das pastas: " + moves.Count); }
+            }
+            catch (Exception ex) { Shell.Log("afastar ícones: " + ex.Message); }
         }
 
         static void CloseAll()
@@ -87,14 +183,12 @@ namespace Utilo.Addons.Caixas
                 try { at = DesktopIcons.Find(Path.GetFileNameWithoutExtension(f), Path.GetFileName(f)); } catch { }
                 try { DesktopIcons.CancelRename(); } catch { }
                 TryDelete(f);
-                double k = Dpi();
-                double left, top;
-                if (at is System.Drawing.Rectangle r) { left = r.Left / k; top = r.Top / k; }
-                else { var p = System.Windows.Forms.Cursor.Position; left = p.X / k - 40; top = p.Y / k - 20; }
-                var wa = System.Windows.SystemParameters.WorkArea;
-                left = Math.Max(wa.Left + 8, Math.Min(left, wa.Right - 220)); top = Math.Max(wa.Top + 8, Math.Min(top, wa.Bottom - 300));
+                DeskGrid.Refresh();
+                (int c, int r) cell;
+                if (at is System.Drawing.Rectangle r) cell = DeskGrid.Nearest(r.Left - (DeskGrid.Sx - r.Width) / 2.0, r.Top - 2);
+                else { var p = System.Windows.Forms.Cursor.Position; cell = DeskGrid.Nearest(p.X - DeskGrid.Sx / 2.0, p.Y - DeskGrid.Sy / 2.0); }
                 int n = Store.For(_desk).Count() + 1;
-                Create("Pasta" + (n > 1 ? " " + n : ""), left, top);
+                Create("Pasta" + (n > 1 ? " " + n : ""), cell.c, cell.r);
                 Shell.Log("pasta criada pelo menu Novo");
             }
             _handled.RemoveWhere(x => !File.Exists(x));
@@ -135,11 +229,22 @@ namespace Utilo.Addons.Caixas
             catch (Exception ex) { Shell.Log("abrir caixa: " + ex.Message); }
         }
 
-        public static Box Create(string name, double? left = null, double? top = null)
+        public static Box Create(string name, int? col = null, int? row = null)
         {
             if (_desk == null) return null;
-            int n = Store.For(_desk).Count();
-            var b = new Box { Id = Guid.NewGuid().ToString("N").Substring(0, 8), Desktop = _desk, Name = name, Left = left ?? 60 + 28 * n, Top = top ?? 80 + 28 * n };
+            DeskGrid.Refresh();
+            var b = new Box { Id = Guid.NewGuid().ToString("N").Substring(0, 8), Desktop = _desk, Name = name, Size = 1 };
+            if (col == null || row == null)
+            {
+                // sem lugar indicado: a primeira vaga vazia (sem ícone nem pasta), começando pelo canto de cima à direita
+                var icons = new HashSet<(int, int)>((DesktopIcons.Read() ?? new()).Values.Select(DeskGrid.OfIcon));
+                var folders = new HashSet<(int, int)>(Current.Where(x => x.Col >= 0).SelectMany(Cells));
+                col = DeskGrid.Cols - 1; row = 0;
+                for (int c = DeskGrid.Cols - 1, found = 0; c >= 0 && found == 0; c--)
+                    for (int r = 0; r < DeskGrid.Rows; r++)
+                        if (!icons.Contains((c, r)) && !folders.Contains((c, r))) { col = c; row = r; found = 1; break; }
+            }
+            (b.Col, b.Row) = FreeSpot(b, col.Value, row.Value, 1);
             Store.D.Boxes.Add(b);
             Store.Save();
             OpenBox(b, true);
@@ -171,6 +276,7 @@ namespace Utilo.Addons.Caixas
         /// <summary>As opções da caixa mudaram: redesenha a caixa aberta.</summary>
         public static void Apply(Box b) { Store.Save(); _open.FirstOrDefault(x => x.Box == b)?.Rebuild(); _win?.Rebuild(); }
         public static IEnumerable<Box> Current => _desk == null ? Enumerable.Empty<Box>() : Store.For(_desk);
+        public static void Resize(Box b, int n) => _open.FirstOrDefault(x => x.Box == b)?.Resize(n);
         public static void Focus(Box b) => _open.FirstOrDefault(x => x.Box == b)?.Flash();
     }
 
@@ -181,11 +287,12 @@ namespace Utilo.Addons.Caixas
         public string Name { get; set; } = "Pasta";
         public double Left { get; set; }
         public double Top { get; set; }
-        /// <summary>Máximo de colunas e de linhas visíveis; passando das linhas, a pasta rola.</summary>
-        public int Cols { get; set; } = 4;
-        public int Rows { get; set; } = 3;
-        public bool Collapsed { get; set; }
-        public string Color { get; set; } = "#FFC83D";
+        /// <summary>Quantas vagas de ícone a pasta ocupa: 1 (1×1), 2 (2×2) ou 3 (3×3).</summary>
+        public int Size { get; set; } = 1;
+        /// <summary>Vaga do canto de cima à esquerda na grade de ícones (-1: ainda sem vaga).</summary>
+        public int Col { get; set; } = -1;
+        public int Row { get; set; } = -1;
+        public string Color { get; set; } = "#2B2B2B";
     }
 
     public sealed class Store
@@ -239,6 +346,13 @@ namespace Utilo.Addons.Caixas
         public static IEnumerable<Box> For(string desk) => D.Boxes.Where(b => string.Equals(b.Desktop, desk, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Pasta oculta da caixa, dentro da Área de Trabalho onde ela mora.</summary>
+        /// <summary>Nome como a área de trabalho mostra (atalhos sem a extensão).</summary>
+        public static string Display(string path)
+        {
+            var ext = Path.GetExtension(path);
+            return ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) || ext.Equals(".url", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
+        }
+
         public static string FolderOf(Box b, string desk)
         {
             var root = Path.Combine(desk, ".caixas");

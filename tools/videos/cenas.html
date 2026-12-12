@@ -315,36 +315,26 @@ SC.camadas={dur:8.0,cam:[640,330,1.0],build(){
 }};
 
 SC.caixas={dur:8.0,cam:[640,330,1.0],build(){
-  const it=[[FOLDER(40),'Clientes'],[DOCF('#ea580c','PPT',40),'Pitch.pptx'],[DOCF('#16a34a','XLS',40),'Metas.xlsx'],[DOCF('#7c3aed','PNG',40),'Logo.png'],[DOCF('#dc2626','PDF',40),'Nota fiscal.pdf'],[DOCF('#2563eb','DOC',40),'Contrato.docx']];
-  const btn=(g)=>`<span style="display:inline-flex;width:24px;height:22px;align-items:center;justify-content:center;border-radius:4px;color:#ddd;font-size:13px">${g}</span>`;
-  $('scene').innerHTML=desk([['g1',DOCF('#2563eb','DOC'),'Contrato.docx'],['g2',DOCF('#16a34a','XLS'),'Planilha.xlsx']])+
-  `<div id="bx" class="abs" style="left:520px;top:140px;width:266px;border-radius:8px;background:rgba(32,32,32,.86);border:1px solid rgba(255,255,255,.15);box-shadow:0 3px 16px rgba(0,0,0,.32);overflow:hidden">
-   <div style="display:flex;align-items:center;height:38px;padding:0 12px"><span style="display:inline-flex;margin-right:9px">${FOLDER(18)}</span><span style="font-size:12.5px;font-weight:600;color:#f2f2f2">Trabalho</span><span id="cnt" style="margin-left:8px;font-size:11.5px;color:#9a9a9a">5</span></div>
-   <div style="height:1px;background:rgba(255,255,255,.08);margin:0 10px"></div>
-   <div id="body" style="position:relative;height:196px;margin:6px">${it.map((o,i)=>`<div class="fi" id="it${i}" style="position:absolute;left:0;top:0;width:80px;margin:2px;text-align:center">${o[0]}<div class="nm">${o[1]}</div></div>`).join('')}</div></div>
-   <div id="menu" class="abs" style="left:0;top:0;width:232px;padding:4px;border-radius:8px;background:#2c2c2c;border:1px solid rgba(255,255,255,.19);box-shadow:0 4px 16px rgba(0,0,0,.45);opacity:0;font-size:13px;color:#fff">
-    <div style="display:flex;align-items:center;padding:3px 4px 3px 10px"><span style="flex:1">Colunas</span>${btn('−')}<span id="mc" style="width:26px;text-align:center">3</span><span id="plus" style="display:inline-flex;width:24px;height:22px;align-items:center;justify-content:center;border-radius:4px;color:#ddd">+</span></div>
-    <div style="display:flex;align-items:center;padding:3px 4px 3px 10px"><span style="flex:1">Linhas</span>${btn('−')}<span style="width:26px;text-align:center">2</span>${btn('+')}</div>
-    <div style="height:1px;background:rgba(255,255,255,.09);margin:4px"></div>
-    <div style="padding:7px 10px">Renomear</div><div style="padding:7px 10px">Recolher</div><div style="padding:7px 10px">Excluir pasta</div></div>`;
+  const ic=[DOCF('#2563eb','DOC',46),DOCF('#16a34a','XLS',46),DOCF('#ea580c','PPT',46),FOLDER(46),DOCF('#dc2626','PDF',46),DOCF('#7c3aed','PNG',46),DOCF('#0891b2','TXT',46)];
+  const nm=['Contrato.docx','Metas.xlsx','Pitch.pptx','Clientes','Nota fiscal.pdf','Logo.png','Notas.txt'];
+  const sm=(h)=>h.replace(/width="46" height="46"/,'width="22" height="22"');
+  const tile=`<div id="tile" class="abs" style="left:770px;top:152px;width:162px;height:162px;border-radius:20px;background:linear-gradient(rgba(43,43,43,.55),rgba(43,43,43,.42));border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 8px rgba(0,0,0,.22);backdrop-filter:blur(2px)">
+    ${[0,1,2].map(i=>`<div id="c${i}" style="position:absolute;left:${11+(i%2)*70}px;top:${11+Math.floor(i/2)*70}px;width:70px;height:70px;border-radius:14px;display:flex;align-items:center;justify-content:center">${ic[i]}</div>`).join('')}
+    <div id="more" style="position:absolute;left:84px;top:84px;width:64px;height:64px;border-radius:14px;background:rgba(255,255,255,.11);display:grid;grid-template-columns:1fr 1fr;place-items:center;padding:6px;box-sizing:border-box">${[3,4,5,6].map(i=>sm(ic[i])).join('')}</div></div>
+    <div class="abs" style="left:770px;top:320px;width:162px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 3px rgba(0,0,0,.8)">Trabalho</div>
+    <div id="grid" class="abs" style="left:762px;top:146px;width:176px;height:192px;border:1px dashed rgba(255,255,255,0);border-radius:6px"></div>`;
+  const fly=`<div id="fly" class="abs" style="left:398px;top:146px;width:356px;border-radius:8px;background:rgba(43,43,43,.93);border:1px solid rgba(255,255,255,.19);box-shadow:0 6px 24px rgba(0,0,0,.4);opacity:0">
+    <div style="height:40px;display:flex;align-items:center;padding:0 14px;font-size:14px;font-weight:600;color:#fff"><span style="color:#FFC83D;margin-right:9px;font-family:'Segoe Fluent Icons'">■</span>Trabalho<span style="margin-left:8px;font-weight:400;font-size:12px;color:#9a9a9a">7</span></div>
+    <div style="display:grid;grid-template-columns:repeat(4,84px);padding:0 6px 10px">${ic.map((h,i)=>`<div style="height:92px;text-align:center;color:#fff;font-size:12px"><div style="height:40px;margin:10px 0 6px;display:flex;justify-content:center">${h.replace(/width="46" height="46"/,'width="40" height="40"')}</div><div class="nm" style="font-size:12px">${nm[i]}</div></div>`).join('')}</div></div>`;
+  $('scene').innerHTML=desk([['g1',DOCF('#2563eb','DOC'),'Relatório.docx'],['g2',DOCF('#16a34a','XLS'),'Planilha.xlsx']])+tile+fly;
 },render(t){
-  const g=rect('g1');
-  const K=[[0,640,600],[0.8,g.x,g.y],[1.0,g.x,g.y],[2.0,640,250],[2.3,640,250],[2.7,600,158],[2.9,600,158],[3.5,600+214,158+16],[4.6,600+214,158+16],[5.6,700,320],[8,700,320]];
-  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.0,2.1,3.7,4.0]));
-  const drag=t>1.0&&t<2.1;const gh=$('ghost');gh.style.opacity=drag?.85:0;if(!gh.dataset.k){gh.dataset.k=1;gh.innerHTML=DOCF('#2563eb','DOC',52).replace(/^<svg[^>]*>|<\/svg>$/g,'');gh.setAttribute('viewBox','0 0 48 48');}
-  gh.style.left=(cx-10)+'px';gh.style.top=(cy+6)+'px';
-  $('g1').style.opacity=t<1.0?1:0;$('cnt').textContent=t>2.1?'6':'5';
-  $('bx').style.borderColor=(t>1.7&&t<2.1)?'#4CC2FF':'rgba(255,255,255,.15)';
-  const m=$('menu');const mo=E(P(t,2.95,3.1))*(1-E(P(t,4.9,5.05)));m.style.opacity=mo;m.style.left='606px';m.style.top='160px';m.style.transform=`translateY(${(1-mo)*-6}px)`;
-  $('plus').style.background=(t>3.55&&t<4.9)?'rgba(255,255,255,.1)':'transparent';
-  const k=E(P(t,4.0,4.3));$('mc').textContent=t>4.0?'4':'3';
-  $('bx').style.width=lerp(266,350,k)+'px';
-  const n=t>2.1?6:5;
-  for(let i=0;i<6;i++){const el=$('it'+i);
-    const a=[(i%3)*84,Math.floor(i/3)*94],b=[(i%4)*84,Math.floor(i/4)*94];
-    el.style.transform=`translate(${lerp(a[0],b[0],k)}px,${lerp(a[1],b[1],k)}px)`;
-    el.style.opacity=i<5?1:EO(P(t,2.1,2.35));}
-  caps(t,[[0.2,2.4,'Arraste arquivos para a pasta'],[2.6,4.8,'Botão direito: colunas e linhas'],[5.0,7.9,'Passando das linhas, a pasta rola']]);
+  const K=[[0,640,600],[0.6,815,190],[1.6,815,190],[2.0,885,190],[2.8,885,190],[3.4,885,262],[4.0,885,262],[4.4,880,262],[6.6,880,262],[7.2,700,420],[8,700,420]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[3.7,6.9]));
+  $('c0').style.background=(t>0.6&&t<1.6)?'rgba(255,255,255,.16)':'transparent';
+  $('c1').style.background=(t>2.0&&t<2.8)?'rgba(255,255,255,.16)':'transparent';
+  $('more').style.background=(t>3.4&&t<6.8)?'rgba(255,255,255,.2)':'rgba(255,255,255,.11)';
+  const o=EO(P(t,3.75,4.0))*(1-E(P(t,6.9,7.05)));const f=$('fly');f.style.opacity=o;f.style.transform=`translateX(${14*(1-o)}px)`;
+  caps(t,[[0.2,3.3,'Na pasta grande, os atalhos abrem direto'],[3.4,6.8,'O canto abre a pasta ao lado, onde couber'],[6.9,7.9,'Ela ocupa as vagas de ícone, como um atalho']]);
 }};
 
 SC.temporeverso={dur:8.4,cam:[640,330,1.0],build(){

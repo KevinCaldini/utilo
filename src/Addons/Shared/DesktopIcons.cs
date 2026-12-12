@@ -45,6 +45,29 @@ namespace Utilo.Addons
             return null;
         }
 
+        /// <summary>Distância entre os ícones na grade da Área de Trabalho (pixels): largura e altura de uma "vaga" de ícone.</summary>
+        public static (int x, int y) Spacing()
+        {
+            var lv = ListView();
+            if (lv == IntPtr.Zero) return (0, 0);
+            long v = (long)SendMessage(lv, 0x1033 /*LVM_GETITEMSPACING*/, IntPtr.Zero, IntPtr.Zero);
+            return ((int)(v & 0xFFFF), (int)((v >> 16) & 0xFFFF));
+        }
+
+        /// <summary>Onde fica, na tela, o canto (0,0) da lista de ícones, e o tamanho dela (pixels).</summary>
+        public static System.Drawing.Rectangle Client()
+        {
+            var lv = ListView();
+            if (lv == IntPtr.Zero) return System.Drawing.Rectangle.Empty;
+            var p = new POINT();
+            ClientToScreen(lv, ref p);
+            GetClientRect(lv, out var r);
+            return new System.Drawing.Rectangle(p.X, p.Y, r.R - r.L, r.B - r.T);
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct CRECT { public int L, T, R, B; }
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out CRECT r);
+
         /// <summary>Se a Área de Trabalho estiver renomeando um ícone (caixa de texto aberta), cancela.</summary>
         public static bool CancelRename()
         {

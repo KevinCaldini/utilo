@@ -19,89 +19,124 @@ using Path = System.IO.Path;
 namespace Utilo.Addons.Caixas
 {
     /// <summary>
-    /// Uma pasta na área de trabalho, no visual do Windows 11: título com o ícone de pasta e a grade dos arquivos.
-    /// Cabem quantos arquivos quiser; a grade tem no máximo C colunas e L linhas e, passando disso, rola (rolagem suave).
-    /// Botão direito no título ou no vazio: colunas, linhas, nome, cor, recolher e excluir. Arrastar arquivos para dentro guarda,
-    /// arrastar para fora tira, clique duplo abre. Fica presa à área de trabalho (atrás dos programas).
+    /// A grade de ícones da Área de Trabalho: tamanho de cada vaga e onde ela começa, em pixels da tela.
+    /// Lida da própria lista de ícones do Windows, então acompanha o tamanho de ícone e a escala escolhidos.
+    /// </summary>
+    public static class DeskGrid
+    {
+        public static int Sx = 76, Sy = 96, Ox, Oy;
+        public static System.Drawing.Rectangle Lv;
+        static int _workBottom;
+
+        public static void Refresh()
+        {
+            try
+            {
+                var (sx, sy) = DesktopIcons.Spacing();
+                var lv = DesktopIcons.Client();
+                if (sx >= 24 && sy >= 24) { Sx = sx; Sy = sy; }
+                if (lv.Width > 0) Lv = lv;
+                else if (Lv.Width == 0) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; Lv = new System.Drawing.Rectangle(b.X, b.Y, b.Width, b.Height); }
+                _workBottom = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea.Bottom;
+                var pos = DesktopIcons.Read();
+                if (pos != null && pos.Count > 0)
+                {
+                    Ox = pos.Values.Select(p => ((p[0] % Sx) + Sx) % Sx).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+                    Oy = pos.Values.Select(p => ((p[1] % Sy) + Sy) % Sy).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
+                }
+            }
+            catch (Exception ex) { Shell.Log("grade: " + ex.Message); }
+        }
+
+        public static int Cols => Math.Max(1, (Lv.Width - Ox) / Sx);
+        public static int Rows => Math.Max(1, (_workBottom - Lv.Y - Oy) / Sy);
+
+        /// <summary>Retângulo (pixels da tela) de n×n vagas a partir da coluna c e linha r.</summary>
+        public static System.Drawing.Rectangle Rect(int c, int r, int n) => new(Lv.X + Ox + c * Sx, Lv.Y + Oy + r * Sy, n * Sx, n * Sy);
+
+        /// <summary>A vaga mais perto de um ponto da tela (o canto de cima à esquerda).</summary>
+        public static (int c, int r) Nearest(double x, double y, int n = 1) =>
+            (Math.Clamp((int)Math.Round((x - Lv.X - Ox) / Sx), 0, Math.Max(0, Cols - n)), Math.Clamp((int)Math.Round((y - Lv.Y - Oy) / Sy), 0, Math.Max(0, Rows - n)));
+
+        /// <summary>Vaga de um ícone pela posição dele na lista (coordenadas da lista).</summary>
+        public static (int c, int r) OfIcon(int[] p) => ((int)Math.Round((p[0] - Ox) / (double)Sx), (int)Math.Round((p[1] - Oy) / (double)Sy));
+        public static int[] IconPos(int c, int r) => new[] { Ox + c * Sx, Oy + r * Sy };
+    }
+
+    /// <summary>
+    /// Uma pasta na área de trabalho que ocupa vagas de ícone, como qualquer atalho: 1×1, 2×2 ou 3×3.
+    /// 1×1 mostra a miniatura dos atalhos e abre a pasta no clique. Maior, os atalhos ficam clicáveis direto e a última
+    /// vaga mostra os que sobraram (até 4, pequenos); clicar nela abre a pasta ao lado, no espaço que couber.
+    /// Arrastar a pasta leva ela para outra vaga; arrastar arquivos para cima guarda; botão direito: tamanho, cor, nome.
     /// </summary>
     public sealed class FolderWindow : Window
     {
-        const double SlotW = 84, SlotH = 92, Pad = 6, HeadH = 38;
+        public const double Inset = 4;
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         static readonly Color Accent = Color.FromRgb(0x4C, 0xC2, 0xFF);
-        static readonly Brush Edge = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255));
+        public static readonly (string hex, string name)[] Palette =
+        {
+            ("#2B2B2B", "Grafite"), ("#FFFFFF", "Vidro"), ("#60A5FA", "Azul"), ("#22D3EE", "Ciano"), ("#34D399", "Verde"),
+            ("#FACC15", "Amarelo"), ("#FB923C", "Laranja"), ("#F87171", "Vermelho"), ("#F472B6", "Rosa"), ("#A78BFA", "Roxo")
+        };
 
         public Box Box { get; }
         readonly string _desk, _folder;
-        readonly Border _frame, _bodyClip;
-        readonly WrapPanel _grid = new() { ItemWidth = SlotW, ItemHeight = SlotH, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        readonly ScrollViewer _sv;
-        readonly TextBlock _title = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        readonly TextBlock _count = new() { FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        readonly TextBlock _glyph = new() { Text = "\uE8D5", FontFamily = IconFont, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
-        readonly RotateTransform _chevRot = new(0);
+        readonly Grid _root = new();
+        readonly Border _tile, _hover;
+        readonly TextBlock _label;
         readonly FileSystemWatcher _fsw;
         readonly DispatcherTimer _reload = new() { Interval = TimeSpan.FromMilliseconds(250) };
         List<string> _items = new();
-        Border _selected; string _selectedPath;
-        Point? _dragStart; string _dragPath;
+        IntPtr _hwnd;
+        double _k = 1;
+        FolderFlyout _fly;
+        // arrastar a pasta
+        System.Drawing.Point? _down; System.Drawing.Point _winAtDown; bool _moving; object _downTag;
 
         public FolderWindow(Box box, string desk)
         {
             Box = box; _desk = desk; _folder = Store.FolderOf(box, desk);
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = false; ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight; Title = box.Name;
-            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
-            WindowStartupLocation = WindowStartupLocation.Manual; Left = box.Left - 10; Top = box.Top - 10;
-            UseLayoutRounding = true;
+            ShowInTaskbar = false; ShowActivated = false; Title = box.Name;
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Brushes.White;
+            WindowStartupLocation = WindowStartupLocation.Manual; UseLayoutRounding = true;
             try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
 
-            // título: ícone de pasta, nome, quantidade; opções e recolher aparecem com o mouse em cima
-            var chev = HeadButton("\uE70D", "Recolher", () => Collapse(!Box.Collapsed));
-            ((TextBlock)chev.Content).RenderTransform = _chevRot; ((TextBlock)chev.Content).RenderTransformOrigin = new Point(0.5, 0.5);
-            var more = HeadButton("\uE712", "Opções da pasta", () => LayoutMenu(null));
-            var tools = new StackPanel { Orientation = Orientation.Horizontal, Opacity = 0, Children = { more, chev } };
-            DockPanel.SetDock(tools, Dock.Right);
-            var head = new DockPanel { Height = HeadH, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, Margin = new Thickness(12, 0, 4, 0) };
-            head.Children.Add(tools);
-            head.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _glyph, _title, _count } });
-            head.MouseLeftButtonDown += (_, e) =>
+            _hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Opacity = 0, IsHitTestVisible = false };
+            _tile = new Border { BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = true,
+                Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 1.5, Direction = 270, Opacity = 0.22 } };
+            _label = new TextBlock
             {
-                if (IsInside(e.OriginalSource as DependencyObject, tools)) return;
-                if (e.ClickCount == 2) { Collapse(!Box.Collapsed); return; }
-                try { DragMove(); } catch { }
-                Box.Left = Left + 10; Box.Top = Top + 10;
-                Entry.Changed(Box);
+                FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Foreground = Brushes.White,
+                Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = 0.9, RenderingBias = RenderingBias.Performance }
             };
-            head.MouseRightButtonUp += (_, e) => { e.Handled = true; LayoutMenu(null); };
+            _root.Children.Add(_tile);
+            _root.Children.Add(_label);
+            _root.Background = Brushes.Transparent;
+            Content = _root;
 
-            _sv = new ScrollViewer { Content = _grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Padding = new Thickness(0) };
-            _sv.SetResourceReference(StyleProperty, "OverlayScroll");
-            var body = new Grid { Background = Brushes.Transparent, Margin = new Thickness(Pad, Pad, Pad, Pad) };
-            body.Children.Add(_sv);
-            body.MouseLeftButtonDown += (_, e) => { if (e.OriginalSource == body || e.OriginalSource == _grid) Select(null, null); };
-            body.MouseRightButtonUp += (_, e) => { if (!e.Handled) { e.Handled = true; LayoutMenu(null); } };
-            var line = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), Margin = new Thickness(10, 0, 10, 0) };
-            _bodyClip = new Border { ClipToBounds = true, Child = new StackPanel { Children = { line, body } } };
-
-            _frame = new Border
-            {
-                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x20, 0x20, 0x20)),
-                BorderBrush = Edge, BorderThickness = new Thickness(1), Margin = new Thickness(10, 10, 10, 14),
-                Child = new StackPanel { Children = { head, _bodyClip } },
-                Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Direction = 270, Opacity = 0.32 }
-            };
-            _frame.MouseEnter += (_, __) => tools.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)));
-            _frame.MouseLeave += (_, __) => tools.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(240)));
-            Content = _frame;
+            _tile.MouseEnter += (_, __) => _hover.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
+            _tile.MouseLeave += (_, __) => _hover.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)));
+            _root.PreviewMouseLeftButtonDown += OnDown;
+            _root.PreviewMouseMove += OnMove;
+            _root.PreviewMouseLeftButtonUp += OnUp;
+            _root.MouseRightButtonUp += (_, e) => { e.Handled = true; OptionsMenu(); };
 
             AllowDrop = true;
             DragEnter += OnDragOver; DragOver += OnDragOver;
-            DragLeave += (_, __) => _frame.BorderBrush = Edge;
-            Drop += (_, e) => { _frame.BorderBrush = Edge; DropKit.Drop(e, _folder); e.Handled = true; Reload(); };
-            SourceInitialized += (_, __) => Desk.Pin(this);
-            SmoothWheel.Attach(this);
+            DragLeave += (_, __) => Paint();
+            Drop += (_, e) => { DropKit.Drop(e, _folder); e.Handled = true; Paint(); Reload(); };
+            SourceInitialized += (_, __) =>
+            {
+                _hwnd = new WindowInteropHelper(this).Handle;
+                Desk.Pin(this);
+                _k = VisualTreeHelper.GetDpi(this).DpiScaleX;
+                Place(false);
+            };
+            DpiChanged += (_, e) => { _k = e.NewDpi.DpiScaleX; Place(false); };
 
             try
             {
@@ -113,196 +148,330 @@ namespace Utilo.Addons.Caixas
             }
             catch (Exception ex) { Shell.Log("vigiar: " + ex.Message); }
             _reload.Tick += (_, __) => { _reload.Stop(); Reload(); };
-            Closed += (_, __) => { try { _fsw?.Dispose(); } catch { } };
-            Rebuild();
+            Closed += (_, __) => { try { _fsw?.Dispose(); } catch { } try { _fly?.Close(); } catch { } };
+            _items = Store.Items(Box, _desk);
         }
 
-        Button HeadButton(string glyph, string tip, Action click)
-        {
-            var b = new Button { Content = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 12 }, ToolTip = tip, Width = 28, Height = 26, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
-            b.SetResourceReference(StyleProperty, "IconButton");
-            b.Click += (_, __) => click();
-            return b;
-        }
-
-        static bool IsInside(DependencyObject d, DependencyObject parent)
-        {
-            for (; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-                if (d == parent) return true;
-            return false;
-        }
-
-        int Cols => Math.Clamp(Box.Cols, 1, 12);
-        int Rows => Math.Clamp(Box.Rows, 1, 12);
+        int N => Math.Clamp(Box.Size, 1, 3);
 
         public void Appear(bool animate)
         {
             Show();
+            Reload();
             if (!animate) return;
-            var t = new TranslateTransform(0, 12);
-            _frame.RenderTransform = t;
-            t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = EaseOut });
-            _frame.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+            var st = new ScaleTransform(0.85, 0.85);
+            _root.RenderTransformOrigin = new Point(0.5, 0.5);
+            _root.RenderTransform = st;
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.85, 1, TimeSpan.FromMilliseconds(240)) { EasingFunction = EaseOut });
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.85, 1, TimeSpan.FromMilliseconds(240)) { EasingFunction = EaseOut });
+            _root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
         }
 
         public void Flash()
         {
-            _frame.BorderBrush = new SolidColorBrush(Accent);
+            _tile.BorderBrush = new SolidColorBrush(Accent);
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
-            t.Tick += (_, __) => { t.Stop(); _frame.BorderBrush = Edge; };
+            t.Tick += (_, __) => { t.Stop(); Paint(); };
             t.Start();
         }
 
-        /// <summary>Nome, cor e tamanho vêm das opções.</summary>
-        public void Rebuild()
+        public void Rebuild() { Place(true); Reload(); }
+
+        /// <summary>Põe a janela nas vagas da pasta (pixels da tela) e ajusta o tamanho do desenho.</summary>
+        public void Place(bool animate)
         {
-            _title.Text = Box.Name; Title = Box.Name;
-            _glyph.Foreground = new SolidColorBrush(Parse(Box.Color));
-            _grid.Width = Cols * SlotW;
-            Reload();
-            Size(false);
+            if (_hwnd == IntPtr.Zero) return;
+            var r = DeskGrid.Rect(Box.Col, Box.Row, N);
+            Width = r.Width / _k; Height = r.Height / _k;
+            if (animate && IsVisible) Glide(r.X, r.Y);
+            else SetWindowPos(_hwnd, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x0014);
+            Layout();
+        }
+
+        void Glide(int x, int y)
+        {
+            GetWindowRect(_hwnd, out var cur);
+            int x0 = cur.L, y0 = cur.T;
+            var sw = Stopwatch.StartNew();
+            EventHandler tick = null;
+            tick = (_, __) =>
+            {
+                double t = Math.Min(1, sw.Elapsed.TotalMilliseconds / 160.0);
+                double e = 1 - Math.Pow(1 - t, 3);
+                SetWindowPos(_hwnd, IntPtr.Zero, (int)Math.Round(x0 + (x - x0) * e), (int)Math.Round(y0 + (y - y0) * e), 0, 0, 0x0015);
+                if (t >= 1) CompositionTarget.Rendering -= tick;
+            };
+            CompositionTarget.Rendering += tick;
+        }
+
+        double Side, LabelTop;
+
+        /// <summary>Tamanho do quadrado e do nome dentro das vagas, como um ícone da área de trabalho.</summary>
+        void Layout()
+        {
+            double w = Width - Inset * 2, h = Height - Inset * 2;
+            double labelH = N == 1 ? 32 : 18;
+            Side = Math.Max(24, Math.Min(w, h - labelH - 4));
+            if (N == 1) Side = Math.Min(Side, 52);
+            _tile.Width = _tile.Height = Side;
+            _tile.Margin = new Thickness(0, Inset + (N == 1 ? 2 : 0), 0, 0);
+            _tile.CornerRadius = new CornerRadius(Math.Min(Side * 0.22, 20));
+            _hover.CornerRadius = _tile.CornerRadius;
+            LabelTop = Inset + (N == 1 ? 2 : 0) + Side + 3;
+            _label.Margin = new Thickness(2, LabelTop, 2, 0);
+            _label.MaxWidth = Width - 4;
+            _label.MaxHeight = N == 1 ? 32 : 17;
+            Paint();
+        }
+
+        /// <summary>Cor da pasta: o vidro tingido com a cor escolhida, bem transparente.</summary>
+        void Paint()
+        {
+            var c = Parse(Box.Color);
+            double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
+            byte a = lum > 0.8 ? (byte)0x2A : lum < 0.25 ? (byte)0x70 : (byte)0x5C;
+            _tile.Background = new LinearGradientBrush(Color.FromArgb((byte)Math.Min(255, a + 0x10), c.R, c.G, c.B), Color.FromArgb(a, c.R, c.G, c.B), 90);
+            _tile.BorderBrush = new LinearGradientBrush(Color.FromArgb(0x48, 255, 255, 255), Color.FromArgb(0x16, 255, 255, 255), 90);
+            _label.Text = Box.Name;
+            Title = Box.Name;
         }
 
         void Reload()
         {
             _items = Store.Items(Box, _desk);
-            _count.Text = _items.Count == 0 ? "" : _items.Count.ToString();
-            _grid.Children.Clear();
-            _selected = null;
+            Paint();
+            var g = new Grid { Margin = new Thickness(Math.Max(3, Side * (N == 1 ? 0.14 : 0.07))) };
+            int n = N;
+            int cells = n == 1 ? 0 : n * n;
+            var content = new Grid();
+            content.Children.Add(_hover);
             if (_items.Count == 0)
-                _grid.Children.Add(new TextBlock { Text = "\uE896", FontFamily = IconFont, FontSize = 22, Foreground = new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            foreach (var p in _items)
             {
-                var s = Slot(p);
-                _grid.Children.Add(s);
-                if (string.Equals(p, _selectedPath, StringComparison.OrdinalIgnoreCase)) Select(s, p);
+                content.Children.Add(new TextBlock { Text = "", FontFamily = IconFont, FontSize = Side * 0.4, Foreground = new SolidColorBrush(Color.FromArgb(0xC0, 255, 255, 255)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
             }
-            Size(true);
+            else if (n == 1)
+            {
+                content.Children.Add(Mini(_items, 0, g.Margin.Left, Side - g.Margin.Left * 2, 4));
+            }
+            else
+            {
+                for (int i = 0; i < n; i++) { g.RowDefinitions.Add(new RowDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); }
+                bool more = _items.Count > cells;
+                int direct = more ? cells - 1 : Math.Min(cells, _items.Count);
+                double cell = (Side - g.Margin.Left * 2) / n;
+                for (int i = 0; i < direct; i++)
+                {
+                    var el = Direct(_items[i], cell);
+                    Grid.SetRow(el, i / n); Grid.SetColumn(el, i % n);
+                    g.Children.Add(el);
+                }
+                if (more)
+                {
+                    var m = Mini(_items, cells - 1, 0, cell - 6, 4);
+                    m.Margin = new Thickness(3);
+                    Grid.SetRow(m, n - 1); Grid.SetColumn(m, n - 1);
+                    g.Children.Add(m);
+                }
+                content.Children.Add(g);
+            }
+            _tile.Child = content;
+            _fly?.Reload(_items);
         }
 
-        /// <summary>Altura: as linhas que os arquivos ocupam, até o máximo; passando disso, rola.</summary>
-        void Size(bool animate)
+        /// <summary>Atalho clicável direto na pasta grande.</summary>
+        FrameworkElement Direct(string path, double cell)
         {
-            int rows = Math.Clamp((int)Math.Ceiling(Math.Max(1, _items.Count) / (double)Cols), 1, Rows);
-            double inner = rows * SlotH;
-            _sv.Height = inner;
-            _sv.Width = Cols * SlotW + (_items.Count > Cols * Rows ? 6 : 0);
-            double h = Box.Collapsed ? 0 : inner + Pad * 2 + 1;
-            if (!animate || double.IsNaN(_bodyClip.Height)) { _bodyClip.BeginAnimation(HeightProperty, null); _bodyClip.Height = h; }
-            else _bodyClip.BeginAnimation(HeightProperty, new DoubleAnimation(h, TimeSpan.FromMilliseconds(220)) { EasingFunction = EaseOut });
-            _chevRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(Box.Collapsed ? 180 : 0, TimeSpan.FromMilliseconds(animate ? 200 : 0)));
+            var img = new Image { Source = ShellImage.Get(path, (int)Math.Ceiling(cell * _k)), Stretch = Stretch.Uniform, Width = cell * 0.66, Height = cell * 0.66, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            var bg = new SolidColorBrush(Colors.Transparent);
+            var b = new Border { Child = img, Background = bg, CornerRadius = new CornerRadius(cell * 0.2), Margin = new Thickness(2), Tag = path, ToolTip = Store.Display(path), Cursor = Cursors.Hand };
+            b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x24, 255, 255, 255);
+            b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
+            b.MouseRightButtonUp += (_, e) => { e.Handled = true; ItemMenu(b, path); };
+            return b;
         }
 
-        void Collapse(bool on)
+        /// <summary>Miniatura 2×2 dos atalhos a partir de "from" (até "max").</summary>
+        FrameworkElement Mini(List<string> items, int from, double pad, double size, int max)
         {
-            Box.Collapsed = on;
-            Entry.Changed(Box);
-            Size(true);
+            var g = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = "mais" };
+            g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition());
+            double cell = size / 2;
+            int shown = Math.Min(max, items.Count - from);
+            for (int i = 0; i < shown; i++)
+            {
+                var img = new Image { Source = ShellImage.Get(items[from + i], (int)Math.Ceiling(cell * _k * 1.5)), Stretch = Stretch.Uniform, Margin = new Thickness(Math.Max(1, cell * 0.1)) };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                Grid.SetRow(img, i / 2); Grid.SetColumn(img, i % 2);
+                g.Children.Add(img);
+            }
+            if (from > 0)
+                return new Border { Child = g, Background = new SolidColorBrush(Color.FromArgb(0x1C, 255, 255, 255)), CornerRadius = new CornerRadius(size * 0.22), Tag = "mais", Cursor = Cursors.Hand, ToolTip = "Abrir a pasta" };
+            return g;
+        }
+
+        // ---------------- clique, arrastar e soltar ----------------
+
+        static object TagOf(object src)
+        {
+            for (var d = src as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d is FrameworkElement fe && fe.Tag != null) return fe.Tag;
+            return null;
+        }
+
+        void OnDown(object s, MouseButtonEventArgs e)
+        {
+            for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d is TextBox) return;
+            if (e.ClickCount == 2 && IsLabel(e.OriginalSource)) { e.Handled = true; _down = null; Rename(); return; }
+            GetCursorPos(out var p);
+            GetWindowRect(_hwnd, out var r);
+            _down = new System.Drawing.Point(p.X, p.Y); _winAtDown = new System.Drawing.Point(r.L, r.T); _moving = false;
+            _downTag = TagOf(e.OriginalSource);
+            _root.CaptureMouse();
+            e.Handled = true;
+        }
+
+        bool IsLabel(object src)
+        {
+            for (var d = src as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d == _label) return true;
+            return false;
+        }
+
+        void OnMove(object s, MouseEventArgs e)
+        {
+            if (_down == null || e.LeftButton != MouseButtonState.Pressed) return;
+            GetCursorPos(out var p);
+            int dx = p.X - _down.Value.X, dy = p.Y - _down.Value.Y;
+            if (!_moving && Math.Abs(dx) < 6 && Math.Abs(dy) < 6) return;
+            if (!_moving)
+            {
+                // arrastar um atalho da pasta grande: tira para onde soltar
+                if (_downTag is string path && path != "mais" && File.Exists(path) | Directory.Exists(path))
+                {
+                    _down = null; _root.ReleaseMouseCapture();
+                    try { DragDrop.DoDragDrop(this, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch { }
+                    Reload();
+                    return;
+                }
+                _moving = true;
+                CloseFlyout();
+                _root.Opacity = 0.85;
+            }
+            SetWindowPos(_hwnd, IntPtr.Zero, _winAtDown.X + dx, _winAtDown.Y + dy, 0, 0, 0x0015);
+        }
+
+        void OnUp(object s, MouseButtonEventArgs e)
+        {
+            if (_down == null) return;
+            _down = null;
+            _root.ReleaseMouseCapture();
+            if (_moving)
+            {
+                _moving = false;
+                _root.Opacity = 1;
+                GetWindowRect(_hwnd, out var r);
+                var (c, row) = DeskGrid.Nearest(r.L, r.T, N);
+                (c, row) = Entry.FreeSpot(Box, c, row, N);
+                Box.Col = c; Box.Row = row;
+                Entry.Changed(Box);
+                Place(true);
+                Entry.Evict();
+                return;
+            }
+            if (_downTag is string path && path != "mais") { Open(path); return; }
+            ToggleFlyout();
         }
 
         void OnDragOver(object s, DragEventArgs e)
         {
             e.Handled = true;
             e.Effects = DropKit.Effect(e, _folder);
-            _frame.BorderBrush = e.Effects == DragDropEffects.None ? Edge : new SolidColorBrush(Accent);
+            _tile.BorderBrush = e.Effects == DragDropEffects.None ? _tile.BorderBrush : new SolidColorBrush(Accent);
         }
 
-        // ---------------- arquivos ----------------
-
-        Border Slot(string path)
-        {
-            var img = new Image { Width = 44, Height = 44, Stretch = Stretch.Uniform, Margin = new Thickness(0, 9, 0, 5) };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            img.Source = ShellImage.Get(path, 64);
-            var ext = Path.GetExtension(path);
-            var name = ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) || ext.Equals(".url", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
-            var text = new TextBlock { Text = name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32, Margin = new Thickness(4, 0, 4, 0) };
-            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
-            b.MouseEnter += (_, __) => { if (b != _selected) b.Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)); };
-            b.MouseLeave += (_, __) => { if (b != _selected) b.Background = Brushes.Transparent; };
-            b.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ClickCount == 2) { _dragStart = null; Open(path); e.Handled = true; return; }
-                Select(b, path);
-                _dragStart = e.GetPosition(this); _dragPath = path;
-                e.Handled = true;
-            };
-            b.MouseMove += (_, e) =>
-            {
-                if (_dragStart == null || e.LeftButton != MouseButtonState.Pressed || _dragPath != path) return;
-                var d = e.GetPosition(this) - _dragStart.Value;
-                if (Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
-                _dragStart = null;
-                try { DragDrop.DoDragDrop(b, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch { }
-                Reload();
-            };
-            b.MouseLeftButtonUp += (_, __) => _dragStart = null;
-            b.MouseRightButtonUp += (_, e) =>
-            {
-                e.Handled = true;
-                Select(b, path);
-                Menus.Show(b, FontFamily, new()
-                {
-                    ("\uE8E5", "Abrir", () => Open(path)),
-                    ("\uEC50", "Mostrar no Explorador", () => Process.Start("explorer.exe", "/select,\"" + path + "\"")),
-                    ("\uE8DE", "Tirar da pasta", () => { Files.MoveInto(path, _desk); Reload(); }),
-                    ("\uE74D", "Excluir", () => { Files.Recycle(path); Reload(); })
-                });
-            };
-            return b;
-        }
-
-        /// <summary>Só o item selecionado ganha o azul de acento.</summary>
-        void Select(Border b, string path)
-        {
-            if (_selected != null) { _selected.Background = Brushes.Transparent; _selected.BorderBrush = Brushes.Transparent; }
-            _selected = b; _selectedPath = path;
-            if (b == null) return;
-            b.Background = new SolidColorBrush(Color.FromArgb(0x30, Accent.R, Accent.G, Accent.B));
-            b.BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, Accent.R, Accent.G, Accent.B));
-        }
-
-        static void Open(string path)
+        public static void Open(string path)
         {
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
             catch (Exception ex) { Shell.Log("abrir: " + ex.Message); }
         }
 
-        // ---------------- botão direito: layout e opções ----------------
+        // ---------------- a pasta aberta (menu ao lado) ----------------
 
-        static readonly string[] Palette = { "#FFC83D", "#4CC2FF", "#5ED47A", "#FFB04C", "#FF6B6B", "#C792EA", "#5EEAD4", "#FF8CC6" };
-
-        /// <summary>Menu no padrão do Windows 11 com o layout (colunas e linhas, que mudam na hora) e as opções da pasta.</summary>
-        void LayoutMenu(UIElement anchor)
+        void ToggleFlyout()
         {
-            var pop = new Popup { PlacementTarget = anchor ?? _frame, Placement = PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade };
-            var list = new StackPanel { Margin = new Thickness(4), MinWidth = 230 };
-            list.Children.Add(StepRow("\uE8C0", "Colunas", () => Box.Cols, v => { Box.Cols = v; Entry.Changed(Box); Rebuild(); }));
-            list.Children.Add(StepRow("\uE8BF", "Linhas", () => Box.Rows, v => { Box.Rows = v; Entry.Changed(Box); Size(true); }));
+            if (_fly != null) { CloseFlyout(); return; }
+            if ((DateTime.Now - FolderFlyout.LastClosed).TotalMilliseconds < 250 && FolderFlyout.LastBox == Box) return;
+            GetWindowRect(_hwnd, out var r);
+            // a área do quadrado (sem o nome), em pixels da tela
+            var tile = new Rect(r.L + (Width - Side) / 2 * _k, r.T + _tile.Margin.Top * _k, Side * _k, Side * _k);
+            _fly = new FolderFlyout(this, Box, _folder, _desk, _items, tile);
+            _fly.Closed += (_, __) => _fly = null;
+            _fly.Show();
+        }
+
+        public void CloseFlyout() { var f = _fly; _fly = null; f?.Retract(); }
+
+        // ---------------- menus ----------------
+
+        void ItemMenu(FrameworkElement anchor, string path)
+        {
+            Menus.Show(anchor, FontFamily, new()
+            {
+                ("", "Abrir", () => Open(path)),
+                ("", "Mostrar no Explorador", () => Process.Start("explorer.exe", "/select,\"" + path + "\"")),
+                ("", "Tirar da pasta", () => { Files.MoveInto(path, _desk); Reload(); }),
+                ("", "Excluir", () => { Files.Recycle(path); Reload(); })
+            });
+        }
+
+        /// <summary>Botão direito na pasta: tamanho, cor, nome e excluir, no padrão do menu do Windows 11.</summary>
+        void OptionsMenu()
+        {
+            var pop = new Popup { PlacementTarget = _tile, Placement = PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade };
+            var list = new StackPanel { Margin = new Thickness(4), MinWidth = 236 };
+            list.Children.Add(new TextBlock { Text = "Tamanho", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(10, 6, 0, 6) });
+            var sizes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 6) };
+            foreach (var sz in new[] { 1, 2, 3 })
+            {
+                bool on = sz == N;
+                var chip = new Border
+                {
+                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                    Background = new SolidColorBrush(on ? Color.FromArgb(0x30, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x10, 255, 255, 255)),
+                    BorderBrush = new SolidColorBrush(on ? Color.FromArgb(0x90, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x18, 255, 255, 255)), BorderThickness = new Thickness(1),
+                    Child = new TextBlock { Text = sz + " × " + sz, FontSize = 13, Foreground = Brushes.White }
+                };
+                int v = sz;
+                chip.MouseLeftButtonUp += (_, __) => { pop.IsOpen = false; Resize(v); };
+                sizes.Children.Add(chip);
+            }
+            list.Children.Add(sizes);
             list.Children.Add(Sep());
-            var colors = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 6, 10, 6) };
-            foreach (var hex in Palette)
+            list.Children.Add(new TextBlock { Text = "Cor", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(10, 4, 0, 6) });
+            var colors = new WrapPanel { Margin = new Thickness(10, 0, 6, 6), MaxWidth = 230 };
+            foreach (var (hex, name) in Palette)
             {
                 var c = Parse(hex);
-                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand,
-                    BorderThickness = new Thickness(2), BorderBrush = string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase) ? Brushes.White : Brushes.Transparent };
+                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
+                    BorderThickness = new Thickness(2), BorderBrush = string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase) ? new SolidColorBrush(Accent) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)) };
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) =>
                 {
-                    Box.Color = h; Entry.Changed(Box); Rebuild();
-                    foreach (Border o in colors.Children) o.BorderBrush = Brushes.Transparent;
-                    dot.BorderBrush = Brushes.White;
+                    Box.Color = h; Entry.Changed(Box); Paint();
+                    foreach (Border o in colors.Children) o.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255));
+                    dot.BorderBrush = new SolidColorBrush(Accent);
                 };
                 colors.Children.Add(dot);
             }
             list.Children.Add(colors);
             list.Children.Add(Sep());
-            list.Children.Add(MenuRow("\uE8AC", "Renomear", () => { pop.IsOpen = false; Rename(); }));
-            list.Children.Add(MenuRow(Box.Collapsed ? "\uE70D" : "\uE70E", Box.Collapsed ? "Expandir" : "Recolher", () => { pop.IsOpen = false; Collapse(!Box.Collapsed); }));
-            list.Children.Add(MenuRow("\uE838", "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch { } }));
-            TextBlock delText = null;
-            var del = MenuRow("\uE74D", "Excluir pasta", null);
-            delText = (TextBlock)((StackPanel)del.Child).Children[1];
+            list.Children.Add(MenuRow("", "Renomear", () => { pop.IsOpen = false; Rename(); }));
+            list.Children.Add(MenuRow("", "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch { } }));
+            var del = MenuRow("", "Excluir pasta", null);
+            var delText = (TextBlock)((StackPanel)del.Child).Children[1];
             bool armed = false;
             del.MouseLeftButtonUp += (_, __) =>
             {
@@ -322,7 +491,18 @@ namespace Utilo.Addons.Caixas
             pop.IsOpen = true;
         }
 
-        static Border Sep() => new() { Height = 1, Margin = new Thickness(4, 4, 4, 4), Background = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)) };
+        public void Resize(int n)
+        {
+            CloseFlyout();
+            var (c, r) = Entry.FreeSpot(Box, Math.Min(Box.Col, DeskGrid.Cols - n), Math.Min(Box.Row, DeskGrid.Rows - n), n);
+            Box.Size = n; Box.Col = c; Box.Row = r;
+            Entry.Changed(Box);
+            Place(false);
+            Reload();
+            Entry.Evict();
+        }
+
+        static Border Sep() => new() { Height = 1, Margin = new Thickness(4), Background = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)) };
 
         static Border MenuRow(string glyph, string text, Action act)
         {
@@ -337,51 +517,22 @@ namespace Utilo.Addons.Caixas
             return b;
         }
 
-        /// <summary>Linha com − valor + (o menu continua aberto e a pasta muda na hora).</summary>
-        static Border StepRow(string glyph, string text, Func<int> get, Action<int> set)
-        {
-            var val = new TextBlock { Text = get().ToString(), Width = 26, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Foreground = Brushes.White };
-            Button Btn(string g, int delta)
-            {
-                var b = new Button { Content = new TextBlock { Text = g, FontFamily = IconFont, FontSize = 11 }, Width = 28, Height = 26, Cursor = Cursors.Hand };
-                b.SetResourceReference(StyleProperty, "IconButton");
-                b.Click += (_, __) => { int v = Math.Clamp(get() + delta, 1, 12); set(v); val.Text = v.ToString(); };
-                return b;
-            }
-            var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { Btn("\uE738", -1), val, Btn("\uE710", 1) } };
-            var d = new DockPanel();
-            DockPanel.SetDock(right, Dock.Right);
-            d.Children.Add(right);
-            d.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)) },
-                    new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White }
-                }
-            });
-            return new Border { Child = d, Padding = new Thickness(10, 3, 4, 3) };
-        }
-
-        /// <summary>Renomear direto no título.</summary>
+        /// <summary>Renomear direto no nome, embaixo da pasta.</summary>
         void Rename()
         {
-            var parent = (Panel)_title.Parent;
-            int at = parent.Children.IndexOf(_title);
-            var tb = new TextBox { Text = Box.Name, MinWidth = 120, MaxLength = 40, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            var tb = new TextBox { Text = Box.Name, MaxLength = 40, FontSize = 12, Width = Math.Max(90, Width - 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, LabelTop - 3, 0, 0) };
             tb.SetResourceReference(StyleProperty, "FieldBox");
-            parent.Children.RemoveAt(at);
-            parent.Children.Insert(at, tb);
+            _label.Visibility = Visibility.Hidden;
+            _root.Children.Add(tb);
             bool done = false;
             void Commit(bool keep)
             {
                 if (done) return; done = true;
                 var t = tb.Text.Trim();
                 if (keep && t.Length > 0) { Box.Name = t; Entry.Changed(Box); }
-                parent.Children.Remove(tb);
-                parent.Children.Insert(at, _title);
-                Rebuild();
+                _root.Children.Remove(tb);
+                _label.Visibility = Visibility.Visible;
+                Paint();
             }
             tb.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(true); else if (e.Key == Key.Escape) Commit(false); };
             tb.LostKeyboardFocus += (_, __) => Commit(true);
@@ -389,7 +540,186 @@ namespace Utilo.Addons.Caixas
             tb.Focus(); tb.SelectAll();
         }
 
-        static Color Parse(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch { return Color.FromRgb(0xFF, 0xC8, 0x3D); } }
+        public static Color Parse(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch { return Color.FromRgb(0x2B, 0x2B, 0x2B); } }
+
+        [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    }
+
+    /// <summary>
+    /// A pasta aberta: um painel ao lado da pasta com todos os atalhos. Do meio da tela para a esquerda abre à direita,
+    /// do meio para a direita abre à esquerda; sem espaço dos lados, abre embaixo ou, se não couber, em cima.
+    /// Passando de 4 linhas, rola (rolagem suave). Clicar fora fecha.
+    /// </summary>
+    public sealed class FolderFlyout : Window
+    {
+        const double SlotW = 84, SlotH = 92, Pad = 10, HeadH = 40, MaxRows = 4, MaxCols = 4;
+        public static DateTime LastClosed; public static Box LastBox;
+        readonly FolderWindow _owner;
+        readonly Box _box;
+        readonly string _folder, _desk;
+        readonly Rect _anchor; // pixels da tela
+        readonly WrapPanel _grid = new() { ItemWidth = SlotW, ItemHeight = SlotH };
+        readonly ScrollViewer _sv;
+        readonly Border _panel;
+        readonly TranslateTransform _slide = new();
+        readonly TextBlock _count = new() { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        List<string> _items;
+        bool _closing, _dragging;
+        Point? _dragStart; string _dragPath;
+        int _dirX, _dirY;
+
+        public FolderFlyout(FolderWindow owner, Box box, string folder, string desk, List<string> items, Rect anchorPx)
+        {
+            _owner = owner; _box = box; _folder = folder; _desk = desk; _items = items; _anchor = anchorPx;
+            WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
+            ShowInTaskbar = false; Topmost = true; Title = box.Name; FontFamily = owner.FontFamily; Foreground = Brushes.White; UseLayoutRounding = true;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+
+            var head = new DockPanel { Height = HeadH, Margin = new Thickness(Pad + 4, 0, Pad, 0) };
+            var glyph = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
+            var c = FolderWindow.Parse(box.Color);
+            double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
+            glyph.Foreground = lum < 0.25 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)) : new SolidColorBrush(c);
+            head.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { glyph, new TextBlock { Text = box.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, _count } });
+            _sv = new ScrollViewer { Content = _grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+            _sv.SetResourceReference(StyleProperty, "OverlayScroll");
+            var body = new DockPanel();
+            DockPanel.SetDock(head, Dock.Top);
+            body.Children.Add(head);
+            body.Children.Add(new Border { Child = _sv, Margin = new Thickness(Pad - 4, 0, Pad - 4, Pad) });
+            _panel = new Border
+            {
+                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xEC, 0x2B, 0x2B, 0x2B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)),
+                BorderThickness = new Thickness(1), Child = body, Margin = new Thickness(12), RenderTransform = _slide,
+                Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Direction = 270, Opacity = 0.4 }
+            };
+            Content = _panel;
+            SmoothWheel.Attach(this);
+            AllowDrop = true;
+            DragOver += (_, e) => { e.Effects = DropKit.Effect(e, _folder); e.Handled = true; };
+            Drop += (_, e) => { DropKit.Drop(e, _folder); e.Handled = true; };
+            Deactivated += (_, __) => { if (!_dragging) Retract(); };
+            PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Retract(); };
+            SourceInitialized += (_, __) => Position();
+            Fill();
+        }
+
+        public void Reload(List<string> items) { _items = items; Fill(); Position(); }
+
+        void Fill()
+        {
+            _grid.Children.Clear();
+            _count.Text = _items.Count == 0 ? "" : _items.Count.ToString();
+            int cols = (int)Math.Clamp(_items.Count, 1, MaxCols);
+            int rows = (int)Math.Max(1, Math.Ceiling(_items.Count / (double)cols));
+            _grid.Width = cols * SlotW;
+            _sv.Width = cols * SlotW + (rows > MaxRows ? 8 : 0);
+            _sv.Height = Math.Min(rows, MaxRows) * SlotH - (rows > MaxRows ? SlotH * 0.35 : 0); // a linha cortada mostra que rola
+            if (_items.Count == 0)
+                _grid.Children.Add(new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 22, Foreground = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            foreach (var p in _items) _grid.Children.Add(Slot(p));
+        }
+
+        /// <summary>Escolhe o lado: pelo meio da tela, depois o que couber; sem espaço dos lados, embaixo ou em cima.</summary>
+        void Position()
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            double k = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            _panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double w = (_panel.DesiredSize.Width) * k, ht = (_panel.DesiredSize.Height) * k, m = 12 * k, gap = 6 * k;
+            var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)_anchor.X, (int)_anchor.Y)).WorkingArea;
+            bool preferRight = _anchor.X + _anchor.Width / 2 < scr.Left + scr.Width / 2.0;
+            bool rightFits = _anchor.Right + gap + w - m <= scr.Right, leftFits = _anchor.Left - gap - w + m >= scr.Left;
+            double x, y;
+            if ((preferRight && rightFits) || (!leftFits && rightFits)) { x = _anchor.Right + gap - m; _dirX = 1; _dirY = 0; }
+            else if (leftFits) { x = _anchor.Left - gap - w + m; _dirX = -1; _dirY = 0; }
+            else
+            {
+                _dirX = 0;
+                x = Math.Clamp(_anchor.Left - m, scr.Left - m, scr.Right - w + m);
+                bool below = _anchor.Bottom + gap + ht - m <= scr.Bottom;
+                _dirY = below ? 1 : -1;
+            }
+            if (_dirY == 0) y = Math.Clamp(_anchor.Top - m, scr.Top - m, scr.Bottom - ht + m);
+            else y = _dirY > 0 ? _anchor.Bottom + gap - m : Math.Max(scr.Top - m, _anchor.Top - gap - ht + m);
+            Width = _panel.DesiredSize.Width; Height = _panel.DesiredSize.Height;
+            FolderWindow.SetWindowPos(h, IntPtr.Zero, (int)x, (int)y, (int)Math.Ceiling(w), (int)Math.Ceiling(ht), 0x0014);
+        }
+
+        protected override void OnContentRendered(EventArgs e)
+        {
+            base.OnContentRendered(e);
+            // sai de perto da pasta, como os painéis do Windows 11
+            var dur = TimeSpan.FromMilliseconds(220);
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-14 * _dirX, 0, dur) { EasingFunction = ease });
+            _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-14 * _dirY, 0, dur) { EasingFunction = ease });
+            _panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            Activate();
+        }
+
+        public void Retract()
+        {
+            if (_closing) return;
+            _closing = true;
+            LastClosed = DateTime.Now; LastBox = _box;
+            var dur = TimeSpan.FromMilliseconds(140);
+            _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-10 * _dirX, dur));
+            _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10 * _dirY, dur));
+            var fade = new DoubleAnimation(0, dur);
+            fade.Completed += (_, __) => { try { Close(); } catch { } };
+            _panel.BeginAnimation(OpacityProperty, fade);
+        }
+
+        FrameworkElement Slot(string path)
+        {
+            var img = new Image { Width = 40, Height = 40, Stretch = Stretch.Uniform, Margin = new Thickness(0, 10, 0, 6) };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            img.Source = ShellImage.Get(path, 64);
+            var name = Store.Display(path);
+            var text = new TextBlock { Text = name, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32, Margin = new Thickness(4, 0, 4, 0) };
+            var bg = new SolidColorBrush(Colors.Transparent);
+            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(6), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
+            b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x16, 255, 255, 255);
+            b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
+            b.MouseLeftButtonDown += (_, e) => { _dragStart = e.GetPosition(this); _dragPath = path; bg.Color = Color.FromArgb(0x30, 0x4C, 0xC2, 0xFF); };
+            b.MouseMove += (_, e) =>
+            {
+                if (_dragStart == null || e.LeftButton != MouseButtonState.Pressed || _dragPath != path) return;
+                var d = e.GetPosition(this) - _dragStart.Value;
+                if (Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
+                _dragStart = null; _dragging = true;
+                try { DragDrop.DoDragDrop(b, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch { }
+                _dragging = false;
+                bg.Color = Colors.Transparent;
+                if (!IsActive) Retract();
+            };
+            b.MouseLeftButtonUp += (_, __) =>
+            {
+                if (_dragStart == null || _dragPath != path) return;
+                _dragStart = null;
+                FolderWindow.Open(path);
+                Retract();
+            };
+            b.MouseRightButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                Menus.Show(b, FontFamily, new()
+                {
+                    ("", "Abrir", () => { FolderWindow.Open(path); Retract(); }),
+                    ("", "Mostrar no Explorador", () => { Process.Start("explorer.exe", "/select,\"" + path + "\""); Retract(); }),
+                    ("", "Tirar da pasta", () => Files.MoveInto(path, _desk)),
+                    ("", "Excluir", () => Files.Recycle(path))
+                });
+            };
+            return b;
+        }
     }
 
     /// <summary>Soltar arquivos numa pasta: mover (mesmo disco) ou copiar (outro disco ou com Ctrl).</summary>
