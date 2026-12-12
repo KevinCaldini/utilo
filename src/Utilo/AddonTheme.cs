@@ -33,6 +33,8 @@ namespace Utilo
 
         sealed class State
         {
+            public int Version;
+            public bool HookedUnload;
             public readonly Dictionary<DependencyProperty, Brush> Original = new();
             public readonly List<(DependencyPropertyDescriptor d, EventHandler h)> Watches = new();
         }
@@ -42,11 +44,40 @@ namespace Utilo
         static readonly Dictionary<Color, Color> Cache = new();
         static bool _light;
 
+        static readonly ConditionalWeakTable<Window, object> Attached = new();
+        static int _version = 1;
+
+        // O WPF só manda o evento Loaded para os elementos que têm alguém ouvindo, então não dá para pegar elemento
+        // por elemento. Cada janela de extensão é varrida inteira quando aparece e de novo (no fundo da fila)
+        // quando o conteúdo muda, convertendo só o que ainda não foi convertido no tema atual.
         public static void Install()
         {
             _light = ThemeKit.Light;
-            EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => OnLoaded(s as FrameworkElement)), true);
-            EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.UnloadedEvent, new RoutedEventHandler((s, e) => Unwatch(s as DependencyObject)), true);
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => Attach(s as Window)), true);
+            var scan = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            scan.Tick += (_, __) => { foreach (Window w in Application.Current.Windows) Attach(w); };
+            scan.Start();
+        }
+
+        static void Attach(Window w)
+        {
+            if (!IsAddonWindow(w) || Attached.TryGetValue(w, out _)) return;
+            Attached.Add(w, null);
+            bool pending = false;
+            void Later()
+            {
+                if (pending) return;
+                pending = true;
+                w.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    pending = false;
+                    if (_light || States.TryGetValue(w, out _)) Walk(w);
+                }), System.Windows.Threading.DispatcherPriority.Background);
+            }
+            w.LayoutUpdated += (_, __) => Later();
+            w.SourceInitialized += (_, __) => Frame(w);
+            Frame(w);
+            Later();
         }
 
         /// <summary>O tema mudou: refaz as janelas de extensão que já existem.</summary>
@@ -55,22 +86,13 @@ namespace Utilo
             bool light = ThemeKit.Light;
             if (light == _light) return;
             _light = light;
+            _version++;
             foreach (Window w in Application.Current.Windows)
             {
                 if (!IsAddonWindow(w)) continue;
                 Frame(w);
                 Walk(w);
             }
-        }
-
-        static void OnLoaded(FrameworkElement e)
-        {
-            if (e == null) return;
-            bool tracked = States.TryGetValue(e, out _);
-            if (!_light && !tracked) return; // escuro e nunca mexido: nada a fazer (caminho comum)
-            if (!IsAddon(e)) return;
-            if (e is Window w) Frame(w);
-            Apply(e); // o Loaded chega em cada elemento da árvore (inclusive os dos modelos), um por um
         }
 
         static void Walk(DependencyObject root)
@@ -90,6 +112,8 @@ namespace Utilo
         static void Apply(DependencyObject d)
         {
             var st = States.GetValue(d, _ => new State());
+            if (st.Version == _version) return; // já convertido neste tema
+            st.Version = _version;
             foreach (var p in Props)
             {
                 var src = DependencyPropertyHelper.GetValueSource(d, p);
@@ -125,6 +149,8 @@ namespace Utilo
                 o.SetCurrentValue(p, Mapped(b));
             };
             desc.AddValueChanged(d, h);
+            if (!st.HookedUnload && d is FrameworkElement fe && (st.HookedUnload = true))
+                fe.Unloaded += (_, __) => { Unwatch(fe); st.Version = 0; }; // saiu da tela: solta (e converte de novo se voltar)
             st.Watches.Add((desc, h));
         }
 

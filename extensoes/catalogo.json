@@ -37,7 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 43265
+      "tamanho": 43266
     },
     {
       "id": "historicopc",
@@ -64,7 +64,7 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 64714
+      "tamanho": 64715
     },
     {
       "id": "prateleira",
@@ -87,7 +87,7 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 48715
+      "tamanho": 48719
     },
     {
       "id": "atalhos",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 45127
+      "tamanho": 45126
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 51815
+      "tamanho": 51817
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 52026
+      "tamanho": 52030
     },
     {
       "id": "espiar",
@@ -234,7 +234,7 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 308743
+      "tamanho": 308744
     },
     {
       "id": "colar",
@@ -268,7 +268,7 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12835
+      "tamanho": 12834
     },
     {
       "id": "copia",
@@ -294,7 +294,7 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 25882
+      "tamanho": 25885
     },
     {
       "id": "microfone",
@@ -323,7 +323,7 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 38580
+      "tamanho": 39056
     },
     {
       "id": "contagotas",
@@ -354,7 +354,7 @@
       ],
       "cor": "#F2792B",
       "destaque": true,
-      "tamanho": 51246
+      "tamanho": 51251
     },
     {
       "id": "colagem",
@@ -419,7 +419,7 @@
       ],
       "cor": "#4A7FC8",
       "destaque": true,
-      "tamanho": 26542
+      "tamanho": 26543
     },
     {
       "id": "caixas",
@@ -481,7 +481,7 @@
         ]
       ],
       "cor": "#F5B83D",
-      "tamanho": 54604
+      "tamanho": 54606
     },
     {
       "id": "temporeverso",
@@ -509,7 +509,7 @@
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
       "destaque": true,
-      "tamanho": 48345
+      "tamanho": 48346
     }
   ]
 }

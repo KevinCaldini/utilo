@@ -341,10 +341,13 @@ namespace Utilo
             {
                 _hub = hub; _items = items;
                 // os cards dos lados somem suave na borda, em vez de aparecerem cortados
+                // os cards dos lados se fundem na cor do fundo: somem por inteiro na borda e vão aparecendo até o card do meio
                 _stage.OpacityMask = new LinearGradientBrush(new GradientStopCollection
                 {
-                    new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0), new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.09),
-                    new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.91), new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 1)
+                    new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0), new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.015),
+                    new GradientStop(Color.FromArgb(0x55, 0, 0, 0), 0.07), new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.15),
+                    new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.85), new GradientStop(Color.FromArgb(0x55, 0, 0, 0), 0.93),
+                    new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.985), new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 1)
                 }, 0);
                 Children.Add(_stage);
                 Children.Add(_dots);
@@ -434,12 +437,11 @@ namespace Utilo
                     bool center = r == 0;
                     double x = x0 + Math.Max(-2, Math.Min(2, r)) * step;
                     double sc = center ? 1.0 : 0.88;
-                    double op = Math.Abs(r) > 1 ? 0 : center ? 1 : 0.75;
+                    double op = Math.Abs(r) > 1 ? 0 : 1;
                     Panel.SetZIndex(card, center ? 3 : Math.Abs(r) == 1 ? 2 : 1);
                     card.IsHitTestVisible = Math.Abs(r) <= 1;
                     _frames[i].Tag = center ? null : "noplay";
-                    // os de trás ficam levemente desfocados, só para dar profundidade
-                    card.Effect = center ? null : new BlurEffect { Radius = 2.5, RenderingBias = RenderingBias.Performance };
+                    card.Effect = null; // sem desfoque: os dos lados só se fundem no fundo pela máscara do palco
                     t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, dur) { EasingFunction = ease });
                     s.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(sc, dur) { EasingFunction = ease });
                     s.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(sc, dur) { EasingFunction = ease });
