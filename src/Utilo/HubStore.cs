@@ -341,14 +341,6 @@ namespace Utilo
             {
                 _hub = hub; _items = items;
                 // os cards dos lados somem suave na borda, em vez de aparecerem cortados
-                // os cards dos lados se fundem na cor do fundo: somem por inteiro na borda e vão aparecendo até o card do meio
-                _stage.OpacityMask = new LinearGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0), new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.015),
-                    new GradientStop(Color.FromArgb(0x55, 0, 0, 0), 0.07), new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.15),
-                    new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.85), new GradientStop(Color.FromArgb(0x55, 0, 0, 0), 0.93),
-                    new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.985), new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 1)
-                }, 0);
                 Children.Add(_stage);
                 Children.Add(_dots);
                 for (int i = 0; i < items.Count; i++)
@@ -415,6 +407,23 @@ namespace Utilo
                 _auto.Stop(); _auto.Start();
             }
 
+            // Os cards dos lados derretem na cor do fundo: a faixa de fora fica só fundo, e dali até a beira do card
+            // do meio a imagem vai entrando forte. Calculado pela largura de agora, então vale em qualquer tamanho.
+            void Blend(double W, double x0)
+            {
+                double side = Math.Max(24, x0 - 8) / W;          // largura da área dos lados, em fração do palco
+                double solid = side * 0.22, full = side * 0.96;  // só fundo até aqui; imagem inteira a partir daqui
+                Color A(byte a) => Color.FromArgb(a, 0, 0, 0);
+                _stage.OpacityMask = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(A(0), 0), new GradientStop(A(0), solid),
+                    new GradientStop(A(0x30), solid + (full - solid) * 0.35), new GradientStop(A(0xA0), solid + (full - solid) * 0.75),
+                    new GradientStop(A(0xFF), full), new GradientStop(A(0xFF), 1 - full),
+                    new GradientStop(A(0xA0), 1 - solid - (full - solid) * 0.75), new GradientStop(A(0x30), 1 - solid - (full - solid) * 0.35),
+                    new GradientStop(A(0), 1 - solid), new GradientStop(A(0), 1)
+                }, new Point(0, 0), new Point(1, 0));
+            }
+
             int Rel(int i)
             {
                 int n = _items.Count, d = ((i - _index) % n + n) % n;
@@ -427,6 +436,7 @@ namespace Utilo
                 double W = _stage.ActualWidth;
                 if (W <= 0) return;
                 double cw = Math.Min(W * 0.72, 760), x0 = (W - cw) / 2, step = cw * 0.86;
+                Blend(W, x0);
                 var dur = TimeSpan.FromMilliseconds(animate ? 480 : 0);
                 var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
                 for (int i = 0; i < _cards.Count; i++)
