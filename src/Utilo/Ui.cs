@@ -1,0 +1,237 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+
+namespace Utilo
+{
+    /// <summary>Peças de interface da janela principal: o mesmo sistema de cores, fontes e espaçamentos em todas as telas.</summary>
+    public static class Ui
+    {
+        public static readonly FontFamily Font = new("Segoe UI Variable Text, Segoe UI");
+        public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI");
+        public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+        public static T Res<T>(string key) where T : class => Application.Current.Resources[key] as T;
+
+        /// <summary>Cor do tema: escrita nas cores do escuro, convertida quando o Utilo está no claro.</summary>
+        public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); return b; }
+        public static Color C(string hex) => Utilo.Addons.ThemeKit.Map((Color)ColorConverter.ConvertFromString(hex));
+        /// <summary>Cor fixa, igual nos dois temas.</summary>
+        public static SolidColorBrush Fixed(string hex) { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(hex); b.Freeze(); return b; }
+        public static Brush Alpha(Brush brush, byte a)
+        {
+            var c = (brush as SolidColorBrush)?.Color ?? Colors.White;
+            var b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b;
+        }
+
+        /// <summary>Ícone do Windows 11 (Segoe Fluent Icons).</summary>
+        public static TextBlock Icon(string glyph, double size = 16, string color = null)
+        {
+            // sem cor: herda do botão (pôr Foreground = null apagava o ícone)
+            var t = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = size, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            if (color != null) t.Foreground = B(color);
+            return t;
+        }
+
+        /// <summary>Ícone de traço das extensões (desenho 20×20 do catálogo).</summary>
+        public static FrameworkElement Glyph(string data, Brush color, double size = 16, double stroke = 1.4)
+        {
+            Geometry g;
+            try { g = Geometry.Parse(data); } catch { g = Geometry.Parse("M4,4 H16 V16 H4 Z"); }
+            var p = new Path
+            {
+                Data = g, Stroke = color, StrokeThickness = stroke, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round, Width = 20, Height = 20
+            };
+            return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 20, Height = 20, Children = { p } }, VerticalAlignment = VerticalAlignment.Center };
+        }
+
+        /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,
+        /// fundo pastel da cor dela com um degradê suave puxado para o branco, um véu de vidro fosco bem leve
+        /// e o desenho na cor forte. Sem sombra e sem borda 3D. Nada de Effect, para o ícone ficar nítido.</summary>
+        public static Border Tile(string glyph, Brush color, double size = 40)
+        {
+            var c = color is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x00, 0x67, 0xC0);
+            Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+            Color A(Color x, byte al) => Color.FromArgb(al, x.R, x.G, x.B);
+            double r = Math.Max(3, Math.Round(size * 0.2));
+            var frost = new Border
+            {
+                CornerRadius = new CornerRadius(r), IsHitTestVisible = false,
+                Background = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0x2E, 255, 255, 255), 0),
+                    new GradientStop(Color.FromArgb(0x0C, 255, 255, 255), 0.55),
+                    new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 1)
+                }, 90)
+            };
+            var art = Glyph(glyph, new SolidColorBrush(Mix(c, Colors.Black, 0.12)), size * 0.56, size >= 56 ? 1.5 : 1.6);
+            art.HorizontalAlignment = HorizontalAlignment.Center;
+            return new Border
+            {
+                Width = size, Height = size, CornerRadius = new CornerRadius(r), VerticalAlignment = VerticalAlignment.Center,
+                UseLayoutRounding = true, SnapsToDevicePixels = true,
+                Background = new LinearGradientBrush(A(Mix(c, Colors.White, 0.84), 0xF2), A(Mix(c, Colors.White, 0.72), 0xF2), 90),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+                Child = new Grid { Children = { frost, art } }
+            };
+        }
+
+        public static TextBlock T(string text, double size = 13, string color = "#F2F2F2", FontWeight? weight = null) => new()
+        {
+            Text = text, FontSize = size, Foreground = B(color), FontWeight = weight ?? FontWeights.Normal,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+        };
+
+        public static TextBlock Title(string text, double size = 26) =>
+            new() { Text = text, FontSize = size, FontWeight = FontWeights.SemiBold, FontFamily = Display, Foreground = B("#F2F2F2"), TextTrimming = TextTrimming.CharacterEllipsis };
+
+        public static TextBlock Muted(string text, double size = 12) => new() { Text = text, FontSize = size, Foreground = B("#A8A8A8"), TextWrapping = TextWrapping.Wrap };
+
+        public static TextBlock Section(string text) => new()
+        {
+            Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = B("#F2F2F2"), Margin = new Thickness(2, 18, 0, 10)
+        };
+
+        public static Border Badge(string text, string color) => new()
+        {
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 1, 8, 2), Background = Alpha(B(color), 0x22),
+            BorderBrush = Alpha(B(color), 0x55), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = B(color) }
+        };
+
+        /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro, com a marca azul.</summary>
+        public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
+        {
+            var bg = new SolidColorBrush(C("#0DFFFFFF"));
+            var border = new SolidColorBrush(C("#16FFFFFF"));
+            var b = new Border
+            {
+                CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
+                Padding = pad ?? new Thickness(16, 14, 16, 14), Child = child, Margin = new Thickness(0, 0, 0, 6)
+            };
+            if (clickable)
+            {
+                b.Cursor = System.Windows.Input.Cursors.Hand;
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                b.MouseEnter += (_, __) =>
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#17FFFFFF"), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+                    border.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#3A4CC2FF"), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+                };
+                b.MouseLeave += (_, __) =>
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#0DFFFFFF"), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+                    border.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#16FFFFFF"), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+                };
+            }
+            return b;
+        }
+
+        /// <summary>Linha de configuração: título, descrição curta e o controle à direita.</summary>
+        public static Border SettingRow(string title, string desc, UIElement right, string glyph = null)
+        {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            if (glyph != null) { var ic = Icon(glyph, 16, "#D6D6D6"); ic.Margin = new Thickness(2, 0, 16, 0); g.Children.Add(ic); }
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+            sp.Children.Add(new TextBlock { Text = title, FontSize = 13.5, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrEmpty(desc)) { var d = Muted(desc); d.Margin = new Thickness(0, 2, 0, 0); sp.Children.Add(d); }
+            Grid.SetColumn(sp, 1); g.Children.Add(sp);
+            if (right != null) { Grid.SetColumn(right, 2); g.Children.Add(right); }
+            return Card(g, false, new Thickness(16, 13, 16, 13));
+        }
+
+        public static CheckBox Switch(bool on, Action<bool> changed)
+        {
+            var c = new CheckBox { Style = Res<Style>("HubSwitch"), IsChecked = on };
+            c.Click += (_, __) => changed(c.IsChecked == true);
+            return c;
+        }
+
+        /// <summary>Escolha entre poucas opções lado a lado; só a escolhida fica com o azul de acento.</summary>
+        public static Border Segmented(string[] options, int selected, Action<int> changed)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var box = new Border { CornerRadius = new CornerRadius(5), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
+            var items = new Border[options.Length];
+            void Paint(int sel)
+            {
+                for (int i = 0; i < items.Length; i++)
+                {
+                    bool on = i == sel;
+                    items[i].Background = on ? B("#4CC2FF") : Brushes.Transparent;
+                    ((TextBlock)items[i].Child).Foreground = on ? B("#000000") : B("#E6E6E6");
+                    items[i].Tag = on;
+                }
+            }
+            for (int i = 0; i < options.Length; i++)
+            {
+                int idx = i;
+                var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
+                it.MouseEnter += (_, __) => { if (it.Tag is not true) it.Background = B("#12FFFFFF"); };
+                it.MouseLeave += (_, __) => { if (it.Tag is not true) it.Background = Brushes.Transparent; };
+                it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };
+                items[i] = it;
+                row.Children.Add(it);
+            }
+            Paint(selected);
+            return box;
+        }
+
+        /// <summary>kind: null (normal), "accent" ou "danger".</summary>
+        public static Button Button(string text, string glyph = null, string kind = null, RoutedEventHandler click = null)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            if (glyph != null) { var ic = Icon(glyph, 13); ic.Margin = new Thickness(0, 1, 8, 0); sp.Children.Add(ic); }
+            sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Button { Content = sp, Style = Res<Style>(kind == "accent" ? "HubAccentBtn" : kind == "danger" ? "HubDangerBtn" : "HubBtn") };
+            if (click != null) b.Click += click;
+            return b;
+        }
+
+        public static Button IconButton(string glyph, string tip, RoutedEventHandler click, double size = 15)
+        {
+            var b = new Button { Content = Icon(glyph, size), Style = Res<Style>("HubIconBtn"), ToolTip = tip };
+            if (click != null) b.Click += click;
+            return b;
+        }
+
+        public static Image Logo(double size)
+        {
+            var img = new Image { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch { }
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            return img;
+        }
+
+        /// <summary>Entra subindo e aparecendo, rápido, no ritmo do Windows 11.</summary>
+        public static void Enter(FrameworkElement el, double fromY = 14, int ms = 220)
+        {
+            var tt = new TranslateTransform(0, fromY);
+            el.RenderTransform = tt;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(ms * 0.8)) { EasingFunction = ease });
+            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromY, 0, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
+        }
+
+        /// <summary>Aparece crescendo um pouquinho, como os diálogos do Windows 11.</summary>
+        public static void Pop(FrameworkElement el)
+        {
+            var st = new ScaleTransform(0.95, 0.95);
+            el.RenderTransformOrigin = new Point(0.5, 0.5);
+            el.RenderTransform = st;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var d = TimeSpan.FromMilliseconds(200);
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.95, 1, d) { EasingFunction = ease });
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.95, 1, d) { EasingFunction = ease });
+            el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
+        }
+    }
+}

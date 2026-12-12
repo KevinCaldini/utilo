@@ -1,0 +1,527 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Shell;
+using Path = System.Windows.Shapes.Path;
+
+namespace Utilo
+{
+    /// <summary>
+    /// Janela principal do Utilo (estilo Arca + PowerToys): menu lateral retrátil com Loja, Meus Apps, favoritos,
+    /// Configurações e Sobre. As telas trocam deslizando e os detalhes abrem num painel que entra pela direita.
+    /// </summary>
+    public sealed partial class HubWindow : Window
+    {
+        const double NavCollapsed = 68;
+        static readonly string[] Order = { "loja", "meusapps", "config", "sobre" };
+
+        readonly App _app;
+        readonly Grid _frame = new();
+        readonly Border _nav = new() { ClipToBounds = true };
+        readonly StackPanel _navTop = new(), _navPins = new(), _navBottom = new();
+        readonly Grid _host = new() { ClipToBounds = true };
+        readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
+        readonly Border _dim = new() { Background = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)), Opacity = 0 };
+        readonly Border _panel = new();
+        readonly ContentControl _panelHost = new() { Focusable = false };
+        readonly Grid _dialogLayer = new() { Visibility = Visibility.Collapsed };
+        readonly Button _maxBtn;
+        string _page;
+        FrameworkElement _view;
+
+        public HubWindow(App app)
+        {
+            _app = app;
+            Title = "Utilo";
+            Width = 1000; Height = 680; MinWidth = 760; MinHeight = 520;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Background = Ui.B("#202020");
+            FontFamily = Ui.Font; FontSize = 13; Foreground = Ui.B("#F2F2F2");
+            UseLayoutRounding = true; SnapsToDevicePixels = true;
+            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch { }
+            WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
+
+            _frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
+            _frame.RowDefinitions.Add(new RowDefinition());
+
+            // barra de título
+            var bar = new DockPanel { LastChildFill = true };
+            var caps = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(caps, Dock.Right);
+            caps.Children.Add(Caption("\uE921", (_, __) => WindowState = WindowState.Minimized));
+            _maxBtn = Caption("\uE922", (_, __) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+            caps.Children.Add(_maxBtn);
+            var close = Caption("\uE8BB", (_, __) => HideHub());
+            close.Tag = "close";
+            caps.Children.Add(close);
+            bar.Children.Add(caps);
+            var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            brand.Children.Add(Ui.Logo(16));
+            brand.Children.Add(new TextBlock { Text = "Utilo", FontSize = 12, Foreground = Ui.B("#E8E8E8"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            bar.Children.Add(brand);
+            _frame.Children.Add(bar);
+
+            // corpo: menu + conteúdo
+            var body = new Grid();
+            Grid.SetRow(body, 1);
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            body.ColumnDefinitions.Add(new ColumnDefinition());
+            _nav.Width = NavCollapsed;
+            var navDock = new DockPanel { Margin = new Thickness(6, 0, 6, 8) };
+            DockPanel.SetDock(_navTop, Dock.Top);
+            DockPanel.SetDock(_navBottom, Dock.Bottom);
+            navDock.Children.Add(_navTop);
+            navDock.Children.Add(_navBottom);
+            var pinScroll = new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = _navPins };
+            navDock.Children.Add(pinScroll);
+            _nav.Child = navDock;
+            body.Children.Add(_nav);
+
+            var content = new Border { CornerRadius = new CornerRadius(8, 0, 0, 0), Background = Ui.B("#4C3A3A3A"), BorderBrush = Ui.B("#12FFFFFF"), BorderThickness = new Thickness(1, 1, 0, 0), ClipToBounds = true };
+            Grid.SetColumn(content, 1);
+            var stack = new Grid();
+            stack.Children.Add(_host);
+            // painel lateral (detalhes da Loja e opções em Meus Apps)
+            _dim.MouseLeftButtonDown += (_, __) => ClosePanel();
+            _overlay.Children.Add(_dim);
+            _panel.HorizontalAlignment = HorizontalAlignment.Right;
+            _panel.Background = Ui.B("#F2272727");
+            _panel.BorderBrush = Ui.B("#1CFFFFFF");
+            _panel.BorderThickness = new Thickness(1, 0, 0, 0);
+            _panel.RenderTransform = new TranslateTransform();
+            _panel.Child = _panelHost;
+            _overlay.Children.Add(_panel);
+            stack.Children.Add(_overlay);
+            stack.Children.Add(_expandLayer);
+            stack.Children.Add(_dialogLayer);
+            content.Child = stack;
+            body.Children.Add(content);
+            _frame.Children.Add(body);
+            Content = _frame;
+
+            SizeChanged += (_, __) => FitPanel();
+            SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
+            StateChanged += (_, __) =>
+            {
+                _frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+                ((TextBlock)_maxBtn.Content).Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+            };
+            Closing += (_, e) => { if (_disposed) return; e.Cancel = true; HideHub(); };
+            PreviewKeyDown += OnKey;
+            Utilo.Addons.SmoothWheel.Attach(this);
+            BuildNav();
+        }
+
+        // ---------------- janela ----------------
+
+        Button Caption(string glyph, RoutedEventHandler click)
+        {
+            var b = new Button { Style = Ui.Res<Style>("HubCaptionBtn"), Content = Ui.Icon(glyph, 10) };
+            b.Click += click;
+            return b;
+        }
+
+        public void BringUp(string page)
+        {
+            if (page != null || _page == null) Go(page ?? (Addon.All.Any(a => a.Installed) ? "meusapps" : "loja"), animate: _page != null && IsVisible);
+            else if (!IsVisible) Refresh(); // estava escondida: mostra o estado de agora
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            Topmost = true; Topmost = false;
+        }
+
+        /// <summary>Troca de tema com o Utilo aberto: a janela nova aparece no lugar da antiga sem roubar o foco
+        /// (nem piscar na barra de tarefas). Só fica ativa se a antiga estava.</summary>
+        public void ShowQuietly(string page, bool active, bool minimized)
+        {
+            Go(page ?? (Addon.All.Any(a => a.Installed) ? "meusapps" : "loja"), animate: false);
+            ShowActivated = active;
+            if (minimized) WindowState = WindowState.Minimized;
+            Show();
+            if (active) Activate();
+        }
+
+        bool _disposed;
+        public string CurrentPage => _page;
+
+        /// <summary>Fecha de verdade (troca de tema: uma janela nova toma o lugar desta).</summary>
+        public void Dispose() { _disposed = true; Close(); }
+
+        public void TakePlaceOf(HubWindow old)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            var r = old.RestoreBounds.IsEmpty ? new Rect(old.Left, old.Top, old.Width, old.Height) : old.RestoreBounds;
+            Left = r.Left; Top = r.Top; Width = r.Width; Height = r.Height;
+            if (old.WindowState == WindowState.Maximized) WindowState = WindowState.Maximized;
+        }
+
+        void HideHub()
+        {
+            ClosePanel(true);
+            CloseExpand(true);
+            CloseDialog();
+            Hide();
+        }
+
+        void OnKey(object s, KeyEventArgs e)
+        {
+            if (HandleCapture(e)) return;
+            if (e.Key == Key.Escape)
+            {
+                if (_dialogLayer.Visibility == Visibility.Visible) CloseDialog();
+                else if (CloseExpand(false)) { }
+                else if (_panelOpen) ClosePanel();
+                else HideHub();
+                e.Handled = true;
+            }
+        }
+
+        void ApplyBackdrop(IntPtr h)
+        {
+            // sem os botões do Windows desenhados por trás dos nossos
+            SetWindowLong(h, -16, GetWindowLong(h, -16) & ~0x00080000 /* WS_SYSMENU */);
+            try
+            {
+                Utilo.Addons.ThemeKit.ApplyFrame(h);
+                int round = 2;
+                DwmSetWindowAttribute(h, 33, ref round, sizeof(int));
+                if (Environment.OSVersion.Version.Build >= 22621)
+                {
+                    var src = HwndSource.FromHwnd(h);
+                    if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+                    var m = new MARGINS { L = -1, R = -1, T = -1, B = -1 };
+                    DwmExtendFrameIntoClientArea(h, ref m);
+                    int type = 2; // Mica
+                    if (DwmSetWindowAttribute(h, 38, ref type, sizeof(int)) == 0) { Background = Brushes.Transparent; return; }
+                }
+            }
+            catch (Exception ex) { Log.Write("fundo da janela: " + ex.Message); }
+            Background = Ui.B("#202020");
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS m);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+
+        // ---------------- menu lateral ----------------
+
+        void BuildNav()
+        {
+            // Barra fixa como a da Microsoft Store: só ícones, sem expandir; o nome aparece na dica ao passar o mouse.
+            _navTop.Children.Clear();
+            _navTop.Children.Add(new Border { Height = 6 });
+            _navTop.Children.Add(NavPage("\uE80F", "Loja", "loja"));
+            _navTop.Children.Add(NavPage("\uE71D", "Meus Apps", "meusapps"));
+
+            _navPins.Children.Clear();
+            var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed).ToList();
+            if (pins.Count > 0)
+            {
+                _navPins.Children.Add(new Border { Height = 1, Background = Ui.B("#1AFFFFFF"), Margin = new Thickness(16, 10, 16, 8) });
+                foreach (var a in pins)
+                {
+                    var b = NavButton(null, a, a.Title, a.Id, false);
+                    var addon = a;
+                    b.Click += (_, __) => Launch(addon);
+                    _navPins.Children.Add(b);
+                }
+            }
+
+            _navBottom.Children.Clear();
+            _navBottom.Children.Add(NavPage("\uE713", "Configurações", "config"));
+            _navBottom.Children.Add(NavPage("\uE946", "Sobre", "sobre"));
+        }
+
+        Button NavPage(string glyph, string text, string page)
+        {
+            var b = NavButton(glyph, null, text, page, _page == page);
+            b.Click += (_, __) => Go(page);
+            return b;
+        }
+
+        /// <summary>Item da barra: só o ícone, centralizado, com o nome na dica do projeto.</summary>
+        Button NavButton(string glyph, Addon addon, string text, string key, bool selected)
+        {
+            FrameworkElement ic = addon != null ? Ui.Tile(addon.Glyph, addon.Color, 28) : Ui.Icon(glyph, 19, "#E6E6E6");
+            ic.HorizontalAlignment = HorizontalAlignment.Center;
+            var b = new Button
+            {
+                Style = Ui.Res<Style>("HubNavBtn"), Content = new Grid { Children = { ic } }, Tag = selected ? "sel" : null,
+                Height = 46, Margin = new Thickness(0, 2, 0, 2), ToolTip = text
+            };
+            b.SetValue(FrameworkElement.NameProperty, "nav_" + (key ?? "x"));
+            // dica ao lado do ícone, como na Microsoft Store, sem cobrir o item de cima
+            ToolTipService.SetPlacement(b, System.Windows.Controls.Primitives.PlacementMode.Right);
+            ToolTipService.SetHorizontalOffset(b, 6);
+            ToolTipService.SetVerticalOffset(b, (46 - 30) / 2.0);
+            ToolTipService.SetInitialShowDelay(b, 300);
+            return b;
+        }
+
+        void MarkNav()
+        {
+            foreach (var p in new[] { _navTop, _navBottom })
+                foreach (var b in p.Children.OfType<Button>())
+                    b.Tag = b.Name == "nav_" + _page ? "sel" : null;
+        }
+
+        // ---------------- navegação (desliza como na Arca) ----------------
+
+        public void Go(string page, bool animate = true)
+        {
+            ClosePanel(true);
+            CloseExpand(true);
+            CloseDialog();
+            int from = Array.IndexOf(Order, _page ?? ""), to = Array.IndexOf(Order, page);
+            bool forward = from < 0 || to >= from;
+            bool same = page == _page;
+            _page = page;
+            MarkNav();
+            FrameworkElement view;
+            try
+            {
+                view = page switch
+                {
+                    "meusapps" => MyAppsView(),
+                    "config" => SettingsView(),
+                    "sobre" => AboutView(),
+                    _ => StoreView(),
+                };
+            }
+            catch (Exception ex)
+            {
+                Log.Write("tela " + page + ": " + ex);
+                var sp = new StackPanel { Margin = new Thickness(36, 28, 36, 28) };
+                sp.Children.Add(Ui.Title("Não deu para abrir esta tela"));
+                sp.Children.Add(Ui.Muted(ex.Message));
+                view = sp;
+            }
+            Swap(view, animate && !same, forward);
+        }
+
+        /// <summary>Atualiza a tela atual no lugar (sem deslizar).</summary>
+        public void Refresh()
+        {
+            if (_page == null) return;
+            double off = (_view as ScrollViewer)?.VerticalOffset ?? FindScroll(_view)?.VerticalOffset ?? 0;
+            Go(_page, false);
+            var sv = FindScroll(_view);
+            if (sv != null) { sv.UpdateLayout(); sv.ScrollToVerticalOffset(off); }
+        }
+
+        static ScrollViewer FindScroll(DependencyObject d)
+        {
+            if (d == null) return null;
+            if (d is ScrollViewer sv) return sv;
+            if (d is Panel p) foreach (UIElement c in p.Children) { var r = FindScroll(c); if (r != null) return r; }
+            if (d is Decorator dec) return FindScroll(dec.Child);
+            return null;
+        }
+
+        void Swap(FrameworkElement view, bool animate, bool forward)
+        {
+            var old = _view;
+            _view = view;
+            _host.Children.Add(view);
+            if (!animate || old == null)
+            {
+                if (old != null) _host.Children.Remove(old);
+                return;
+            }
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            double dx = 56 * (forward ? 1 : -1);
+            // a tela atual sai para o lado e some; a nova entra pelo outro lado
+            var ot = new TranslateTransform();
+            old.RenderTransform = ot;
+            old.IsHitTestVisible = false;
+            var outA = new DoubleAnimation(0, -dx, TimeSpan.FromMilliseconds(170)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            outA.Completed += (_, __) => _host.Children.Remove(old);
+            ot.BeginAnimation(TranslateTransform.XProperty, outA);
+            old.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(140)));
+            var nt = new TranslateTransform(dx, 0);
+            view.RenderTransform = nt;
+            view.Opacity = 0;
+            var inA = new DoubleAnimation(dx, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(60) };
+            nt.BeginAnimation(TranslateTransform.XProperty, inA);
+            view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { BeginTime = TimeSpan.FromMilliseconds(60) });
+        }
+
+        /// <summary>Página padrão: título no alto e conteúdo rolando por baixo.</summary>
+        static FrameworkElement Page(string title, UIElement body, UIElement headerRight = null)
+        {
+            var sp = new StackPanel { Margin = new Thickness(36, 26, 36, 32) };
+            var head = new Grid { Margin = new Thickness(0, 0, 0, 20) };
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.Children.Add(Ui.Title(title));
+            if (headerRight != null) { Grid.SetColumn(headerRight, 1); head.Children.Add(headerRight); }
+            sp.Children.Add(head);
+            sp.Children.Add(body);
+            return new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
+        }
+
+        // ---------------- painel lateral (entra da direita para a esquerda) ----------------
+
+        bool _panelOpen;
+        int _panelGen;
+
+        void OpenPanel(UIElement content)
+        {
+            _panelGen++;
+            _panelHost.Content = content;
+            FitPanel();
+            var tt = (TranslateTransform)_panel.RenderTransform;
+            if (_panelOpen) { Ui.Enter((FrameworkElement)content, 10, 180); return; }
+            _panelOpen = true;
+            if (_overlay.Visibility != Visibility.Visible)
+            {
+                tt.BeginAnimation(TranslateTransform.XProperty, null);
+                tt.X = _panel.Width;
+                _dim.BeginAnimation(OpacityProperty, null);
+                _dim.Opacity = 0;
+                _overlay.Visibility = Visibility.Visible;
+            }
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            // entra da direita para a esquerda (se estava saindo, volta de onde parou)
+            tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
+            _dim.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)));
+        }
+
+        void FitPanel() => _panel.Width = Math.Min(460, Math.Max(340, (ActualWidth - _nav.ActualWidth) * 0.55));
+
+        void ClosePanel(bool now = false)
+        {
+            if (_overlay.Visibility != Visibility.Visible) return;
+            _capture = null;
+            _panelOpen = false;
+            int gen = ++_panelGen;
+            var tt = (TranslateTransform)_panel.RenderTransform;
+            if (now)
+            {
+                tt.BeginAnimation(TranslateTransform.XProperty, null);
+                _overlay.Visibility = Visibility.Collapsed;
+                _panelHost.Content = null;
+                return;
+            }
+            var a = new DoubleAnimation(_panel.Width, TimeSpan.FromMilliseconds(190)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            a.Completed += (_, __) =>
+            {
+                if (gen != _panelGen) return; // abriu outro no meio
+                _overlay.Visibility = Visibility.Collapsed;
+                _panelHost.Content = null;
+            };
+            tt.BeginAnimation(TranslateTransform.XProperty, a);
+            _dim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(170)));
+        }
+
+        /// <summary>Cabeçalho do painel lateral: ícone grande, nome e o X.</summary>
+        FrameworkElement PanelHead(Addon a, string sub)
+        {
+            var g = new Grid { Margin = new Thickness(24, 20, 14, 18) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(Ui.Tile(a.Glyph, a.Color, 56));
+            var sp = new StackPanel { Margin = new Thickness(16, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(new TextBlock { Text = a.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrEmpty(sub)) { var m = Ui.Muted(sub); m.Margin = new Thickness(0, 3, 0, 0); sp.Children.Add(m); }
+            Grid.SetColumn(sp, 1); g.Children.Add(sp);
+            var x = Ui.IconButton("\uE8BB", "Fechar", (_, __) => ClosePanel(), 11);
+            x.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(x, 2); g.Children.Add(x);
+            return g;
+        }
+
+        // ---------------- diálogo de confirmação dentro da janela ----------------
+
+        void Confirm(string title, string text, string action, Action yes)
+        {
+            _dialogLayer.Children.Clear();
+            var dim = new Border { Background = new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)) };
+            dim.MouseLeftButtonDown += (_, __) => CloseDialog();
+            _dialogLayer.Children.Add(dim);
+            var sp = new StackPanel { Margin = new Thickness(24, 22, 24, 0) };
+            sp.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
+            var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#C8C8C8"), Margin = new Thickness(0, 10, 0, 22) };
+            sp.Children.Add(t);
+            var foot = new Grid { Background = Ui.B("#202020"), Margin = new Thickness(0) };
+            foot.ColumnDefinitions.Add(new ColumnDefinition());
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            foot.ColumnDefinitions.Add(new ColumnDefinition());
+            var ok = Ui.Button(action, null, "danger", (_, __) => { CloseDialog(); yes(); });
+            var no = Ui.Button("Cancelar", null, null, (_, __) => CloseDialog());
+            Grid.SetColumn(no, 2);
+            foot.Children.Add(ok); foot.Children.Add(no);
+            var footer = new Border { Background = Ui.B("#202020"), Padding = new Thickness(24, 18, 24, 20), CornerRadius = new CornerRadius(0, 0, 8, 8), BorderBrush = Ui.B("#14FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
+            var card = new Border
+            {
+                Width = 400, CornerRadius = new CornerRadius(8), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Child = new StackPanel { Children = { sp, footer } },
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 6, Opacity = 0.45 }
+            };
+            _dialogLayer.Children.Add(card);
+            _dialogLayer.Visibility = Visibility.Visible;
+            Ui.Pop(card);
+            dim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
+        }
+
+        void CloseDialog()
+        {
+            _dialogLayer.Visibility = Visibility.Collapsed;
+            _dialogLayer.Children.Clear();
+        }
+
+        // ---------------- vindo do App ----------------
+
+        public void CatalogChanged()
+        {
+            if (!IsVisible) return;
+            if (_panelOpen || _expandLayer.Visibility == Visibility.Visible) return; // não mexe com o painel aberto
+            if (_page == "loja" || _page == "meusapps" || _page == "config") Refresh();
+        }
+
+        public void RefreshUpdates()
+        {
+            if (IsVisible && _page == "config" && !_panelOpen) Refresh();
+        }
+
+        void Launch(Addon a)
+        {
+            if (!_app.LaunchAddon(a)) Toast("Não consegui abrir " + a.Title + ".");
+        }
+
+        // aviso rápido no rodapé da janela
+        void Toast(string text)
+        {
+            var b = new Border
+            {
+                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14, 9, 14, 10),
+                BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20),
+                Child = new TextBlock { Text = text, FontSize = 12.5 }, IsHitTestVisible = false
+            };
+            _host.Children.Add(b);
+            Panel.SetZIndex(b, 10);
+            Ui.Enter(b, 10, 200);
+            var a = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(300)) { BeginTime = TimeSpan.FromSeconds(2.6) };
+            a.Completed += (_, __) => _host.Children.Remove(b);
+            b.BeginAnimation(OpacityProperty, a);
+        }
+    }
+}

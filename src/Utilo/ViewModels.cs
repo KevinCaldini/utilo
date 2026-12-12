@@ -144,10 +144,6 @@ namespace Utilo
         public string Subtitle { get => _subtitle; set { Set(ref _subtitle, value); Raise(nameof(SubtitleVisibility)); } }
         public Visibility SubtitleVisibility => Vis(!string.IsNullOrEmpty(_subtitle) && _page == "main");
 
-        public ObservableCollection<AddonVM> Addons { get; } = new();
-        /// <summary>Os que têm tela própria ficam em cima, antes do "Quem está usando?".</summary>
-        public ObservableCollection<AddonVM> TopAddons { get; } = new();
-        public ObservableCollection<AddonVM> OtherAddons { get; } = new();
 
         bool _aviso = true;
         public bool AvisoEnabled { get => _aviso; set => Set(ref _aviso, value); }
@@ -199,27 +195,5 @@ namespace Utilo
         public Visibility FooterVisibility => Vis(_page == "main" && _state == "list" && ClosableCount > 1);
         public Visibility RefreshVisibility => Vis(_page == "main" && _state != "empty" && _state != "scanning");
         public void Changed() => Raise(nameof(FooterVisibility), nameof(ClosableCount), nameof(RefreshVisibility), nameof(NoticeVisibility));
-    }
-
-    public sealed class AddonVM : Bindable
-    {
-        public Addon Def { get; }
-        public AddonVM(Addon def) { Def = def; }
-        public string Title => Def.Title;
-        public string Description => Def.Description;
-        public Geometry Glyph => Geometry.Parse(Def.Glyph);
-        public Brush GlyphBrush => Def.Color;
-        public bool Opens => Def.Opens;
-        public Visibility ChevronVisibility => Vis(Def.Opens);
-
-        bool _enabled, _busy;
-        string _status; bool _statusError;
-        public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
-        public bool Busy { get => _busy; set { Set(ref _busy, value); Raise(nameof(NotBusy)); } }
-        public bool NotBusy => !_busy;
-        public string Status { get => _status; set { Set(ref _status, value); Raise(nameof(StatusVisibility)); } }
-        public bool StatusError { get => _statusError; set { Set(ref _statusError, value); Raise(nameof(StatusBrush)); } }
-        public Brush StatusBrush => _statusError ? Brushes_.Orange : Brushes_.Dim;
-        public Visibility StatusVisibility => Vis(!string.IsNullOrEmpty(_status));
     }
 }

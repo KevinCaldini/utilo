@@ -293,8 +293,13 @@ namespace Utilo.Addons
                 }
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
+            // janela "popup" (sem barra de título por baixo): o Windows desenha a sombra leve dos painéis e menus,
+            // e não a sombra grande e escura de janela ativa
             int style = GetWindowLong(h, -16);
-            SetWindowLong(h, -16, style & ~(0x00080000 | 0x00020000 | 0x00010000));
+            style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
+            style |= unchecked((int)0x80000000);
+            SetWindowLong(h, -16, style);
+            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         }
 

@@ -51,6 +51,21 @@ namespace Utilo.Addons.HistoricoPC
             _panel = null; _view = null;
         }
 
+        /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>
+        public static void Launch()
+        {
+            Ensure();
+            _view.Prepare(null);
+            _panel.ShowSliding(Settings.PanelHeight > 0 ? Settings.PanelHeight : 640);
+        }
+
+        /// <summary>Opções da extensão (Meus Apps > três pontinhos > Mais opções).</summary>
+        public static void Options()
+        {
+            Launch();
+            _view.ShowSettings();
+        }
+
         /// <summary>Aberto pelo card do Utilo: aparece no mesmo lugar e do mesmo tamanho da tela do Utilo.</summary>
         public static void Open(int x, int y, int w, int h, Action back)
         {

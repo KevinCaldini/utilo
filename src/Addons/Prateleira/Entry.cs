@@ -90,6 +90,22 @@ namespace Utilo.Addons.Prateleira
             _state = State.Hidden;
         }
 
+        /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): abre a prateleira.</summary>
+        public static void Launch() => OpenShelf();
+
+        /// <summary>Opções da extensão (Meus Apps > três pontinhos > Mais opções): sobe da barra de tarefas.</summary>
+        public static void Options()
+        {
+            if (_panel == null)
+            {
+                _panel = new PanelWindow { Title = "Prateleira" };
+                _view = new SettingsView(_panel);
+                _panel.Body = _view;
+            }
+            _view.Prepare(null);
+            _panel.ShowSliding(600);
+        }
+
         /// <summary>Aberto pelo card do Utilo: as configurações aparecem no lugar da tela do Utilo.</summary>
         public static void Open(int x, int y, int w, int h, Action back)
         {
@@ -197,6 +213,8 @@ namespace Utilo.Addons.Prateleira
         static void OnShake(int x, int y)
         {
             if (!Settings.Shake) return;
+            // só com um item de verdade na mão (o Windows mostra a imagem do arraste) e nunca com jogo ou vídeo em tela cheia
+            if (!Drag.ItemInHand() || Drag.FullscreenApp()) return;
             var w = Win();
             if (_state == State.Open && w.IsVisible && w.WindowState == WindowState.Normal) { _shakeSession = false; return; } // já está aberta
             _beforeShake = _state;
@@ -305,5 +323,36 @@ namespace Utilo.Addons.Prateleira
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
+    }
+
+    /// <summary>Confere se a chacoalhada é mesmo de alguém arrastando um arquivo, imagem ou texto.</summary>
+    static class Drag
+    {
+        /// <summary>
+        /// Arrastando um item, o Windows desenha a imagem dele numa janela "SysDragImage" que segue o mouse
+        /// (Explorador, Área de Trabalho, navegadores). Segurar o botão e mexer sem item não cria essa janela.
+        /// </summary>
+        public static bool ItemInHand()
+        {
+            IntPtr w = IntPtr.Zero;
+            while ((w = FindWindowEx(IntPtr.Zero, w, "SysDragImage", null)) != IntPtr.Zero)
+                if (IsWindowVisible(w)) return true;
+            return false;
+        }
+
+        /// <summary>Programa em tela cheia na frente (jogo, vídeo, apresentação).</summary>
+        public static bool FullscreenApp()
+        {
+            var fg = Shell.GetForegroundWindow();
+            if (fg == IntPtr.Zero || Shell.ClassOf(fg) is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
+            if (!GetWindowRect(fg, out var r)) return false;
+            var s = System.Windows.Forms.Screen.FromHandle(fg).Bounds;
+            return r.L <= s.Left && r.T <= s.Top && r.R >= s.Right && r.B >= s.Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     }
 }

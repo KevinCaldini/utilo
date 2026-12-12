@@ -58,7 +58,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" CornerRadius="4" Background="#C42B1C" Padding="12,5,12,6">
-                            <ContentPresenter TextElement.Foreground="#FFFFFF" TextElement.FontSize="12" HorizontalAlignment="Center"/>
+                            <ContentPresenter TextElement.Foreground="White" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#D13C2E"/></Trigger>

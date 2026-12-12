@@ -24,10 +24,13 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <EmbeddedResource Include="..\..\extensoes\catalogo.json" LogicalName="catalogo.json" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Addons\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
     <Compile Include="..\Addons\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Addons\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Addons\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <EmbeddedResource Include="HubTheme.xaml" LogicalName="HubTheme.xaml.txt" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\utilo.ico" />
