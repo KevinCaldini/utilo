@@ -409,19 +409,42 @@ namespace Utilo
 
             // Os cards dos lados derretem na cor do fundo: a faixa de fora fica só fundo, e dali até a beira do card
             // do meio a imagem vai entrando forte. Calculado pela largura de agora, então vale em qualquer tamanho.
+            (int w, int h) _maskSize;
+
+            // Os cards dos lados se desfazem no fundo como se estivessem corrompendo: perto da borda só fundo, depois
+            // uma faixa estreita de quadradinhos que vão sumindo (mais densos perto do card do meio) e o resto nítido.
+            // A faixa acompanha o espaço dos lados, então aparece também com a janela pequena.
             void Blend(double W, double x0)
             {
-                double side = Math.Max(24, x0 - 8) / W;          // largura da área dos lados, em fração do palco
-                double solid = side * 0.22, full = solid + side * 0.25; // só fundo até aqui; a transição ocupa 1/4 do lado e o resto fica nítido
-                Color A(byte a) => Color.FromArgb(a, 0, 0, 0);
-                _stage.OpacityMask = new LinearGradientBrush(new GradientStopCollection
+                double H = _stage.ActualHeight;
+                if (W < 1 || H < 1) return;
+                const int cell = 3;
+                int cw = (int)Math.Ceiling(W / cell), ch = (int)Math.Ceiling(H / cell);
+                if (_maskSize == (cw, ch)) return;
+                _maskSize = (cw, ch);
+                double side = Math.Max(24, x0 - 8);
+                double solid = side * 0.22, band = Math.Max(34, Math.Min(80, side * 0.16));
+                var rng = new Random(7);
+                var px = new byte[cw * ch * 4];
+                var noise = new double[ch, cw];
+                for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) noise[y, x] = rng.NextDouble();
+                for (int x = 0; x < cw; x++)
                 {
-                    new GradientStop(A(0), 0), new GradientStop(A(0), solid),
-                    new GradientStop(A(0x30), solid + (full - solid) * 0.35), new GradientStop(A(0xA0), solid + (full - solid) * 0.75),
-                    new GradientStop(A(0xFF), full), new GradientStop(A(0xFF), 1 - full),
-                    new GradientStop(A(0xA0), 1 - solid - (full - solid) * 0.75), new GradientStop(A(0x30), 1 - solid - (full - solid) * 0.35),
-                    new GradientStop(A(0), 1 - solid), new GradientStop(A(0), 1)
-                }, new Point(0, 0), new Point(1, 0));
+                    double cx = (x + 0.5) * cell, d = Math.Min(cx, W - cx);
+                    double p = Math.Clamp((d - solid) / band, 0, 1);
+                    p = p * p * (3 - 2 * p);
+                    for (int y = 0; y < ch; y++)
+                    {
+                        double a = p <= 0 ? 0 : p >= 1 ? 1 : Math.Clamp((p - noise[y, x]) * 5 + 0.5, 0, 1);
+                        px[(y * cw + x) * 4 + 3] = (byte)Math.Round(a * 255);
+                    }
+                }
+                var bmp = BitmapSource.Create(cw, ch, 96, 96, PixelFormats.Bgra32, null, px, cw * 4);
+                bmp.Freeze();
+                var brush = new ImageBrush(bmp) { Stretch = Stretch.Fill };
+                RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
+                brush.Freeze();
+                _stage.OpacityMask = brush;
             }
 
             int Rel(int i)

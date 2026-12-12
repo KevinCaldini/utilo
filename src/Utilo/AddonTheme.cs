@@ -107,7 +107,7 @@ namespace Utilo
                     {
                         Swapped.Add(fe, null);
                         double size = Math.Max(16, Math.Max(double.IsNaN(fe.Width) ? 0 : fe.Width, double.IsNaN(fe.Height) ? 0 : fe.Height));
-                        if (size > 22) size = 18;
+                        if (size > 40) size = 18;
                         var icon = Ui.AppIcon(addon, size + 2);
                         icon.VerticalAlignment = VerticalAlignment.Center;
                         icon.HorizontalAlignment = fe.HorizontalAlignment;

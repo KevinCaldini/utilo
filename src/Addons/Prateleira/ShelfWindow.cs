@@ -81,7 +81,9 @@ namespace Utilo.Addons.Prateleira
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(Visuals.Glyph(Visuals.ShelfGlyph, Visuals.Brush(Visuals.Teal), 16));
+            var headIcon = Visuals.Glyph(Visuals.ShelfGlyph, Visuals.Brush(Visuals.Teal), 16);
+            headIcon.Name = "HeadIcon"; // o Utilo troca pelo ícone colorido da extensão
+            head.Children.Add(headIcon);
             var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             title.Children.Add(new TextBlock { Text = "Prateleira", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
             _count.Foreground = Visuals.Gray(0x9C);

@@ -101,7 +101,7 @@ namespace Utilo.Addons.Microfone
         <!-- título, com a engrenagem em cima como nas Configurações Rápidas -->
         <Grid Margin='16,12,10,8'>
           <StackPanel Orientation='Horizontal' VerticalAlignment='Center'>
-            <Path Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12' Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' VerticalAlignment='Center'/>
+            <Path x:Name='HeadIcon' Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12' Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' VerticalAlignment='Center'/>
             <TextBlock Text='Microfone' FontSize='14' Foreground='#FFFFFF' Margin='12,0,0,1' VerticalAlignment='Center'/>
           </StackPanel>
           <Button x:Name='SettingsBtn' Style='{StaticResource Icon}' Width='32' Height='32' HorizontalAlignment='Right' ToolTip='Configurações de som'>

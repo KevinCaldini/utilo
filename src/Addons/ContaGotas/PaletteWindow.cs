@@ -163,7 +163,9 @@ namespace Utilo.Addons.ContaGotas
         {
             _rail.Children.Clear();
             _targets.Clear();
-            var drop = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Background = K.B("#304CC2FF"), Child = K.Glyph(Eyedropper, K.B("#4CC2FF"), 18) };
+            // ícone da extensão (o Utilo troca pelo colorido da Loja)
+            var dropIcon = new Grid { Name = "HeadIcon", Width = 30, Height = 30, Children = { K.Glyph(Eyedropper, K.B("#4CC2FF"), 18) } };
+            var drop = new Grid { Width = 40, Height = 40, Children = { dropIcon } };
             var home = RailButton(drop, "Conta-gotas", _page is "home" or "inspect" or null);
             home.MouseLeftButtonUp += (_, __) => GoRail("home", null);
             home.Margin = new Thickness(0, 8, 0, 0);
