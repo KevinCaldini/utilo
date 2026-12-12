@@ -72,6 +72,7 @@ namespace Utilo
                 w.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     pending = false;
+                    HeadIcons(w);
                     if (_light || States.TryGetValue(w, out _)) Walk(w);
                 }), System.Windows.Threading.DispatcherPriority.Background);
             }
@@ -80,6 +81,59 @@ namespace Utilo
             w.IsVisibleChanged += (_, __) => { if (w.IsVisible) Frame(w); };
             Frame(w);
             Later();
+        }
+
+        static readonly ConditionalWeakTable<FrameworkElement, object> Swapped = new();
+        static readonly ConditionalWeakTable<FrameworkElement, object> Skip = new();
+
+        /// <summary>
+        /// O ícone do cabeçalho das janelas das extensões (o elemento chamado "HeadIcon") vira o ícone colorido da
+        /// Loja. O original fica no lugar, invisível, porque cada extensão mostra e esconde ele (botão de voltar):
+        /// o novo segue a visibilidade dele.
+        /// </summary>
+        static void HeadIcons(Window w)
+        {
+            try
+            {
+                var asm = w.GetType().Assembly.GetName().Name + ".dll";
+                var addon = Addon.All.FirstOrDefault(a => string.Equals(a.Assembly, asm, StringComparison.OrdinalIgnoreCase));
+                if (addon == null || addon.Icon == null || addon.Icon.Count == 0) return;
+                var stack = new Stack<DependencyObject>();
+                stack.Push(w);
+                while (stack.Count > 0)
+                {
+                    var d = stack.Pop();
+                    if (d is FrameworkElement fe && fe.Name == "HeadIcon" && !Swapped.TryGetValue(fe, out _) && VisualTreeHelper.GetParent(fe) is Panel host)
+                    {
+                        Swapped.Add(fe, null);
+                        double size = Math.Max(16, Math.Max(double.IsNaN(fe.Width) ? 0 : fe.Width, double.IsNaN(fe.Height) ? 0 : fe.Height));
+                        if (size > 22) size = 18;
+                        var icon = Ui.AppIcon(addon, size + 2);
+                        icon.VerticalAlignment = VerticalAlignment.Center;
+                        icon.HorizontalAlignment = fe.HorizontalAlignment;
+                        icon.Margin = new Thickness(fe.Margin.Left - 1, fe.Margin.Top, fe.Margin.Right - 1, fe.Margin.Bottom);
+                        icon.IsHitTestVisible = false;
+                        Skip.Add(icon, null);
+                        Grid.SetRow(icon, Grid.GetRow(fe)); Grid.SetColumn(icon, Grid.GetColumn(fe));
+                        Grid.SetRowSpan(icon, Grid.GetRowSpan(fe)); Grid.SetColumnSpan(icon, Grid.GetColumnSpan(fe));
+                        DockPanel.SetDock(icon, DockPanel.GetDock(fe));
+                        icon.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("Visibility") { Source = fe });
+                        if (host is StackPanel || host is DockPanel || host is WrapPanel)
+                        {
+                            // painéis em fila: o novo entra no lugar e o antigo some de vez
+                            host.Children.Insert(host.Children.IndexOf(fe), icon);
+                            fe.Width = 0; fe.Height = 0; fe.Margin = new Thickness(0);
+                        }
+                        else host.Children.Add(icon);
+                        fe.Opacity = 0;
+                        continue;
+                    }
+                    int n = 0;
+                    try { n = d is Visual ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch { }
+                    for (int i = 0; i < n; i++) stack.Push(VisualTreeHelper.GetChild(d, i));
+                }
+            }
+            catch (Exception ex) { Log.Write("ícone do cabeçalho: " + ex.Message); }
         }
 
         /// <summary>O tema mudou: refaz as janelas de extensão que já existem.</summary>
@@ -104,6 +158,7 @@ namespace Utilo
             while (stack.Count > 0)
             {
                 var d = stack.Pop();
+                if (d is FrameworkElement sk && Skip.TryGetValue(sk, out _)) continue; // ícone colorido: já vem pronto
                 Apply(d);
                 int n = 0;
                 try { n = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch { }

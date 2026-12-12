@@ -49,8 +49,9 @@ namespace Utilo.Addons
             caps.Children.Add(close);
             Bar.Children.Add(caps);
             var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            if (brandIcon != null) brand.Children.Add(U.Icon(brandIcon, 15, "#4CC2FF"));
-            else brand.Children.Add(U.Glyph(brandGlyph ?? U.Camera, U.B("#4CC2FF"), 16));
+            FrameworkElement head = brandIcon != null ? U.Icon(brandIcon, 15, "#4CC2FF") : U.Glyph(brandGlyph ?? U.Camera, U.B("#4CC2FF"), 16);
+            head.Name = "HeadIcon"; // o Utilo troca pelo ícone colorido da extensão
+            brand.Children.Add(head);
             brand.Children.Add(new TextBlock { Text = title, FontSize = 12, Foreground = U.B("#E8E8E8"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             Bar.Children.Add(brand);
             _root.Children.Add(Bar);

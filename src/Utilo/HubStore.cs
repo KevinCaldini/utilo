@@ -412,7 +412,7 @@ namespace Utilo
             void Blend(double W, double x0)
             {
                 double side = Math.Max(24, x0 - 8) / W;          // largura da área dos lados, em fração do palco
-                double solid = side * 0.22, full = side * 0.96;  // só fundo até aqui; imagem inteira a partir daqui
+                double solid = side * 0.22, full = solid + side * 0.25; // só fundo até aqui; a transição ocupa 1/4 do lado e o resto fica nítido
                 Color A(byte a) => Color.FromArgb(a, 0, 0, 0);
                 _stage.OpacityMask = new LinearGradientBrush(new GradientStopCollection
                 {
