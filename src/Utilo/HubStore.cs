@@ -423,7 +423,7 @@ namespace Utilo
                 if (_maskSize == (pw, ph)) return;
                 _maskSize = (pw, ph);
                 double side = Math.Max(24, x0 - 8);
-                double solid = side * 0.22, band = Math.Max(40, Math.Min(90, side * 0.18));
+                double solid = side * 0.22, band = Math.Max(20, Math.Min(45, side * 0.09));
                 var rng = new Random(7);
                 var px = new byte[pw * ph * 4];
                 for (int x = 0; x < pw; x++)
@@ -431,7 +431,7 @@ namespace Utilo
                     double cx = (x + 0.5) / dpi.DpiScaleX, d = Math.Min(cx, W - cx);
                     double p = Math.Clamp((d - solid) / band, 0, 1);
                     p = p * p * (3 - 2 * p);
-                    double grain = 0.45 * Math.Sin(Math.PI * p); // granulado só no meio da faixa
+                    double grain = 0.15 * Math.Sin(Math.PI * p); // granulado só no meio da faixa
                     for (int y = 0; y < ph; y++)
                     {
                         double a = grain <= 0 ? p : Math.Clamp(p + (rng.NextDouble() - 0.5) * grain, 0, 1);
