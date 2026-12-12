@@ -57,8 +57,11 @@ namespace Utilo
             Width = _w; Height = _h + Gap;
             WindowStartupLocation = WindowStartupLocation.Manual;
             var wa = SystemParameters.WorkArea;
-            Left = wa.Left + (wa.Width - _w) / 2;
-            Top = wa.Bottom - _h - Gap;
+            // Posição alinhada ao pixel físico da tela, senão o WPF reamostra tudo e os ícones ficam borrados.
+            double k = 1;
+            using (var gfx = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) k = gfx.DpiX / 96.0;
+            Left = Math.Round((wa.Left + (wa.Width - _w) / 2) * k) / k;
+            Top = Math.Round((wa.Bottom - _h - Gap) * k) / k;
             _slide.Y = _h + Gap; _counter.Y = -(_h + Gap);
             Capture();
 

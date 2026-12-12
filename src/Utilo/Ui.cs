@@ -64,16 +64,31 @@ namespace Utilo
                 CornerRadius = new CornerRadius(r, r, 0, 0), VerticalAlignment = VerticalAlignment.Top, Height = size * 0.5, IsHitTestVisible = false,
                 Background = new LinearGradientBrush(Color.FromArgb(0x38, 255, 255, 255), Color.FromArgb(0x00, 255, 255, 255), 90)
             };
-            var art = Glyph(glyph, ink, size * 0.56, size >= 56 ? 1.5 : 1.7);
+            // Nada de Effect no desenho nem no quadrado: efeito transforma o elemento em bitmap e borra o ícone.
+            // A sombra do desenho é uma cópia deslocada e a do quadrado fica numa camada separada, atrás.
+            double gs = size * 0.56, st = size >= 56 ? 1.5 : 1.7;
+            var art = Glyph(glyph, ink, gs, st);
             art.HorizontalAlignment = HorizontalAlignment.Center;
-            art.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = 0.25 };
-            return new Border
+            var shade = Glyph(glyph, new SolidColorBrush(Color.FromArgb(0x30, 0, 0, 0)), gs, st);
+            shade.HorizontalAlignment = HorizontalAlignment.Center;
+            shade.RenderTransform = new TranslateTransform(0, Math.Max(1, Math.Round(size / 40)));
+            var face = new Border
             {
-                Width = size, Height = size, CornerRadius = new CornerRadius(r), VerticalAlignment = VerticalAlignment.Center,
+                CornerRadius = new CornerRadius(r), SnapsToDevicePixels = true,
                 Background = new LinearGradientBrush(Mix(c, Colors.White, 0.18), Mix(c, Colors.Black, 0.2), 90),
                 BorderBrush = new LinearGradientBrush(Color.FromArgb(0x55, 255, 255, 255), Color.FromArgb(0x14, 255, 255, 255), 90), BorderThickness = new Thickness(1),
-                Child = new Grid { Children = { sheen, art } },
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = size * 0.18, ShadowDepth = size * 0.04, Direction = 270, Opacity = 0.28 }
+                Child = new Grid { Children = { sheen, shade, art } }
+            };
+            var shadow = new Border
+            {
+                CornerRadius = new CornerRadius(r), Background = new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)), IsHitTestVisible = false,
+                Margin = new Thickness(1, Math.Round(size * 0.05), 1, -Math.Round(size * 0.05)),
+                Effect = new System.Windows.Media.Effects.BlurEffect { Radius = Math.Max(3, size * 0.14) }
+            };
+            return new Border
+            {
+                Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, UseLayoutRounding = true,
+                Child = new Grid { Children = { shadow, face } }
             };
         }
 
