@@ -194,8 +194,22 @@ namespace Utilo
         // barra e borda do Windows (e o acrílico) no tema certo
         static void Frame(Window w)
         {
-            try { var h = new WindowInteropHelper(w).Handle; if (h != IntPtr.Zero) ThemeKit.ApplyFrame(h); } catch { }
+            try
+            {
+                var h = new WindowInteropHelper(w).Handle;
+                if (h == IntPtr.Zero) return;
+                int dark = _light ? 0 : 1;
+                DwmSetWindowAttribute(h, 20, ref dark, 4);
+                // o Mica/acrílico só pega o modo novo quando o tipo de fundo é aplicado de novo e a borda é redesenhada
+                if (DwmGetWindowAttribute(h, 38, out int type, 4) == 0 && type > 1) { DwmSetWindowAttribute(h, 38, ref type, 4); }
+                SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+            }
+            catch { }
         }
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
         static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name != "TrayMenu"; // o menu da bandeja já nasce no tema
 
