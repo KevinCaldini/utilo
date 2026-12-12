@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using Utilo.Addons;
 
 namespace Utilo.Addons.Pip
 {
@@ -38,7 +39,12 @@ namespace Utilo.Addons.Pip
                         _selecting = false;
                         if (r is not System.Drawing.Rectangle region) return;
                         var src = SourceAt(region);
-                        if (src == IntPtr.Zero) return;
+                        if (src == IntPtr.Zero || IsDesktop(src))
+                        {
+                            var c = new System.Drawing.Point(region.Left + region.Width / 2, region.Top + region.Height / 2);
+                            ScreenToast.Show("Não é possível usar o PiP na área de trabalho", c);
+                            return;
+                        }
                         var w = new PipWindow(src, region);
                         w.Closed += (_, ___) => _open.Remove(w);
                         _open.Add(w);
@@ -49,6 +55,9 @@ namespace Utilo.Addons.Pip
             };
             t.Start();
         }
+
+        /// <summary>O fundo da área de trabalho (papel de parede e ícones) não pode ser espelhado: o DWM não gera miniatura dele.</summary>
+        static bool IsDesktop(IntPtr h) => Shell.ClassOf(h) is "Progman" or "WorkerW";
 
         /// <summary>A janela de cima no centro da área escolhida (ignorando os próprios PiPs).</summary>
         static IntPtr SourceAt(System.Drawing.Rectangle r)

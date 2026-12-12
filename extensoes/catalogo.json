@@ -64,7 +64,7 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 64710
+      "tamanho": 64711
     },
     {
       "id": "prateleira",
@@ -87,7 +87,7 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 48713
+      "tamanho": 48711
     },
     {
       "id": "atalhos",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 45123
+      "tamanho": 45125
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 51812
+      "tamanho": 51813
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 52024
+      "tamanho": 52026
     },
     {
       "id": "espiar",
@@ -234,7 +234,7 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 308738
+      "tamanho": 308739
     },
     {
       "id": "colar",
@@ -294,7 +294,7 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 25876
+      "tamanho": 25880
     },
     {
       "id": "microfone",
@@ -354,7 +354,7 @@
       ],
       "cor": "#F2792B",
       "destaque": true,
-      "tamanho": 51236
+      "tamanho": 51247
     },
     {
       "id": "colagem",
@@ -392,7 +392,7 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16341
+      "tamanho": 16344
     },
     {
       "id": "pip",
@@ -401,7 +401,7 @@
       "abre": true,
       "titulo": "PiP de qualquer janela",
       "resumo": "Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo.",
-      "detalhes": "Arraste sobre a parte que quer acompanhar (um vídeo, um chat, um gráfico) ou clique numa janela para pegá-la inteira. Ela aparece ao vivo numa janelinha sempre no topo, que você move e redimensiona mantendo a proporção. Cliques, botão direito e rolagem dentro do PiP vão para o programa original. Passe o mouse para ver a barrinha: mover, ligar ou desligar os cliques, ir para a janela original e fechar. Dá para ter vários ao mesmo tempo.",
+      "detalhes": "Arraste sobre a parte que quer acompanhar (um vídeo, um chat, um gráfico) ou clique numa janela para pegá-la inteira. Ela aparece ao vivo numa janelinha sempre no topo, que você move e redimensiona mantendo a proporção. Cliques, botão direito e rolagem dentro do PiP vão para o programa original. Passe o mouse para ver a barrinha: mover, ligar ou desligar os cliques, ir para a janela original e fechar. Dá para ter vários ao mesmo tempo. Não funciona na área de trabalho (papel de parede e ícones), só em janelas de programas.",
       "glyph": "M4,4.5 H16 A1.5,1.5 0 0 1 17.5,6 V14 A1.5,1.5 0 0 1 16,15.5 H4 A1.5,1.5 0 0 1 2.5,14 V6 A1.5,1.5 0 0 1 4,4.5 Z M11,10 H15 A1,1 0 0 1 16,11 V13 A1,1 0 0 1 15,14 H11 A1,1 0 0 1 10,13 V11 A1,1 0 0 1 11,10 Z",
       "icone": [
         [
@@ -419,7 +419,7 @@
       ],
       "cor": "#4A7FC8",
       "destaque": true,
-      "tamanho": 26536
+      "tamanho": 29304
     },
     {
       "id": "caixas",
@@ -481,7 +481,7 @@
         ]
       ],
       "cor": "#F5B83D",
-      "tamanho": 54600
+      "tamanho": 54602
     },
     {
       "id": "temporeverso",
@@ -509,7 +509,7 @@
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
       "destaque": true,
-      "tamanho": 48342
+      "tamanho": 48344
     }
   ]
 }
