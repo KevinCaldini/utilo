@@ -50,45 +50,34 @@ namespace Utilo
             return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 20, Height = 20, Children = { p } }, VerticalAlignment = VerticalAlignment.Center };
         }
 
-        /// <summary>Ícone da extensão no jeito dos ícones do Windows 11: quadrado arredondado com degradê da cor dela,
-        /// um brilho suave em cima e o desenho em branco (escuro quando a cor é clara demais).</summary>
+        /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,
+        /// fundo pastel da cor dela com um degradê suave puxado para o branco, um véu de vidro fosco bem leve
+        /// e o desenho na cor forte. Sem sombra e sem borda 3D. Nada de Effect, para o ícone ficar nítido.</summary>
         public static Border Tile(string glyph, Brush color, double size = 40)
         {
-            var c = color is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x4C, 0xC2, 0xFF);
+            var c = color is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x00, 0x67, 0xC0);
             Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
-            double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
-            var ink = lum > 0.72 ? new SolidColorBrush(Color.FromArgb(0xE0, 0x1A, 0x1A, 0x1A)) : Brushes.White;
-            double r = Math.Round(size * 0.24);
-            var sheen = new Border
+            Color A(Color x, byte al) => Color.FromArgb(al, x.R, x.G, x.B);
+            double r = Math.Max(3, Math.Round(size * 0.2));
+            var frost = new Border
             {
-                CornerRadius = new CornerRadius(r, r, 0, 0), VerticalAlignment = VerticalAlignment.Top, Height = size * 0.5, IsHitTestVisible = false,
-                Background = new LinearGradientBrush(Color.FromArgb(0x38, 255, 255, 255), Color.FromArgb(0x00, 255, 255, 255), 90)
+                CornerRadius = new CornerRadius(r), IsHitTestVisible = false,
+                Background = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0x2E, 255, 255, 255), 0),
+                    new GradientStop(Color.FromArgb(0x0C, 255, 255, 255), 0.55),
+                    new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 1)
+                }, 90)
             };
-            // Nada de Effect no desenho nem no quadrado: efeito transforma o elemento em bitmap e borra o ícone.
-            // A sombra do desenho é uma cópia deslocada e a do quadrado fica numa camada separada, atrás.
-            double gs = size * 0.56, st = size >= 56 ? 1.5 : 1.7;
-            var art = Glyph(glyph, ink, gs, st);
+            var art = Glyph(glyph, new SolidColorBrush(Mix(c, Colors.Black, 0.12)), size * 0.56, size >= 56 ? 1.5 : 1.6);
             art.HorizontalAlignment = HorizontalAlignment.Center;
-            var shade = Glyph(glyph, new SolidColorBrush(Color.FromArgb(0x30, 0, 0, 0)), gs, st);
-            shade.HorizontalAlignment = HorizontalAlignment.Center;
-            shade.RenderTransform = new TranslateTransform(0, Math.Max(1, Math.Round(size / 40)));
-            var face = new Border
-            {
-                CornerRadius = new CornerRadius(r), SnapsToDevicePixels = true,
-                Background = new LinearGradientBrush(Mix(c, Colors.White, 0.18), Mix(c, Colors.Black, 0.2), 90),
-                BorderBrush = new LinearGradientBrush(Color.FromArgb(0x55, 255, 255, 255), Color.FromArgb(0x14, 255, 255, 255), 90), BorderThickness = new Thickness(1),
-                Child = new Grid { Children = { sheen, shade, art } }
-            };
-            var shadow = new Border
-            {
-                CornerRadius = new CornerRadius(r), Background = new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)), IsHitTestVisible = false,
-                Margin = new Thickness(1, Math.Round(size * 0.05), 1, -Math.Round(size * 0.05)),
-                Effect = new System.Windows.Media.Effects.BlurEffect { Radius = Math.Max(3, size * 0.14) }
-            };
             return new Border
             {
-                Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, UseLayoutRounding = true,
-                Child = new Grid { Children = { shadow, face } }
+                Width = size, Height = size, CornerRadius = new CornerRadius(r), VerticalAlignment = VerticalAlignment.Center,
+                UseLayoutRounding = true, SnapsToDevicePixels = true,
+                Background = new LinearGradientBrush(A(Mix(c, Colors.White, 0.84), 0xF2), A(Mix(c, Colors.White, 0.72), 0xF2), 90),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+                Child = new Grid { Children = { frost, art } }
             };
         }
 
