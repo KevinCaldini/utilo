@@ -357,6 +357,69 @@ SC.temporeverso={dur:8.4,cam:[640,330,1.0],build(){
   caps(t,[[0.2,1.7,'Fechou sem querer?'],[1.8,4.4,'Ctrl + Shift + T mostra o que sumiu'],[4.5,8.3,'Um clique e volta no mesmo lugar']]);
 }};
 
+SC.lembretes={dur:9.0,cam:[640,330,1.0],build(){
+  const BELL='M10,2.5 C7.2,2.5 5,4.7 5,7.5 V11 L3.5,13.5 H16.5 L15,11 V7.5 C15,4.7 12.8,2.5 10,2.5 Z M8,15.5 C8.3,16.6 9.1,17.3 10,17.3 C10.9,17.3 11.7,16.6 12,15.5';
+  const sw=(id,on)=>`<span id="${id}" style="flex:none;width:40px;height:20px;border-radius:10px;border:1px solid ${on?'#4CC2FF':'#9A9A9A'};background:${on?'#4CC2FF':'transparent'};position:relative;display:inline-block"><span class="kn" style="position:absolute;top:3px;left:${on?23:4}px;width:12px;height:12px;border-radius:50%;background:${on?'#000':'#CFCFCF'}"></span></span>`;
+  const row=(id,tm,ti,wh,voice)=>`<div class="row" id="${id}" style="padding:11px 14px;margin-bottom:6px"><span style="font:600 20px 'Segoe UI Variable Display','Segoe UI',Inter;min-width:62px">${tm}</span><div class="rt"><div style="font-size:13px;font-weight:600">${ti}</div><div class="d" style="margin-top:2px">${wh}${voice?' <span style="color:#9BDCFF">🔊</span>':''}</div></div>${sw(id+'s',true)}</div>`;
+  const lab=t=>`<div style="font-size:12px;color:#C8C8C8;margin:0 0 6px 2px">${t}</div>`;
+  const day=(l,on,id)=>`<span id="${id}" style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;background:${on?'#4CC2FF':'rgba(255,255,255,.06)'};color:${on?'#000':'#e6e6e6'};border:1px solid ${on?'#4CC2FF':'rgba(255,255,255,.1)'}">${l}</span>`;
+  $('scene').innerHTML=win('ed',60,60,720,440,'Proposta comercial — Word',`<div style="background:#f3f3f3;position:absolute;inset:0;padding:28px 36px;color:#333;font:15px Georgia,serif;line-height:1.7"><div style="font:700 22px Georgia,serif;margin-bottom:10px">Proposta comercial</div>Prezado cliente, segue a proposta para o projeto de 2027, com prazos, valores e as etapas de entrega combinadas na última reunião.</div>`)+
+  `<div class="fly" id="pn" style="left:850px;top:118px;width:380px;height:550px;opacity:0;background:rgba(36,36,40,.96)">
+    <div style="display:flex;align-items:center;padding:14px 14px 10px 18px;height:52px"><span id="hic">${ICO(BELL,'#E6E6E6',18)}</span><span id="hbk" style="display:none">${ICO('M9,4 L3,10 L9,16 M3,10 H17','#E6E6E6',14)}</span><span id="htx" style="font-size:14px;margin-left:12px;flex:1">Lembretes</span><span id="plus" style="width:28px;height:28px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);display:flex;align-items:center;justify-content:center">${ICO('M10,4 V16 M4,10 H16','#E6E6E6',12)}</span></div>
+    <div style="position:absolute;left:0;right:0;top:52px;bottom:0;overflow:hidden">
+     <div id="pl" style="position:absolute;inset:0;padding:0 12px">
+       <div style="display:flex;font-size:12px;font-weight:600;color:#A8A8A8;margin:2px 4px 8px 6px"><span style="flex:1">Seus lembretes</span><span id="cnt" style="color:#7e7e7e;font-weight:400">2</span></div>
+       <div id="nw" style="height:0;overflow:hidden">${row('r0','14:30','Reunião com o cliente','Segunda a sexta',1)}</div>
+       ${row('r1','19:00','Tomar remédio','Todo dia')}${row('r2','20:30','Academia','Seg, Qua e Sex')}
+     </div>
+     <div id="pe" style="position:absolute;inset:0;opacity:0">
+      <div style="padding:0 12px">
+       ${lab('Título')}<div class="box" style="height:32px;margin-bottom:10px"><span id="tt"></span><span id="ca" style="display:inline-block;width:1px;height:14px;background:#fff;vertical-align:-2px;margin-left:1px"></span></div>
+       ${lab('Mensagem')}<div class="box" style="height:44px;margin-bottom:10px"><span id="mm"></span></div>
+       ${lab('Repetir')}<div style="display:flex;gap:6px;margin-bottom:12px"><span class="chip" id="c0" style="flex:none;padding:5px 10px">Não repetir</span><span class="chip" style="flex:none;padding:5px 10px">Todo dia</span><span class="chip" id="c2" style="flex:none;padding:5px 10px">Dias da semana</span></div>
+       <div id="dw" style="display:flex;justify-content:space-between;margin-bottom:14px;opacity:0">${['D','S','T','Q','Q','S','S'].map((l,i)=>day(l,i>0&&i<6,'dd'+i)).join('')}</div>
+       ${lab('Horário')}<div style="display:flex;align-items:center;margin-bottom:12px"><span style="color:#ccc;font-size:13px;margin:0 10px 0 2px">Das</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="hh">09</div><span style="margin:0 6px;color:#ccc">:</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="mi">00</div><span style="color:#ccc;font-size:13px;margin:0 10px 0 14px">até</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="uh">10</div><span style="margin:0 6px;color:#ccc">:</span><div class="box" style="width:48px;text-align:center;font-size:14px">00</div></div>
+       <div class="card" style="padding:10px 14px"><div style="display:flex;align-items:center"><span style="color:#9BDCFF;margin-right:10px">🔊</span><span style="flex:1;font-size:13px">Ler em voz alta</span><span id="vsw">${sw('vs',false)}</span></div>
+        <div id="dev" style="height:0;overflow:hidden"><div style="font-size:12px;font-weight:600;color:#A8A8A8;margin:8px 0 2px">Saída de som</div>
+         <div style="display:flex;padding:6px 0;font-size:13px"><span style="flex:1">Padrão do Windows</span></div>
+         <div id="hp" style="display:flex;padding:6px 0;font-size:13px"><span style="flex:1">Fone de ouvido (Bluetooth)</span><span id="tick" style="color:#4CC2FF;opacity:0">✓</span></div></div></div>
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:0;height:54px;background:rgba(0,0,0,.15);border-top:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:flex-end;padding:0 12px;gap:8px"><span class="pill">Cancelar</span><span class="acc" id="sv" style="min-width:76px">Salvar</span></div>
+     </div>
+    </div></div>
+  <div class="fly" id="al" style="left:868px;top:470px;width:360px;padding:12px 12px 14px 16px;opacity:0;background:rgba(43,43,43,.98)">
+    <div style="display:flex;align-items:center;font-size:12px;color:#9a9a9a">${ICO(BELL,'#FFC83D',14)}<span style="margin-left:9px;flex:1">Lembrete  ·  14:30</span><span id="wv" style="color:#9BDCFF;font-size:13px">🔊</span></div>
+    <div style="font-size:15px;font-weight:600;margin-top:10px">Reunião com o cliente</div>
+    <div style="font-size:13px;color:#c8c8c8;margin-top:4px">Levar a proposta impressa</div>
+    <div style="display:flex;gap:8px;margin-top:14px"><span class="pill" style="flex:1;padding:7px 0">Adiar 10 min</span><span class="acc" style="flex:1;padding:7px 0">OK</span></div></div>`;
+},render(t){
+  const pn=$('pn');const pv=Math.min(EO(P(t,.3,.6)),1-P(t,6.0,6.25));pn.style.opacity=pv;pn.style.transform=`translateY(${(1-pv)*60}px)`;
+  const pl=rect('plus'),c2=rect('c2'),vs=rect('vs'),hp=rect('hp'),sv=rect('sv');
+  const K=[[0,640,600],[1.0,pl.x,pl.y],[1.3,pl.x,pl.y],[2.9,c2.x,c2.y],[3.3,c2.x,c2.y],[4.0,vs.x,vs.y],[4.3,vs.x,vs.y],[4.7,hp.x,hp.y],[4.95,hp.x,hp.y],[5.4,sv.x,sv.y],[5.7,sv.x,sv.y],[6.2,700,560],[9,700,560]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.25,3.2,4.2,4.9,5.6]),1-P(t,6.0,6.3));
+  // ir para o editor (sai para a esquerda, entra pela direita) e voltar (o inverso)
+  const fw=E(P(t,1.3,1.6)),bk=E(P(t,5.65,5.95));
+  const ed=fw*(1-bk);
+  $('pl').style.transform=`translateX(${t<5.65?-fw*40:(1-bk)*-40}px)`;$('pl').style.opacity=1-ed;
+  $('pe').style.transform=`translateX(${t<5.65?(1-fw)*40:bk*40}px)`;$('pe').style.opacity=ed;
+  const inEd=t>1.45&&t<5.8;
+  $('hic').style.display=inEd?'none':'';$('hbk').style.display=inEd?'':'none';$('htx').textContent=inEd?'Novo lembrete':'Lembretes';$('plus').style.opacity=inEd?0:1;
+  $('plus').style.background=(t>.95&&t<1.35)?'#4CC2FF':'rgba(255,255,255,.06)';
+  const T='Reunião com o cliente',M='Levar a proposta impressa';
+  $('tt').textContent=T.slice(0,Math.round(T.length*P(t,1.7,2.3)));$('mm').textContent=M.slice(0,Math.round(M.length*P(t,2.35,2.85)));
+  $('ca').style.opacity=t<2.3&&Math.floor(t*3)%2?1:0;
+  const wk=t>3.2;$('c2').classList.toggle('on',wk);$('c0').classList.toggle('on',!wk);
+  $('dw').style.opacity=EO(P(t,3.2,3.4));
+  const hh=t<3.45?'09':'14',mi=t<3.6?'00':'30';$('hh').textContent=hh;$('mi').textContent=mi;$('uh').textContent=t<3.75?'10':'16';
+  const von=t>4.2;const v=$('vs');v.style.background=von?'#4CC2FF':'transparent';v.style.borderColor=von?'#4CC2FF':'#9A9A9A';const kn=v.querySelector('.kn');kn.style.left=(von?23:4)+'px';kn.style.background=von?'#000':'#CFCFCF';
+  $('dev').style.height=(EO(P(t,4.2,4.45))*84)+'px';$('tick').style.opacity=t>4.9?1:0;
+  $('sv').style.background=(t>5.35&&t<5.7)?'#47B1E8':'#4CC2FF';
+  $('nw').style.height=(EO(P(t,5.9,6.1))*68)+'px';$('cnt').textContent=t>5.9?'3':'2';
+  const al=$('al');const av=EO(P(t,6.5,6.8));al.style.opacity=av;al.style.transform=`translateY(${(1-av)*40}px)`;
+  $('wv').style.opacity=t>6.8?.55+.45*Math.abs(Math.sin(t*5)):0;
+  caps(t,[[0.2,1.6,'Crie um lembrete com data e horário'],[1.7,5.8,'Repita nos dias que quiser e ouça em voz alta'],[6.3,8.9,'Na hora, ele avisa, até no Não incomodar']]);
+}};
+
 let CUR=null;
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}

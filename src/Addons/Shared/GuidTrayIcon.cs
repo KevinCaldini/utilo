@@ -28,14 +28,14 @@ namespace Utilo.Addons
         public event Action BalloonClicked;
 
         /// <summary>Aviso do Windows saindo do ícone (vira uma notificação no Windows 11).</summary>
-        public void ShowBalloon(string title, string text)
+        public void ShowBalloon(string title, string text, bool silent = false)
         {
             if (!_added) return;
             var d = Data();
             d.uFlags |= 0x10; // NIF_INFO
             d.szInfoTitle = title.Length > 63 ? title[..63] : title;
             d.szInfo = text.Length > 255 ? text[..255] : text;
-            d.dwInfoFlags = 0;
+            d.dwInfoFlags = silent ? 0x10 : 0; // NIIF_NOSOUND: quem chamou toca o próprio som
             Shell_NotifyIcon(NIM_MODIFY, ref d);
         }
 

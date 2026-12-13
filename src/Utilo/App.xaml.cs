@@ -416,21 +416,39 @@ namespace Utilo
                 _hub?.RefreshUpdates();
                 Balloon($"Utilo {info.Version} está pronto", "Clique aqui para atualizar. Leva poucos segundos e o Utilo abre de novo sozinho.", true);
             }));
+            // as extensões (Lembretes) avisam pela notificação do Windows saindo do ícone do Utilo
+            AppDomain.CurrentDomain.SetData("Utilo.Notificar", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Balloon(t, m, false);
+                _balloonClick = click;
+            }))));
+            // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
+            AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Balloon(t, m, false, true);
+                _balloonClick = click;
+            }))));
             _tray.BalloonClicked += () => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_updateBalloon) InstallUpdate();
+                var click = _balloonClick; _balloonClick = null;
+                if (click != null) { try { click(); } catch (Exception ex) { Log.Write("notificação: " + ex.Message); } }
+                else if (_updateBalloon) InstallUpdate();
                 else ShowHub(null);
             }));
-            // primeira verificação alguns segundos depois de abrir, depois a cada 6 horas
+            // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
             _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             _updateTimer.Tick += async (s, e) =>
             {
-                _updateTimer.Interval = TimeSpan.FromHours(6);
+                _updateTimer.Interval = TimeSpan.FromHours(1);
                 if (!Config.AutoUpdate) return;
                 if (Updater.Ready == null) await Updater.BackgroundCheckAsync();
                 await AutoUpdateAddonsAsync();
             };
             _updateTimer.Start();
+            // extensão em uso que já baixou a versão nova: troca quando ninguém estiver mexendo no PC
+            _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _quietTimer.Tick += (s, e) => TryQuietRestart();
+            _quietTimer.Start();
         }
 
         // extensões instaladas com versão nova: as que não estão carregadas trocam na hora,
@@ -452,10 +470,47 @@ namespace Utilo
             catch (Exception ex) { Log.Write("atualizar extensões: " + ex.Message); }
         }
 
-        void Balloon(string title, string text, bool update)
+        Action _balloonClick;
+        DispatcherTimer _quietTimer;
+
+        /// <summary>
+        /// Uma extensão que estava aberta ficou com a versão nova esperando. Para ela entrar sem pedir nada, o Utilo
+        /// reabre sozinho (sem mostrar janela) quando o PC está parado há 5 minutos, com a janela do Utilo fechada,
+        /// nenhuma janela de extensão na tela e nada em tela cheia (vídeo, jogo, apresentação).
+        /// </summary>
+        void TryQuietRestart()
+        {
+            try
+            {
+                if (!Config.AutoUpdate || !Addon.All.Any(a => a.Staged)) return;
+                if (IdleTime() < TimeSpan.FromMinutes(5)) return;
+                if (Windows.Cast<Window>().Any(w => w.IsVisible && w.ActualWidth > 1 && w.Left > -10000)) return;
+                if (SHQueryUserNotificationState(out int q) == 0 && (q == 2 || q == 3 || q == 4)) return;
+                Log.Write("reabrindo sozinho para trocar extensões: " + string.Join(", ", Addon.All.Where(a => a.Staged).Select(a => a.Id)));
+                _quietTimer.Stop();
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false });
+                ExitApp();
+            }
+            catch (Exception ex) { Log.Write("reabrir sozinho: " + ex.Message); }
+        }
+
+        static TimeSpan IdleTime()
+        {
+            var li = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
+            if (!GetLastInputInfo(ref li)) return TimeSpan.Zero;
+            return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+        [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+        void Balloon(string title, string text, bool update, bool silent = false)
         {
             _updateBalloon = update;
-            try { _tray?.ShowBalloon(title, text); } catch { }
+            _balloonClick = null;
+            try { _tray?.ShowBalloon(title, text, silent); } catch { }
         }
 
         /// <summary>Roda o instalador baixado e fecha o Utilo; o instalador abre ele de novo no fim.</summary>

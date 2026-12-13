@@ -360,7 +360,7 @@ namespace Utilo
                 sp.Children.Add(Ui.Card(eg));
             }
 
-            sp.Children.Add(Ui.SettingRow("Atualizar sozinho", "Baixa as versões novas sem atrapalhar e avisa quando estiver pronto.", Ui.Switch(App.Config.AutoUpdate, on =>
+            sp.Children.Add(Ui.SettingRow("Atualizar sozinho", "Procura a cada hora. As extensões se atualizam sozinhas; quando for o próprio Utilo, ele avisa.", Ui.Switch(App.Config.AutoUpdate, on =>
             {
                 App.Config.AutoUpdate = on; App.Config.Save();
             }), "\uE895"));

@@ -34,9 +34,16 @@ namespace Utilo.Addons
             return w;
         }
 
+        /// <summary>Marca um controle que usa a roda do mouse sozinho (roleta de horário...): a lista de fora não rola.</summary>
+        public static readonly DependencyProperty OwnWheelProperty =
+            DependencyProperty.RegisterAttached("OwnWheel", typeof(bool), typeof(SmoothWheel), new PropertyMetadata(false));
+        public static void SetOwnWheel(DependencyObject d, bool v) => d.SetValue(OwnWheelProperty, v);
+
         void OnWheel(object sender, MouseWheelEventArgs e)
         {
             if (e.Handled) return;
+            for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if ((bool)d.GetValue(OwnWheelProperty)) return;
             var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
             // lista interna que já chegou no fim: a roda passa para a lista de fora
             while (sv != null && sv.ScrollableHeight > 0 &&
