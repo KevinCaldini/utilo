@@ -378,7 +378,7 @@ SC.lembretes={dur:9.0,cam:[640,330,1.0],build(){
        ${lab('Mensagem')}<div class="box" style="height:44px;margin-bottom:10px"><span id="mm"></span></div>
        ${lab('Repetir')}<div style="display:flex;gap:6px;margin-bottom:12px"><span class="chip" id="c0" style="flex:none;padding:5px 10px">Não repetir</span><span class="chip" style="flex:none;padding:5px 10px">Todo dia</span><span class="chip" id="c2" style="flex:none;padding:5px 10px">Dias da semana</span></div>
        <div id="dw" style="display:flex;justify-content:space-between;margin-bottom:14px;opacity:0">${['D','S','T','Q','Q','S','S'].map((l,i)=>day(l,i>0&&i<6,'dd'+i)).join('')}</div>
-       ${lab('Horário')}<div style="display:flex;align-items:center;margin-bottom:12px"><div class="box" style="width:48px;text-align:center;font-size:14px" id="hh">09</div><span style="margin:0 6px;color:#ccc">:</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="mi">00</div></div>
+       ${lab('Horário')}<div style="display:flex;align-items:center;margin-bottom:12px"><span style="color:#ccc;font-size:13px;margin:0 10px 0 2px">Das</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="hh">09</div><span style="margin:0 6px;color:#ccc">:</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="mi">00</div><span style="color:#ccc;font-size:13px;margin:0 10px 0 14px">até</span><div class="box" style="width:48px;text-align:center;font-size:14px" id="uh">10</div><span style="margin:0 6px;color:#ccc">:</span><div class="box" style="width:48px;text-align:center;font-size:14px">00</div></div>
        <div class="card" style="padding:10px 14px"><div style="display:flex;align-items:center"><span style="color:#9BDCFF;margin-right:10px">🔊</span><span style="flex:1;font-size:13px">Ler em voz alta</span><span id="vsw">${sw('vs',false)}</span></div>
         <div id="dev" style="height:0;overflow:hidden"><div style="font-size:12px;font-weight:600;color:#A8A8A8;margin:8px 0 2px">Saída de som</div>
          <div style="display:flex;padding:6px 0;font-size:13px"><span style="flex:1">Padrão do Windows</span></div>
@@ -410,7 +410,7 @@ SC.lembretes={dur:9.0,cam:[640,330,1.0],build(){
   $('ca').style.opacity=t<2.3&&Math.floor(t*3)%2?1:0;
   const wk=t>3.2;$('c2').classList.toggle('on',wk);$('c0').classList.toggle('on',!wk);
   $('dw').style.opacity=EO(P(t,3.2,3.4));
-  const hh=t<3.45?'09':'14',mi=t<3.6?'00':'30';$('hh').textContent=hh;$('mi').textContent=mi;
+  const hh=t<3.45?'09':'14',mi=t<3.6?'00':'30';$('hh').textContent=hh;$('mi').textContent=mi;$('uh').textContent=t<3.75?'10':'16';
   const von=t>4.2;const v=$('vs');v.style.background=von?'#4CC2FF':'transparent';v.style.borderColor=von?'#4CC2FF':'#9A9A9A';const kn=v.querySelector('.kn');kn.style.left=(von?23:4)+'px';kn.style.background=von?'#000':'#CFCFCF';
   $('dev').style.height=(EO(P(t,4.2,4.45))*84)+'px';$('tick').style.opacity=t>4.9?1:0;
   $('sv').style.background=(t>5.35&&t<5.7)?'#47B1E8':'#4CC2FF';

@@ -27,6 +27,8 @@ namespace Utilo.Addons.Lembretes
         /// <summary>"HH:mm" ou vazio.</summary>
         public string Until { get; set; } = "";
         public bool Voice { get; set; }
+        /// <summary>Voz natural (Piper): "faber", "cadu" ou "jeff".</summary>
+        public string VoiceName { get; set; } = "faber";
         /// <summary>Nome da saída de som para a voz (vazio = a padrão do Windows).</summary>
         public string Device { get; set; } = "";
         public bool Enabled { get; set; } = true;

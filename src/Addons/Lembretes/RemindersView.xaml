@@ -230,34 +230,21 @@
                         </Border>
                     </StackPanel>
 
-                    <TextBlock x:Name="TimeLabel" Text="Horário" Style="{StaticResource Label}" Margin="2,16,0,6"/>
+                    <TextBlock Text="Horário" Style="{StaticResource Label}" Margin="2,16,0,6"/>
                     <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Das" FontSize="13" VerticalAlignment="Center" Margin="2,0,10,1" Foreground="#C8C8C8"/>
                         <TextBox x:Name="StartH" Style="{StaticResource TimeBox}"/>
                         <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
                         <TextBox x:Name="StartM" Style="{StaticResource TimeBox}"/>
+                        <TextBlock Text="até" FontSize="13" VerticalAlignment="Center" Margin="14,0,10,1" Foreground="#C8C8C8"/>
+                        <TextBox x:Name="UntilH" Style="{StaticResource TimeBox}"/>
+                        <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
+                        <TextBox x:Name="UntilM" Style="{StaticResource TimeBox}"/>
                     </StackPanel>
-
-                    <!-- PC desligado na hora: toca quando ligar, até o horário final -->
-                    <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                        <StackPanel>
-                            <Grid>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Text="Tocar quando o PC ligar" FontSize="13"/>
-                                    <TextBlock Text="Se ele estiver desligado no horário" Style="{StaticResource Hint}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="LateSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnLateChanged"/>
-                            </Grid>
-                            <StackPanel x:Name="LateBlock" Orientation="Horizontal" Margin="0,12,0,0">
-                                <TextBlock Text="Até" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,1" Foreground="#C8C8C8"/>
-                                <TextBox x:Name="UntilH" Style="{StaticResource TimeBox}"/>
-                                <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
-                                <TextBox x:Name="UntilM" Style="{StaticResource TimeBox}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
+                    <TextBlock Text="Toca uma vez nesse intervalo, mesmo se o PC ligar depois do início." Style="{StaticResource Hint}" Margin="2,6,0,14"/>
 
                     <!-- voz -->
-                    <Border Style="{StaticResource Card}" Margin="0,6,0,0">
+                    <Border Style="{StaticResource Card}" Margin="0">
                         <StackPanel>
                             <Grid>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -267,8 +254,15 @@
                                 <CheckBox x:Name="VoiceSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnVoiceChanged"/>
                             </Grid>
                             <StackPanel x:Name="VoiceBlock" Margin="0,10,0,0">
+                                <TextBlock Text="Voz" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <RadioButton x:Name="VoiceFaber" Style="{StaticResource Chip}" GroupName="voz" Content="Faber" Checked="OnVoicePicked"/>
+                                    <RadioButton x:Name="VoiceCadu" Style="{StaticResource Chip}" GroupName="voz" Content="Cadu" Checked="OnVoicePicked"/>
+                                    <RadioButton x:Name="VoiceJeff" Style="{StaticResource Chip}" GroupName="voz" Content="Jeff" Checked="OnVoicePicked"/>
+                                </StackPanel>
+                                <TextBlock x:Name="VoiceStatus" Style="{StaticResource Hint}" Margin="2,2,0,4" Visibility="Collapsed"/>
                                 <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="Saída de som" Style="{StaticResource Section}" Margin="0,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Saída de som" Style="{StaticResource Section}" Margin="0,8,0,0" VerticalAlignment="Center"/>
                                     <Button Style="{StaticResource Pill}" HorizontalAlignment="Right" Click="OnTestVoice" Padding="10,0,12,0" Height="28">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="0,1,7,0"/>

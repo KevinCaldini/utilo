@@ -4,6 +4,7 @@ using System.IO;
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -27,7 +28,7 @@ namespace Utilo.Addons.Lembretes
             Shell.Log($"tocou \"{r.Title}\" ({(quiet ? "não incomodar: aviso próprio" : notify != null ? "notificação do Windows" : "sem hub: aviso próprio")})");
             if (quiet || notify == null) AlertWindow.Show(r, open);
             else notify(Title(r), Body(r), open);
-            if (r.Voice) Voice.Speak(Speech(r), r.Device);
+            if (r.Voice) Voice.Speak(Speech(r), r.Device, r.VoiceName);
         }
 
         public static string Title(Reminder r) => string.IsNullOrWhiteSpace(r.Title) ? "Lembrete" : r.Title.Trim();
@@ -83,31 +84,50 @@ namespace Utilo.Addons.Lembretes
             return list;
         }
 
-        public static void Speak(string text, string device)
+        /// <summary>Fala com a voz natural (Piper) na saída escolhida; sem ela, cai na voz do Windows.</summary>
+        public static void Speak(string text, string device, string voice = "faber")
         {
-            Sta(() =>
+            Task.Run(async () =>
             {
-                dynamic v = New();
-                if (v == null) return;
-                try
+                string wav = null;
+                try { wav = await Piper.SynthAsync(text, voice); }
+                catch (Exception ex) { Shell.Log("voz natural: " + ex.Message); }
+                Sta(() =>
                 {
-                    dynamic pt = v.GetVoices("Language=416");
-                    if (pt.Count > 0) v.Voice = pt.Item(0);
-                }
-                catch { }
-                if (!string.IsNullOrEmpty(device))
-                {
+                    dynamic v = New();
+                    if (v == null) return;
+                    if (!string.IsNullOrEmpty(device))
+                    {
+                        try
+                        {
+                            dynamic outs = v.GetAudioOutputs();
+                            for (int i = 0; i < outs.Count; i++)
+                                if (outs.Item(i).GetDescription() == device) { v.AudioOutput = outs.Item(i); break; }
+                        }
+                        catch (Exception ex) { Shell.Log("saída de som \"" + device + "\": " + ex.Message); }
+                    }
+                    v.Volume = 100;
+                    if (wav != null)
+                    {
+                        try
+                        {
+                            dynamic fs = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpFileStream"));
+                            fs.Open(wav, 0, false);
+                            try { v.SpeakStream(fs, 0); } finally { fs.Close(); }
+                            return;
+                        }
+                        catch (Exception ex) { Shell.Log("tocar voz natural: " + ex.Message); }
+                        finally { try { File.Delete(wav); } catch { } }
+                    }
                     try
                     {
-                        dynamic outs = v.GetAudioOutputs();
-                        for (int i = 0; i < outs.Count; i++)
-                            if (outs.Item(i).GetDescription() == device) { v.AudioOutput = outs.Item(i); break; }
+                        dynamic pt = v.GetVoices("Language=416");
+                        if (pt.Count > 0) v.Voice = pt.Item(0);
                     }
-                    catch (Exception ex) { Shell.Log("saída de som \"" + device + "\": " + ex.Message); }
-                }
-                v.Volume = 100;
-                v.Speak(text, 0);
-            }, false);
+                    catch { }
+                    v.Speak(text, 0);
+                }, false);
+            });
         }
 
         static object New()

@@ -25,6 +25,7 @@ namespace Utilo.Addons.Lembretes
         DateTime _date = DateTime.Today;
         DateTime _month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
         string _device = "";
+        string _voice = "faber";
         Action _confirmed;
 
         public RemindersView(PanelWindow panel)
@@ -130,16 +131,16 @@ namespace Utilo.Addons.Lembretes
             _date = e.Date.Date < DateTime.Today && e.Repeat == "nunca" && r == null ? DateTime.Today : e.Date.Date;
             _month = new DateTime(_date.Year, _date.Month, 1);
             SetTime(StartH, StartM, e.Start);
-            bool late = Reminder.TryTime(e.Until, out _);
-            LateSwitch.IsChecked = late;
-            SetTime(UntilH, UntilM, late ? e.Until : Plus(e.Start, 60));
+            SetTime(UntilH, UntilM, Reminder.TryTime(e.Until, out _) ? e.Until : e.Start);
             VoiceSwitch.IsChecked = e.Voice;
+            _voice = Piper.Find(e.VoiceName).Id;
+            (_voice == "cadu" ? VoiceCadu : _voice == "jeff" ? VoiceJeff : VoiceFaber).IsChecked = true;
             _device = e.Device ?? "";
             DeleteButton.Visibility = r == null ? Visibility.Collapsed : Visibility.Visible;
             ErrorText.Visibility = Visibility.Collapsed;
             UpdateBlocks();
             BuildCalendar();
-            if (e.Voice) LoadDevices();
+            if (e.Voice) { LoadDevices(); PrepareVoice(); }
             EditScroll.ScrollToTop();
             Show("edit", 1);
             Dispatcher.BeginInvoke(new Action(() => { TitleBox.Focus(); TitleBox.CaretIndex = TitleBox.Text.Length; }), System.Windows.Threading.DispatcherPriority.Input);
@@ -163,18 +164,16 @@ namespace Utilo.Addons.Lembretes
         }
 
         void OnRepeatChanged(object sender, RoutedEventArgs e) { if (IsLoaded) UpdateBlocks(); }
-        void OnLateChanged(object sender, RoutedEventArgs e) => UpdateBlocks();
         void OnVoiceChanged(object sender, RoutedEventArgs e)
         {
             UpdateBlocks();
-            if (VoiceSwitch.IsChecked == true) LoadDevices();
+            if (VoiceSwitch.IsChecked == true) { LoadDevices(); PrepareVoice(); }
         }
 
         void UpdateBlocks()
         {
             DaysRow.Visibility = RepWeek.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             DateBlock.Visibility = RepNever.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-            LateBlock.Visibility = LateSwitch.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             VoiceBlock.Visibility = VoiceSwitch.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -186,13 +185,9 @@ namespace Utilo.Addons.Lembretes
             if (title.Length == 0) { Error("Dê um título ao lembrete."); TitleBox.Focus(); return; }
             var start = GetTime(StartH, StartM);
             if (start == null) { Error("Horário inválido."); StartH.Focus(); return; }
-            string until = "";
-            if (LateSwitch.IsChecked == true)
-            {
-                until = GetTime(UntilH, UntilM);
-                if (until == null) { Error("Horário final inválido."); UntilH.Focus(); return; }
-                if (until == start) until = "";
-            }
+            var until = GetTime(UntilH, UntilM);
+            if (until == null) { Error("Horário final inválido."); UntilH.Focus(); return; }
+            if (until == start) until = "";
             var days = DaysRow.Children.OfType<ToggleButton>().Where(d => d.IsChecked == true).Select(d => int.Parse((string)d.Tag)).ToList();
             if (Repeat == "semana" && days.Count == 0) { Error("Escolha pelo menos um dia da semana."); return; }
 
@@ -205,6 +200,7 @@ namespace Utilo.Addons.Lembretes
             r.Start = start;
             r.Until = until;
             r.Voice = VoiceSwitch.IsChecked == true;
+            r.VoiceName = _voice;
             r.Device = _device;
             r.Enabled = true;
             r.SnoozeUntil = null;
@@ -246,6 +242,8 @@ namespace Utilo.Addons.Lembretes
                 // dois dígitos na hora: pula para os minutos
                 if (hour && b.IsKeyboardFocusWithin && b.Text.Length == 2 && b.CaretIndex == 2)
                     (b == StartH ? StartM : UntilM).Focus();
+                else if (b == StartM && b.IsKeyboardFocusWithin && b.Text.Length == 2 && b.CaretIndex == 2)
+                    UntilH.Focus();
             };
             b.PreviewKeyDown += (s, e) =>
             {
@@ -363,11 +361,36 @@ namespace Utilo.Addons.Lembretes
             }
         }
 
+        void OnVoicePicked(object sender, RoutedEventArgs e)
+        {
+            _voice = sender == VoiceCadu ? "cadu" : sender == VoiceJeff ? "jeff" : "faber";
+            if (IsLoaded && VoiceSwitch.IsChecked == true) PrepareVoice();
+        }
+
+        // a voz é baixada uma vez só (Piper, roda no PC); enquanto isso o "Ouvir" usa a voz do Windows
+        void PrepareVoice()
+        {
+            var id = _voice;
+            if (Piper.Ready(id)) { VoiceStatus.Visibility = Visibility.Collapsed; return; }
+            VoiceStatus.Text = "Baixando a voz (só na primeira vez)...";
+            VoiceStatus.Visibility = Visibility.Visible;
+            Task.Run(async () =>
+            {
+                bool ok = await Piper.EnsureAsync(id);
+                _ = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_voice != id) return;
+                    if (ok) VoiceStatus.Visibility = Visibility.Collapsed;
+                    else VoiceStatus.Text = "Não deu para baixar a voz agora. Vou usar a voz do Windows até conseguir.";
+                }));
+            });
+        }
+
         void OnTestVoice(object sender, RoutedEventArgs e)
         {
             var r = new Reminder { Title = TitleBox.Text.Trim(), Message = MsgBox.Text.Trim(), Start = GetTime(StartH, StartM) ?? "" };
             if (r.Title.Length == 0 && r.Message.Length == 0) r.Title = "Teste do lembrete";
-            Voice.Speak(string.IsNullOrWhiteSpace(r.Message) ? "Lembrete: " + Alert.Title(r) : Alert.Title(r) + ". " + r.Message, _device);
+            Voice.Speak(string.IsNullOrWhiteSpace(r.Message) ? "Lembrete: " + Alert.Title(r) : Alert.Title(r) + ". " + r.Message, _device, _voice);
         }
 
         // ---------------- confirmação que sobe dentro da tela ----------------
