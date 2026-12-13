@@ -124,48 +124,42 @@ namespace Utilo
             {
                 if (busy || (DateTime.Now - last).TotalMilliseconds < 250) return;
                 busy = true;
-                var sb = new Storyboard();
-                Timeline Keys(DependencyObject target, DependencyProperty prop, params (double t, double v)[] keys)
+                double total = 0;
+                // animação direta em cada transformação (sem Storyboard: ele não acha alvos que não estão na árvore)
+                void Keys(Animatable target, DependencyProperty prop, params (double t, double v)[] keys)
                 {
-                    var k = new DoubleAnimationUsingKeyFrames();
+                    var k = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
                     foreach (var (t, v) in keys)
                         k.KeyFrames.Add(new EasingDoubleKeyFrame(v, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(t)), new SineEase { EasingMode = EasingMode.EaseInOut }));
-                    Storyboard.SetTarget(k, target);
-                    Storyboard.SetTargetProperty(k, new PropertyPath(prop));
-                    sb.Children.Add(k);
-                    return k;
+                    total = Math.Max(total, keys[^1].t);
+                    target.BeginAnimation(prop, k);
                 }
-                double total;
                 switch (kind)
                 {
                     case "swing":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (110, 16), (240, -12), (360, 7), (470, -3), (580, 0));
-                        total = 580; break;
+                        break;
                     case "pulse":
                         Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (150, 1.13), (300, 0.97), (420, 1));
                         Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (150, 1.13), (300, 0.97), (420, 1));
-                        total = 420; break;
+                        break;
                     case "drip":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (160, -16), (300, -16), (460, 4), (560, 0));
-                        total = 560; break;
+                        break;
                     case "rewind":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (560, -360));
                         Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (280, 0.9), (560, 1));
                         Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.9), (560, 1));
-                        total = 560; break;
+                        break;
                     default:
                         Keys(move, TranslateTransform.YProperty, (0, 0), (150, -3.2), (290, 0), (360, 0));
                         Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (150, 1.04), (290, 0.93), (380, 1));
                         Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (150, 0.97), (290, 1.05), (380, 1));
-                        total = 380; break;
+                        break;
                 }
-                sb.Completed += (_, __) =>
-                {
-                    busy = false; last = DateTime.Now;
-                    sb.Remove(canvas);
-                    rot.Angle = 0; move.Y = 0; scale.ScaleX = scale.ScaleY = 1;
-                };
-                sb.Begin(canvas, true);
+                var done = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(total + 30) };
+                done.Tick += (_, __) => { done.Stop(); busy = false; last = DateTime.Now; };
+                done.Start();
             }
 
             // o gesto começa quando o mouse entra no que é clicável em volta do ícone (card, botão, linha)
