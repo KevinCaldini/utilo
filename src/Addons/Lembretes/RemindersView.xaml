@@ -1,0 +1,316 @@
+<UserControl x:Class="Utilo.Addons.Lembretes.RemindersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <!-- botão quadrado com borda fina (novo lembrete) -->
+            <Style x:Key="SquareButton" TargetType="Button">
+                <Setter Property="Foreground" Value="#E6E6E6"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Width" Value="32"/>
+                <Setter Property="Height" Value="32"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#4CC2FF"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/>
+                                    <Setter Property="Foreground" Value="#000000"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- dia da semana: bolinha, azul quando marcado -->
+            <Style x:Key="DayToggle" TargetType="ToggleButton">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Foreground" Value="#E6E6E6"/>
+                <Setter Property="Width" Value="34"/>
+                <Setter Property="Height" Value="34"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" CornerRadius="17" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" TextElement.FontSize="12"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/></Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#4CC2FF"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/>
+                                    <Setter Property="Foreground" Value="#000000"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- caixa de hora (HH ou mm) -->
+            <Style x:Key="TimeBox" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
+                <Setter Property="Width" Value="48"/>
+                <Setter Property="MaxLength" Value="2"/>
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+                <Setter Property="FontSize" Value="14"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- cabeçalho -->
+        <Grid Margin="18,14,14,10" MinHeight="28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Path x:Name="HeadIcon" Width="18" Height="18" Stretch="Uniform" Stroke="#E6E6E6" StrokeThickness="1.4" VerticalAlignment="Center"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Data="M10,2.5 C7.2,2.5 5,4.7 5,7.5 V11 L3.5,13.5 H16.5 L15,11 V7.5 C15,4.7 12.8,2.5 10,2.5 Z M8,15.5 C8.3,16.6 9.1,17.3 10,17.3 C10.9,17.3 11.7,16.6 12,15.5"/>
+            <Button x:Name="BackButton" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="-6,-4,-4,-4" Click="OnBack" ToolTip="Voltar" Visibility="Collapsed">
+                <Path Width="12" Height="12" Stretch="Uniform" Data="M9,2 L3,8 L9,14 M3,8 H16"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"
+                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Button>
+            <TextBlock x:Name="HeaderText" Grid.Column="1" Margin="12,0,8,1" Text="Lembretes" Style="{StaticResource PageTitle}"/>
+            <Button x:Name="NewButton" Grid.Column="2" Style="{StaticResource SquareButton}" Width="28" Height="28" Margin="0,-2,0,-2" Click="OnNew" ToolTip="Novo lembrete">
+                <Path Width="11" Height="11" Stretch="Uniform" Data="M8,1 V15 M1,8 H15" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            </Button>
+        </Grid>
+
+        <!-- lista -->
+        <Grid x:Name="ListPage" Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid Margin="18,2,16,8">
+                <TextBlock x:Name="CountText" Text="Seus lembretes" FontSize="12" FontWeight="SemiBold" Foreground="#A8A8A8"/>
+                <TextBlock x:Name="CountNumber" HorizontalAlignment="Right" FontSize="12" Foreground="#7E7E7E"/>
+            </Grid>
+            <ListBox x:Name="List" Grid.Row="1" Style="{StaticResource PlainList}" Padding="12,0,12,6" PreviewMouseLeftButtonUp="OnListClick">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
+                                            <ContentPresenter Margin="14,11,14,12"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/>
+                                            <Setter TargetName="Mark" Property="Opacity" Value="1"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Opacity="{Binding RowOpacity}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- hora grande à esquerda -->
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,14,0" MinWidth="52">
+                                <TextBlock Text="{Binding Time}" FontSize="20" FontFamily="Segoe UI Variable Display, Segoe UI" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                    <TextBlock Text="{Binding RepeatGlyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#9A9A9A"
+                                               VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                    <TextBlock Text="{Binding When}" FontSize="11.5" Foreground="#9A9A9A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Text="&#xE767;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#9BDCFF"
+                                               VerticalAlignment="Center" Margin="8,1,0,0" Visibility="{Binding VoiceVisibility}" ToolTip="Lê em voz alta"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding Enabled, Mode=OneWay}" Click="OnToggle"
+                                      VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel x:Name="Empty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40" Visibility="Collapsed">
+                <Path Width="36" Height="36" Stretch="Uniform" Stroke="#6A6A6A" StrokeThickness="1.2" HorizontalAlignment="Center"
+                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M10,2.5 C7.2,2.5 5,4.7 5,7.5 V11 L3.5,13.5 H16.5 L15,11 V7.5 C15,4.7 12.8,2.5 10,2.5 Z M8,15.5 C8.3,16.6 9.1,17.3 10,17.3 C10.9,17.3 11.7,16.6 12,15.5"/>
+                <TextBlock Text="Nenhum lembrete ainda" Foreground="#A8A8A8" FontSize="13" Margin="0,10,0,14" HorizontalAlignment="Center"/>
+                <Button Style="{StaticResource AccentPill}" Content="Criar lembrete" HorizontalAlignment="Center" Click="OnNew"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- criar / editar -->
+        <Grid x:Name="EditPage" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <ScrollViewer x:Name="EditScroll" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="12,0,12,10">
+                    <TextBlock Text="Título" Style="{StaticResource Label}"/>
+                    <TextBox x:Name="TitleBox" Style="{StaticResource FieldBox}" Tag="Ex.: Tomar remédio" Margin="0,0,0,14" MaxLength="80"/>
+
+                    <TextBlock Text="Mensagem" Style="{StaticResource Label}"/>
+                    <TextBox x:Name="MsgBox" Style="{StaticResource MultiBox}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="400"
+                             MinLines="3" MaxLines="6" VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" Padding="8,7,8,9"/>
+
+                    <TextBlock Text="Repetir" Style="{StaticResource Label}" Margin="2,16,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="RepNever" Style="{StaticResource Chip}" GroupName="rep" Content="Não repetir" Checked="OnRepeatChanged"/>
+                        <RadioButton x:Name="RepDaily" Style="{StaticResource Chip}" GroupName="rep" Content="Todo dia" Checked="OnRepeatChanged"/>
+                        <RadioButton x:Name="RepWeek" Style="{StaticResource Chip}" GroupName="rep" Content="Dias da semana" Checked="OnRepeatChanged"/>
+                    </StackPanel>
+
+                    <!-- dias da semana -->
+                    <UniformGrid x:Name="DaysRow" Rows="1" Columns="7" Margin="0,12,0,0" Visibility="Collapsed">
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="0" Content="D" ToolTip="Domingo"/>
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="1" Content="S" ToolTip="Segunda"/>
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="2" Content="T" ToolTip="Terça"/>
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="3" Content="Q" ToolTip="Quarta"/>
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="4" Content="Q" ToolTip="Quinta"/>
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="5" Content="S" ToolTip="Sexta"/>
+                        <ToggleButton Style="{StaticResource DayToggle}" Tag="6" Content="S" ToolTip="Sábado"/>
+                    </UniformGrid>
+
+                    <!-- data (só quando não repete): calendário pequeno -->
+                    <StackPanel x:Name="DateBlock">
+                        <TextBlock Text="Data" Style="{StaticResource Label}" Margin="2,16,0,6"/>
+                        <Border Style="{StaticResource Card}" Padding="10,8,10,10" Margin="0">
+                            <StackPanel>
+                                <Grid Margin="4,0,0,6">
+                                    <TextBlock x:Name="MonthText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource IconButton}" Width="28" Height="28" Click="OnPrevMonth" ToolTip="Mês anterior">
+                                            <TextBlock Text="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/>
+                                        </Button>
+                                        <Button Style="{StaticResource IconButton}" Width="28" Height="28" Click="OnNextMonth" ToolTip="Próximo mês">
+                                            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                                <UniformGrid Rows="1" Columns="7" Margin="0,0,0,2">
+                                    <TextBlock Text="D" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="S" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="T" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Q" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Q" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="S" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="S" Foreground="#8A8A8A" FontSize="11" HorizontalAlignment="Center"/>
+                                </UniformGrid>
+                                <UniformGrid x:Name="DaysGrid" Rows="6" Columns="7"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <TextBlock x:Name="TimeLabel" Text="Horário" Style="{StaticResource Label}" Margin="2,16,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="StartH" Style="{StaticResource TimeBox}"/>
+                        <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
+                        <TextBox x:Name="StartM" Style="{StaticResource TimeBox}"/>
+                    </StackPanel>
+
+                    <!-- PC desligado na hora: toca quando ligar, até o horário final -->
+                    <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Tocar quando o PC ligar" FontSize="13"/>
+                                    <TextBlock Text="Se ele estiver desligado no horário" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                                <CheckBox x:Name="LateSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnLateChanged"/>
+                            </Grid>
+                            <StackPanel x:Name="LateBlock" Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="Até" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,1" Foreground="#C8C8C8"/>
+                                <TextBox x:Name="UntilH" Style="{StaticResource TimeBox}"/>
+                                <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
+                                <TextBox x:Name="UntilM" Style="{StaticResource TimeBox}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- voz -->
+                    <Border Style="{StaticResource Card}" Margin="0,6,0,0">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE767;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="#9BDCFF" VerticalAlignment="Center" Margin="0,1,10,0"/>
+                                    <TextBlock Text="Ler em voz alta" FontSize="13" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <CheckBox x:Name="VoiceSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnVoiceChanged"/>
+                            </Grid>
+                            <StackPanel x:Name="VoiceBlock" Margin="0,10,0,0">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Text="Saída de som" Style="{StaticResource Section}" Margin="0,0,0,0" VerticalAlignment="Center"/>
+                                    <Button Style="{StaticResource Pill}" HorizontalAlignment="Right" Click="OnTestVoice" Padding="10,0,12,0" Height="28">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="0,1,7,0"/>
+                                            <TextBlock Text="Ouvir" FontSize="12" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                                <StackPanel x:Name="DeviceList" Margin="-10,0,-10,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+            <Border Grid.Row="1" Background="#26000000" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="ErrorText" Foreground="#FFB04C" FontSize="12" TextWrapping="Wrap" Margin="14,10,14,0" Visibility="Collapsed"/>
+                    <Grid Margin="12,10">
+                        <Button x:Name="DeleteButton" Style="{StaticResource Pill}" Content="Apagar" HorizontalAlignment="Left" Click="OnDelete"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource Pill}" Content="Cancelar" Margin="0,0,8,0" Click="OnBack"/>
+                            <Button Style="{StaticResource AccentPill}" Content="Salvar" MinWidth="76" Click="OnSave"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- confirmação: sobe de baixo, dentro da própria tela -->
+        <Grid x:Name="Confirm" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="10">
+            <Border x:Name="ConfirmDim" Background="#99000000" MouseLeftButtonUp="OnConfirmDim"/>
+            <Border x:Name="ConfirmSheet" VerticalAlignment="Bottom" Margin="12,0,12,12" CornerRadius="8" Background="#2C2C2C"
+                    BorderBrush="#26FFFFFF" BorderThickness="1" Padding="16,14,16,14">
+                <Border.RenderTransform><TranslateTransform x:Name="ConfirmSlide"/></Border.RenderTransform>
+                <StackPanel>
+                    <TextBlock Text="Apagar este lembrete?" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ConfirmDetail" FontSize="12" Foreground="#A8A8A8" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                        <Button Style="{StaticResource Pill}" Content="Cancelar" Margin="0,0,8,0" Click="OnConfirmNo" MinWidth="76"/>
+                        <Button Style="{StaticResource DangerPill}" Content="Apagar" Click="OnConfirmYes" MinWidth="76"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

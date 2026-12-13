@@ -510,6 +510,36 @@
       "cor": "#4F6BED",
       "destaque": true,
       "tamanho": 48386
+    },
+    {
+      "id": "lembretes",
+      "assembly": "Utilo.Lembretes.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Lembretes",
+      "resumo": "Avisa na hora marcada, com notificação do Windows e leitura em voz alta.",
+      "detalhes": "Crie lembretes com título, mensagem, data e horário. Eles chegam como notificação do Windows e, se o \"Não incomodar\" estiver ligado, o Utilo mostra o próprio aviso no canto da tela. Pode repetir todo dia ou em dias da semana escolhidos, e ler o lembrete em voz alta na saída de som que você preferir. Se o PC estiver desligado no horário, ele avisa assim que ligar, até o horário final que você marcar.",
+      "glyph": "M10,2.5 C7.2,2.5 5,4.7 5,7.5 V11 L3.5,13.5 H16.5 L15,11 V7.5 C15,4.7 12.8,2.5 10,2.5 Z M8,15.5 C8.3,16.6 9.1,17.3 10,17.3 C10.9,17.3 11.7,16.6 12,15.5",
+      "icone": [
+        [
+          "M9.1,1.2 H10.9 A0.9,0.9 0 0 1 10.9,3 H9.1 A0.9,0.9 0 0 1 9.1,1.2 Z",
+          "d"
+        ],
+        [
+          "M7.4,14.6 A2.6,2.6 0 0 0 12.6,14.6 Z",
+          "d"
+        ],
+        [
+          "M10,2.2 C6.7,2.2 4.6,4.8 4.6,7.9 V11 L3,13.5 C2.6,14.1 3.1,14.9 3.8,14.9 H16.2 C16.9,14.9 17.4,14.1 17,13.5 L15.4,11 V7.9 C15.4,4.8 13.3,2.2 10,2.2 Z",
+          "g"
+        ],
+        [
+          "S:M7.3,5.6 C6.8,6.2 6.5,7 6.5,7.9",
+          "w5"
+        ]
+      ],
+      "cor": "#E5484D",
+      "tamanho": 45916
     }
   ]
 }

@@ -285,7 +285,7 @@ namespace Utilo
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
-        static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast"); // o menu da bandeja já nasce no tema
+        static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast" or "AlertWindow"); // o menu da bandeja já nasce no tema
 
         static bool IsAddon(DependencyObject e)
         {

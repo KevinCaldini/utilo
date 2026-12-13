@@ -416,9 +416,17 @@ namespace Utilo
                 _hub?.RefreshUpdates();
                 Balloon($"Utilo {info.Version} está pronto", "Clique aqui para atualizar. Leva poucos segundos e o Utilo abre de novo sozinho.", true);
             }));
+            // as extensões (Lembretes) avisam pela notificação do Windows saindo do ícone do Utilo
+            AppDomain.CurrentDomain.SetData("Utilo.Notificar", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Balloon(t, m, false);
+                _balloonClick = click;
+            }))));
             _tray.BalloonClicked += () => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_updateBalloon) InstallUpdate();
+                var click = _balloonClick; _balloonClick = null;
+                if (click != null) { try { click(); } catch (Exception ex) { Log.Write("notificação: " + ex.Message); } }
+                else if (_updateBalloon) InstallUpdate();
                 else ShowHub(null);
             }));
             // primeira verificação alguns segundos depois de abrir, depois a cada 6 horas
@@ -452,9 +460,12 @@ namespace Utilo
             catch (Exception ex) { Log.Write("atualizar extensões: " + ex.Message); }
         }
 
+        Action _balloonClick;
+
         void Balloon(string title, string text, bool update)
         {
             _updateBalloon = update;
+            _balloonClick = null;
             try { _tray?.ShowBalloon(title, text); } catch { }
         }
 
