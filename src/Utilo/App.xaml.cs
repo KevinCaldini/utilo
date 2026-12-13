@@ -435,16 +435,20 @@ namespace Utilo
                 else if (_updateBalloon) InstallUpdate();
                 else ShowHub(null);
             }));
-            // primeira verificação alguns segundos depois de abrir, depois a cada 6 horas
+            // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
             _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             _updateTimer.Tick += async (s, e) =>
             {
-                _updateTimer.Interval = TimeSpan.FromHours(6);
+                _updateTimer.Interval = TimeSpan.FromHours(1);
                 if (!Config.AutoUpdate) return;
                 if (Updater.Ready == null) await Updater.BackgroundCheckAsync();
                 await AutoUpdateAddonsAsync();
             };
             _updateTimer.Start();
+            // extensão em uso que já baixou a versão nova: troca quando ninguém estiver mexendo no PC
+            _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _quietTimer.Tick += (s, e) => TryQuietRestart();
+            _quietTimer.Start();
         }
 
         // extensões instaladas com versão nova: as que não estão carregadas trocam na hora,
@@ -467,6 +471,40 @@ namespace Utilo
         }
 
         Action _balloonClick;
+        DispatcherTimer _quietTimer;
+
+        /// <summary>
+        /// Uma extensão que estava aberta ficou com a versão nova esperando. Para ela entrar sem pedir nada, o Utilo
+        /// reabre sozinho (sem mostrar janela) quando o PC está parado há 5 minutos, com a janela do Utilo fechada,
+        /// nenhuma janela de extensão na tela e nada em tela cheia (vídeo, jogo, apresentação).
+        /// </summary>
+        void TryQuietRestart()
+        {
+            try
+            {
+                if (!Config.AutoUpdate || !Addon.All.Any(a => a.Staged)) return;
+                if (IdleTime() < TimeSpan.FromMinutes(5)) return;
+                if (Windows.Cast<Window>().Any(w => w.IsVisible && w.ActualWidth > 1 && w.Left > -10000)) return;
+                if (SHQueryUserNotificationState(out int q) == 0 && (q == 2 || q == 3 || q == 4)) return;
+                Log.Write("reabrindo sozinho para trocar extensões: " + string.Join(", ", Addon.All.Where(a => a.Staged).Select(a => a.Id)));
+                _quietTimer.Stop();
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false });
+                ExitApp();
+            }
+            catch (Exception ex) { Log.Write("reabrir sozinho: " + ex.Message); }
+        }
+
+        static TimeSpan IdleTime()
+        {
+            var li = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
+            if (!GetLastInputInfo(ref li)) return TimeSpan.Zero;
+            return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+        [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
 
         void Balloon(string title, string text, bool update, bool silent = false)
         {
