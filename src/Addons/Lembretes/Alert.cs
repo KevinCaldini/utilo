@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Media;
+using System.Text;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,14 +27,18 @@ namespace Utilo.Addons.Lembretes
             bool quiet = Quiet();
             var notify = AppDomain.CurrentDomain.GetData("Utilo.Notificar") as Action<string, string, Action>;
             Shell.Log($"tocou \"{r.Title}\" ({(quiet ? "não incomodar: aviso próprio" : notify != null ? "notificação do Windows" : "sem hub: aviso próprio")})");
-            if (quiet || notify == null) AlertWindow.Show(r, open);
+            bool own = quiet || notify == null;
+            if (own) AlertWindow.Show(r, open);
+            else if (r.Voice) ((AppDomain.CurrentDomain.GetData("Utilo.NotificarMudo") as Action<string, string, Action>) ?? notify)(Title(r), Body(r), open);
             else notify(Title(r), Body(r), open);
-            if (r.Voice) Voice.Speak(Speech(r), r.Device, r.VoiceName);
+            // o sino curto toca primeiro; a voz só começa quando ele acaba
+            if (r.Voice) Voice.Speak(Speech(r), r.Device, r.VoiceName, true);
+            else if (own) Chime.Play();
         }
 
         public static string Title(Reminder r) => string.IsNullOrWhiteSpace(r.Title) ? "Lembrete" : r.Title.Trim();
         public static string Body(Reminder r) => string.IsNullOrWhiteSpace(r.Message) ? "Lembrete das " + r.Start : r.Message.Trim();
-        static string Speech(Reminder r) => string.IsNullOrWhiteSpace(r.Message) ? "Lembrete: " + Title(r) : Title(r) + ". " + r.Message.Trim();
+        public static string Speech(Reminder r) => string.IsNullOrWhiteSpace(r.Message) ? Title(r) : r.Message.Trim();
 
         // ---------------- "Não incomodar" ----------------
 
@@ -84,50 +89,60 @@ namespace Utilo.Addons.Lembretes
             return list;
         }
 
-        /// <summary>Fala com a voz natural (Piper) na saída escolhida; sem ela, cai na voz do Windows.</summary>
-        public static void Speak(string text, string device, string voice = "faber")
+        /// <summary>Fala com a voz natural (Piper) na saída escolhida; sem ela, cai na voz do Windows.
+        /// Com chime, toca antes o sino curto na mesma saída e só depois fala.</summary>
+        public static void Speak(string text, string device, string voice = "faber", bool chime = false)
         {
-            Task.Run(async () =>
+            var synth = Task.Run(async () =>
             {
-                string wav = null;
-                try { wav = await Piper.SynthAsync(text, voice); }
-                catch (Exception ex) { Shell.Log("voz natural: " + ex.Message); }
-                Sta(() =>
+                try { return await Piper.SynthAsync(text, voice); }
+                catch (Exception ex) { Shell.Log("voz natural: " + ex.Message); return null; }
+            });
+            Sta(() =>
+            {
+                dynamic v = New();
+                if (v == null) return;
+                if (!string.IsNullOrEmpty(device))
                 {
-                    dynamic v = New();
-                    if (v == null) return;
-                    if (!string.IsNullOrEmpty(device))
-                    {
-                        try
-                        {
-                            dynamic outs = v.GetAudioOutputs();
-                            for (int i = 0; i < outs.Count; i++)
-                                if (outs.Item(i).GetDescription() == device) { v.AudioOutput = outs.Item(i); break; }
-                        }
-                        catch (Exception ex) { Shell.Log("saída de som \"" + device + "\": " + ex.Message); }
-                    }
-                    v.Volume = 100;
-                    if (wav != null)
-                    {
-                        try
-                        {
-                            dynamic fs = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpFileStream"));
-                            fs.Open(wav, 0, false);
-                            try { v.SpeakStream(fs, 0); } finally { fs.Close(); }
-                            return;
-                        }
-                        catch (Exception ex) { Shell.Log("tocar voz natural: " + ex.Message); }
-                        finally { try { File.Delete(wav); } catch { } }
-                    }
                     try
                     {
-                        dynamic pt = v.GetVoices("Language=416");
-                        if (pt.Count > 0) v.Voice = pt.Item(0);
+                        dynamic outs = v.GetAudioOutputs();
+                        for (int i = 0; i < outs.Count; i++)
+                            if (outs.Item(i).GetDescription() == device) { v.AudioOutput = outs.Item(i); break; }
                     }
-                    catch { }
-                    v.Speak(text, 0);
-                }, false);
-            });
+                    catch (Exception ex) { Shell.Log("saída de som \"" + device + "\": " + ex.Message); }
+                }
+                v.Volume = 100;
+                if (chime) PlayWav(v, Chime.File());
+                string wav = null;
+                try { wav = synth.Wait(TimeSpan.FromSeconds(90)) ? synth.Result : null; } catch { }
+                if (wav != null)
+                {
+                    bool ok = PlayWav(v, wav);
+                    try { File.Delete(wav); } catch { }
+                    if (ok) return;
+                }
+                try
+                {
+                    dynamic pt = v.GetVoices("Language=416");
+                    if (pt.Count > 0) v.Voice = pt.Item(0);
+                }
+                catch { }
+                v.Speak(text, 0);
+            }, false);
+        }
+
+        static bool PlayWav(dynamic v, string wav)
+        {
+            if (wav == null || !File.Exists(wav)) return false;
+            try
+            {
+                dynamic fs = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpFileStream"));
+                fs.Open(wav, 0, false);
+                try { v.SpeakStream(fs, 0); } finally { fs.Close(); }
+                return true;
+            }
+            catch (Exception ex) { Shell.Log("tocar áudio: " + ex.Message); return false; }
         }
 
         static object New()
@@ -155,7 +170,6 @@ namespace Utilo.Addons.Lembretes
         readonly TranslateTransform _shift = new(0, 40);
         readonly Reminder _r;
         readonly Action _open;
-        SoundPlayer _sound;
 
         public static void Show(Reminder r, Action open)
         {
@@ -231,7 +245,7 @@ namespace Utilo.Addons.Lembretes
             };
             Content = card;
             ContentRendered += (_, __) => Place();
-            Closed += (_, __) => { Open.Remove(this); try { _sound?.Stop(); } catch { } Restack(); };
+            Closed += (_, __) => { Open.Remove(this); Restack(); };
         }
 
         static Button IconButton(string glyph, bool light)
@@ -300,7 +314,6 @@ namespace Utilo.Addons.Lembretes
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
             _shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(40, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
-            PlaySound();
         }
 
         // vários avisos ao mesmo tempo ficam empilhados, o mais novo embaixo
@@ -319,24 +332,68 @@ namespace Utilo.Addons.Lembretes
             }
         }
 
-        void PlaySound()
-        {
-            try
-            {
-                var wav = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", "Alarm01.wav");
-                if (File.Exists(wav)) { _sound = new SoundPlayer(wav); _sound.Play(); }
-                else SystemSounds.Exclamation.Play();
-            }
-            catch { }
-        }
-
         void Dismiss()
         {
-            try { _sound?.Stop(); } catch { }
             var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(150));
             a.Completed += (_, __) => Close();
             BeginAnimation(OpacityProperty, a);
             _shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(20, TimeSpan.FromMilliseconds(150)));
+        }
+    }
+
+    /// <summary>Sino curto ("pirim") gerado na hora: duas notas de sino que somem rápido, menos de um segundo.</summary>
+    public static class Chime
+    {
+        static string _file;
+
+        public static string File()
+        {
+            if (_file != null && System.IO.File.Exists(_file)) return _file;
+            var path = System.IO.Path.Combine(Store.Root, "sino.wav");
+            try
+            {
+                if (!System.IO.File.Exists(path)) System.IO.File.WriteAllBytes(path, Make());
+                _file = path;
+            }
+            catch (Exception ex) { Shell.Log("sino: " + ex.Message); }
+            return _file;
+        }
+
+        public static void Play()
+        {
+            try { var f = File(); if (f != null) new SoundPlayer(f).Play(); else SystemSounds.Asterisk.Play(); }
+            catch { }
+        }
+
+        static byte[] Make()
+        {
+            const int rate = 44100;
+            int n = (int)(rate * 0.95);
+            var pcm = new short[n];
+            // E6 e depois A6, com parciais de sino (inarmônicos) e queda exponencial
+            (double f, double at)[] notes = { (1318.5, 0.0), (1760.0, 0.13) };
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / rate, sum = 0;
+                foreach (var (f, at) in notes)
+                {
+                    double u = t - at;
+                    if (u < 0) continue;
+                    double env = Math.Min(1, u / 0.004) * Math.Exp(-u / 0.22);
+                    sum += env * (Math.Sin(2 * Math.PI * f * u) + 0.28 * Math.Sin(2 * Math.PI * f * 2.76 * u) * Math.Exp(-u / 0.08)
+                                  + 0.12 * Math.Sin(2 * Math.PI * f * 5.4 * u) * Math.Exp(-u / 0.04));
+                }
+                double fade = i > n - 2000 ? (n - i) / 2000.0 : 1;
+                pcm[i] = (short)Math.Max(short.MinValue, Math.Min(short.MaxValue, sum * 0.32 * fade * short.MaxValue));
+            }
+            using var ms = new MemoryStream();
+            using var w = new BinaryWriter(ms);
+            w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + n * 2); w.Write(Encoding.ASCII.GetBytes("WAVE"));
+            w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+            w.Write(Encoding.ASCII.GetBytes("data")); w.Write(n * 2);
+            foreach (var x in pcm) w.Write(x);
+            w.Flush();
+            return ms.ToArray();
         }
     }
 }

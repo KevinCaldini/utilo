@@ -87,7 +87,102 @@ namespace Utilo
                 }
                 catch { }
             }
-            return new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
+            var vb = new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
+            Animated(vb, canvas, a.Id);
+            return vb;
+        }
+
+        // ---------------- ícone que se mexe ao passar o mouse ----------------
+
+        /// <summary>Cada extensão ganha um gesto curto quando o mouse passa no card, no botão ou na linha dela:
+        /// o sino balança, o microfone pulsa, o conta-gotas pinga, o Tempo Reverso volta no tempo; o resto dá um pulinho.</summary>
+        static void Animated(Viewbox vb, Canvas canvas, string id)
+        {
+            var scale = new ScaleTransform(1, 1);
+            var rot = new RotateTransform(0);
+            var move = new TranslateTransform(0, 0);
+            canvas.RenderTransform = new TransformGroup { Children = { scale, rot, move } };
+            string kind = id switch
+            {
+                "lembretes" => "swing",
+                "microfone" or "espiar" or "pip" => "pulse",
+                "contagotas" => "drip",
+                "temporeverso" => "rewind",
+                _ => "hop",
+            };
+            canvas.RenderTransformOrigin = kind switch
+            {
+                "swing" => new Point(0.5, 0.08),
+                "drip" => new Point(0.25, 0.85),
+                "hop" => new Point(0.5, 1),
+                _ => new Point(0.5, 0.5),
+            };
+            bool busy = false;
+            DateTime last = DateTime.MinValue;
+
+            void Play()
+            {
+                if (busy || (DateTime.Now - last).TotalMilliseconds < 250) return;
+                busy = true;
+                var sb = new Storyboard();
+                Timeline Keys(DependencyObject target, DependencyProperty prop, params (double t, double v)[] keys)
+                {
+                    var k = new DoubleAnimationUsingKeyFrames();
+                    foreach (var (t, v) in keys)
+                        k.KeyFrames.Add(new EasingDoubleKeyFrame(v, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(t)), new SineEase { EasingMode = EasingMode.EaseInOut }));
+                    Storyboard.SetTarget(k, target);
+                    Storyboard.SetTargetProperty(k, new PropertyPath(prop));
+                    sb.Children.Add(k);
+                    return k;
+                }
+                double total;
+                switch (kind)
+                {
+                    case "swing":
+                        Keys(rot, RotateTransform.AngleProperty, (0, 0), (110, 16), (240, -12), (360, 7), (470, -3), (580, 0));
+                        total = 580; break;
+                    case "pulse":
+                        Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (150, 1.13), (300, 0.97), (420, 1));
+                        Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (150, 1.13), (300, 0.97), (420, 1));
+                        total = 420; break;
+                    case "drip":
+                        Keys(rot, RotateTransform.AngleProperty, (0, 0), (160, -16), (300, -16), (460, 4), (560, 0));
+                        total = 560; break;
+                    case "rewind":
+                        Keys(rot, RotateTransform.AngleProperty, (0, 0), (560, -360));
+                        Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (280, 0.9), (560, 1));
+                        Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.9), (560, 1));
+                        total = 560; break;
+                    default:
+                        Keys(move, TranslateTransform.YProperty, (0, 0), (150, -3.2), (290, 0), (360, 0));
+                        Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (150, 1.04), (290, 0.93), (380, 1));
+                        Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (150, 0.97), (290, 1.05), (380, 1));
+                        total = 380; break;
+                }
+                sb.Completed += (_, __) =>
+                {
+                    busy = false; last = DateTime.Now;
+                    sb.Remove(canvas);
+                    rot.Angle = 0; move.Y = 0; scale.ScaleX = scale.ScaleY = 1;
+                };
+                sb.Begin(canvas, true);
+            }
+
+            // o gesto começa quando o mouse entra no que é clicável em volta do ícone (card, botão, linha)
+            vb.Loaded += (_, __) =>
+            {
+                FrameworkElement host = vb;
+                DependencyObject d = vb;
+                for (int i = 0; i < 8 && d != null; i++)
+                {
+                    d = VisualTreeHelper.GetParent(d);
+                    if (d is System.Windows.Controls.Primitives.ButtonBase || d is ListBoxItem || (d is FrameworkElement fe && fe.Cursor == System.Windows.Input.Cursors.Hand))
+                    { host = (FrameworkElement)d; break; }
+                }
+                if (vb.Tag is FrameworkElement old && old != host) old.MouseEnter -= OnEnter;
+                if (vb.Tag != host) { host.MouseEnter += OnEnter; vb.Tag = host; }
+            };
+            void OnEnter(object s, System.Windows.Input.MouseEventArgs e) => Play();
         }
 
         /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,

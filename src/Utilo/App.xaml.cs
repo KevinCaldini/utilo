@@ -422,6 +422,12 @@ namespace Utilo
                 Balloon(t, m, false);
                 _balloonClick = click;
             }))));
+            // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
+            AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Balloon(t, m, false, true);
+                _balloonClick = click;
+            }))));
             _tray.BalloonClicked += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 var click = _balloonClick; _balloonClick = null;
@@ -462,11 +468,11 @@ namespace Utilo
 
         Action _balloonClick;
 
-        void Balloon(string title, string text, bool update)
+        void Balloon(string title, string text, bool update, bool silent = false)
         {
             _updateBalloon = update;
             _balloonClick = null;
-            try { _tray?.ShowBalloon(title, text); } catch { }
+            try { _tray?.ShowBalloon(title, text, silent); } catch { }
         }
 
         /// <summary>Roda o instalador baixado e fecha o Utilo; o instalador abre ele de novo no fim.</summary>

@@ -26,6 +26,7 @@ namespace Utilo.Addons.Lembretes
         DateTime _month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
         string _device = "";
         string _voice = "faber";
+        readonly TimePicker _start = new(), _until = new();
         Action _confirmed;
 
         public RemindersView(PanelWindow panel)
@@ -33,7 +34,10 @@ namespace Utilo.Addons.Lembretes
             InitializeComponent();
             _panel = panel;
             PreviewKeyDown += OnKey;
-            foreach (var b in new[] { StartH, StartM, UntilH, UntilM }) TimeField(b);
+            StartHost.Content = _start;
+            UntilHost.Content = _until;
+            _start.Changed += () => ErrorText.Visibility = Visibility.Collapsed;
+            _until.Changed += () => ErrorText.Visibility = Visibility.Collapsed;
             Store.Changed += () => { if (_page == "list") Refresh(); };
         }
 
@@ -130,8 +134,8 @@ namespace Utilo.Addons.Lembretes
             foreach (ToggleButton d in DaysRow.Children) d.IsChecked = e.Days.Contains(int.Parse((string)d.Tag));
             _date = e.Date.Date < DateTime.Today && e.Repeat == "nunca" && r == null ? DateTime.Today : e.Date.Date;
             _month = new DateTime(_date.Year, _date.Month, 1);
-            SetTime(StartH, StartM, e.Start);
-            SetTime(UntilH, UntilM, Reminder.TryTime(e.Until, out _) ? e.Until : e.Start);
+            _start.Value = e.Start;
+            _until.Value = Reminder.TryTime(e.Until, out _) ? e.Until : e.Start;
             VoiceSwitch.IsChecked = e.Voice;
             _voice = Piper.Find(e.VoiceName).Id;
             (_voice == "cadu" ? VoiceCadu : _voice == "jeff" ? VoiceJeff : VoiceFaber).IsChecked = true;
@@ -183,10 +187,8 @@ namespace Utilo.Addons.Lembretes
         {
             var title = TitleBox.Text.Trim();
             if (title.Length == 0) { Error("Dê um título ao lembrete."); TitleBox.Focus(); return; }
-            var start = GetTime(StartH, StartM);
-            if (start == null) { Error("Horário inválido."); StartH.Focus(); return; }
-            var until = GetTime(UntilH, UntilM);
-            if (until == null) { Error("Horário final inválido."); UntilH.Focus(); return; }
+            var start = _start.Value;
+            var until = _until.Value;
             if (until == start) until = "";
             var days = DaysRow.Children.OfType<ToggleButton>().Where(d => d.IsChecked == true).Select(d => int.Parse((string)d.Tag)).ToList();
             if (Repeat == "semana" && days.Count == 0) { Error("Escolha pelo menos um dia da semana."); return; }
@@ -224,58 +226,6 @@ namespace Utilo.Addons.Lembretes
             if (_editing == null) return;
             var id = _editing.Id;
             AskConfirm(Alert.Title(_editing), () => { Store.Remove(id); Show("list", -1); });
-        }
-
-        // ---------------- horário ----------------
-
-        void TimeField(TextBox b)
-        {
-            bool hour = b == StartH || b == UntilH;
-            b.PreviewTextInput += (s, e) => e.Handled = !e.Text.All(char.IsDigit);
-            DataObject.AddPastingHandler(b, (s, e) => e.CancelCommand());
-            b.GotKeyboardFocus += (s, e) => b.Dispatcher.BeginInvoke(new Action(b.SelectAll));
-            b.PreviewMouseLeftButtonDown += (s, e) => { if (!b.IsKeyboardFocusWithin) { e.Handled = true; b.Focus(); } };
-            b.LostKeyboardFocus += (s, e) => Normalize(b, hour);
-            b.TextChanged += (s, e) =>
-            {
-                ErrorText.Visibility = Visibility.Collapsed;
-                // dois dígitos na hora: pula para os minutos
-                if (hour && b.IsKeyboardFocusWithin && b.Text.Length == 2 && b.CaretIndex == 2)
-                    (b == StartH ? StartM : UntilM).Focus();
-                else if (b == StartM && b.IsKeyboardFocusWithin && b.Text.Length == 2 && b.CaretIndex == 2)
-                    UntilH.Focus();
-            };
-            b.PreviewKeyDown += (s, e) =>
-            {
-                int step = e.Key == Key.Up ? 1 : e.Key == Key.Down ? -1 : 0;
-                if (step == 0) return;
-                e.Handled = true;
-                int max = hour ? 24 : 60;
-                int.TryParse(b.Text, out int v);
-                v = ((v + step) % max + max) % max;
-                b.Text = v.ToString("00");
-                b.SelectAll();
-            };
-        }
-
-        static void Normalize(TextBox b, bool hour)
-        {
-            if (!int.TryParse(b.Text, out int v)) v = 0;
-            v = Math.Max(0, Math.Min(hour ? 23 : 59, v));
-            b.Text = v.ToString("00");
-        }
-
-        static void SetTime(TextBox h, TextBox m, string hhmm)
-        {
-            if (!Reminder.TryTime(hhmm, out var t)) t = new TimeSpan(9, 0, 0);
-            h.Text = t.Hours.ToString("00");
-            m.Text = t.Minutes.ToString("00");
-        }
-
-        static string GetTime(TextBox h, TextBox m)
-        {
-            if (!int.TryParse(h.Text, out int hh) || !int.TryParse(m.Text, out int mm) || hh > 23 || mm > 59) return null;
-            return $"{hh:00}:{mm:00}";
         }
 
         // ---------------- calendário ----------------
@@ -388,9 +338,9 @@ namespace Utilo.Addons.Lembretes
 
         void OnTestVoice(object sender, RoutedEventArgs e)
         {
-            var r = new Reminder { Title = TitleBox.Text.Trim(), Message = MsgBox.Text.Trim(), Start = GetTime(StartH, StartM) ?? "" };
-            if (r.Title.Length == 0 && r.Message.Length == 0) r.Title = "Teste do lembrete";
-            Voice.Speak(string.IsNullOrWhiteSpace(r.Message) ? "Lembrete: " + Alert.Title(r) : Alert.Title(r) + ". " + r.Message, _device, _voice);
+            var r = new Reminder { Title = TitleBox.Text.Trim(), Message = MsgBox.Text.Trim(), Start = _start.Value };
+            if (r.Title.Length == 0 && r.Message.Length == 0) r.Message = "Este é o teste do lembrete.";
+            Voice.Speak(Alert.Speech(r), _device, _voice, true);
         }
 
         // ---------------- confirmação que sobe dentro da tela ----------------

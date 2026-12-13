@@ -56,14 +56,6 @@
                     </Setter.Value>
                 </Setter>
             </Style>
-            <!-- caixa de hora (HH ou mm) -->
-            <Style x:Key="TimeBox" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
-                <Setter Property="Width" Value="48"/>
-                <Setter Property="MaxLength" Value="2"/>
-                <Setter Property="HorizontalContentAlignment" Value="Center"/>
-                <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
-                <Setter Property="FontSize" Value="14"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -233,13 +225,9 @@
                     <TextBlock Text="Horário" Style="{StaticResource Label}" Margin="2,16,0,6"/>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Das" FontSize="13" VerticalAlignment="Center" Margin="2,0,10,1" Foreground="#C8C8C8"/>
-                        <TextBox x:Name="StartH" Style="{StaticResource TimeBox}"/>
-                        <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
-                        <TextBox x:Name="StartM" Style="{StaticResource TimeBox}"/>
-                        <TextBlock Text="até" FontSize="13" VerticalAlignment="Center" Margin="14,0,10,1" Foreground="#C8C8C8"/>
-                        <TextBox x:Name="UntilH" Style="{StaticResource TimeBox}"/>
-                        <TextBlock Text=":" FontSize="16" Margin="5,0,5,2" VerticalAlignment="Center" Foreground="#C8C8C8"/>
-                        <TextBox x:Name="UntilM" Style="{StaticResource TimeBox}"/>
+                        <ContentControl x:Name="StartHost" Focusable="False"/>
+                        <TextBlock Text="até" FontSize="13" VerticalAlignment="Center" Margin="16,0,10,1" Foreground="#C8C8C8"/>
+                        <ContentControl x:Name="UntilHost" Focusable="False"/>
                     </StackPanel>
                     <TextBlock Text="Toca uma vez nesse intervalo, mesmo se o PC ligar depois do início." Style="{StaticResource Hint}" Margin="2,6,0,14"/>
 
