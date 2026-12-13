@@ -1,5 +1,13 @@
 # Notas de atualização do Utilo
 
+## 1.3.0
+- Nova extensão "Lembretes": crie lembretes com título, mensagem, data e um intervalo de horário. Pode repetir todo dia ou em dias da semana escolhidos, e toca uma vez dentro do intervalo, mesmo se o PC ligar depois do início. Chega como notificação do Windows e, no "Não incomodar", o Utilo mostra o próprio aviso no canto, com "Adiar 10 min". Também pode ler a mensagem em voz alta, com voz masculina natural (Faber, Cadu ou Jeff), na saída de som que você escolher. Antes da voz toca um sino curto.
+- Horário em roleta, como o do Windows 11: gira com a roda do mouse (acelera quando você gira rápido), arrastando ou pelas setinhas.
+- Ícones animados: os ícones das extensões se mexem ao passar o mouse (na bandeja, nos favoritos da barra lateral e em Meus Apps).
+- Atualização automática: o Utilo procura versões novas a cada hora. As extensões se atualizam sozinhas, e as que estiverem abertas entram quando o PC ficar parado.
+- Correção: no carrossel da Loja, a transição dos cards dos lados não aparecia com a janela menor.
+- Visual: o primeiro ícone da barra lateral agora fica alinhado com a borda de cima do conteúdo.
+
 ## 1.2.1
 - Correção: o painel do Microfone abria estreito, com o volume sumido e os nomes das entradas cortados. Agora ele abre sempre na largura certa.
 
