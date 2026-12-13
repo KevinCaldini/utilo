@@ -224,7 +224,8 @@ namespace Utilo
         {
             // Barra fixa como a da Microsoft Store: só ícones, sem expandir; o nome aparece na dica ao passar o mouse.
             _navTop.Children.Clear();
-            _navTop.Children.Add(new Border { Height = 6 });
+            // o primeiro item começa na mesma linha da borda de cima do conteúdo
+            _navTop.Margin = new Thickness(0, -2, 0, 0);
             _navTop.Children.Add(NavPage("\uE80F", "Loja", "loja"));
             _navTop.Children.Add(NavPage("\uE8F1", "Meus Apps", "meusapps"));
 
