@@ -440,7 +440,9 @@ namespace Utilo
                 }
                 var bmp = BitmapSource.Create(pw, ph, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Bgra32, null, px, pw * 4);
                 bmp.Freeze();
-                var brush = new ImageBrush(bmp) { Stretch = Stretch.Fill };
+                // posição fixa no palco: sem isso a máscara se estica até os cards de fora (que passam da borda)
+                // e, com a janela menor, a transição ia parar longe dos cards
+                var brush = new ImageBrush(bmp) { Stretch = Stretch.Fill, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, W, H), TileMode = TileMode.None };
                 RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
                 brush.Freeze();
                 _stage.OpacityMask = brush;
