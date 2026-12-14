@@ -1,5 +1,9 @@
 # Notas de atualização do Utilo
 
+## 1.3.1
+- Correção: em uma situação rara, ao abrir a tela principal, o Utilo chegava a reservar dezenas de GB de memória e deixava o PC lento. Agora ele vigia a própria memória: se passar de 3 GB, reabre sozinho na bandeja em poucos segundos e devolve a memória, e anota o que estava aberto para a causa ser corrigida de vez.
+- Lembretes 1.0.1: o sino e a voz tocam direto na saída de som escolhida, sem passar pelo sistema de voz antigo do Windows.
+
 ## 1.3.0
 - Nova extensão "Lembretes": crie lembretes com título, mensagem, data e um intervalo de horário. Pode repetir todo dia ou em dias da semana escolhidos, e toca uma vez dentro do intervalo, mesmo se o PC ligar depois do início. Chega como notificação do Windows e, no "Não incomodar", o Utilo mostra o próprio aviso no canto, com "Adiar 10 min". Também pode ler a mensagem em voz alta, com voz masculina natural (Faber, Cadu ou Jeff), na saída de som que você escolher. Antes da voz toca um sino curto.
 - Horário em roleta, como o do Windows 11: gira com a roda do mouse (acelera quando você gira rápido), arrastando ou pelas setinhas.
