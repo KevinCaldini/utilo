@@ -236,6 +236,7 @@ namespace Utilo
 
             CreateTray();
             SetupUpdates();
+            StartMemoryGuard();
             _host = new AddonHost();
             _hotkeys = new Hotkeys();
             _hotkeys.Pressed += id => { var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
@@ -303,8 +304,48 @@ namespace Utilo
 
         public void ShowHub(string page)
         {
+            long before = PrivateMB();
             _hub ??= new HubWindow(this);
             _hub.BringUp(page);
+            // registra a memória ao abrir a tela e alguns segundos depois (para achar qualquer pulo)
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            t.Tick += (_, __) => { t.Stop(); Log.Write($"tela aberta ({page ?? "loja"}): memória {before} MB -> {PrivateMB()} MB"); };
+            t.Start();
+        }
+
+        static long PrivateMB()
+        {
+            try { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / (1024 * 1024); } catch { return 0; }
+        }
+
+        DispatcherTimer _memTimer;
+        long _memLogged;
+
+        /// <summary>
+        /// Vigia de memória: o Utilo normal fica em 150 a 300 MB. Se um dia passar de 3 GB (já aconteceu uma vez de
+        /// reservar 52 GB e travar o PC), ele anota o que estava aberto e reabre sozinho na bandeja, devolvendo a memória.
+        /// </summary>
+        void StartMemoryGuard()
+        {
+            _memTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            _memTimer.Tick += (_, __) =>
+            {
+                long mb = PrivateMB();
+                if (mb > 1024 && mb > _memLogged + 512)
+                {
+                    _memLogged = mb;
+                    var open = string.Join(", ", Windows.Cast<Window>().Where(w => w.IsVisible).Select(w => w.GetType().Name + (w.WindowState == WindowState.Maximized ? " (maximizada)" : "")));
+                    Log.Write($"memória alta: {mb} MB; janelas abertas: {(open.Length > 0 ? open : "nenhuma")}");
+                }
+                if (mb > 3072)
+                {
+                    _memTimer.Stop();
+                    Log.Write("memória passou de 3 GB: reabrindo o Utilo para devolver a memória");
+                    try { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false }); } catch { }
+                    ExitApp();
+                }
+            };
+            _memTimer.Start();
         }
 
         /// <summary>Aciona a ferramenta de uma extensão (linha de Meus Apps, favorito ou atalho de teclado).</summary>
