@@ -113,12 +113,14 @@ namespace Utilo.Addons.Lembretes
                     catch (Exception ex) { Shell.Log("saída de som \"" + device + "\": " + ex.Message); }
                 }
                 v.Volume = 100;
-                if (chime) PlayWav(v, Chime.File());
+                // o áudio (sino e voz natural) toca direto na saída escolhida, sem passar pelo SAPI:
+                // o SAPI lendo WAV reservava dezenas de GB de memória de uma vez
+                if (chime) WaveOut.Play(Chime.File(), device);
                 string wav = null;
                 try { wav = synth.Wait(TimeSpan.FromSeconds(90)) ? synth.Result : null; } catch { }
                 if (wav != null)
                 {
-                    bool ok = PlayWav(v, wav);
+                    bool ok = WaveOut.Play(wav, device);
                     try { File.Delete(wav); } catch { }
                     if (ok) return;
                 }
@@ -130,19 +132,6 @@ namespace Utilo.Addons.Lembretes
                 catch { }
                 v.Speak(text, 0);
             }, false);
-        }
-
-        static bool PlayWav(dynamic v, string wav)
-        {
-            if (wav == null || !File.Exists(wav)) return false;
-            try
-            {
-                dynamic fs = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpFileStream"));
-                fs.Open(wav, 0, false);
-                try { v.SpeakStream(fs, 0); } finally { fs.Close(); }
-                return true;
-            }
-            catch (Exception ex) { Shell.Log("tocar áudio: " + ex.Message); return false; }
         }
 
         static object New()
@@ -395,5 +384,126 @@ namespace Utilo.Addons.Lembretes
             w.Flush();
             return ms.ToArray();
         }
+    }
+
+    /// <summary>
+    /// Toca um WAV PCM na saída de som escolhida (winmm), do começo ao fim, e só então volta. Lê o arquivo inteiro
+    /// (centenas de KB) e confere o cabeçalho, sem confiar em tamanhos que vêm nele.
+    /// </summary>
+    public static class WaveOut
+    {
+        public static bool Play(string path, string device)
+        {
+            if (path == null || !File.Exists(path)) return false;
+            try
+            {
+                var bytes = File.ReadAllBytes(path);
+                if (bytes.Length < 44 || bytes.Length > 64 * 1024 * 1024) return false;
+                if (Encoding.ASCII.GetString(bytes, 0, 4) != "RIFF" || Encoding.ASCII.GetString(bytes, 8, 4) != "WAVE") return false;
+                WAVEFORMATEX fmt = default;
+                bool haveFmt = false;
+                int dataOff = -1, dataLen = 0, pos = 12;
+                while (pos + 8 <= bytes.Length)
+                {
+                    string id = Encoding.ASCII.GetString(bytes, pos, 4);
+                    long len = BitConverter.ToUInt32(bytes, pos + 4);
+                    int body = pos + 8;
+                    long avail = bytes.Length - body;
+                    if (id == "fmt " && avail >= 16)
+                    {
+                        fmt.wFormatTag = BitConverter.ToUInt16(bytes, body);
+                        fmt.nChannels = BitConverter.ToUInt16(bytes, body + 2);
+                        fmt.nSamplesPerSec = BitConverter.ToUInt32(bytes, body + 4);
+                        fmt.nAvgBytesPerSec = BitConverter.ToUInt32(bytes, body + 8);
+                        fmt.nBlockAlign = BitConverter.ToUInt16(bytes, body + 12);
+                        fmt.wBitsPerSample = BitConverter.ToUInt16(bytes, body + 14);
+                        haveFmt = true;
+                    }
+                    else if (id == "data")
+                    {
+                        dataOff = body;
+                        // o piper às vezes deixa o tamanho em aberto: vale o que tem no arquivo
+                        dataLen = (int)Math.Min(len == 0 ? avail : len, avail);
+                        break;
+                    }
+                    if (len > avail) break;
+                    pos = body + (int)len + (int)(len & 1);
+                }
+                if (!haveFmt || dataOff < 0 || dataLen <= 0 || fmt.wFormatTag != 1 || fmt.nBlockAlign == 0) return false;
+                dataLen -= dataLen % fmt.nBlockAlign;
+                fmt.wFormatTag = 1; fmt.cbSize = 0;
+
+                using var done = new AutoResetEvent(false);
+                int devId = Find(device);
+                if (waveOutOpen(out var h, devId, ref fmt, done.SafeWaitHandle.DangerousGetHandle(), IntPtr.Zero, CALLBACK_EVENT) != 0
+                    && (devId == WAVE_MAPPER || waveOutOpen(out h, WAVE_MAPPER, ref fmt, done.SafeWaitHandle.DangerousGetHandle(), IntPtr.Zero, CALLBACK_EVENT) != 0))
+                    return false;
+                var data = Marshal.AllocHGlobal(dataLen);
+                var hdrPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEHDR>());
+                try
+                {
+                    Marshal.Copy(bytes, dataOff, data, dataLen);
+                    var hdr = new WAVEHDR { lpData = data, dwBufferLength = (uint)dataLen };
+                    Marshal.StructureToPtr(hdr, hdrPtr, false);
+                    int size = Marshal.SizeOf<WAVEHDR>();
+                    done.WaitOne(200); // o aviso de "aberto"
+                    waveOutPrepareHeader(h, hdrPtr, size);
+                    waveOutWrite(h, hdrPtr, size);
+                    double secs = (double)dataLen / Math.Max(1, fmt.nAvgBytesPerSec);
+                    var limit = DateTime.Now.AddSeconds(secs + 5);
+                    while (DateTime.Now < limit)
+                    {
+                        done.WaitOne(100);
+                        var cur = Marshal.PtrToStructure<WAVEHDR>(hdrPtr);
+                        if ((cur.dwFlags & WHDR_DONE) != 0) break;
+                    }
+                    waveOutReset(h);
+                    waveOutUnprepareHeader(h, hdrPtr, size);
+                    return true;
+                }
+                finally
+                {
+                    waveOutClose(h);
+                    Marshal.FreeHGlobal(data);
+                    Marshal.FreeHGlobal(hdrPtr);
+                }
+            }
+            catch (Exception ex) { Shell.Log("tocar áudio: " + ex.Message); return false; }
+        }
+
+        // o winmm corta o nome em 31 letras: compara pelo começo
+        static int Find(string device)
+        {
+            if (string.IsNullOrEmpty(device)) return WAVE_MAPPER;
+            int n = waveOutGetNumDevs();
+            for (int i = 0; i < n; i++)
+            {
+                if (waveOutGetDevCaps(i, out var caps, Marshal.SizeOf<WAVEOUTCAPS>()) != 0) continue;
+                var name = caps.szPname?.Trim() ?? "";
+                if (name.Length > 0 && (device.StartsWith(name, StringComparison.OrdinalIgnoreCase) || name.StartsWith(device, StringComparison.OrdinalIgnoreCase)))
+                    return i;
+            }
+            return WAVE_MAPPER;
+        }
+
+        const int WAVE_MAPPER = -1;
+        const int CALLBACK_EVENT = 0x50000;
+        const uint WHDR_DONE = 1;
+
+        [StructLayout(LayoutKind.Sequential, Pack = 2)]
+        struct WAVEFORMATEX { public ushort wFormatTag, nChannels; public uint nSamplesPerSec, nAvgBytesPerSec; public ushort nBlockAlign, wBitsPerSample, cbSize; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct WAVEHDR { public IntPtr lpData; public uint dwBufferLength, dwBytesRecorded; public IntPtr dwUser; public uint dwFlags, dwLoops; public IntPtr lpNext, reserved; }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct WAVEOUTCAPS { public ushort wMid, wPid; public uint vDriverVersion; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname; public uint dwFormats; public ushort wChannels, wReserved1; public uint dwSupport; }
+
+        [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int waveOutGetDevCaps(int id, out WAVEOUTCAPS caps, int size);
+        [DllImport("winmm.dll")] static extern int waveOutOpen(out IntPtr h, int id, ref WAVEFORMATEX fmt, IntPtr callback, IntPtr inst, int flags);
+        [DllImport("winmm.dll")] static extern int waveOutPrepareHeader(IntPtr h, IntPtr hdr, int size);
+        [DllImport("winmm.dll")] static extern int waveOutUnprepareHeader(IntPtr h, IntPtr hdr, int size);
+        [DllImport("winmm.dll")] static extern int waveOutWrite(IntPtr h, IntPtr hdr, int size);
+        [DllImport("winmm.dll")] static extern int waveOutReset(IntPtr h);
+        [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr h);
     }
 }
