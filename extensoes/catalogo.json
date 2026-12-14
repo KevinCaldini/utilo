@@ -514,7 +514,7 @@
     {
       "id": "lembretes",
       "assembly": "Utilo.Lembretes.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Lembretes",
       "resumo": "Avisa na hora marcada, com notificação do Windows e leitura em voz alta.",
@@ -539,7 +539,7 @@
         ]
       ],
       "cor": "#E5484D",
-      "tamanho": 54528
+      "tamanho": 55480
     }
   ]
 }
