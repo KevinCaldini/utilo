@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using static Utilo.Addons.Moldura.Native;
@@ -9,9 +10,15 @@ namespace Utilo.Addons.Moldura
     /// Uma faixa da moldura: janela em camadas (WS_EX_LAYERED) com transparência por pixel, que deixa todo clique passar
     /// (WS_EX_TRANSPARENT), nunca fica ativa (WS_EX_NOACTIVATE) e não aparece no Alt+Tab nem na barra (WS_EX_TOOLWINDOW).
     /// A imagem é entregue ao Windows por UpdateLayeredWindow e descartada na hora: a faixa não guarda bitmap nenhum.
+    /// No estilo Nativo, o próprio Windows desfoca o que está atrás (acrílico do DWM, como a barra de tarefas); a faixa
+    /// ganha um recorte (região) no formato da moldura para o desfoque não vazar para dentro da tela.
     /// </summary>
     sealed class Piece : NativeWindow
     {
+        bool _acrylic;
+        uint _tint;
+        bool _hasRegion;
+
         public Piece(RECT r, IntPtr owner, bool topmost)
         {
             CreateHandle(new CreateParams
@@ -58,11 +65,24 @@ namespace Utilo.Addons.Moldura
             base.WndProc(ref m);
         }
 
+        /// <summary>Liga ou desliga o desfoque acrílico do Windows atrás da faixa. Devolve false se o Windows recusar.</summary>
+        public bool Acrylic(bool on, uint tint)
+        {
+            if (Handle == IntPtr.Zero) return false;
+            if (on == _acrylic && (!on || tint == _tint)) return true;
+            bool ok = SetAccent(Handle, on ? 4 /*ACCENT_ENABLE_ACRYLICBLURBEHIND*/ : 0, tint);
+            if (!ok) return false;
+            _acrylic = on; _tint = tint;
+            if (!on && _hasRegion) { SetWindowRgn(Handle, IntPtr.Zero, true); _hasRegion = false; }
+            return true;
+        }
+
         /// <summary>Desenha a faixa (pixels da tela) e entrega ao Windows, já na posição e no tamanho certos.</summary>
         public unsafe void Paint(RECT r, Shape shape, Look look, RECT monitor)
         {
             int w = r.Width, h = r.Height;
             if (Handle == IntPtr.Zero || w <= 0 || h <= 0) return;
+            List<RECT> runs = _acrylic ? new List<RECT>() : null;
             IntPtr screen = IntPtr.Zero, mem = IntPtr.Zero, dib = IntPtr.Zero, old = IntPtr.Zero;
             try
             {
@@ -80,25 +100,39 @@ namespace Utilo.Addons.Moldura
                     double sy = r.Top + y + 0.5;
                     double v = (sy - monitor.Top) / mh;
                     uint* row = px + (long)y * w;
+                    int runStart = -1;
                     for (int x = 0; x < w; x++)
                     {
                         double sx = r.Left + x + 0.5;
                         double d = shape.Distance(sx, sy);
-                        double a = d + 0.5;               // cobertura da moldura (borda suavizada de 1 px)
-                        if (a <= 0) { row[x] = 0; continue; }
-                        if (a > 1) a = 1;
+                        double cov = d + 0.5;             // cobertura da moldura (borda suavizada de 1 px)
+                        if (cov <= 0)
+                        {
+                            row[x] = 0;
+                            if (runStart >= 0) { runs?.Add(new RECT { Left = runStart, Top = y, Right = x, Bottom = y + 1 }); runStart = -1; }
+                            continue;
+                        }
+                        if (runStart < 0) runStart = x;
+                        if (cov > 1) cov = 1;
                         look.Color((sx - monitor.Left) / mw, v, out float cr, out float cg, out float cb);
-                        // fio fino na beirada de dentro, como a borda das janelas do Windows 11
+                        // camada da cor (opaca, ou véu sobre o acrílico) e, por cima, o fio fino da beirada de dentro
+                        float ta = look.Alpha;
+                        float pr = cr * ta, pg = cg * ta, pb = cb * ta, pa = ta;
                         double line = 1 - Math.Abs(d - 0.5);
                         if (line > 0 && look.LineAlpha > 0)
                         {
-                            float l = (float)(line * look.LineAlpha);
-                            cr += (look.LineR - cr) * l; cg += (look.LineG - cg) * l; cb += (look.LineB - cb) * l;
+                            float la = (float)(line * look.LineAlpha);
+                            pr = look.LineR * la + pr * (1 - la);
+                            pg = look.LineG * la + pg * (1 - la);
+                            pb = look.LineB * la + pb * (1 - la);
+                            pa = la + pa * (1 - la);
                         }
-                        uint A = (uint)Math.Round(a * 255);
-                        uint R = (uint)Math.Clamp(Math.Round(cr * a), 0, 255), G = (uint)Math.Clamp(Math.Round(cg * a), 0, 255), B = (uint)Math.Clamp(Math.Round(cb * a), 0, 255);
+                        float k = (float)cov;
+                        uint A = (uint)Math.Clamp(Math.Round(pa * k * 255), 0, 255);
+                        uint R = (uint)Math.Clamp(Math.Round(pr * k), 0, A), G = (uint)Math.Clamp(Math.Round(pg * k), 0, A), B = (uint)Math.Clamp(Math.Round(pb * k), 0, A);
                         row[x] = (A << 24) | (R << 16) | (G << 8) | B;
                     }
+                    if (runStart >= 0) runs?.Add(new RECT { Left = runStart, Top = y, Right = w, Bottom = y + 1 });
                 }
 
                 var pos = new POINT { X = r.Left, Y = r.Top };
@@ -115,44 +149,108 @@ namespace Utilo.Addons.Moldura
                 if (mem != IntPtr.Zero) DeleteDC(mem);
                 if (screen != IntPtr.Zero) ReleaseDC(IntPtr.Zero, screen);
             }
+            if (runs != null) Clip(runs, w, h);
         }
 
+        /// <summary>Recorta a janela no formato da moldura (o desfoque do Windows segue o recorte). O Windows passa a ser dono da região.</summary>
+        unsafe void Clip(List<RECT> runs, int w, int h)
+        {
+            // linhas iguais seguidas viram um retângulo só (as faixas retas viram poucos retângulos)
+            var merged = new List<RECT>(runs.Count);
+            foreach (var rr in runs)
+            {
+                int j = merged.Count - 1;
+                while (j >= 0 && merged[j].Bottom == rr.Top && !(merged[j].Left == rr.Left && merged[j].Right == rr.Right)) j--;
+                if (j >= 0 && merged[j].Bottom == rr.Top && merged[j].Left == rr.Left && merged[j].Right == rr.Right)
+                {
+                    var m = merged[j]; m.Bottom = rr.Bottom; merged[j] = m;
+                }
+                else merged.Add(rr);
+            }
+            int n = merged.Count;
+            int bytes = 32 + n * 16;
+            var buf = new byte[bytes];
+            fixed (byte* p = buf)
+            {
+                int* hd = (int*)p;
+                hd[0] = 32; hd[1] = 1 /*RDH_RECTANGLES*/; hd[2] = n; hd[3] = n * 16;
+                hd[4] = 0; hd[5] = 0; hd[6] = w; hd[7] = h;
+                RECT* rc = (RECT*)(p + 32);
+                for (int i = 0; i < n; i++) rc[i] = merged[i];
+                IntPtr rgn = n == 0 ? CreateRectRgn(0, 0, 0, 0) : ExtCreateRegion(IntPtr.Zero, (uint)bytes, (IntPtr)p);
+                if (rgn == IntPtr.Zero) return;
+                if (SetWindowRgn(Handle, rgn, true) == 0) DeleteObject(rgn); // aceita: o Windows apaga quando trocar
+                else _hasRegion = true;
+            }
+        }
+
+        static bool SetAccent(IntPtr h, int state, uint tint)
+        {
+            var accent = new ACCENT_POLICY { AccentState = state, AccentFlags = state == 0 ? 0 : 2, GradientColor = tint };
+            int size = Marshal.SizeOf<ACCENT_POLICY>();
+            IntPtr p = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.StructureToPtr(accent, p, false);
+                var data = new WINCOMPATTRDATA { Attribute = 19 /*WCA_ACCENT_POLICY*/, Data = p, SizeOfData = size };
+                return SetWindowCompositionAttribute(h, ref data);
+            }
+            catch { return false; }
+            finally { Marshal.FreeHGlobal(p); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct ACCENT_POLICY { public int AccentState, AccentFlags; public uint GradientColor; public int AnimationId; }
+        [StructLayout(LayoutKind.Sequential)] struct WINCOMPATTRDATA { public int Attribute; public IntPtr Data; public int SizeOfData; }
+        [DllImport("user32.dll")] static extern bool SetWindowCompositionAttribute(IntPtr h, ref WINCOMPATTRDATA data);
+        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+        [DllImport("gdi32.dll")] static extern IntPtr ExtCreateRegion(IntPtr xform, uint count, IntPtr data);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
     }
 
-    /// <summary>O "buraco" da moldura: a área de trabalho menos a espessura, com os cantos arredondados.</summary>
+    /// <summary>O "buraco" da moldura: a área de trabalho menos a espessura, com cada canto no seu raio.</summary>
     readonly struct Shape
     {
-        readonly double _cx, _cy, _hx, _hy, _r;
+        readonly double _cx, _cy, _hx, _hy, _tl, _tr, _bl, _br;
         readonly bool _empty;
 
-        public Shape(RECT work, int thickness, int radius)
+        public Shape(RECT work, int thickness, int tl, int tr, int bl, int br)
         {
             double l = work.Left + thickness, t = work.Top + thickness, r = work.Right - thickness, b = work.Bottom - thickness;
             _empty = r <= l || b <= t;
             _cx = (l + r) / 2; _cy = (t + b) / 2;
             _hx = Math.Max(0, (r - l) / 2); _hy = Math.Max(0, (b - t) / 2);
-            _r = Math.Min(radius, Math.Min(_hx, _hy));
+            double max = Math.Min(_hx, _hy);
+            _tl = Math.Min(tl, max); _tr = Math.Min(tr, max); _bl = Math.Min(bl, max); _br = Math.Min(br, max);
         }
 
         /// <summary>Distância (px) até a beirada do buraco: negativa dentro dele (sem moldura), positiva na moldura.</summary>
         public double Distance(double x, double y)
         {
             if (_empty) return 1e6;
-            double qx = Math.Abs(x - _cx) - (_hx - _r), qy = Math.Abs(y - _cy) - (_hy - _r);
+            double rad = x < _cx ? (y < _cy ? _tl : _bl) : (y < _cy ? _tr : _br);
+            double qx = Math.Abs(x - _cx) - (_hx - rad), qy = Math.Abs(y - _cy) - (_hy - rad);
             double ox = Math.Max(qx, 0), oy = Math.Max(qy, 0);
-            return Math.Sqrt(ox * ox + oy * oy) + Math.Min(Math.Max(qx, qy), 0) - _r;
+            return Math.Sqrt(ox * ox + oy * oy) + Math.Min(Math.Max(qx, qy), 0) - rad;
         }
     }
 
-    /// <summary>Cor da moldura em cada ponto: Mica (papel de parede desfocado e tingido) ou cor sólida.</summary>
+    /// <summary>
+    /// Cor da moldura em cada ponto. Nativo: véu da cor do tema sobre o acrílico do Windows (ou, sem acrílico, sobre o
+    /// papel de parede desfocado). Preto e Branco: cor sólida.
+    /// </summary>
     sealed class Look
     {
         float _r, _g, _b, _tint;
         Backdrop _back;
+        public float Alpha = 1;
         public float LineR, LineG, LineB, LineAlpha;
+        /// <summary>Usa o acrílico do Windows (o desfoque vem do DWM).</summary>
+        public bool Acrylic;
+        /// <summary>Cor do acrílico do DWM (AABBGGRR).</summary>
+        public uint AccentTint;
 
-        public static Look For(Config c, bool light, string monKey)
+        public static Look For(Config c, bool light, bool acrylic, string monKey)
         {
             var k = new Look();
             bool lightFrame;
@@ -161,15 +259,25 @@ namespace Utilo.Addons.Moldura
                 case "preto": k.Set(0x18, 0x1A, 0x1F); lightFrame = false; break;
                 case "branco": k.Set(0xF3, 0xF5, 0xF8); lightFrame = true; break;
                 default:
-                    // Mica: escuro #202020, claro #F3F3F3, com um pouco da cor do papel de parede por baixo
-                    if (light) k.Set(0xF3, 0xF3, 0xF3); else k.Set(0x20, 0x20, 0x20);
-                    k._tint = light ? 0.74f : 0.84f;
-                    k._back = Overlay.BackdropOf(monKey);
                     lightFrame = light;
+                    if (light) k.Set(0xF3, 0xF3, 0xF3); else k.Set(0x20, 0x20, 0x20);
+                    if (acrylic)
+                    {
+                        // como a barra de tarefas: o Windows desfoca o que está atrás e a cor do tema fica por cima, translúcida
+                        k.Acrylic = true;
+                        k.Alpha = light ? 0.58f : 0.62f;
+                        k.AccentTint = light ? 0x20F3F3F3u : 0x20202020u;
+                    }
+                    else
+                    {
+                        // sem acrílico (transparência desligada no Windows): papel de parede desfocado e tingido
+                        k._tint = light ? 0.62f : 0.70f;
+                        k._back = Overlay.BackdropOf(monKey);
+                    }
                     break;
             }
             if (lightFrame) { k.LineR = k.LineG = k.LineB = 0; k.LineAlpha = 0.08f; }
-            else { k.LineR = k.LineG = k.LineB = 255; k.LineAlpha = 0.09f; }
+            else { k.LineR = k.LineG = k.LineB = 255; k.LineAlpha = 0.10f; }
             return k;
         }
 

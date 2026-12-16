@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows.Threading;
 
 namespace Utilo.Addons.Moldura
@@ -9,22 +11,40 @@ namespace Utilo.Addons.Moldura
     public sealed class Config
     {
         public const int MaxThickness = 40, MaxRadius = 48;
+        public const int DefThickness = 6, DefRadius = 14;
 
         /// <summary>Largura da barra em volta da tela (px). 0 deixa só os cantos arredondados.</summary>
-        public int Thickness { get; set; } = 6;
-        /// <summary>Raio dos 4 cantos de dentro (px). 0 deixa os cantos retos.</summary>
-        public int Radius { get; set; } = 14;
+        public int Thickness { get; set; } = DefThickness;
+        /// <summary>Raio de cada canto de dentro (px): superior esquerdo, superior direito, inferior esquerdo, inferior direito.</summary>
+        public int RadiusTL { get; set; } = DefRadius;
+        public int RadiusTR { get; set; } = DefRadius;
+        public int RadiusBL { get; set; } = DefRadius;
+        public int RadiusBR { get; set; } = DefRadius;
+        /// <summary>Os 4 cantos andam juntos.</summary>
+        public bool LinkCorners { get; set; } = true;
         /// <summary>"mica", "preto" ou "branco".</summary>
         public string Style { get; set; } = "mica";
         /// <summary>"desktop" (só na área de trabalho, atrás das janelas) ou "janelas" (também por cima das maximizadas).</summary>
         public string Scope { get; set; } = "desktop";
+        /// <summary>Encolhe as janelas maximizadas para caberem dentro da moldura (só com "janelas").</summary>
+        public bool FitMaximized { get; set; }
 
-        public bool OverWindows => Scope == "janelas";
+        /// <summary>Versão 1.0.0 da extensão: um raio só para os 4 cantos.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Radius { get; set; }
+
+        [JsonIgnore] public bool OverWindows => Scope == "janelas";
+        [JsonIgnore] public bool Fits => OverWindows && FitMaximized && Thickness > 0;
+        [JsonIgnore] public int MaxCorner => new[] { RadiusTL, RadiusTR, RadiusBL, RadiusBR }.Max();
 
         public void Clamp()
         {
+            if (Radius is int old) { RadiusTL = RadiusTR = RadiusBL = RadiusBR = old; Radius = null; }
             Thickness = Math.Clamp(Thickness, 0, MaxThickness);
-            Radius = Math.Clamp(Radius, 0, MaxRadius);
+            RadiusTL = Math.Clamp(RadiusTL, 0, MaxRadius);
+            RadiusTR = Math.Clamp(RadiusTR, 0, MaxRadius);
+            RadiusBL = Math.Clamp(RadiusBL, 0, MaxRadius);
+            RadiusBR = Math.Clamp(RadiusBR, 0, MaxRadius);
             if (Style != "preto" && Style != "branco") Style = "mica";
             if (Scope != "janelas") Scope = "desktop";
         }
@@ -43,6 +63,13 @@ namespace Utilo.Addons.Moldura
             try { if (File.Exists(FilePath)) Current = JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath), Json) ?? new(); }
             catch (Exception ex) { Shell.Log("ler opções: " + ex.Message); Current = new(); }
             Current.Clamp();
+        }
+
+        /// <summary>Volta tudo ao padrão (botão "Restaurar padrão").</summary>
+        public static void Reset()
+        {
+            Current = new Config();
+            SaveSoon();
         }
 
         /// <summary>Grava pouco depois da última mudança (arrastar o controle não escreve no disco a cada passo).</summary>

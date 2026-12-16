@@ -34,6 +34,7 @@ namespace Utilo.Addons.Moldura
         static bool _recreate, _light, _running;
         static IntPtr _owner;
         static bool _topmost;
+        static bool _transparency = true, _acrylicFailed;
         static string _geoKey = "";
 
         // Mica: fundo desfocado de cada monitor
@@ -53,11 +54,13 @@ namespace Utilo.Addons.Moldura
             _running = true;
             _ui = Dispatcher.CurrentDispatcher;
             _light = SystemLight();
+            _transparency = TransparencyOn();
+            Fitter.Recover();
             _host = new Host();
             _render = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
             _render.Tick += (_, __) => { _render.Stop(); Sync(); };
             _fs = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
-            _fs.Tick += (_, __) => { _fs.Stop(); CheckFullscreen(); };
+            _fs.Tick += (_, __) => { _fs.Stop(); CheckFullscreen(); Fit(); };
             _wallSoon = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
             _wallSoon.Tick += (_, __) => { _wallSoon.Stop(); LoadBackdrops(false); };
             _retry = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -71,6 +74,7 @@ namespace Utilo.Addons.Moldura
         public static void Stop()
         {
             if (!_running) return;
+            Fitter.RestoreAll();
             _running = false;
             Unhook();
             _render?.Stop(); _fs?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
@@ -89,12 +93,16 @@ namespace Utilo.Addons.Moldura
         {
             if (!_running) return;
             var c = Settings.Current;
-            // o papel de parede só é lido ao ligar o Mica (arrastar a espessura não relê nada)
-            if (c.Style == "mica" && _style != "mica") LoadBackdrops(false);
+            // o papel de parede só é lido quando o Nativo precisa dele (sem acrílico); arrastar a espessura não relê nada
+            if (c.Style == "mica" && Emulated && (_style != "mica" || _wallKey == null)) LoadBackdrops(false);
             _style = c.Style;
             if (c.OverWindows) Hook(); else Unhook();
+            if (!c.Fits) Fitter.RestoreAll();
             Schedule();
         }
+
+        /// <summary>Nativo sem o acrílico do Windows (transparência desligada nas configurações ou recusada): usa o papel de parede desfocado.</summary>
+        static bool Emulated => !_transparency || _acrylicFailed;
 
         public static void Schedule(bool recreate = false)
         {
@@ -145,18 +153,34 @@ namespace Utilo.Addons.Moldura
                 Layout(m, c);
             }
             if (topmost) CheckFullscreen();
+            Fit();
+        }
+
+        /// <summary>Encolhe as janelas maximizadas para dentro da moldura (ou devolve, se a opção estiver desligada).</summary>
+        static void Fit()
+        {
+            if (!_running) return;
+            var c = Settings.Current;
+            if (!c.Fits) { Fitter.RestoreAll(); return; }
+            var areas = _mons.Select(m => new Fitter.Area { Full = m.Full, Work = m.Work, Thickness = (int)Math.Round(c.Thickness * m.Scale) }).ToList();
+            var ours = new HashSet<IntPtr>(_mons.SelectMany(m => m.Pieces).Select(p => p.Handle));
+            try { Fitter.Scan(areas, ours); }
+            catch (Exception ex) { Shell.Log("ajustar janelas: " + ex.Message); }
         }
 
         /// <summary>Faixas do monitor: em cima e embaixo de ponta a ponta, dos lados entre elas; com espessura 0, só os cantos.</summary>
         static void Layout(Mon m, Config c)
         {
             var w = m.Work;
-            int t = (int)Math.Round(c.Thickness * m.Scale), r = (int)Math.Round(c.Radius * m.Scale);
+            int S(int v) => (int)Math.Round(v * m.Scale);
+            int t = S(c.Thickness), tl = S(c.RadiusTL), tr = S(c.RadiusTR), bl = S(c.RadiusBL), br = S(c.RadiusBR);
+            int r = Math.Max(Math.Max(tl, tr), Math.Max(bl, br));
             int W = w.Width, H = w.Height;
             var rects = new List<RECT>();
             if (W > 0 && H > 0 && (t > 0 || r > 0))
             {
                 int k = Math.Min(t + r, Math.Min(W, H) / 2);
+                int K(int v) => Math.Min(v, Math.Min(W, H) / 2);
                 if (t > 0)
                 {
                     rects.Add(R(w.Left, w.Top, W, k));
@@ -169,16 +193,17 @@ namespace Utilo.Addons.Moldura
                 }
                 else
                 {
-                    rects.Add(R(w.Left, w.Top, k, k));
-                    rects.Add(R(w.Right - k, w.Top, k, k));
-                    rects.Add(R(w.Left, w.Bottom - k, k, k));
-                    rects.Add(R(w.Right - k, w.Bottom - k, k, k));
+                    // só os cantos: um quadradinho por canto arredondado, do tamanho do raio dele
+                    if (tl > 0) rects.Add(R(w.Left, w.Top, K(tl), K(tl)));
+                    if (tr > 0) rects.Add(R(w.Right - K(tr), w.Top, K(tr), K(tr)));
+                    if (bl > 0) rects.Add(R(w.Left, w.Bottom - K(bl), K(bl), K(bl)));
+                    if (br > 0) rects.Add(R(w.Right - K(br), w.Bottom - K(br), K(br), K(br)));
                 }
             }
 
             while (m.Pieces.Count > rects.Count) { m.Pieces[^1].Destroy(); m.Pieces.RemoveAt(m.Pieces.Count - 1); }
-            var look = Look.For(c, _light, m.Key);
-            var shape = new Shape(w, t, r);
+            var look = Look.For(c, _light, !Emulated, m.Key);
+            var shape = new Shape(w, t, tl, tr, bl, br);
             for (int i = 0; i < rects.Count; i++)
             {
                 bool fresh = i >= m.Pieces.Count;
@@ -188,6 +213,14 @@ namespace Utilo.Addons.Moldura
                     catch (Exception ex) { Shell.Log("criar faixa: " + ex.Message); return; }
                 }
                 var p = m.Pieces[i];
+                if (!p.Acrylic(look.Acrylic, look.AccentTint) && look.Acrylic)
+                {
+                    // o Windows recusou o acrílico: volta para o papel de parede desfocado
+                    Shell.Log("acrílico indisponível; usando o fundo desfocado");
+                    _acrylicFailed = true;
+                    LoadBackdrops(false);
+                    look = Look.For(c, _light, false, m.Key);
+                }
                 p.Paint(rects[i], shape, look, m.Full);
                 if (fresh) p.Place(_topmost, _owner, !m.FullscreenHidden);
             }
@@ -232,12 +265,26 @@ namespace Utilo.Addons.Moldura
             var c = Settings.Current;
             bool light = SystemLight();
             if (light != _light) { _light = light; Schedule(); }
+            CheckTransparency();
             string geo = string.Join(";", Monitors().Select(f => f.Key + "/" + f.Work + "/" + f.Scale));
             if (geo != _geoKey) Schedule();
             if (!c.OverWindows && DesktopHost() != _owner) Schedule(true);
             if (_mons.Any(m => m.Pieces.Any(p => !p.Alive))) Schedule(true);
             if (c.Style == "mica") LoadBackdrops(false);
             if (c.OverWindows) CheckFullscreen(); // rede de segurança: janela em tela cheia fechada sem trocar a janela ativa
+            Fit();
+        }
+
+        static void CheckTransparency()
+        {
+            bool on = TransparencyOn();
+            if (on == _transparency) return;
+            _transparency = on;
+            if (Settings.Current.Style == "mica")
+            {
+                if (Emulated) LoadBackdrops(false);
+                Schedule();
+            }
         }
 
         internal static void OnSettingChange(int wParam, string area)
@@ -248,6 +295,7 @@ namespace Utilo.Addons.Moldura
             {
                 bool light = SystemLight();
                 if (light != _light) { _light = light; Schedule(); }
+                CheckTransparency();
             }
         }
 
@@ -261,6 +309,17 @@ namespace Utilo.Addons.Moldura
         {
             Schedule(true);
             if (Settings.Current.OverWindows) { Unhook(); Hook(); }
+        }
+
+        /// <summary>"Efeitos de transparência" ligado nas configurações do Windows.</summary>
+        static bool TransparencyOn()
+        {
+            try
+            {
+                using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                return !(k?.GetValue("EnableTransparency") is int v && v == 0);
+            }
+            catch { return true; }
         }
 
         static bool SystemLight()
@@ -309,6 +368,7 @@ namespace Utilo.Addons.Moldura
 
         // ---------------- tela cheia ----------------
 
+        const uint EVENT_SYSTEM_MOVESIZEEND = 0x0B;
         const uint EVENT_SYSTEM_FOREGROUND = 3, EVENT_SYSTEM_MINIMIZESTART = 0x16, EVENT_SYSTEM_MINIMIZEEND = 0x17;
         const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
         const uint EVENT_OBJECT_CLOAKED = 0x8017, EVENT_OBJECT_UNCLOAKED = 0x8018;
@@ -324,6 +384,7 @@ namespace Utilo.Addons.Moldura
                 if (h != IntPtr.Zero) _hooks.Add(h);
             }
             Add(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND);
+            Add(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND);
             Add(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND);
             Add(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED);
             WatchForegroundMoves();

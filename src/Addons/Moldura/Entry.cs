@@ -43,7 +43,7 @@ namespace Utilo.Addons.Moldura
         {
             Ensure();
             _view.Prepare(null);
-            _panel.ShowSliding(560);
+            _panel.ShowSliding(640);
         }
 
         /// <summary>Opções da extensão (Meus Apps > três pontinhos > Mais opções).</summary>
