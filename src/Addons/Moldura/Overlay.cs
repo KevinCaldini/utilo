@@ -29,7 +29,8 @@ namespace Utilo.Addons.Moldura
         static readonly List<Mon> _mons = new();
         static Host _host;
         static Dispatcher _ui;
-        static DispatcherTimer _render, _check, _fs, _wallSoon, _retry;
+        static DispatcherTimer _render, _check, _fs, _wallSoon, _retry, _poll;
+        static string _fgSig;
         static string _style;
         static bool _recreate, _light, _running;
         static IntPtr _owner;
@@ -55,12 +56,16 @@ namespace Utilo.Addons.Moldura
             _ui = Dispatcher.CurrentDispatcher;
             _light = SystemLight();
             _transparency = TransparencyOn();
-            Fitter.Recover();
+            WorkArea.Recover();
             _host = new Host();
             _render = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
             _render.Tick += (_, __) => { _render.Stop(); Sync(); };
             _fs = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
-            _fs.Tick += (_, __) => { _fs.Stop(); CheckFullscreen(); Fit(); };
+            _fs.Tick += (_, __) => { _fs.Stop(); CheckFullscreen(); };
+            // rede de segurança da tela cheia: olha só a janela ativa (posição e tamanho) duas vezes por segundo
+            _poll = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
+            _poll.Tick += (_, __) => PollForeground();
+            _poll.Start();
             _wallSoon = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
             _wallSoon.Tick += (_, __) => { _wallSoon.Stop(); LoadBackdrops(false); };
             _retry = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -74,10 +79,10 @@ namespace Utilo.Addons.Moldura
         public static void Stop()
         {
             if (!_running) return;
-            Fitter.RestoreAll();
+            WorkArea.RestoreAll();
             _running = false;
             Unhook();
-            _render?.Stop(); _fs?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
+            _render?.Stop(); _fs?.Stop(); _poll?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
             foreach (var m in _mons) foreach (var p in m.Pieces) p.Destroy();
             _mons.Clear();
             _host?.DestroyHandle();
@@ -96,8 +101,8 @@ namespace Utilo.Addons.Moldura
             // o papel de parede só é lido quando o Nativo precisa dele (sem acrílico); arrastar a espessura não relê nada
             if (c.Style == "mica" && Emulated && (_style != "mica" || _wallKey == null)) LoadBackdrops(false);
             _style = c.Style;
-            if (c.OverWindows) Hook(); else Unhook();
-            if (!c.Fits) Fitter.RestoreAll();
+            Hook();
+            if (!c.Fits) WorkArea.RestoreAll();
             Schedule();
         }
 
@@ -133,6 +138,9 @@ namespace Utilo.Addons.Moldura
 
             var found = Monitors();
             _geoKey = string.Join(";", found.Select(f => f.Key + "/" + f.Work + "/" + f.Scale));
+            var raw = found.Select(f => (f.Key, f.Work, (int)Math.Round(c.Thickness * f.Scale))).ToList();
+            // a moldura é desenhada na área de trabalho de verdade, mesmo com ela diminuída pelo ajuste das janelas
+            foreach (var f in found) f.Work = WorkArea.Base(f.Key, f.Work);
             // monitores que saíram
             foreach (var m in _mons.Where(m => found.All(f => f.Key != m.Key)).ToList())
             {
@@ -149,23 +157,10 @@ namespace Utilo.Addons.Moldura
                     foreach (var p in m.Pieces) p.Destroy();
                     m.Pieces.Clear();
                 }
-                if (!topmost) m.FullscreenHidden = false;
                 Layout(m, c);
             }
-            if (topmost) CheckFullscreen();
-            Fit();
-        }
-
-        /// <summary>Encolhe as janelas maximizadas para dentro da moldura (ou devolve, se a opção estiver desligada).</summary>
-        static void Fit()
-        {
-            if (!_running) return;
-            var c = Settings.Current;
-            if (!c.Fits) { Fitter.RestoreAll(); return; }
-            var areas = _mons.Select(m => new Fitter.Area { Full = m.Full, Work = m.Work, Thickness = (int)Math.Round(c.Thickness * m.Scale) }).ToList();
-            var ours = new HashSet<IntPtr>(_mons.SelectMany(m => m.Pieces).Select(p => p.Handle));
-            try { Fitter.Scan(areas, ours); }
-            catch (Exception ex) { Shell.Log("ajustar janelas: " + ex.Message); }
+            CheckFullscreen();
+            WorkArea.Sync(raw, c.Fits);
         }
 
         /// <summary>Faixas do monitor: em cima e embaixo de ponta a ponta, dos lados entre elas; com espessura 0, só os cantos.</summary>
@@ -201,9 +196,12 @@ namespace Utilo.Addons.Moldura
                 }
             }
 
-            while (m.Pieces.Count > rects.Count) { m.Pieces[^1].Destroy(); m.Pieces.RemoveAt(m.Pieces.Count - 1); }
             var look = Look.For(c, _light, !Emulated, m.Key);
             var shape = new Shape(w, t, tl, tr, bl, br);
+            // o desfoque do Windows ocupa a janela inteira (não respeita recorte): no acrílico cada janela tem que ser só
+            // moldura, então a forma vira retângulos (as faixas retas inteiras e, nos cantos, uma linha por degrau da curva)
+            if (look.Acrylic && rects.Count > 0) rects = Solid(w, shape);
+            while (m.Pieces.Count > rects.Count) { m.Pieces[^1].Destroy(); m.Pieces.RemoveAt(m.Pieces.Count - 1); }
             for (int i = 0; i < rects.Count; i++)
             {
                 bool fresh = i >= m.Pieces.Count;
@@ -224,6 +222,36 @@ namespace Utilo.Addons.Moldura
                 p.Paint(rects[i], shape, look, m.Full);
                 if (fresh) p.Place(_topmost, _owner, !m.FullscreenHidden);
             }
+        }
+
+        /// <summary>Retângulos que cobrem só a moldura (linhas iguais seguidas viram um retângulo só).</summary>
+        static List<RECT> Solid(RECT w, Shape shape)
+        {
+            var list = new List<RECT>();
+            int W = w.Width;
+            int openL = -1, openR = -1;                // retângulo em aberto de cada lado (índice na lista)
+            int prevL = -1, prevR = -1;               // fim do lado esquerdo / começo do direito na linha anterior
+            for (int y = w.Top; y < w.Bottom; y++)
+            {
+                double sy = y + 0.5;
+                int l = 0;
+                while (l < W && shape.Distance(w.Left + l + 0.5, sy) > -0.5) l++;
+                int r = W;
+                if (l < W) while (r > l && shape.Distance(w.Left + r - 1 + 0.5, sy) > -0.5) r--;
+                // linha toda é moldura: um retângulo de ponta a ponta
+                if (l >= W) { l = W; r = W; }
+                if (l == prevL && r == prevR && (openL >= 0 || openR >= 0))
+                {
+                    if (openL >= 0) { var x = list[openL]; x.Bottom = y + 1; list[openL] = x; }
+                    if (openR >= 0) { var x = list[openR]; x.Bottom = y + 1; list[openR] = x; }
+                    continue;
+                }
+                openL = openR = -1;
+                if (l > 0) { list.Add(new RECT { Left = w.Left, Top = y, Right = w.Left + l, Bottom = y + 1 }); openL = list.Count - 1; }
+                if (r < W) { list.Add(new RECT { Left = w.Left + r, Top = y, Right = w.Right, Bottom = y + 1 }); openR = list.Count - 1; }
+                prevL = l; prevR = r;
+            }
+            return list;
         }
 
         static RECT R(int x, int y, int w, int h) => new() { Left = x, Top = y, Right = x + w, Bottom = y + h };
@@ -271,8 +299,7 @@ namespace Utilo.Addons.Moldura
             if (!c.OverWindows && DesktopHost() != _owner) Schedule(true);
             if (_mons.Any(m => m.Pieces.Any(p => !p.Alive))) Schedule(true);
             if (c.Style == "mica") LoadBackdrops(false);
-            if (c.OverWindows) CheckFullscreen(); // rede de segurança: janela em tela cheia fechada sem trocar a janela ativa
-            Fit();
+            CheckFullscreen(); // rede de segurança: janela em tela cheia fechada sem trocar a janela ativa
         }
 
         static void CheckTransparency()
@@ -308,7 +335,7 @@ namespace Utilo.Addons.Moldura
         internal static void OnExplorerRestart()
         {
             Schedule(true);
-            if (Settings.Current.OverWindows) { Unhook(); Hook(); }
+            Unhook(); Hook();
         }
 
         /// <summary>"Efeitos de transparência" ligado nas configurações do Windows.</summary>
@@ -436,15 +463,33 @@ namespace Utilo.Addons.Moldura
         /// </summary>
         static void CheckFullscreen()
         {
-            if (!_running || !Settings.Current.OverWindows || _mons.Count == 0) return;
+            if (!_running || _mons.Count == 0) return;
             var ours = new HashSet<IntPtr>(_mons.SelectMany(m => m.Pieces).Select(p => p.Handle));
             var undecided = _mons.ToDictionary(m => m, m => (bool?)null);
             int left = _mons.Count;
+            uint me = (uint)Environment.ProcessId;
+
+            // 1º a janela ativa: se ela ocupa o monitor inteiro (F11, vídeo, jogo), a moldura sai dali, não importa o que
+            // estiver por cima (barras flutuantes, sobreposições invisíveis de outros programas)
+            var fg = GetAncestor(GetForegroundWindow(), 2 /*GA_ROOT*/);
+            if (fg != IntPtr.Zero && !ours.Contains(fg) && IsWindowVisible(fg) && !IsIconic(fg) && GetWindowRect(fg, out var fr))
+            {
+                var fm = _mons.FirstOrDefault(m => Inside(m.Full, (fr.Left + fr.Right) / 2, (fr.Top + fr.Bottom) / 2));
+                if (fm != null && !Ignored.Contains(ClassOf(fg)))
+                {
+                    bool busy = SHQueryUserNotificationState(out int qs) == 0 && (qs == 2 /*QUNS_BUSY*/ || qs == 3 /*QUNS_RUNNING_D3D_FULL_SCREEN*/);
+                    if (FullscreenOn(fg, fr, fm.Full) || (busy && Covers(fr, fm.Full, 8))) { undecided[fm] = true; left--; }
+                }
+            }
+
             EnumWindows((h, _) =>
             {
                 if (ours.Contains(h) || !IsWindowVisible(h) || IsIconic(h) || Cloaked(h)) return true;
                 int ex = GetWindowLong(h, GWL_EXSTYLE);
                 if ((ex & WS_EX_TRANSPARENT) != 0) return true; // camadas que deixam o clique passar (sobreposições de jogo, outras molduras)
+                if ((ex & WS_EX_LAYERED) != 0 && (ex & WS_EX_TOOLWINDOW) != 0) return true; // sobreposições flutuantes
+                GetWindowThreadProcessId(h, out uint pid);
+                if (pid == me) return true; // as telas do próprio Utilo
                 if (!GetWindowRect(h, out var r) || r.Width <= 0 || r.Height <= 0) return true;
                 string cls = null;
                 foreach (var m in _mons)
@@ -457,10 +502,7 @@ namespace Utilo.Addons.Moldura
                     if (ix * iy * 2 < (long)m.Full.Width * m.Full.Height) continue; // janelinha por cima (PiP, aviso): olha a de baixo
                     cls ??= ClassOf(h);
                     if (Ignored.Contains(cls)) continue;
-                    bool covers = r.Left <= m.Full.Left && r.Top <= m.Full.Top && r.Right >= m.Full.Right && r.Bottom >= m.Full.Bottom;
-                    // maximizada com barra de título (inclusive com a barra de tarefas escondida sozinha) não é tela cheia
-                    bool plainMax = IsZoomed(h) && (GetWindowLong(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
-                    undecided[m] = covers && !plainMax;
+                    undecided[m] = FullscreenOn(h, r, m.Full);
                     left--;
                 }
                 return left > 0;
@@ -471,9 +513,35 @@ namespace Utilo.Addons.Moldura
                 bool fs = undecided[m] == true;
                 if (fs == m.FullscreenHidden) continue;
                 m.FullscreenHidden = fs;
-                foreach (var p in m.Pieces) p.Place(true, IntPtr.Zero, !fs);
+                foreach (var p in m.Pieces) p.Place(_topmost, _owner, !fs);
             }
         }
+
+        static bool Inside(RECT r, int x, int y) => x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom;
+        static bool Covers(RECT w, RECT m, int slack = 0) =>
+            w.Left <= m.Left + slack && w.Top <= m.Top + slack && w.Right >= m.Right - slack && w.Bottom >= m.Bottom - slack;
+
+        /// <summary>Ocupa o monitor inteiro e não é uma janela maximizada comum (com barra de título).</summary>
+        static bool FullscreenOn(IntPtr h, RECT r, RECT mon)
+        {
+            if (!Covers(r, mon)) return false;
+            bool plainMax = IsZoomed(h) && (GetWindowLong(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+            return !plainMax;
+        }
+
+        /// <summary>A cada meio segundo: a janela ativa mudou de tamanho, de estilo ou de lugar? (o F11 nem sempre avisa)</summary>
+        static void PollForeground()
+        {
+            if (!_running) return;
+            var fg = GetForegroundWindow();
+            GetWindowRect(fg, out var r);
+            string sig = (long)fg + "|" + r + "|" + GetWindowLong(fg, GWL_STYLE);
+            if (sig == _fgSig) return;
+            _fgSig = sig;
+            CheckFullscreen();
+        }
+
+        [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
 
         // ---------------- janela que ouve o Windows ----------------
 

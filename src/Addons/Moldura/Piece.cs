@@ -10,14 +10,13 @@ namespace Utilo.Addons.Moldura
     /// Uma faixa da moldura: janela em camadas (WS_EX_LAYERED) com transparência por pixel, que deixa todo clique passar
     /// (WS_EX_TRANSPARENT), nunca fica ativa (WS_EX_NOACTIVATE) e não aparece no Alt+Tab nem na barra (WS_EX_TOOLWINDOW).
     /// A imagem é entregue ao Windows por UpdateLayeredWindow e descartada na hora: a faixa não guarda bitmap nenhum.
-    /// No estilo Nativo, o próprio Windows desfoca o que está atrás (acrílico do DWM, como a barra de tarefas); a faixa
-    /// ganha um recorte (região) no formato da moldura para o desfoque não vazar para dentro da tela.
+    /// No estilo Nativo, o próprio Windows desfoca o que está atrás (acrílico do DWM, como a barra de tarefas). Esse
+    /// desfoque sempre ocupa a janela inteira, então no acrílico cada janela é um retângulo que é só moldura.
     /// </summary>
     sealed class Piece : NativeWindow
     {
         bool _acrylic;
         uint _tint;
-        bool _hasRegion;
 
         public Piece(RECT r, IntPtr owner, bool topmost)
         {
@@ -73,7 +72,6 @@ namespace Utilo.Addons.Moldura
             bool ok = SetAccent(Handle, on ? 4 /*ACCENT_ENABLE_ACRYLICBLURBEHIND*/ : 0, tint);
             if (!ok) return false;
             _acrylic = on; _tint = tint;
-            if (!on && _hasRegion) { SetWindowRgn(Handle, IntPtr.Zero, true); _hasRegion = false; }
             return true;
         }
 
@@ -82,7 +80,6 @@ namespace Utilo.Addons.Moldura
         {
             int w = r.Width, h = r.Height;
             if (Handle == IntPtr.Zero || w <= 0 || h <= 0) return;
-            List<RECT> runs = _acrylic ? new List<RECT>() : null;
             IntPtr screen = IntPtr.Zero, mem = IntPtr.Zero, dib = IntPtr.Zero, old = IntPtr.Zero;
             try
             {
@@ -100,7 +97,6 @@ namespace Utilo.Addons.Moldura
                     double sy = r.Top + y + 0.5;
                     double v = (sy - monitor.Top) / mh;
                     uint* row = px + (long)y * w;
-                    int runStart = -1;
                     for (int x = 0; x < w; x++)
                     {
                         double sx = r.Left + x + 0.5;
@@ -109,10 +105,8 @@ namespace Utilo.Addons.Moldura
                         if (cov <= 0)
                         {
                             row[x] = 0;
-                            if (runStart >= 0) { runs?.Add(new RECT { Left = runStart, Top = y, Right = x, Bottom = y + 1 }); runStart = -1; }
                             continue;
                         }
-                        if (runStart < 0) runStart = x;
                         if (cov > 1) cov = 1;
                         look.Color((sx - monitor.Left) / mw, v, out float cr, out float cg, out float cb);
                         // camada da cor (opaca, ou véu sobre o acrílico) e, por cima, o fio fino da beirada de dentro
@@ -132,7 +126,6 @@ namespace Utilo.Addons.Moldura
                         uint R = (uint)Math.Clamp(Math.Round(pr * k), 0, A), G = (uint)Math.Clamp(Math.Round(pg * k), 0, A), B = (uint)Math.Clamp(Math.Round(pb * k), 0, A);
                         row[x] = (A << 24) | (R << 16) | (G << 8) | B;
                     }
-                    if (runStart >= 0) runs?.Add(new RECT { Left = runStart, Top = y, Right = w, Bottom = y + 1 });
                 }
 
                 var pos = new POINT { X = r.Left, Y = r.Top };
@@ -148,39 +141,6 @@ namespace Utilo.Addons.Moldura
                 if (dib != IntPtr.Zero) DeleteObject(dib);
                 if (mem != IntPtr.Zero) DeleteDC(mem);
                 if (screen != IntPtr.Zero) ReleaseDC(IntPtr.Zero, screen);
-            }
-            if (runs != null) Clip(runs, w, h);
-        }
-
-        /// <summary>Recorta a janela no formato da moldura (o desfoque do Windows segue o recorte). O Windows passa a ser dono da região.</summary>
-        unsafe void Clip(List<RECT> runs, int w, int h)
-        {
-            // linhas iguais seguidas viram um retângulo só (as faixas retas viram poucos retângulos)
-            var merged = new List<RECT>(runs.Count);
-            foreach (var rr in runs)
-            {
-                int j = merged.Count - 1;
-                while (j >= 0 && merged[j].Bottom == rr.Top && !(merged[j].Left == rr.Left && merged[j].Right == rr.Right)) j--;
-                if (j >= 0 && merged[j].Bottom == rr.Top && merged[j].Left == rr.Left && merged[j].Right == rr.Right)
-                {
-                    var m = merged[j]; m.Bottom = rr.Bottom; merged[j] = m;
-                }
-                else merged.Add(rr);
-            }
-            int n = merged.Count;
-            int bytes = 32 + n * 16;
-            var buf = new byte[bytes];
-            fixed (byte* p = buf)
-            {
-                int* hd = (int*)p;
-                hd[0] = 32; hd[1] = 1 /*RDH_RECTANGLES*/; hd[2] = n; hd[3] = n * 16;
-                hd[4] = 0; hd[5] = 0; hd[6] = w; hd[7] = h;
-                RECT* rc = (RECT*)(p + 32);
-                for (int i = 0; i < n; i++) rc[i] = merged[i];
-                IntPtr rgn = n == 0 ? CreateRectRgn(0, 0, 0, 0) : ExtCreateRegion(IntPtr.Zero, (uint)bytes, (IntPtr)p);
-                if (rgn == IntPtr.Zero) return;
-                if (SetWindowRgn(Handle, rgn, true) == 0) DeleteObject(rgn); // aceita: o Windows apaga quando trocar
-                else _hasRegion = true;
             }
         }
 
@@ -202,9 +162,6 @@ namespace Utilo.Addons.Moldura
         [StructLayout(LayoutKind.Sequential)] struct ACCENT_POLICY { public int AccentState, AccentFlags; public uint GradientColor; public int AnimationId; }
         [StructLayout(LayoutKind.Sequential)] struct WINCOMPATTRDATA { public int Attribute; public IntPtr Data; public int SizeOfData; }
         [DllImport("user32.dll")] static extern bool SetWindowCompositionAttribute(IntPtr h, ref WINCOMPATTRDATA data);
-        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
-        [DllImport("gdi32.dll")] static extern IntPtr ExtCreateRegion(IntPtr xform, uint count, IntPtr data);
-        [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
     }
 
