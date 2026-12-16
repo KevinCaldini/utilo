@@ -150,10 +150,12 @@ namespace Utilo.Addons.Moldura
             var found = Monitors();
             _geoKey = string.Join(";", found.Select(f => f.Key + "/" + f.Work + "/" + f.Scale));
             // reserva das bordas primeiro (o Windows tira a espessura da área de trabalho e reposiciona as maximizadas)
-            AppBars.Sync(found.Select(f => (f.Key, f.Full, (int)Math.Round(c.Thickness * f.Scale))).ToList(), c.Fits);
+            // (só nas bordas ligadas: com a de cima e a da esquerda desligadas, programas que adivinham a barra de
+            // tarefas pela área de trabalho não se confundem)
+            AppBars.Sync(found.Select(f => (f.Key, f.Full, c.Edges((int)Math.Round(c.Thickness * f.Scale)))).ToList(), c.Fits);
             // a moldura é desenhada na área de trabalho de verdade: a de agora mais o que as reservas tiraram
             foreach (var f in found)
-                if (AppBars.Base(f.Key, out var b)) f.Work = Clip(b, f.Full);
+                if (AppBars.Base(f.Key, f.Work, out var b)) f.Work = Clip(b, f.Full);
             // monitores que saíram
             foreach (var m in _mons.Where(m => found.All(f => f.Key != m.Key)).ToList())
             {
@@ -186,35 +188,29 @@ namespace Utilo.Addons.Moldura
             var w = m.Work;
             int S(int v) => (int)Math.Round(v * m.Scale);
             int t = S(c.Thickness), tl = S(c.RadiusTL), tr = S(c.RadiusTR), bl = S(c.RadiusBL), br = S(c.RadiusBR);
+            var e = c.Edges(t);
             int r = Math.Max(Math.Max(tl, tr), Math.Max(bl, br));
             int W = w.Width, H = w.Height;
             var rects = new List<RECT>();
-            if (W > 0 && H > 0 && (t > 0 || r > 0))
+            if (W > 0 && H > 0 && (t > 0 && c.AnyEdge || r > 0))
             {
-                int k = Math.Min(t + r, Math.Min(W, H) / 2);
                 int K(int v) => Math.Min(v, Math.Min(W, H) / 2);
-                if (t > 0)
-                {
-                    rects.Add(R(w.Left, w.Top, W, k));
-                    rects.Add(R(w.Left, w.Bottom - k, W, k));
-                    if (H - 2 * k > 0)
-                    {
-                        rects.Add(R(w.Left, w.Top + k, k, H - 2 * k));
-                        rects.Add(R(w.Right - k, w.Top + k, k, H - 2 * k));
-                    }
-                }
-                else
-                {
-                    // só os cantos: um quadradinho por canto arredondado, do tamanho do raio dele
-                    if (tl > 0) rects.Add(R(w.Left, w.Top, K(tl), K(tl)));
-                    if (tr > 0) rects.Add(R(w.Right - K(tr), w.Top, K(tr), K(tr)));
-                    if (bl > 0) rects.Add(R(w.Left, w.Bottom - K(bl), K(bl), K(bl)));
-                    if (br > 0) rects.Add(R(w.Right - K(br), w.Bottom - K(br), K(br), K(br)));
-                }
+                // uma faixa por borda ligada (em cima e embaixo de ponta a ponta, dos lados entre elas)
+                int kT = e.top > 0 ? K(e.top + r) : 0, kB = e.bottom > 0 ? K(e.bottom + r) : 0;
+                int kL = e.left > 0 ? K(e.left + r) : 0, kR = e.right > 0 ? K(e.right + r) : 0;
+                if (kT > 0) rects.Add(R(w.Left, w.Top, W, kT));
+                if (kB > 0) rects.Add(R(w.Left, w.Bottom - kB, W, kB));
+                if (kL > 0 && H - kT - kB > 0) rects.Add(R(w.Left, w.Top + kT, kL, H - kT - kB));
+                if (kR > 0 && H - kT - kB > 0) rects.Add(R(w.Right - kR, w.Top + kT, kR, H - kT - kB));
+                // cantos que nenhuma faixa cobre: um quadradinho do tamanho do raio
+                if (tl > 0 && kT == 0 && kL == 0) rects.Add(R(w.Left, w.Top, K(tl), K(tl)));
+                if (tr > 0 && kT == 0 && kR == 0) rects.Add(R(w.Right - K(tr), w.Top, K(tr), K(tr)));
+                if (bl > 0 && kB == 0 && kL == 0) rects.Add(R(w.Left, w.Bottom - K(bl), K(bl), K(bl)));
+                if (br > 0 && kB == 0 && kR == 0) rects.Add(R(w.Right - K(br), w.Bottom - K(br), K(br), K(br)));
             }
 
             var look = Look.For(c, _light, false, m.Key);
-            var shape = new Shape(w, t, tl, tr, bl, br);
+            var shape = new Shape(w, e, tl, tr, bl, br);
             // o desfoque do Windows ocupa a janela inteira (não respeita recorte): no acrílico cada janela tem que ser só
             // moldura, então a forma vira retângulos (as faixas retas inteiras e, nos cantos, uma linha por degrau da curva)
             if (look.Acrylic && rects.Count > 0) rects = Solid(w, shape);

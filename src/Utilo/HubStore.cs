@@ -422,8 +422,9 @@ namespace Utilo
                 int pw = (int)Math.Ceiling(W * dpi.DpiScaleX), ph = (int)Math.Ceiling(H * dpi.DpiScaleY);
                 if (_maskSize == (pw, ph)) return;
                 _maskSize = (pw, ph);
+                // só a ponta de fora some no fundo: o resto do card do lado fica inteiro e legível
                 double side = Math.Max(24, x0 - 8);
-                double solid = side * 0.22, band = Math.Max(20, Math.Min(45, side * 0.09));
+                double solid = Math.Min(6, side * 0.04), band = Math.Max(18, Math.Min(48, side * 0.3));
                 var rng = new Random(7);
                 var px = new byte[pw * ph * 4];
                 for (int x = 0; x < pw; x++)
@@ -459,7 +460,9 @@ namespace Utilo
             {
                 double W = _stage.ActualWidth;
                 if (W <= 0) return;
-                double cw = Math.Min(W * 0.72, 760), x0 = (W - cw) / 2, step = cw * 0.86;
+                // card do meio um pouco mais estreito, para os dos lados aparecerem com espaço; os dos lados ficam
+                // encostados nele com uma folga pequena, sem passar por baixo
+                double cw = Math.Min(W * 0.62, 720), x0 = (W - cw) / 2, step = cw * 0.96;
                 Blend(W, x0);
                 var dur = TimeSpan.FromMilliseconds(animate ? 480 : 0);
                 var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };

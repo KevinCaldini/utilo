@@ -138,6 +138,9 @@ namespace Utilo
             if (page != null || _page == null) Go(page ?? "loja", animate: _page != null && IsVisible);
             else if (!IsVisible) Refresh(); // estava escondida: mostra o estado de agora
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            // a troca de tema pode ter deixado ShowActivated = false; com a janela maximizada o WPF
+            // recusa o Show() e a tela nunca mais abria pela bandeja
+            ShowActivated = true;
             Show();
             Activate();
             Topmost = true; Topmost = false;
@@ -148,10 +151,12 @@ namespace Utilo
         public void ShowQuietly(string page, bool active, bool minimized)
         {
             Go(page ?? "loja", animate: false);
-            ShowActivated = active;
+            // maximizada exige ShowActivated = true (senão o WPF lança exceção)
+            ShowActivated = active || WindowState == WindowState.Maximized;
             if (minimized) WindowState = WindowState.Minimized;
             Show();
             if (active) Activate();
+            ShowActivated = true;
         }
 
         bool _disposed;

@@ -8,7 +8,7 @@ using static Utilo.Addons.Moldura.Native;
 namespace Utilo.Addons.Moldura
 {
     /// <summary>
-    /// "Ajustar janelas maximizadas à moldura": reserva a espessura da moldura nas 4 bordas de cada monitor do jeito
+    /// "Ajustar janelas maximizadas à moldura": reserva a espessura da moldura nas bordas ligadas de cada monitor do jeito
     /// oficial do Windows, com barras de aplicativo (as mesmas que a barra de tarefas usa). O próprio Explorer tira esse
     /// espaço da área de trabalho e reposiciona as janelas maximizadas, que continuam maximizadas, sem briga com o Utilo
     /// e sem mexer na barra de tarefas. Se o Utilo fechar ou cair, o Windows libera o espaço sozinho (a barra some junto).
@@ -112,38 +112,48 @@ namespace Utilo.Addons.Moldura
         /// Área de trabalho de verdade do monitor (a de antes da reserva): as nossas barras ficam coladas nas bordas dela.
         /// Não depende de o Windows já ter atualizado a área de trabalho.
         /// </summary>
-        public static bool Base(string monKey, out RECT r)
+        public static bool Base(string monKey, RECT work, out RECT r)
         {
-            r = default;
+            r = work; // bordas sem reserva: a área de trabalho de agora já é a de verdade
             var mine = _bars.Where(b => b.Monitor == monKey && b.Thickness > 0).ToList();
-            if (mine.Count != 4) return false;
-            r.Top = mine.First(b => b.Edge == ABE_TOP).Placed.Top;
-            r.Bottom = mine.First(b => b.Edge == ABE_BOTTOM).Placed.Bottom;
-            r.Left = mine.First(b => b.Edge == ABE_LEFT).Placed.Left;
-            r.Right = mine.First(b => b.Edge == ABE_RIGHT).Placed.Right;
+            if (mine.Count == 0) return false;
+            foreach (var b in mine)
+                switch (b.Edge)
+                {
+                    case ABE_TOP: r.Top = b.Placed.Top; break;
+                    case ABE_BOTTOM: r.Bottom = b.Placed.Bottom; break;
+                    case ABE_LEFT: r.Left = b.Placed.Left; break;
+                    default: r.Right = b.Placed.Right; break;
+                }
             return r.Width > 0 && r.Height > 0;
         }
 
-        /// <summary>Liga, ajusta ou desliga as reservas. Só chama o Windows quando algo mudou.</summary>
-        public static void Sync(IEnumerable<(string key, RECT full, int thickness)> monitors, bool enabled)
+        /// <summary>Liga, ajusta ou desliga as reservas (uma por borda ligada). Só chama o Windows quando algo mudou.</summary>
+        public static void Sync(IEnumerable<(string key, RECT full, (int top, int bottom, int left, int right) edges)> monitors, bool enabled)
         {
             if (!_hooked)
             {
                 _hooked = true;
                 AppDomain.CurrentDomain.ProcessExit += (_, __) => RemoveAll();
             }
-            var want = enabled ? monitors.Where(m => m.thickness > 0).ToList() : new();
-            // monitores que saíram, mudaram de lugar ou não querem mais reserva
-            foreach (var b in _bars.Where(b => !want.Any(w => w.key == b.Monitor && Same(w.full, b.Full))).ToList()) { b.Remove(); _bars.Remove(b); }
-            foreach (var (key, full, t) in want)
+            // o que cada monitor quer: borda -> espessura (só as maiores que 0)
+            var want = new List<(string key, RECT full, uint edge, int t)>();
+            if (enabled)
+                foreach (var (key, full, e) in monitors)
+                    foreach (var (edge, t) in new[] { (ABE_TOP, e.top), (ABE_BOTTOM, e.bottom), (ABE_LEFT, e.left), (ABE_RIGHT, e.right) })
+                        if (t > 0) want.Add((key, full, edge, t));
+            // reservas que não servem mais (monitor saiu ou mudou de lugar, borda desligada)
+            foreach (var b in _bars.Where(b => !want.Any(w => w.key == b.Monitor && w.edge == b.Edge && Same(w.full, b.Full))).ToList())
+            { b.Remove(); _bars.Remove(b); }
+            foreach (var (key, full, edge, t) in want)
             {
-                var mine = _bars.Where(b => b.Monitor == key).ToList();
-                if (mine.Count == 0)
+                var b = _bars.FirstOrDefault(x => x.Monitor == key && x.Edge == edge);
+                if (b == null)
                 {
-                    try { foreach (var e in new[] { ABE_TOP, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT }) { var b = new Bar(key, full, e); _bars.Add(b); mine.Add(b); } }
+                    try { b = new Bar(key, full, edge); _bars.Add(b); }
                     catch (Exception ex) { Shell.Log("reservar borda: " + ex.Message); continue; }
                 }
-                foreach (var b in mine) if (b.Thickness != t) b.Place(t);
+                if (b.Thickness != t) b.Place(t);
             }
         }
 

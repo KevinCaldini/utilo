@@ -26,6 +26,11 @@ namespace Utilo.Addons.Moldura
         public string Style { get; set; } = "mica";
         /// <summary>"desktop" (só na área de trabalho, atrás das janelas) ou "janelas" (também por cima das maximizadas).</summary>
         public string Scope { get; set; } = "desktop";
+        /// <summary>Bordas ligadas: em cima, embaixo, à esquerda e à direita (os cantos arredondados ficam sempre).</summary>
+        public bool EdgeTop { get; set; } = true;
+        public bool EdgeBottom { get; set; } = true;
+        public bool EdgeLeft { get; set; } = true;
+        public bool EdgeRight { get; set; } = true;
         /// <summary>Encolhe as janelas maximizadas para caberem dentro da moldura (só com "janelas").</summary>
         public bool FitMaximized { get; set; }
 
@@ -34,7 +39,11 @@ namespace Utilo.Addons.Moldura
         public int? Radius { get; set; }
 
         [JsonIgnore] public bool OverWindows => Scope == "janelas";
-        [JsonIgnore] public bool Fits => OverWindows && FitMaximized && Thickness > 0;
+        [JsonIgnore] public bool AnyEdge => EdgeTop || EdgeBottom || EdgeLeft || EdgeRight;
+        [JsonIgnore] public bool Fits => OverWindows && FitMaximized && Thickness > 0 && AnyEdge;
+        /// <summary>Espessura de cada borda (0 nas desligadas): em cima, embaixo, esquerda, direita.</summary>
+        public (int top, int bottom, int left, int right) Edges(int t) =>
+            (EdgeTop ? t : 0, EdgeBottom ? t : 0, EdgeLeft ? t : 0, EdgeRight ? t : 0);
         [JsonIgnore] public int MaxCorner => new[] { RadiusTL, RadiusTR, RadiusBL, RadiusBR }.Max();
 
         public void Clamp()

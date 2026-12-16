@@ -297,8 +297,12 @@ namespace Utilo
             var old = _hub;
             bool visible = old.IsVisible, active = old.IsActive, minimized = old.WindowState == WindowState.Minimized;
             _hub = new HubWindow(this);
-            _hub.TakePlaceOf(old);
-            if (visible) _hub.ShowQuietly(old.CurrentPage, active, minimized);
+            try
+            {
+                _hub.TakePlaceOf(old);
+                if (visible) _hub.ShowQuietly(old.CurrentPage, active, minimized);
+            }
+            catch (Exception ex) { Log.Write("tema (janela): " + ex.Message); }
             old.Dispose();
         }
 
@@ -306,7 +310,15 @@ namespace Utilo
         {
             long before = PrivateMB();
             _hub ??= new HubWindow(this);
-            _hub.BringUp(page);
+            try { _hub.BringUp(page); }
+            catch (Exception ex)
+            {
+                // nunca deixa a bandeja "presa": descarta a janela com problema e abre uma nova
+                Log.Write("tela: " + ex.Message);
+                try { _hub.Dispose(); } catch { }
+                _hub = new HubWindow(this);
+                _hub.BringUp(page);
+            }
             // registra a memória ao abrir a tela e alguns segundos depois (para achar qualquer pulo)
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             t.Tick += (_, __) => { t.Stop(); Log.Write($"tela aberta ({page ?? "loja"}): memória {before} MB -> {PrivateMB()} MB"); };

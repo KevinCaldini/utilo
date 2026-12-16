@@ -171,9 +171,9 @@ namespace Utilo.Addons.Moldura
         readonly double _cx, _cy, _hx, _hy, _tl, _tr, _bl, _br;
         readonly bool _empty;
 
-        public Shape(RECT work, int thickness, int tl, int tr, int bl, int br)
+        public Shape(RECT work, (int top, int bottom, int left, int right) e, int tl, int tr, int bl, int br)
         {
-            double l = work.Left + thickness, t = work.Top + thickness, r = work.Right - thickness, b = work.Bottom - thickness;
+            double l = work.Left + e.left, t = work.Top + e.top, r = work.Right - e.right, b = work.Bottom - e.bottom;
             _empty = r <= l || b <= t;
             _cx = (l + r) / 2; _cy = (t + b) / 2;
             _hx = Math.Max(0, (r - l) / 2); _hy = Math.Max(0, (b - t) / 2);

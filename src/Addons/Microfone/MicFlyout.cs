@@ -452,7 +452,29 @@ namespace Utilo.Addons.Microfone
             return GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0 ? dx / 96.0 : 1;
         }
 
-        bool TaskbarOnTop() { Scale(out var wa, out var b); return wa.T > b.T; }
+        bool TaskbarOnTop() { Scale(out _, out var b); return TaskbarEdge(b) == 'T'; }
+
+        /// <summary>
+        /// Em que borda está a barra de tarefas, pela própria janela dela. Pela área de trabalho não dá: a reserva das bordas
+        /// da Moldura de tela (e outras barras) também tira espaço de cima e da esquerda.
+        /// </summary>
+        static char TaskbarEdge(RECT b)
+        {
+            foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+            {
+                IntPtr h = IntPtr.Zero;
+                while ((h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero)
+                {
+                    if (!GetWindowRect(h, out var r)) continue;
+                    int cx = (r.L + r.R) / 2, cy = (r.T + r.B) / 2;
+                    if (cx < b.L || cx >= b.R || cy < b.T || cy >= b.B) continue;
+                    if (r.R - r.L >= r.B - r.T) return cy < (b.T + b.B) / 2 ? 'T' : 'B';
+                    return cx < (b.L + b.R) / 2 ? 'L' : 'R';
+                }
+            }
+            return 'B';
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
 
         void ComputeTarget()
         {
@@ -460,8 +482,9 @@ namespace Utilo.Addons.Microfone
             int w = (int)Math.Round(ActualWidth * scale), h = (int)Math.Round(ActualHeight * scale);
             int gap = (int)Math.Round(Gap * scale);
             int x = wa.R - gap - w;
-            int y = wa.T > b.T ? wa.T + gap : wa.B - gap - h;
-            if (wa.L > b.L) x = wa.L + gap;
+            char edge = TaskbarEdge(b);
+            int y = edge == 'T' ? wa.T + gap : wa.B - gap - h;
+            if (edge == 'L') x = wa.L + gap;
             if (y < wa.T) y = wa.T;
             _tx = x; _ty = y;
         }

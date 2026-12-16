@@ -36,6 +36,7 @@ namespace Utilo.Addons.Moldura
             RadiusSlider.Value = c.RadiusTL;
             TLSlider.Value = c.RadiusTL; TRSlider.Value = c.RadiusTR; BLSlider.Value = c.RadiusBL; BRSlider.Value = c.RadiusBR;
             LinkSwitch.IsChecked = c.LinkCorners;
+            EdgeTop.IsChecked = c.EdgeTop; EdgeBottom.IsChecked = c.EdgeBottom; EdgeLeft.IsChecked = c.EdgeLeft; EdgeRight.IsChecked = c.EdgeRight;
             (c.Style switch { "preto" => StyleBlack, "branco" => StyleWhite, _ => StyleMica }).IsChecked = true;
             (c.OverWindows ? ScopeWindows : ScopeDesktop).IsChecked = true;
             FitSwitch.IsChecked = c.FitMaximized;
@@ -51,6 +52,7 @@ namespace Utilo.Addons.Moldura
             static string R(int v) => v == 0 ? "Reto" : v + " px";
             RadiusText.Text = c.RadiusTL == 0 ? "Retos" : c.RadiusTL + " px";
             TLText.Text = R(c.RadiusTL); TRText.Text = R(c.RadiusTR); BLText.Text = R(c.RadiusBL); BRText.Text = R(c.RadiusBR);
+            EdgeBox.IsEnabled = c.Thickness > 0;
             bool linked = c.LinkCorners;
             RadiusSlider.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
             RadiusText.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
@@ -63,6 +65,18 @@ namespace Utilo.Addons.Moldura
         {
             if (_loading || ThickText == null) return;
             Settings.Current.Thickness = (int)Math.Round(e.NewValue);
+            Changed();
+        }
+
+        void OnEdge(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            var c = Settings.Current;
+            bool on = ((System.Windows.Controls.Primitives.ToggleButton)sender).IsChecked == true;
+            if (sender == EdgeTop) c.EdgeTop = on;
+            else if (sender == EdgeBottom) c.EdgeBottom = on;
+            else if (sender == EdgeLeft) c.EdgeLeft = on;
+            else c.EdgeRight = on;
             Changed();
         }
 
