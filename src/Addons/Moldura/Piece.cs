@@ -228,7 +228,7 @@ namespace Utilo.Addons.Moldura
                     else
                     {
                         // sem acrílico (transparência desligada no Windows): papel de parede desfocado e tingido
-                        k._tint = light ? 0.62f : 0.70f;
+                        k._tint = light ? 0.55f : 0.62f;
                         k._back = Overlay.BackdropOf(monKey);
                     }
                     break;

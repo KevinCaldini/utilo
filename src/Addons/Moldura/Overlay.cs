@@ -31,6 +31,9 @@ namespace Utilo.Addons.Moldura
         static Dispatcher _ui;
         static DispatcherTimer _render, _check, _fs, _wallSoon, _retry, _poll;
         static string _fgSig;
+        static DispatcherTimer _barCheck;
+        static void OnBars() { if (_running && !_barCheck.IsEnabled) _barCheck.Start(); }
+        static void OnBarsFullscreen() { if (_running && !_fs.IsEnabled) _fs.Start(); }
         static string _style;
         static bool _recreate, _light, _running;
         static IntPtr _owner;
@@ -66,6 +69,10 @@ namespace Utilo.Addons.Moldura
             _poll = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
             _poll.Tick += (_, __) => PollForeground();
             _poll.Start();
+            _barCheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
+            _barCheck.Tick += (_, __) => { _barCheck.Stop(); AppBars.Recheck(); Schedule(); };
+            AppBars.Repaint -= OnBars; AppBars.Repaint += OnBars;
+            AppBars.Fullscreen -= OnBarsFullscreen; AppBars.Fullscreen += OnBarsFullscreen;
             _wallSoon = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
             _wallSoon.Tick += (_, __) => { _wallSoon.Stop(); LoadBackdrops(false); };
             _retry = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -79,10 +86,10 @@ namespace Utilo.Addons.Moldura
         public static void Stop()
         {
             if (!_running) return;
-            WorkArea.RestoreAll();
+            AppBars.RemoveAll();
             _running = false;
             Unhook();
-            _render?.Stop(); _fs?.Stop(); _poll?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
+            _render?.Stop(); _fs?.Stop(); _poll?.Stop(); _barCheck?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
             foreach (var m in _mons) foreach (var p in m.Pieces) p.Destroy();
             _mons.Clear();
             _host?.DestroyHandle();
@@ -102,12 +109,16 @@ namespace Utilo.Addons.Moldura
             if (c.Style == "mica" && Emulated && (_style != "mica" || _wallKey == null)) LoadBackdrops(false);
             _style = c.Style;
             Hook();
-            if (!c.Fits) WorkArea.RestoreAll();
+            if (!c.Fits) AppBars.RemoveAll();
             Schedule();
         }
 
         /// <summary>Nativo sem o acrílico do Windows (transparência desligada nas configurações ou recusada): usa o papel de parede desfocado.</summary>
-        static bool Emulated => !_transparency || _acrylicFailed;
+        /// <summary>
+        /// O Nativo é sempre montado aqui (papel de parede desfocado e tingido, como o Mica faz): o acrílico do Windows em
+        /// várias janelas por cima de tudo deixava menus e janelinhas lentos no sistema inteiro e serrilhava a curva.
+        /// </summary>
+        static bool Emulated => true;
 
         public static void Schedule(bool recreate = false)
         {
@@ -138,9 +149,11 @@ namespace Utilo.Addons.Moldura
 
             var found = Monitors();
             _geoKey = string.Join(";", found.Select(f => f.Key + "/" + f.Work + "/" + f.Scale));
-            var raw = found.Select(f => (f.Key, f.Work, (int)Math.Round(c.Thickness * f.Scale))).ToList();
-            // a moldura é desenhada na área de trabalho de verdade, mesmo com ela diminuída pelo ajuste das janelas
-            foreach (var f in found) f.Work = WorkArea.Base(f.Key, f.Work);
+            // reserva das bordas primeiro (o Windows tira a espessura da área de trabalho e reposiciona as maximizadas)
+            AppBars.Sync(found.Select(f => (f.Key, f.Full, (int)Math.Round(c.Thickness * f.Scale))).ToList(), c.Fits);
+            // a moldura é desenhada na área de trabalho de verdade: a de agora mais o que as reservas tiraram
+            foreach (var f in found)
+                if (AppBars.Base(f.Key, out var b)) f.Work = Clip(b, f.Full);
             // monitores que saíram
             foreach (var m in _mons.Where(m => found.All(f => f.Key != m.Key)).ToList())
             {
@@ -160,8 +173,12 @@ namespace Utilo.Addons.Moldura
                 Layout(m, c);
             }
             CheckFullscreen();
-            WorkArea.Sync(raw, c.Fits);
         }
+
+        static RECT Clip(RECT r, RECT m) => new()
+        {
+            Left = Math.Max(r.Left, m.Left), Top = Math.Max(r.Top, m.Top), Right = Math.Min(r.Right, m.Right), Bottom = Math.Min(r.Bottom, m.Bottom),
+        };
 
         /// <summary>Faixas do monitor: em cima e embaixo de ponta a ponta, dos lados entre elas; com espessura 0, só os cantos.</summary>
         static void Layout(Mon m, Config c)
@@ -196,7 +213,7 @@ namespace Utilo.Addons.Moldura
                 }
             }
 
-            var look = Look.For(c, _light, !Emulated, m.Key);
+            var look = Look.For(c, _light, false, m.Key);
             var shape = new Shape(w, t, tl, tr, bl, br);
             // o desfoque do Windows ocupa a janela inteira (não respeita recorte): no acrílico cada janela tem que ser só
             // moldura, então a forma vira retângulos (as faixas retas inteiras e, nos cantos, uma linha por degrau da curva)
@@ -334,6 +351,7 @@ namespace Utilo.Addons.Moldura
 
         internal static void OnExplorerRestart()
         {
+            AppBars.RemoveAll(); // o Explorer novo não conhece as reservas antigas
             Schedule(true);
             Unhook(); Hook();
         }
