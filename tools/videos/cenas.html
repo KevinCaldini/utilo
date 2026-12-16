@@ -420,6 +420,52 @@ SC.lembretes={dur:9.0,cam:[640,330,1.0],build(){
   caps(t,[[0.2,1.6,'Crie um lembrete com data e horário'],[1.7,5.8,'Repita nos dias que quiser e ouça em voz alta'],[6.3,8.9,'Na hora, ele avisa, até no Não incomodar']]);
 }};
 
+SC.moldura={dur:9.4,cam:[640,330,1.0],build(){
+  const FR='M4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V13.5 A2,2 0 0 1 15.5,15.5 H4.5 A2,2 0 0 1 2.5,13.5 V4.5 A2,2 0 0 1 4.5,2.5 Z M7.5,5 H12.5 A2.5,2.5 0 0 1 15,7.5 V10.5 A2.5,2.5 0 0 1 12.5,13 H7.5 A2.5,2.5 0 0 1 5,10.5 V7.5 A2.5,2.5 0 0 1 7.5,5 Z M7,18 H13';
+  const sl=(id,val)=>`<div style="position:relative;height:24px;margin-top:8px"><div style="position:absolute;left:2px;right:2px;top:10px;height:4px;border-radius:2px;background:#9A9A9A"></div><div id="${id}f" style="position:absolute;left:2px;top:10px;height:4px;border-radius:2px 0 0 2px;background:#4CC2FF;width:${val}px"></div><div id="${id}k" style="position:absolute;top:2px;left:${val-8}px;width:20px;height:20px;border-radius:50%;background:#454545;border:1px solid #505050;display:flex;align-items:center;justify-content:center"><span style="width:10px;height:10px;border-radius:50%;background:#4CC2FF"></span></div></div>`;
+  const opt=(id,sw,tx)=>`<div id="${id}" style="display:flex;align-items:center;padding:7px 10px 8px;border-radius:4px;font-size:13px">${sw.startsWith('ico:')?`<span style="width:18px;margin-right:12px;display:flex;justify-content:center">${ICO(sw.slice(4).split('|')[0],sw.split('|')[1],16)}</span>`:`<span style="width:18px;height:18px;border-radius:5px;margin-right:12px;border:1px solid rgba(255,255,255,.25);background:${sw}"></span>`}<span style="flex:1">${tx}</span><span class="tk" style="color:#4CC2FF;opacity:0">✓</span></div>`;
+  $('scene').innerHTML=desk(FILES.slice(0,3),46,40)+
+  `<div class="win" id="mx" style="left:0;top:0;width:1280px;height:680px;border-radius:0;opacity:0;border:none"><div class="bar" style="height:34px"><span style="flex:1">Proposta comercial — Word</span><span style="opacity:.6;letter-spacing:14px">— ▢ ✕</span></div><div style="background:#f3f3f3;position:absolute;inset:34px 0 0 0;padding:40px 260px;color:#333;font:16px Georgia,serif;line-height:1.8"><div style="font:700 26px Georgia,serif;margin-bottom:12px">Proposta comercial</div>Prezado cliente, segue a proposta para o projeto de 2027, com prazos, valores e as etapas de entrega combinadas na última reunião. Os valores consideram a equipe completa durante todo o período.</div></div>
+  <svg id="fr" width="1280" height="680" style="position:absolute;left:0;top:0;z-index:25;pointer-events:none"><path id="frp" fill-rule="evenodd"/><path id="frl" fill="none" stroke-width="1"/></svg>
+  <div class="fly" id="pn" style="left:870px;top:118px;width:370px;height:510px;opacity:0;background:rgba(36,36,40,.97);z-index:40">
+    <div style="display:flex;align-items:center;padding:14px 14px 10px 18px;height:52px">${ICO(FR,'#E6E6E6',18)}<span style="font-size:14px;margin-left:12px">Moldura de tela</span></div>
+    <div style="padding:0 12px">
+     <div style="font-size:12px;font-weight:600;color:#A8A8A8;margin:2px 0 8px 6px">Tamanho</div>
+     <div class="card" style="margin-bottom:6px;padding:11px 14px 12px"><div style="display:flex;font-size:13px"><span style="flex:1">Espessura da moldura</span><span id="tv" style="color:#c8c8c8;font-size:12.5px"></span></div>${sl('s1',60)}</div>
+     <div class="card" style="margin-bottom:6px;padding:11px 14px 12px"><div style="display:flex;font-size:13px"><span style="flex:1">Arredondamento dos cantos</span><span id="rv" style="color:#c8c8c8;font-size:12.5px"></span></div>${sl('s2',90)}</div>
+     <div style="font-size:12px;font-weight:600;color:#A8A8A8;margin:12px 0 8px 6px">Estilo</div>
+     <div class="card" style="padding:4px;margin-bottom:6px">${opt('o0','linear-gradient(135deg,#3A4250,#2A2A30 55%,#E6E8EC 56%,#C9D2DE)','Nativo do sistema (Mica)')}${opt('o1','#181A1F','Preto')}${opt('o2','#fff','Branco')}</div>
+     <div style="font-size:12px;font-weight:600;color:#A8A8A8;margin:12px 0 8px 6px">Onde aparece</div>
+     <div class="card" style="padding:4px">${opt('w0','ico:M3,4 H17 V13 H3 Z M7,16.5 H13 M10,13 V16.5|#4CC2FF','Só na área de trabalho')}${opt('w1','ico:M3,3 H17 V17 H3 Z M3,6.5 H17|#A78BFA','Também sobre janelas maximizadas')}</div>
+    </div></div>`;
+},render(t){
+  const W=1280,H=680,SW=300; // largura útil do controle
+  // espessura e cantos ao longo do tempo (px do vídeo)
+  let th=lerp(0,8,E(P(t,.3,1.1))),ra=lerp(0,14,E(P(t,.3,1.1)));
+  th=lerp(th,20,E(P(t,1.9,2.6)));th=lerp(th,12,E(P(t,2.7,3.1)));
+  ra=lerp(ra,30,E(P(t,3.6,4.3)));
+  // estilo: Mica → Preto → Branco → Mica
+  const st=t<4.9?0:t<5.6?1:t<6.3?2:0;
+  const col=[['rgba(38,40,48,.93)','rgba(255,255,255,.12)'],['#181A1F','rgba(255,255,255,.12)'],['#F3F5F8','rgba(0,0,0,.10)']][st];
+  const i0=th,i1=th,iw=W-2*th,ih=H-2*th,r=Math.min(ra,iw/2,ih/2);
+  const rr=(x,y,w,h,r)=>`M${x+r},${y} H${x+w-r} A${r},${r} 0 0 1 ${x+w},${y+r} V${y+h-r} A${r},${r} 0 0 1 ${x+w-r},${y+h} H${x+r} A${r},${r} 0 0 1 ${x},${y+h-r} V${y+r} A${r},${r} 0 0 1 ${x+r},${y} Z`;
+  $('frp').setAttribute('d',`M0,0 H${W} V${H} H0 Z `+rr(i0,i1,iw,ih,r));$('frp').setAttribute('fill',col[0]);
+  $('frl').setAttribute('d',rr(i0-.5,i1-.5,iw+1,ih+1,r+.5));$('frl').setAttribute('stroke',col[1]);
+  $('fr').style.opacity=t<.3?0:1;
+  const pn=$('pn');const pv=Math.min(EO(P(t,1.1,1.4)),1-P(t,7.0,7.25));pn.style.opacity=pv;pn.style.transform=`translateY(${(1-pv)*60}px)`;
+  const tv=Math.round(th/0.8),rv=Math.round(ra/0.62);
+  $('tv').textContent=tv+' px';$('rv').textContent=rv+' px';
+  const f1=tv/40*SW,f2=rv/48*SW;$('s1f').style.width=f1+'px';$('s1k').style.left=(f1-8)+'px';$('s2f').style.width=f2+'px';$('s2k').style.left=(f2-8)+'px';
+  ['o0','o1','o2'].forEach((id,i)=>{$(id).querySelector('.tk').style.opacity=st===i?1:0;});
+  const ow=t>6.7?1:0;['w0','w1'].forEach((id,i)=>{$(id).querySelector('.tk').style.opacity=ow===i?1:0;});
+  const k1=rect('s1k'),k2=rect('s2k'),o1=rect('o1'),o2=rect('o2'),o0=rect('o0'),w1=rect('w1');
+  const K=[[0,640,560],[1.6,k1.x,k1.y],[3.2,k1.x,k1.y],[3.5,k2.x,k2.y],[4.4,k2.x,k2.y],[4.75,o1.x,o1.y],[5.0,o1.x,o1.y],[5.45,o2.x,o2.y],[5.7,o2.x,o2.y],[6.15,o0.x,o0.y],[6.4,o0.x,o0.y],[6.6,w1.x,w1.y],[6.9,w1.x,w1.y],[7.5,640,560],[9.4,640,560]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.75,3.55,4.9,5.6,6.3,6.75])*0+(((t>1.7&&t<3.15)||(t>3.5&&t<4.35))?1:press(t,[4.9,5.6,6.3,6.75])),1-P(t,7.3,7.6));
+  [['o0',st===0&&t>6.2&&t<6.45],['o1',t>4.75&&t<5.05],['o2',t>5.45&&t<5.75],['w1',t>6.6&&t<6.95]].forEach(([id,h])=>{$(id).style.background=h?'rgba(255,255,255,.08)':'transparent';});
+  const mx=$('mx');const mv=EO(P(t,7.4,7.8));mx.style.opacity=mv;mx.style.transform=`scale(${.96+.04*mv})`;
+  caps(t,[[0.2,1.5,'Cantos arredondados em toda a tela'],[1.6,4.6,'Ajuste a espessura e os cantos ao vivo'],[4.7,6.5,'Mica, preto ou branco'],[6.6,9.3,'Também por cima das janelas maximizadas']]);
+}};
+
 let CUR=null;
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}
