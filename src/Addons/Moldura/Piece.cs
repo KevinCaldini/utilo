@@ -228,7 +228,9 @@ namespace Utilo.Addons.Moldura
                     else
                     {
                         // sem acrílico (transparência desligada no Windows): papel de parede desfocado e tingido
-                        k._tint = light ? 0.55f : 0.62f;
+                        // como a barra de tarefas e o Iniciar: superfície neutra (#F3F3F3 / #202020 a ~82%), com a cor do
+                        // papel de parede só como um brilho leve e quase sem saturação por baixo
+                        k._tint = light ? 0.80f : 0.84f;
                         k._back = Overlay.BackdropOf(monKey);
                     }
                     break;
@@ -244,6 +246,9 @@ namespace Utilo.Addons.Moldura
         {
             if (_back == null) { r = _r; g = _g; b = _b; return; }
             _back.Sample(u, v, out float wr, out float wg, out float wb);
+            // tira quase toda a saturação (fica 25% da cor), para não puxar o tom forte do papel de parede
+            float l = 0.299f * wr + 0.587f * wg + 0.114f * wb;
+            wr = l + (wr - l) * 0.25f; wg = l + (wg - l) * 0.25f; wb = l + (wb - l) * 0.25f;
             r = _r * _tint + wr * (1 - _tint);
             g = _g * _tint + wg * (1 - _tint);
             b = _b * _tint + wb * (1 - _tint);
