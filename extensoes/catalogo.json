@@ -587,7 +587,7 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91083
+      "tamanho": 91082
     },
     {
       "id": "animacoes",
@@ -609,7 +609,41 @@
         ]
       ],
       "cor": "#A78BFA",
-      "tamanho": 49227
+      "tamanho": 49231
+    },
+    {
+      "id": "dispositivos",
+      "assembly": "Utilo.Dispositivos.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Prévia de Dispositivos",
+      "resumo": "Veja um site em até 4 celulares, tablets e notebooks flutuando na tela.",
+      "detalhes": "Abre até 4 aparelhos flutuantes na área de trabalho (iPhone, Galaxy, Pixel, iPad, Galaxy Tab, MacBook, notebooks e dobráveis) com a página de verdade dentro, na resolução exata de cada um, com toque, navegador e densidade de tela do aparelho. Aumente ou diminua pelas alças curvas dos cantos, sempre por igual, sem mudar a resolução da página. Embaixo de cada aparelho ficam três botões: recarregar, mover e as opções (endereço, aparelho, escala, fixar, sempre por cima, girar, dobrar e ferramentas do desenvolvedor). O endereço pode vir da aba aberta no navegador, e o endereço e a rolagem podem andar juntos em todos os aparelhos. No painel ficam os cartões dos aparelhos salvos, com título, observações e todas as opções, os padrões para novos aparelhos e o tema claro, escuro ou automático. Usa o WebView2 da Microsoft, e só gasta memória com aparelhos abertos.",
+      "glyph": "M4,3 H12 A1.8,1.8 0 0 1 13.8,4.8 V15.2 A1.8,1.8 0 0 1 12,17 H4 A1.8,1.8 0 0 1 2.2,15.2 V4.8 A1.8,1.8 0 0 1 4,3 Z M11.6,6.5 H16.2 A1.6,1.6 0 0 1 17.8,8.1 V16.4 A1.6,1.6 0 0 1 16.2,18 H11.6 A1.6,1.6 0 0 1 10,16.4 V8.1 A1.6,1.6 0 0 1 11.6,6.5 Z",
+      "icone": [
+        [
+          "M3.8,2.2 H12.2 A1.9,1.9 0 0 1 14.1,4.1 V15.4 A1.9,1.9 0 0 1 12.2,17.3 H3.8 A1.9,1.9 0 0 1 1.9,15.4 V4.1 A1.9,1.9 0 0 1 3.8,2.2 Z",
+          "d"
+        ],
+        [
+          "M4,3.6 H12 A0.7,0.7 0 0 1 12.7,4.3 V15.2 A0.7,0.7 0 0 1 12,15.9 H4 A0.7,0.7 0 0 1 3.3,15.2 V4.3 A0.7,0.7 0 0 1 4,3.6 Z",
+          "w5"
+        ],
+        [
+          "M11.4,6.2 H16.4 A1.7,1.7 0 0 1 18.1,7.9 V16.6 A1.7,1.7 0 0 1 16.4,18.3 H11.4 A1.7,1.7 0 0 1 9.7,16.6 V7.9 A1.7,1.7 0 0 1 11.4,6.2 Z",
+          "g"
+        ],
+        [
+          "M11.8,7.4 H16 A0.7,0.7 0 0 1 16.7,8.1 V16.4 A0.7,0.7 0 0 1 16,17.1 H11.8 A0.7,0.7 0 0 1 11.1,16.4 V8.1 A0.7,0.7 0 0 1 11.8,7.4 Z",
+          "w"
+        ],
+        [
+          "M13.1,8.1 H14.7 A0.45,0.45 0 0 1 14.7,9 H13.1 A0.45,0.45 0 0 1 13.1,8.1 Z",
+          "dd"
+        ]
+      ],
+      "cor": "#22B8CF",
+      "tamanho": 359076
     }
   ]
 }
