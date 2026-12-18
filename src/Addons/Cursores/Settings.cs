@@ -18,7 +18,7 @@ namespace Utilo.Addons.Cursores
     {
         /// <summary>Os cursores do Utilo estão no Windows.</summary>
         public bool Enabled { get; set; }
-        public string Style { get; set; } = "fluente";
+        public string Style { get; set; } = "conceito";
         /// <summary>"auto" (segue o Windows), "claro", "escuro" ou "cor".</summary>
         public string Mode { get; set; } = "auto";
         public string Fill { get; set; } = "#4CC2FF";
@@ -31,7 +31,7 @@ namespace Utilo.Addons.Cursores
         public void Clamp()
         {
             if (Mode is not ("claro" or "escuro" or "cor")) Mode = "auto";
-            if (Styles.Find(Style) == null) Style = Styles.All[0].Id;
+            if (Styles.Find(Style) == null) Style = "conceito";
             if (!Tint.Valid(Fill)) Fill = "#4CC2FF";
             if (!Tint.Valid(Border)) Border = "#2B6F99";
             Favorites ??= new();

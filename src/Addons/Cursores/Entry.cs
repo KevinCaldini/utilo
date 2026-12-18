@@ -52,7 +52,7 @@ namespace Utilo.Addons.Cursores
         {
             var c = Settings.Current;
             var p = CurrentPalette();
-            return $"{c.Style}|{Tint.Hex(p.Fill)}|{Tint.Hex(p.Border)}|{Tint.Hex(p.Accent)}|v1";
+            return $"{c.Style}|{Tint.Hex(p.Fill)}|{Tint.Hex(p.Border)}|{Tint.Hex(p.Accent)}|v2";
         }
 
         /// <summary>Algo mudou nas opções: aplica pouco depois (arrastar pelas cores não gera um conjunto por passo).</summary>

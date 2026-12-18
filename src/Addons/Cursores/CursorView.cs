@@ -111,7 +111,7 @@ namespace Utilo.Addons.Cursores
             top.Children.Add(line);
             var stage = new UniformGrid { Columns = Preview.Length };
             foreach (var role in Preview) stage.Children.Add(Shot(role, c.Style, pal, 40, 32));
-            var preview = Stage(stage, pal);
+            var preview = Stage(stage, Painter.Effective(c.Style, pal));
             preview.Margin = new Thickness(0, 12, 0, 0); // mesmo respiro entre título e conteúdo dos outros cards
             top.Children.Add(preview);
             _page.Children.Add(Card(top));
@@ -166,7 +166,7 @@ namespace Utilo.Addons.Cursores
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             foreach (var role in new[] { "Arrow", "Hand", "Wait" }) { var i = Shot(role, s.Id, pal, 30, 32); i.Margin = new Thickness(3, 0, 3, 0); row.Children.Add(i); }
             var body = new StackPanel();
-            body.Children.Add(Stage(row, pal));
+            body.Children.Add(Stage(row, Painter.Effective(s.Id, pal)));
             body.Children.Add(new TextBlock { Text = s.Name, FontSize = 12.5, Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             var accent = Hex("#4CC2FF");
             var idle = Hex("#17FFFFFF");
