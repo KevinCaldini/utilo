@@ -108,9 +108,19 @@ namespace Utilo.Addons.Moldura
                             continue;
                         }
                         if (cov > 1) cov = 1;
-                        look.Color((sx - monitor.Left) / mw, v, out float cr, out float cg, out float cb);
+                        float cr, cg, cb, ta;
+                        if (look.Photo != null && shape.InHole(sx, sy))
+                        {
+                            // Transparente, fora da curva mas dentro do retângulo do buraco: o próprio papel de parede
+                            look.Photo.Sample(r.Left + x - monitor.Left, r.Top + y - monitor.Top, out cr, out cg, out cb);
+                            ta = 1;
+                        }
+                        else
+                        {
+                            look.Color((sx - monitor.Left) / mw, v, out cr, out cg, out cb);
+                            ta = look.Alpha;
+                        }
                         // camada da cor (opaca, ou véu sobre o acrílico) e, por cima, o fio fino da beirada de dentro
-                        float ta = look.Alpha;
                         float pr = cr * ta, pg = cg * ta, pb = cb * ta, pa = ta;
                         double line = 1 - Math.Abs(d - 0.5);
                         if (line > 0 && look.LineAlpha > 0)
@@ -181,6 +191,9 @@ namespace Utilo.Addons.Moldura
             _tl = Math.Min(tl, max); _tr = Math.Min(tr, max); _bl = Math.Min(bl, max); _br = Math.Min(br, max);
         }
 
+        /// <summary>Dentro do retângulo do buraco (sem contar a curva dos cantos).</summary>
+        public bool InHole(double x, double y) => !_empty && Math.Abs(x - _cx) < _hx && Math.Abs(y - _cy) < _hy;
+
         /// <summary>Distância (px) até a beirada do buraco: negativa dentro dele (sem moldura), positiva na moldura.</summary>
         public double Distance(double x, double y)
         {
@@ -200,6 +213,8 @@ namespace Utilo.Addons.Moldura
     {
         float _r, _g, _b, _tint;
         Backdrop _back;
+        /// <summary>Transparente: papel de parede nítido para o pedaço de fora da curva (o resto da faixa fica vazio).</summary>
+        public Photo Photo;
         public float Alpha = 1;
         public float LineR, LineG, LineB, LineAlpha;
         /// <summary>Usa o acrílico do Windows (o desfoque vem do DWM).</summary>
@@ -216,7 +231,10 @@ namespace Utilo.Addons.Moldura
                 case "preto": k.Set(0x18, 0x1A, 0x1F); lightFrame = false; break;
                 case "branco": k.Set(0xF3, 0xF5, 0xF8); lightFrame = true; break;
                 // sem preenchimento: só o fio fino da beirada mostra a curva (cor do tema do Windows)
-                case "transparente": k.Set(0, 0, 0); k.Alpha = 0; lightFrame = light; break;
+                case "transparente":
+                    k.Set(0, 0, 0); k.Alpha = 0; lightFrame = light;
+                    k.Photo = Overlay.PhotoOf(monKey);
+                    break;
                 default:
                     lightFrame = light;
                     if (light) k.Set(0xF3, 0xF3, 0xF3); else k.Set(0x20, 0x20, 0x20);

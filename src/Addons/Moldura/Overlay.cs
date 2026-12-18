@@ -43,6 +43,9 @@ namespace Utilo.Addons.Moldura
 
         // Mica: fundo desfocado de cada monitor
         static Dictionary<string, Backdrop> _backs = new();
+        static Dictionary<string, Photo> _photos = new();
+        /// <summary>Estilos que leem o papel de parede: o Nativo (desfocado) e o Transparente (nítido nos cantos).</summary>
+        static bool UsesWallpaper => Settings.Current.Style is "mica" or "transparente";
         static string _wallKey;
         static int _wallGen;
 
@@ -95,6 +98,7 @@ namespace Utilo.Addons.Moldura
             _host?.DestroyHandle();
             _host = null;
             _backs = new();
+            _photos = new();
             _wallKey = null;
             _style = null;
             _wallGen++;
@@ -106,7 +110,7 @@ namespace Utilo.Addons.Moldura
             if (!_running) return;
             var c = Settings.Current;
             // o papel de parede só é lido quando o Nativo precisa dele (sem acrílico); arrastar a espessura não relê nada
-            if (c.Style == "mica" && Emulated && (_style != "mica" || _wallKey == null)) LoadBackdrops(false);
+            if (UsesWallpaper && (_style != c.Style || _wallKey == null)) LoadBackdrops(false);
             _style = c.Style;
             Hook();
             if (!c.Fits) AppBars.RemoveAll();
@@ -320,16 +324,16 @@ namespace Utilo.Addons.Moldura
             bool on = TransparencyOn();
             if (on == _transparency) return;
             _transparency = on;
-            if (Settings.Current.Style == "mica")
+            if (UsesWallpaper)
             {
-                if (Emulated) LoadBackdrops(false);
+                LoadBackdrops(false);
                 Schedule();
             }
         }
 
         internal static void OnSettingChange(int wParam, string area)
         {
-            if (wParam == 0x14 /*SPI_SETDESKWALLPAPER*/) { if (Settings.Current.Style == "mica") { _wallSoon.Stop(); _wallSoon.Start(); } return; }
+            if (wParam == 0x14 /*SPI_SETDESKWALLPAPER*/) { if (UsesWallpaper) { _wallSoon.Stop(); _wallSoon.Start(); } return; }
             if (wParam == 0x2F /*SPI_SETWORKAREA*/) { Schedule(); return; }
             if (area == "ImmersiveColorSet")
             {
@@ -342,7 +346,7 @@ namespace Utilo.Addons.Moldura
         internal static void OnDisplayChange()
         {
             Schedule();
-            if (Settings.Current.Style == "mica") { _wallSoon.Stop(); _wallSoon.Start(); }
+            if (UsesWallpaper) { _wallSoon.Stop(); _wallSoon.Start(); }
         }
 
         internal static void OnExplorerRestart()
@@ -381,7 +385,8 @@ namespace Utilo.Addons.Moldura
             var infos = Wallpaper.Current();
             var mons = Monitors();
             var plan = mons.Select(m => (m.Key, info: infos.TryGetValue(m.Key, out var i) ? i : Wallpaper.Fallback(), w: m.Full.Width, h: m.Full.Height)).ToList();
-            string key = string.Join(";", plan.Select(p => p.Key + "=" + p.info.Key));
+            bool sharp = Settings.Current.Style == "transparente";
+            string key = (sharp ? "nitido;" : "") + string.Join(";", plan.Select(p => p.Key + "=" + p.info.Key));
             if (!force && key == _wallKey) return;
             _wallKey = key;
             int gen = ++_wallGen;
@@ -389,16 +394,22 @@ namespace Utilo.Addons.Moldura
             var worker = new System.Threading.Thread(() =>
             {
                 var built = new Dictionary<string, Backdrop>();
+                var photos = new Dictionary<string, Photo>();
                 foreach (var p in plan)
                 {
-                    try { built[p.Key] = Backdrop.Build(p.info, p.w, p.h); }
+                    try
+                    {
+                        if (sharp) photos[p.Key] = Photo.Build(p.info, p.w, p.h);
+                        else built[p.Key] = Backdrop.Build(p.info, p.w, p.h);
+                    }
                     catch (Exception ex) { Shell.Log("fundo: " + ex.Message); }
                 }
                 _ui?.BeginInvoke(new Action(() =>
                 {
                     if (gen != _wallGen || !_running) return;
                     _backs = built;
-                    if (Settings.Current.Style == "mica") Schedule();
+                    _photos = photos;
+                    if (UsesWallpaper) Schedule();
                 }));
             }) { IsBackground = true, Name = "Utilo.Moldura.Fundo", Priority = System.Threading.ThreadPriority.BelowNormal };
             worker.SetApartmentState(System.Threading.ApartmentState.STA);
@@ -406,6 +417,7 @@ namespace Utilo.Addons.Moldura
         }
 
         internal static Backdrop BackdropOf(string monKey) => _backs.TryGetValue(monKey, out var b) ? b : null;
+        internal static Photo PhotoOf(string monKey) => _photos.TryGetValue(monKey, out var p) ? p : null;
 
         // ---------------- tela cheia ----------------
 

@@ -127,6 +127,102 @@ namespace Utilo.Addons.Moldura
         }
     }
 
+    /// <summary>
+    /// Estilo Transparente: o papel de parede nítido só nos 4 cantos do monitor. A faixa fica vazia e o pedacinho de
+    /// fora da curva é pintado com o próprio papel de parede, então o que está dentro da moldura (as janelas
+    /// maximizadas) ganha os cantos arredondados sem cor nenhuma em volta.
+    /// </summary>
+    sealed class Photo
+    {
+        const int Patch = 360;          // lado de cada canto guardado (px do monitor): barra de tarefas + espessura + raio
+        readonly int _monW, _monH, _p;
+        readonly byte[][] _corners = new byte[4][]; // BGRA: superior esquerdo, superior direito, inferior esquerdo, inferior direito
+        readonly Color _bg;
+
+        Photo(int monW, int monH, Color bg) { _monW = monW; _monH = monH; _bg = bg; _p = Math.Min(Patch, Math.Min(monW, monH) / 2); }
+
+        /// <summary>Cor do papel de parede no pixel (x, y) do monitor (0..1 cada).</summary>
+        public void Sample(int x, int y, out float r, out float g, out float b)
+        {
+            int ci = -1, px = 0, py = 0;
+            if (x < _p) { px = x; ci = 0; } else if (x >= _monW - _p) { px = x - (_monW - _p); ci = 1; }
+            if (ci >= 0)
+            {
+                if (y < _p) py = y;
+                else if (y >= _monH - _p) { py = y - (_monH - _p); ci += 2; }
+                else ci = -1;
+            }
+            var a = ci >= 0 ? _corners[ci] : null;
+            if (a == null) { r = _bg.R; g = _bg.G; b = _bg.B; return; }
+            int i = (Math.Clamp(py, 0, _p - 1) * _p + Math.Clamp(px, 0, _p - 1)) * 4;
+            b = a[i]; g = a[i + 1]; r = a[i + 2];
+        }
+
+        public static Photo Build(Wallpaper.Info info, int monW, int monH)
+        {
+            var ph = new Photo(monW, monH, info.Color);
+            if (string.IsNullOrEmpty(info.Path) || !File.Exists(info.Path) || ph._p <= 0) return ph;
+            try
+            {
+                using var fs = new FileStream(info.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                var frame = BitmapDecoder.Create(fs, BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+                int ow = frame.PixelWidth, oh = frame.PixelHeight;
+                if (ow < 1 || oh < 1) return ph;
+                double fill = Math.Max((double)monW / ow, (double)monH / oh), fit = Math.Min((double)monW / ow, (double)monH / oh);
+                double scale = info.Position switch { 2 => Math.Max((double)monW / ow, (double)monH / oh), 3 => fit, _ => fill };
+                // decodifica já no tamanho em que aparece na tela (nunca maior que o original)
+                int dwid = Math.Max(1, Math.Min(ow, (int)Math.Ceiling(ow * scale)));
+                fs.Position = 0;
+                var img = new BitmapImage();
+                img.BeginInit();
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                img.DecodePixelWidth = dwid;
+                if (info.Position == 2) img.DecodePixelHeight = Math.Max(1, Math.Min(oh, (int)Math.Ceiling(oh * (double)monH / oh)));
+                img.StreamSource = fs;
+                img.EndInit();
+                img.Freeze();
+                BitmapSource src = img.Format == PixelFormats.Bgra32 ? img : new FormatConvertedBitmap(img, PixelFormats.Bgra32, null, 0);
+                int sw = src.PixelWidth, sh = src.PixelHeight;
+                // onde a imagem fica no monitor, conforme o "ajuste" escolhido no Windows
+                double dw, dh, dx, dy;
+                switch (info.Position)
+                {
+                    case 2: dw = monW; dh = monH; dx = 0; dy = 0; break;
+                    case 3: dw = ow * fit; dh = oh * fit; dx = (monW - dw) / 2; dy = (monH - dh) / 2; break;
+                    default: dw = ow * fill; dh = oh * fill; dx = (monW - dw) / 2; dy = (monH - dh) / 2; break;
+                }
+                int p = ph._p;
+                var row = new byte[sw * 4];
+                for (int c = 0; c < 4; c++)
+                {
+                    int ox = (c & 1) == 0 ? 0 : monW - p, oy = c < 2 ? 0 : monH - p;
+                    var buf = new byte[p * p * 4];
+                    for (int y = 0; y < p; y++)
+                    {
+                        int sy = (int)Math.Floor((oy + y + 0.5 - dy) / dh * sh);
+                        bool rowOk = sy >= 0 && sy < sh;
+                        if (rowOk) src.CopyPixels(new System.Windows.Int32Rect(0, sy, sw, 1), row, sw * 4, 0);
+                        for (int x = 0; x < p; x++)
+                        {
+                            int o = (y * p + x) * 4;
+                            int sx = (int)Math.Floor((ox + x + 0.5 - dx) / dw * sw);
+                            if (rowOk && sx >= 0 && sx < sw)
+                            {
+                                buf[o] = row[sx * 4]; buf[o + 1] = row[sx * 4 + 1]; buf[o + 2] = row[sx * 4 + 2];
+                            }
+                            else { buf[o] = ph._bg.B; buf[o + 1] = ph._bg.G; buf[o + 2] = ph._bg.R; }
+                            buf[o + 3] = 255;
+                        }
+                    }
+                    ph._corners[c] = buf;
+                }
+            }
+            catch (Exception ex) { Shell.Log("papel de parede (cantos): " + ex.Message); }
+            return ph;
+        }
+    }
+
     /// <summary>Qual papel de parede está em cada monitor (IDesktopWallpaper do Windows).</summary>
     static class Wallpaper
     {
