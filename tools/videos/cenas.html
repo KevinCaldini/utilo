@@ -540,6 +540,58 @@ SC.cursores={dur:10.6,cam:[640,330,1.0],build(){
   caps(t,[[0.2,3.6,'Cursores do Windows 11 em 6 estilos'],[3.7,5.6,'Claro, escuro ou nas suas cores'],[5.75,10.5,'Mão, texto, espera e todos os outros estados']]);
 }};
 
+// ---------------------------------------------------------------- Animações
+SC.animacoes={dur:8.6,cam:[640,330,1.0],build(){
+  const CAN=`<svg width="64" height="78" viewBox="0 0 64 78" style="overflow:visible"><defs><linearGradient id="cb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBFCFE"/><stop offset="1" stop-color="#C9D3DF"/></linearGradient><linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1F5F9"/><stop offset="1" stop-color="#CBD5E1"/></linearGradient></defs>
+   <ellipse id="mouth" cx="32" cy="24" rx="23" ry="4" fill="#334155" opacity="0"/>
+   <path d="M7,24 H57 L52.4,70 Q51.9,75 46.9,75 H17.1 Q12.1,75 11.6,70 Z" fill="url(#cb)" stroke="#7C8796" stroke-width="1.2"/>
+   <path d="M21.5,32 L23,66 M32,32 V66 M42.5,32 L41,66" stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round"/>
+   <g id="lid"><path d="M24,14 V9.5 Q24,7 26.5,7 H37.5 Q40,7 40,9.5 V14" fill="none" stroke="#7C8796" stroke-width="2.6" stroke-linecap="round"/><path d="M8,14 H56 Q60.5,14 60.5,18.5 Q60.5,23 56,23 H8 Q3.5,23 3.5,18.5 Q3.5,14 8,14 Z" fill="url(#cl)" stroke="#7C8796" stroke-width="1.2"/></g></svg>`;
+  $('scene').innerHTML=explorer(120,70,820,440,'Documentos › Projetos',FILES)+
+  `<div id="can" class="abs" style="left:1150px;top:60px;width:64px;height:78px;opacity:0;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));z-index:50">${CAN}</div>
+   <div id="fly" class="abs" style="left:0;top:0;width:52px;height:52px;opacity:0;z-index:51;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))">${DOCF('#dc2626','PDF')}</div>
+   <div id="shot" class="abs" style="left:0;top:0;width:300px;height:169px;border-radius:10px;overflow:hidden;opacity:0;z-index:52;border:1px solid rgba(255,255,255,.25);box-shadow:0 8px 24px rgba(0,0,0,.45)"><div id="shotIn" style="position:relative;width:1280px;height:720px;transform-origin:0 0;transform:scale(.789);background:#1c1c1c"></div><div id="shine" style="position:absolute;inset:0;background:#fff;opacity:0"></div></div>
+   <div id="sel" class="abs" style="border:1.5px solid #4CC2FF;background:rgba(76,194,255,.12);opacity:0;z-index:45"></div>
+   <div id="dim" class="abs" style="left:0;top:0;width:1280px;height:720px;background:rgba(0,0,0,.35);opacity:0;z-index:44"></div>`;
+  // a barra de tarefas com o botão Iniciar no centro
+  $('taskbar').innerHTML='<div class="tb" id="startb" style="background:rgba(76,194,255,.25);display:flex;align-items:center;justify-content:center"><svg width="16" height="16"><rect x="0" y="0" width="7" height="7" rx="1" fill="#4CC2FF"/><rect x="9" y="0" width="7" height="7" rx="1" fill="#4CC2FF"/><rect x="0" y="9" width="7" height="7" rx="1" fill="#4CC2FF"/><rect x="9" y="9" width="7" height="7" rx="1" fill="#4CC2FF"/></svg></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div>';
+},render(t){
+  const f=rect('f3');
+  const K=[[0,640,600],[0.8,f.x,f.y],[2.6,f.x,f.y],[3.6,420,160],[4.0,420,160],[4.8,800,380],[8.6,800,380]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[1.0,4.0,4.8]));
+  // 1,2 s: tecla Delete; o item vai para a lixeira
+  $('key').textContent=t<3?'Delete':'Win + Shift + S';
+  $('key').style.opacity=Math.min(P(t,1.0,1.15),1-P(t,1.6,1.75))+Math.min(P(t,3.3,3.45),1-P(t,3.9,4.05));
+  const T0=1.25,lastArr=T0+.2+.55,hop=lastArr+.14,drop=hop+.16,end=drop+.46;
+  $('f3').style.opacity=t<T0+.15?1:0;$('f3').classList.toggle('hov',t>0.8&&t<T0+.15);
+  const can=$('can');const rise=EO(P(t,T0,T0+.28));let y=(1-rise)*36,x=0,sx=1,sy=1,rot=0;
+  const open=EO(P(t,T0+.14,T0+.3))*(1-EO(P(t,lastArr+.02,lastArr+.14)));
+  $('lid').setAttribute('transform',`rotate(${-40*open} 5 22)`);$('mouth').setAttribute('opacity',open);
+  if(t>hop&&t<=drop){const p=P(t,hop,drop);y-=16*Math.sin(Math.PI*p);sy=1+.05*Math.sin(Math.PI*p);sx=1-.035*Math.sin(Math.PI*p);}
+  if(t>lastArr+.02&&t<=hop){const p=P(t,lastArr+.02,hop);sy=1-.07*Math.sin(Math.PI*p);sx=1+.05*Math.sin(Math.PI*p);}
+  if(t>drop){const tt=t-drop;y+=.5*(2*760/(.46*.46))*tt*tt;rot=14*P(t,drop,end);x=10*P(t,drop,end);}
+  can.style.opacity=t<T0?0:rise;can.style.transformOrigin='32px 75px';can.style.transform=`translate(${x}px,${y}px) rotate(${rot}deg) scale(${1.4*sx},${1.4*sy})`;
+  const fl=$('fly');const s0=T0+.2;const st={x:f.x,y:f.y-8};const tg={x:1182+x,y:60+y};
+  if(t<T0){fl.style.opacity=0;}else if(t<s0){const k=EO(P(t,T0,T0+.1));fl.style.opacity=k;fl.style.left=(st.x-26)+'px';fl.style.top=(st.y-26)+'px';fl.style.transform=`scale(${.9+.18*k})`;}
+  else{const u=(x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2)(P(t,s0,s0+.55));const c={x:(st.x+tg.x)/2,y:Math.min(st.y,tg.y)-150};
+    const px=(1-u)*(1-u)*st.x+2*(1-u)*u*c.x+u*u*tg.x,py=(1-u)*(1-u)*st.y+2*(1-u)*u*c.y+u*u*tg.y;
+    fl.style.left=(px-26)+'px';fl.style.top=(py-26)+'px';fl.style.transform=`scale(${lerp(1.08,.36,u)}) rotate(${28*u}deg)`;fl.style.opacity=1-P(u,.86,1);}
+  // captura: escurece, seleciona, a prévia aparece no mouse e voa até o Iniciar
+  $('dim').style.opacity=Math.min(P(t,3.5,3.65),1-P(t,4.8,4.9));
+  const sel=$('sel');const sx0=420,sy0=160;sel.style.opacity=(t>4.0&&t<4.85)?1:0;
+  sel.style.left=sx0+'px';sel.style.top=sy0+'px';sel.style.width=Math.max(0,cx-sx0)+'px';sel.style.height=Math.max(0,cy-sy0)+'px';
+  const sh=$('shot');const T1=4.85;
+  if(!sh.dataset.k){sh.dataset.k=1;$('shotIn').innerHTML='<div style="position:absolute;left:-300px;top:-90px">'+explorer(120,70,820,440,'Documentos › Projetos',FILES.filter(f=>f[0]!=='f3').map(f=>['x'+f[0],f[1],f[2]]))+'</div>';}
+  const w=300,h=169,c0={x:Math.min(cx,1280-16-w/2),y:Math.min(cy,680-16-h/2)};const sb=rect('startb');
+  if(t<T1){sh.style.opacity=0;}else{
+    const pop=EO(P(t,T1,T1+.12));$('shine').style.opacity=.6*(1-P(t,T1,T1+.2));
+    const v=P(t,T1+.2,T1+.8);const ex=(x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2)(v),ey=Math.pow(v,2.1);
+    const px=lerp(c0.x,sb.x,ex),py=lerp(c0.y,sb.y,ey);const s=lerp(1,26/w,ex)*(.94+.06*pop);
+    sh.style.left=(px-w/2)+'px';sh.style.top=(py-h/2)+'px';sh.style.transform=`scale(${s})`;sh.style.opacity=pop*(1-P(v,.55,1));}
+  $('startb').style.transform=`scale(${1+.15*clamp(1-Math.abs(t-(T1+.8))/.15)})`;
+  caps(t,[[0.2,3.2,'Mover para a lixeira: a lixeira puxa e cai'],[3.3,8.5,'Captura de tela: a prévia voa até o Iniciar']]);
+}};
+
 let CUR=null;
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}

@@ -587,7 +587,29 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91083
+      "tamanho": 91081
+    },
+    {
+      "id": "animacoes",
+      "assembly": "Utilo.Animacoes.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Animações",
+      "resumo": "Animações rápidas ao mover itens para a lixeira e ao capturar a tela.",
+      "detalhes": "Ao mover arquivos ou pastas para a lixeira, uma lixeira flutuante sobe no canto da tela, puxa os itens num arco a partir de onde eles estavam e cai com gravidade, ou um buraco negro abre ao lado e engole os itens em espiral. Excluir de vez (Shift+Delete) e esvaziar a lixeira não animam. Ao capturar a tela (Print Screen, Win+Shift+S), a captura aparece como uma prévia de cantos arredondados junto do mouse, sempre inteira dentro do monitor, e voa até o botão Iniciar encolhendo sem deformar. As animações ficam por cima de tudo sem pegar o foco nem os cliques, não atrasam o Windows e não aparecem sobre jogos e tela cheia, a não ser que você queira. Cada gatilho liga e desliga sozinho, com a animação escolhida e um botão para testar.",
+      "glyph": "M10,2.5 Q10.9,8.1 16.5,9.5 Q10.9,10.9 10,16.5 Q9.1,10.9 3.5,9.5 Q9.1,8.1 10,2.5 Z",
+      "icone": [
+        [
+          "M9.5,2 Q10.5,7.8 16.2,9 Q10.5,10.2 9.5,16 Q8.5,10.2 2.8,9 Q8.5,7.8 9.5,2 Z",
+          "g"
+        ],
+        [
+          "M15.6,12.6 Q16,14.8 18.2,15.3 Q16,15.8 15.6,18 Q15.2,15.8 13,15.3 Q15.2,14.8 15.6,12.6 Z",
+          "d"
+        ]
+      ],
+      "cor": "#A78BFA",
+      "tamanho": 47640
     }
   ]
 }

@@ -385,6 +385,42 @@ namespace Utilo
 
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
 
+        /// <summary>
+        /// A parte das "Pastas na barra" que entrou no Explorer só sai quando ele reinicia. Se ela ainda estiver lá,
+        /// pede espaço zero (a margem extra no ícone da barra some) e esquece o Utilo antigo.
+        /// </summary>
+        static void ResetFoldersTap()
+        {
+            IntPtr map = IntPtr.Zero, view = IntPtr.Zero, ev = IntPtr.Zero;
+            try
+            {
+                map = OpenFileMapping(0xF001F, false, @"Local\UtiloPastasBarra4");
+                if (map == IntPtr.Zero) return;
+                view = MapViewOfFile(map, 0xF001F, 0, 0, (UIntPtr)20);
+                if (view == IntPtr.Zero) return;
+                System.Runtime.InteropServices.Marshal.WriteInt32(view, 4, 0);  // espaço pedido
+                System.Runtime.InteropServices.Marshal.WriteInt32(view, 8, 0);  // sem animação
+                System.Runtime.InteropServices.Marshal.WriteInt32(view, 12, 0); // nenhum Utilo
+                ev = OpenEvent(0x0002 /*EVENT_MODIFY_STATE*/, false, @"Local\UtiloPastasBarraWant4");
+                if (ev != IntPtr.Zero) SetEvent(ev);
+                Log.Write("pastas na barra: a parte que ficou no Explorer devolveu o espaço da barra (some de vez quando o Explorer reiniciar)");
+            }
+            catch (Exception ex) { Log.Write("pastas na barra (Explorer): " + ex.Message); }
+            finally
+            {
+                if (view != IntPtr.Zero) UnmapViewOfFile(view);
+                if (map != IntPtr.Zero) CloseHandle(map);
+                if (ev != IntPtr.Zero) CloseHandle(ev);
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr OpenFileMapping(uint access, bool inherit, string name);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr MapViewOfFile(IntPtr map, uint access, uint hi, uint lo, UIntPtr bytes);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool UnmapViewOfFile(IntPtr view);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr OpenEvent(uint access, bool inherit, string name);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetEvent(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
         static readonly string[] Retired = { "print", "camadas", "pastasbarra" };
 
         /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
@@ -396,6 +432,7 @@ namespace Utilo
                 // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
                 RestoreDesktopFromLayers();
                 RestoreTaskbarFromFolders();
+                ResetFoldersTap();
                 foreach (var id in Retired)
                 {
                     if (!st.PendingRemoval.Contains(id) && Directory.Exists(Path.Combine(Root, id))) st.PendingRemoval.Add(id);

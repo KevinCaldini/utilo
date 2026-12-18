@@ -105,7 +105,7 @@ namespace Utilo
             string kind = id switch
             {
                 "lembretes" => "swing",
-                "microfone" or "espiar" or "pip" => "pulse",
+                "microfone" or "espiar" or "pip" or "animacoes" => "pulse",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
