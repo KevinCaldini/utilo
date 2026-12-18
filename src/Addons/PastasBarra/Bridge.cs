@@ -123,7 +123,18 @@ namespace Utilo.Addons.PastasBarra
 
                 GetWindowThreadProcessId(FindWindow("Shell_TrayWnd", null), out uint pid);
                 lock (_injections) { _injections.Add(DateTime.UtcNow); }
-                int hr = InitializeXamlDiagnosticsEx("UtiloPastasBarra" + Environment.TickCount64, pid, null, dll, TapClsid, null);
+                // o Windows responde "não encontrado" (0x80070490) enquanto a barra ainda está montando ou com um nome de
+                // conexão já usado: tenta de novo, com outro nome, por alguns segundos
+                int hr = 0;
+                for (int i = 0; i < 12; i++)
+                {
+                    string endpoint = i % 2 == 0 ? "VisualDiagConnection" + (i / 2 + 1) : "UtiloPastasBarra" + Environment.TickCount64;
+                    hr = OnSta(() => InitializeXamlDiagnosticsEx(endpoint, pid, null, dll, TapClsid, null));
+                    if (hr >= 0) break;
+                    Shell.Log($"entrar na barra: tentativa {i + 1} 0x{hr:X8}");
+                    if (Read().heartbeat != 0 && Read().tapPid == pid) { hr = 0; break; } // entrou mesmo assim
+                    System.Threading.Thread.Sleep(500);
+                }
                 if (hr < 0) return $"o Windows recusou a entrada na barra (0x{hr:X8})";
                 // espera a parte do Explorer achar a fileira de ícones
                 for (int i = 0; i < 30; i++)
@@ -134,6 +145,18 @@ namespace Utilo.Addons.PastasBarra
                 return Read().heartbeat != 0 ? "a fileira de ícones da barra não foi reconhecida nesta versão do Windows" : "a barra não respondeu";
             }
             catch (Exception ex) { return "erro ao entrar na barra: " + ex.Message; }
+        }
+
+        /// <summary>Roda num fio STA próprio (o diagnóstico de XAML conversa por COM).</summary>
+        static int OnSta(Func<int> f)
+        {
+            int r = unchecked((int)0x80004005);
+            var t = new System.Threading.Thread(() => { try { r = f(); } catch (Exception ex) { Shell.Log("entrar na barra: " + ex.Message); } });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.IsBackground = true;
+            t.Start();
+            t.Join(15000);
+            return r;
         }
 
         /// <summary>
