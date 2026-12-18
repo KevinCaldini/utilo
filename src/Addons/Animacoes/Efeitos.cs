@@ -173,75 +173,78 @@ namespace Utilo.Addons.Animacoes
         {
             var o = st.Dip(origin);
             var work = st.Dip(st.Mon.Work);
-            const double S = 78; // a esfera fica do tamanho da lixeira
-            // o buraco abre ao lado do item, na mesma altura, sempre inteiro dentro do monitor
-            double hx = Math.Clamp(o.X + 96, work.Left + S, work.Right - S);
-            double hy = Math.Clamp(o.Y, work.Top + S, work.Bottom - S);
-            if (Math.Abs(hx - o.X) < 50) hx = Math.Clamp(o.X - 96, work.Left + S, work.Right - S);
-            var hc = new Point(hx, hy);
+            var area = st.Area;
+            const double S = 78; // do tamanho da lixeira
+            // fixo no mesmo lugar da lixeira: surge de baixo, no canto inferior direito
+            var hc = new Point(work.Right - 78, work.Bottom - 74);
 
-            // esfera preta fosca (como a referência): sem disco de acreção, só uma sombra clara e suave em volta
-            // para separar a esfera do fundo, e dois reflexos foscos e apagados dentro
-            var hole = new Canvas { Width = S * 1.4, Height = S * 1.4 };
-            double c = S * 0.7;
-            var halo = new Ellipse { Width = S * 0.98, Height = S * 0.98, Fill = B("#D7DBE1", 0.14), Effect = new BlurEffect { Radius = 8 } };
-            At(halo, c - S * 0.49, c - S * 0.49);
-            var disc = new Ellipse { Width = S * 0.86, Height = S * 0.86 };
+            // esfera preta fosca: só o fundo escuro com um véu claro bem leve por cima (lembra o Mica)
+            var hole = new Canvas { Width = S, Height = S };
+            var disc = new Ellipse { Width = S, Height = S };
             var dg = new RadialGradientBrush { GradientOrigin = new Point(0.34, 0.3), Center = new Point(0.42, 0.4), RadiusX = 0.72, RadiusY = 0.72 };
-            dg.GradientStops.Add(new GradientStop(Color.FromRgb(0x1C, 0x1D, 0x21), 0));
+            dg.GradientStops.Add(new GradientStop(Color.FromRgb(0x1E, 0x1F, 0x23), 0));
             dg.GradientStops.Add(new GradientStop(Color.FromRgb(0x0B, 0x0B, 0x0D), 0.55));
             dg.GradientStops.Add(new GradientStop(Color.FromRgb(0x05, 0x05, 0x06), 1));
             disc.Fill = dg;
-            At(disc, c - S * 0.43, c - S * 0.43);
-            // véu fosco por cima (lembra o Mica): claro bem leve em cima, some embaixo
-            var veil = new Ellipse { Width = S * 0.86, Height = S * 0.86, Fill = new LinearGradientBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90) };
-            At(veil, c - S * 0.43, c - S * 0.43);
-            var swirl = new Canvas { Width = S * 1.4, Height = S * 1.4 };
-            var stroke = new PathFigure { StartPoint = new Point(c - S * 0.2, c + S * 0.12), IsFilled = false };
-            stroke.Segments.Add(new BezierSegment(new Point(c - S * 0.24, c - S * 0.06), new Point(c - S * 0.2, c - S * 0.2), new Point(c - S * 0.08, c - S * 0.27), true));
-            var left = new PathGeometry(); left.Figures.Add(stroke); left.Freeze();
-            swirl.Children.Add(new Path { Data = left, Stroke = B("#4A4D54", 0.55), StrokeThickness = S * 0.085, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Effect = new BlurEffect { Radius = 4 } });
-            swirl.Children.Add(new Path { Data = Arc(c, c, S * 0.27, 10, 60), Stroke = B("#4A4D54", 0.45), StrokeThickness = S * 0.075, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Effect = new BlurEffect { Radius = 4 } });
-            var spin = new RotateTransform(0, c, c);
-            swirl.RenderTransform = spin;
-            hole.Children.Add(halo); hole.Children.Add(disc); hole.Children.Add(veil); hole.Children.Add(swirl);
-            var hs = new ScaleTransform(0, 0, c, c);
-            hole.RenderTransform = hs;
-            At(hole, hc.X - c, hc.Y - c);
-
+            var veil = new Ellipse { Width = S, Height = S, Fill = new LinearGradientBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90) };
+            hole.Children.Add(disc); hole.Children.Add(veil);
+            var hs = new ScaleTransform(1, 1, S / 2, S / 2);
+            var ht = new TranslateTransform();
+            hole.RenderTransform = new TransformGroup { Children = { hs, ht } };
+            At(hole, hc.X - S / 2, hc.Y - S / 2);
 
             int n = Math.Max(1, Math.Min(3, icons?.Count ?? 0));
-            var flyers = new List<Flyer>();
-            for (int i = 0; i < n; i++) flyers.Add(new Flyer(icons != null && i < icons.Count ? icons[i] : null));
+            var items = new List<(FrameworkElement el, RotateTransform r1, ScaleTransform sc, RotateTransform r2)>();
+            for (int i = 0; i < n; i++)
+            {
+                var f = new Flyer(icons != null && i < icons.Count ? icons[i] : null);
+                // esticar na direção do buraco: gira para a direção, estica e gira de volta (em volta do centro do ícone)
+                var r1 = new RotateTransform(0, 24, 24); var sc = new ScaleTransform(1, 1, 24, 24); var r2 = new RotateTransform(0, 24, 24);
+                f.El.RenderTransform = new TransformGroup { Children = { r1, sc, r2 } };
+                items.Add((f.El, r1, sc, r2));
+            }
             st.Layer.Children.Add(hole);
-            foreach (var f in flyers) st.Layer.Children.Add(f.El);
+            foreach (var it in items) st.Layer.Children.Add(it.el);
 
-            const double end = 1.32;
+            const double fly = 0.62;
+            double lastArrive = 0.24 + 0.08 * (n - 1) + fly;
+            double leave = lastArrive + 0.14, end = leave + 0.36;
             return t =>
             {
-                double grow = Back(P(t, 0, 0.32));
-                double close = EI(P(t, 1.02, 1.28));
-                double pulse = 1 + 0.06 * Math.Sin(Math.PI * P(t, 0.9, 1.04));
-                hs.ScaleX = hs.ScaleY = Math.Max(0, grow * pulse * (1 - close));
-                spin.Angle = 0; // parada: a esfera não gira
-                hole.Opacity = Clamp(P(t, 0, 0.12)) * (1 - P(t, 1.2, 1.3));
+                // sobe de baixo como a lixeira, engole e afunda de volta
+                double rise = EO(P(t, 0, 0.3));
+                double gulp = 1 + 0.07 * Math.Sin(Math.PI * P(t, lastArrive - 0.04, lastArrive + 0.12));
+                ht.Y = (1 - rise) * 120 + 150 * EI(P(t, leave, end));
+                hs.ScaleX = hs.ScaleY = gulp;
+                hole.Opacity = Clamp(rise * 1.6) * (1 - P(t, end - 0.1, end));
 
+                var center = new Point(hc.X, hc.Y + ht.Y);
                 for (int i = 0; i < n; i++)
                 {
-                    var f = flyers[i];
+                    var (el, r1, sc, r2) = items[i];
                     var start = new Point(o.X + i * 9, o.Y + i * 6);
-                    double s0 = 0.16 + 0.05 * i;
-                    if (t < s0) { f.Place(start, 1, 0, EO(P(t, 0, 0.08))); continue; }
-                    double u = EI(P(t, s0, 0.98));
-                    // espiral: o raio encolhe enquanto o item dá uma volta e meia em volta do centro
-                    double dx = start.X - hc.X, dy = start.Y - hc.Y;
-                    double r0 = Math.Sqrt(dx * dx + dy * dy), a0 = Math.Atan2(dy, dx);
-                    double ang = a0 + u * Math.PI * 2.6;
-                    double r = r0 * (1 - u);
-                    var pos = new Point(hc.X + r * Math.Cos(ang), hc.Y + r * Math.Sin(ang));
-                    f.Place(pos, Lerp(1, 0.06, u), 320 * u, 1 - P(u, 0.8, 1));
+                    double s0 = 0.24 + 0.08 * i;
+                    if (t < s0) { At(el, start.X - 24, start.Y - 24); el.Opacity = EO(P(t, 0, 0.08)); continue; }
+                    double u = P(t, s0, s0 + fly);
+                    double e = EIO(u);
+                    var ctrl = new Point((start.X + center.X) / 2, Math.Min(start.Y, center.Y) - 110);
+                    var pos = Bezier(start, ctrl, center, e);
+                    // direção do movimento agora
+                    var ahead = Bezier(start, ctrl, center, Math.Min(1, e + 0.02));
+                    double ang = Math.Atan2(ahead.Y - pos.Y, ahead.X - pos.X) * 180 / Math.PI;
+                    if (Math.Abs(ahead.X - pos.X) + Math.Abs(ahead.Y - pos.Y) < 0.01) ang = Math.Atan2(center.Y - start.Y, center.X - start.X) * 180 / Math.PI;
+                    // tamanho real, encolhe no meio do caminho e no fim estica como espaguete para dentro do buraco
+                    double shrink = Lerp(1, 0.5, EIO(P(u, 0, 0.55)));
+                    double stretch = EI(P(u, 0.55, 1));
+                    double along = shrink * (1 + 2.4 * stretch);
+                    double across = shrink * (1 - 0.92 * stretch);
+                    r1.Angle = -ang; sc.ScaleX = along; sc.ScaleY = across; r2.Angle = ang;
+                    // o ícone esticado entra pela ponta: o centro fica atrás do ponto na trajetória
+                    double back = 24 * along * 0.5 * stretch;
+                    double rad = ang * Math.PI / 180;
+                    At(el, pos.X - Math.Cos(rad) * back - 24, pos.Y - Math.Sin(rad) * back - 24);
+                    el.Opacity = 1 - P(u, 0.82, 1);
                 }
-
                 return t < end;
             };
         }
