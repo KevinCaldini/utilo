@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Windows.Forms;
+
+namespace Utilo.Addons.PastasBarra
+{
+    /// <summary>
+    /// Conversa com a parte que roda dentro do Explorer (UtiloBarraTap.dll): pede o espaço na barra e recebe onde ele
+    /// ficou. Também é a proteção: confere a barra antes de entrar e desliga tudo se o Explorer reiniciar duas vezes em
+    /// 15 segundos depois de uma entrada.
+    /// </summary>
+    static class Bridge
+    {
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        public struct Shared
+        {
+            public int version, wantDip, animMs, utiloPid, utiloHwnd;
+            public int tapPid, heartbeat, found, gapSeq;
+            public int gapLeft, gapTop, gapWidth, gapHeight, scalePct, error;
+        }
+
+        const string MapName = @"Local\UtiloPastasBarra", WantName = @"Local\UtiloPastasBarraWant";
+        static readonly Guid TapClsid = new("6B1F3C52-7E1A-4C0B-9C3E-2F7A51D0B7A4");
+
+        static IntPtr _map, _view, _want;
+        static Receiver _receiver;
+        static string _dllSource;
+        static readonly List<DateTime> _injections = new();
+        static readonly List<DateTime> _restarts = new();
+
+        /// <summary>O espaço na barra mudou (posição ou largura).</summary>
+        public static event Action GapChanged;
+        /// <summary>O Explorer reiniciou (a barra foi recriada).</summary>
+        public static event Action ExplorerRestarted;
+        /// <summary>A proteção desligou a extensão.</summary>
+        public static event Action<string> Tripped;
+
+        public static bool Ready => _view != IntPtr.Zero;
+
+        public static void Start(string dir)
+        {
+            _dllSource = Path.Combine(dir ?? AppContext.BaseDirectory, "UtiloBarraTap.dll");
+            _map = CreateFileMapping(new IntPtr(-1), IntPtr.Zero, 0x04 /*PAGE_READWRITE*/, 0, (uint)Marshal.SizeOf<Shared>(), MapName);
+            if (_map == IntPtr.Zero) { Shell.Log("memória compartilhada: erro " + Marshal.GetLastWin32Error()); return; }
+            _view = MapViewOfFile(_map, 0xF001F /*FILE_MAP_ALL_ACCESS*/, 0, 0, (UIntPtr)Marshal.SizeOf<Shared>());
+            _want = CreateEvent(IntPtr.Zero, false, false, WantName);
+            _receiver = new Receiver();
+            Write(s => { s.version = 1; s.utiloPid = Environment.ProcessId; s.utiloHwnd = (int)(long)_receiver.Handle; return s; });
+        }
+
+        public static void Stop()
+        {
+            // devolve a barra como era antes de soltar a memória (a parte do Explorer também percebe se o Utilo sumir)
+            Want(0, 0);
+            if (_view != IntPtr.Zero) { UnmapViewOfFile(_view); _view = IntPtr.Zero; }
+            if (_map != IntPtr.Zero) { CloseHandle(_map); _map = IntPtr.Zero; }
+            if (_want != IntPtr.Zero) { CloseHandle(_want); _want = IntPtr.Zero; }
+            _receiver?.DestroyHandle();
+            _receiver = null;
+        }
+
+        public static Shared Read() => _view == IntPtr.Zero ? default : Marshal.PtrToStructure<Shared>(_view);
+
+        static void Write(Func<Shared, Shared> change)
+        {
+            if (_view == IntPtr.Zero) return;
+            Marshal.StructureToPtr(change(Read()), _view, false);
+        }
+
+        /// <summary>Pede um espaço desta largura (DIPs) antes dos ícones da barra; 0 devolve a barra como era.</summary>
+        public static void Want(int dip, int animMs)
+        {
+            if (_view == IntPtr.Zero) return;
+            Write(s => { s.wantDip = Math.Max(0, dip); s.animMs = animMs; s.utiloPid = Environment.ProcessId; s.utiloHwnd = _receiver != null ? (int)(long)_receiver.Handle : 0; return s; });
+            if (_want != IntPtr.Zero) SetEvent(_want);
+        }
+
+        /// <summary>A parte do Explorer está carregada no Explorer de agora e respondendo.</summary>
+        public static bool Alive()
+        {
+            var s = Read();
+            if (s.tapPid == 0) return false;
+            GetWindowThreadProcessId(FindWindow("Shell_TrayWnd", null), out uint pid);
+            if (pid == 0 || s.tapPid != pid) return false;
+            int hb = s.heartbeat;
+            System.Threading.Thread.Sleep(1200);
+            return Read().heartbeat != hb;
+        }
+
+        /// <summary>Confere se a barra é a do Windows 11 que a extensão conhece. Devolve o motivo quando não é.</summary>
+        public static string Preflight()
+        {
+            if (Environment.OSVersion.Version.Build < 22000) return "precisa do Windows 11";
+            var tray = FindWindow("Shell_TrayWnd", null);
+            if (tray == IntPtr.Zero) return "barra de tarefas não encontrada";
+            if (FindWindowEx(tray, IntPtr.Zero, "Windows.UI.Composition.DesktopWindowContentBridge", null) == IntPtr.Zero)
+                return "esta barra de tarefas não é a do Windows 11 (outro programa pode estar trocando a barra)";
+            if (!File.Exists(_dllSource)) return "arquivo da extensão faltando";
+            return null;
+        }
+
+        /// <summary>Entra no Explorer (fora da tela do Utilo: pode levar um instante). Devolve o motivo quando não dá.</summary>
+        public static string Inject()
+        {
+            try
+            {
+                var why = Preflight();
+                if (why != null) return why;
+                if (Alive()) return null; // já está lá (o Utilo reiniciou, o Explorer não)
+                // cópia com nome próprio por versão: o Explorer prende o arquivo e a atualização da extensão não pode travar
+                string hash;
+                using (var f = File.OpenRead(_dllSource)) hash = Convert.ToHexString(SHA256.HashData(f))[..12];
+                var dir = Disk.AppData(Path.Combine("PastasBarra", "explorer"));
+                var dll = Path.Combine(dir, $"UtiloBarraTap-{hash}.dll");
+                if (!File.Exists(dll)) File.Copy(_dllSource, dll, true);
+                foreach (var old in Directory.GetFiles(dir, "UtiloBarraTap-*.dll").Where(p => !p.Equals(dll, StringComparison.OrdinalIgnoreCase)))
+                    try { File.Delete(old); } catch { } // a que está presa no Explorer fica até ele fechar
+
+                GetWindowThreadProcessId(FindWindow("Shell_TrayWnd", null), out uint pid);
+                lock (_injections) { _injections.Add(DateTime.UtcNow); }
+                int hr = InitializeXamlDiagnosticsEx("UtiloPastasBarra" + Environment.TickCount64, pid, null, dll, TapClsid, null);
+                if (hr < 0) return $"o Windows recusou a entrada na barra (0x{hr:X8})";
+                // espera a parte do Explorer achar a fileira de ícones
+                for (int i = 0; i < 30; i++)
+                {
+                    System.Threading.Thread.Sleep(200);
+                    if (Read().found != 0) return null;
+                }
+                return Read().heartbeat != 0 ? "a fileira de ícones da barra não foi reconhecida nesta versão do Windows" : "a barra não respondeu";
+            }
+            catch (Exception ex) { return "erro ao entrar na barra: " + ex.Message; }
+        }
+
+        /// <summary>
+        /// Explorer reiniciou. Duas vezes em 15 segundos, com uma entrada nossa pouco antes: pode ser culpa nossa. Desliga
+        /// tudo sem tentar de novo (nada de ciclo de reinícios).
+        /// </summary>
+        static void OnExplorerRestart()
+        {
+            var now = DateTime.UtcNow;
+            _restarts.Add(now);
+            _restarts.RemoveAll(t => now - t > TimeSpan.FromSeconds(15));
+            bool ours;
+            lock (_injections) { ours = _injections.Any(t => now - t < TimeSpan.FromSeconds(60)); }
+            if (_restarts.Count >= 2 && ours)
+            {
+                _restarts.Clear();
+                Tripped?.Invoke("o Explorer reiniciou duas vezes seguidas");
+                return;
+            }
+            ExplorerRestarted?.Invoke();
+        }
+
+        sealed class Receiver : NativeWindow
+        {
+            readonly int _gap = RegisterWindowMessage("UtiloPastasBarraGap");
+            readonly int _taskbar = RegisterWindowMessage("TaskbarCreated");
+
+            public Receiver() => CreateHandle(new CreateParams { Caption = "Utilo.PastasBarra", Style = unchecked((int)0x80000000) });
+
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == _gap && _gap != 0) { try { GapChanged?.Invoke(); } catch (Exception ex) { Shell.Log("espaço: " + ex.Message); } return; }
+                if (m.Msg == _taskbar && _taskbar != 0) { try { OnExplorerRestart(); } catch (Exception ex) { Shell.Log("explorer: " + ex.Message); } return; }
+                base.WndProc(ref m);
+            }
+        }
+
+        [DllImport("Windows.UI.Xaml.dll", CharSet = CharSet.Unicode)]
+        static extern int InitializeXamlDiagnosticsEx(string endPointName, uint pid, string wszDllXamlDiagnostics, string wszTAPDllName, Guid tapClsid, string wszInitializationData);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateFileMapping(IntPtr file, IntPtr attr, uint protect, uint hi, uint lo, string name);
+        [DllImport("kernel32.dll")] static extern IntPtr MapViewOfFile(IntPtr map, uint access, uint hi, uint lo, UIntPtr bytes);
+        [DllImport("kernel32.dll")] static extern bool UnmapViewOfFile(IntPtr view);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateEvent(IntPtr attr, bool manual, bool initial, string name);
+        [DllImport("kernel32.dll")] static extern bool SetEvent(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr FindWindow(string cls, string title);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+        [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    }
+}

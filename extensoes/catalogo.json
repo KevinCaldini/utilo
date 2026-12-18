@@ -565,7 +565,33 @@
         ]
       ],
       "cor": "#5B6CF0",
-      "tamanho": 54410
+      "tamanho": 54413
+    },
+    {
+      "id": "pastasbarra",
+      "assembly": "Utilo.PastasBarra.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Pastas na Barra de Tarefas",
+      "resumo": "Pastas de apps dentro da barra de tarefas, como no celular.",
+      "detalhes": "Junte apps em pastas que ficam dentro da própria fileira de ícones da barra de tarefas do Windows 11. Cada pasta mostra até quatro apps em miniatura (e um +N quando há mais), o tracinho de aberto, as miniaturas das janelas ao passar o mouse e abre para o lado ao clicar, empurrando os outros ícones. As janelas dos apps de uma pasta saem da barra e voltam quando você tira o app da pasta. Estilos nativo (claro ou escuro, junto com o Windows), escuro, claro ou com a sua cor. Se o Explorer reiniciar duas vezes seguidas, a extensão se desliga sozinha e devolve tudo para a barra.",
+      "glyph": "M3,4.5 A1.5,1.5 0 0 1 4.5,3 H15.5 A1.5,1.5 0 0 1 17,4.5 V15.5 A1.5,1.5 0 0 1 15.5,17 H4.5 A1.5,1.5 0 0 1 3,15.5 Z M6,6 H9 V9 H6 Z M11,6 H14 V9 H11 Z M6,11 H9 V14 H6 Z M11,11 H14 V14 H11 Z",
+      "icone": [
+        [
+          "M2.5,4.5 A2,2 0 0 1 4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V15.5 A2,2 0 0 1 15.5,17.5 H4.5 A2,2 0 0 1 2.5,15.5 Z",
+          "g"
+        ],
+        [
+          "M5.5,5.5 H9.2 V9.2 H5.5 Z M10.8,5.5 H14.5 V9.2 H10.8 Z M5.5,10.8 H9.2 V14.5 H5.5 Z",
+          "w"
+        ],
+        [
+          "M10.8,10.8 H14.5 V14.5 H10.8 Z",
+          "d"
+        ]
+      ],
+      "cor": "#F5A524",
+      "tamanho": 148682
     }
   ]
 }

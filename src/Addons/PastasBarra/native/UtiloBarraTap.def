@@ -1,0 +1,4 @@
+LIBRARY UtiloBarraTap
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
