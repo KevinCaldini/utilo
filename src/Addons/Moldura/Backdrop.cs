@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -138,6 +139,8 @@ namespace Utilo.Addons.Moldura
         readonly int _monW, _monH, _p;
         readonly byte[][] _corners = new byte[4][]; // BGRA: superior esquerdo, superior direito, inferior esquerdo, inferior direito
         readonly Color _bg;
+        /// <summary>Conseguiu ler o papel de parede (senão os cantos ficam sem pintura, nunca pretos).</summary>
+        public bool HasImage => _corners[0] != null;
 
         Photo(int monW, int monH, Color bg) { _monW = monW; _monH = monH; _bg = bg; _p = Math.Min(Patch, Math.Min(monW, monH) / 2); }
 
@@ -161,7 +164,12 @@ namespace Utilo.Addons.Moldura
         public static Photo Build(Wallpaper.Info info, int monW, int monH)
         {
             var ph = new Photo(monW, monH, info.Color);
-            if (string.IsNullOrEmpty(info.Path) || !File.Exists(info.Path) || ph._p <= 0) return ph;
+            if (ph._p <= 0) return ph;
+            if (string.IsNullOrEmpty(info.Path) || !File.Exists(info.Path))
+            {
+                Shell.Log("papel de parede (cantos): arquivo não encontrado (" + (info.Path ?? "sem caminho") + ")");
+                return ph;
+            }
             try
             {
                 using var fs = new FileStream(info.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -217,6 +225,7 @@ namespace Utilo.Addons.Moldura
                     }
                     ph._corners[c] = buf;
                 }
+                Shell.Log($"papel de parede (cantos): {System.IO.Path.GetFileName(info.Path)} {ow}x{oh}, ajuste {info.Position}");
             }
             catch (Exception ex) { Shell.Log("papel de parede (cantos): " + ex.Message); }
             return ph;
@@ -260,7 +269,7 @@ namespace Utilo.Addons.Moldura
                         string path = null;
                         try { path = dw.GetWallpaper(id); } catch { }
                         // Destaque do Windows, apresentação ou caminho que sumiu: o Windows guarda a imagem em uso aqui
-                        if (string.IsNullOrEmpty(path) || !File.Exists(path)) path = File.Exists(Transcoded) && !string.IsNullOrEmpty(path) ? Transcoded : path;
+                        if (string.IsNullOrEmpty(path) || !File.Exists(path)) path = InUse() ?? path;
                         map[r.ToString()] = Make(path, color, pos);
                     }
                     catch { } // monitor desligado: o Windows ainda lista, mas não tem área
@@ -272,7 +281,21 @@ namespace Utilo.Addons.Moldura
         }
 
         /// <summary>Quando não dá para saber por monitor: o papel de parede em uso guardado pelo Windows.</summary>
-        public static Info Fallback() => Make(File.Exists(Transcoded) ? Transcoded : null, Color.FromRgb(0, 0, 0), 4);
+        public static Info Fallback() => Make(InUse(), Color.FromRgb(0, 0, 0), 4);
+
+        /// <summary>A imagem que o Windows está mostrando agora (cópia dele mesmo, vale para Destaque e apresentação).</summary>
+        static string InUse()
+        {
+            try
+            {
+                if (File.Exists(Transcoded)) return Transcoded;
+                var cache = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Transcoded)!, "CachedFiles");
+                if (Directory.Exists(cache))
+                    return new DirectoryInfo(cache).GetFiles().OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+            }
+            catch { }
+            return null;
+        }
 
         static Info Make(string path, Color color, int pos)
         {

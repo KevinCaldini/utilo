@@ -233,7 +233,8 @@ namespace Utilo.Addons.Moldura
                 // sem preenchimento: só o fio fino da beirada mostra a curva (cor do tema do Windows)
                 case "transparente":
                     k.Set(0, 0, 0); k.Alpha = 0; lightFrame = light;
-                    k.Photo = Overlay.PhotoOf(monKey);
+                    var ph = Overlay.PhotoOf(monKey);
+                    k.Photo = ph != null && ph.HasImage ? ph : null;
                     break;
                 default:
                     lightFrame = light;
