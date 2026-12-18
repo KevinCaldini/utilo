@@ -7,3 +7,4 @@ installer/*.exe
 package/*.msix
 shell/*.dll
 cert/*.pfx
+tools/videos/cursores.js

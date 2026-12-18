@@ -108,6 +108,7 @@ namespace Utilo
                 "microfone" or "espiar" or "pip" => "pulse",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
+                "cursores" => "cursor",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -119,6 +120,16 @@ namespace Utilo
             };
             bool busy = false;
             DateTime last = DateTime.MinValue;
+            // cursores: a seta dá um clique e o anel de espera dá uma volta, cada um com a sua transformação
+            ScaleTransform tapScale = null; TranslateTransform tapMove = null; RotateTransform spin = null;
+            if (kind == "cursor" && canvas.Children.Count >= 2 && canvas.Children[0] is FrameworkElement arrow && canvas.Children[1] is FrameworkElement ring)
+            {
+                tapScale = new ScaleTransform(1, 1, 3.2, 2.2);
+                tapMove = new TranslateTransform(0, 0);
+                arrow.RenderTransform = new TransformGroup { Children = { tapScale, tapMove } };
+                spin = new RotateTransform(0, 15.6, 15.9);
+                ring.RenderTransform = spin;
+            }
 
             void Play()
             {
@@ -145,6 +156,13 @@ namespace Utilo
                         break;
                     case "drip":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (160, -16), (300, -16), (460, 4), (560, 0));
+                        break;
+                    case "cursor" when spin != null:
+                        Keys(tapMove, TranslateTransform.XProperty, (0, 0), (140, -1.1), (260, 0.3), (380, 0));
+                        Keys(tapMove, TranslateTransform.YProperty, (0, 0), (140, -1.1), (260, 0.3), (380, 0));
+                        Keys(tapScale, ScaleTransform.ScaleXProperty, (0, 1), (200, 0.86), (330, 1.04), (440, 1));
+                        Keys(tapScale, ScaleTransform.ScaleYProperty, (0, 1), (200, 0.86), (330, 1.04), (440, 1));
+                        Keys(spin, RotateTransform.AngleProperty, (0, 0), (180, 40), (640, 360));
                         break;
                     case "rewind":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (560, -360));

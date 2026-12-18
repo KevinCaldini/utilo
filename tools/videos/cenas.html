@@ -51,6 +51,7 @@ html,body{width:1280px;height:720px;overflow:hidden;font-family:"Segoe UI Variab
   <div id="key"></div>
   <div id="cap"></div>
 </div>
+<script src="cursores.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -464,6 +465,79 @@ SC.moldura={dur:9.4,cam:[640,330,1.0],build(){
   [['o0',st===0&&t>6.2&&t<6.45],['o1',t>4.75&&t<5.05],['o2',t>5.45&&t<5.75],['w1',t>6.6&&t<6.95]].forEach(([id,h])=>{$(id).style.background=h?'rgba(255,255,255,.08)':'transparent';});
   const mx=$('mx');const mv=EO(P(t,7.4,7.8));mx.style.opacity=mv;mx.style.transform=`scale(${.96+.04*mv})`;
   caps(t,[[0.2,1.5,'Cantos arredondados em toda a tela'],[1.6,4.6,'Ajuste a espessura e os cantos ao vivo'],[4.7,6.5,'Mica, preto ou branco'],[6.6,9.3,'Também por cima das janelas maximizadas']]);
+}};
+
+// ---------------------------------------------------------------- Cursores
+SC.cursores={dur:10.6,cam:[640,330,1.0],build(){
+  const GLY='M5,3 L5,16 L8.6,12.8 L14.4,12.4 Z M15,14 A2.8,2.8 0 1 1 14.99,14';
+  const ST=[['origami','Origami'],['gatinho','Gatinho'],['dardo','Dardo'],['doistons','Dois Tons'],['argila','Argila'],['conceito','Conceito Utilo']];
+  const chip=(id,tx,on)=>`<span class="chip${on?' on':''}" id="${id}" style="padding:6px 0 7px;font-size:12px">${tx}</span>`;
+  const lbl=tx=>`<div style="font-size:12px;font-weight:600;color:#A8A8A8;margin:12px 0 8px 6px">${tx}</div>`;
+  $('scene').innerHTML=
+  `<div class="win" id="doc" style="left:60px;top:56px;width:740px;height:540px;background:#fff;border-color:rgba(0,0,0,.12)">
+    <div class="bar" style="height:36px;background:#F3F3F3;color:#333;border-bottom:1px solid #e5e5e5"><span style="flex:1">Relatório de viagem — Documento</span><span style="opacity:.55;letter-spacing:14px">— ▢ ✕</span></div>
+    <div style="padding:34px 48px;color:#1f2933">
+      <div style="font:600 26px 'Segoe UI Variable','Segoe UI',sans-serif">Relatório de viagem</div>
+      <div style="font-size:13px;color:#6b7280;margin-top:6px">Lisboa · março de 2026</div>
+      <div id="para" style="font-size:15px;line-height:26px;margin-top:22px;color:#374151">Foram cinco dias de reuniões com os parceiros locais e duas visitas às obras do novo escritório. O cronograma segue dentro do prazo e o orçamento ficou 4% abaixo do previsto.</div>
+      <div style="font-size:15px;line-height:26px;margin-top:14px;color:#374151">Próximos passos: fechar o contrato de mobiliário e marcar a mudança da equipe.</div>
+      <div style="margin-top:22px;font-size:15px"><span id="lnk" style="color:#0067C0">Ver fotos da viagem</span></div>
+      <div style="position:absolute;left:48px;bottom:40px;display:flex;align-items:center;gap:14px"><span id="btn" style="background:#0067C0;color:#fff;border-radius:4px;padding:8px 22px;font-size:13.5px">Salvar</span><span id="sav" style="font-size:13px;color:#6b7280;opacity:0">Salvando…</span></div>
+    </div></div>
+  <div class="fly" id="pn" style="left:850px;top:76px;width:380px;height:476px;opacity:0;background:rgba(36,36,40,.97);z-index:40">
+    <div style="display:flex;align-items:center;padding:14px 14px 4px 18px;height:48px">${ICO(GLY,'#4CC2FF',18)}<span style="font-size:14px;margin-left:12px">Cursores</span></div>
+    <div style="padding:0 12px">
+      ${lbl('Estilo')}
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${ST.map(([k,n])=>`<div class="card" id="t_${k}" style="padding:10px 4px 8px;text-align:center"><div class="pv" style="width:44px;height:44px;margin:0 auto;border-radius:6px;padding:4px"></div><div style="font-size:12px;margin-top:6px;color:#ddd">${n}</div></div>`).join('')}</div>
+      ${lbl('Cores')}
+      <div style="display:flex;gap:5px">${chip('c_l','Claro',1)}${chip('c_d','Escuro')}${chip('c_a','Automático')}${chip('c_c','Personalizado')}</div>
+      ${lbl('Tamanho')}
+      <div style="display:flex;gap:5px">${chip('z1','Pequeno')}${chip('z2','Médio',1)}${chip('z3','Grande')}</div>
+      ${lbl('Contorno')}
+      <div style="display:flex;gap:5px">${chip('o0','Sem')}${chip('o1','Fino',1)}${chip('o2','Médio')}${chip('o3','Grosso')}</div>
+    </div></div>
+  <div id="sc" class="abs" style="left:0;top:0;width:52px;height:52px;z-index:85;opacity:0"></div>`;
+},render(t){
+  const pn=$('pn');const pv=EO(P(t,.15,.5));pn.style.opacity=pv;pn.style.transform=`translateY(${(1-pv)*60}px)`;
+  // estilo e cor escolhidos ao longo do tempo
+  const clicks=[[1.3,'origami'],[1.95,'doistons'],[2.6,'dardo'],[3.25,'conceito']];
+  let st=null;for(const [c,k] of clicks) if(t>=c) st=k;
+  const pal=t<3.95?'l':t<4.6?'d':t<5.25?'c':'l';
+  const palId={l:'c_l',d:'c_d',c:'c_c'}[pal];
+  ['c_l','c_d','c_a','c_c'].forEach(id=>$(id).classList.toggle('on',id===palId));
+  for(const k of ['origami','gatinho','dardo','doistons','argila','conceito']){
+    const el=$('t_'+k),pvw=el.querySelector('.pv'),key=k+'_'+pal+'_Arrow';
+    if(pvw.dataset.k!==key){pvw.dataset.k=key;pvw.innerHTML=CURS[key];pvw.style.background=pal==='d'?'#E6E9EE':'transparent';}
+    el.style.borderColor=k===st?'#4CC2FF':'';el.style.boxShadow=k===st?'inset 0 0 0 1px #4CC2FF':'';
+  }
+  const T=k=>rect('t_'+k),C=id=>rect(id);
+  const lk=C('lnk'),pa=C('para'),bt=C('btn');
+  const K=[[0,640,620],[1.1,T('origami').x,T('origami').y],[1.35,T('origami').x,T('origami').y],[1.8,T('doistons').x,T('doistons').y],[2.0,T('doistons').x,T('doistons').y],[2.45,T('dardo').x,T('dardo').y],[2.65,T('dardo').x,T('dardo').y],[3.1,T('conceito').x,T('conceito').y],[3.3,T('conceito').x,T('conceito').y],
+    [3.8,C('c_d').x,C('c_d').y],[4.0,C('c_d').x,C('c_d').y],[4.45,C('c_c').x,C('c_c').y],[4.65,C('c_c').x,C('c_c').y],[5.1,C('c_l').x,C('c_l').y],[5.4,C('c_l').x,C('c_l').y],
+    [6.2,lk.l+60,lk.y],[6.9,lk.l+80,lk.y+2],[7.5,pa.l+250,pa.y+4],[8.1,pa.l+330,pa.y+6],[8.6,bt.x,bt.y],[10.6,bt.x,bt.y+2]];
+  const [cx,cy]=curPath(t,K);
+  const pr=press(t,[1.3,1.95,2.6,3.25,3.95,4.6,5.25,8.7]);
+  // a seta clássica até o primeiro clique; depois, o cursor do estilo escolhido
+  setCur(cx,cy,pr,st?0:1);
+  const sc=$('sc');sc.style.opacity=st?1:0;
+  if(st){
+    let role='Arrow';
+    if(t>5.95&&t<7.05) role='Hand';
+    else if(t>7.3&&t<8.3) role='IBeam';
+    else if(t>8.72&&t<10.2) role='Wait';
+    if(role==='Hand'&&t>6.1) $('lnk').style.textDecoration='underline'; else $('lnk').style.textDecoration='none';
+    let key=st+'_'+pal+'_'+role;
+    if(role==='Wait') key=st+'_'+pal+'_Wait'+(Math.floor((t-8.72)*14)%12);
+    if(sc.dataset.k!==key){sc.dataset.k=key;sc.innerHTML=CURS[key];}
+    const [hx,hy]=CURHOT[st][role],S=52/32;
+    sc.style.left=(cx-hx*S)+'px';sc.style.top=(cy-hy*S)+'px';
+    sc.style.transformOrigin=`${hx*S}px ${hy*S}px`;
+    const pop=1-Math.max(0,...clicks.map(([c])=>clamp(1-(t-c)/.25)*(t>=c?1:0)))*.0;
+    sc.style.transform=`scale(${(1-.1*pr)*pop})`;
+  }
+  $('sav').style.opacity=Math.min(P(t,8.75,8.9),1-P(t,10.0,10.2));
+  $('btn').style.filter=(t>8.6&&t<8.8)?'brightness(1.15)':'';
+  caps(t,[[0.2,3.6,'Cursores do Windows 11 em 6 estilos'],[3.7,5.6,'Claro, escuro ou nas suas cores'],[5.75,10.5,'Mão, texto, espera e todos os outros estados']]);
 }};
 
 let CUR=null;
