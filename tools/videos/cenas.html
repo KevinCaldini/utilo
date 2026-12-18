@@ -670,30 +670,34 @@ SC.dispositivos={dur:26.5,cam:[640,330,1.0],build(){
   #dvroot .rd{display:inline-block;padding:3px 9px;border-radius:10px;background:var(--pn2);border:1px solid var(--ln);font:11.5px Consolas,monospace;color:var(--mu)}
   </style>`;
   const cards=[['phone','iPhone 16 Pro',0,'393x852px | 100%'],['tablet','iPad Pro 11"',0,'834x1194px | 60%'],['laptop','MacBook Air 13"',0,'1440x900px | 70%'],['fold','Galaxy Z Fold',0,'768x904px | 80%']];
-  const grid=cards.map((c,i)=>`<div class="cardq" id="cq${i}" style="width:168px;height:168px"><div class="t"><span style="overflow:hidden;text-overflow:ellipsis">${c[1]}</span><span class="dot" id="cd${i}" style="opacity:0"></span></div><div style="flex:1;display:flex;align-items:center;justify-content:center;margin-top:6px">${devSVG(c[0],false)}</div><div class="f">${c[3]}</div></div>`).join('')+
-   `<div class="cardq" style="width:168px;height:168px;border-style:dashed;justify-content:center;color:var(--mu)">${IC(DGL.plus,22)}<div style="margin-top:10px;font-size:12.5px">Criar dispositivo</div></div>`;
-  const head=`<div style="display:flex;align-items:center;padding:14px 18px 6px">${IC(DGL.phone,18,'var(--acc)')}<span style="font-size:15px;margin-left:12px;font-weight:600">Prévia de Dispositivos</span><span class="rd" id="badge" style="margin-left:12px">0 / 4 ativos</span><span style="flex:1"></span>
-    <span class="seg" id="theme"><span id="th0">Claro</span><span id="th1" class="on">Escuro</span><span id="th2">Automático</span></span>
-    <span class="btn" style="margin-left:10px">${IC(DGL.grid,14)}Lado a lado</span><span class="btn" style="margin-left:6px">${IC(DGL.x,14)}Fechar todos</span><span class="btn acc" style="margin-left:6px">${IC(DGL.plus,14,'currentColor')}Novo dispositivo</span></div>
-   <div style="display:flex;align-items:center;gap:18px;padding:8px 18px 4px;color:var(--mu);font-size:12px"><span style="display:flex;align-items:center;gap:8px"><span class="tg on" id="syU"></span>Sincronizar URL</span><span style="display:flex;align-items:center;gap:8px"><span class="tg" id="syS"></span>Sincronizar rolagem</span><span style="display:flex;align-items:center;gap:6px">${IC(DGL.refresh,14)}Recarregar tudo</span></div>`;
-  const detail=`<div style="display:flex;gap:22px;padding:6px 18px">
-    <div><div class="cardq" style="width:190px;height:190px"><div class="t">iPhone 16 Pro<span class="dot" id="dd" style="opacity:0"></span></div><div style="flex:1;display:flex;align-items:center;justify-content:center">${devSVG('phone',false)}</div><div class="f" id="dfoot">393x852px | 100%</div></div>
-     <div class="btn acc" id="launch" style="margin-top:12px;width:190px;justify-content:center;box-sizing:border-box">${IC(DGL.phone,14,'currentColor')}<span id="launchT">Abrir na tela</span></div>
-     <div class="btn" style="margin-top:6px;width:190px;justify-content:center;box-sizing:border-box;color:#ff8a8a">Excluir modelo</div></div>
-    <div style="flex:1">
-     <div class="lb" style="margin-top:2px">Título</div><div class="fld">iPhone 16 Pro</div>
-     <div class="lb">Observações</div><div class="fld" style="height:46px;line-height:1.5;color:var(--mu)">Conferir o menu e o botão de pedir no celular.</div>
-     <div class="lb">Página</div><div style="display:flex;gap:6px"><div class="fld" style="flex:1">cafeaurora.com.br</div><span class="btn">${IC(DGL.link,14)}Aba do navegador</span></div>
-     <div style="display:flex;gap:16px"><div style="flex:1"><div class="lb">Dispositivo</div><div class="fld" style="display:flex">iPhone 16 Pro<span style="margin-left:auto;color:var(--mu)">⌄</span></div></div>
-      <div style="flex:1.3"><div class="lb">Escala</div><div class="row" style="padding:4px 0"><div class="sl"><i style="width:43%"></i><b style="left:43%"></b></div><span style="width:38px;text-align:right">100%</span><span class="btn" style="padding:4px 9px">Auto</span></div></div></div>
-     <div style="display:flex;gap:26px;margin-top:8px"><span class="row"><span class="tg"></span>Fixar na tela</span><span class="row"><span class="tg on"></span>Sempre por cima</span><span class="row">${IC(DGL.rot,15)}Retrato</span></div>
-    </div></div>`;
+  const grid=cards.map((c,i)=>`<div class="cardq" id="cq${i}" style="width:166px;height:166px;box-sizing:border-box"><div class="t"><span style="overflow:hidden;text-overflow:ellipsis">${c[1]}</span><span class="dot" id="cd${i}" style="opacity:0"></span></div><div style="flex:1;display:flex;align-items:center;justify-content:center;margin-top:6px">${devSVG(c[0],false)}</div><div class="f">${c[3]}</div></div>`).join('')+
+   `<div class="cardq" style="width:166px;height:166px;box-sizing:border-box;border-style:dashed;justify-content:center;color:var(--mu)">${IC(DGL.plus,22)}<div style="margin-top:10px;font-size:12.5px">Criar dispositivo</div></div>`;
+  const ib=(d,tip,acc)=>`<span class="btn${acc?' acc':''}" style="padding:5px 8px" title="${tip}">${IC(d,14,'currentColor')}</span>`;
+  const head=`<div style="display:flex;align-items:center;padding:14px 14px 4px 18px">${IC(DGL.phone,17,'var(--acc)')}<span style="font-size:14px;margin-left:12px">Prévia de Dispositivos</span><span class="rd" id="badge" style="margin-left:auto">0 / 4 ativos</span></div>
+   <div style="display:flex;align-items:center;gap:6px;padding:8px 12px 2px">
+    <span class="seg" id="theme"><span id="th0">Claro</span><span id="th1" class="on">Escuro</span><span id="th2">Auto</span></span><span style="flex:1"></span>
+    ${ib(DGL.grid,'Lado a lado')}${ib(DGL.x,'Fechar todos')}<span class="btn acc" style="padding:5px 10px">${IC(DGL.plus,14,'currentColor')}Novo</span></div>`;
+  const detail=`<div style="padding:0 12px">
+    <div style="display:flex;gap:12px;align-items:stretch">
+     <div class="cardq" style="width:128px;height:128px;box-sizing:border-box;padding:8px"><div class="t" style="font-size:12px">iPhone 16 Pro<span class="dot" id="dd" style="opacity:0"></span></div><div style="flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center"><div style="transform:scale(.6)">${devSVG('phone',false)}</div></div><div class="f" id="dfoot" style="font-size:10.5px;margin-top:2px;flex:none">393x852px | 100%</div></div>
+     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px">
+      <div class="btn acc" id="launch" style="justify-content:center">${IC(DGL.phone,14,'currentColor')}<span id="launchT">Abrir na tela</span></div>
+      <div class="btn" style="justify-content:center;color:#ff8a8a">Excluir modelo</div></div></div>
+    <div class="lb">Título</div><div class="fld">iPhone 16 Pro</div>
+    <div class="lb">Observações</div><div class="fld" style="height:38px;line-height:1.5;color:var(--mu)">Conferir o menu e o botão de pedir no celular.</div>
+    <div class="lb">Página</div><div style="display:flex;gap:6px"><div class="fld" style="flex:1">cafeaurora.com.br</div><span class="btn" style="padding:5px 8px">${IC(DGL.link,14)}</span></div>
+    <div class="lb">Dispositivo</div><div class="fld" style="display:flex">iPhone 16 Pro<span style="margin-left:auto;color:var(--mu)">⌄</span></div>
+    <div class="lb">Escala</div><div class="row" style="padding:2px 0"><div class="sl"><i style="width:43%"></i><b style="left:43%"></b></div><span style="width:38px;text-align:right">100%</span><span class="btn" style="padding:4px 9px">Auto</span></div>
+    <div class="row" style="justify-content:space-between"><span class="row" style="padding:0"><span class="tg"></span>Fixar</span><span class="row" style="padding:0"><span class="tg on"></span>Sempre por cima</span><span class="row" style="padding:0">${IC(DGL.rot,15)}Retrato</span></div>
+   </div>`;
   $('scene').innerHTML=css+`<div id="dvroot" class="abs" style="inset:0"><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9c2"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs></svg>
-   <div class="pnl" id="mg" style="left:130px;top:44px;width:1020px;height:560px">${head}
-    <div id="pg" style="position:absolute;left:0;right:0;top:92px;bottom:0;overflow:hidden">
-     <div id="pgA" class="abs" style="inset:0;padding:10px 18px"><div class="lb" style="margin-top:4px">Dispositivos salvos</div><div style="display:flex;gap:12px;flex-wrap:wrap">${grid}</div>
-      <div class="lb" style="margin-top:18px">Padrões para novos dispositivos</div><div style="display:flex;gap:24px;align-items:center;color:var(--mu)"><span class="row"><span class="tg on"></span>Aplicar aos novos</span><span>iPhone 16 Pro · Aba ativa do navegador · Escala automática</span></div></div>
-     <div id="pgB" class="abs" style="inset:0;transform:translateX(1020px)"><div style="display:flex;align-items:center;padding:6px 18px 2px;color:var(--mu)">← Dispositivos salvos</div>${detail}</div>
+   <div class="pnl" id="mg" style="left:888px;top:96px;width:380px;height:572px">${head}
+    <div id="pg" style="position:absolute;left:0;right:0;top:84px;bottom:0;overflow:hidden">
+     <div id="pgA" class="abs" style="inset:0;padding:2px 12px">
+      <div style="display:flex;flex-direction:column;gap:2px;margin:8px 0 4px;color:var(--mu);font-size:12px"><span class="row" style="padding:3px 2px"><span class="tg on" id="syU"></span>Sincronizar URL</span><span class="row" style="padding:3px 2px"><span class="tg" id="syS"></span>Sincronizar rolagem<span style="margin-left:auto;display:flex;align-items:center;gap:6px">${IC(DGL.refresh,14)}Recarregar tudo</span></span></div>
+      <div class="lb">Dispositivos salvos</div><div style="display:flex;gap:10px;flex-wrap:wrap">${grid}</div>
+      <div class="lb" style="margin-top:14px">Padrões para novos dispositivos</div><span class="row"><span class="tg on"></span>Aplicar aos novos</span></div>
+     <div id="pgB" class="abs" style="inset:0;transform:translateX(380px)"><div style="display:flex;align-items:center;padding:6px 18px 8px;color:var(--mu)">← Dispositivos salvos</div>${detail}</div>
     </div></div>
    <div id="devs"></div>
    <div class="fly2" id="fly" style="opacity:0;left:0;top:0">
@@ -708,9 +712,9 @@ SC.dispositivos={dur:26.5,cam:[640,330,1.0],build(){
 },render(t){
   const R=$('dvroot');const S=this.state;
   // ---- painel: cartões → detalhes (desliza) → some para a barra
-  const slide=t>21.9?0:E(P(t,4.6,5.0));$('pgA').style.transform=`translateX(${-1020*slide}px)`;$('pgB').style.transform=`translateX(${1020*(1-slide)}px)`;
+  const slide=t>21.9?0:E(P(t,4.6,5.0));$('pgA').style.transform=`translateX(${-380*slide}px)`;$('pgB').style.transform=`translateX(${380*(1-slide)}px)`;
   const mg=$('mg');const away=E(P(t,8.6,9.0)),back=E(P(t,22.0,22.4)),away2=E(P(t,24.2,24.6));
-  const pv=EO(P(t,0.1,0.5));let off=(1-pv)*60+away*560-back*560+away2*560;mg.style.transform=`translateY(${off}px)`;mg.style.opacity=Math.min(pv,1-away+back-away2)>0?1:0;mg.style.zIndex=t>21.9?60:1;
+  const pv=EO(P(t,0.1,0.5));let off=(1-pv)*60+away*620-back*620+away2*620;mg.style.transform=`translateY(${off}px)`;mg.style.opacity=Math.min(pv,1-away+back-away2)>0?1:0;mg.style.zIndex=t>21.9?60:1;
   // ---- aparelhos
   const dv=$('devs');
   const want=t<9?'':t<16.6?'p':t<17.2?'r':t<19?'pl':'all';
