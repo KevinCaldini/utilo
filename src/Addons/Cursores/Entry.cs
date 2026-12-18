@@ -52,7 +52,7 @@ namespace Utilo.Addons.Cursores
         {
             var c = Settings.Current;
             var p = CurrentPalette();
-            return $"{c.Style}|{Tint.Hex(p.Fill)}|{Tint.Hex(p.Border)}|{Tint.Hex(p.Accent)}|{c.Size}|v3";
+            return $"{c.Style}|{Tint.Hex(p.Fill)}|{Tint.Hex(p.Border)}|{Tint.Hex(p.Accent)}|{c.Size}|{c.Outline}|v4";
         }
 
         /// <summary>Algo mudou nas opções: aplica pouco depois (arrastar pelas cores não gera um conjunto por passo).</summary>
@@ -84,7 +84,7 @@ namespace Utilo.Addons.Cursores
             if (!c.Enabled) return;
             string sig = Signature();
             SetBusy(true);
-            bool ok = await Aplicar.ApplyAsync(c.Style, CurrentPalette(), c.Shrink);
+            bool ok = await Aplicar.ApplyAsync(c.Style, CurrentPalette(), c.Shrink, c.OutlineWidth);
             SetBusy(false);
             if (ok) { c.Applied = sig; Settings.Touch(); }
         }

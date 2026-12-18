@@ -45,7 +45,7 @@ def arc(cx, cy, r, a0, a1):
     x1, y1 = cx + r*math.cos(math.radians(a1)), cy + r*math.sin(math.radians(a1))
     return f"M{x0:.3f},{y0:.3f} A{r},{r} 0 {1 if a1-a0>180 else 0} 1 {x1:.3f},{y1:.3f}"
 
-def render(style, role, p, phase=0.0):
+def render(style, role, p, phase=0.0, outline=0.0):
     h = style['h']; layers, hot = style['roles'][role]
     dark = h[8] == '1'
     if dark and p is LIGHT: p = DARK
@@ -121,6 +121,11 @@ def render(style, role, p, phase=0.0):
     sh = nid()
     defs += f'<filter id="{sh}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="{sdy}" stdDeviation="{sblur}" flood-color="#000" flood-opacity="{sop}"/></filter>'
     hsx, hsy = hot
+    if outline > 0:
+        ol = nid()
+        defs += (f'<filter id="{ol}" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="{outline}" result="d"/>'
+                 f'<feFlood flood-color="#121418"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
+        out = f'<g filter="url(#{ol})">{out}</g>'
     return f'<svg viewBox="0 0 32 32" width="{{W}}" height="{{W}}"><defs>{defs}</defs><g filter="url(#{sh})">{out}</g><circle cx="{hsx}" cy="{hsy}" r="0.6" fill="#FF2D55" class="hot"/></svg>'
 
 if __name__ == "__main__":

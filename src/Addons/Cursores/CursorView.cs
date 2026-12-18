@@ -110,7 +110,7 @@ namespace Utilo.Addons.Cursores
             Grid.SetColumn(sw, 1); line.Children.Add(sw);
             top.Children.Add(line);
             var stage = new UniformGrid { Columns = Preview.Length };
-            foreach (var role in Preview) stage.Children.Add(Shot(role, c.Style, pal, 40, 32, c.Shrink));
+            foreach (var role in Preview) stage.Children.Add(Shot(role, c.Style, pal, 40, 32, c.Shrink, c.OutlineWidth));
             var preview = Stage(stage, Painter.Effective(c.Style, pal));
             preview.Margin = new Thickness(0, 12, 0, 0); // mesmo respiro entre título e conteúdo dos outros cards
             top.Children.Add(preview);
@@ -130,6 +130,16 @@ namespace Utilo.Addons.Cursores
             sizes.Children.Add(SizeOption("grande", "Grande", last: true));
             var sizeCard = Card(sizes); sizeCard.Padding = new Thickness(4);
             _page.Children.Add(sizeCard);
+
+            // contorno escuro em volta (some menos em fundo branco)
+            _page.Children.Add(Section("Contorno"));
+            var outl = new StackPanel();
+            outl.Children.Add(OutlineOption("nenhum", "Sem contorno"));
+            outl.Children.Add(OutlineOption("fino", "Fino"));
+            outl.Children.Add(OutlineOption("medio", "Médio"));
+            outl.Children.Add(OutlineOption("grosso", "Grosso", last: true));
+            var outlCard = Card(outl); outlCard.Padding = new Thickness(4);
+            _page.Children.Add(outlCard);
 
             // tema / cor
             _page.Children.Add(Section("Cor"));
@@ -163,9 +173,9 @@ namespace Utilo.Addons.Cursores
             };
         }
 
-        static Image Shot(string role, string style, Palette pal, double dip, int px, double shrink = 1)
+        static Image Shot(string role, string style, Palette pal, double dip, int px, double shrink = 1, double outline = 0)
         {
-            var img = new Image { Width = dip, Height = dip, Source = Painter.Render(role, style, pal, (int)Math.Round(px * 2.0), 0.15, shrink), HorizontalAlignment = HorizontalAlignment.Center };
+            var img = new Image { Width = dip, Height = dip, Source = Painter.Render(role, style, pal, (int)Math.Round(px * 2.0), 0.15, shrink, outline), HorizontalAlignment = HorizontalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             return img;
         }
@@ -173,7 +183,7 @@ namespace Utilo.Addons.Cursores
         FrameworkElement StyleTile(CursorStyle s, Palette pal, bool on)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            foreach (var role in new[] { "Arrow", "Hand", "Wait" }) { var i = Shot(role, s.Id, pal, 30, 32); i.Margin = new Thickness(3, 0, 3, 0); row.Children.Add(i); }
+            foreach (var role in new[] { "Arrow", "Hand", "Wait" }) { var i = Shot(role, s.Id, pal, 30, 32, 1, Settings.Current.OutlineWidth); i.Margin = new Thickness(3, 0, 3, 0); row.Children.Add(i); }
             var body = new StackPanel();
             body.Children.Add(Stage(row, Painter.Effective(s.Id, pal)));
             body.Children.Add(new TextBlock { Text = s.Name, FontSize = 12.5, Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -301,7 +311,7 @@ namespace Utilo.Addons.Cursores
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             double k = id switch { "pequeno" => 0.76, "grande" => 1.0, _ => 0.88 };
             // a seta no tamanho de cada opção, no lugar do quadradinho de cor
-            var shot = Shot("Arrow", c.Style, Painter.Effective(c.Style, Entry.CurrentPalette()), 24, 24, k);
+            var shot = Shot("Arrow", c.Style, Painter.Effective(c.Style, Entry.CurrentPalette()), 24, 24, k, c.OutlineWidth);
             var stage = Stage(shot, Painter.Effective(c.Style, Entry.CurrentPalette()));
             stage.Padding = new Thickness(3); stage.CornerRadius = new CornerRadius(5);
             stage.Margin = new Thickness(0, 0, 12, 0);
@@ -309,6 +319,22 @@ namespace Utilo.Addons.Cursores
             sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
             rb.Content = sp;
             rb.Checked += (_, __) => { if (c.Size == id) return; c.Size = id; Changed(); };
+            return rb;
+        }
+
+        FrameworkElement OutlineOption(string id, string text, bool last = false)
+        {
+            var c = Settings.Current;
+            var rb = new RadioButton { GroupName = "contornoCursor", IsChecked = c.Outline == id, Margin = new Thickness(0, 0, 0, last ? 0 : 2) };
+            rb.SetResourceReference(StyleProperty, "OptionRow");
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            // a seta com esse contorno, num fundo claro (onde o contorno faz diferença)
+            var shot = Shot("Arrow", c.Style, Entry.CurrentPalette(), 24, 24, c.Shrink, Config.OutlineOf(id));
+            var stage = new Border { Child = shot, Padding = new Thickness(3), CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 12, 0), Background = new SolidColorBrush(Tint.Parse("#F3F4F6")) };
+            sp.Children.Add(stage);
+            sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            rb.Content = sp;
+            rb.Checked += (_, __) => { if (c.Outline == id) return; c.Outline = id; Changed(); };
             return rb;
         }
 

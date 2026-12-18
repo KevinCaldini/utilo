@@ -23,7 +23,11 @@ namespace Utilo.Addons.Cursores
         public string Mode { get; set; } = "auto";
         /// <summary>"pequeno", "medio" ou "grande" (o desenho encolhe em volta do ponto do clique).</summary>
         public string Size { get; set; } = "medio";
-        public double Shrink => Size switch { "pequeno" => 0.76, "grande" => 1.0, _ => 0.88 };
+        [System.Text.Json.Serialization.JsonIgnore] public double Shrink => Size switch { "pequeno" => 0.76, "grande" => 1.0, _ => 0.88 };
+        /// <summary>Contorno escuro em volta do cursor: "nenhum", "fino", "medio" ou "grosso".</summary>
+        public string Outline { get; set; } = "fino";
+        [System.Text.Json.Serialization.JsonIgnore] public double OutlineWidth => OutlineOf(Outline);
+        public static double OutlineOf(string id) => id switch { "nenhum" => 0, "medio" => 1.1, "grosso" => 1.6, _ => 0.7 };
         public string Fill { get; set; } = "#4CC2FF";
         public string Border { get; set; } = "#2B6F99";
         /// <summary>O que está no Windows agora (estilo e cores), para saber se precisa gerar de novo.</summary>
@@ -35,6 +39,7 @@ namespace Utilo.Addons.Cursores
         {
             if (Mode is not ("claro" or "escuro" or "cor")) Mode = "auto";
             if (Size is not ("pequeno" or "grande")) Size = "medio";
+            if (Outline is not ("nenhum" or "medio" or "grosso")) Outline = "fino";
             if (Styles.Find(Style) == null) Style = "conceito";
             if (!Tint.Valid(Fill)) Fill = "#4CC2FF";
             if (!Tint.Valid(Border)) Border = "#2B6F99";

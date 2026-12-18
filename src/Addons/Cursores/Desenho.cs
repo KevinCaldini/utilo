@@ -266,7 +266,8 @@ namespace Utilo.Addons.Cursores
 
         /// <summary>Desenha um estado no tamanho pedido (pixels). <paramref name="phase"/> de 0 a 1 gira o anel.</summary>
         /// <paramref name="shrink"/> encolhe o desenho em volta do ponto do clique (tamanho escolhido na extensão).
-        public static BitmapSource Render(string role, string style, Palette p, int size, double phase = 0, double shrink = 1)
+        /// <paramref name="outline"/> = grossura do contorno escuro em volta do cursor inteiro (grade de 32; 0 = sem contorno).
+        public static BitmapSource Render(string role, string style, Palette p, int size, double phase = 0, double shrink = 1, double outline = 0)
         {
             var sd = Find(style);
             if (!sd.Roles.TryGetValue(role, out var rd)) rd = sd.Roles["Arrow"];
@@ -279,9 +280,10 @@ namespace Utilo.Addons.Cursores
             double sk = s * shrink;
             var scale = new MatrixTransform(m);
             scale.Freeze();
-            var root = new ContainerVisual();
+            ContainerVisual root = null;
             Geometry clip = null;
             double spin = phase * 360;
+            bool glows = true;
 
             DrawingVisual Layer(Action<DrawingContext> draw, Effect fx = null, double opacity = 1)
             {
@@ -325,6 +327,9 @@ namespace Utilo.Addons.Cursores
                 root.Children.Add(holder);
             }
 
+            ContainerVisual Build(bool withGlow)
+            {
+            root = new ContainerVisual(); clip = null; glows = withGlow;
             foreach (var f in rd.Layers)
             {
                 switch (f[0])
@@ -358,6 +363,7 @@ namespace Utilo.Addons.Cursores
                     }
                     case "G":
                     {
+                        if (!glows) break;
                         var g = Parse(f[4]); double w = D(f[3]); var b = Solid(f[1], p);
                         Layer(dc =>
                         {
@@ -394,21 +400,88 @@ namespace Utilo.Addons.Cursores
                                 dc.DrawGeometry(null, pen, ArcSegment(cx, cy, r, t0, t1));
                             }
                         }
-                        if (glow > 0) Layer(Ring, Blur(glow));
+                        if (glow > 0 && glows) Layer(Ring, Blur(glow));
                         Layer(Ring);
                         break;
                     }
                 }
             }
 
-            // sombra suave no lugar do contorno preto duro
-            root.Effect = new DropShadowEffect
+            return root;
+            }
+
+            // sombra suave por baixo de tudo
+            var shadow = new DropShadowEffect
             {
                 Color = Colors.Black, Opacity = sd.ShadowOpacity, BlurRadius = sd.ShadowBlur * 2.5 * sk,
                 ShadowDepth = sd.ShadowDepth * sk, Direction = 270, RenderingBias = RenderingBias.Quality,
             };
+            if (outline <= 0)
+            {
+                var plain = Build(true);
+                plain.Effect = shadow;
+                return Snap(plain, size);
+            }
+            // contorno: a silhueta (sem os brilhos) engordada em volta, pintada por baixo do cursor
+            var core = Snap(Build(false), size);
+            var full = Snap(Build(true), size);
+            var composed = Outlined(core, full, outline * sk, OutlineColor);
+            var dv = new DrawingVisual { Effect = shadow };
+            using (var dc = dv.RenderOpen()) dc.DrawImage(composed, new Rect(0, 0, size, size));
+            return Snap(dv, size);
+        }
+
+        /// <summary>Preto limpo do contorno (grafite bem fechado, não o preto chapado).</summary>
+        public static readonly Color OutlineColor = Color.FromRgb(0x12, 0x14, 0x18);
+
+        static BitmapSource Snap(Visual v, int size)
+        {
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
-            bmp.Render(root);
+            bmp.Render(v);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        /// <summary>Junta o cursor com um contorno de <paramref name="radius"/> pixels em volta da silhueta (borda suave).</summary>
+        static BitmapSource Outlined(BitmapSource core, BitmapSource full, double radius, Color col)
+        {
+            int w = core.PixelWidth, h = core.PixelHeight, stride = w * 4;
+            var a = new byte[h * stride]; core.CopyPixels(a, stride, 0);
+            var b = new byte[h * stride]; full.CopyPixels(b, stride, 0);
+            var alpha = new float[w * h];
+            for (int i = 0; i < w * h; i++) alpha[i] = a[i * 4 + 3] / 255f;
+            int R = (int)Math.Ceiling(radius + 1);
+            var ring = new float[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float best = 0;
+                    for (int dy = -R; dy <= R && best < 1; dy++)
+                    {
+                        int yy = y + dy; if (yy < 0 || yy >= h) continue;
+                        for (int dx = -R; dx <= R; dx++)
+                        {
+                            int xx = x + dx; if (xx < 0 || xx >= w) continue;
+                            float src = alpha[yy * w + xx]; if (src <= best) continue;
+                            double cover = Math.Clamp(radius + 0.5 - Math.Sqrt(dx * dx + dy * dy), 0, 1);
+                            float v = (float)(src * cover);
+                            if (v > best) best = v;
+                        }
+                    }
+                    ring[y * w + x] = best;
+                }
+            var o = new byte[h * stride];
+            for (int i = 0; i < w * h; i++)
+            {
+                int k = i * 4;
+                float fa = b[k + 3] / 255f, oa = ring[i] * (1 - fa);
+                // pré-multiplicado: cursor por cima do contorno
+                o[k] = (byte)Math.Clamp(Math.Round(b[k] + col.B * oa), 0, 255);
+                o[k + 1] = (byte)Math.Clamp(Math.Round(b[k + 1] + col.G * oa), 0, 255);
+                o[k + 2] = (byte)Math.Clamp(Math.Round(b[k + 2] + col.R * oa), 0, 255);
+                o[k + 3] = (byte)Math.Clamp(Math.Round(255 * (fa + oa)), 0, 255);
+            }
+            var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, o, stride);
             bmp.Freeze();
             return bmp;
         }
