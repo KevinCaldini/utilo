@@ -150,9 +150,9 @@ namespace Utilo.Addons.Moldura
             var found = Monitors();
             _geoKey = string.Join(";", found.Select(f => f.Key + "/" + f.Work + "/" + f.Scale));
             // reserva das bordas primeiro (o Windows tira a espessura da área de trabalho e reposiciona as maximizadas)
-            // (só nas bordas ligadas: com a de cima e a da esquerda desligadas, programas que adivinham a barra de
-            // tarefas pela área de trabalho não se confundem)
-            AppBars.Sync(found.Select(f => (f.Key, f.Full, c.Edges((int)Math.Round(c.Thickness * f.Scale)))).ToList(), c.Fits);
+            // (cada lado com a sua espessura; lado com 0 não reserva nada: com 0 em cima e à esquerda, programas que
+            // adivinham a barra de tarefas pela área de trabalho não se confundem)
+            AppBars.Sync(found.Select(f => (f.Key, f.Full, c.Edges(f.Scale))).ToList(), c.Fits);
             // a moldura é desenhada na área de trabalho de verdade: a de agora mais o que as reservas tiraram
             foreach (var f in found)
                 if (AppBars.Base(f.Key, f.Work, out var b)) f.Work = Clip(b, f.Full);
@@ -187,12 +187,12 @@ namespace Utilo.Addons.Moldura
         {
             var w = m.Work;
             int S(int v) => (int)Math.Round(v * m.Scale);
-            int t = S(c.Thickness), tl = S(c.RadiusTL), tr = S(c.RadiusTR), bl = S(c.RadiusBL), br = S(c.RadiusBR);
-            var e = c.Edges(t);
+            int tl = S(c.RadiusTL), tr = S(c.RadiusTR), bl = S(c.RadiusBL), br = S(c.RadiusBR);
+            var e = c.Edges(m.Scale);
             int r = Math.Max(Math.Max(tl, tr), Math.Max(bl, br));
             int W = w.Width, H = w.Height;
             var rects = new List<RECT>();
-            if (W > 0 && H > 0 && (t > 0 && c.AnyEdge || r > 0))
+            if (W > 0 && H > 0 && (e.top > 0 || e.bottom > 0 || e.left > 0 || e.right > 0 || r > 0))
             {
                 int K(int v) => Math.Min(v, Math.Min(W, H) / 2);
                 // uma faixa por borda ligada (em cima e embaixo de ponta a ponta, dos lados entre elas)

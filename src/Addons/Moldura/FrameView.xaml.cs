@@ -36,7 +36,8 @@ namespace Utilo.Addons.Moldura
             RadiusSlider.Value = c.RadiusTL;
             TLSlider.Value = c.RadiusTL; TRSlider.Value = c.RadiusTR; BLSlider.Value = c.RadiusBL; BRSlider.Value = c.RadiusBR;
             LinkSwitch.IsChecked = c.LinkCorners;
-            EdgeTop.IsChecked = c.EdgeTop; EdgeBottom.IsChecked = c.EdgeBottom; EdgeLeft.IsChecked = c.EdgeLeft; EdgeRight.IsChecked = c.EdgeRight;
+            TopSlider.Value = c.Top; BottomSlider.Value = c.Bottom; LeftSlider.Value = c.Left; RightSlider.Value = c.Right;
+            SideLink.IsChecked = c.LinkSides;
             (c.Style switch { "preto" => StyleBlack, "branco" => StyleWhite, _ => StyleMica }).IsChecked = true;
             (c.OverWindows ? ScopeWindows : ScopeDesktop).IsChecked = true;
             FitSwitch.IsChecked = c.FitMaximized;
@@ -52,7 +53,11 @@ namespace Utilo.Addons.Moldura
             static string R(int v) => v == 0 ? "Reto" : v + " px";
             RadiusText.Text = c.RadiusTL == 0 ? "Retos" : c.RadiusTL + " px";
             TLText.Text = R(c.RadiusTL); TRText.Text = R(c.RadiusTR); BLText.Text = R(c.RadiusBL); BRText.Text = R(c.RadiusBR);
-            EdgeBox.IsEnabled = c.Thickness > 0;
+            static string T(int v) => v == 0 ? "Sem borda" : v + " px";
+            TopText.Text = T(c.Top); BottomText.Text = T(c.Bottom); LeftText.Text = T(c.Left); RightText.Text = T(c.Right);
+            bool sides = c.LinkSides;
+            ThickSlider.Visibility = ThickText.Visibility = sides ? Visibility.Visible : Visibility.Collapsed;
+            SideBox.Visibility = sides ? Visibility.Collapsed : Visibility.Visible;
             bool linked = c.LinkCorners;
             RadiusSlider.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
             RadiusText.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
@@ -68,15 +73,38 @@ namespace Utilo.Addons.Moldura
             Changed();
         }
 
-        void OnEdge(object sender, RoutedEventArgs e)
+        void OnSide(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_loading || RightText == null) return;
+            var c = Settings.Current;
+            int v = (int)Math.Round(e.NewValue);
+            if (sender == TopSlider) c.ThickTop = v;
+            else if (sender == BottomSlider) c.ThickBottom = v;
+            else if (sender == LeftSlider) c.ThickLeft = v;
+            else c.ThickRight = v;
+            Changed();
+        }
+
+        void OnSideLink(object sender, RoutedEventArgs e)
         {
             if (_loading) return;
             var c = Settings.Current;
-            bool on = ((System.Windows.Controls.Primitives.ToggleButton)sender).IsChecked == true;
-            if (sender == EdgeTop) c.EdgeTop = on;
-            else if (sender == EdgeBottom) c.EdgeBottom = on;
-            else if (sender == EdgeLeft) c.EdgeLeft = on;
-            else c.EdgeRight = on;
+            c.LinkSides = SideLink.IsChecked == true;
+            if (c.LinkSides)
+            {
+                // juntando de novo: os 4 lados ficam com a espessura de cima... ou a maior, se a de cima estava em 0
+                int v = c.Top > 0 ? c.Top : Math.Max(Math.Max(c.Bottom, c.Left), c.Right);
+                c.Thickness = v;
+                _loading = true;
+                ThickSlider.Value = TopSlider.Value = BottomSlider.Value = LeftSlider.Value = RightSlider.Value = v;
+                _loading = false;
+            }
+            else
+            {
+                _loading = true;
+                TopSlider.Value = c.Top; BottomSlider.Value = c.Bottom; LeftSlider.Value = c.Left; RightSlider.Value = c.Right;
+                _loading = false;
+            }
             Changed();
         }
 
