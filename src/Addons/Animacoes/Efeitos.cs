@@ -204,7 +204,7 @@ namespace Utilo.Addons.Animacoes
                 genies.Add(g);
             }
 
-            const double fly = 0.78;
+            const double fly = 1.15;
             double appear = 0.3;
             double lastArrive = appear - 0.06 + 0.09 * (n - 1) + fly;
             double close0 = lastArrive + 0.05, end = close0 + 0.42;
@@ -235,7 +235,8 @@ namespace Utilo.Addons.Animacoes
         sealed class Genie
         {
             const int N = 36, Samples = 240;
-            const double GenieAt = 0.64;
+            const double GenieAt = 0.7;   // fração do tempo em que o centro chega a 3/4 do caminho
+            const double ShrinkPart = 0.75; // 3/4 do caminho encolhendo, 1/4 esticando
             public readonly Canvas Root = new() { IsHitTestVisible = false };
             readonly FrameworkElement _whole;
             readonly ScaleTransform _wholeScale;
@@ -250,9 +251,10 @@ namespace Utilo.Addons.Animacoes
                 _size = size;
                 // a curva: sai para baixo, contorna e entra pela esquerda do buraco vindo de baixo
                 double dx = target.X - start.X;
-                double low = Math.Min(work.Bottom - 12, Math.Max(start.Y, target.Y) + 90);
-                var c1 = new Point(start.X + dx * 0.08, Math.Min(work.Bottom - 12, start.Y + Math.Max(160, (low - start.Y) * 1.1)));
-                var c2 = new Point(target.X - Math.Max(120, Math.Abs(dx) * 0.38), Math.Min(work.Bottom - 12, target.Y + 70));
+                // curva suave (metade da anterior)
+                double low = Math.Min(work.Bottom - 12, Math.Max(start.Y, target.Y) + 45);
+                var c1 = new Point(start.X + dx * 0.12, Math.Min(work.Bottom - 12, start.Y + Math.Max(80, (low - start.Y) * 0.55)));
+                var c2 = new Point(target.X - Math.Max(120, Math.Abs(dx) * 0.38), Math.Min(work.Bottom - 12, target.Y + 35));
                 for (int i = 0; i <= Samples; i++)
                 {
                     double u = i / (double)Samples, v = 1 - u;
@@ -309,7 +311,15 @@ namespace Utilo.Addons.Animacoes
             }
 
             /// <summary>Quanto do caminho o centro do ícone já andou (em distância).</summary>
-            double Travel(double p) => _total * 0.62 * EIO(Clamp(p / GenieAt)) + _total * 0.38 * EI(Clamp((p - GenieAt) / (1 - GenieAt)));
+            double Travel(double p)
+            {
+                // sem pausa: arranca suave e segue em velocidade contínua até o buraco
+                p = Clamp(p);
+                if (p >= GenieAt) return _total * (ShrinkPart + (1 - ShrinkPart) * (p - GenieAt) / (1 - GenieAt));
+                double u = p / GenieAt;
+                double m1 = (1 - ShrinkPart) / (1 - GenieAt) * GenieAt / ShrinkPart; // mesma velocidade na emenda
+                return _total * ShrinkPart * ((-2 * u * u * u + 3 * u * u) + (u * u * u - u * u) * m1);
+            }
 
             /// <summary>Ponto e direção da curva a esta distância do começo.</summary>
             (Point pt, Vector tan) At(double d)
@@ -329,9 +339,9 @@ namespace Utilo.Addons.Animacoes
             public void Frame(double p)
             {
                 double s = _size;
-                double sc = p < 0 ? 1 : Lerp(1, 0.5, EIO(Clamp(p / GenieAt)));
-                double g = p < 0 ? 0 : Clamp((p - GenieAt) / (1 - GenieAt));
                 double dc = p < 0 ? 0 : Travel(p);
+                double sc = Lerp(1, 0.5, EIO(Clamp(dc / (_total * ShrinkPart))));
+                double g = p < 0 ? 0 : Clamp((dc / _total - ShrinkPart) / (1 - ShrinkPart));
                 if (g <= 0)
                 {
                     var (pt, _) = At(dc);
@@ -351,7 +361,7 @@ namespace Utilo.Addons.Animacoes
                     double k = j / (double)N; // 0 = de trás, 1 = a frente
                     double left = _total - (dc + (k - 0.5) * s * sc);
                     double gj = Clamp(g * (1 + lag) - lag * (1 - k));
-                    double pull = EI(gj) * 0.6 + gj * 0.4;
+                    double pull = gj * gj * 0.35 + gj * 0.65; // estica aos poucos, sem tranco
                     double rest = Math.Max(0, left * (1 - pull));
                     var (pt, tan) = At(_total - rest);
                     double near = Clamp(rest / funnel);
