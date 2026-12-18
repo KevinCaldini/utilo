@@ -45,6 +45,7 @@ namespace Utilo
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); ev.Handled = true; };
+            RenderRecovery.Start();
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();
 

@@ -173,7 +173,7 @@ class Duo(Style):
     def arrow(self):
         Tp = (19, 6); E = 88; g = 4.4; c = (E*math.cos(A), E*math.sin(A))
         lp = [(2, 1.3), (c[0], c[1]), (0.74*E, g)]
-        D = W(Tp, 0.42*E, 0); hole = "!" + circle(D[0], D[1], 15)
+        D = W(Tp, 0.42*E, 0); hole = "!" + circle(D[0], D[1], 12.8)
         return [B(dict(fills=[rpoly(half(Tp, lp), [4, 7, 7]), hole])), B(dict(fills=[rpoly(mirror(Tp, lp), [4, 7, 7]), hole]), fill="lin:T0.02:T0.32"),
                 G("#5ED8EE@0.7", 1.4, 0, circle(D[0], D[1], 8.4)), Pp("#2B8EA3", circle(D[0], D[1], 9)), Pp("#5ED8EE", circle(D[0], D[1], 7.2)),
                 Pp("#D9FAFF@0.8", circle(D[0]-2, D[1]-2, 2.6))]
