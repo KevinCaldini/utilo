@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Windows.Threading;
+
+namespace Utilo.Addons.Cursores
+{
+    /// <summary>Uma cor favorita (preenchimento e borda juntos).</summary>
+    public sealed class Favorite
+    {
+        public string Fill { get; set; }
+        public string Border { get; set; }
+    }
+
+    /// <summary>Gravado em %APPDATA%\Utilo\Cursores\cursores.json.</summary>
+    public sealed class Config
+    {
+        /// <summary>Os cursores do Utilo estão no Windows.</summary>
+        public bool Enabled { get; set; }
+        public string Style { get; set; } = "fluente";
+        /// <summary>"auto" (segue o Windows), "claro", "escuro" ou "cor".</summary>
+        public string Mode { get; set; } = "auto";
+        public string Fill { get; set; } = "#4CC2FF";
+        public string Border { get; set; } = "#2B6F99";
+        /// <summary>O que está no Windows agora (estilo e cores), para saber se precisa gerar de novo.</summary>
+        public string Applied { get; set; }
+        /// <summary>5 lugares; nulo é lugar vazio.</summary>
+        public List<Favorite> Favorites { get; set; } = new();
+
+        public void Clamp()
+        {
+            if (Mode is not ("claro" or "escuro" or "cor")) Mode = "auto";
+            if (Styles.Find(Style) == null) Style = Styles.All[0].Id;
+            if (!Tint.Valid(Fill)) Fill = "#4CC2FF";
+            if (!Tint.Valid(Border)) Border = "#2B6F99";
+            Favorites ??= new();
+            while (Favorites.Count < 5) Favorites.Add(null);
+            if (Favorites.Count > 5) Favorites.RemoveRange(5, Favorites.Count - 5);
+            for (int i = 0; i < Favorites.Count; i++)
+                if (Favorites[i] != null && (!Tint.Valid(Favorites[i].Fill) || !Tint.Valid(Favorites[i].Border))) Favorites[i] = null;
+        }
+    }
+
+    public static class Settings
+    {
+        static string FilePath => Path.Combine(Disk.AppData("Cursores"), "cursores.json");
+        static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+        static DispatcherTimer _save;
+
+        public static Config Current { get; private set; } = new();
+
+        public static void Load()
+        {
+            try { if (File.Exists(FilePath)) Current = JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath), Json) ?? new(); }
+            catch (Exception ex) { Shell.Log("ler opções: " + ex.Message); Current = new(); }
+            Current.Clamp();
+        }
+
+        /// <summary>Grava pouco depois (várias mudanças seguidas viram uma gravação só).</summary>
+        public static void Touch()
+        {
+            Current.Clamp();
+            if (_save == null)
+            {
+                _save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                _save.Tick += (_, __) => { _save.Stop(); SaveNow(); };
+            }
+            _save.Stop();
+            _save.Start();
+        }
+
+        public static void Flush()
+        {
+            if (_save == null || !_save.IsEnabled) return;
+            _save.Stop();
+            SaveNow();
+        }
+
+        public static void SaveNow()
+        {
+            try { Disk.WriteAtomic(FilePath, JsonSerializer.Serialize(Current, Json)); }
+            catch (Exception ex) { Shell.Log("gravar opções: " + ex.Message); }
+        }
+    }
+}

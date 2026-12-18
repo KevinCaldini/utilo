@@ -348,7 +348,44 @@ namespace Utilo
         [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         static extern int SHSetKnownFolderPath(ref Guid id, uint flags, IntPtr token, string path);
 
-        static readonly string[] Retired = { "print", "camadas" };
+        /// <summary>
+        /// As "Pastas na barra de tarefas" saíram do Utilo: os botões de janela que elas tiraram da barra voltam (a lista
+        /// ficou gravada) e as configurações delas são apagadas.
+        /// </summary>
+        static void RestoreTaskbarFromFolders()
+        {
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "PastasBarra");
+                if (!Directory.Exists(dir)) return;
+                var hidden = Path.Combine(dir, "escondidas.json");
+                if (File.Exists(hidden))
+                {
+                    var list = JsonSerializer.Deserialize<List<long>>(File.ReadAllText(hidden)) ?? new();
+                    var tb = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090")));
+                    tb.HrInit();
+                    foreach (var h in list) if (IsWindow(new IntPtr(h))) tb.AddTab(new IntPtr(h));
+                    Log.Write($"pastas na barra: {list.Count} botões devolvidos à barra");
+                }
+                // a parte que ficou presa no Explorer só sai quando ele reiniciar: o que não der para apagar fica
+                try { Directory.Delete(dir, true); } catch { }
+            }
+            catch (Exception ex) { Log.Write("pastas na barra: " + ex.Message); }
+        }
+
+        [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+        interface ITaskbarList
+        {
+            void HrInit();
+            void AddTab(IntPtr hwnd);
+            void DeleteTab(IntPtr hwnd);
+            void ActivateTab(IntPtr hwnd);
+            void SetActiveAlt(IntPtr hwnd);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+
+        static readonly string[] Retired = { "print", "camadas", "pastasbarra" };
 
         /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
         public static void Housekeeping(Settings st)
@@ -358,6 +395,7 @@ namespace Utilo
                 if (!Directory.Exists(Root)) return;
                 // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
                 RestoreDesktopFromLayers();
+                RestoreTaskbarFromFolders();
                 foreach (var id in Retired)
                 {
                     if (!st.PendingRemoval.Contains(id) && Directory.Exists(Path.Combine(Root, id))) st.PendingRemoval.Add(id);

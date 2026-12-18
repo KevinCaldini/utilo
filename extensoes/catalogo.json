@@ -565,33 +565,29 @@
         ]
       ],
       "cor": "#5B6CF0",
-      "tamanho": 54427
+      "tamanho": 54425
     },
     {
-      "id": "pastasbarra",
-      "assembly": "Utilo.PastasBarra.dll",
+      "id": "cursores",
+      "assembly": "Utilo.Cursores.dll",
       "versao": "1.0.0",
       "abre": true,
-      "titulo": "Pastas na Barra de Tarefas",
-      "resumo": "Pastas de apps dentro da barra de tarefas, como no celular.",
-      "detalhes": "Junte apps em pastas que ficam dentro da própria fileira de ícones da barra de tarefas do Windows 11. Cada pasta mostra até quatro apps em miniatura (e um +N quando há mais), o tracinho de aberto, as miniaturas das janelas ao passar o mouse e abre para o lado ao clicar, empurrando os outros ícones. As janelas dos apps de uma pasta saem da barra e voltam quando você tira o app da pasta. Estilos nativo (claro ou escuro, junto com o Windows), escuro, claro ou com a sua cor. Se o Explorer reiniciar duas vezes seguidas, a extensão se desliga sozinha e devolve tudo para a barra.",
-      "glyph": "M3,4.5 A1.5,1.5 0 0 1 4.5,3 H15.5 A1.5,1.5 0 0 1 17,4.5 V15.5 A1.5,1.5 0 0 1 15.5,17 H4.5 A1.5,1.5 0 0 1 3,15.5 Z M6,6 H9 V9 H6 Z M11,6 H14 V9 H11 Z M6,11 H9 V14 H6 Z M11,11 H14 V14 H11 Z",
+      "titulo": "Cursores do Windows 11",
+      "resumo": "Cursores modernos sem cauda, em 10 estilos e nas cores que você quiser.",
+      "detalhes": "Troca os cursores do Windows por cursores no estilo do Windows 11: seta sem cauda, cantos suaves, borda cinza fina e sombra leve no lugar do contorno preto. São 10 estilos (Fluente, Conceito Utilo, Origami, Dardo, Argila, Obsidiana, Gatinho, Vidro, Contorno e Aurora), cada um com todos os estados: seta, mão, espera com anel girando, texto, redimensionar, mover, precisão e os outros. Escolha claro, escuro (grafite azulado, nunca preto puro), automático seguindo o tema do Windows ou a sua cor de preenchimento e de borda, e guarde até 5 cores favoritas. Os cursores são desenhados na hora em vários tamanhos para ficarem nítidos em qualquer escala, e os seus cursores de antes ficam guardados para voltar com um clique.",
+      "glyph": "M5,3 L5,16 L8.6,12.8 L14.4,12.4 Z M15,14 A2.8,2.8 0 1 1 14.99,14",
       "icone": [
         [
-          "M2.5,4.5 A2,2 0 0 1 4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V15.5 A2,2 0 0 1 15.5,17.5 H4.5 A2,2 0 0 1 2.5,15.5 Z",
+          "M3.6,2.2 Q3.0,1.8 3.0,2.6 V15.8 Q3.0,16.8 3.8,16.1 L7.8,12.6 L13.6,12.2 Q14.6,12.1 13.8,11.4 Z",
           "g"
         ],
         [
-          "M5.5,5.5 H9.2 V9.2 H5.5 Z M10.8,5.5 H14.5 V9.2 H10.8 Z M5.5,10.8 H9.2 V14.5 H5.5 Z",
-          "w"
-        ],
-        [
-          "M10.8,10.8 H14.5 V14.5 H10.8 Z",
+          "S:M15.6,12.7 A3.2,3.2 0 1 1 12.4,15.9",
           "d"
         ]
       ],
-      "cor": "#F5A524",
-      "tamanho": 167696
+      "cor": "#4CC2FF",
+      "tamanho": 46241
     }
   ]
 }
