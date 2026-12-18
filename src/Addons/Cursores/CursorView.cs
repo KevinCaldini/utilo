@@ -109,9 +109,11 @@ namespace Utilo.Addons.Cursores
             sw.Unchecked += (_, __) => Entry.SetEnabled(false);
             Grid.SetColumn(sw, 1); line.Children.Add(sw);
             top.Children.Add(line);
-            var stage = new UniformGrid { Columns = Preview.Length, Margin = new Thickness(0, 14, 0, 2) };
+            var stage = new UniformGrid { Columns = Preview.Length };
             foreach (var role in Preview) stage.Children.Add(Shot(role, c.Style, pal, 40, 32));
-            top.Children.Add(Stage(stage, pal));
+            var preview = Stage(stage, pal);
+            preview.Margin = new Thickness(0, 12, 0, 0); // mesmo respiro entre título e conteúdo dos outros cards
+            top.Children.Add(preview);
             _page.Children.Add(Card(top));
 
             // estilos

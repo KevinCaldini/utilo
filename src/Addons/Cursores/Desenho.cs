@@ -50,7 +50,8 @@ namespace Utilo.Addons.Cursores
             "claro" => Light,
             "escuro" => Dark,
             "cor" => new Palette(Tint.Parse(c.Fill), Tint.Parse(c.Border), Tint.Saturated(Tint.Parse(c.Fill)) ? Tint.Parse(c.Fill) : Tint.Parse("#4CC2FF")),
-            _ => systemLight ? Light : Dark,
+            // automático: contraste com o tema (Windows escuro → cursor claro; Windows claro → cursor escuro)
+            _ => systemLight ? Dark : Light,
         };
     }
 
