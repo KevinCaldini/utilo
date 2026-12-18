@@ -587,7 +587,7 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91081
+      "tamanho": 91082
     },
     {
       "id": "animacoes",
@@ -596,7 +596,7 @@
       "abre": true,
       "titulo": "Animações",
       "resumo": "Animações rápidas ao mover itens para a lixeira e ao capturar a tela.",
-      "detalhes": "Ao mover arquivos ou pastas para a lixeira, uma lixeira flutuante sobe no canto da tela, puxa os itens num arco a partir de onde eles estavam e cai com gravidade, ou um buraco negro abre ao lado e engole os itens em espiral. Excluir de vez (Shift+Delete) e esvaziar a lixeira não animam. Ao capturar a tela (Print Screen, Win+Shift+S), a captura aparece como uma prévia de cantos arredondados junto do mouse, sempre inteira dentro do monitor, e voa até o botão Iniciar encolhendo sem deformar. As animações ficam por cima de tudo sem pegar o foco nem os cliques, não atrasam o Windows e não aparecem sobre jogos e tela cheia, a não ser que você queira. Cada gatilho liga e desliga sozinho, com a animação escolhida e um botão para testar.",
+      "detalhes": "Ao mover arquivos ou pastas para a lixeira, uma lixeira flutuante surge no canto inferior direito da tela, puxa os itens num arco a partir de onde eles estavam e cai com gravidade, ou uma esfera preta fosca, o buraco negro, abre ao lado e engole os itens em espiral. Excluir de vez (Shift+Delete) e esvaziar a lixeira não animam. Ao capturar a tela (Print Screen, Win+Shift+S), a captura aparece como uma prévia de cantos arredondados junto do mouse, sempre inteira dentro do monitor, e voa até o botão Iniciar encolhendo sem deformar. As animações ficam por cima de tudo sem pegar o foco nem os cliques, não atrasam o Windows e não aparecem sobre jogos e tela cheia, a não ser que você queira. Cada gatilho liga e desliga sozinho, com a animação escolhida e um botão para testar.",
       "glyph": "M10,2.5 Q10.9,8.1 16.5,9.5 Q10.9,10.9 10,16.5 Q9.1,10.9 3.5,9.5 Q9.1,8.1 10,2.5 Z",
       "icone": [
         [
@@ -609,7 +609,7 @@
         ]
       ],
       "cor": "#A78BFA",
-      "tamanho": 47640
+      "tamanho": 47639
     }
   ]
 }
