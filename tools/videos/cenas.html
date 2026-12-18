@@ -592,6 +592,182 @@ SC.animacoes={dur:8.6,cam:[640,330,1.0],build(){
   caps(t,[[0.2,3.2,'Mover para a lixeira: a lixeira puxa e cai'],[3.3,8.5,'Captura de tela: a prévia voa até o Iniciar']]);
 }};
 
+// ---------------------------------------------------------------- Prévia de Dispositivos (prévia do conceito)
+const DV={
+ phone:{name:'iPhone 16 Pro',w:393,h:852,r:46,bz:9,cut:'island'},
+ tablet:{name:'iPad Pro 11"',w:834,h:1194,r:26,bz:12,cut:'none'},
+ laptop:{name:'MacBook Air 13"',w:1440,h:900,r:12,bz:9,cut:'webcam'},
+ fold:{name:'Galaxy Z Fold',w:768,h:904,r:22,bz:9,cut:'punch'},
+};
+function site(w){ // um site de verdade, com layout responsivo pela largura real do aparelho
+  const big=w>=700;
+  return `<div style="width:${w}px;font-family:'Segoe UI Variable','Segoe UI',Inter,sans-serif;color:#1d2433;background:#fff">
+  <div style="display:flex;align-items:center;padding:${big?'18px 40px':'14px 18px'};border-bottom:1px solid #eef0f3"><div style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#ff8a4c,#ff5e7e)"></div><b style="margin-left:10px;font-size:${big?20:17}px">Café Aurora</b><span style="flex:1"></span>
+   ${big?'<span style="font-size:15px;color:#555;margin-right:26px">Cardápio</span><span style="font-size:15px;color:#555;margin-right:26px">Lojas</span><span style="font-size:15px;color:#555;margin-right:26px">Contato</span><span style="background:#1d2433;color:#fff;border-radius:20px;padding:8px 18px;font-size:14px">Pedir agora</span>':'<span style="width:22px;height:2px;background:#1d2433;box-shadow:0 7px 0 #1d2433,0 -7px 0 #1d2433"></span>'}</div>
+  <div style="padding:${big?'50px 40px':'26px 18px'};display:flex;${big?'':'flex-direction:column;'}gap:26px;align-items:center;background:linear-gradient(180deg,#fff6ef,#fff)">
+   <div style="flex:1"><div style="font-size:${big?46:32}px;font-weight:700;line-height:1.08">Café fresco,<br>todo dia.</div><div style="font-size:${big?18:15}px;color:#667;margin-top:14px;line-height:1.45">Grãos torrados na semana e entregues quentinhos na sua porta.</div>
+    <div style="margin-top:20px;display:inline-block;background:#ff6b4a;color:#fff;border-radius:24px;padding:12px 24px;font-size:15px;font-weight:600">Ver cardápio</div></div>
+   <div style="width:${big?320:'100%'};height:${big?220:190}px;border-radius:20px;background:radial-gradient(circle at 35% 35%,#c98a5a,#6b3a1f 60%,#3a1d0e);box-shadow:inset 0 -20px 40px rgba(0,0,0,.25)"></div></div>
+  <div style="padding:${big?'10px 40px 40px':'6px 18px 30px'}"><div style="font-size:20px;font-weight:700;margin-bottom:14px">Mais pedidos</div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px">${['Espresso|#7a4a2a','Cappuccino|#c08a5c','Latte gelado|#d9b48f','Mocha|#5b3420','Croissant|#e9b45c','Pão de queijo|#f2cf7a','Cold brew|#3f2a1c','Chá matcha|#8dbf6a'].map(x=>{const [n,c]=x.split('|');return `<div style="border:1px solid #eef0f3;border-radius:14px;overflow:hidden"><div style="height:110px;background:${c}"></div><div style="padding:10px 12px"><div style="font-weight:600;font-size:15px">${n}</div><div style="color:#888;font-size:13px;margin-top:3px">R$ ${(9+n.length%7*2)},90</div></div></div>`}).join('')}</div></div>
+  <div style="padding:30px 18px;background:#1d2433;color:#cfd6e4;font-size:14px">Café Aurora · Rua das Flores, 120</div></div>`;
+}
+function devSVG(kind,land){ // silhueta vetorial do cartão
+  const d=DV[kind];let w=d.w,h=d.h;if(land){[w,h]=[h,w];}
+  const k=Math.min(96/w,96/h),W=w*k,H=h*k,x=(110-W)/2,y=(110-H)/2;
+  if(kind==='laptop'){const sw=96,sh=96*d.h/d.w;const sx=(110-sw)/2+6,sy=26;return `<svg width="110" height="110" viewBox="0 0 110 110"><rect x="${sx-4}" y="${sy-4}" width="${sw-4}" height="${sh-4}" rx="5" fill="var(--bz)"/><rect x="${sx}" y="${sy}" width="${sw-12}" height="${sh-12}" rx="2" fill="url(#scr)"/><path d="M${sx-14},${sy+sh-6} H${sx+sw+2} L${sx+sw-6},${sy+sh+2} H${sx-6} Z" fill="var(--bz)"/><circle cx="${sx+sw/2-6}" cy="${sy-1.5}" r="1" fill="#555"/></svg>`}
+  const r=Math.max(4,d.r*k*1.6);
+  return `<svg width="110" height="110" viewBox="0 0 110 110"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="${r}" fill="var(--bz)"/><rect x="${x+3}" y="${y+3}" width="${W-6}" height="${H-6}" rx="${r-3}" fill="url(#scr)"/>${kind==='phone'?`<rect x="${55-7}" y="${y+6}" width="14" height="4" rx="2" fill="#111"/>`:''}${kind==='fold'?`<line x1="55" y1="${y+3}" x2="55" y2="${y+H-3}" stroke="rgba(0,0,0,.18)"/><circle cx="${x+W*.72}" cy="${y+8}" r="1.6" fill="#111"/>`:''}</svg>`;
+}
+const DGL={refresh:'M15.5,6.5 A6,6 0 1 0 16,12 M15.8,3 V6.8 H12',move:'M10,2.5 V17.5 M2.5,10 H17.5 M10,2.5 L7.8,4.7 M10,2.5 L12.2,4.7 M10,17.5 L7.8,15.3 M10,17.5 L12.2,15.3 M2.5,10 L4.7,7.8 M2.5,10 L4.7,12.2 M17.5,10 L15.3,7.8 M17.5,10 L15.3,12.2',gear:'M10,6.8 A3.2,3.2 0 1 1 9.99,6.8 M10,1.8 V4 M10,16 V18.2 M1.8,10 H4 M16,10 H18.2 M4.2,4.2 L5.8,5.8 M14.2,14.2 L15.8,15.8 M4.2,15.8 L5.8,14.2 M14.2,5.8 L15.8,4.2',plus:'M10,4 V16 M4,10 H16',grid:'M3,3 H9 V9 H3 Z M11,3 H17 V9 H11 Z M3,11 H9 V17 H3 Z M11,11 H17 V17 H11 Z',x:'M5,5 L15,15 M15,5 L5,15',link:'M8,12 L12,8 M7,9.5 L5.5,11 A2.5,2.5 0 0 0 9,14.5 L10.5,13 M13,10.5 L14.5,9 A2.5,2.5 0 0 0 11,5.5 L9.5,7',rot:'M4,10 A6,6 0 0 1 15,6.5 M15.5,3 V7 H11.5 M16,10 A6,6 0 0 1 5,13.5 M4.5,17 V13 H8.5',pin:'M8,3 H12 L11,8 L14,11 H6 L9,8 Z M10,11 V17',top:'M4,4 H16 M10,17 V7 M6,11 L10,7 L14,11',phone:'M7,2.5 H13 A1.5,1.5 0 0 1 14.5,4 V16 A1.5,1.5 0 0 1 13,17.5 H7 A1.5,1.5 0 0 1 5.5,16 V4 A1.5,1.5 0 0 1 7,2.5 Z M9,15 H11'};
+const IC=(d,s=16,c='currentColor',w=1.6)=>`<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function device(id,kind,land,k){ // aparelho flutuante: moldura, tela com o site, 4 alças curvas e 3 botões redondos
+  const d=DV[kind];let w=d.w,h=d.h;if(land){[w,h]=[h,w];}
+  const sw=w*k,sh=h*k,bz=d.bz,r=d.r*k*2.2+bz,W=sw+bz*2,H=sh+bz*2,g=9;
+  const arc=(x,y,rot)=>`<path class="hd" d="M0,${r*0.9} A${r},${r} 0 0 1 ${r*0.9},0" transform="translate(${x},${y}) rotate(${rot})" fill="none" stroke-width="3" stroke-linecap="round"/>`;
+  const ext=r+g;
+  const handles=`<svg class="abs" style="left:${-g-2}px;top:${-g-2}px;overflow:visible" width="${W+2*g+4}" height="${H+2*g+4}"><g transform="translate(${g+2},${g+2})">
+   <g transform="translate(${-g*.7},${-g*.7})">${arc(0,0,0)}</g><g transform="translate(${W+g*.7},${-g*.7})">${arc(0,0,90)}</g><g transform="translate(${W+g*.7},${H+g*.7})">${arc(0,0,180)}</g><g transform="translate(${-g*.7},${H+g*.7})">${arc(0,0,270)}</g></g></svg>`;
+  const cut=d.cut==='island'&&!land?`<div style="position:absolute;left:50%;top:${bz+10*k*2}px;width:${120*k}px;height:${34*k}px;margin-left:${-60*k}px;border-radius:${20*k}px;background:#050505;z-index:3"></div>`
+   :d.cut==='punch'?`<div style="position:absolute;left:${bz+sw*.72}px;top:${bz+14*k}px;width:${20*k}px;height:${20*k}px;border-radius:50%;background:#050505;z-index:3"></div>`
+   :d.cut==='webcam'?`<div style="position:absolute;left:50%;top:${bz/2-1.5}px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:#444;z-index:3"></div>`:'';
+  const base=kind==='laptop'?`<div style="position:absolute;left:${-W*.06}px;top:${H-2}px;width:${W*1.12}px;height:${11}px;border-radius:0 0 12px 12px;background:var(--bz2);box-shadow:0 2px 6px rgba(0,0,0,.25)"></div>`:'';
+  const btnY=H+(kind==='laptop'?24:14);
+  return `<div class="dev abs" id="${id}" style="width:${W}px;height:${H}px;transform-origin:${W/2}px ${H/2}px">
+   ${handles}
+   <div style="position:absolute;inset:0;border-radius:${r}px;background:var(--bz);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 10px 30px rgba(0,0,0,.28)"></div>
+   ${base}
+   <div style="position:absolute;left:${bz}px;top:${bz}px;width:${sw}px;height:${sh}px;border-radius:${Math.max(3,r-bz)}px;overflow:hidden;background:#fff">
+    <div class="scr" style="width:${w}px;transform-origin:0 0;transform:scale(${k})">${site(w)}</div></div>
+   ${cut}
+   <div class="bts" style="position:absolute;left:${W/2-62}px;top:${btnY}px;display:flex;gap:10px">
+    <span class="rb">${IC(DGL.refresh)}</span><span class="rb">${IC(DGL.move)}</span><span class="rb gear">${IC(DGL.gear)}</span></div></div>`;
+}
+SC.dispositivos={dur:26.5,cam:[640,330,1.0],build(){
+  const css=`<style>
+  #dvroot{--pn:rgba(32,33,38,.96);--pn2:rgba(255,255,255,.05);--ln:rgba(255,255,255,.09);--tx:#F2F2F2;--mu:#A8A8A8;--bz:#1b1c20;--bz2:#2a2c31;--rb:rgba(44,46,52,.92);--rbl:rgba(255,255,255,.14);--hd:rgba(255,255,255,.55);--acc:#4CC2FF;--fl:rgba(40,41,46,.97);--in:rgba(255,255,255,.06)}
+  #dvroot.lt{--pn:rgba(243,243,243,.97);--pn2:#fff;--ln:rgba(0,0,0,.08);--tx:#1b1b1b;--mu:#5f5f5f;--bz:#e6e8ec;--bz2:#d3d6dc;--rb:rgba(255,255,255,.95);--rbl:rgba(0,0,0,.1);--hd:rgba(0,0,0,.45);--acc:#0067C0;--fl:rgba(250,250,250,.98);--in:#fff}
+  #dvroot .pnl{position:absolute;border-radius:8px;background:var(--pn);border:1px solid var(--ln);color:var(--tx);box-shadow:0 16px 40px rgba(0,0,0,.35);overflow:hidden;font-size:12.5px}
+  #dvroot .cardq{border-radius:8px;background:var(--pn2);border:1px solid var(--ln);padding:12px;display:flex;flex-direction:column;align-items:center}
+  #dvroot .cardq .t{flex:none;align-self:stretch;display:flex;align-items:center;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #dvroot .cardq .f{flex:none;font-size:11.5px;color:var(--mu);margin-top:8px;font-family:Consolas,monospace}
+  #dvroot .dot{width:7px;height:7px;border-radius:50%;background:#5ED47A;margin-left:auto;flex:none}
+  #dvroot .btn{display:inline-flex;align-items:center;gap:7px;border-radius:5px;padding:6px 12px;background:var(--pn2);border:1px solid var(--ln);color:var(--tx);font-size:12px}
+  #dvroot .btn.acc{background:var(--acc);border-color:var(--acc);color:#000}
+  #dvroot.lt .btn.acc{color:#fff}
+  #dvroot .seg{display:inline-flex;border-radius:5px;border:1px solid var(--ln);overflow:hidden}
+  #dvroot .seg span{padding:5px 11px;font-size:11.5px;color:var(--mu)} #dvroot .seg span.on{background:var(--acc);color:#000} #dvroot.lt .seg span.on{color:#fff}
+  #dvroot .tg{width:34px;height:18px;border-radius:9px;border:1px solid var(--mu);position:relative;flex:none} #dvroot .tg:after{content:"";position:absolute;left:3px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--mu)}
+  #dvroot .tg.on{background:var(--acc);border-color:var(--acc)} #dvroot .tg.on:after{left:19px;background:#000} #dvroot.lt .tg.on:after{background:#fff}
+  #dvroot .fld{border-radius:5px;background:var(--in);border:1px solid var(--ln);border-bottom-color:var(--mu);padding:7px 10px;font-size:12px;color:var(--tx)}
+  #dvroot .lb{font-size:12px;font-weight:600;color:var(--mu);margin:12px 0 6px 2px}
+  #dvroot .row{display:flex;align-items:center;gap:10px;padding:7px 0}
+  #dvroot .sl{position:relative;height:18px;flex:1} #dvroot .sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:3px;border-radius:2px;background:var(--mu);opacity:.5} #dvroot .sl i{position:absolute;left:0;top:8px;height:3px;border-radius:2px;background:var(--acc)} #dvroot .sl b{position:absolute;top:2px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--pn2)}
+  #dvroot .rb{width:34px;height:34px;border-radius:50%;background:var(--rb);border:1px solid var(--rbl);display:flex;align-items:center;justify-content:center;color:var(--tx);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+  #dvroot .rb.hv{border-color:var(--acc);color:var(--acc)}
+  #dvroot .hd{stroke:var(--hd)} #dvroot .dev.hot .hd.on{stroke:var(--acc)}
+  #dvroot .fly2{position:absolute;border-radius:8px;background:var(--fl);border:1px solid var(--ln);color:var(--tx);box-shadow:0 8px 28px rgba(0,0,0,.3);padding:12px 14px;font-size:12.5px;width:270px}
+  #dvroot .rd{display:inline-block;padding:3px 9px;border-radius:10px;background:var(--pn2);border:1px solid var(--ln);font:11.5px Consolas,monospace;color:var(--mu)}
+  </style>`;
+  const cards=[['phone','iPhone 16 Pro',0,'393x852px | 100%'],['tablet','iPad Pro 11"',0,'834x1194px | 60%'],['laptop','MacBook Air 13"',0,'1440x900px | 70%'],['fold','Galaxy Z Fold',0,'768x904px | 80%']];
+  const grid=cards.map((c,i)=>`<div class="cardq" id="cq${i}" style="width:168px;height:168px"><div class="t"><span style="overflow:hidden;text-overflow:ellipsis">${c[1]}</span><span class="dot" id="cd${i}" style="opacity:0"></span></div><div style="flex:1;display:flex;align-items:center;justify-content:center;margin-top:6px">${devSVG(c[0],false)}</div><div class="f">${c[3]}</div></div>`).join('')+
+   `<div class="cardq" style="width:168px;height:168px;border-style:dashed;justify-content:center;color:var(--mu)">${IC(DGL.plus,22)}<div style="margin-top:10px;font-size:12.5px">Criar dispositivo</div></div>`;
+  const head=`<div style="display:flex;align-items:center;padding:14px 18px 6px">${IC(DGL.phone,18,'var(--acc)')}<span style="font-size:15px;margin-left:12px;font-weight:600">Prévia de Dispositivos</span><span class="rd" id="badge" style="margin-left:12px">0 / 4 ativos</span><span style="flex:1"></span>
+    <span class="seg" id="theme"><span id="th0">Claro</span><span id="th1" class="on">Escuro</span><span id="th2">Automático</span></span>
+    <span class="btn" style="margin-left:10px">${IC(DGL.grid,14)}Lado a lado</span><span class="btn" style="margin-left:6px">${IC(DGL.x,14)}Fechar todos</span><span class="btn acc" style="margin-left:6px">${IC(DGL.plus,14,'currentColor')}Novo dispositivo</span></div>
+   <div style="display:flex;align-items:center;gap:18px;padding:8px 18px 4px;color:var(--mu);font-size:12px"><span style="display:flex;align-items:center;gap:8px"><span class="tg on" id="syU"></span>Sincronizar URL</span><span style="display:flex;align-items:center;gap:8px"><span class="tg" id="syS"></span>Sincronizar rolagem</span><span style="display:flex;align-items:center;gap:6px">${IC(DGL.refresh,14)}Recarregar tudo</span></div>`;
+  const detail=`<div style="display:flex;gap:22px;padding:6px 18px">
+    <div><div class="cardq" style="width:190px;height:190px"><div class="t">iPhone 16 Pro<span class="dot" id="dd" style="opacity:0"></span></div><div style="flex:1;display:flex;align-items:center;justify-content:center">${devSVG('phone',false)}</div><div class="f" id="dfoot">393x852px | 100%</div></div>
+     <div class="btn acc" id="launch" style="margin-top:12px;width:190px;justify-content:center;box-sizing:border-box">${IC(DGL.phone,14,'currentColor')}<span id="launchT">Abrir na tela</span></div>
+     <div class="btn" style="margin-top:6px;width:190px;justify-content:center;box-sizing:border-box;color:#ff8a8a">Excluir modelo</div></div>
+    <div style="flex:1">
+     <div class="lb" style="margin-top:2px">Título</div><div class="fld">iPhone 16 Pro</div>
+     <div class="lb">Observações</div><div class="fld" style="height:46px;line-height:1.5;color:var(--mu)">Conferir o menu e o botão de pedir no celular.</div>
+     <div class="lb">Página</div><div style="display:flex;gap:6px"><div class="fld" style="flex:1">cafeaurora.com.br</div><span class="btn">${IC(DGL.link,14)}Aba do navegador</span></div>
+     <div style="display:flex;gap:16px"><div style="flex:1"><div class="lb">Dispositivo</div><div class="fld" style="display:flex">iPhone 16 Pro<span style="margin-left:auto;color:var(--mu)">⌄</span></div></div>
+      <div style="flex:1.3"><div class="lb">Escala</div><div class="row" style="padding:4px 0"><div class="sl"><i style="width:43%"></i><b style="left:43%"></b></div><span style="width:38px;text-align:right">100%</span><span class="btn" style="padding:4px 9px">Auto</span></div></div></div>
+     <div style="display:flex;gap:26px;margin-top:8px"><span class="row"><span class="tg"></span>Fixar na tela</span><span class="row"><span class="tg on"></span>Sempre por cima</span><span class="row">${IC(DGL.rot,15)}Retrato</span></div>
+    </div></div>`;
+  $('scene').innerHTML=css+`<div id="dvroot" class="abs" style="inset:0"><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9c2"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs></svg>
+   <div class="pnl" id="mg" style="left:130px;top:44px;width:1020px;height:560px">${head}
+    <div id="pg" style="position:absolute;left:0;right:0;top:92px;bottom:0;overflow:hidden">
+     <div id="pgA" class="abs" style="inset:0;padding:10px 18px"><div class="lb" style="margin-top:4px">Dispositivos salvos</div><div style="display:flex;gap:12px;flex-wrap:wrap">${grid}</div>
+      <div class="lb" style="margin-top:18px">Padrões para novos dispositivos</div><div style="display:flex;gap:24px;align-items:center;color:var(--mu)"><span class="row"><span class="tg on"></span>Aplicar aos novos</span><span>iPhone 16 Pro · Aba ativa do navegador · Escala automática</span></div></div>
+     <div id="pgB" class="abs" style="inset:0;transform:translateX(1020px)"><div style="display:flex;align-items:center;padding:6px 18px 2px;color:var(--mu)">← Dispositivos salvos</div>${detail}</div>
+    </div></div>
+   <div id="devs"></div>
+   <div class="fly2" id="fly" style="opacity:0;left:0;top:0">
+    <div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:13px">iPhone 16 Pro</b><span class="btn" style="padding:4px 9px">${IC(DGL.x,13)}Fechar tela</span></div>
+    <div style="display:flex;gap:6px"><div class="fld" style="flex:1">cafeaurora.com.br</div><span class="btn" style="padding:5px 8px">${IC(DGL.link,14)}</span></div>
+    <div class="lb">Dispositivo</div><div class="fld" style="display:flex">iPhone 16 Pro<span style="margin-left:auto;color:var(--mu)">⌄</span></div>
+    <div class="lb">Escala</div><div class="row" style="padding:2px 0"><div class="sl"><i id="fsi" style="width:43%"></i><b id="fsb" style="left:43%"></b></div><span id="fsv" style="width:38px;text-align:right">100%</span></div>
+    <div class="row"><span class="tg" id="fpin"></span>Fixar na tela</div><div class="row"><span class="tg on"></span>Sempre por cima</div>
+    <div style="display:flex;gap:6px;margin-top:6px"><span class="btn" id="frot">${IC(DGL.rot,14)}Girar</span><span class="btn">Ferramentas do desenvolvedor</span></div></div>
+  </div>`;
+  this.state={};
+},render(t){
+  const R=$('dvroot');const S=this.state;
+  // ---- painel: cartões → detalhes (desliza) → some para a barra
+  const slide=t>21.9?0:E(P(t,4.6,5.0));$('pgA').style.transform=`translateX(${-1020*slide}px)`;$('pgB').style.transform=`translateX(${1020*(1-slide)}px)`;
+  const mg=$('mg');const away=E(P(t,8.6,9.0)),back=E(P(t,22.0,22.4)),away2=E(P(t,24.2,24.6));
+  const pv=EO(P(t,0.1,0.5));let off=(1-pv)*60+away*560-back*560+away2*560;mg.style.transform=`translateY(${off}px)`;mg.style.opacity=Math.min(pv,1-away+back-away2)>0?1:0;mg.style.zIndex=t>21.9?60:1;
+  // ---- aparelhos
+  const dv=$('devs');
+  const want=t<9?'':t<16.6?'p':t<17.2?'r':t<19?'pl':'all';
+  if(S.w!==want){S.w=want;let h='';
+    if(want==='p') h=device('d1','phone',false,.5);
+    if(want==='r'||want==='pl') h=device('d1','phone',want==='pl',.5);
+    if(want==='all') h=device('d1','phone',false,.36)+device('d2','tablet',false,.33)+device('d3','laptop',false,.355);
+    dv.innerHTML=h;}
+  const d1=$('d1');
+  let scl=1,cx=640,cy=318;
+  if(want==='p'||want==='r'||want==='pl'){
+    const ap=EO(P(t,9.0,9.35));scl=(.9+.1*ap)*(1+.14*E(P(t,13.0,14.3)));
+    if(want==='r'){const rp=E(P(t,16.6,17.2));d1.style.transform=`translate(${cx-d1.offsetWidth/2}px,${cy-d1.offsetHeight/2}px) rotate(${-90*rp}deg) scale(${scl})`;}
+    else d1.style.transform=`translate(${cx-d1.offsetWidth/2}px,${cy-d1.offsetHeight/2}px) scale(${scl})`;
+    d1.style.opacity=ap;
+    d1.classList.toggle('hot',t>12.6&&t<14.5);d1.querySelectorAll('.hd').forEach((p,i)=>p.classList.toggle('on',i===2));
+    // rolagem dentro do site
+    const sc=d1.querySelector('.scr');const k=.5;const scroll=380*E(P(t,10.6,12.0));sc.style.transform=`scale(${k}) translateY(${-scroll}px)`;
+    d1.querySelector('.gear').classList.toggle('hv',t>14.6&&t<15.0);
+  }
+  if(want==='all'){
+    const lay=[['d1',245,300],['d2',560,300],['d3',960,290]];
+    lay.forEach(([id,x,y],i)=>{const e=$(id);const a=EO(P(t,19+i*.15,19.4+i*.15));e.style.transform=`translate(${x-e.offsetWidth/2}px,${y-e.offsetHeight/2+(1-a)*30}px)`;e.style.opacity=a;
+      const k=id==='d1'?.36:id==='d2'?.33:.355;const sc=e.querySelector('.scr');const s=(id==='d1'?380:id==='d2'?260:120)*E(P(t,20.6,21.8));sc.style.transform=`scale(${k}) translateY(${-s}px)`;});
+  }
+  // ---- leitura da escala ao redimensionar
+  const pct=Math.round(100*(1+.14*E(P(t,13.0,14.3))));
+  // ---- configurações do aparelho (engrenagem)
+  const fl=$('fly');const fo=Math.min(EO(P(t,15.0,15.25)),1-P(t,16.4,16.6));
+  if(d1&&want!=='all'){const r=d1.getBoundingClientRect();fl.style.left=(r.right+30)+'px';fl.style.top=Math.max(40,r.top+40)+'px';}
+  fl.style.opacity=fo;fl.style.transform=`translateY(${(1-fo)*10}px)`;
+  $('fsv').textContent=pct+'%';const fw=(pct-25)/175*100;$('fsi').style.width=fw+'%';$('fsb').style.left=fw+'%';
+  $('frot').style.borderColor=(t>16.0&&t<16.5)?'var(--acc)':'';
+  // ---- cursor
+  const c0=rect('cq0'),la=rect('launch');
+  let K=[[0,640,640],[1.2,640,640],[4.0,c0.x,c0.y],[4.6,c0.x,c0.y],[7.6,la.x,la.y],[8.6,la.x,la.y],[10.2,650,360],[12.0,650,380]];
+  if(d1&&want!=='all'){const r=d1.getBoundingClientRect();
+    K.push([12.6,r.right+6,r.bottom+6]);
+    const g=d1.querySelector('.gear').getBoundingClientRect();
+    K.push([14.3,r.right+6,r.bottom+6],[14.8,(g.left+g.right)/2,(g.top+g.bottom)/2],[15.4,(g.left+g.right)/2,(g.top+g.bottom)/2]);
+    const fr=$('frot').getBoundingClientRect();K.push([16.0,(fr.left+fr.right)/2,(fr.top+fr.bottom)/2],[16.4,(fr.left+fr.right)/2,(fr.top+fr.bottom)/2]);
+    S.after=[[18.6,(fr.left+fr.right)/2,(fr.top+fr.bottom)/2]];}
+  if(S.k2==null)S.k2=K.slice();if(t<16.5)S.k2=K.slice();
+  const KK=S.k2.concat([[18.6,640,560],[20.4,560,330],[22.0,560,330],[22.6,264,63],[23.4,264,63],[24.2,264,63],[26.5,700,600]]);
+  const [cx2,cy2]=curPath(t,KK);
+  setCur(cx2,cy2,press(t,[4.55,8.4,15.2,16.3,23.3]));
+  // ---- painel volta, tema claro
+  R.classList.toggle('lt',t>23.35);['th0','th1'].forEach((id,i)=>$(id).classList.toggle('on',i===0?t>23.35:t<=23.35));
+  const n=want===''?0:want==='all'?3:1;$('badge').textContent=`${n} / 4 ativos`;
+  ['cd0','cd1','cd2'].forEach((id,i)=>$(id).style.opacity=(i===0&&n>0)||(n===3&&i<3)?1:0);$('dd').style.opacity=n>0?1:0;
+  $('launchT').textContent=n>0?'Fechar na tela':'Abrir na tela';
+  caps(t,[[0.3,4.5,'Seus aparelhos salvos em cartões'],[4.7,8.5,'Detalhes, observações e todas as opções'],[8.8,12.5,'O site de verdade, na resolução exata do aparelho'],[12.6,14.7,'Aumente ou diminua pelos cantos, sempre por igual'],[14.8,18.5,'Configurações de cada aparelho, e girar a tela'],[18.7,21.9,'Até 4 aparelhos lado a lado, com rolagem sincronizada'],[22.1,26.4,'Tema claro, escuro ou automático em tudo']]);
+  // leitura junto do aparelho
+  let rd=document.getElementById('rdout');if(!rd){rd=document.createElement('div');rd.id='rdout';rd.className='rd';rd.style.cssText='position:absolute;z-index:70;opacity:0';R.appendChild(rd);}
+  if(d1&&want==='p'){const r=d1.getBoundingClientRect();rd.style.left=(r.left+r.width/2-62)+'px';rd.style.top=(r.top-30)+'px';rd.textContent=`393x852px | ${pct}%`;rd.style.opacity=Math.min(P(t,12.8,13.0),1-P(t,14.5,14.7));}else rd.style.opacity=0;
+}};
+
 let CUR=null;
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}
