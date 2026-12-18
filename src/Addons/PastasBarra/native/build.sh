@@ -9,4 +9,4 @@ x86_64-w64-mingw32-g++ -O2 -shared -std=c++20 -fcoroutines -municode -DUNICODE -
   -I"$SDK/cppwinrt" -I"$SDK/um" -include windows.h \
   -static -static-libgcc -static-libstdc++ \
   -o UtiloBarraTap.dll UtiloBarraTap.cpp UtiloBarraTap.def \
-  -lole32 -loleaut32 -luuid -lruntimeobject -Wl,--kill-at -s
+  -lole32 -loleaut32 -luuid -lruntimeobject -ladvapi32 -Wl,--kill-at -s

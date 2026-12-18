@@ -22,9 +22,6 @@ namespace Utilo.Addons.PastasBarra
         readonly Button _back;
         readonly FrameworkElement _headIcon;
         Action _backAct;
-        string _picking;          // pasta com a lista de apps aberta
-        string _search = "";
-        List<AppRef> _catalog;
 
         public FolderView(PanelWindow panel)
         {
@@ -65,10 +62,6 @@ namespace Utilo.Addons.PastasBarra
             _backAct = back;
             _back.Visibility = back != null ? Visibility.Visible : Visibility.Collapsed;
             _headIcon.Visibility = back != null ? Visibility.Collapsed : Visibility.Visible;
-            if (folder == "") { var f = new Folder { Name = "Pasta " + (Settings.Current.Folders.Count + 1) }; Settings.Current.Folders.Add(f); Settings.Touch(); folder = f.Id; }
-            _picking = folder;
-            _search = "";
-            _catalog = null;
             Fill();
             _scroll.ScrollToTop();
         }
@@ -112,7 +105,7 @@ namespace Utilo.Addons.PastasBarra
             add.Click += (_, __) =>
             {
                 var f = new Folder { Name = "Pasta " + (c.Folders.Count + 1) };
-                c.Folders.Add(f); _picking = f.Id; Settings.Touch(); Fill();
+                c.Folders.Add(f); Settings.Touch(); Fill();
             };
             _page.Children.Add(add);
 
@@ -169,88 +162,13 @@ namespace Utilo.Addons.PastasBarra
                 chip.Child = row;
                 apps.Children.Add(chip);
             }
-            var addApp = Pill(_picking == f.Id ? "Fechar lista" : "Adicionar app", _picking == f.Id ? "\uE70E" : "\uE710", "Pill");
-            addApp.Margin = new Thickness(0, 0, 0, 6);
-            addApp.Click += (_, __) => { _picking = _picking == f.Id ? null : f.Id; _search = ""; Fill(); };
-            apps.Children.Add(addApp);
+            if (f.Apps.Count == 0)
+                apps.Children.Add(new TextBlock { Text = "Arraste atalhos para cá ou para a pasta na barra", FontSize = 12.5, Opacity = 0.6, Margin = new Thickness(2, 0, 0, 6) });
             body.Children.Add(apps);
-            if (_picking == f.Id) body.Children.Add(Picker(f));
-            return Card(body);
-        }
-
-        /// <summary>Lista para escolher apps: os abertos agora primeiro, depois os do menu Iniciar.</summary>
-        FrameworkElement Picker(Folder f)
-        {
-            _catalog ??= Catalog();
-            var box = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-            var search = new TextBox { Text = _search, FontSize = 13 };
-            search.SetResourceReference(StyleProperty, "SearchBox");
-            var holder = new Grid();
-            holder.Children.Add(search);
-            holder.Children.Add(new TextBlock { Text = "\uE721", FontFamily = IconFont, FontSize = 12, Opacity = 0.7, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) });
-            box.Children.Add(holder);
-            var list = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
-            void Refill()
-            {
-                list.Children.Clear();
-                var q = _search.Trim();
-                var items = _catalog.Where(a => !f.Apps.Any(x => string.Equals(x.Path, a.Path, StringComparison.OrdinalIgnoreCase)))
-                                    .Where(a => q.Length == 0 || a.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)).Take(60);
-                foreach (var a in items)
-                {
-                    var app = a;
-                    var row = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 6, 8, 6), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-                    row.MouseEnter += (_, __) => row.Background = Hex("#14FFFFFF");
-                    row.MouseLeave += (_, __) => row.Background = Brushes.Transparent;
-                    var sp = new StackPanel { Orientation = Orientation.Horizontal };
-                    sp.Children.Add(new Image { Width = 20, Height = 20, Source = ShellImage.Get(a.Path, 20), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-                    sp.Children.Add(new TextBlock { Text = a.Name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-                    row.Child = sp;
-                    row.MouseLeftButtonUp += (_, __) => { f.Apps.Add(new AppRef { Path = app.Path, Name = app.Name }); Settings.Touch(); Fill(); };
-                    list.Children.Add(row);
-                }
-                if (list.Children.Count == 0) list.Children.Add(new TextBlock { Text = "Nenhum app encontrado", Opacity = 0.6, Margin = new Thickness(4, 6, 0, 6), FontSize = 12.5 });
-            }
-            search.TextChanged += (_, __) => { _search = search.Text; Refill(); };
-            Refill();
-            box.Children.Add(list);
-            Dispatcher.BeginInvoke(new Action(() => { search.Focus(); search.CaretIndex = search.Text.Length; }), System.Windows.Threading.DispatcherPriority.Input);
-            return box;
-        }
-
-        static List<AppRef> Catalog()
-        {
-            var list = new List<AppRef>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            // abertos agora (pelo programa de cada janela)
-            foreach (var w in OpenWindows.Open())
-            {
-                if (!seen.Add(w.Exe)) continue;
-                string name = null;
-                try { name = System.Diagnostics.FileVersionInfo.GetVersionInfo(w.Exe).FileDescription; } catch { }
-                if (string.IsNullOrWhiteSpace(name)) name = Path.GetFileNameWithoutExtension(w.Exe);
-                list.Add(new AppRef { Path = w.Exe, Name = name });
-            }
-            // menu Iniciar (do usuário e de todos)
-            var links = new List<AppRef>();
-            foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.Programs), Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms) })
-            {
-                try
-                {
-                    foreach (var lnk in Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories))
-                    {
-                        var name = Path.GetFileNameWithoutExtension(lnk);
-                        if (name.Contains("uninstall", StringComparison.OrdinalIgnoreCase) || name.Contains("desinstalar", StringComparison.OrdinalIgnoreCase)) continue;
-                        var target = OpenWindows.Target(lnk);
-                        if (target != null && !seen.Add(target)) continue;
-                        if (target == null && !seen.Add(lnk)) continue;
-                        links.Add(new AppRef { Path = lnk, Name = name });
-                    }
-                }
-                catch { }
-            }
-            list.AddRange(links.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase));
-            return list;
+            // arrastar atalhos (.lnk) ou programas (.exe) para o card também põe na pasta
+            var card = Card(body);
+            Drops.Attach(card, f, () => Fill());
+            return card;
         }
 
         FrameworkElement ColorCard()

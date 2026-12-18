@@ -1,12 +1,13 @@
 // Parte das "Pastas na barra de tarefas" que roda dentro do Explorer.
 //
 // O Utilo carrega esta DLL com InitializeXamlDiagnosticsEx (a mesma porta usada pelas ferramentas de depuração de
-// XAML). Ela só faz uma coisa: abre um espaço do tamanho pedido antes dos ícones da barra de tarefas principal, com
-// uma animação curta, e conta ao Utilo onde esse espaço ficou na tela. Todo o desenho das pastas fica no Utilo.
+// XAML). Ela só faz uma coisa: abre um espaço do tamanho pedido junto dos ícones da barra de tarefas principal (logo
+// antes do primeiro app), com uma animação curta, e conta ao Utilo onde esse espaço ficou na tela. Todo o desenho das
+// pastas fica no Utilo.
 //
 // Regras para nunca derrubar o Explorer:
 //  - nenhuma exceção sai daqui (todo ponto de entrada tem try/catch);
-//  - só mexe na margem da fileira de ícones; guarda a margem original e devolve quando o Utilo pede 0 ou some;
+//  - só desloca o desenho dos ícones (RenderTransform), nunca o layout; volta a 0 quando o Utilo pede 0 ou some;
 //  - se a estrutura da barra não for a esperada, não faz nada.
 
 #include <windows.h>
@@ -17,6 +18,8 @@
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
+#include <string>
 #include <vector>
 #include <cmath>
 #include "Shared.h"
@@ -29,6 +32,7 @@ __CRT_UUID_DECL(IVisualTreeServiceCallback2, 0xBAD9EB88, 0xAE77, 0x4397, 0xB9, 0
 
 using namespace winrt;
 using namespace winrt::Windows::UI::Xaml;
+using namespace winrt::Windows::UI::Xaml::Media;
 
 // {6B1F3C52-7E1A-4C0B-9C3E-2F7A51D0B7A4}
 static const CLSID CLSID_UtiloBarraTap = { 0x6b1f3c52, 0x7e1a, 0x4c0b, { 0x9c, 0x3e, 0x2f, 0x7a, 0x51, 0xd0, 0xb7, 0xa4 } };
@@ -45,18 +49,21 @@ namespace
     {
         weak_ref<FrameworkElement> el;
         InstanceHandle handle = 0;
-        Thickness original{};
         double current = 0;           // espaço aplicado agora (DIPs)
         double from = 0, to = 0;
         ULONGLONG start = 0;
         LONG duration = 0;
         DispatcherTimer timer{ nullptr };
-        event_token sizeToken{};
+        event_token sizeToken{}, layoutToken{};
+        LONG lastLeft = 0, lastTop = 0, lastWidth = -1, lastHeight = 0;
+        bool infoDone = false;
     };
 
     SRWLOCK g_lock = SRWLOCK_INIT;
     Row* g_row;                      // fileira da barra principal (só uma por enquanto)
     winrt::Windows::UI::Core::CoreDispatcher g_dispatcher{ nullptr };
+    bool g_centered = true;
+    bool g_applying;
 
     void SetError(HRESULT hr) { if (g_shared) InterlockedExchange(&g_shared->error, hr); }
 
@@ -78,42 +85,131 @@ namespace
         return FindWindowExW(tray, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr);
     }
 
-    // Conta ao Utilo onde está o espaço (pixels da tela).
-    void Report(Row& row)
+    // ícones centralizados (padrão do Windows 11) ou à esquerda
+    bool ReadCentered()
     {
-        try
-        {
-            auto fe = row.el.get();
-            if (!fe || !g_shared) return;
-            auto root = fe.XamlRoot();
-            if (!root) return;
-            double scale = root.RasterizationScale();
-            auto pt = fe.TransformToVisual(nullptr).TransformPoint({ 0, 0 });
-            HWND bridge = PrimaryBridge();
-            RECT br{};
-            if (!bridge || !GetWindowRect(bridge, &br)) return;
-            LONG left = br.left + (LONG)std::lround((pt.X - row.current) * scale);
-            LONG width = (LONG)std::lround(row.current * scale);
-            g_shared->gapLeft = left;
-            g_shared->gapTop = br.top;
-            g_shared->gapWidth = width;
-            g_shared->gapHeight = br.bottom - br.top;
-            g_shared->scalePct = (LONG)std::lround(scale * 100);
-            InterlockedIncrement(&g_shared->gapSeq);
-            HWND to = (HWND)(LONG_PTR)g_shared->utiloHwnd;
-            if (to && IsWindow(to)) PostMessageW(to, g_msg, 0, 0);
-        }
-        catch (...) { SetError(E_FAIL); }
+        DWORD v = 1, size = sizeof v;
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", L"TaskbarAl",
+                         RRF_RT_REG_DWORD, nullptr, &v, &size) != ERROR_SUCCESS) return true;
+        return v != 0;
     }
 
-    void ApplyMargin(Row& row, double gap)
+    // Desloca um ícone para o lado sem mexer no layout da barra (só no desenho e no clique).
+    void Shift(UIElement const& e, double x)
     {
-        auto fe = row.el.get();
-        if (!fe) return;
-        row.current = gap;
-        auto m = row.original;
-        m.Left += gap;
-        fe.Margin(m);
+        auto t = e.RenderTransform();
+        if (auto tt = t.try_as<TranslateTransform>()) { if (std::fabs(tt.X() - x) > 0.01) tt.X(x); return; }
+        if (auto ct = t.try_as<CompositeTransform>()) { if (std::fabs(ct.TranslateX() - x) > 0.01) ct.TranslateX(x); return; }
+        if (t)
+        {
+            // outro tipo de transformação: só troca se for a "nenhuma" (matriz identidade)
+            auto mt = t.try_as<MatrixTransform>();
+            if (!mt) return;
+            auto m = mt.Matrix();
+            if (m.M11 != 1 || m.M12 != 0 || m.M21 != 0 || m.M22 != 1 || m.OffsetX != 0 || m.OffsetY != 0) return;
+        }
+        if (std::fabs(x) < 0.01) return;
+        TranslateTransform n;
+        n.X(x);
+        e.RenderTransform(n);
+    }
+
+    struct Item { UIElement e{ nullptr }; float x = 0, w = 0; bool task = false; bool start = false; hstring cls, id; };
+
+    // Os ícones da fileira (botão Iniciar, Pesquisa, apps...) com a posição de layout de cada um.
+    std::vector<Item> Items(FrameworkElement const& rep)
+    {
+        std::vector<Item> items;
+        int n = VisualTreeHelper::GetChildrenCount(rep);
+        for (int i = 0; i < n; i++)
+        {
+            auto u = VisualTreeHelper::GetChild(rep, i).try_as<UIElement>();
+            if (!u || u.Visibility() != Visibility::Visible) continue;
+            auto size = u.ActualSize();
+            auto off = u.ActualOffset();
+            if (size.x <= 0 || off.x < -1000) continue; // reciclado pela fileira (fica escondido longe)
+            Item it;
+            it.e = u; it.x = off.x; it.w = size.x;
+            it.cls = get_class_name(u);
+            if (auto fe = u.try_as<FrameworkElement>()) it.id = Automation::AutomationProperties::GetAutomationId(fe);
+            it.task = std::wstring_view(it.cls).find(L"TaskListButton") != std::wstring_view::npos;
+            it.start = it.id == L"StartButton";
+            items.push_back(std::move(it));
+        }
+        return items;
+    }
+
+    // Abre o espaço: os ícones antes dos apps vão meio espaço para a esquerda e os apps meio para a direita (barra
+    // centralizada), ou só os apps vão para a direita (barra à esquerda). O espaço fica logo antes do primeiro app.
+    void Apply(Row& row, bool force)
+    {
+        auto rep = row.el.get();
+        if (!rep || !g_shared) return;
+        if (g_applying) return;
+        g_applying = true;
+        try
+        {
+            auto items = Items(rep);
+            double gap = row.current;
+            float startX = -1e9f, anchor = 1e9f, end = -1e9f;
+            for (auto& it : items) if (it.start) startX = std::max(startX, it.x);
+            if (startX < -1e8f) startX = -1e9f;
+            for (auto& it : items)
+            {
+                if (it.x + 0.5f < startX) continue;
+                if (it.task) anchor = std::min(anchor, it.x);
+                end = std::max(end, it.x + it.w);
+            }
+            if (anchor > 1e8f) anchor = end > -1e8f ? end : 0; // nenhum app na barra: o espaço vai no fim
+            double before = g_centered ? -gap / 2 : 0, after = g_centered ? gap / 2 : gap;
+            for (auto& it : items)
+            {
+                double dx = it.x + 0.5f < startX ? 0 : it.x + 0.5f < anchor ? before : after;
+                Shift(it.e, dx);
+            }
+
+            if (!row.infoDone && !items.empty())
+            {
+                row.infoDone = true;
+                std::wstring info;
+                for (auto& it : items)
+                {
+                    wchar_t buf[160];
+                    swprintf(buf, 160, L"%ls#%ls@%d ", it.cls.c_str(), it.id.c_str(), (int)it.x);
+                    info += buf;
+                    if (info.size() > 240) break;
+                }
+                wcsncpy(g_shared->info, info.c_str(), 255);
+                g_shared->info[255] = 0;
+            }
+
+            // onde o espaço ficou, em pixels da tela
+            auto root = rep.XamlRoot();
+            HWND bridge = PrimaryBridge();
+            RECT br{};
+            if (root && bridge && GetWindowRect(bridge, &br))
+            {
+                double scale = root.RasterizationScale();
+                auto pt = rep.TransformToVisual(nullptr).TransformPoint({ 0, 0 });
+                LONG left = br.left + (LONG)std::lround((pt.X + anchor + before) * scale);
+                LONG width = (LONG)std::lround(gap * scale);
+                LONG top = br.top, height = br.bottom - br.top;
+                if (force || left != row.lastLeft || width != row.lastWidth || top != row.lastTop || height != row.lastHeight)
+                {
+                    row.lastLeft = left; row.lastWidth = width; row.lastTop = top; row.lastHeight = height;
+                    g_shared->gapLeft = left;
+                    g_shared->gapTop = top;
+                    g_shared->gapWidth = width;
+                    g_shared->gapHeight = height;
+                    g_shared->scalePct = (LONG)std::lround(scale * 100);
+                    InterlockedIncrement(&g_shared->gapSeq);
+                    HWND to = (HWND)(LONG_PTR)g_shared->utiloHwnd;
+                    if (to && IsWindow(to)) PostMessageW(to, g_msg, 0, 0);
+                }
+            }
+        }
+        catch (...) { SetError(E_FAIL); }
+        g_applying = false;
     }
 
     // Anda a animação um passo (no fio da barra).
@@ -122,8 +218,8 @@ namespace
         ULONGLONG now = GetTickCount64();
         double t = row.duration <= 0 ? 1.0 : std::min(1.0, (double)(now - row.start) / row.duration);
         double e = 1 - std::pow(1 - t, 3); // desacelera no fim, como as animações do Windows 11
-        ApplyMargin(row, row.from + (row.to - row.from) * e);
-        Report(row);
+        row.current = row.from + (row.to - row.from) * e;
+        Apply(row, false);
         if (t >= 1 && row.timer) row.timer.Stop();
     }
 
@@ -148,9 +244,10 @@ namespace
             else want = 0;
             if (want < 0) want = 0;
             if (want > 2000) want = 2000;
+            g_centered = ReadCentered();
             if (std::fabs(want - row->to) < 0.01 && (!row->timer || !row->timer.IsEnabled()))
             {
-                Report(*row);
+                Apply(*row, true);
                 return;
             }
             row->from = row->current;
@@ -261,7 +358,6 @@ namespace
                 auto row = new Row();
                 row->el = make_weak(fe);
                 row->handle = el.Handle;
-                row->original = fe.Margin();
                 // a barra principal pode ainda não ter tamanho: confere quando o tamanho chegar
                 row->sizeToken = fe.SizeChanged([row](auto&&, auto&&)
                 {
@@ -275,8 +371,14 @@ namespace
                         if (claim) { g_row = row; g_dispatcher = f.Dispatcher(); if (g_shared) g_shared->found = 1; }
                         ReleaseSRWLockExclusive(&g_lock);
                         if (claim) Retarget();
-                        else if (mine) Report(*row);
+                        else if (mine) Apply(*row, false);
                     }
+                    catch (...) { SetError(E_FAIL); }
+                });
+                // a fileira refez o layout (app abriu ou fechou, ícone mudou): reaplica o deslocamento nos ícones
+                row->layoutToken = fe.LayoutUpdated([row](auto&&, auto&&)
+                {
+                    try { if (g_row == row) Apply(*row, false); }
                     catch (...) { SetError(E_FAIL); }
                 });
                 if (IsPrimary(fe))

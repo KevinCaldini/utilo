@@ -19,6 +19,8 @@ namespace Utilo.Addons.PastasBarra
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
         public string Name { get; set; } = "Pasta";
         public List<AppRef> Apps { get; set; } = new();
+        /// <summary>Fechada pela setinha (as pastas ficam abertas na barra até a pessoa fechar).</summary>
+        public bool Collapsed { get; set; }
     }
 
     /// <summary>Gravado em %APPDATA%\Utilo\PastasBarra\pastas.json.</summary>
@@ -72,6 +74,18 @@ namespace Utilo.Addons.PastasBarra
         {
             Current.Clamp();
             Changed?.Invoke();
+            if (_save == null)
+            {
+                _save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                _save.Tick += (_, __) => { _save.Stop(); SaveNow(); };
+            }
+            _save.Stop();
+            _save.Start();
+        }
+
+        /// <summary>Grava pouco depois sem redesenhar a barra (abrir ou fechar uma pasta).</summary>
+        public static void Persist()
+        {
             if (_save == null)
             {
                 _save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };

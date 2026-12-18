@@ -3,14 +3,14 @@
 #pragma once
 #include <windows.h>
 
-#define UTILO_BARRA_MAP   L"Local\\UtiloPastasBarra"
-#define UTILO_BARRA_WANT  L"Local\\UtiloPastasBarraWant"
-#define UTILO_BARRA_MSG   L"UtiloPastasBarraGap"
+#define UTILO_BARRA_MAP   L"Local\\UtiloPastasBarra2"
+#define UTILO_BARRA_WANT  L"Local\\UtiloPastasBarraWant2"
+#define UTILO_BARRA_MSG   L"UtiloPastasBarraGap2"
 
 struct BarraShared
 {
     // escrito pelo Utilo
-    LONG  version;        // 1
+    LONG  version;        // 2
     LONG  wantDip;        // largura do espaço pedido na barra (DIPs); 0 = devolve a barra como era
     LONG  animMs;         // duração da animação (0 = na hora)
     LONG  utiloPid;       // quem pediu: se ele sumir, a barra volta ao normal
@@ -23,4 +23,5 @@ struct BarraShared
     LONG  gapLeft, gapTop, gapWidth, gapHeight; // espaço na tela (pixels)
     LONG  scalePct;       // escala da barra (100 = 96 DPI)
     LONG  error;          // último erro (HRESULT) dentro do Explorer
+    WCHAR info[256];      // o que a parte achou na fileira (vai para o registro do Utilo)
 };

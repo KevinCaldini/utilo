@@ -20,7 +20,8 @@ namespace Utilo.Addons.PastasBarra
         const double SlotW = 208, SlotH = 128, Pad = 8;
         readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(Pad - 4, Pad - 2, Pad - 4, Pad) };
         readonly List<(Border host, IntPtr src, IntPtr thumb)> _items = new();
-        IntPtr _hwnd;
+        IntPtr _hwnd, _peeked, _peekWant;
+        readonly System.Windows.Threading.DispatcherTimer _peek;
         public bool MouseInside;
 
         public Preview()
@@ -31,6 +32,9 @@ namespace Utilo.Addons.PastasBarra
             Left = -32000; Top = -32000;
             System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
             Content = _row;
+            // parado em cima de uma miniatura: a janela aparece na tela e as outras somem (como na barra do Windows)
+            _peek = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) };
+            _peek.Tick += (_, __) => { _peek.Stop(); Peek(_peekWant); };
             MouseEnter += (_, __) => MouseInside = true;
             MouseLeave += (_, __) => MouseInside = false;
             SourceInitialized += (_, __) =>
@@ -63,8 +67,21 @@ namespace Utilo.Addons.PastasBarra
                 var stack = new StackPanel(); stack.Children.Add(head); stack.Children.Add(host);
                 var card = new Border { Width = SlotW, Padding = new Thickness(8, 8, 8, 8), Margin = new Thickness(4, 0, 4, 0), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = stack, Cursor = Cursors.Hand };
                 var target = w.Handle;
-                card.MouseEnter += (_, __) => card.Background = hover;
-                card.MouseLeave += (_, __) => card.Background = Brushes.Transparent;
+                card.MouseEnter += (_, __) =>
+                {
+                    card.Background = hover;
+                    _peekWant = target;
+                    if (_peeked != IntPtr.Zero) Peek(target); // já está espiando: troca na hora
+                    else { _peek.Stop(); _peek.Start(); }
+                };
+                card.MouseLeave += (_, __) =>
+                {
+                    card.Background = Brushes.Transparent;
+                    if (_peekWant == target) _peekWant = IntPtr.Zero;
+                    _peek.Stop();
+                    // sai da miniatura: espera um instante (pode estar indo para a do lado)
+                    Dispatcher.BeginInvoke(new Action(() => { if (_peekWant == IntPtr.Zero) Peek(IntPtr.Zero); }), System.Windows.Threading.DispatcherPriority.Background);
+                };
                 card.MouseLeftButtonUp += (_, __) => { Hide(); OpenWindows.Activate(target); };
                 _row.Children.Add(card);
                 _items.Add((host, w.Handle, IntPtr.Zero));
@@ -114,8 +131,30 @@ namespace Utilo.Addons.PastasBarra
             }
         }
 
+        /// <summary>Mostra só esta janela na tela (zero volta tudo ao normal).</summary>
+        void Peek(IntPtr target)
+        {
+            try
+            {
+                if (target == _peeked) return;
+                if (target == IntPtr.Zero)
+                {
+                    DwmpActivateLivePreview(0, _peeked, _hwnd, 1, IntPtr.Zero);
+                    _peeked = IntPtr.Zero;
+                    return;
+                }
+                if (!IsVisible || _hwnd == IntPtr.Zero) return;
+                DwmpActivateLivePreview(1, target, _hwnd, 1, IntPtr.Zero);
+                _peeked = target;
+            }
+            catch { _peeked = IntPtr.Zero; }
+        }
+
         public void Clear()
         {
+            _peek?.Stop();
+            _peekWant = IntPtr.Zero;
+            Peek(IntPtr.Zero);
             foreach (var it in _items) if (it.thumb != IntPtr.Zero) DwmUnregisterThumbnail(it.thumb);
             _items.Clear();
             _row.Children.Clear();
@@ -137,6 +176,8 @@ namespace Utilo.Addons.PastasBarra
             [MarshalAs(UnmanagedType.Bool)] public bool fVisible;
             [MarshalAs(UnmanagedType.Bool)] public bool fSourceClientAreaOnly;
         }
+        // a mesma "espiada" da barra do Windows (função sem nome público do dwmapi)
+        [DllImport("dwmapi.dll", EntryPoint = "#113")] static extern int DwmpActivateLivePreview(uint peekOn, IntPtr hPeekWindow, IntPtr hTopmostWindow, uint peekType, IntPtr newForWin10);
         [DllImport("dwmapi.dll")] static extern int DwmRegisterThumbnail(IntPtr dest, IntPtr src, out IntPtr thumb);
         [DllImport("dwmapi.dll")] static extern int DwmUnregisterThumbnail(IntPtr thumb);
         [DllImport("dwmapi.dll")] static extern int DwmUpdateThumbnailProperties(IntPtr thumb, ref DWM_THUMBNAIL_PROPERTIES p);

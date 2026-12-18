@@ -16,15 +16,17 @@ namespace Utilo.Addons.PastasBarra
     /// </summary>
     static class Bridge
     {
-        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)]
         public struct Shared
         {
             public int version, wantDip, animMs, utiloPid, utiloHwnd;
             public int tapPid, heartbeat, found, gapSeq;
             public int gapLeft, gapTop, gapWidth, gapHeight, scalePct, error;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string info;
         }
 
-        const string MapName = @"Local\UtiloPastasBarra", WantName = @"Local\UtiloPastasBarraWant";
+        // nomes com versão: uma parte antiga que ainda esteja presa no Explorer não ouve a nova
+        const string MapName = @"Local\UtiloPastasBarra2", WantName = @"Local\UtiloPastasBarraWant2", GapMessage = "UtiloPastasBarraGap2";
         static readonly Guid TapClsid = new("6B1F3C52-7E1A-4C0B-9C3E-2F7A51D0B7A4");
 
         static IntPtr _map, _view, _want;
@@ -50,7 +52,9 @@ namespace Utilo.Addons.PastasBarra
             _view = MapViewOfFile(_map, 0xF001F /*FILE_MAP_ALL_ACCESS*/, 0, 0, (UIntPtr)Marshal.SizeOf<Shared>());
             _want = CreateEvent(IntPtr.Zero, false, false, WantName);
             _receiver = new Receiver();
-            Write(s => { s.version = 1; s.utiloPid = Environment.ProcessId; s.utiloHwnd = (int)(long)_receiver.Handle; return s; });
+            Put(0, 2);
+            Put(12, Environment.ProcessId);
+            Put(16, (int)(long)_receiver.Handle);
         }
 
         public static void Stop()
@@ -66,17 +70,20 @@ namespace Utilo.Addons.PastasBarra
 
         public static Shared Read() => _view == IntPtr.Zero ? default : Marshal.PtrToStructure<Shared>(_view);
 
-        static void Write(Func<Shared, Shared> change)
+        // escreve só os campos do Utilo (a parte do Explorer escreve os dela ao mesmo tempo)
+        static void Put(int offset, int value)
         {
-            if (_view == IntPtr.Zero) return;
-            Marshal.StructureToPtr(change(Read()), _view, false);
+            if (_view != IntPtr.Zero) Marshal.WriteInt32(_view, offset, value);
         }
 
         /// <summary>Pede um espaço desta largura (DIPs) antes dos ícones da barra; 0 devolve a barra como era.</summary>
         public static void Want(int dip, int animMs)
         {
             if (_view == IntPtr.Zero) return;
-            Write(s => { s.wantDip = Math.Max(0, dip); s.animMs = animMs; s.utiloPid = Environment.ProcessId; s.utiloHwnd = _receiver != null ? (int)(long)_receiver.Handle : 0; return s; });
+            Put(4, Math.Max(0, dip));
+            Put(8, animMs);
+            Put(12, Environment.ProcessId);
+            Put(16, _receiver != null ? (int)(long)_receiver.Handle : 0);
             if (_want != IntPtr.Zero) SetEvent(_want);
         }
 
@@ -181,7 +188,7 @@ namespace Utilo.Addons.PastasBarra
 
         sealed class Receiver : NativeWindow
         {
-            readonly int _gap = RegisterWindowMessage("UtiloPastasBarraGap");
+            readonly int _gap = RegisterWindowMessage(GapMessage);
             readonly int _taskbar = RegisterWindowMessage("TaskbarCreated");
 
             public Receiver() => CreateHandle(new CreateParams { Caption = "Utilo.PastasBarra", Style = unchecked((int)0x80000000) });

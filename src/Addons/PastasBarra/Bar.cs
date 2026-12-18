@@ -13,18 +13,19 @@ using System.Windows.Threading;
 namespace Utilo.Addons.PastasBarra
 {
     /// <summary>
-    /// As pastas desenhadas no espaço que a barra de tarefas abriu antes dos ícones. A janela fica exatamente por cima
-    /// do espaço, acima da barra, sem pegar o foco (clicar num app não tira a janela da frente).
+    /// As pastas desenhadas no espaço que a barra de tarefas abriu junto dos ícones (logo antes dos apps). A janela fica
+    /// exatamente por cima do espaço, acima da barra, sem pegar o foco (clicar num app não tira a janela da frente).
+    /// As pastas ficam abertas; a setinha no fim fecha e um clique na pasta fechada abre de novo. Apps entram soltando
+    /// atalhos na pasta e saem arrastando o ícone para cima, para fora da barra.
     /// </summary>
     sealed class Bar : Window
     {
-        public const double Slot = 44, Tile = 40, AppSlot = 40, Padding = 2;
+        public const double Slot = 44, Tile = 40, AppSlot = 40, ArrowSlot = 24, Padding = 2;
 
         readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Padding, 0, Padding, 0) };
         readonly DispatcherTimer _follow, _hoverTimer, _hideTimer;
         readonly Preview _preview = new();
         IntPtr _hwnd;
-        string _expanded;
         Look _look;
         List<Win> _open = new();
         IntPtr _foreground;
@@ -32,8 +33,7 @@ namespace Utilo.Addons.PastasBarra
         Func<List<Win>> _hoverWins;
         int _offsetX;              // espaço em relação à janela da barra (para seguir a barra quando ela se esconde)
         bool _hasGap;
-
-        public event Action<string> AddRequested;
+        double _height;
 
         // a janela é em camadas: pixel 100% transparente deixa o clique passar para a barra; este quase invisível segura
         static readonly Brush HitBrush = Frozen(Color.FromArgb(1, 0, 0, 0));
@@ -45,6 +45,7 @@ namespace Utilo.Addons.PastasBarra
             ShowInTaskbar = false; Topmost = true; ShowActivated = false; WindowStartupLocation = WindowStartupLocation.Manual;
             UseLayoutRounding = true; SnapsToDevicePixels = true; Left = -32000; Top = -32000; Width = 1; Height = 1;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            AllowDrop = true;
             Content = new Grid { ClipToBounds = true, Children = { _row } };
             SourceInitialized += (_, __) =>
             {
@@ -81,11 +82,14 @@ namespace Utilo.Addons.PastasBarra
             var c = Settings.Current;
             if (c.Folders.Count == 0) return 0;
             double w = Padding * 2;
-            foreach (var f in c.Folders) w += f.Id == _expanded ? ExpandedWidth(f) : Slot;
+            foreach (var f in c.Folders) w += IsOpen(f) ? ExpandedWidth(f) + 4 : Slot;
             return (int)Math.Ceiling(w);
         }
 
-        static double ExpandedWidth(Folder f) => 4 + (f.Apps.Count + 1) * AppSlot + 8;
+        static bool IsOpen(Folder f) => !f.Collapsed && f.Apps.Count > 0;
+
+        // caixa da pasta aberta: apps + setinha + bordas (1+1) + respiro interno (2+2)
+        static double ExpandedWidth(Folder f) => f.Apps.Count * AppSlot + ArrowSlot + 6;
 
         /// <summary>A barra disse onde o espaço ficou: a janela vai para lá.</summary>
         public void Place(Bridge.Shared s)
@@ -96,8 +100,8 @@ namespace Utilo.Addons.PastasBarra
             var bridge = BarBridge();
             if (bridge != IntPtr.Zero && GetWindowRect(bridge, out var br)) _offsetX = s.gapLeft - br.L;
             double sc = s.scalePct > 0 ? s.scalePct / 100.0 : 1;
-            Height = s.gapHeight / sc;
-            _row.Height = s.gapHeight / sc;
+            double h = s.gapHeight / sc;
+            if (Math.Abs(h - _height) > 0.1) { _height = h; Height = h; _row.Height = h; }
             SetWindowPos(_hwnd, new IntPtr(-1), s.gapLeft, s.gapTop, s.gapWidth, s.gapHeight, 0x0010 /*NOACTIVATE*/ | 0x0040 /*SHOW*/);
         }
 
@@ -155,7 +159,7 @@ namespace Utilo.Addons.PastasBarra
             _look = Look.For(Settings.Current);
             _row.Children.Clear();
             foreach (var f in Settings.Current.Folders)
-                _row.Children.Add(f.Id == _expanded ? Expanded(f) : Collapsed(f));
+                _row.Children.Add(IsOpen(f) ? Expanded(f) : Collapsed(f));
         }
 
         List<Win> WinsOf(Folder f) => _open.Where(w => f.Apps.Any(a => OpenWindows.Matches(a, w))).ToList();
@@ -173,6 +177,13 @@ namespace Utilo.Addons.PastasBarra
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 Grid.SetRow(img, i / 2); Grid.SetColumn(img, i % 2);
                 grid.Children.Add(img);
+            }
+            if (f.Apps.Count == 0)
+            {
+                // pasta vazia: ícone de pasta (solte atalhos nela)
+                var empty = new TextBlock { Text = "\uE8B7", FontFamily = IconFont, FontSize = 16, Foreground = _look.Text, Opacity = 0.8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetRowSpan(empty, 2); Grid.SetColumnSpan(empty, 2);
+                grid.Children.Add(empty);
             }
             var tile = new Grid { Width = Tile, Height = Tile };
             var face = new Border { CornerRadius = new CornerRadius(4), Background = _look.Fill, BorderBrush = _look.Border, BorderThickness = new Thickness(1), Child = grid };
@@ -192,11 +203,13 @@ namespace Utilo.Addons.PastasBarra
             slot.Children.Add(Pill(wins));
             slot.MouseEnter += (_, __) => { face.Background = _look.FillHover; Hover(slot, () => WinsOf(f)); };
             slot.MouseLeave += (_, __) => { face.Background = _look.Fill; Unhover(); };
-            slot.MouseLeftButtonUp += (_, __) => Toggle(f.Id);
-            slot.MouseRightButtonUp += (_, e) => { e.Handled = true; FolderMenu(f); };
+            slot.MouseLeftButtonUp += (_, __) => { if (f.Apps.Count > 0) SetCollapsed(f, false); };
             Press(slot);
+            DropTarget(slot, f, face);
             return slot;
         }
+
+        static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
         FrameworkElement Expanded(Folder f)
         {
@@ -208,41 +221,37 @@ namespace Utilo.Addons.PastasBarra
                 var img = new Image { Width = 24, Height = 24, Source = Icon(app.Path, 32), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 var hover = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                var cell = new Grid { Width = AppSlot, Height = Tile, Background = HitBrush, Cursor = Cursors.Hand, ToolTip = app.Name };
+                var cell = new Grid { Width = AppSlot, Height = Tile - 2, Background = HitBrush, Cursor = Cursors.Hand, ToolTip = app.Name };
                 cell.Children.Add(hover); cell.Children.Add(img); cell.Children.Add(Pill(wins, 1));
                 cell.MouseEnter += (_, __) => { hover.Background = _look.FillHover; Hover(cell, () => WinsOf(app)); };
                 cell.MouseLeave += (_, __) => { hover.Background = Brushes.Transparent; Unhover(); };
-                cell.MouseLeftButtonUp += (_, e) =>
+                Press(cell);
+                DragOut(cell, f, app, () =>
                 {
-                    e.Handled = true;
                     _preview.Hide();
                     var now = WinsOf(app);
                     if (now.Count == 0) OpenWindows.Launch(app);
                     else OpenWindows.Activate(now.FirstOrDefault(w => w.Handle == _foreground)?.Handle ?? now[0].Handle);
-                };
-                cell.MouseRightButtonUp += (_, e) => { e.Handled = true; AppMenu(f, app); };
-                Press(cell);
+                });
                 row.Children.Add(cell);
             }
-            // "+": adicionar app (abre as opções da pasta no Utilo)
-            var plus = new Grid { Width = AppSlot, Height = Tile, Background = HitBrush, Cursor = Cursors.Hand, ToolTip = "Adicionar app" };
-            var plusFace = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            plus.Children.Add(plusFace);
-            plus.Children.Add(new TextBlock { Text = "\uE710", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = _look.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            plus.MouseEnter += (_, __) => plusFace.Background = _look.FillHover;
-            plus.MouseLeave += (_, __) => plusFace.Background = Brushes.Transparent;
-            plus.MouseLeftButtonUp += (_, e) => { e.Handled = true; AddRequested?.Invoke(f.Id); };
-            row.Children.Add(plus);
+            // setinha "<": fecha a pasta (ela fica aberta até a pessoa fechar)
+            var arrowFace = new Border { Width = 20, Height = 32, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var arrow = new Grid { Width = ArrowSlot, Height = Tile - 2, Background = HitBrush, Cursor = Cursors.Hand };
+            arrow.Children.Add(arrowFace);
+            arrow.Children.Add(new TextBlock { Text = "\uE76B", FontFamily = IconFont, FontSize = 11, Foreground = _look.Text, Opacity = 0.85, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            arrow.MouseEnter += (_, __) => arrowFace.Background = _look.FillHover;
+            arrow.MouseLeave += (_, __) => arrowFace.Background = Brushes.Transparent;
+            arrow.MouseLeftButtonUp += (_, e) => { e.Handled = true; SetCollapsed(f, true); };
+            Press(arrow);
+            row.Children.Add(arrow);
 
             var box = new Border
             {
-                Height = Tile, CornerRadius = new CornerRadius(6), Background = _look.Fill, BorderBrush = _look.Border, BorderThickness = new Thickness(1),
-                Child = row, Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center,
+                Width = ExpandedWidth(f), Height = Tile, CornerRadius = new CornerRadius(6), Background = _look.Fill, BorderBrush = _look.Border, BorderThickness = new Thickness(1),
+                Child = row, Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = null,
             };
-            box.MouseRightButtonUp += (_, e) => { if (!e.Handled) { e.Handled = true; FolderMenu(f); } };
-            // abre deslizando para a direita junto com o espaço da barra
-            box.Opacity = 0;
-            box.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
+            DropTarget(box, f, box);
             return box;
         }
 
@@ -263,12 +272,14 @@ namespace Utilo.Addons.PastasBarra
         {
             var s = new ScaleTransform(1, 1);
             e.RenderTransformOrigin = new Point(0.5, 0.5);
-            e.RenderTransform = s;
+            e.RenderTransform = new TransformGroup { Children = { s, new TranslateTransform() } };
             void To(double v) { var a = new DoubleAnimation(v, TimeSpan.FromMilliseconds(90)); s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a); }
             e.PreviewMouseLeftButtonDown += (_, __) => To(0.9);
             e.PreviewMouseLeftButtonUp += (_, __) => To(1);
-            e.MouseLeave += (_, __) => To(1);
+            e.MouseLeave += (_, __) => { if (!e.IsMouseCaptured) To(1); };
         }
+
+        static TranslateTransform Move(FrameworkElement e) => ((TransformGroup)e.RenderTransform).Children[1] as TranslateTransform;
 
         static readonly Dictionary<string, ImageSource> _icons = new(StringComparer.OrdinalIgnoreCase);
         static ImageSource Icon(string path, int px)
@@ -287,21 +298,105 @@ namespace Utilo.Addons.PastasBarra
 
         public event Action Resized;
 
-        void Toggle(string id)
+        void SetCollapsed(Folder f, bool collapsed)
         {
             _preview.Hide(); _hoverTimer.Stop();
-            _expanded = _expanded == id ? null : id;
+            if (f.Collapsed == collapsed) return;
+            f.Collapsed = collapsed;
+            Settings.Persist();
             Render(_open, _foreground);
             Resized?.Invoke();
         }
 
-        /// <summary>Fecha a pasta aberta (clique fora dela, outra janela na frente).</summary>
-        public void Collapse()
+        /// <summary>Soltar atalhos (.lnk) ou programas (.exe) na pasta põe eles dentro.</summary>
+        void DropTarget(FrameworkElement target, Folder f, Border face)
         {
-            if (_expanded == null) return;
-            _expanded = null;
-            Render(_open, _foreground);
-            Resized?.Invoke();
+            target.AllowDrop = true;
+            var normal = face.BorderBrush;
+            void Over(object _, DragEventArgs e)
+            {
+                e.Effects = Drops.Effect(e);
+                e.Handled = true;
+                if (e.Effects != DragDropEffects.None) { face.BorderBrush = _look.Active; face.Background = _look.FillHover; }
+            }
+            target.DragEnter += Over;
+            target.DragOver += Over;
+            target.DragLeave += (_, __) => { face.BorderBrush = normal; face.Background = _look.Fill; };
+            target.Drop += (_, e) =>
+            {
+                e.Handled = true;
+                face.BorderBrush = normal; face.Background = _look.Fill;
+                var paths = Drops.Paths(e.Data);
+                if (paths.Count == 0) return;
+                f.Collapsed = false;
+                Drops.Add(f, paths); // grava e redesenha a barra (Settings.Changed)
+            };
+        }
+
+        /// <summary>
+        /// Clique abre o app; arrastar o ícone para cima, para fora da barra, tira ele da pasta. Solto em cima de outro
+        /// ícone da mesma pasta, troca de lugar.
+        /// </summary>
+        void DragOut(FrameworkElement cell, Folder f, AppRef app, Action click)
+        {
+            Point start = default;
+            bool down = false, dragging = false;
+            cell.MouseLeftButtonDown += (_, e) => { down = true; dragging = false; start = e.GetPosition(this); cell.CaptureMouse(); e.Handled = true; };
+            cell.MouseMove += (_, e) =>
+            {
+                if (!down) return;
+                var p = e.GetPosition(this);
+                var d = p - start;
+                if (!dragging && Math.Abs(d.X) + Math.Abs(d.Y) < 6) return;
+                if (!dragging) { dragging = true; _preview.Hide(); _hoverTimer.Stop(); Panel.SetZIndex(cell, 1); }
+                var t = Move(cell);
+                t.X = d.X; t.Y = Math.Min(0, d.Y);
+                cell.Opacity = p.Y < -12 ? 0.35 : 0.85;
+            };
+            cell.MouseLeftButtonUp += (_, e) =>
+            {
+                if (!down) return;
+                down = false;
+                e.Handled = true;
+                cell.ReleaseMouseCapture();
+                if (!dragging) { click(); return; }
+                var p = e.GetPosition(this);
+                var t = Move(cell);
+                if (p.Y < -12)
+                {
+                    // para fora da barra: sai da pasta
+                    f.Apps.Remove(app);
+                    Settings.Touch();
+                    return;
+                }
+                // em cima de outro ícone da pasta: troca de lugar
+                int to = -1;
+                if (cell.Parent is Panel row)
+                {
+                    var over = row.Children.OfType<FrameworkElement>().Select((c, i) => (c, i))
+                        .FirstOrDefault(x => x.c != cell && x.i < f.Apps.Count && new Rect(x.c.TranslatePoint(new Point(0, 0), this), x.c.RenderSize).Contains(new Point(p.X, Math.Max(p.Y, 1))));
+                    if (over.c != null) to = over.i;
+                }
+                if (to >= 0 && to != f.Apps.IndexOf(app))
+                {
+                    f.Apps.Remove(app);
+                    f.Apps.Insert(to, app);
+                    Settings.Touch();
+                    return;
+                }
+                var back = new DoubleAnimation(0, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                back.Completed += (_, __) => { t.BeginAnimation(TranslateTransform.XProperty, null); t.BeginAnimation(TranslateTransform.YProperty, null); t.X = 0; t.Y = 0; };
+                t.BeginAnimation(TranslateTransform.XProperty, back);
+                t.BeginAnimation(TranslateTransform.YProperty, back);
+                cell.Opacity = 1;
+                Panel.SetZIndex(cell, 0);
+            };
+            cell.LostMouseCapture += (_, __) =>
+            {
+                if (!down) return;
+                down = false;
+                var t = Move(cell); t.X = 0; t.Y = 0; cell.Opacity = 1;
+            };
         }
 
         void Hover(FrameworkElement tile, Func<List<Win>> wins)
@@ -326,27 +421,6 @@ namespace Utilo.Addons.PastasBarra
             var p = _hoverTile.PointToScreen(new Point(_hoverTile.ActualWidth / 2, 0));
             GetWindowRect(_hwnd, out var me);
             _preview.ShowFor(wins, _look, (int)p.X, me.T - 8);
-        }
-
-        void FolderMenu(Folder f)
-        {
-            _preview.Hide();
-            TrayMenu.Show(new[]
-            {
-                new TrayMenu.Item { Glyph = "\uE710", Text = "Adicionar app", Act = () => AddRequested?.Invoke(f.Id) },
-                new TrayMenu.Item { Glyph = "\uE713", Text = "Opções das pastas", Act = () => AddRequested?.Invoke(null) },
-            });
-        }
-
-        void AppMenu(Folder f, AppRef a)
-        {
-            _preview.Hide();
-            TrayMenu.Show(new[]
-            {
-                new TrayMenu.Item { Glyph = "\uE8A7", Text = "Abrir", Act = () => OpenWindows.Launch(a) },
-                TrayMenu.Item.Sep(),
-                new TrayMenu.Item { Glyph = "\uE711", Text = "Tirar da pasta", Act = () => { f.Apps.Remove(a); Settings.Touch(); } },
-            });
         }
 
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }

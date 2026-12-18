@@ -46,7 +46,6 @@ namespace Utilo.Addons.PastasBarra
 
             _bar = new Bar();
             _bar.Resized += RequestGap;
-            _bar.AddRequested += id => OpenOptions(id);
 
             _scan = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(1500) };
             _scan.Tick += (_, __) => Refresh(false);
@@ -125,13 +124,17 @@ namespace Utilo.Addons.PastasBarra
         static void RequestGap()
         {
             if (!_active) return;
-            Bridge.Want(_bar.WantedWidth(), 220);
+            Bridge.Want(_bar.WantedWidth(), 180);
         }
+
+        static bool _infoLogged;
 
         static void OnGap()
         {
             if (_bar == null) return;
-            _bar.Place(Bridge.Read());
+            var s = Bridge.Read();
+            if (!_infoLogged && !string.IsNullOrEmpty(s.info)) { _infoLogged = true; Shell.Log("fileira: " + s.info.Trim()); }
+            _bar.Place(s);
         }
 
         static void OnExplorerRestarted()
@@ -230,8 +233,7 @@ namespace Utilo.Addons.PastasBarra
         static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
         {
             if (!_active || idObject != 0 || idChild != 0) return;
-            if (ev == 0x0003) _bar?.Collapse(); // outra janela na frente: a pasta aberta fecha
-            else if (GetAncestor(hwnd, 2 /*GA_ROOT*/) != hwnd) return;
+            if (ev != 0x0003 && GetAncestor(hwnd, 2 /*GA_ROOT*/) != hwnd) return;
             if (!_soon.IsEnabled) _soon.Start();
         }
 
