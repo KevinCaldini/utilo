@@ -21,6 +21,9 @@ namespace Utilo.Addons.Cursores
         public string Style { get; set; } = "conceito";
         /// <summary>"auto" (segue o Windows), "claro", "escuro" ou "cor".</summary>
         public string Mode { get; set; } = "auto";
+        /// <summary>"pequeno", "medio" ou "grande" (o desenho encolhe em volta do ponto do clique).</summary>
+        public string Size { get; set; } = "medio";
+        public double Shrink => Size switch { "pequeno" => 0.76, "grande" => 1.0, _ => 0.88 };
         public string Fill { get; set; } = "#4CC2FF";
         public string Border { get; set; } = "#2B6F99";
         /// <summary>O que está no Windows agora (estilo e cores), para saber se precisa gerar de novo.</summary>
@@ -31,6 +34,7 @@ namespace Utilo.Addons.Cursores
         public void Clamp()
         {
             if (Mode is not ("claro" or "escuro" or "cor")) Mode = "auto";
+            if (Size is not ("pequeno" or "grande")) Size = "medio";
             if (Styles.Find(Style) == null) Style = "conceito";
             if (!Tint.Valid(Fill)) Fill = "#4CC2FF";
             if (!Tint.Valid(Border)) Border = "#2B6F99";

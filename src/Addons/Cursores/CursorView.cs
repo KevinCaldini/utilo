@@ -110,7 +110,7 @@ namespace Utilo.Addons.Cursores
             Grid.SetColumn(sw, 1); line.Children.Add(sw);
             top.Children.Add(line);
             var stage = new UniformGrid { Columns = Preview.Length };
-            foreach (var role in Preview) stage.Children.Add(Shot(role, c.Style, pal, 40, 32));
+            foreach (var role in Preview) stage.Children.Add(Shot(role, c.Style, pal, 40, 32, c.Shrink));
             var preview = Stage(stage, Painter.Effective(c.Style, pal));
             preview.Margin = new Thickness(0, 12, 0, 0); // mesmo respiro entre título e conteúdo dos outros cards
             top.Children.Add(preview);
@@ -121,6 +121,15 @@ namespace Utilo.Addons.Cursores
             var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-3, 0, -3, 3) };
             foreach (var s in Styles.All) grid.Children.Add(StyleTile(s, pal, s.Id == c.Style));
             _page.Children.Add(grid);
+
+            // tamanho
+            _page.Children.Add(Section("Tamanho"));
+            var sizes = new StackPanel();
+            sizes.Children.Add(SizeOption("pequeno", "Pequeno"));
+            sizes.Children.Add(SizeOption("medio", "Médio"));
+            sizes.Children.Add(SizeOption("grande", "Grande", last: true));
+            var sizeCard = Card(sizes); sizeCard.Padding = new Thickness(4);
+            _page.Children.Add(sizeCard);
 
             // tema / cor
             _page.Children.Add(Section("Cor"));
@@ -154,9 +163,9 @@ namespace Utilo.Addons.Cursores
             };
         }
 
-        static Image Shot(string role, string style, Palette pal, double dip, int px)
+        static Image Shot(string role, string style, Palette pal, double dip, int px, double shrink = 1)
         {
-            var img = new Image { Width = dip, Height = dip, Source = Painter.Render(role, style, pal, (int)Math.Round(px * 2.0), 0.15), HorizontalAlignment = HorizontalAlignment.Center };
+            var img = new Image { Width = dip, Height = dip, Source = Painter.Render(role, style, pal, (int)Math.Round(px * 2.0), 0.15, shrink), HorizontalAlignment = HorizontalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             return img;
         }
@@ -282,6 +291,25 @@ namespace Utilo.Addons.Cursores
                 if (Tint.Valid(t) && !string.Equals(t, value, StringComparison.OrdinalIgnoreCase)) box.Dispatcher.BeginInvoke(new Action(() => pick(t.ToUpperInvariant())));
             };
             return box;
+        }
+
+        FrameworkElement SizeOption(string id, string text, bool last = false)
+        {
+            var c = Settings.Current;
+            var rb = new RadioButton { GroupName = "tamanhoCursor", IsChecked = c.Size == id, Margin = new Thickness(0, 0, 0, last ? 0 : 2) };
+            rb.SetResourceReference(StyleProperty, "OptionRow");
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            double k = id switch { "pequeno" => 0.76, "grande" => 1.0, _ => 0.88 };
+            // a seta no tamanho de cada opção, no lugar do quadradinho de cor
+            var shot = Shot("Arrow", c.Style, Painter.Effective(c.Style, Entry.CurrentPalette()), 24, 24, k);
+            var stage = Stage(shot, Painter.Effective(c.Style, Entry.CurrentPalette()));
+            stage.Padding = new Thickness(3); stage.CornerRadius = new CornerRadius(5);
+            stage.Margin = new Thickness(0, 0, 12, 0);
+            sp.Children.Add(stage);
+            sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            rb.Content = sp;
+            rb.Checked += (_, __) => { if (c.Size == id) return; c.Size = id; Changed(); };
+            return rb;
         }
 
         FrameworkElement Option(string id, string text, FrameworkElement swatch, bool last = false)

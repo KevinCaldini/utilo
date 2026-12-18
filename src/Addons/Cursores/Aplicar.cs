@@ -32,7 +32,7 @@ namespace Utilo.Addons.Cursores
         }
 
         /// <summary>Gera e aplica (fora da tela: leva um instante). Só o pedido mais novo chega ao Windows.</summary>
-        public static Task<bool> ApplyAsync(string style, Palette p)
+        public static Task<bool> ApplyAsync(string style, Palette p, double shrink = 1)
         {
             int my = Interlocked.Increment(ref _seq);
             var done = new TaskCompletionSource<bool>();
@@ -42,7 +42,7 @@ namespace Utilo.Addons.Cursores
                 try
                 {
                     if (my != _seq) { done.SetResult(false); return; } // já veio outro pedido depois deste
-                    done.SetResult(Apply(style, p));
+                    done.SetResult(Apply(style, p, shrink));
                 }
                 catch (Exception ex) { Shell.Log("aplicar: " + ex.Message); done.TrySetResult(false); }
                 finally { _gate.Release(); }
@@ -53,13 +53,13 @@ namespace Utilo.Addons.Cursores
             return done.Task;
         }
 
-        static bool Apply(string style, Palette p)
+        static bool Apply(string style, Palette p, double shrink)
         {
             var dir = Path.Combine(Root, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
             Dictionary<string, string> paths;
             try
             {
-                paths = Arquivos.Build(dir, style, p);
+                paths = Arquivos.Build(dir, style, p, shrink);
                 // todos os estados têm que existir antes de qualquer troca no Windows
                 foreach (var role in Roles.All)
                     if (!paths.TryGetValue(role, out var f) || !File.Exists(f) || new FileInfo(f).Length < 100)

@@ -139,24 +139,24 @@ class Gato(Style):
     def move(self): return [B(move_body(8, 15, 4))] + self.beans(0.75)
     def cross(self): return [B(cross_body(7))] + self.beans(0.55)
 
-# 03 Dardo
+# 03 Dardo  (chave "a|b": a quando o preenchimento é claro, b quando é escuro)
 class Dardo(Style):
     id, name = "dardo", "Dardo"
-    fill = ("lin", "L0.2", "L0.06"); border = "D0.5"; bw = 2.2; dark = 1; shadow = (0.55, 2.6, 3.0); inner = 0
+    fill = ("lin", "F|L0.2", "T0.14|L0.06"); border = "BD0.3|D0.5"; bw = 2.2; dark = 0; shadow = (0.45, 2.6, 3.0); inner = 0
     tip = (19.7, 9.6); handtip = (41.9, 8.5)
     def arrow(self):
         Tp = (19, 8); E = 86
         t, r, n, l = arrow_pts(Tp, E, 0.72); Cc = W(Tp, 0.5*E, 0)
         return ([Bp(rpoly([t, r, n, l], [3.5, 3, 2, 3])),
-                 T("L0.24", poly([t, Cc, l])), T("L0.17", poly([t, r, Cc])), T("L0.04", poly([Cc, n, l])), T("D0.12", poly([Cc, r, n])),
-                 Sl("D0.45", 1.6, line(t, Cc)), Sl("B@0.8", 1.1, line(Cc, r)), Sl("B@0.8", 1.1, line(Cc, l))]
-                + glowline(line(W(Tp, 0.3*E, 3), W(Tp, 0.42*E, 3)), 3.6))
-    def hand(self): return [Bp(S('dardo','hand'))] + glowline("M71,63 Q69,73 67,83", 2.6)
+                 T("T-0.3|L0.24", poly([t, Cc, l])), T("T0.06|L0.17", poly([t, r, Cc])), T("T0.3|L0.04", poly([Cc, n, l])), T("T0.55|D0.12", poly([Cc, r, n])),
+                 Sl("T0.85|D0.45", 1.6, line(t, Cc)), Sl("#FFFFFF@0.9|B@0.8", 1.1, line(Cc, r)), Sl("#FFFFFF@0.9|B@0.8", 1.1, line(Cc, l))]
+                + glowline(line(W(Tp, 0.36*E, 0), W(Tp, 0.47*E, 0)), 3.6))
+    handtip = (35.3, 7.5)
+    def hand(self): return [Bp(S('duo','hand'))] + glowline("M70,62 Q68.5,72 66.5,82", 2.6)
     def wait(self):
-        return [Pp("F", circle(50,50,42)), Sl("D0.5", 2, circle(50,50,42), 0), Pp("L0.06", circle(50,50,27)), Sl("D0.5", 1.6, circle(50,50,27), 0),
-                C(34, 4.2, "AD0.3", "AL0.5", -90, 359, glow=2.2)]
+        return [B(dict(strokes=[(circle(50,50,35), 13)])), C(35, 4.2, "AD0.3", "AL0.5", -90, 359, glow=2.2)]
     def generic(self, body, dot=True):
-        out = [B(body, fill="L0.1", border="D0.5", bw=1.8), T("D0.05", HALF_DIAG)]
+        out = [B(body, fill="T0.02|L0.1", border="BD0.3|D0.5", bw=1.8), T("T0.3|D0.05", HALF_DIAG)]
         if dot: out += [G("A", 2.2, 0, circle(50,50,3.6)), Pp("AL0.8", circle(50,50,1.5))]
         return out
     def text(self): return self.generic(text_body(5), False)
@@ -171,12 +171,11 @@ class Duo(Style):
     fill = ("lin", "F", "T0.12"); border = "B"; bw = 0.8; dark = 0; shadow = (0.35, 2.6, 3.0); inner = 0
     tip = (20.5, 9.5); handtip = (35.3, 7.5)
     def arrow(self):
-        Tp = (19, 6); E = 88; g = 2.4; c = (E*math.cos(A), E*math.sin(A))
-        lp = [(3, g), (c[0], c[1]), (0.74*E, g)]
-        D = W(Tp, 0.42*E, 0)
-        return [Sl("BD0.62", 4.6, line(W(Tp, 6, 0), W(Tp, 0.72*E, 0)), 0),
-                Bp(rpoly(half(Tp, lp), [4, 7, 3])), Bp(rpoly(mirror(Tp, lp), [4, 7, 3]), fill="lin:T0.02:T0.32"),
-                G("#5ED8EE", 2.6, 0, circle(D[0], D[1], 9.4)), Pp("#2B8EA3", circle(D[0], D[1], 10)), Pp("#5ED8EE", circle(D[0], D[1], 7.6)),
+        Tp = (19, 6); E = 88; g = 4.4; c = (E*math.cos(A), E*math.sin(A))
+        lp = [(2, 1.3), (c[0], c[1]), (0.74*E, g)]
+        D = W(Tp, 0.42*E, 0); hole = "!" + circle(D[0], D[1], 15)
+        return [B(dict(fills=[rpoly(half(Tp, lp), [4, 7, 7]), hole])), B(dict(fills=[rpoly(mirror(Tp, lp), [4, 7, 7]), hole]), fill="lin:T0.02:T0.32"),
+                G("#5ED8EE@0.7", 1.4, 0, circle(D[0], D[1], 8.4)), Pp("#2B8EA3", circle(D[0], D[1], 9)), Pp("#5ED8EE", circle(D[0], D[1], 7.2)),
                 Pp("#D9FAFF@0.8", circle(D[0]-2, D[1]-2, 2.6))]
     def hand(self): return [Bp(S('duo','hand'))]
     def wait(self): return [Sl("B@0.55", 8, circle(50,50,37), 0), C(37, 8, "#5A7BEA", "#5FE6C9", 40, 230, glow=2.6)]
@@ -193,7 +192,7 @@ class Duo(Style):
 # 05 Argila
 class Argila(Style):
     id, name = "argila", "Argila"
-    fill = ("rad", "F", "T0.08"); border = "T0.4"; bw = 0.7; dark = 0; shadow = (0.38, 3.0, 3.4); inner = 1
+    fill = ("rad", "F", "T0.14"); border = "T0.32"; bw = 0.4; dark = 0; shadow = (0.42, 3.4, 4.6); inner = 1
     lw = 8; head = 16
     tip = (19.5, 7.5); handtip = (41.1, 9)
     def arrow(self): return [Bp(S('argila','arrow'))]
@@ -204,7 +203,7 @@ class Argila(Style):
     def cross(self): return [B(cross_body(8))]
 
 # 06 Obsidiana
-ARROW_U = rpoly(arrow_pts((19,7), 86, 0.74), [16, 16, 6, 16])
+ARROW_U = rpoly(arrow_pts((19,7), 86, 0.74), [16, 16, 16, 16])
 class Obs(Style):
     id, name = "obsidiana", "Obsidiana"
     fill = ("lin", "L0.16", "D0.06"); border = "BL0.1"; bw = 1.3; dark = 1; shadow = (0.35, 2.6, 3.0); inner = 0
@@ -219,13 +218,20 @@ class Obs(Style):
 # 07 Conceito Utilo
 class Conceito(Style):
     id, name = "conceito", "Conceito Utilo"
-    fill = ("lin", "F", "T0.2"); border = "B"; bw = 1.0; dark = 0; shadow = (0.32, 2.2, 2.2); inner = 0
+    fill = ("lin", "F|L0.16", "T0.2|D0.06"); border = "B|BL0.1"; bw = 1.15; dark = 0; shadow = (0.32, 2.2, 2.2); inner = 0
     tip = (22.1, 13.6); handtip = (35, 8)
     def arrow(self): return [Bp(ARROW_U)]
     def hand(self): return [Bp(S('utilo','hand'))]
-    def wait(self): return [Sl("B@0.6", 7, circle(50,50,36), 0), C(36, 7, "AL0.92", "AL0.3", -90, 190, glow=3)]
+    def wait(self): return [Sl("B@0.6|BD0.15", 7, circle(50,50,36), 0), C(36, 7, "AL0.92", "AL0.3", -90, 190, glow=3)]
+    def text(self): return [B(text_body(5))]
+    def cross(self): return [B(cross_body(5))]
+    def mini(self, rots, a=8, b=38, w=7):
+        d = f"M50,{b} L50,{a} M38,{a+12} L50,{a} L62,{a+12}"
+        return [B(dict(strokes=[(xf(d, rot(r)), w) for r in rots]))]
+    def move(self): return self.mini([0, 90, 180, 270], 9, 37)
+    def double(self): return self.mini([0, 180], 7, 36)
 
-STYLES = [Origami(), Gato(), Dardo(), Duo(), Argila(), Obs(), Conceito()]
+STYLES = [Origami(), Gato(), Dardo(), Duo(), Argila(), Conceito()]
 
 # ---------------- montagem nos 32 pontos da grade do cursor ----------------
 def place(layers, k, ox, oy):

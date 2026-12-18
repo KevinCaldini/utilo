@@ -109,7 +109,7 @@ namespace Utilo.Addons.Cursores
         }
 
         /// <summary>Gera o conjunto inteiro numa pasta. Devolve o caminho de cada estado.</summary>
-        public static Dictionary<string, string> Build(string dir, string style, Palette p)
+        public static Dictionary<string, string> Build(string dir, string style, Palette p, double shrink = 1)
         {
             Directory.CreateDirectory(dir);
             var paths = new Dictionary<string, string>();
@@ -124,7 +124,7 @@ namespace Utilo.Addons.Cursores
                     {
                         var imgs = new List<(BitmapSource, Point)>();
                         foreach (var n in AnimSizes)
-                            imgs.Add((Painter.Render(role, style, p, n, f / (double)Painter.Frames), new Point(hot.X * n / 32, hot.Y * n / 32)));
+                            imgs.Add((Painter.Render(role, style, p, n, f / (double)Painter.Frames, shrink), new Point(hot.X * n / 32, hot.Y * n / 32)));
                         frames.Add(Cur(imgs));
                     }
                     file = Path.Combine(dir, role + ".ani");
@@ -134,7 +134,7 @@ namespace Utilo.Addons.Cursores
                 {
                     var imgs = new List<(BitmapSource, Point)>();
                     foreach (var n in Sizes)
-                        imgs.Add((Painter.Render(role, style, p, n), new Point(hot.X * n / 32, hot.Y * n / 32)));
+                        imgs.Add((Painter.Render(role, style, p, n, 0, shrink), new Point(hot.X * n / 32, hot.Y * n / 32)));
                     file = Path.Combine(dir, role + ".cur");
                     File.WriteAllBytes(file, Cur(imgs));
                 }

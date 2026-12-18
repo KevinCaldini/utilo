@@ -6,6 +6,8 @@ def mix(a, b, t): return tuple(a[i] + (b[i]-a[i])*t for i in range(3))
 def luma(c): return (0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]) / 255
 W, K = (255,255,255), (0,0,0)
 def color(key, p):
+    if '|' in key:
+        a_, b_ = key.split('|'); key = a_ if luma(p[0]) > 0.35 else b_
     a = 1.0
     if '@' in key: key, a = key.split('@'); a = float(a)
     F, B, Ac = p
@@ -70,21 +72,27 @@ def render(style, role, p, phase=0.0):
                 fill, border, bw = f[1], f[2], float(f[3])
                 fills = [] if f[4] == '-' else f[4].split(';')
                 strokes = [] if f[5] == '-' else [(s.rsplit('@', 1)[0], float(s.rsplit('@', 1)[1])) for s in f[5].split(';')]
+            holes = [d[1:] for d in fills if d.startswith('!')]; fills = [d for d in fills if not d.startswith('!')]
             shapes = "".join(f'<path d="{d}"/>' for d in fills)
             sshapes = "".join(f'<path d="{d}" fill="none" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>' for d, w in strokes)
             bc, ba = color(bkey if border == '-' else border, p)
             g = nid(); clip = g
             # recorte = união (traços viram faixas)
-            defs += f'<mask id="{g}" maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60"><g fill="#fff" stroke="#fff">{shapes}{sshapes.replace("<path", "<path stroke=\"#fff\"")}</g></mask>'
-            out += f'<g fill="{bc}" stroke="{bc}" opacity="{ba}">' + "".join(f'<path d="{d}" stroke-width="{bw*2}" stroke-linejoin="round"/>' for d in fills) + "".join(f'<path d="{d}" fill="none" stroke-width="{w+bw*2}" stroke-linecap="round" stroke-linejoin="round"/>' for d, w in strokes) + '</g>'
+            defs += f'<mask id="{g}" maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60"><g fill="#fff" stroke="#fff">{shapes}{sshapes.replace("<path", "<path stroke=\"#fff\"")}</g>{"".join(f'<path d="{h}" fill="#000"/>' for h in holes)}</mask>'
+            hm = ""
+            if holes:
+                hm_id = nid(); defs += f'<mask id="{hm_id}" maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60"><rect x="-10" y="-10" width="60" height="60" fill="#fff"/>' + "".join(f'<path d="{h}" fill="#000"/>' for h in holes) + '</mask>'
+                hm = f' mask="url(#{hm_id})"'
+            out += f'<g fill="{bc}" stroke="{bc}" opacity="{ba}"{hm}>' + "".join(f'<path d="{d}" stroke-width="{bw*2}" stroke-linejoin="round"/>' for d in fills) + "".join(f'<path d="{d}" fill="none" stroke-width="{w+bw*2}" stroke-linecap="round" stroke-linejoin="round"/>' for d, w in strokes) + '</g>'
             out += f'<rect x="-5" y="-5" width="42" height="42" fill="{brush(fill)}" mask="url(#{g})"/>'
             if k == 'Q':
                 out += f'<text x="{cx}" y="{cy+3.2}" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Segoe UI,Arial" fill="{color("T0.9", p)[0]}">?</text>'
             if inner:
+                # massinha: as bordas escurecem de leve para fora (volume convexo) e o alto fica branco
                 fb = nid()
-                defs += f'<filter id="{fb}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="{0.9}"/></filter>'
-                allp = "".join(f'<path d="{d}" fill="none" stroke-width="2"/>' for d in fills) + "".join(f'<path d="{d}" fill="none" stroke-width="{w+2}" stroke-linecap="round"/>' for d, w in strokes)
-                out += f'<g mask="url(#{g})"><g filter="url(#{fb})" transform="translate(0.7 0.9)" stroke="{color("T0.55", p)[0]}" opacity="0.55">{allp}</g><g filter="url(#{fb})" transform="translate(-0.5 -0.6)" stroke="#FFFFFF" opacity="0.7">{allp}</g></g>'
+                defs += f'<filter id="{fb}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.0"/></filter>'
+                allp = lambda sw: "".join(f'<path d="{d}" fill="none" stroke-width="{sw}"/>' for d in fills) + "".join(f'<path d="{d}" fill="none" stroke-width="{w+sw}" stroke-linecap="round"/>' for d, w in strokes)
+                out += f'<g mask="url(#{g})"><g filter="url(#{fb})" transform="translate(0.35 0.55)" stroke="{color("T0.5", p)[0]}" opacity="0.55">{allp(2.6)}</g></g>'
         elif k == 'T':
             c, a = color(f[1], p); out += f'<path d="{f[2]}" fill="{c}" opacity="{a}" mask="url(#{clip})"/>'
         elif k == 'S':

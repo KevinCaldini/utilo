@@ -153,13 +153,15 @@ namespace Utilo.Addons.Cursores
 
         static Pen RoundPen(Brush b, double w) => new(b, w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
 
-        /// <summary>Corpo = união das formas cheias com os traços engrossados (vira uma silhueta só, sem linhas internas).</summary>
+        /// <summary>Corpo = união das formas cheias com os traços engrossados (vira uma silhueta só, sem linhas internas);
+        /// formas com "!" na frente viram buracos.</summary>
         static Geometry Body(string fills, string strokes)
         {
             string key = "B|" + fills + "|" + strokes;
             lock (Cache) { if (Cache.TryGetValue(key, out var hit)) return hit; }
             var parts = new List<Geometry>();
-            if (fills != "-") foreach (var d in fills.Split(';')) parts.Add(Parse(d));
+            var holes = new List<Geometry>();
+            if (fills != "-") foreach (var d in fills.Split(';')) { if (d.StartsWith("!")) holes.Add(Parse(d[1..])); else parts.Add(Parse(d)); }
             if (strokes != "-")
                 foreach (var s in strokes.Split(';'))
                 {
@@ -168,7 +170,8 @@ namespace Utilo.Addons.Cursores
                 }
             Geometry acc = parts[0];
             for (int i = 1; i < parts.Count; i++) acc = Geometry.Combine(acc, parts[i], GeometryCombineMode.Union, null);
-            if (parts.Count == 1 && fills != "-") acc = acc.Clone();
+            foreach (var h in holes) acc = Geometry.Combine(acc, h, GeometryCombineMode.Exclude, null);
+            if (acc.IsFrozen) acc = acc.Clone();
             acc.Freeze();
             lock (Cache) Cache[key] = acc;
             return acc;
@@ -209,9 +212,12 @@ namespace Utilo.Addons.Cursores
         static readonly Color White = Color.FromRgb(255, 255, 255), Black = Color.FromRgb(0, 0, 0);
 
         /// <summary>F/B/A = preenchimento/borda/destaque; L/D = mais claro/escuro; BL/BD/AL/AD = idem na borda e no destaque;
-        /// T = tom de sombra (escurece o claro e, no escuro, afunda mais); #RRGGBB = cor fixa; @0.5 = opacidade.</summary>
+        /// T = tom de sombra (escurece o claro e, no escuro, afunda mais); #RRGGBB = cor fixa; @0.5 = opacidade;
+        /// "a|b" = a com preenchimento claro, b com preenchimento escuro.</summary>
         static Color Key(string key, Palette p)
         {
+            int bar = key.IndexOf('|');
+            if (bar >= 0) key = Tint.Luma(p.Fill) > 0.35 ? key[..bar] : key[(bar + 1)..];
             double a = 1;
             int at = key.IndexOf('@');
             if (at >= 0) { a = D(key[(at + 1)..]); key = key[..at]; }
@@ -259,14 +265,19 @@ namespace Utilo.Addons.Cursores
         // ---------------- desenho ----------------
 
         /// <summary>Desenha um estado no tamanho pedido (pixels). <paramref name="phase"/> de 0 a 1 gira o anel.</summary>
-        public static BitmapSource Render(string role, string style, Palette p, int size, double phase = 0)
+        /// <paramref name="shrink"/> encolhe o desenho em volta do ponto do clique (tamanho escolhido na extensão).
+        public static BitmapSource Render(string role, string style, Palette p, int size, double phase = 0, double shrink = 1)
         {
             var sd = Find(style);
             if (!sd.Roles.TryGetValue(role, out var rd)) rd = sd.Roles["Arrow"];
             p = Effective(style, p);
 
             double s = size / 32.0;
-            var scale = new ScaleTransform(s, s);
+            var m = Matrix.Identity;
+            m.ScaleAt(shrink, shrink, rd.Hot.X, rd.Hot.Y);
+            m.Scale(s, s);
+            double sk = s * shrink;
+            var scale = new MatrixTransform(m);
             scale.Freeze();
             var root = new ContainerVisual();
             Geometry clip = null;
@@ -284,7 +295,7 @@ namespace Utilo.Addons.Cursores
                 root.Children.Add(v);
                 return v;
             }
-            Effect Blur(double r) => new BlurEffect { Radius = Math.Max(0.5, r * 2.5 * s), RenderingBias = RenderingBias.Quality };
+            Effect Blur(double r) => new BlurEffect { Radius = Math.Max(0.5, r * 2.5 * sk), RenderingBias = RenderingBias.Quality };
 
             void BodyLayer(Geometry geo, Brush fill, Brush border, double bw)
             {
@@ -296,24 +307,21 @@ namespace Utilo.Addons.Cursores
                 clip = geo;
                 if (sd.Inner) InnerShade(geo);
             }
-            // volume de massinha: sombra interna embaixo à direita e brilho em cima à esquerda, recortados no corpo
+            // volume de massinha: a borda escurece de leve para fora (forma convexa, como a referência), recortada no corpo
             void InnerShade(Geometry geo)
             {
                 var holder = new ContainerVisual();
                 var c = geo.Clone(); c.Transform = scale; c.Freeze();
                 holder.Clip = c;
-                foreach (var (dx, dy, key, op) in new[] { (0.7, 0.9, "T0.55", 0.55), (-0.5, -0.6, "#FFFFFF", 0.7) })
+                var v = new DrawingVisual { Effect = Blur(1.0), Opacity = 0.55 };
+                using (var dc = v.RenderOpen())
                 {
-                    var v = new DrawingVisual { Effect = Blur(0.9), Opacity = op };
-                    using (var dc = v.RenderOpen())
-                    {
-                        dc.PushTransform(scale);
-                        dc.PushTransform(new TranslateTransform(dx, dy));
-                        dc.DrawGeometry(null, new Pen(Solid(key, p), 2), geo);
-                        dc.Pop(); dc.Pop();
-                    }
-                    holder.Children.Add(v);
+                    dc.PushTransform(scale);
+                    dc.PushTransform(new TranslateTransform(0.35, 0.55));
+                    dc.DrawGeometry(null, new Pen(Solid("T0.5", p), 2.6), geo);
+                    dc.Pop(); dc.Pop();
                 }
+                holder.Children.Add(v);
                 root.Children.Add(holder);
             }
 
@@ -396,8 +404,8 @@ namespace Utilo.Addons.Cursores
             // sombra suave no lugar do contorno preto duro
             root.Effect = new DropShadowEffect
             {
-                Color = Colors.Black, Opacity = sd.ShadowOpacity, BlurRadius = sd.ShadowBlur * 2.5 * s,
-                ShadowDepth = sd.ShadowDepth * s, Direction = 270, RenderingBias = RenderingBias.Quality,
+                Color = Colors.Black, Opacity = sd.ShadowOpacity, BlurRadius = sd.ShadowBlur * 2.5 * sk,
+                ShadowDepth = sd.ShadowDepth * sk, Direction = 270, RenderingBias = RenderingBias.Quality,
             };
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(root);

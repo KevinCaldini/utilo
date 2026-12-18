@@ -573,8 +573,8 @@
       "versao": "1.0.0",
       "abre": true,
       "titulo": "Cursores do Windows 11",
-      "resumo": "Cursores modernos sem cauda, em 7 estilos e nas cores que você quiser.",
-      "detalhes": "Troca os cursores do Windows por cursores no estilo do Windows 11: seta sem cauda, cantos suaves, borda cinza fina e sombra leve no lugar do contorno preto. São 7 estilos (Origami, Gatinho, Dardo, Dois Tons, Argila, Obsidiana e Conceito Utilo), cada um com todos os estados: seta, mão, espera com anel girando, texto, redimensionar, mover, precisão e os outros. Escolha claro, escuro (grafite azulado, nunca preto puro), automático seguindo o tema do Windows ou a sua cor de preenchimento e de borda, e guarde até 5 cores favoritas. Os cursores são desenhados na hora em vários tamanhos para ficarem nítidos em qualquer escala, e os seus cursores de antes ficam guardados para voltar com um clique.",
+      "resumo": "Cursores modernos sem cauda, em 6 estilos, 3 tamanhos e nas cores que você quiser.",
+      "detalhes": "Troca os cursores do Windows por cursores no estilo do Windows 11: seta sem cauda, cantos suaves, borda cinza fina e sombra leve no lugar do contorno preto. São 6 estilos (Origami, Gatinho, Dardo, Dois Tons, Argila e Conceito Utilo), em três tamanhos, cada um com todos os estados: seta, mão, espera com anel girando, texto, redimensionar, mover, precisão e os outros. Escolha claro, escuro (grafite azulado, nunca preto puro), automático seguindo o tema do Windows ou a sua cor de preenchimento e de borda, e guarde até 5 cores favoritas. Os cursores são desenhados na hora em vários tamanhos para ficarem nítidos em qualquer escala, e os seus cursores de antes ficam guardados para voltar com um clique.",
       "glyph": "M5,3 L5,16 L8.6,12.8 L14.4,12.4 Z M15,14 A2.8,2.8 0 1 1 14.99,14",
       "icone": [
         [
@@ -587,7 +587,7 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 92080
+      "tamanho": 89178
     }
   ]
 }
