@@ -45,10 +45,10 @@ namespace Utilo.Addons.Animacoes
             public readonly FrameworkElement El;
             public readonly ScaleTransform S = new(1, 1, 24, 24);
             public readonly RotateTransform R = new(0, 24, 24);
-            public Flyer(BitmapSource icon)
+            public Flyer(BitmapSource icon, double size = 48)
             {
                 FrameworkElement body;
-                if (icon != null) body = new Image { Source = icon, Width = 48, Height = 48, Stretch = Stretch.Uniform };
+                if (icon != null) body = new Image { Source = icon, Width = size, Height = size, Stretch = Stretch.Uniform };
                 else
                 {
                     var g = new Canvas { Width = 48, Height = 48 };
@@ -56,7 +56,7 @@ namespace Utilo.Addons.Animacoes
                     var fold = new Path { Data = Geometry.Parse("M29,5 V14 H38"), Fill = B("#D5DCE5"), Stroke = B("#8A94A3"), StrokeThickness = 1.2, StrokeLineJoin = PenLineJoin.Round };
                     var lines = new Path { Data = Geometry.Parse("M15,22 H32 M15,27 H32 M15,32 H26"), Stroke = B("#4CC2FF"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
                     g.Children.Add(page); g.Children.Add(fold); g.Children.Add(lines);
-                    body = g;
+                    body = new Viewbox { Child = g, Width = size, Height = size };
                 }
                 RenderOptions.SetBitmapScalingMode(body, BitmapScalingMode.HighQuality);
                 body.Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Direction = 270, Opacity = 0.35 };
@@ -173,9 +173,8 @@ namespace Utilo.Addons.Animacoes
         {
             var o = st.Dip(origin);
             var work = st.Dip(st.Mon.Work);
-            var area = st.Area;
             const double S = 78; // do tamanho da lixeira
-            // fixo no mesmo lugar da lixeira: surge de baixo, no canto inferior direito
+            // fixo no mesmo lugar da lixeira (canto inferior direito); nasce ali mesmo, do nada
             var hc = new Point(work.Right - 78, work.Bottom - 74);
 
             // esfera preta fosca: só o fundo escuro com um véu claro bem leve por cima (lembra o Mica)
@@ -188,65 +187,123 @@ namespace Utilo.Addons.Animacoes
             disc.Fill = dg;
             var veil = new Ellipse { Width = S, Height = S, Fill = new LinearGradientBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90) };
             hole.Children.Add(disc); hole.Children.Add(veil);
-            var hs = new ScaleTransform(1, 1, S / 2, S / 2);
-            var ht = new TranslateTransform();
-            hole.RenderTransform = new TransformGroup { Children = { hs, ht } };
+            var hs = new ScaleTransform(0, 0, S / 2, S / 2);
+            hole.RenderTransform = hs;
             At(hole, hc.X - S / 2, hc.Y - S / 2);
+            st.Layer.Children.Add(hole);
 
             int n = Math.Max(1, Math.Min(3, icons?.Count ?? 0));
-            var items = new List<(FrameworkElement el, RotateTransform r1, ScaleTransform sc, RotateTransform r2)>();
+            var genies = new List<Genie>();
             for (int i = 0; i < n; i++)
             {
-                var f = new Flyer(icons != null && i < icons.Count ? icons[i] : null);
-                // esticar na direção do buraco: gira para a direção, estica e gira de volta (em volta do centro do ícone)
-                var r1 = new RotateTransform(0, 24, 24); var sc = new ScaleTransform(1, 1, 24, 24); var r2 = new RotateTransform(0, 24, 24);
-                f.El.RenderTransform = new TransformGroup { Children = { r1, sc, r2 } };
-                items.Add((f.El, r1, sc, r2));
+                var start = new Point(o.X + i * 10, o.Y + i * 7);
+                var g = new Genie(new Flyer(icons != null && i < icons.Count ? icons[i] : null, IconSize).El, start, hc, IconSize);
+                st.Layer.Children.Add(g.Root);
+                genies.Add(g);
             }
-            st.Layer.Children.Add(hole);
-            foreach (var it in items) st.Layer.Children.Add(it.el);
 
-            const double fly = 0.62;
-            double lastArrive = 0.24 + 0.08 * (n - 1) + fly;
-            double leave = lastArrive + 0.14, end = leave + 0.36;
+            const double fly = 0.78;
+            double appear = 0.3;
+            double lastArrive = appear - 0.06 + 0.09 * (n - 1) + fly;
+            double close0 = lastArrive + 0.05, end = close0 + 0.42;
             return t =>
             {
-                // sobe de baixo como a lixeira, engole e afunda de volta
-                double rise = EO(P(t, 0, 0.3));
-                double gulp = 1 + 0.07 * Math.Sin(Math.PI * P(t, lastArrive - 0.04, lastArrive + 0.12));
-                ht.Y = (1 - rise) * 120 + 150 * EI(P(t, leave, end));
-                hs.ScaleX = hs.ScaleY = gulp;
-                hole.Opacity = Clamp(rise * 1.6) * (1 - P(t, end - 0.1, end));
-
-                var center = new Point(hc.X, hc.Y + ht.Y);
+                // surge abrindo com tudo e assenta; no fim comprime devagar no começo e depois de uma vez
+                double grow = Back(P(t, 0, appear));
+                double gulp = 1 + 0.05 * Math.Sin(Math.PI * P(t, lastArrive - 0.08, lastArrive + 0.06));
+                double shut = Math.Pow(P(t, close0, end), 4);
+                hs.ScaleX = hs.ScaleY = Math.Max(0, grow * gulp * (1 - shut));
                 for (int i = 0; i < n; i++)
                 {
-                    var (el, r1, sc, r2) = items[i];
-                    var start = new Point(o.X + i * 9, o.Y + i * 6);
-                    double s0 = 0.24 + 0.08 * i;
-                    if (t < s0) { At(el, start.X - 24, start.Y - 24); el.Opacity = EO(P(t, 0, 0.08)); continue; }
-                    double u = P(t, s0, s0 + fly);
-                    double e = EIO(u);
-                    var ctrl = new Point((start.X + center.X) / 2, Math.Min(start.Y, center.Y) - 110);
-                    var pos = Bezier(start, ctrl, center, e);
-                    // direção do movimento agora
-                    var ahead = Bezier(start, ctrl, center, Math.Min(1, e + 0.02));
-                    double ang = Math.Atan2(ahead.Y - pos.Y, ahead.X - pos.X) * 180 / Math.PI;
-                    if (Math.Abs(ahead.X - pos.X) + Math.Abs(ahead.Y - pos.Y) < 0.01) ang = Math.Atan2(center.Y - start.Y, center.X - start.X) * 180 / Math.PI;
-                    // tamanho real, encolhe no meio do caminho e no fim estica como espaguete para dentro do buraco
-                    double shrink = Lerp(1, 0.5, EIO(P(u, 0, 0.55)));
-                    double stretch = EI(P(u, 0.55, 1));
-                    double along = shrink * (1 + 2.4 * stretch);
-                    double across = shrink * (1 - 0.92 * stretch);
-                    r1.Angle = -ang; sc.ScaleX = along; sc.ScaleY = across; r2.Angle = ang;
-                    // o ícone esticado entra pela ponta: o centro fica atrás do ponto na trajetória
-                    double back = 24 * along * 0.5 * stretch;
-                    double rad = ang * Math.PI / 180;
-                    At(el, pos.X - Math.Cos(rad) * back - 24, pos.Y - Math.Sin(rad) * back - 24);
-                    el.Opacity = 1 - P(u, 0.82, 1);
+                    double s0 = appear - 0.06 + 0.09 * i;
+                    genies[i].Frame(t < s0 ? -1 : P(t, s0, s0 + fly));
                 }
                 return t < end;
             };
+        }
+
+        const double IconSize = 64;
+
+        /// <summary>
+        /// Efeito gênio (como o minimizar do macOS), indo para um ponto: o ícone é fatiado de trás para a frente na
+        /// direção do buraco; na primeira metade ele vai inteiro e encolhe até a metade do tamanho; na segunda, a
+        /// frente é puxada antes e afina até virar uma ponta de alfinete, e o resto escorre atrás como espaguete.
+        /// </summary>
+        sealed class Genie
+        {
+            const int N = 32;
+            public readonly Canvas Root = new() { IsHitTestVisible = false };
+            readonly Polygon[] _strips = new Polygon[N];
+            readonly double _len, _size;
+
+            public Genie(FrameworkElement icon, Point start, Point target, double size)
+            {
+                _size = size;
+                double dx = target.X - start.X, dy = target.Y - start.Y;
+                _len = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+                double ang = Math.Atan2(dy, dx) * 180 / Math.PI;
+                // o ícone desenhado já girado ao contrário: no quadro que aponta para o buraco ele aparece em pé
+                var img = Upright(icon, size, -ang);
+                for (int j = 0; j < N; j++)
+                {
+                    var brush = new ImageBrush(img) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(j * size / N, 0, size / N, size), Stretch = Stretch.Fill };
+                    brush.Freeze();
+                    _strips[j] = new Polygon { Fill = brush, Visibility = Visibility.Hidden };
+                    Root.Children.Add(_strips[j]);
+                }
+                Root.RenderTransform = new RotateTransform(ang);
+                At(Root, target.X, target.Y);
+            }
+
+            static BitmapSource Upright(FrameworkElement icon, double size, double angle)
+            {
+                var host = new Grid { Width = size, Height = size };
+                icon.Width = size; icon.Height = size;
+                icon.Effect = null;
+                icon.RenderTransform = new RotateTransform(angle, size / 2, size / 2);
+                host.Children.Add(icon);
+                host.Measure(new Size(size, size));
+                host.Arrange(new Rect(0, 0, size, size));
+                var rtb = new RenderTargetBitmap((int)(size * 2), (int)(size * 2), 192, 192, PixelFormats.Pbgra32);
+                rtb.Render(host);
+                rtb.Freeze();
+                return rtb;
+            }
+
+            /// <summary>p de 0 a 1 ao longo do caminho; negativo: ainda parado no lugar.</summary>
+            public void Frame(double p)
+            {
+                double s = _size;
+                double x0 = -_len; // o buraco é o zero; o ícone começa a _len dele
+                var xs = new double[N + 1];
+                var ws = new double[N + 1];
+                double move = p < 0 ? 0 : EIO(Clamp(p / 0.62)) * 0.55;  // metade do caminho inteiro
+                double sc = p < 0 ? 1 : Lerp(1, 0.5, EIO(Clamp(p / 0.5)));
+                double g = p < 0 ? 0 : Clamp((p - 0.42) / 0.58);       // espaguete
+                const double lag = 0.75, pin = 0.03;
+                double funnel = Math.Max(s * 1.5, _len * 0.55);
+                for (int j = 0; j <= N; j++)
+                {
+                    double k = j / (double)N;                // 0 = de trás, 1 = a frente
+                    double a = (k - 0.5) * s * sc;           // posição dentro do ícone ao longo do caminho
+                    double baseX = x0 * (1 - move) + a;
+                    double gj = Clamp(g * (1 + lag) - lag * (1 - k));
+                    double pull = EI(gj) * 0.65 + gj * 0.35;
+                    double x = Lerp(baseX, 0, pull);
+                    double near = Clamp(-x / funnel);
+                    double shape = Lerp(pin, 1, near * near * (3 - 2 * near));
+                    double w = s * sc * Lerp(1, shape, Clamp(g * 2.2));
+                    xs[j] = x; ws[j] = w;
+                }
+                for (int j = 0; j < N; j++)
+                {
+                    var poly = _strips[j];
+                    double xa = xs[j], xb = Math.Max(xs[j + 1], xa + 0.01) + 0.4; // um tiquinho de sobra contra frestas
+                    poly.Points = new PointCollection(4) { new(xa, -ws[j] / 2), new(xb, -ws[j + 1] / 2), new(xb, ws[j + 1] / 2), new(xa, ws[j] / 2) };
+                    poly.Visibility = Visibility.Visible;
+                }
+                Root.Opacity = p < 0 ? 1 : 1 - Clamp((g - 0.9) / 0.1);
+            }
         }
 
         static Geometry Arc(double cx, double cy, double r, double a0, double a1)
