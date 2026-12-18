@@ -68,6 +68,7 @@ namespace Utilo.Addons.PastasBarra
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             AllowDrop = true;
             _stage.Children.Add(_row);
+            PreviewMouseRightButtonDown += (_, __) => BeforeMenu();
             _stage.RenderTransform = _stageMove;
             _stage.Clip = _stageClip;
             Content = new Grid { ClipToBounds = true, Children = { _stage } };
@@ -183,8 +184,9 @@ namespace Utilo.Addons.PastasBarra
                 if (bridge == IntPtr.Zero || !GetWindowRect(bridge, out var br)) return;
                 GetWindowRect(_hwnd, out var me);
                 bool hide = FullscreenInFront() || !IsWindowVisible(FindWindow("Shell_TrayWnd", null));
-                if (hide) { if (IsVisible) Hide(); _preview.Hide(); return; }
-                if (!IsVisible) Show();
+                // esconde e mostra direto na janela (sem ativar nada e sem trocar o estado da janela no WPF)
+                if (hide) { if (IsWindowVisible(_hwnd)) ShowWindow(_hwnd, 0 /*HIDE*/); _preview.Hide(); return; }
+                if (!IsWindowVisible(_hwnd)) { ShowWindow(_hwnd, 4 /*SHOWNOACTIVATE*/); SetWindowPos(_hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); }
                 int x = br.L + _offsetX, y = br.T;
                 if (me.L != x || me.T != y)
                 {
@@ -219,13 +221,15 @@ namespace Utilo.Addons.PastasBarra
         static bool FullscreenInFront()
         {
             var fg = GetForegroundWindow();
-            if (fg == IntPtr.Zero || fg == GetShellWindow() || IsZoomed(fg)) return false;
+            if (fg == IntPtr.Zero || fg == GetShellWindow() || IsZoomed(fg) || !IsWindowVisible(fg)) return false;
+            // menu Iniciar, pesquisa, central de notificações: janelas do sistema do tamanho da tela que não são tela cheia
+            if (DwmGetWindowAttribute(fg, 14 /*CLOAKED*/, out int cloaked, 4) == 0 && cloaked != 0) return false;
             var cls = Shell.ClassOf(fg);
-            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "ApplicationFrameWindow") return false;
             if (!GetWindowRect(fg, out var r)) return false;
             var m = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
             if (!(r.L <= m.Left && r.T <= m.Top && r.R >= m.Right && r.B >= m.Bottom)) return false;
-            return SHQueryUserNotificationState(out int state) != 0 || state is 2 /*BUSY*/ or 3 /*D3D*/ or 4 /*PRESENTATION*/;
+            return SHQueryUserNotificationState(out int state) == 0 && state is 2 /*BUSY*/ or 3 /*D3D*/ or 4 /*PRESENTATION*/;
         }
 
         // ---------------- desenho ----------------
@@ -483,7 +487,7 @@ namespace Utilo.Addons.PastasBarra
         /// <summary>A pasta sob este ponto da tela (pixels), ou nula.</summary>
         public Folder FolderAt(int x, int y)
         {
-            if (_hwnd == IntPtr.Zero || !IsVisible) return null;
+            if (_hwnd == IntPtr.Zero || !IsWindowVisible(_hwnd)) return null;
             foreach (var (folder, el, _) in _targets)
             {
                 try
@@ -601,7 +605,7 @@ namespace Utilo.Addons.PastasBarra
 
         void Hover(FrameworkElement tile, Func<List<Win>> wins)
         {
-            if (_dragging) return;
+            if (_dragging || MenuUp()) return;
             _hoverTile = tile; _hoverWins = wins;
             _hideTimer.Stop();
             if (_preview.IsVisible) ShowPreview();
@@ -616,7 +620,7 @@ namespace Utilo.Addons.PastasBarra
 
         void ShowPreview()
         {
-            if (_dragging || _hoverTile == null || !_hoverTile.IsMouseOver) return;
+            if (_dragging || MenuUp() || _hoverTile == null || !_hoverTile.IsMouseOver) return;
             var wins = _hoverWins?.Invoke() ?? new();
             if (wins.Count == 0) { _preview.Hide(); return; }
             var p = _hoverTile.PointToScreen(new Point(_hoverTile.ActualWidth / 2, 0));
@@ -637,29 +641,40 @@ namespace Utilo.Addons.PastasBarra
 
         // ---------------- menus ----------------
 
+        DateTime _menuAt;
+
+        /// <summary>Menu do botão direito aberto (ou acabou de abrir): nada de prévia por cima dele.</summary>
+        bool MenuUp() => DateTime.UtcNow - _menuAt < TimeSpan.FromMilliseconds(500)
+            || (Application.Current?.Windows.OfType<TrayMenu>().Any(w => w.IsVisible) ?? false);
+
+        void BeforeMenu()
+        {
+            _menuAt = DateTime.UtcNow;
+            _hoverTimer.Stop(); _hideTimer.Stop();
+            _preview.Hide();
+        }
+
         void FolderMenu(Folder f)
         {
-            _preview.Hide();
-            var items = new List<TrayMenu.Item>();
-            if (f.Apps.Count > 0)
-                items.Add(f.Collapsed
-                    ? new TrayMenu.Item { Glyph = "\uE8A7", Text = "Abrir pasta", Act = () => SetCollapsed(f, false) }
-                    : new TrayMenu.Item { Glyph = "\uE76B", Text = "Fechar pasta", Act = () => SetCollapsed(f, true) });
+            BeforeMenu();
             var wins = WinsOf(f);
-            if (wins.Count > 0)
-                items.Add(new TrayMenu.Item { Glyph = "\uE8BB", Text = wins.Count == 1 ? "Fechar janela" : "Fechar todas as janelas", Act = () => wins.ForEach(w => OpenWindows.Close(w.Handle)) });
-            items.Add(TrayMenu.Item.Sep());
-            items.Add(new TrayMenu.Item { Glyph = "\uE790", Text = "Cor e estilo", Act = () => OptionsRequested?.Invoke(f.Id) });
-            items.Add(new TrayMenu.Item { Glyph = "\uE713", Text = "Opções da pasta", Act = () => OptionsRequested?.Invoke(f.Id) });
-            items.Add(TrayMenu.Item.Sep());
-            items.Add(new TrayMenu.Item { Glyph = "\uE8F4", Text = "Nova pasta", Act = () => { Settings.Current.Folders.Add(new Folder { Name = "Pasta " + (Settings.Current.Folders.Count + 1) }); Settings.Touch(); Resized?.Invoke(); } });
-            items.Add(new TrayMenu.Item { Glyph = "\uE74D", Text = "Excluir pasta", Act = () => { Settings.Current.Folders.Remove(f); Settings.Touch(); Resized?.Invoke(); } });
-            TrayMenu.Show(items);
+            TrayMenu.Show(new[]
+            {
+                f.Collapsed || f.Apps.Count == 0
+                    ? new TrayMenu.Item { Glyph = "\uE8A7", Text = "Abrir pasta", Act = () => SetCollapsed(f, false) }
+                    : new TrayMenu.Item { Glyph = "\uE76B", Text = "Fechar pasta", Act = () => SetCollapsed(f, true) },
+                new TrayMenu.Item { Glyph = "\uE8BB", Text = "Fechar todas as janelas", Act = () => wins.ForEach(w => OpenWindows.Close(w.Handle)) },
+                TrayMenu.Item.Sep(),
+                new TrayMenu.Item { Glyph = "\uE790", Text = "Cor e estilo", Act = () => OptionsRequested?.Invoke(f.Id) },
+                new TrayMenu.Item { Glyph = "\uE713", Text = "Opções da pasta", Act = () => OptionsRequested?.Invoke(f.Id) },
+                TrayMenu.Item.Sep(),
+                new TrayMenu.Item { Glyph = "\uE74D", Text = "Excluir pasta", Act = () => { Settings.Current.Folders.Remove(f); Settings.Touch(); Resized?.Invoke(); } },
+            });
         }
 
         void AppMenu(Folder f, AppRef a)
         {
-            _preview.Hide();
+            BeforeMenu();
             var items = new List<TrayMenu.Item> { new() { Glyph = "\uE8A7", Text = WinsOf(a).Count > 0 ? "Nova janela" : "Abrir", Act = () => OpenWindows.Launch(a) } };
             var wins = WinsOf(a);
             if (wins.Count > 0)
@@ -680,6 +695,8 @@ namespace Utilo.Addons.PastasBarra
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
         [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);

@@ -30,6 +30,10 @@ namespace Utilo.Addons.Moldura
             });
             int pref = 1; // DWMWCP_DONOTROUND: a faixa já tem o próprio desenho
             DwmSetWindowAttribute(Handle, 33, ref pref, 4);
+            // a "espiada" das miniaturas da barra (parar o mouse em cima de uma prévia) esconde todas as janelas menos
+            // a espiada: a moldura fica de fora e continua na tela
+            int peek = 1;
+            DwmSetWindowAttribute(Handle, 12 /*DWMWA_EXCLUDED_FROM_PEEK*/, ref peek, 4);
         }
 
         public bool Alive => Handle != IntPtr.Zero && IsWindow(Handle);

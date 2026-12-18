@@ -7,7 +7,7 @@
 //
 // Regras para nunca derrubar o Explorer:
 //  - nenhuma exceção sai daqui (todo ponto de entrada tem try/catch);
-//  - só desloca o desenho dos ícones (RenderTransform), nunca o layout; volta a 0 quando o Utilo pede 0 ou some;
+//  - só mexe na margem de um ícone (guarda a original e devolve quando o Utilo pede 0 ou some);
 //  - se a estrutura da barra não for a esperada, não faz nada.
 
 #include <windows.h>
@@ -57,6 +57,9 @@ namespace
         event_token renderToken{}, sizeToken{}, layoutToken{};
         LONG lastLeft = 0, lastTop = 0, lastWidth = -1, lastHeight = 0;
         bool infoDone = false;
+        weak_ref<FrameworkElement> marked{ nullptr };  // o ícone que está com a margem do espaço
+        Thickness markedOriginal{};
+        bool markedRight = false;
     };
 
     SRWLOCK g_lock = SRWLOCK_INIT;
@@ -94,16 +97,6 @@ namespace
         return v != 0;
     }
 
-    // Desloca um ícone para o lado sem mexer no layout da barra. Usa a "Translation" da composição: a barra usa a
-    // RenderTransform dos ícones para o arrastar dela, então as duas coisas não brigam.
-    void Shift(UIElement const& e, double x)
-    {
-        auto t = e.Translation();
-        if (std::fabs(t.x - (float)x) < 0.01f) return;
-        t.x = (float)x;
-        e.Translation(t);
-    }
-
     struct Item { UIElement e{ nullptr }; float x = 0, w = 0; bool task = false; bool start = false; hstring cls, id; };
 
     // Os ícones da fileira (botão Iniciar, Pesquisa, apps...) com a posição de layout de cada um.
@@ -129,33 +122,64 @@ namespace
         return items;
     }
 
-    // Abre o espaço: os ícones antes dos apps vão meio espaço para a esquerda e os apps meio para a direita (barra
-    // centralizada), ou só os apps vão para a direita (barra à esquerda). O espaço fica logo antes do primeiro app.
+    // Abre o espaço com a margem de um ícone só: o primeiro app ganha margem à esquerda (ou o último ícone ganha à
+    // direita, se não houver apps). A própria barra refaz o layout: com os ícones centralizados, os da esquerda vão
+    // meio espaço para a esquerda e os apps meio para a direita, e as animações e o arrastar da barra continuam sendo
+    // só dela (nada de deslocar o desenho dos ícones por fora).
+    void Unmark(Row& row)
+    {
+        if (auto old = row.marked.get())
+        {
+            try { old.Margin(row.markedOriginal); } catch (...) {}
+        }
+        row.marked = nullptr;
+    }
+
     void Apply(Row& row, bool force)
     {
         auto rep = row.el.get();
         if (!rep || !g_shared) return;
         if (g_applying) return;
+        if (g_shared->freeze && !force) return; // a pessoa está arrastando um ícone da barra: nada se mexe
         g_applying = true;
         try
         {
             auto items = Items(rep);
             double gap = row.current;
-            float startX = -1e9f, anchor = 1e9f, end = -1e9f;
+            float startX = -1e9f;
             for (auto& it : items) if (it.start) startX = std::max(startX, it.x);
-            if (startX < -1e8f) startX = -1e9f;
+            Item* anchor = nullptr;
+            Item* last = nullptr;
             for (auto& it : items)
             {
                 if (it.x + 0.5f < startX) continue;
-                if (it.task) anchor = std::min(anchor, it.x);
-                end = std::max(end, it.x + it.w);
+                if (it.task && (!anchor || it.x < anchor->x)) anchor = &it;
+                if (!last || it.x > last->x) last = &it;
             }
-            if (anchor > 1e8f) anchor = end > -1e8f ? end : 0; // nenhum app na barra: o espaço vai no fim
-            double before = g_centered ? -gap / 2 : 0, after = g_centered ? gap / 2 : gap;
-            for (auto& it : items)
+            Item* target = anchor ? anchor : last;
+            bool right = !anchor;
+            FrameworkElement fe{ nullptr };
+            if (target) fe = target->e.try_as<FrameworkElement>();
+
+            // a margem fica num ícone só: se o primeiro app mudou (abriu, fechou, foi arrastado), troca de ícone
+            auto marked = row.marked.get();
+            if (marked && (!fe || marked != fe || row.markedRight != right)) { Unmark(row); marked = nullptr; }
+            if (gap < 0.01)
             {
-                double dx = it.x + 0.5f < startX ? 0 : it.x + 0.5f < anchor ? before : after;
-                Shift(it.e, dx);
+                if (marked) Unmark(row);
+            }
+            else if (fe)
+            {
+                if (!marked)
+                {
+                    row.marked = make_weak(fe);
+                    row.markedOriginal = fe.Margin();
+                    row.markedRight = right;
+                }
+                auto m = row.markedOriginal;
+                if (right) m.Right += gap; else m.Left += gap;
+                auto now = fe.Margin();
+                if (std::fabs(now.Left - m.Left) > 0.01 || std::fabs(now.Right - m.Right) > 0.01) fe.Margin(m);
             }
 
             if (!row.infoDone && !items.empty())
@@ -173,7 +197,7 @@ namespace
                 g_shared->info[255] = 0;
             }
 
-            // onde o espaço ficou, em pixels da tela
+            // onde o espaço ficou, em pixels da tela (pelo layout já feito: a margem aplicada agora)
             auto root = rep.XamlRoot();
             HWND bridge = PrimaryBridge();
             RECT br{};
@@ -181,8 +205,27 @@ namespace
             {
                 double scale = root.RasterizationScale();
                 auto pt = rep.TransformToVisual(nullptr).TransformPoint({ 0, 0 });
-                LONG left = br.left + (LONG)std::lround((pt.X + anchor + before) * scale);
-                LONG width = (LONG)std::lround(gap * scale);
+                LONG n = 0;
+                for (auto& it : items)
+                {
+                    if (n >= UTILO_BARRA_ITEMS) break;
+                    auto& slot = g_shared->items[n++];
+                    slot.left = br.left + (LONG)std::lround((pt.X + it.x) * scale);
+                    slot.right = br.left + (LONG)std::lround((pt.X + it.x + it.w) * scale);
+                    wcsncpy(slot.id, it.id.c_str(), 123);
+                    slot.id[123] = 0;
+                }
+                g_shared->itemCount = n;
+
+                double applied = 0, gx = 0;
+                if (target && fe && row.marked.get() == fe)
+                {
+                    auto m = fe.Margin();
+                    applied = right ? m.Right - row.markedOriginal.Right : m.Left - row.markedOriginal.Left;
+                    gx = right ? target->x + target->w : target->x - applied;
+                }
+                LONG left = br.left + (LONG)std::lround((pt.X + gx) * scale);
+                LONG width = (LONG)std::lround(applied * scale);
                 LONG top = br.top, height = br.bottom - br.top;
                 if (force || left != row.lastLeft || width != row.lastWidth || top != row.lastTop || height != row.lastHeight)
                 {
@@ -270,6 +313,126 @@ namespace
         {
             if (!g_dispatcher) return;
             g_dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [fn]() { try { fn(); } catch (...) { SetError(E_FAIL); } });
+        }
+        catch (...) { SetError(E_FAIL); }
+    }
+
+    // ---------------- "Nova pasta" no menu da área vazia da barra ----------------
+    // O menu do botão direito na barra (Gerenciador de Tarefas, Configurações da barra de tarefas) é um menu comum do
+    // Windows. A chamada que mostra o menu é desviada para cá: se for esse menu e o Utilo estiver aberto, "Nova pasta"
+    // entra no topo; a escolha volta para o Utilo e o resto segue como sempre.
+
+    const UINT CMD_NOVA = 0x7A51;
+    using TrackEx = BOOL(WINAPI*)(HMENU, UINT, int, int, HWND, LPTPMPARAMS);
+    TrackEx g_trackEx;
+
+    bool UtiloAlive()
+    {
+        if (!g_shared || !g_shared->utiloPid) return false;
+        HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)g_shared->utiloPid);
+        if (!p) return false;
+        bool alive = WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
+        CloseHandle(p);
+        return alive;
+    }
+
+    bool IsTaskbarMenu(HMENU m, HWND owner)
+    {
+        HWND root = owner ? GetAncestor(owner, GA_ROOT) : nullptr;
+        wchar_t cls[64]{};
+        if (!root || !GetClassNameW(root, cls, 64) || wcscmp(cls, L"Shell_TrayWnd") != 0) return false;
+        int n = GetMenuItemCount(m);
+        if (n <= 0 || n > 12) return false;
+        for (int i = 0; i < n; i++)
+        {
+            wchar_t text[128]{};
+            if (GetMenuStringW(m, i, text, 128, MF_BYPOSITION) <= 0) continue;
+            _wcslwr(text);
+            if (wcsstr(text, L"barra de tarefas") || wcsstr(text, L"taskbar")) return true;
+        }
+        return false;
+    }
+
+    BOOL WINAPI HookTrackEx(HMENU m, UINT flags, int x, int y, HWND owner, LPTPMPARAMS params)
+    {
+        bool ours = false;
+        try { ours = g_trackEx && IsTaskbarMenu(m, owner) && UtiloAlive(); } catch (...) {}
+        if (!ours) return g_trackEx(m, flags, x, y, owner, params);
+        InsertMenuW(m, 0, MF_BYPOSITION | MF_STRING, CMD_NOVA, L"Nova pasta");
+        InsertMenuW(m, 1, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
+        BOOL r = g_trackEx(m, flags | TPM_RETURNCMD, x, y, owner, params);
+        DeleteMenu(m, CMD_NOVA, MF_BYCOMMAND);
+        DeleteMenu(m, 0, MF_BYPOSITION); // o separador
+        if ((UINT)r == CMD_NOVA)
+        {
+            HWND to = g_shared ? (HWND)(LONG_PTR)g_shared->utiloHwnd : nullptr;
+            if (to && IsWindow(to)) PostMessageW(to, g_msg, 1 /*nova pasta*/, 0);
+            return (flags & TPM_RETURNCMD) ? 0 : TRUE;
+        }
+        if (flags & TPM_RETURNCMD) return r;
+        if (r && !(flags & TPM_NONOTIFY)) PostMessageW(owner, WM_COMMAND, (WPARAM)r, 0);
+        return r ? TRUE : FALSE;
+    }
+
+    BOOL WINAPI HookTrack(HMENU m, UINT flags, int x, int y, int, HWND owner, const RECT*)
+    {
+        return HookTrackEx(m, flags, x, y, owner, nullptr);
+    }
+
+    // troca o endereço de TrackPopupMenu(Ex) na tabela de importação de um módulo (importação normal e atrasada)
+    int PatchModule(HMODULE mod)
+    {
+        int patched = 0;
+        if (!mod) return 0;
+        auto base = (BYTE*)mod;
+        auto dos = (IMAGE_DOS_HEADER*)base;
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+        auto nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+        auto patchThunks = [&](IMAGE_THUNK_DATA* names, IMAGE_THUNK_DATA* iat)
+        {
+            for (; names->u1.AddressOfData; names++, iat++)
+            {
+                if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
+                auto byName = (IMAGE_IMPORT_BY_NAME*)(base + names->u1.AddressOfData);
+                void* hook = nullptr;
+                if (strcmp((char*)byName->Name, "TrackPopupMenuEx") == 0) hook = (void*)&HookTrackEx;
+                else if (strcmp((char*)byName->Name, "TrackPopupMenu") == 0) hook = (void*)&HookTrack;
+                if (!hook) continue;
+                DWORD old;
+                if (VirtualProtect(&iat->u1.Function, sizeof(void*), PAGE_READWRITE, &old))
+                {
+                    iat->u1.Function = (ULONG_PTR)hook;
+                    VirtualProtect(&iat->u1.Function, sizeof(void*), old, &old);
+                    patched++;
+                }
+            }
+        };
+        auto& imp = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        if (imp.VirtualAddress)
+            for (auto d = (IMAGE_IMPORT_DESCRIPTOR*)(base + imp.VirtualAddress); d->Name; d++)
+                if (d->OriginalFirstThunk)
+                    patchThunks((IMAGE_THUNK_DATA*)(base + d->OriginalFirstThunk), (IMAGE_THUNK_DATA*)(base + d->FirstThunk));
+        auto& dl = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT];
+        if (dl.VirtualAddress)
+            for (auto d = (IMAGE_DELAYLOAD_DESCRIPTOR*)(base + dl.VirtualAddress); d->DllNameRVA; d++)
+                if (d->ImportNameTableRVA)
+                    patchThunks((IMAGE_THUNK_DATA*)(base + d->ImportNameTableRVA), (IMAGE_THUNK_DATA*)(base + d->ImportAddressTableRVA));
+        return patched;
+    }
+
+    LONG g_menuHooked;
+
+    void HookTaskbarMenu()
+    {
+        if (InterlockedExchange(&g_menuHooked, 1)) return;
+        try
+        {
+            g_trackEx = (TrackEx)GetProcAddress(GetModuleHandleW(L"user32.dll"), "TrackPopupMenuEx");
+            if (!g_trackEx) return;
+            int n = 0;
+            for (auto name : { (const wchar_t*)nullptr, L"Taskbar.dll", L"Taskbar.View.dll", L"twinui.pcshell.dll" })
+                n += PatchModule(name ? GetModuleHandleW(name) : GetModuleHandleW(nullptr));
+            if (g_shared) g_shared->menuHooks = n;
         }
         catch (...) { SetError(E_FAIL); }
     }
@@ -412,6 +575,7 @@ namespace
                 auto cb = make_self<Callback>();
                 cb->diag = diag;
                 StartWatch();
+                HookTaskbarMenu();
                 // AdviseVisualTreeChange espera o fio da interface: tem que ser chamado de outro fio
                 struct Ctx { com_ptr<IVisualTreeService3> svc; com_ptr<Callback> cb; };
                 auto ctx = new Ctx{ svc, cb };

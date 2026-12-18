@@ -23,10 +23,19 @@ namespace Utilo.Addons.PastasBarra
             public int tapPid, heartbeat, found, gapSeq;
             public int gapLeft, gapTop, gapWidth, gapHeight, scalePct, error;
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string info;
+            public int freeze, menuHooks, itemCount;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 24)] public Item[] items;
+        }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)]
+        public struct Item
+        {
+            public int left, right;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 124)] public string id;
         }
 
         // nomes com versão: uma parte antiga que ainda esteja presa no Explorer não ouve a nova
-        const string MapName = @"Local\UtiloPastasBarra3", WantName = @"Local\UtiloPastasBarraWant3", GapMessage = "UtiloPastasBarraGap3";
+        const string MapName = @"Local\UtiloPastasBarra4", WantName = @"Local\UtiloPastasBarraWant4", GapMessage = "UtiloPastasBarraGap4";
         static readonly Guid TapClsid = new("6B1F3C52-7E1A-4C0B-9C3E-2F7A51D0B7A4");
 
         static IntPtr _map, _view, _want;
@@ -39,6 +48,8 @@ namespace Utilo.Addons.PastasBarra
         public static event Action GapChanged;
         /// <summary>O Explorer reiniciou (a barra foi recriada).</summary>
         public static event Action ExplorerRestarted;
+        /// <summary>"Nova pasta" escolhido no menu do botão direito da barra.</summary>
+        public static event Action NewFolderRequested;
         /// <summary>A proteção desligou a extensão.</summary>
         public static event Action<string> Tripped;
 
@@ -85,6 +96,25 @@ namespace Utilo.Addons.PastasBarra
             Put(12, Environment.ProcessId);
             Put(16, _receiver != null ? (int)(long)_receiver.Handle : 0);
             if (_want != IntPtr.Zero) SetEvent(_want);
+        }
+
+        static readonly int FreezeOffset = (int)Marshal.OffsetOf<Shared>(nameof(Shared.freeze));
+
+        /// <summary>Arrastar um ícone da própria barra: a parte do Explorer não mexe nos ícones até soltar.</summary>
+        public static void Freeze(bool on)
+        {
+            Put(FreezeOffset, on ? 1 : 0);
+            if (!on && _want != IntPtr.Zero) SetEvent(_want);
+        }
+
+        /// <summary>O ícone da barra neste ponto da tela (AutomationId, "Appid: ..." nos apps), ou nulo.</summary>
+        public static string ItemAt(int x)
+        {
+            var s = Read();
+            if (s.items == null) return null;
+            for (int i = 0; i < Math.Min(s.itemCount, s.items.Length); i++)
+                if (x >= s.items[i].left && x < s.items[i].right) return s.items[i].id;
+            return null;
         }
 
         /// <summary>A parte do Explorer está carregada no Explorer de agora e respondendo.</summary>
@@ -195,6 +225,7 @@ namespace Utilo.Addons.PastasBarra
 
             protected override void WndProc(ref Message m)
             {
+                if (m.Msg == _gap && _gap != 0 && m.WParam == (IntPtr)1) { try { NewFolderRequested?.Invoke(); } catch (Exception ex) { Shell.Log("nova pasta: " + ex.Message); } return; }
                 if (m.Msg == _gap && _gap != 0) { try { GapChanged?.Invoke(); } catch (Exception ex) { Shell.Log("espaço: " + ex.Message); } return; }
                 if (m.Msg == _taskbar && _taskbar != 0) { try { OnExplorerRestart(); } catch (Exception ex) { Shell.Log("explorer: " + ex.Message); } return; }
                 base.WndProc(ref m);

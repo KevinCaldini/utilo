@@ -41,6 +41,7 @@ namespace Utilo.Addons.PastasBarra
             Bridge.GapChanged += OnGap;
             Bridge.ExplorerRestarted += OnExplorerRestarted;
             Bridge.Tripped += OnTripped;
+            Bridge.NewFolderRequested += OnNewFolder;
             Settings.Changed += OnSettings;
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnTheme;
 
@@ -71,6 +72,7 @@ namespace Utilo.Addons.PastasBarra
             Bridge.GapChanged -= OnGap;
             Bridge.ExplorerRestarted -= OnExplorerRestarted;
             Bridge.Tripped -= OnTripped;
+            Bridge.NewFolderRequested -= OnNewFolder;
             Settings.Flush();
             OpenWindows.Stop();      // botões de volta na barra
             Bridge.Stop();           // espaço fechado na barra
@@ -139,8 +141,16 @@ namespace Utilo.Addons.PastasBarra
         {
             if (_bar == null) return;
             var s = Bridge.Read();
-            if (!_infoLogged && !string.IsNullOrEmpty(s.info)) { _infoLogged = true; Shell.Log("fileira: " + s.info.Trim()); }
+            if (!_infoLogged && !string.IsNullOrEmpty(s.info)) { _infoLogged = true; Shell.Log("fileira: " + s.info.Trim() + $" | menu da barra: {s.menuHooks}"); }
             _bar.Place(s);
+        }
+
+        /// <summary>"Nova pasta" no menu da área vazia da barra: pasta vazia na barra, pronta para receber apps.</summary>
+        static void OnNewFolder()
+        {
+            var c = Settings.Current;
+            c.Folders.Add(new Folder { Name = "Pasta " + (c.Folders.Count + 1) });
+            Settings.Touch();
         }
 
         static void OnExplorerRestarted()
