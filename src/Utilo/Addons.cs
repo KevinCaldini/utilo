@@ -403,7 +403,16 @@ namespace Utilo
                 System.Runtime.InteropServices.Marshal.WriteInt32(view, 12, 0); // nenhum Utilo
                 ev = OpenEvent(0x0002 /*EVENT_MODIFY_STATE*/, false, @"Local\UtiloPastasBarraWant4");
                 if (ev != IntPtr.Zero) SetEvent(ev);
-                Log.Write("pastas na barra: a parte que ficou no Explorer devolveu o espaço da barra (some de vez quando o Explorer reiniciar)");
+                int tap = System.Runtime.InteropServices.Marshal.ReadInt32(view, 20);
+                Log.Write($"pastas na barra: a parte que ficou no Explorer ({tap}) devolveu o espaço da barra");
+                // a margem pode ter ficado presa num ícone que ela já não acompanha: o Explorer reinicia uma vez e ela sai de vez
+                var mark = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "explorer-reiniciado.txt");
+                string done = File.Exists(mark) ? File.ReadAllText(mark).Trim() : "";
+                if (tap > 0 && done != tap.ToString())
+                {
+                    File.WriteAllText(mark, tap.ToString());
+                    System.Threading.Tasks.Task.Run(() => RestartExplorer(tap));
+                }
             }
             catch (Exception ex) { Log.Write("pastas na barra (Explorer): " + ex.Message); }
             finally
@@ -412,6 +421,24 @@ namespace Utilo
                 if (map != IntPtr.Zero) CloseHandle(map);
                 if (ev != IntPtr.Zero) CloseHandle(ev);
             }
+        }
+
+        static void RestartExplorer(int pid)
+        {
+            try
+            {
+                System.Threading.Thread.Sleep(4000);
+                using var p = System.Diagnostics.Process.GetProcessById(pid);
+                if (!string.Equals(p.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase)) return;
+                p.Kill();
+                p.WaitForExit(5000);
+                // o Windows costuma abrir o Explorer sozinho; se não abrir, abre aqui
+                System.Threading.Thread.Sleep(2500);
+                if (System.Diagnostics.Process.GetProcessesByName("explorer").Length == 0)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+                Log.Write("pastas na barra: Explorer reiniciado para tirar a parte que tinha ficado nele");
+            }
+            catch (Exception ex) { Log.Write("pastas na barra (reiniciar Explorer): " + ex.Message); }
         }
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr OpenFileMapping(uint access, bool inherit, string name);

@@ -173,18 +173,18 @@ namespace Utilo.Addons.Animacoes
         {
             var o = st.Dip(origin);
             var work = st.Dip(st.Mon.Work);
-            const double S = 150;
-            // o buraco abre ao lado do item (para cima e à direita), sempre inteiro dentro do monitor
-            double hx = Math.Clamp(o.X + 140, work.Left + S, work.Right - S);
-            double hy = Math.Clamp(o.Y - 80, work.Top + S, work.Bottom - S);
-            if (Math.Abs(hx - o.X) < 60 && Math.Abs(hy - o.Y) < 60) hx = Math.Clamp(o.X - 140, work.Left + S, work.Right - S);
+            const double S = 78; // a esfera fica do tamanho da lixeira
+            // o buraco abre ao lado do item, na mesma altura, sempre inteiro dentro do monitor
+            double hx = Math.Clamp(o.X + 96, work.Left + S, work.Right - S);
+            double hy = Math.Clamp(o.Y, work.Top + S, work.Bottom - S);
+            if (Math.Abs(hx - o.X) < 50) hx = Math.Clamp(o.X - 96, work.Left + S, work.Right - S);
             var hc = new Point(hx, hy);
 
             // esfera preta fosca (como a referência): sem disco de acreção, só uma sombra clara e suave em volta
             // para separar a esfera do fundo, e dois reflexos foscos e apagados dentro
             var hole = new Canvas { Width = S * 1.4, Height = S * 1.4 };
             double c = S * 0.7;
-            var halo = new Ellipse { Width = S * 0.98, Height = S * 0.98, Fill = B("#D7DBE1", 0.38), Effect = new BlurEffect { Radius = 16 } };
+            var halo = new Ellipse { Width = S * 0.98, Height = S * 0.98, Fill = B("#D7DBE1", 0.14), Effect = new BlurEffect { Radius = 8 } };
             At(halo, c - S * 0.49, c - S * 0.49);
             var disc = new Ellipse { Width = S * 0.86, Height = S * 0.86 };
             var dg = new RadialGradientBrush { GradientOrigin = new Point(0.34, 0.3), Center = new Point(0.42, 0.4), RadiusX = 0.72, RadiusY = 0.72 };
@@ -200,8 +200,8 @@ namespace Utilo.Addons.Animacoes
             var stroke = new PathFigure { StartPoint = new Point(c - S * 0.2, c + S * 0.12), IsFilled = false };
             stroke.Segments.Add(new BezierSegment(new Point(c - S * 0.24, c - S * 0.06), new Point(c - S * 0.2, c - S * 0.2), new Point(c - S * 0.08, c - S * 0.27), true));
             var left = new PathGeometry(); left.Figures.Add(stroke); left.Freeze();
-            swirl.Children.Add(new Path { Data = left, Stroke = B("#4A4D54", 0.55), StrokeThickness = S * 0.085, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Effect = new BlurEffect { Radius = 7 } });
-            swirl.Children.Add(new Path { Data = Arc(c, c, S * 0.27, 10, 60), Stroke = B("#4A4D54", 0.45), StrokeThickness = S * 0.075, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Effect = new BlurEffect { Radius = 7 } });
+            swirl.Children.Add(new Path { Data = left, Stroke = B("#4A4D54", 0.55), StrokeThickness = S * 0.085, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Effect = new BlurEffect { Radius = 4 } });
+            swirl.Children.Add(new Path { Data = Arc(c, c, S * 0.27, 10, 60), Stroke = B("#4A4D54", 0.45), StrokeThickness = S * 0.075, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Effect = new BlurEffect { Radius = 4 } });
             var spin = new RotateTransform(0, c, c);
             swirl.RenderTransform = spin;
             hole.Children.Add(halo); hole.Children.Add(disc); hole.Children.Add(veil); hole.Children.Add(swirl);
@@ -223,7 +223,7 @@ namespace Utilo.Addons.Animacoes
                 double close = EI(P(t, 1.02, 1.28));
                 double pulse = 1 + 0.06 * Math.Sin(Math.PI * P(t, 0.9, 1.04));
                 hs.ScaleX = hs.ScaleY = Math.Max(0, grow * pulse * (1 - close));
-                spin.Angle = 40 * t + 160 * close * close; // giro lento: a esfera quase parada
+                spin.Angle = 0; // parada: a esfera não gira
                 hole.Opacity = Clamp(P(t, 0, 0.12)) * (1 - P(t, 1.2, 1.3));
 
                 for (int i = 0; i < n; i++)
