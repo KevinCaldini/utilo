@@ -46,6 +46,7 @@ namespace Utilo.Addons.PastasBarra
 
             _bar = new Bar();
             _bar.Resized += RequestGap;
+            _bar.OptionsRequested += id => OpenOptions(id);
 
             _scan = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(1500) };
             _scan.Tick += (_, __) => Refresh(false);
@@ -63,6 +64,7 @@ namespace Utilo.Addons.PastasBarra
         {
             _running = false;
             Unhook();
+            NativeDrag.Stop();
             _scan?.Stop(); _soon?.Stop(); _retry?.Stop();
             Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnTheme;
             Settings.Changed -= OnSettings;
@@ -104,6 +106,7 @@ namespace Utilo.Addons.PastasBarra
                     _active = true;
                     _bar.Begin();
                     Hook();
+                    NativeDrag.Start(_bar);
                     _scan.Start();
                     Refresh(true);
                     RequestGap();
@@ -116,6 +119,7 @@ namespace Utilo.Addons.PastasBarra
             _active = false;
             _scan?.Stop();
             Unhook();
+            NativeDrag.Stop();
             Bridge.Want(0, 0);
             OpenWindows.RestoreAll();
             _bar?.Place(default);
@@ -124,7 +128,9 @@ namespace Utilo.Addons.PastasBarra
         static void RequestGap()
         {
             if (!_active) return;
-            Bridge.Want(_bar.WantedWidth(), 180);
+            int w = _bar.WantedWidth();
+            _bar.Expect(w);
+            Bridge.Want(w, 200);
         }
 
         static bool _infoLogged;
@@ -192,7 +198,13 @@ namespace Utilo.Addons.PastasBarra
                 _ui?.BeginInvoke(new Action(() => Refresh(true)));
         }
 
-        /// <summary>Confere as janelas abertas; só redesenha quando algo que aparece mudou.</summary>
+        static IntPtr _fg;
+        static string _layout;
+
+        /// <summary>
+        /// Confere as janelas abertas. Pastas, apps ou estilo mudaram: monta de novo. Só janelas abrindo, fechando ou
+        /// vindo para a frente: atualiza os tracinhos (sem redesenhar, nada pisca).
+        /// </summary>
         static void Refresh(bool force)
         {
             if (!_active || _bar == null) return;
@@ -202,13 +214,31 @@ namespace Utilo.Addons.PastasBarra
                 var open = OpenWindows.Open();
                 var grouped = open.Where(w => c.Folders.Any(f => f.Apps.Any(a => OpenWindows.Matches(a, w)))).ToList();
                 OpenWindows.Reconcile(grouped, c.HideButtons);
-                var fg = OpenWindows.GetForegroundWindow();
-                string sig = string.Join(",", grouped.Select(w => (long)w.Handle)) + "|" + (grouped.Any(w => w.Handle == fg) ? (long)fg : 0) + "|" + Look.SystemLight();
-                if (!force && sig == _signature) return;
+                var fg = Foreground();
+                string layout = Look.SystemLight().ToString();
+                string sig = string.Join(",", grouped.Select(w => (long)w.Handle)) + "|" + (grouped.Any(w => w.Handle == fg) ? (long)fg : 0);
+                if (force || layout != _layout) { _layout = layout; _signature = sig; _bar.Render(open, fg); return; }
+                if (sig == _signature) return;
                 _signature = sig;
-                _bar.Render(open, fg);
+                _bar.Update(open, fg);
             }
             catch (Exception ex) { Shell.Log("atualizar: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// A janela da frente para o tracinho azul. Clicar na barra, nas pastas ou na prévia não conta como trocar de
+        /// janela (a barra do Windows também não apaga o app por isso): fica a última janela de verdade.
+        /// </summary>
+        static IntPtr Foreground()
+        {
+            var h = OpenWindows.GetForegroundWindow();
+            if (h == IntPtr.Zero) return _fg;
+            GetWindowThreadProcessId(h, out uint pid);
+            if (pid == (uint)Environment.ProcessId) return _fg;
+            var cls = Shell.ClassOf(h);
+            if (cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "XamlExplorerHostIslandWindow" or "TaskListThumbnailWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland")
+                return _fg;
+            return _fg = h;
         }
 
         delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
@@ -271,5 +301,6 @@ namespace Utilo.Addons.PastasBarra
         [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
         [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     }
 }

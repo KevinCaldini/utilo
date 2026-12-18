@@ -20,9 +20,12 @@ namespace Utilo.Addons.PastasBarra
         const double SlotW = 208, SlotH = 128, Pad = 8;
         readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(Pad - 4, Pad - 2, Pad - 4, Pad) };
         readonly List<(Border host, IntPtr src, IntPtr thumb)> _items = new();
+        readonly Border _frame = new() { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         IntPtr _hwnd, _peeked, _peekWant;
         readonly System.Windows.Threading.DispatcherTimer _peek;
         public bool MouseInside;
+        /// <summary>Uma janela foi fechada pelo X da miniatura: a lista precisa ser montada de novo.</summary>
+        public event Action Changed;
 
         public Preview()
         {
@@ -31,7 +34,9 @@ namespace Utilo.Addons.PastasBarra
             UseLayoutRounding = true; FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 12;
             Left = -32000; Top = -32000;
             System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
-            Content = _row;
+            SizeChanged += (_, __) => Round();
+            _frame.Child = _row;
+            Content = _frame;
             // parado em cima de uma miniatura: a janela aparece na tela e as outras somem (como na barra do Windows)
             _peek = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) };
             _peek.Tick += (_, __) => { _peek.Stop(); Peek(_peekWant); };
@@ -42,7 +47,12 @@ namespace Utilo.Addons.PastasBarra
                 _hwnd = new WindowInteropHelper(this).Handle;
                 long ex = (long)GetWindowLongPtr(_hwnd, -20);
                 SetWindowLongPtr(_hwnd, -20, new IntPtr(ex | 0x80 /*TOOLWINDOW*/ | 0x08000000 /*NOACTIVATE*/));
-                int round = 2; DwmSetWindowAttribute(_hwnd, 33, ref round, 4);
+                // sem sombra nenhuma atrás da prévia: nada de moldura do DWM (é ela que traz a sombra) e cantos
+                // arredondados recortados na própria janela
+                int off = 1; DwmSetWindowAttribute(_hwnd, 33 /*CORNER_PREFERENCE*/, ref off, 4); // não arredondar (sem sombra)
+                int disabled = 1; DwmSetWindowAttribute(_hwnd, 2 /*NCRENDERING_POLICY*/, ref disabled, 4);
+                Bar.ExcludeFromPeek(_hwnd);
+                Round();
             };
         }
 
@@ -53,20 +63,42 @@ namespace Utilo.Addons.PastasBarra
             if (wins.Count == 0) { Hide(); return; }
             bool dark = !Look.SystemLight();
             Background = look.PreviewBack;
-            BorderBrush = look.PreviewLine; BorderThickness = new Thickness(1);
+            _frame.BorderBrush = look.PreviewLine;
             var fg = new SolidColorBrush(dark ? Color.FromRgb(0xF2, 0xF2, 0xF2) : Color.FromRgb(0x1A, 0x1A, 0x1A));
             var hover = new SolidColorBrush(dark ? Color.FromArgb(0x14, 255, 255, 255) : Color.FromArgb(0x0F, 0, 0, 0));
             foreach (var w in wins.Take(6))
             {
-                var title = new TextBlock { Text = w.Title, Foreground = fg, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 4, 6), VerticalAlignment = VerticalAlignment.Center };
+                var title = new TextBlock { Text = w.Title, Foreground = fg, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 24, 6), VerticalAlignment = VerticalAlignment.Center };
                 var head = new DockPanel();
                 var icon = new Image { Width = 16, Height = 16, Margin = new Thickness(4, 0, 4, 6), Source = ShellImage.Get(w.Exe, 16) };
                 DockPanel.SetDock(icon, Dock.Left);
                 head.Children.Add(icon); head.Children.Add(title);
                 var host = new Border { Width = SlotW - 16, Height = SlotH - 30, Background = Brushes.Transparent };
                 var stack = new StackPanel(); stack.Children.Add(head); stack.Children.Add(host);
-                var card = new Border { Width = SlotW, Padding = new Thickness(8, 8, 8, 8), Margin = new Thickness(4, 0, 4, 0), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = stack, Cursor = Cursors.Hand };
                 var target = w.Handle;
+                // X no canto de cima da miniatura (aparece ao passar o mouse): fecha aquela janela
+                var xFace = new Border { Width = 26, Height = 22, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent };
+                var close = new Grid { Width = 26, Height = 22, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -4, 0), Opacity = 0, Cursor = Cursors.Arrow, Background = Brushes.Transparent };
+                close.Children.Add(xFace);
+                close.Children.Add(new TextBlock { Text = "\uE8BB", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Foreground = fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+                close.MouseEnter += (_, __) => xFace.Background = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
+                close.MouseLeave += (_, __) => xFace.Background = Brushes.Transparent;
+                close.MouseLeftButtonUp += (_, e) =>
+                {
+                    e.Handled = true;
+                    Peek(IntPtr.Zero);
+                    OpenWindows.Close(target);
+                    // a janela pode perguntar se quer salvar: a lista é refeita logo depois
+                    var later = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+                    later.Tick += (_, __) => { later.Stop(); Changed?.Invoke(); };
+                    later.Start();
+                };
+                var layer = new Grid();
+                layer.Children.Add(stack);
+                layer.Children.Add(close);
+                var card = new Border { Width = SlotW, Padding = new Thickness(8, 8, 8, 8), Margin = new Thickness(4, 0, 4, 0), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = layer, Cursor = Cursors.Hand };
+                card.MouseEnter += (_, __) => close.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
+                card.MouseLeave += (_, __) => close.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)));
                 card.MouseEnter += (_, __) =>
                 {
                     card.Background = hover;
@@ -131,6 +163,16 @@ namespace Utilo.Addons.PastasBarra
             }
         }
 
+        void Round()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            GetWindowRect(_hwnd, out var r);
+            int dpi = GetDpiForWindow(_hwnd);
+            int rad = (int)Math.Round(16 * (dpi > 0 ? dpi / 96.0 : 1)); // 8 px de raio (o diâmetro vai aqui)
+            var rgn = CreateRoundRectRgn(0, 0, r.R - r.L + 1, r.B - r.T + 1, rad, rad);
+            if (SetWindowRgn(_hwnd, rgn, true) == 0) DeleteObject(rgn);
+        }
+
         /// <summary>Mostra só esta janela na tela (zero volta tudo ao normal).</summary>
         void Peek(IntPtr target)
         {
@@ -187,5 +229,9 @@ namespace Utilo.Addons.PastasBarra
         [DllImport("user32.dll")] static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern int GetDpiForWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
     }
 }

@@ -15,6 +15,9 @@ namespace Utilo.Addons.PastasBarra
         public IntPtr Handle;
         public string Exe;
         public string Title;
+        string _aumid;
+        /// <summary>Identidade do app no Windows (a mesma que a barra usa para agrupar); vazio quando não tem.</summary>
+        public string Aumid => _aumid ??= OpenWindows.AumidOf(Handle) ?? "";
     }
 
     /// <summary>
@@ -121,8 +124,12 @@ namespace Utilo.Addons.PastasBarra
         }
 
         /// <summary>As janelas abertas de um app da pasta (pelo programa que ele abre).</summary>
+        public const string AppsFolder = "shell:AppsFolder\\";
+
         public static bool Matches(AppRef app, Win w)
         {
+            if (app.Path.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase))
+                return w.Aumid.Length > 0 && string.Equals(w.Aumid, app.Path[AppsFolder.Length..], StringComparison.OrdinalIgnoreCase);
             var target = Target(app.Path);
             return target != null && string.Equals(target, w.Exe, StringComparison.OrdinalIgnoreCase);
         }
@@ -131,6 +138,7 @@ namespace Utilo.Addons.PastasBarra
         public static string Target(string path)
         {
             if (string.IsNullOrEmpty(path)) return null;
+            if (path.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase)) return null;
             if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return path;
             lock (_targets)
             {
@@ -172,11 +180,66 @@ namespace Utilo.Addons.PastasBarra
             finally { CloseHandle(proc); }
         }
 
+        /// <summary>AppUserModelID da janela (definido pela janela ou pelo pacote do app).</summary>
+        public static string AumidOf(IntPtr h)
+        {
+            try
+            {
+                var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+                if (SHGetPropertyStoreForWindow(h, ref iid, out var store) == 0 && store != null)
+                {
+                    try
+                    {
+                        var key = new PropKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+                        var pv = new PropVariant();
+                        if (store.GetValue(ref key, ref pv) == 0)
+                        {
+                            string v = pv.vt == 31 /*VT_LPWSTR*/ ? Marshal.PtrToStringUni(pv.p) : null;
+                            PropVariantClear(ref pv);
+                            if (!string.IsNullOrEmpty(v)) return v;
+                        }
+                    }
+                    finally { Marshal.ReleaseComObject(store); }
+                }
+            }
+            catch { }
+            // apps empacotados (loja, WinUI): a identidade vem do processo
+            GetWindowThreadProcessId(h, out uint pid);
+            var proc = pid == 0 ? IntPtr.Zero : OpenProcess(0x1000, false, pid);
+            if (proc == IntPtr.Zero) return null;
+            try
+            {
+                int n = 512;
+                var sb = new StringBuilder(n);
+                return GetApplicationUserModelId(proc, ref n, sb) == 0 ? sb.ToString() : null;
+            }
+            catch { return null; }
+            finally { CloseHandle(proc); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct PropKey { public Guid fmtid; public uint pid; }
+        [StructLayout(LayoutKind.Sequential)] struct PropVariant { public ushort vt, r1, r2, r3; public IntPtr p; public IntPtr p2; }
+
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out uint n);
+            [PreserveSig] int GetAt(uint i, out PropKey key);
+            [PreserveSig] int GetValue(ref PropKey key, ref PropVariant pv);
+        }
+
+        [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore store);
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant pv);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr process, ref int length, StringBuilder id);
+
         public static void Launch(AppRef app)
         {
             try { Process.Start(new ProcessStartInfo(app.Path) { UseShellExecute = true }); }
             catch (Exception ex) { Shell.Log("abrir " + app.Name + ": " + ex.Message); }
         }
+
+        /// <summary>Pede para a janela fechar (como o X dela: o app pode perguntar se quer salvar).</summary>
+        public static void Close(IntPtr h) => PostMessage(h, 0x0010 /*WM_CLOSE*/, IntPtr.Zero, IntPtr.Zero);
 
         /// <summary>Clique no app: traz a janela; se ela já está na frente, minimiza (como a barra do Windows).</summary>
         public static void Activate(IntPtr h)
@@ -215,6 +278,7 @@ namespace Utilo.Addons.PastasBarra
         delegate bool EnumProc(IntPtr h, IntPtr l);
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        public static bool IsVisible(IntPtr h) => IsWindowVisible(h);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
@@ -223,6 +287,7 @@ namespace Utilo.Addons.PastasBarra
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);

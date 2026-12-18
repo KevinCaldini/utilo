@@ -53,8 +53,8 @@ namespace
         double from = 0, to = 0;
         ULONGLONG start = 0;
         LONG duration = 0;
-        DispatcherTimer timer{ nullptr };
-        event_token sizeToken{}, layoutToken{};
+        bool animating = false;
+        event_token renderToken{}, sizeToken{}, layoutToken{};
         LONG lastLeft = 0, lastTop = 0, lastWidth = -1, lastHeight = 0;
         bool infoDone = false;
     };
@@ -94,24 +94,14 @@ namespace
         return v != 0;
     }
 
-    // Desloca um ícone para o lado sem mexer no layout da barra (só no desenho e no clique).
+    // Desloca um ícone para o lado sem mexer no layout da barra. Usa a "Translation" da composição: a barra usa a
+    // RenderTransform dos ícones para o arrastar dela, então as duas coisas não brigam.
     void Shift(UIElement const& e, double x)
     {
-        auto t = e.RenderTransform();
-        if (auto tt = t.try_as<TranslateTransform>()) { if (std::fabs(tt.X() - x) > 0.01) tt.X(x); return; }
-        if (auto ct = t.try_as<CompositeTransform>()) { if (std::fabs(ct.TranslateX() - x) > 0.01) ct.TranslateX(x); return; }
-        if (t)
-        {
-            // outro tipo de transformação: só troca se for a "nenhuma" (matriz identidade)
-            auto mt = t.try_as<MatrixTransform>();
-            if (!mt) return;
-            auto m = mt.Matrix();
-            if (m.M11 != 1 || m.M12 != 0 || m.M21 != 0 || m.M22 != 1 || m.OffsetX != 0 || m.OffsetY != 0) return;
-        }
-        if (std::fabs(x) < 0.01) return;
-        TranslateTransform n;
-        n.X(x);
-        e.RenderTransform(n);
+        auto t = e.Translation();
+        if (std::fabs(t.x - (float)x) < 0.01f) return;
+        t.x = (float)x;
+        e.Translation(t);
     }
 
     struct Item { UIElement e{ nullptr }; float x = 0, w = 0; bool task = false; bool start = false; hstring cls, id; };
@@ -212,7 +202,14 @@ namespace
         g_applying = false;
     }
 
-    // Anda a animação um passo (no fio da barra).
+    void StopAnim(Row& row)
+    {
+        if (!row.animating) return;
+        row.animating = false;
+        try { CompositionTarget::Rendering(row.renderToken); } catch (...) {}
+    }
+
+    // Anda a animação um passo (no fio da barra, a cada quadro da tela).
     void Tick(Row& row)
     {
         ULONGLONG now = GetTickCount64();
@@ -220,7 +217,7 @@ namespace
         double e = 1 - std::pow(1 - t, 3); // desacelera no fim, como as animações do Windows 11
         row.current = row.from + (row.to - row.from) * e;
         Apply(row, false);
-        if (t >= 1 && row.timer) row.timer.Stop();
+        if (t >= 1) StopAnim(row);
     }
 
     // Lê o pedido do Utilo e começa a animação (no fio da barra).
@@ -245,7 +242,7 @@ namespace
             if (want < 0) want = 0;
             if (want > 2000) want = 2000;
             g_centered = ReadCentered();
-            if (std::fabs(want - row->to) < 0.01 && (!row->timer || !row->timer.IsEnabled()))
+            if (std::fabs(want - row->to) < 0.01 && !row->animating)
             {
                 Apply(*row, true);
                 return;
@@ -254,14 +251,15 @@ namespace
             row->to = want;
             row->start = GetTickCount64();
             row->duration = g_shared->animMs < 0 ? 0 : std::min<LONG>(g_shared->animMs, 600);
-            if (!row->timer)
-            {
-                row->timer = DispatcherTimer();
-                row->timer.Interval(std::chrono::milliseconds(16));
-                row->timer.Tick([row](auto&&, auto&&) { try { Tick(*row); } catch (...) { SetError(E_FAIL); } });
-            }
             Tick(*row);
-            if (row->current != row->to) row->timer.Start();
+            if (std::fabs(row->current - row->to) > 0.01 && !row->animating)
+            {
+                row->animating = true;
+                row->renderToken = CompositionTarget::Rendering([row](auto&&, auto&&)
+                {
+                    try { Tick(*row); } catch (...) { SetError(E_FAIL); }
+                });
+            }
         }
         catch (...) { SetError(E_FAIL); }
     }

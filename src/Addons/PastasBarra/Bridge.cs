@@ -26,7 +26,7 @@ namespace Utilo.Addons.PastasBarra
         }
 
         // nomes com versão: uma parte antiga que ainda esteja presa no Explorer não ouve a nova
-        const string MapName = @"Local\UtiloPastasBarra2", WantName = @"Local\UtiloPastasBarraWant2", GapMessage = "UtiloPastasBarraGap2";
+        const string MapName = @"Local\UtiloPastasBarra3", WantName = @"Local\UtiloPastasBarraWant3", GapMessage = "UtiloPastasBarraGap3";
         static readonly Guid TapClsid = new("6B1F3C52-7E1A-4C0B-9C3E-2F7A51D0B7A4");
 
         static IntPtr _map, _view, _want;

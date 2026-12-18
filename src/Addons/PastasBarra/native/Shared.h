@@ -3,9 +3,9 @@
 #pragma once
 #include <windows.h>
 
-#define UTILO_BARRA_MAP   L"Local\\UtiloPastasBarra2"
-#define UTILO_BARRA_WANT  L"Local\\UtiloPastasBarraWant2"
-#define UTILO_BARRA_MSG   L"UtiloPastasBarraGap2"
+#define UTILO_BARRA_MAP   L"Local\\UtiloPastasBarra3"
+#define UTILO_BARRA_WANT  L"Local\\UtiloPastasBarraWant3"
+#define UTILO_BARRA_MSG   L"UtiloPastasBarraGap3"
 
 struct BarraShared
 {

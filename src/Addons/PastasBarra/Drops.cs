@@ -42,6 +42,15 @@ namespace Utilo.Addons.PastasBarra
             return n;
         }
 
+        /// <summary>Põe um app já identificado (veio da barra). Falso se já estava.</summary>
+        public static bool Add(Folder f, AppRef app)
+        {
+            if (f.Apps.Any(a => string.Equals(a.Path, app.Path, StringComparison.OrdinalIgnoreCase))) { Settings.Touch(); return false; }
+            f.Apps.Add(app);
+            Settings.Touch();
+            return true;
+        }
+
         static string NameOf(string path)
         {
             if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
