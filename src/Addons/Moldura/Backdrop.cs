@@ -141,6 +141,10 @@ namespace Utilo.Addons.Moldura
         readonly Color _bg;
         /// <summary>Conseguiu ler o papel de parede (senão os cantos ficam sem pintura, nunca pretos).</summary>
         public bool HasImage => _corners[0] != null;
+        /// <summary>Resumo dos pixels (para só redesenhar quando o papel de parede animado mudou nos cantos).</summary>
+        public long Hash { get; private set; }
+        /// <summary>Veio da tela (papel de parede animado), não do arquivo.</summary>
+        public bool Live { get; private set; }
 
         Photo(int monW, int monH, Color bg) { _monW = monW; _monH = monH; _bg = bg; _p = Math.Min(Patch, Math.Min(monW, monH) / 2); }
 
@@ -160,6 +164,92 @@ namespace Utilo.Addons.Moldura
             int i = (Math.Clamp(py, 0, _p - 1) * _p + Math.Clamp(px, 0, _p - 1)) * 4;
             b = a[i]; g = a[i + 1]; r = a[i + 2];
         }
+
+        /// <summary>
+        /// Papel de parede animado (Wallpaper Engine, Lively e parecidos): eles desenham numa janela atrás dos ícones e o
+        /// arquivo do Windows fica com a imagem antiga. Aqui a camada do papel de parede é fotografada pelo DWM (inclusive
+        /// a parte que está atrás das janelas) e só os 4 cantos do monitor ficam guardados.
+        /// </summary>
+        public static Photo FromScreen(Native.RECT mon)
+        {
+            var ph = new Photo(mon.Width, mon.Height, Color.FromRgb(0, 0, 0));
+            if (ph._p <= 0) return null;
+            var layer = LiveLayer();
+            if (layer == IntPtr.Zero) return null;
+            if (!Native.GetWindowRect(layer, out var wr) || wr.Width <= 0 || wr.Height <= 0) return null;
+            IntPtr screen = IntPtr.Zero, mem = IntPtr.Zero, dib = IntPtr.Zero, old = IntPtr.Zero;
+            try
+            {
+                screen = Native.GetDC(IntPtr.Zero);
+                mem = Native.CreateCompatibleDC(screen);
+                var bmi = new Native.BITMAPINFOHEADER { biSize = Marshal.SizeOf<Native.BITMAPINFOHEADER>(), biWidth = wr.Width, biHeight = -wr.Height, biPlanes = 1, biBitCount = 32 };
+                dib = Native.CreateDIBSection(mem, ref bmi, 0, out IntPtr bits, IntPtr.Zero, 0);
+                if (dib == IntPtr.Zero || bits == IntPtr.Zero) return null;
+                old = Native.SelectObject(mem, dib);
+                if (!PrintWindow(layer, mem, 2 /*PW_RENDERFULLCONTENT*/)) return null;
+                int p = ph._p, stride = wr.Width * 4;
+                long hash = 17; bool any = false;
+                for (int c = 0; c < 4; c++)
+                {
+                    int ox = mon.Left + ((c & 1) == 0 ? 0 : mon.Width - p) - wr.Left, oy = mon.Top + (c < 2 ? 0 : mon.Height - p) - wr.Top;
+                    var buf = new byte[p * p * 4];
+                    for (int y = 0; y < p; y++)
+                    {
+                        int sy = oy + y;
+                        for (int x = 0; x < p; x++)
+                        {
+                            int sx = ox + x, o = (y * p + x) * 4;
+                            if (sx < 0 || sy < 0 || sx >= wr.Width || sy >= wr.Height) { buf[o + 3] = 255; continue; }
+                            int v = Marshal.ReadInt32(bits, sy * stride + sx * 4);
+                            buf[o] = (byte)v; buf[o + 1] = (byte)(v >> 8); buf[o + 2] = (byte)(v >> 16); buf[o + 3] = 255;
+                            if ((v & 0xFFFFFF) != 0) any = true;
+                            if (((x | y) & 7) == 0) hash = hash * 31 + (v & 0xF0F0F0);
+                        }
+                    }
+                    ph._corners[c] = buf;
+                }
+                if (!any) return null; // a captura veio vazia: fica com o arquivo do papel de parede
+                ph.Hash = hash; ph.Live = true;
+                return ph;
+            }
+            catch (Exception ex) { Shell.Log("papel de parede animado: " + ex.Message); return null; }
+            finally
+            {
+                if (old != IntPtr.Zero) Native.SelectObject(mem, old);
+                if (dib != IntPtr.Zero) Native.DeleteObject(dib);
+                if (mem != IntPtr.Zero) Native.DeleteDC(mem);
+                if (screen != IntPtr.Zero) Native.ReleaseDC(IntPtr.Zero, screen);
+            }
+        }
+
+        /// <summary>A janela da camada do papel de parede, só quando um programa desenha dentro dela (papel animado).</summary>
+        public static IntPtr LiveLayer()
+        {
+            var progman = Native.FindWindow("Progman", null);
+            // Windows 11 24H2 em diante: a camada é filha do Progman
+            var w = progman != IntPtr.Zero ? Native.FindWindowEx(progman, IntPtr.Zero, "WorkerW", null) : IntPtr.Zero;
+            if (w != IntPtr.Zero && Native.GetWindow(w, 5 /*GW_CHILD*/) != IntPtr.Zero) return w;
+            // versões anteriores: uma WorkerW solta, sem os ícones
+            w = IntPtr.Zero;
+            while ((w = Native.FindWindowEx(IntPtr.Zero, w, "WorkerW", null)) != IntPtr.Zero)
+                if (Native.FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero && Native.GetWindow(w, 5) != IntPtr.Zero) return w;
+            // programas que se penduram direto no Progman (atrás dos ícones)
+            if (progman != IntPtr.Zero)
+            {
+                var c = Native.GetWindow(progman, 5);
+                while (c != IntPtr.Zero)
+                {
+                    var cls = new System.Text.StringBuilder(64);
+                    GetClassName(c, cls, 64);
+                    if (cls.ToString() is not ("SHELLDLL_DefView" or "WorkerW")) return progman;
+                    c = Native.GetWindow(c, 2 /*GW_HWNDNEXT*/);
+                }
+            }
+            return IntPtr.Zero;
+        }
+
+        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
 
         public static Photo Build(Wallpaper.Info info, int monW, int monH)
         {

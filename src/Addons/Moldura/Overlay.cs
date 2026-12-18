@@ -44,6 +44,8 @@ namespace Utilo.Addons.Moldura
         // Mica: fundo desfocado de cada monitor
         static Dictionary<string, Backdrop> _backs = new();
         static Dictionary<string, Photo> _photos = new();
+        static bool _wasLive;
+        static DispatcherTimer _liveTimer;
         /// <summary>Estilos que leem o papel de parede: o Nativo (desfocado) e o Transparente (nítido nos cantos).</summary>
         static bool UsesWallpaper => Settings.Current.Style is "mica" or "transparente";
         static string _wallKey;
@@ -78,6 +80,15 @@ namespace Utilo.Addons.Moldura
             AppBars.Fullscreen -= OnBarsFullscreen; AppBars.Fullscreen += OnBarsFullscreen;
             _wallSoon = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
             _wallSoon.Tick += (_, __) => { _wallSoon.Stop(); LoadBackdrops(false); };
+            _liveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) };
+            _liveTimer.Tick += (_, __) =>
+            {
+                _liveTimer.Stop();
+                if (Settings.Current.Style != "transparente") return;
+                // jogo ou vídeo em tela cheia: a moldura está escondida, não precisa fotografar nada
+                if (_mons.Count > 0 && _mons.All(m => m.FullscreenHidden)) { _liveTimer.Start(); return; }
+                LoadBackdrops(true);
+            };
             _retry = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
             _retry.Tick += (_, __) => { _retry.Stop(); Schedule(true); };
             _check = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
@@ -92,7 +103,7 @@ namespace Utilo.Addons.Moldura
             AppBars.RemoveAll();
             _running = false;
             Unhook();
-            _render?.Stop(); _fs?.Stop(); _poll?.Stop(); _barCheck?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
+            _liveTimer?.Stop(); _render?.Stop(); _fs?.Stop(); _poll?.Stop(); _barCheck?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
             foreach (var m in _mons) foreach (var p in m.Pieces) p.Destroy();
             _mons.Clear();
             _host?.DestroyHandle();
@@ -384,7 +395,7 @@ namespace Utilo.Addons.Moldura
         {
             var infos = Wallpaper.Current();
             var mons = Monitors();
-            var plan = mons.Select(m => (m.Key, info: infos.TryGetValue(m.Key, out var i) ? i : Wallpaper.Fallback(), w: m.Full.Width, h: m.Full.Height)).ToList();
+            var plan = mons.Select(m => (m.Key, info: infos.TryGetValue(m.Key, out var i) ? i : Wallpaper.Fallback(), w: m.Full.Width, h: m.Full.Height, full: m.Full)).ToList();
             bool sharp = Settings.Current.Style == "transparente";
             string key = (sharp ? "nitido;" : "") + string.Join(";", plan.Select(p => p.Key + "=" + p.info.Key));
             if (!force && key == _wallKey) return;
@@ -399,7 +410,8 @@ namespace Utilo.Addons.Moldura
                 {
                     try
                     {
-                        if (sharp) photos[p.Key] = Photo.Build(p.info, p.w, p.h);
+                        // papel de parede animado: fotografa a camada dele; senão, o arquivo do Windows
+                        if (sharp) photos[p.Key] = Photo.FromScreen(p.full) ?? Photo.Build(p.info, p.w, p.h);
                         else built[p.Key] = Backdrop.Build(p.info, p.w, p.h);
                     }
                     catch (Exception ex) { Shell.Log("fundo: " + ex.Message); }
@@ -407,9 +419,15 @@ namespace Utilo.Addons.Moldura
                 _ui?.BeginInvoke(new Action(() =>
                 {
                     if (gen != _wallGen || !_running) return;
+                    bool live = photos.Values.Any(x => x != null && x.Live);
+                    bool same = photos.Count == _photos.Count && photos.All(x => _photos.TryGetValue(x.Key, out var o) && o != null && x.Value != null && o.Live && x.Value.Live && o.Hash == x.Value.Hash);
+                    if (live && !_wasLive) Shell.Log("papel de parede animado: cantos tirados da tela");
+                    _wasLive = live;
                     _backs = built;
                     _photos = photos;
-                    if (UsesWallpaper) Schedule();
+                    // animado: confere de novo daqui a pouco (só redesenha se os cantos mudaram)
+                    if (live && sharp) { _liveTimer.Stop(); _liveTimer.Start(); }
+                    if (UsesWallpaper && !same) Schedule();
                 }));
             }) { IsBackground = true, Name = "Utilo.Moldura.Fundo", Priority = System.Threading.ThreadPriority.BelowNormal };
             worker.SetApartmentState(System.Threading.ApartmentState.STA);
