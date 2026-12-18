@@ -22,7 +22,7 @@ namespace Utilo.Addons.Moldura
         public int RadiusBR { get; set; } = DefRadius;
         /// <summary>Os 4 cantos andam juntos.</summary>
         public bool LinkCorners { get; set; } = true;
-        /// <summary>"mica", "preto" ou "branco".</summary>
+        /// <summary>"mica", "preto", "branco" ou "transparente".</summary>
         public string Style { get; set; } = "mica";
         /// <summary>"desktop" (só na área de trabalho, atrás das janelas) ou "janelas" (também por cima das maximizadas).</summary>
         public string Scope { get; set; } = "desktop";
@@ -84,7 +84,7 @@ namespace Utilo.Addons.Moldura
             RadiusTR = Math.Clamp(RadiusTR, 0, MaxRadius);
             RadiusBL = Math.Clamp(RadiusBL, 0, MaxRadius);
             RadiusBR = Math.Clamp(RadiusBR, 0, MaxRadius);
-            if (Style != "preto" && Style != "branco") Style = "mica";
+            if (Style is not ("preto" or "branco" or "transparente")) Style = "mica";
             if (Scope != "janelas") Scope = "desktop";
         }
     }

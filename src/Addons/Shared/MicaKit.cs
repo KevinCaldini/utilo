@@ -78,7 +78,14 @@ namespace Utilo.Addons
             Show();
             Activate();
             if (!Topmost) { Topmost = true; Topmost = false; }
-            if (first) U.Rise(_root);
+            if (first)
+            {
+                // janela que já foi escondida: o WPF às vezes reaproveita o último quadro (só o fundo Mica);
+                // força desenhar o conteúdo de novo antes de subir
+                _root.InvalidateVisual();
+                UpdateLayout();
+                U.Rise(_root);
+            }
         }
 
         void ApplyBackdrop(IntPtr h)
@@ -191,8 +198,27 @@ namespace Utilo.Addons
             var t = new TranslateTransform(0, 24);
             e.RenderTransform = t;
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
-            e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            var move = new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease };
+            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));
+            // no fim a animação sai e fica o valor final de verdade: se o relógio da animação parar (janela escondida
+            // no meio, troca de placa de vídeo), o conteúdo não fica preso invisível
+            move.Completed += (_, __) => { t.BeginAnimation(TranslateTransform.YProperty, null); t.Y = 0; };
+            fade.Completed += (_, __) => { e.BeginAnimation(UIElement.OpacityProperty, null); e.Opacity = 1; };
+            t.BeginAnimation(TranslateTransform.YProperty, move);
+            e.BeginAnimation(UIElement.OpacityProperty, fade);
+            // garantia: pouco depois do fim, o conteúdo está no lugar e visível, aconteça o que acontecer
+            var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            guard.Tick += (_, __) =>
+            {
+                guard.Stop();
+                if (e.Opacity < 1 || t.Y != 0)
+                {
+                    t.BeginAnimation(TranslateTransform.YProperty, null); t.Y = 0;
+                    e.BeginAnimation(UIElement.OpacityProperty, null); e.Opacity = 1;
+                }
+                e.InvalidateVisual();
+            };
+            guard.Start();
         }
 
         /// <summary>Aviso curto que aparece embaixo e some sozinho.</summary>

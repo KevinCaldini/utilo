@@ -38,7 +38,7 @@ namespace Utilo.Addons.Moldura
             LinkSwitch.IsChecked = c.LinkCorners;
             TopSlider.Value = c.Top; BottomSlider.Value = c.Bottom; LeftSlider.Value = c.Left; RightSlider.Value = c.Right;
             SideLink.IsChecked = c.LinkSides;
-            (c.Style switch { "preto" => StyleBlack, "branco" => StyleWhite, _ => StyleMica }).IsChecked = true;
+            (c.Style switch { "preto" => StyleBlack, "branco" => StyleWhite, "transparente" => StyleClear, _ => StyleMica }).IsChecked = true;
             (c.OverWindows ? ScopeWindows : ScopeDesktop).IsChecked = true;
             FitSwitch.IsChecked = c.FitMaximized;
             _loading = false;

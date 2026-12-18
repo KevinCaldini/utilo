@@ -215,6 +215,8 @@ namespace Utilo.Addons.Moldura
             {
                 case "preto": k.Set(0x18, 0x1A, 0x1F); lightFrame = false; break;
                 case "branco": k.Set(0xF3, 0xF5, 0xF8); lightFrame = true; break;
+                // sem preenchimento: só o fio fino da beirada mostra a curva (cor do tema do Windows)
+                case "transparente": k.Set(0, 0, 0); k.Alpha = 0; lightFrame = light; break;
                 default:
                     lightFrame = light;
                     if (light) k.Set(0xF3, 0xF3, 0xF3); else k.Set(0x20, 0x20, 0x20);
