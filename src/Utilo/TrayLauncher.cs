@@ -22,15 +22,15 @@ namespace Utilo
         const int MaxPerRow = 7;
 
         /// <summary>
-        /// Automático: até 7 numa linha só; a partir de 8, divide em linhas equilibradas (8 = 4+4, 9 = 5+4...).
-        /// Largura máxima: uma linha tão larga quanto a tela deixar.
+        /// Automático: até 7 por linha; passou de 7, ganha mais linhas de 7, crescendo para cima (a primeira linha
+        /// fica embaixo, junto da barra), sem limite de linhas. Largura máxima: linhas tão largas quanto a tela deixar.
         /// </summary>
         public static (int cols, int rows) Layout(int n, bool wide, double screenWidth)
         {
             if (n <= 0) return (1, 1);
             int cap = wide ? Math.Max(1, (int)((screenWidth - 48 - Pad * 2) / Cell)) : MaxPerRow;
-            int rows = (int)Math.Ceiling(n / (double)cap);
-            int cols = (int)Math.Ceiling(n / (double)rows);
+            int cols = Math.Min(n, cap);
+            int rows = (int)Math.Ceiling(n / (double)cols);
             return (cols, rows);
         }
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -51,10 +51,33 @@ namespace Utilo
 
             var apps = Addon.All.Where(a => a.Installed && a.Opens && !App.Config.Paused.Contains(a.Id)).ToList();
             var (cols, rows) = Layout(apps.Count, App.Config.TrayWide, SystemParameters.WorkArea.Width);
-            _w = cols * Cell + Pad * 2; _h = rows * Cell + Pad * 2;
-            var grid = new WrapPanel { ItemWidth = Cell, ItemHeight = Cell, Width = cols * Cell, Margin = new Thickness(Pad) };
-            foreach (var a in apps) grid.Children.Add(Item(a));
-            if (apps.Count == 0) { _w = 240; grid.Width = double.NaN; grid.Children.Add(new TextBlock { Text = "Nenhuma extensão para abrir", FontSize = 12, Foreground = Ui.B("#A8A8A8"), Margin = new Thickness(8, 18, 8, 0) }); }
+            // muitas linhas: no máximo 80% da altura da tela, o resto rola (começando embaixo, na primeira linha)
+            int visRows = Math.Max(1, Math.Min(rows, (int)(SystemParameters.WorkArea.Height * 0.8 / Cell)));
+            _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2;
+            // linhas de baixo para cima: itens 1 a 7 na linha de baixo, 8 a 14 logo acima, e assim por diante
+            var stack = new StackPanel { Width = cols * Cell };
+            for (int r = rows - 1; r >= 0; r--)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Height = Cell, HorizontalAlignment = HorizontalAlignment.Center };
+                for (int i = r * cols; i < Math.Min(apps.Count, (r + 1) * cols); i++)
+                {
+                    var it = Item(apps[i]);
+                    it.Width = Cell - 4; it.Height = Cell - 4;
+                    line.Children.Add(it);
+                }
+                stack.Children.Add(line);
+            }
+            FrameworkElement grid = stack;
+            if (rows > visRows)
+            {
+                var sv = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = visRows * Cell, Focusable = false };
+                sv.Loaded += (_, __) => sv.ScrollToBottom();
+                grid = sv;
+                Utilo.Addons.SmoothWheel.Attach(this);
+            }
+            grid.Margin = new Thickness(Pad);
+            grid.VerticalAlignment = VerticalAlignment.Top;
+            if (apps.Count == 0) { _w = 240; grid = new TextBlock { Text = "Nenhuma extensão para abrir", FontSize = 12, Foreground = Ui.B("#A8A8A8"), Margin = new Thickness(8 + Pad, 18 + Pad, 8, 0) }; }
 
             // acrílico: fundo desfocado (fixo na tela enquanto o painel sobe) + cinza translúcido + borda bem sutil
             _backdrop.RenderTransform = _counter;

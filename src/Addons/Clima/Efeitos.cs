@@ -1,20 +1,30 @@
 using System;
 using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Utilo.Addons.Clima
 {
     /// <summary>
-    /// Um efeito de clima. Trabalha numa grade de "pixels grandes" (cada um vale 2 a 4 pixels da tela, conforme a
-    /// escala), do topo do monitor até a beira de cima da barra de tarefas: nada é desenhado abaixo dessa linha.
+    /// Um efeito de clima, em pixels reais da tela, do topo do monitor até a beira de cima da barra de tarefas.
+    /// As partículas são desenhadas pela placa de vídeo a partir de imagens prontas (feitas uma vez só), em posições
+    /// com fração de pixel, então andam lisas mesmo bem devagar. O acúmulo (monte de neve ou poça) é uma faixa de
+    /// imagem colada na beira de baixo da janela, que só é repintada quando muda.
     /// </summary>
     interface IEfeito
     {
-        /// <summary>w x h: tamanho da grade; px: quantos pixels da grade há em um pixel lógico (para as alturas em px).</summary>
-        void Iniciar(int w, int h, double px, Random rnd);
+        /// <summary>w x h em pixels da tela; s: pixels da tela por pixel lógico (escala do monitor).</summary>
+        void Iniciar(int w, int h, double s, Random rnd);
         /// <summary>Avança a simulação (dt já limitado).</summary>
         void Passo(double dt);
-        /// <summary>Desenha na grade (BGRA pré-multiplicado, já limpa).</summary>
-        void Desenhar(uint[] buf);
+        /// <summary>Desenha as partículas (o contexto já está em pixels da tela).</summary>
+        void Desenhar(DrawingContext dc);
+        /// <summary>A faixa do acúmulo, colada embaixo; e quanto ela está descida (queda para trás da barra).</summary>
+        WriteableBitmap Chao { get; }
+        double Queda { get; }
+        /// <summary>Repinta a faixa do acúmulo se ela mudou.</summary>
+        void AtualizarChao();
         /// <summary>Esvazia o acúmulo com a queda para trás da barra.</summary>
         void Resetar();
     }
@@ -29,77 +39,141 @@ namespace Utilo.Addons.Clima
         };
 
         /// <summary>Cor pré-multiplicada (BGRA) a partir de RGB e opacidade.</summary>
-        public static uint Cor(byte r, byte g, byte b, double a)
+        public static uint Cor(double r, double g, double b, double a)
         {
             a = Math.Clamp(a, 0, 1);
             uint A = (uint)(a * 255 + 0.5);
             return (A << 24) | ((uint)(r * a + 0.5) << 16) | ((uint)(g * a + 0.5) << 8) | (uint)(b * a + 0.5);
         }
 
-        /// <summary>Pinta por cima (fonte sobre destino, pré-multiplicado).</summary>
-        public static void Over(uint[] buf, int i, uint src)
+        public static BitmapSource Imagem(int w, int h, uint[] px)
         {
-            uint sa = src >> 24;
-            if (sa == 255) { buf[i] = src; return; }
-            if (sa == 0) return;
-            uint d = buf[i];
-            if (d == 0) { buf[i] = src; return; }
-            uint inv = 255 - sa;
-            uint a = sa + (((d >> 24) * inv + 127) / 255);
-            uint r = ((src >> 16) & 255) + ((((d >> 16) & 255) * inv + 127) / 255);
-            uint g = ((src >> 8) & 255) + ((((d >> 8) & 255) * inv + 127) / 255);
-            uint b = (src & 255) + (((d & 255) * inv + 127) / 255);
-            buf[i] = (Math.Min(a, 255) << 24) | (Math.Min(r, 255) << 16) | (Math.Min(g, 255) << 8) | Math.Min(b, 255);
+            var b = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, px, w * 4);
+            b.Freeze();
+            return b;
+        }
+
+        /// <summary>Um número "aleatório" fixo por posição (textura que não pisca).</summary>
+        public static float Ruido(int x, int y)
+        {
+            uint n = (uint)(x * 374761393 + y * 668265263);
+            n = (n ^ (n >> 13)) * 1274126177;
+            return ((n ^ (n >> 16)) & 1023) / 1023f;
+        }
+    }
+
+    // =========================================================== Flocos
+
+    /// <summary>
+    /// As formas dos flocos: bolinhas de neve irregulares (um pouco ovais e com a borda ondulada, como grãos de neve
+    /// de verdade), amostradas numa grade fina (16, 32 ou 64 pontos por lado) com borda suavizada e um leve volume.
+    /// Feitas uma vez por resolução e guardadas: nada é gerado durante a animação.
+    /// </summary>
+    static class Flocos
+    {
+        public const int Variantes = 10, Tons = 3;
+        static readonly Dictionary<int, BitmapSource[]> _cache = new();
+
+        /// <summary>[variante * Tons + tom]: tom 0 é o mais transparente (flocos ao fundo), 2 o mais nítido.</summary>
+        public static BitmapSource[] De(int res)
+        {
+            if (_cache.TryGetValue(res, out var s)) return s;
+            var rnd = new Random(7);
+            s = new BitmapSource[Variantes * Tons];
+            for (int v = 0; v < Variantes; v++)
+            {
+                // contorno: raio em volta do centro com algumas ondas suaves e um achatamento
+                var amp = new double[6]; var fase = new double[6];
+                for (int k = 2; k < 6; k++) { amp[k] = (0.035 + rnd.NextDouble() * 0.07) * 2.2 / k; fase[k] = rnd.NextDouble() * Math.PI * 2; }
+                double oval = 0.86 + rnd.NextDouble() * 0.16, giro = rnd.NextDouble() * Math.PI;
+                double luzX = -0.35, luzY = -0.4;
+                for (int t = 0; t < Tons; t++)
+                {
+                    double alpha = t switch { 0 => 0.55, 1 => 0.78, _ => 0.96 };
+                    var px = new uint[res * res];
+                    double aa = 2.2 / res; // largura da borda suave
+                    for (int y = 0; y < res; y++)
+                        for (int x = 0; x < res; x++)
+                        {
+                            double u = (x + 0.5) / res * 2 - 1, w = (y + 0.5) / res * 2 - 1;
+                            double ru = u * Math.Cos(giro) + w * Math.Sin(giro), rw = (-u * Math.Sin(giro) + w * Math.Cos(giro)) / oval;
+                            double r = Math.Sqrt(ru * ru + rw * rw), th = Math.Atan2(rw, ru);
+                            double rho = 0.8;
+                            for (int k = 2; k < 6; k++) rho += 0.8 * amp[k] * Math.Cos(k * th + fase[k]);
+                            double cov = Math.Clamp((rho - r) / aa + 0.5, 0, 1);
+                            if (cov <= 0) continue;
+                            // volume: centro claro, borda levemente azulada, um brilho do lado da luz
+                            double edge = Math.Clamp(r / rho, 0, 1);
+                            double lum = 1 - 0.1 * edge * edge + 0.05 * Math.Max(0, -(u * luzX + w * luzY));
+                            double rr = Math.Min(255, 236 * lum + 19 * (1 - edge)), gg = Math.Min(255, 243 * lum + 12 * (1 - edge)), bb = Math.Min(255, 255 * lum);
+                            px[y * res + x] = Efeitos.Cor(rr, gg, bb, alpha * cov * (0.92 + 0.08 * (1 - edge)));
+                        }
+                    s[v * Tons + t] = Efeitos.Imagem(res, res, px);
+                }
+            }
+            _cache[res] = s;
+            return s;
         }
     }
 
     // =========================================================== Neve
 
     /// <summary>
-    /// Neve em pixels: quadradinhos nítidos (1 ou 2 pixels da grade) caindo devagar e balançando de leve. Ao chegar
-    /// no monte, a neve vira altura num mapa por coluna e escorre para os vizinhos (ângulo de repouso), formando
-    /// montinhos suaves. Quando o monte passa da altura escolhida, ele inteiro escorrega para baixo, atrás da barra,
-    /// e o acúmulo recomeça do zero.
+    /// Neve: flocos irregulares caindo devagar e balançando de leve. Ao tocar o monte, o floco vira altura num mapa
+    /// por coluna de pixel, espalhada como um montinho e escorrendo para os vizinhos (ângulo de repouso). Quando o
+    /// monte passa da altura escolhida, ele inteiro escorrega para baixo, atrás da barra, e recomeça do zero.
     /// </summary>
     sealed class Neve : IEfeito
     {
-        struct Floco { public float X, Y, Vy, Fase, Amp, Freq; public byte Tam; public float A; public bool Vivo; }
+        struct Floco { public float X, Y, Vy, Fase, Amp, Freq, Tam; public byte Img; public bool Vivo; }
 
         Floco[] _f;
         float[] _alt;
-        int _w, _h;
-        double _px, _spawnAcc, _t, _relaxAcc;
+        uint[] _pix;
+        int _w, _h, _hc, _vivos, _sujoA = int.MaxValue, _sujoB = -1;
+        double _s, _spawnAcc, _t, _relaxAcc;
         Random _rnd;
-        // queda do monte
+        BitmapSource[] _img;
         bool _caindo;
         double _queda, _vQueda;
+        Rect _r;
 
-        public void Iniciar(int w, int h, double px, Random rnd)
+        public WriteableBitmap Chao { get; private set; }
+        public double Queda => _queda;
+
+        public void Iniciar(int w, int h, double s, Random rnd)
         {
-            _w = w; _h = h; _px = px; _rnd = rnd;
-            _f = new Floco[Math.Clamp(w * 2, 400, 4000)];
+            _w = w; _h = h; _s = s; _rnd = rnd;
+            var c = Settings.Current;
+            _img = Flocos.De(c.NeveResolucao);
+            _f = new Floco[Math.Clamp((int)(w / s * 1.2), 300, 3000)];
             _alt = new float[w];
+            _hc = Math.Max(8, (int)Math.Ceiling((c.NeveAltura * 1.3 + 8) * s));
+            _pix = new uint[w * _hc];
+            Chao = new WriteableBitmap(w, _hc, 96, 96, PixelFormats.Pbgra32, null);
             // começa com a tela já nevando (sem esperar a primeira leva descer)
-            for (int i = 0; i < _f.Length / 3; i++) Novo(rnd.NextDouble() * h * 0.9);
+            for (int i = 0; i < _f.Length / 2; i++) Novo(rnd.NextDouble() * h * 0.92);
         }
 
         void Novo(double y)
         {
+            if (_vivos >= _f.Length) return;
             for (int i = 0; i < _f.Length; i++)
             {
                 if (_f[i].Vivo) continue;
                 var c = Settings.Current;
-                bool big = _rnd.NextDouble() < 0.28;
+                // três planos: os de trás são menores, mais lentos e mais transparentes
+                double plano = _rnd.NextDouble();
+                int tom = plano < 0.45 ? 0 : plano < 0.8 ? 1 : 2;
+                double tam = (tom switch { 0 => 3.0, 1 => 4.2, _ => 5.6 } + _rnd.NextDouble() * 1.4) * _s;
+                double vel = (12 + _rnd.NextDouble() * 10) * (0.8 + tom * 0.22) * c.NeveVelocidade * _s;
                 _f[i] = new Floco
                 {
-                    X = (float)(_rnd.NextDouble() * _w), Y = (float)y,
-                    // devagar: 12 a 24 pixels lógicos por segundo, os maiores um pouco mais rápidos (parecem mais perto)
-                    Vy = (float)((12 + _rnd.NextDouble() * 12) * (big ? 1.35 : 1) * _px * c.NeveVelocidade),
-                    Fase = (float)(_rnd.NextDouble() * Math.PI * 2), Amp = (float)((0.6 + _rnd.NextDouble() * 1.6) * _px * 6),
-                    Freq = (float)(0.25 + _rnd.NextDouble() * 0.45),
-                    Tam = (byte)(big ? 2 : 1), A = (float)(big ? 0.85 + _rnd.NextDouble() * 0.15 : 0.55 + _rnd.NextDouble() * 0.35),
-                    Vivo = true,
+                    X = (float)(_rnd.NextDouble() * _w), Y = (float)y, Vy = (float)vel, Tam = (float)tam,
+                    Fase = (float)(_rnd.NextDouble() * Math.PI * 2), Amp = (float)((3 + _rnd.NextDouble() * 7) * _s),
+                    Freq = (float)(0.18 + _rnd.NextDouble() * 0.3), Img = (byte)(_rnd.Next(Flocos.Variantes) * Flocos.Tons + tom), Vivo = true,
                 };
+                _vivos++;
                 return;
             }
         }
@@ -108,72 +182,81 @@ namespace Utilo.Addons.Clima
         {
             var c = Settings.Current;
             _t += dt;
-            // novos flocos no alto: ~3,5 por segundo a cada 100 colunas da grade (mais ou menos pela densidade)
-            _spawnAcc += dt * _w / 100.0 * 3.5 * c.NeveDensidade;
-            while (_spawnAcc >= 1) { _spawnAcc -= 1; Novo(-2); }
+            // novos flocos no alto: ~1,6 por segundo a cada 200 pixels lógicos de largura (mais ou menos pela quantidade)
+            _spawnAcc += dt * _w / _s / 200.0 * 1.6 * c.NeveDensidade;
+            while (_spawnAcc >= 1) { _spawnAcc -= 1; Novo(-8 * _s); }
 
-            double limite = c.NeveAltura * _px;
+            float fdt = (float)dt;
             for (int i = 0; i < _f.Length; i++)
             {
                 ref var f = ref _f[i];
                 if (!f.Vivo) continue;
-                f.Y += f.Vy * (float)dt;
-                f.X += (float)(Math.Sin(_t * f.Freq * Math.PI * 2 + f.Fase) * f.Amp * dt);
-                if (f.X < 0) f.X += _w; else if (f.X >= _w) f.X -= _w;
+                f.Y += f.Vy * fdt;
+                // balanço: a velocidade de lado é a derivada de um seno (posição contínua, sem trancos)
+                f.X += (float)(Math.Cos(_t * f.Freq * Math.PI * 2 + f.Fase) * f.Amp * f.Freq * Math.PI * 2 * dt * 0.5);
+                if (f.X < -f.Tam) f.X += _w + f.Tam; else if (f.X >= _w + f.Tam) f.X -= _w + f.Tam;
                 int col = Math.Clamp((int)f.X, 0, _w - 1);
-                double chao = _caindo ? _h + 4 : _h - _alt[col];
-                if (f.Y + f.Tam >= chao)
+                double chao = _caindo ? _h + f.Tam : _h - _alt[col];
+                if (f.Y + f.Tam * 0.3 >= chao)
                 {
-                    f.Vivo = false;
+                    f.Vivo = false; _vivos--;
                     if (!_caindo) Depositar(col, f.Tam);
                 }
             }
 
             _relaxAcc += dt;
-            if (_relaxAcc > 0.4) { _relaxAcc = 0; Relaxar(0, _w - 1, 2); }
+            if (_relaxAcc > 0.5) { _relaxAcc = 0; Relaxar(0, _w - 1, 1); }
 
             if (!_caindo)
             {
-                // o pico (suavizado em 9 colunas) chegou na altura: o monte escorrega para trás da barra
-                double pico = 0;
-                for (int x = 4; x < _w - 4; x += 3)
+                // o pico (média de uma janela de ~6 px lógicos) chegou na altura: o monte escorrega para trás da barra
+                double limite = c.NeveAltura * _s, pico = 0;
+                int r = Math.Max(2, (int)(3 * _s));
+                double soma = 0;
+                for (int x = 0; x < _w; x++)
                 {
-                    double s = 0;
-                    for (int k = -4; k <= 4; k++) s += _alt[x + k];
-                    pico = Math.Max(pico, s / 9);
+                    soma += _alt[x];
+                    if (x >= 2 * r + 1) soma -= _alt[x - 2 * r - 1];
+                    if (x >= 2 * r) pico = Math.Max(pico, soma / (2 * r + 1));
                 }
                 if (pico >= limite) Resetar();
             }
             else
             {
-                _vQueda += 34 * _px * dt;           // aceleração suave
+                _vQueda += 40 * _s * dt;           // aceleração suave
                 _queda += _vQueda * dt;
-                float maior = 0;
-                foreach (var a in _alt) if (a > maior) maior = a;
-                if (_queda > maior + 2)
+                if (_queda > _hc + 2)
                 {
                     Array.Clear(_alt);
                     _caindo = false; _queda = 0; _vQueda = 0;
+                    Sujar(0, _w - 1);
                 }
             }
         }
 
-        /// <summary>Um floco vira um pouco de altura, espalhado e escorrendo para os lados se ficar íngreme.</summary>
-        void Depositar(int col, int tam)
+        /// <summary>Um floco vira um montinho de altura (cosseno), escorrendo para os lados se ficar íngreme.</summary>
+        void Depositar(int col, float tam)
         {
-            // devagar: cada floco soma pouco (o monte de 50 px leva vários minutos)
-            float v = (float)(0.55 * tam * tam * _px);
-            _alt[col] += v * 0.5f;
-            if (col > 0) _alt[col - 1] += v * 0.25f;
-            if (col < _w - 1) _alt[col + 1] += v * 0.25f;
-            Relaxar(col - 8, col + 8, 3);
+            int r = Math.Max(1, (int)(tam * 0.7));
+            // ~4 minutos para chegar nos 50 px com a quantidade média
+            double area = tam * tam * 1.25, soma = 0;
+            for (int k = -r; k <= r; k++) soma += 1 + Math.Cos(Math.PI * k / (r + 1));
+            float max = _hc - 1;
+            for (int k = -r; k <= r; k++)
+            {
+                int x = col + k;
+                if (x < 0 || x >= _w) continue;
+                _alt[x] = Math.Min(max, _alt[x] + (float)(area * (1 + Math.Cos(Math.PI * k / (r + 1))) / soma));
+            }
+            Relaxar(col - r - 14, col + r + 14, 4);
         }
 
-        /// <summary>Ângulo de repouso: a diferença entre colunas vizinhas não passa de ~0,8 pixel.</summary>
+        /// <summary>Ângulo de repouso: a diferença entre colunas vizinhas não passa de ~0,7 pixel.</summary>
         void Relaxar(int a, int b, int passes)
         {
             a = Math.Max(0, a); b = Math.Min(_w - 1, b);
-            const float slope = 0.8f;
+            if (a >= b) return;
+            const float slope = 0.7f;
             for (int p = 0; p < passes; p++)
                 for (int x = a; x < b; x++)
                 {
@@ -181,49 +264,55 @@ namespace Utilo.Addons.Clima
                     if (d > slope) { float m = (d - slope) * 0.5f; _alt[x] -= m; _alt[x + 1] += m; }
                     else if (d < -slope) { float m = (-d - slope) * 0.5f; _alt[x] += m; _alt[x + 1] -= m; }
                 }
+            Sujar(a, b);
         }
+
+        void Sujar(int a, int b) { _sujoA = Math.Min(_sujoA, a); _sujoB = Math.Max(_sujoB, b); }
 
         public void Resetar()
         {
             if (_caindo) return;
-            _caindo = true; _queda = 0; _vQueda = 6 * _px;
+            _caindo = true; _queda = 0; _vQueda = 8 * _s;
         }
 
-        static readonly uint[] Tons =
+        /// <summary>O monte: branco com um sombreado gelado por dentro, borda de cima suavizada e textura fixa.</summary>
+        public void AtualizarChao()
         {
-            Efeitos.Cor(255, 255, 255, 1), Efeitos.Cor(240, 247, 255, 1), Efeitos.Cor(226, 238, 252, 1), Efeitos.Cor(210, 226, 245, 1),
-        };
-
-        public void Desenhar(uint[] buf)
-        {
-            // o monte: cada coluna da beira até a altura dela (deslocado para baixo durante a queda)
-            int off = (int)_queda;
-            for (int x = 0; x < _w; x++)
+            if (_sujoB < _sujoA || Chao == null) return;
+            int a = Math.Max(0, _sujoA), b = Math.Min(_w - 1, _sujoB);
+            _sujoA = int.MaxValue; _sujoB = -1;
+            double s = _s;
+            for (int x = a; x <= b; x++)
             {
-                int h = (int)(_alt[x] + 0.5f);
-                if (h <= 0) continue;
-                int top = _h - h + off;
-                for (int y = Math.Max(0, top); y < _h; y++)
+                float h = _alt[x];
+                double top = _hc - h;
+                int y0 = Math.Max(0, (int)Math.Floor(top));
+                for (int y = 0; y < y0; y++) _pix[y * _w + x] = 0;
+                // inclinação local: o lado que desce fica um pouco mais sombreado
+                float viz = x > 0 ? _alt[x - 1] - h : 0;
+                for (int y = y0; y < _hc; y++)
                 {
-                    int depth = y - top;
-                    // topo mais claro, um leve sombreado gelado logo abaixo; xadrez sutil dá textura de pixel
-                    uint c = depth == 0 ? Tons[0] : depth < 3 ? Tons[1] : ((x + y) & 3) == 0 ? Tons[3] : Tons[2];
-                    buf[y * _w + x] = c;
+                    double cov = Math.Clamp(y + 1 - top, 0, 1);
+                    double depth = (y - top) / s;
+                    double lum = depth < 1.2 ? 1 : 1 - Math.Min(0.11, (depth - 1.2) * 0.012);
+                    lum -= Math.Clamp(viz * 0.05, -0.03, 0.04);
+                    lum -= Efeitos.Ruido(x, y) * 0.035;
+                    double bl = depth < 1.2 ? 255 : 252;
+                    _pix[y * _w + x] = Efeitos.Cor(240 * lum + 15 * (depth < 1.2 ? 1 : 0), 246 * lum + 9 * (depth < 1.2 ? 1 : 0), bl * Math.Min(1, lum + 0.06), 0.97 * cov);
                 }
             }
-            // os flocos
-            foreach (var f in _f)
+            Chao.WritePixels(new Int32Rect(a, 0, b - a + 1, _hc), _pix, _w * 4, a, 0);
+        }
+
+        public void Desenhar(DrawingContext dc)
+        {
+            for (int i = 0; i < _f.Length; i++)
             {
+                ref var f = ref _f[i];
                 if (!f.Vivo) continue;
-                int x0 = (int)f.X, y0 = (int)f.Y;
-                uint c = Efeitos.Cor(255, 255, 255, f.A);
-                for (int dy = 0; dy < f.Tam; dy++)
-                    for (int dx = 0; dx < f.Tam; dx++)
-                    {
-                        int x = x0 + dx, y = y0 + dy;
-                        if (x < 0 || x >= _w || y < 0 || y >= _h) continue;
-                        Efeitos.Over(buf, y * _w + x, c);
-                    }
+                double t = f.Tam;
+                _r.X = f.X - t * 0.5; _r.Y = f.Y - t * 0.5; _r.Width = t; _r.Height = t;
+                dc.DrawImage(_img[f.Img], _r);
             }
         }
     }
@@ -231,47 +320,118 @@ namespace Utilo.Addons.Clima
     // =========================================================== Chuva
 
     /// <summary>
-    /// Chuva: riscos finos e inclinados pelo vento. Na beira da barra, cada gota espirra de leve. Com a poça ligada,
-    /// a água sobe aos poucos e a superfície é uma fileira de colunas presas por molas (equação de onda 1D):
-    /// cada gota empurra a coluna dela para baixo, a onda corre para a esquerda e para a direita, bate nas bordas
-    /// da tela e se acalma com o amortecimento. Passo fixo e valores limitados: nada explode depois de um travamento.
+    /// Chuva: riscos finos e inclinados pelo vento (uma imagem só, girada uma vez para todas as gotas). Na beira,
+    /// cada gota espirra de leve. Com a poça ligada, a água sobe aos poucos e a superfície é uma fileira de colunas
+    /// presas por molas (equação de onda 1D): cada gota empurra a coluna dela, a onda corre para os dois lados,
+    /// bate nas bordas da tela e se acalma com o amortecimento. Passo fixo e valores limitados.
     /// </summary>
     sealed class Chuva : IEfeito
     {
-        struct Gota { public float X, Y, Vx, Vy, Len, A; public bool Vivo; }
-        struct Pingo { public float X, Y, Vx, Vy, Vida; public bool Vivo; }
+        struct Gota { public float X, Y, Len; public byte Img; public bool Vivo; }
+        struct Pingo { public float X, Y, Vx, Vy, Vida, Tam; public bool Vivo; }
 
         Gota[] _g;
         Pingo[] _p;
         float[] _hgt, _vel, _tmp;
-        int _w, _h;
-        double _px, _spawnAcc, _nivel, _acc, _queda, _vQueda;
-        bool _caindo;
+        uint[] _pix, _tons;
+        int _w, _h, _hp, _nc, _vivas;
+        double _s, _col, _spawnAcc, _nivel, _acc, _queda, _vQueda, _vx, _vy, _ang, _cos, _sin, _parado;
+        bool _caindo, _sujo = true;
         Random _rnd;
+        BitmapSource[] _risco, _pingo;
+        RotateTransform _giro;
+        Rect _r;
 
-        public void Iniciar(int w, int h, double px, Random rnd)
+        public WriteableBitmap Chao { get; private set; }
+        public double Queda => _queda;
+
+        public void Iniciar(int w, int h, double s, Random rnd)
         {
-            _w = w; _h = h; _px = px; _rnd = rnd;
-            _g = new Gota[Math.Clamp(w, 300, 2500)];
-            _p = new Pingo[600];
-            _hgt = new float[w]; _vel = new float[w]; _tmp = new float[w];
+            _w = w; _h = h; _s = s; _rnd = rnd;
+            var c = Settings.Current;
+            _g = new Gota[Math.Clamp((int)(w / s * 0.6), 300, 2500)];
+            _p = new Pingo[700];
+            // a onda corre em colunas de ~2 px lógicos e é desenhada interpolada em cada pixel
+            _col = 2 * s;
+            _nc = Math.Max(8, (int)Math.Ceiling(w / _col) + 1);
+            _hgt = new float[_nc]; _vel = new float[_nc]; _tmp = new float[_nc];
+            _hp = Math.Max(8, (int)Math.Ceiling((c.ChuvaAltura + 18) * s));
+            _pix = new uint[w * _hp];
+            Chao = new WriteableBitmap(w, _hp, 96, 96, PixelFormats.Pbgra32, null);
+            // azul de vidro, mais denso no fundo
+            _tons = new uint[_hp + 1];
+            for (int d = 0; d <= _hp; d++)
+            {
+                double k = Math.Min(1, d / Math.Max(1.0, c.ChuvaAltura * s));
+                _tons[d] = Efeitos.Cor(70 + 30 * (1 - k), 150 + 30 * (1 - k), 225, 0.24 + 0.26 * k);
+            }
+            _risco = Riscos(); _pingo = Pingos();
+            _ang = c.ChuvaVento * Math.PI / 180; _cos = Math.Cos(_ang); _sin = Math.Sin(_ang);
+            _giro = new RotateTransform(-c.ChuvaVento); _giro.Freeze();
             for (int i = 0; i < _g.Length / 2; i++) Nova(rnd.NextDouble() * h);
+        }
+
+        static BitmapSource[] _riscosCache, _pingosCache;
+
+        /// <summary>Risco da gota: fino, mais forte na ponta de baixo e sumindo na cauda. Três opacidades.</summary>
+        static BitmapSource[] Riscos()
+        {
+            if (_riscosCache != null) return _riscosCache;
+            const int w = 4, h = 64;
+            var list = new BitmapSource[3];
+            for (int t = 0; t < 3; t++)
+            {
+                double a = 0.22 + t * 0.14;
+                var px = new uint[w * h];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        double cx = Math.Abs(x + 0.5 - w / 2.0) / (w / 2.0);
+                        double cov = Math.Clamp(1 - cx * cx, 0, 1);
+                        double tail = Math.Pow((y + 0.5) / h, 1.6);
+                        px[y * w + x] = Efeitos.Cor(205, 228, 255, a * cov * tail);
+                    }
+                list[t] = Efeitos.Imagem(w, h, px);
+            }
+            return _riscosCache = list;
+        }
+
+        /// <summary>Gotinha do respingo: um ponto redondo e suave. Quatro opacidades (para ir sumindo).</summary>
+        static BitmapSource[] Pingos()
+        {
+            if (_pingosCache != null) return _pingosCache;
+            const int n = 12;
+            var list = new BitmapSource[4];
+            for (int t = 0; t < 4; t++)
+            {
+                double a = (t + 1) / 4.0 * 0.85;
+                var px = new uint[n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        double dx = (x + 0.5) / n * 2 - 1, dy = (y + 0.5) / n * 2 - 1;
+                        double cov = Math.Clamp((0.85 - Math.Sqrt(dx * dx + dy * dy)) / 0.25 + 0.5, 0, 1);
+                        px[y * n + x] = Efeitos.Cor(228, 242, 255, a * cov);
+                    }
+                list[t] = Efeitos.Imagem(n, n, px);
+            }
+            return _pingosCache = list;
         }
 
         void Nova(double y)
         {
+            if (_vivas >= _g.Length) return;
             var c = Settings.Current;
-            double ang = c.ChuvaVento * Math.PI / 180;
             for (int i = 0; i < _g.Length; i++)
             {
                 if (_g[i].Vivo) continue;
-                double v = (520 + _rnd.NextDouble() * 260) * _px; // rápida, mas não violenta
+                double extra = _h * Math.Abs(Math.Tan(_ang));
                 _g[i] = new Gota
                 {
-                    X = (float)(_rnd.NextDouble() * (_w + _h * Math.Abs(Math.Tan(ang))) - (ang > 0 ? _h * Math.Tan(ang) : 0)),
-                    Y = (float)y, Vx = (float)(v * Math.Sin(ang)), Vy = (float)(v * Math.Cos(ang)),
-                    Len = (float)((7 + _rnd.NextDouble() * 7) * _px), A = (float)(0.22 + _rnd.NextDouble() * 0.28), Vivo = true,
+                    X = (float)(_rnd.NextDouble() * (_w + extra) - (_ang > 0 ? extra : 0)), Y = (float)y,
+                    Len = (float)((10 + _rnd.NextDouble() * 10) * _s), Img = (byte)_rnd.Next(3), Vivo = true,
                 };
+                _vivas++;
                 return;
             }
         }
@@ -284,40 +444,54 @@ namespace Utilo.Addons.Clima
                     if (_p[i].Vivo) continue;
                     _p[i] = new Pingo
                     {
-                        X = x, Y = y - 1, Vx = (float)((_rnd.NextDouble() - 0.5) * 70 * _px), Vy = (float)(-(30 + _rnd.NextDouble() * 50) * _px),
-                        Vida = (float)(0.25 + _rnd.NextDouble() * 0.25), Vivo = true,
+                        X = x, Y = y - (float)_s, Vx = (float)((_rnd.NextDouble() - 0.5) * 70 * _s), Vy = (float)(-(30 + _rnd.NextDouble() * 50) * _s),
+                        Vida = (float)(0.25 + _rnd.NextDouble() * 0.25), Tam = (float)((1.4 + _rnd.NextDouble()) * _s), Vivo = true,
                     };
                     break;
                 }
         }
 
-        double Superficie(int col) => _h - (Settings.Current.ChuvaPoca ? _nivel + _hgt[col] : 0) + (_caindo ? _queda : 0);
+        double Onda(double x)
+        {
+            double u = x / _col;
+            int i = Math.Clamp((int)u, 0, _nc - 2);
+            double f = Math.Clamp(u - i, 0, 1);
+            return _hgt[i] + (_hgt[i + 1] - _hgt[i]) * f;
+        }
+
+        /// <summary>A linha da água (ou a beira, sem poça), em pixels da janela.</summary>
+        double Superficie(double x) => _h - (Settings.Current.ChuvaPoca && !_caindo ? _nivel + Onda(x) : 0);
 
         public void Passo(double dt)
         {
             var c = Settings.Current;
-            _spawnAcc += dt * _w / 100.0 * 22 * c.ChuvaIntensidade;
-            while (_spawnAcc >= 1) { _spawnAcc -= 1; Nova(-_rnd.NextDouble() * 20); }
+            double v = 650 * _s; // rápida, mas não violenta
+            _vx = v * _sin; _vy = v * _cos;
+            _spawnAcc += dt * _w / _s / 200.0 * 22 * c.ChuvaIntensidade;
+            while (_spawnAcc >= 1) { _spawnAcc -= 1; Nova(-_rnd.NextDouble() * 30 * _s); }
 
-            double max = c.ChuvaAltura * _px;
+            double max = c.ChuvaAltura * _s;
+            float fx = (float)(_vx * dt), fy = (float)(_vy * dt);
             for (int i = 0; i < _g.Length; i++)
             {
                 ref var g = ref _g[i];
                 if (!g.Vivo) continue;
-                g.X += g.Vx * (float)dt; g.Y += g.Vy * (float)dt;
-                if (g.X < -40 || g.X > _w + 40) { g.Vivo = false; continue; }
-                int col = Math.Clamp((int)g.X, 0, _w - 1);
-                double s = c.ChuvaPoca && !_caindo ? Superficie(col) : _h;
+                double vel = 0.85 + (g.Img * 0.1);
+                g.X += fx * (float)vel; g.Y += fy * (float)vel;
+                if (g.X < -60 * _s || g.X > _w + 60 * _s) { g.Vivo = false; _vivas--; continue; }
+                double s = Superficie(Math.Clamp(g.X, 0, _w - 1));
                 if (g.Y >= s)
                 {
-                    g.Vivo = false;
+                    g.Vivo = false; _vivas--;
                     if (g.X < 0 || g.X >= _w) continue;
                     Espirrar(g.X, (float)s, 2 + _rnd.Next(3));
                     if (c.ChuvaPoca && !_caindo)
                     {
                         // a gota afunda a coluna (impulso) e a água sobe um pouquinho
-                        _vel[col] = Math.Clamp(_vel[col] - (float)(55 * _px), -400f, 400f);
-                        if (_nivel < max) _nivel += 0.0015 * _px;
+                        int col = Math.Clamp((int)(g.X / _col + 0.5), 0, _nc - 1);
+                        _vel[col] = Math.Clamp(_vel[col] - (float)(55 * _s), (float)(-400 * _s), (float)(400 * _s));
+                        if (_nivel < max) _nivel += 0.0015 * _s;
+                        _parado = 0;
                     }
                 }
             }
@@ -327,46 +501,48 @@ namespace Utilo.Addons.Clima
                 ref var p = ref _p[i];
                 if (!p.Vivo) continue;
                 p.Vida -= (float)dt;
-                p.Vy += (float)(260 * _px * dt);
+                p.Vy += (float)(260 * _s * dt);
                 p.X += p.Vx * (float)dt; p.Y += p.Vy * (float)dt;
                 if (p.Vida <= 0 || p.Y > _h) p.Vivo = false;
             }
 
-            // ondas: passo fixo de 1/120 s
             if (c.ChuvaPoca)
             {
+                // ondas: passo fixo de 1/120 s
                 _acc += dt;
-                while (_acc >= 1 / 120.0) { _acc -= 1 / 120.0; Onda(1 / 120.0); }
-                if (_nivel >= max) _nivel = Math.Max(0, max - 0.2 * _px * dt); // cheia: escoa devagar atrás da barra
+                while (_acc >= 1 / 120.0) { _acc -= 1 / 120.0; Ondas(1 / 120.0); }
+                if (_nivel >= max) _nivel = Math.Max(0, max - 0.2 * _s * dt); // cheia: escoa devagar atrás da barra
+                _parado += dt;
+                _sujo |= _parado < 4 || _caindo; // parada há alguns segundos: não precisa repintar
             }
-            else if (_nivel > 0 || _caindo) { _nivel = 0; Array.Clear(_hgt); Array.Clear(_vel); _caindo = false; }
+            else if (_nivel > 0 || _caindo) { _nivel = 0; Array.Clear(_hgt); Array.Clear(_vel); _caindo = false; _queda = 0; _sujo = true; }
 
             if (_caindo)
             {
-                _vQueda += 60 * _px * dt;
+                _vQueda += 60 * _s * dt;
                 _queda += _vQueda * dt;
-                if (_queda > _nivel + 16 * _px)
+                if (_queda > _hp + 2)
                 {
                     _nivel = 0; Array.Clear(_hgt); Array.Clear(_vel);
-                    _caindo = false; _queda = 0; _vQueda = 0;
+                    _caindo = false; _queda = 0; _vQueda = 0; _sujo = true;
                 }
             }
         }
 
-        void Onda(double dt)
+        void Ondas(double dt)
         {
-            const float k = 42f;      // mola que puxa cada coluna de volta ao nível
+            const float k = 42f;       // mola que puxa cada coluna de volta ao nível
             const float spread = 900f; // quanto uma coluna puxa as vizinhas (velocidade da onda)
-            const float damp = 2.4f;  // amortecimento
+            const float damp = 2.4f;   // amortecimento
             float fdt = (float)dt;
-            for (int i = 0; i < _w; i++)
+            for (int i = 0; i < _nc; i++)
             {
-                float l = _hgt[i > 0 ? i - 1 : i], r = _hgt[i < _w - 1 ? i + 1 : i]; // bordas refletem
+                float l = _hgt[i > 0 ? i - 1 : i], r = _hgt[i < _nc - 1 ? i + 1 : i]; // bordas refletem
                 float a = -k * _hgt[i] + spread * (l + r - 2 * _hgt[i]) - damp * _vel[i];
-                _tmp[i] = Math.Clamp(_vel[i] + a * fdt, -400f, 400f);
+                _tmp[i] = Math.Clamp(_vel[i] + a * fdt, (float)(-400 * _s), (float)(400 * _s));
             }
-            float lim = (float)(14 * _px);
-            for (int i = 0; i < _w; i++)
+            float lim = (float)(14 * _s);
+            for (int i = 0; i < _nc; i++)
             {
                 _vel[i] = _tmp[i];
                 float h = _hgt[i] + _vel[i] * fdt;
@@ -377,50 +553,61 @@ namespace Utilo.Addons.Clima
 
         public void Resetar()
         {
-            if (_caindo || _nivel <= 0.5) { _nivel = 0; Array.Clear(_hgt); Array.Clear(_vel); return; }
-            _caindo = true; _queda = 0; _vQueda = 10 * _px;
+            if (_caindo || _nivel <= 0.5) { _nivel = 0; Array.Clear(_hgt); Array.Clear(_vel); _sujo = true; return; }
+            _caindo = true; _queda = 0; _vQueda = 10 * _s;
         }
 
-        public void Desenhar(uint[] buf)
+        /// <summary>A poça: azul de vidro translúcido, borda de cima suavizada e um brilho na crista das ondas.</summary>
+        public void AtualizarChao()
         {
-            var c = Settings.Current;
-            // a poça: azul vidro translúcido, mais denso no fundo, e um brilho na crista da onda
-            if (c.ChuvaPoca && _nivel > 0.3)
+            if (!_sujo || Chao == null) return;
+            _sujo = false;
+            bool poca = Settings.Current.ChuvaPoca && (_nivel > 0.3 || _caindo);
+            if (!poca) { Array.Clear(_pix); Chao.WritePixels(new Int32Rect(0, 0, _w, _hp), _pix, _w * 4, 0); return; }
+            double nivel = _nivel;
+            for (int x = 0; x < _w; x++)
             {
-                double deep = Math.Max(1, _nivel + 6 * _px);
-                for (int x = 0; x < _w; x++)
+                double onda = Onda(x);
+                double top = _hp - Math.Clamp(nivel + onda, 0, _hp - 1);
+                double incl = Math.Abs(Onda(x + _col) - onda) / _col;
+                int y0 = Math.Max(0, (int)Math.Floor(top));
+                for (int y = 0; y < y0; y++) _pix[y * _w + x] = 0;
+                for (int y = y0; y < _hp; y++)
                 {
-                    int top = (int)Math.Round(Superficie(x));
-                    for (int y = Math.Max(0, top); y < _h; y++)
-                    {
-                        int d = y - top;
-                        uint col = d == 0 ? Efeitos.Cor(235, 248, 255, 0.85) : d == 1 ? Efeitos.Cor(180, 225, 255, 0.55)
-                            : Efeitos.Cor(80, 160, 230, 0.26 + 0.24 * Math.Min(1, d / deep));
-                        buf[y * _w + x] = col;
-                    }
+                    double cov = Math.Clamp(y + 1 - top, 0, 1);
+                    double d = y - top;
+                    uint col;
+                    if (d < 1.2 * _s) col = Efeitos.Cor(235, 248, 255, (0.7 + Math.Min(0.25, incl * 2)) * cov);
+                    else if (d < 2.4 * _s) col = Efeitos.Cor(185, 225, 255, 0.5);
+                    else col = _tons[Math.Clamp((int)d, 0, _hp)];
+                    _pix[y * _w + x] = col;
                 }
             }
-            // gotas: risco do ponto até trás, sumindo na cauda
-            foreach (var g in _g)
+            Chao.WritePixels(new Int32Rect(0, 0, _w, _hp), _pix, _w * 4, 0);
+        }
+
+        public void Desenhar(DrawingContext dc)
+        {
+            // as gotas: todas com a mesma inclinação, então gira o desenho uma vez e desenha em pé
+            dc.PushTransform(_giro);
+            for (int i = 0; i < _g.Length; i++)
             {
+                ref var g = ref _g[i];
                 if (!g.Vivo) continue;
-                double len = Math.Sqrt(g.Vx * g.Vx + g.Vy * g.Vy);
-                double ux = g.Vx / len, uy = g.Vy / len;
-                int n = Math.Max(2, (int)g.Len);
-                for (int k = 0; k < n; k++)
-                {
-                    int x = (int)(g.X - ux * k), y = (int)(g.Y - uy * k);
-                    if (x < 0 || x >= _w || y < 0 || y >= _h) continue;
-                    if (c.ChuvaPoca && y >= Superficie(x)) continue;
-                    Efeitos.Over(buf, y * _w + x, Efeitos.Cor(205, 228, 255, g.A * (1 - k / (double)n)));
-                }
+                // posição girada de volta (o giro do desenho leva para o lugar certo)
+                double rx = g.X * _cos - g.Y * _sin, ry = g.X * _sin + g.Y * _cos;
+                double w = 1.2 * _s;
+                _r.X = rx - w * 0.5; _r.Y = ry - g.Len; _r.Width = w; _r.Height = g.Len;
+                dc.DrawImage(_risco[g.Img], _r);
             }
-            foreach (var p in _p)
+            dc.Pop();
+            for (int i = 0; i < _p.Length; i++)
             {
+                ref var p = ref _p[i];
                 if (!p.Vivo) continue;
-                int x = (int)p.X, y = (int)p.Y;
-                if (x < 0 || x >= _w || y < 0 || y >= _h) continue;
-                Efeitos.Over(buf, y * _w + x, Efeitos.Cor(225, 240, 255, Math.Min(1, p.Vida * 2.5) * 0.8));
+                int t = Math.Clamp((int)(p.Vida * 10), 0, 3);
+                _r.X = p.X - p.Tam * 0.5; _r.Y = p.Y - p.Tam * 0.5; _r.Width = p.Tam; _r.Height = p.Tam;
+                dc.DrawImage(_pingo[t], _r);
             }
         }
     }

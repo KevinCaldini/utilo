@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace Utilo.Addons.Clima
 {
@@ -13,59 +12,75 @@ namespace Utilo.Addons.Clima
     /// trabalho, se a barra não está embaixo nesse monitor). Por isso nada passa por cima da barra: o que desce além
     /// dessa linha simplesmente some "atrás" dela.
     ///
-    /// Desenho: uma grade pequena (cada ponto = 2 a 4 pixels da tela) esticada sem suavizar, numa janela comum
-    /// desenhada pela placa de vídeo, com fundo transparente pelo DWM. Em camadas só com opacidade fixa
-    /// (WS_EX_LAYERED + LWA_ALPHA) e WS_EX_TRANSPARENT: o clique e o foco passam direto para o que está embaixo.
+    /// Clique e foco: a janela é em camadas (WS_EX_LAYERED com opacidade fixa) e WS_EX_TRANSPARENT, então o Windows
+    /// entrega o mouse direto para o que está embaixo, em qualquer programa. O WPF tira o WS_EX_LAYERED de janelas
+    /// que ele não desenha "em camadas" (era isso que fazia o efeito segurar os cliques): aqui a mensagem que muda o
+    /// estilo é interceptada antes dele e o estilo volta sempre completo.
+    ///
+    /// Desenho: a placa de vídeo desenha direto na janela, com o fundo transparente pelo DWM (sem copiar a imagem
+    /// de volta para a memória a cada quadro). Tudo em pixels reais da tela.
     /// </summary>
     sealed class Tela
     {
+        const int ExFlags = 0x80 | 0x08000000 | 0x20 | 0x80000; // TOOLWINDOW|NOACTIVATE|TRANSPARENT|LAYERED
         public readonly Native.RECT Area;     // pixels da tela
-        public readonly int W, H, Sim;        // grade e pixels da tela por ponto
+        public readonly int W, H;
         public readonly IEfeito Efeito;
         public readonly IntPtr Monitor;
-        readonly Window _win;
-        readonly Image _img;
-        WriteableBitmap _bmp;
-        uint[] _buf;
-        IntPtr _hwnd;
+        readonly HwndSource _src;
+        readonly Canvas _root;
+        readonly Particulas _part;
+        readonly Image _chao;
+        readonly TranslateTransform _desce = new();
+        public readonly IntPtr Hwnd;
         public bool Mostrando { get; private set; }
 
         public Tela(IntPtr monitor, Native.RECT area, double scale, string efeito, Random rnd)
         {
             Monitor = monitor;
             Area = area;
-            Sim = Math.Max(2, (int)Math.Round(2 * scale));
-            W = Math.Max(8, (area.Right - area.Left + Sim - 1) / Sim);
-            H = Math.Max(8, (area.Bottom - area.Top + Sim - 1) / Sim);
+            W = Math.Max(8, area.Right - area.Left);
+            H = Math.Max(8, area.Bottom - area.Top);
             Efeito = Efeitos.Registro[efeito].Criar();
-            Efeito.Iniciar(W, H, scale / Sim, rnd);
+            Efeito.Iniciar(W, H, scale, rnd);
 
-            _img = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
-            RenderOptions.SetBitmapScalingMode(_img, BitmapScalingMode.NearestNeighbor);
-            _win = new Window
+            var p = new HwndSourceParameters("Utilo.Clima")
             {
-                WindowStyle = WindowStyle.None, AllowsTransparency = false, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
-                ShowActivated = false, Focusable = false, IsHitTestVisible = false, Background = Brushes.Transparent, Title = "Utilo.Clima",
-                WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, Width = 10, Height = 10, Content = _img,
+                WindowStyle = unchecked((int)0x80000000) /*WS_POPUP, escondida*/, ExtendedWindowStyle = ExFlags,
+                PositionX = area.Left, PositionY = area.Top, Width = W, Height = H,
+                UsesPerPixelTransparency = false, HwndSourceHook = Hook,
             };
-            _win.SourceInitialized += (_, __) => Preparar();
+            _src = new HwndSource(p);
+            Hwnd = _src.Handle;
+            Native.SetLayeredWindowAttributes(Hwnd, 0, 255, 2 /*LWA_ALPHA*/);
+            var m = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            Native.DwmExtendFrameIntoClientArea(Hwnd, ref m);
+            int v = 1; Native.DwmSetWindowAttribute(Hwnd, 33 /*CORNER: não arredondar*/, ref v, 4);
+            v = 1; Native.DwmSetWindowAttribute(Hwnd, 12 /*EXCLUDED_FROM_PEEK*/, ref v, 4);
+            v = 1; Native.DwmSetWindowAttribute(Hwnd, 3 /*TRANSITIONS_FORCEDISABLED*/, ref v, 4);
+            v = unchecked((int)0xFFFFFFFE); Native.DwmSetWindowAttribute(Hwnd, 34 /*BORDER_COLOR: nenhuma*/, ref v, 4);
+            _src.CompositionTarget.BackgroundColor = Colors.Transparent;
+            Native.SetProp(Hwnd, "NonRudeHWND", new IntPtr(1)); // nunca conta como "tela cheia" para a barra de tarefas
+
+            _part = new Particulas(Efeito);
+            _chao = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false, RenderTransform = _desce };
+            RenderOptions.SetBitmapScalingMode(_chao, BitmapScalingMode.NearestNeighbor);
+            _root = new Canvas { Width = W, Height = H, IsHitTestVisible = false, Focusable = false };
+            _root.Children.Add(_part);
+            _root.Children.Add(_chao);
+            _src.RootVisual = _root;
+            // desenha em pixels reais: desfaz a escala do monitor
+            var t = _src.CompositionTarget.TransformFromDevice;
+            _root.RenderTransform = new MatrixTransform(t);
+            Encaixar();
         }
 
-        void Preparar()
+        void Encaixar()
         {
-            _hwnd = new WindowInteropHelper(_win).Handle;
-            long ex = Native.GetWindowLongPtr(_hwnd, -20).ToInt64();
-            Native.SetWindowLongPtr(_hwnd, -20, new IntPtr(ex | 0x80 | 0x08000000 | 0x20 | 0x80000 /*TOOLWINDOW|NOACTIVATE|TRANSPARENT|LAYERED*/));
-            Native.SetLayeredWindowAttributes(_hwnd, 0, 255, 2 /*LWA_ALPHA*/);
-            var m = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-            Native.DwmExtendFrameIntoClientArea(_hwnd, ref m);
-            int v = 1; Native.DwmSetWindowAttribute(_hwnd, 33 /*CORNER: não arredondar*/, ref v, 4);
-            v = 1; Native.DwmSetWindowAttribute(_hwnd, 12 /*EXCLUDED_FROM_PEEK*/, ref v, 4);
-            v = unchecked((int)0xFFFFFFFE); Native.DwmSetWindowAttribute(_hwnd, 34 /*BORDER_COLOR: nenhuma*/, ref v, 4);
-            var src = HwndSource.FromHwnd(_hwnd);
-            if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
-            src?.AddHook(Hook);
-            Native.SetWindowPos(_hwnd, IntPtr.Zero, Area.Left, Area.Top, Area.Right - Area.Left, Area.Bottom - Area.Top, 0x0010 | 0x0004 /*NOACTIVATE|NOZORDER*/);
+            var c = Efeito.Chao;
+            if (c == null) return;
+            _chao.Width = c.PixelWidth; _chao.Height = c.PixelHeight;
+            Canvas.SetTop(_chao, H - c.PixelHeight);
         }
 
         IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
@@ -74,70 +89,127 @@ namespace Utilo.Addons.Clima
             {
                 case 0x0084: handled = true; return new IntPtr(-1);  // WM_NCHITTEST: HTTRANSPARENT
                 case 0x0021: handled = true; return new IntPtr(3);   // WM_MOUSEACTIVATE: MA_NOACTIVATE
-                case 0x02E0: Clima.Refazer(); break;                  // WM_DPICHANGED
+                case 0x007C: // WM_STYLECHANGING: o WPF tiraria o WS_EX_LAYERED; mantém o estilo completo
+                    if (w.ToInt32() == -20)
+                    {
+                        var ss = Marshal.PtrToStructure<Native.STYLESTRUCT>(l);
+                        ss.New |= ExFlags;
+                        Marshal.StructureToPtr(ss, l, false);
+                        handled = true;
+                    }
+                    break;
+                case 0x02E0: handled = true; Clima.Refazer(); break; // WM_DPICHANGED: monta de novo (sem o WPF redimensionar)
                 case 0x0046: // WM_WINDOWPOSCHANGING: sempre no lugar e no tamanho exatos
                     var wp = Marshal.PtrToStructure<Native.WINDOWPOS>(l);
-                    wp.x = Area.Left; wp.y = Area.Top; wp.cx = Area.Right - Area.Left; wp.cy = Area.Bottom - Area.Top; wp.flags &= ~0x3u;
+                    wp.x = Area.Left; wp.y = Area.Top; wp.cx = W; wp.cy = H; wp.flags &= ~0x3u;
                     Marshal.StructureToPtr(wp, l, false);
                     break;
             }
             return IntPtr.Zero;
         }
 
-        /// <summary>Mostra na camada do modo: por cima de tudo, ou logo acima da Área de Trabalho.</summary>
-        public void Mostrar(bool topmost, IntPtr desktop)
+        /// <summary>Confere que o estilo que deixa o clique passar continua lá (e põe de volta se não estiver).</summary>
+        public void ConferirEstilo()
         {
-            if (!Mostrando)
-            {
-                _bmp ??= new WriteableBitmap(W, H, 96, 96, PixelFormats.Pbgra32, null);
-                _buf ??= new uint[W * H];
-                _img.Source = _bmp;
-                if (!_win.IsVisible) _win.Show();
-                Mostrando = true;
-            }
-            Camada(topmost, desktop);
+            long ex = Native.GetWindowLongPtr(Hwnd, -20).ToInt64();
+            if ((ex & ExFlags) == ExFlags) return;
+            Native.SetWindowLongPtr(Hwnd, -20, new IntPtr(ex | ExFlags));
+            Native.SetLayeredWindowAttributes(Hwnd, 0, 255, 2);
         }
 
-        public void Camada(bool topmost, IntPtr desktop)
+        public void Mostrar()
         {
-            if (_hwnd == IntPtr.Zero) return;
-            const uint f = 0x0001 | 0x0002 | 0x0010 | 0x0040 | 0x0200; // NOSIZE|NOMOVE|NOACTIVATE|SHOWWINDOW|NOOWNERZORDER
-            if (topmost)
+            if (Mostrando) return;
+            _chao.Source = Efeito.Chao;
+            Encaixar();
+            ConferirEstilo();
+            Native.ShowWindow(Hwnd, 4 /*SW_SHOWNOACTIVATE*/);
+            Mostrando = true;
+        }
+
+        const uint Z = 0x0001 | 0x0002 | 0x0010 | 0x0200; // NOSIZE|NOMOVE|NOACTIVATE|NOOWNERZORDER
+
+        /// <summary>
+        /// Logo atrás da janela em foco (ela fica na frente da neve); sem janela em foco neste monitor, no alto das
+        /// janelas comuns (na frente das que não estão em foco, mas sempre abaixo da barra de tarefas, que fica na
+        /// faixa "sempre por cima"). Nunca fica "sempre por cima" ela mesma.
+        /// </summary>
+        public void Ordem(IntPtr foco)
+        {
+            if (!Mostrando) return;
+            if (Native.GetWindowLongPtr(Hwnd, -8) != IntPtr.Zero) Native.SetWindowLongPtr(Hwnd, -8, IntPtr.Zero);
+            if ((Native.GetWindowLongPtr(Hwnd, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0)
+                Native.SetWindowPos(Hwnd, new IntPtr(-2) /*NOTOPMOST*/, 0, 0, 0, 0, Z);
+            if (foco != IntPtr.Zero && Cruza(foco))
             {
-                if (Native.GetWindowLongPtr(_hwnd, -8) != IntPtr.Zero) Native.SetWindowLongPtr(_hwnd, -8, IntPtr.Zero);
-                Native.SetWindowPos(_hwnd, new IntPtr(-1), 0, 0, 0, 0, f);
+                if (Native.GetWindow(foco, 2 /*GW_HWNDNEXT*/) != Hwnd) Native.SetWindowPos(Hwnd, foco, 0, 0, 0, 0, Z);
                 return;
             }
-            // só a Área de Trabalho: dona = a Área de Trabalho (fica sempre logo acima dela, atrás dos programas)
-            if (Native.GetWindowLongPtr(_hwnd, -8) != desktop) Native.SetWindowLongPtr(_hwnd, -8 /*GWLP_HWNDPARENT*/, desktop);
-            Native.SetWindowPos(_hwnd, new IntPtr(-2) /*NOTOPMOST*/, 0, 0, 0, 0, f);
-            var prev = desktop == IntPtr.Zero ? IntPtr.Zero : Native.GetWindow(desktop, 3 /*GW_HWNDPREV*/);
-            if (prev != _hwnd && prev != IntPtr.Zero) Native.SetWindowPos(_hwnd, prev, 0, 0, 0, 0, f);
+            // já no alto da faixa comum? (acima só janelas "sempre por cima" ou nada)
+            var prev = Native.GetWindow(Hwnd, 3 /*GW_HWNDPREV*/);
+            while (prev != IntPtr.Zero && !Native.IsWindowVisible(prev)) prev = Native.GetWindow(prev, 3);
+            if (prev == IntPtr.Zero || (Native.GetWindowLongPtr(prev, -20).ToInt64() & 0x8) != 0) return;
+            Native.SetWindowPos(Hwnd, IntPtr.Zero /*HWND_TOP*/, 0, 0, 0, 0, Z);
         }
 
-        /// <summary>Esconde e solta a imagem (a simulação fica parada onde estava).</summary>
+        /// <summary>Só a Área de Trabalho: dona = a Área de Trabalho (fica sempre logo acima dela, atrás dos programas).</summary>
+        public void Fundo(IntPtr desktop)
+        {
+            if (!Mostrando) return;
+            if (Native.GetWindowLongPtr(Hwnd, -8) != desktop) Native.SetWindowLongPtr(Hwnd, -8 /*GWLP_HWNDPARENT*/, desktop);
+            if ((Native.GetWindowLongPtr(Hwnd, -20).ToInt64() & 0x8) != 0) Native.SetWindowPos(Hwnd, new IntPtr(-2), 0, 0, 0, 0, Z);
+            var prev = desktop == IntPtr.Zero ? IntPtr.Zero : Native.GetWindow(desktop, 3 /*GW_HWNDPREV*/);
+            if (prev != Hwnd && prev != IntPtr.Zero) Native.SetWindowPos(Hwnd, prev, 0, 0, 0, 0, Z);
+        }
+
+        bool Cruza(IntPtr h)
+        {
+            if (!Native.GetWindowRect(h, out var r)) return false;
+            return r.Left < Area.Right && r.Right > Area.Left && r.Top < Area.Bottom && r.Bottom > Area.Top;
+        }
+
+        /// <summary>Esconde e para de desenhar (a simulação fica parada onde estava).</summary>
         public void Esconder()
         {
             if (!Mostrando) return;
             Mostrando = false;
-            _win.Hide();
-            _img.Source = null;
-            _bmp = null; _buf = null;
+            Native.ShowWindow(Hwnd, 0 /*SW_HIDE*/);
+            _part.Limpar();
+            _chao.Source = null;
         }
 
         public void Quadro(double dt)
         {
-            if (!Mostrando || _bmp == null) return;
+            if (!Mostrando) return;
             Efeito.Passo(dt);
-            Array.Clear(_buf);
-            Efeito.Desenhar(_buf);
-            _bmp.WritePixels(new Int32Rect(0, 0, W, H), _buf, W * 4, 0);
+            Efeito.AtualizarChao();
+            if (_desce.Y != Efeito.Queda) _desce.Y = Efeito.Queda;
+            _part.Desenhar();
         }
 
         public void Fechar()
         {
             Esconder();
-            try { _win.Close(); } catch { }
+            try { _src.Dispose(); } catch { }
+        }
+
+        /// <summary>As partículas: um desenho só, refeito a cada quadro (sem medir nem arrumar layout).</summary>
+        sealed class Particulas : FrameworkElement
+        {
+            readonly DrawingVisual _dv = new();
+            readonly IEfeito _ef;
+            public Particulas(IEfeito ef)
+            {
+                _ef = ef;
+                IsHitTestVisible = false;
+                RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+                RenderOptions.SetBitmapScalingMode(_dv, BitmapScalingMode.HighQuality);
+                AddVisualChild(_dv);
+            }
+            protected override int VisualChildrenCount => 1;
+            protected override Visual GetVisualChild(int i) => _dv;
+            public void Desenhar() { using var dc = _dv.RenderOpen(); _ef.Desenhar(dc); }
+            public void Limpar() { using var dc = _dv.RenderOpen(); }
         }
     }
 
@@ -146,6 +218,7 @@ namespace Utilo.Addons.Clima
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] public struct MARGINS { public int Left, Right, Top, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] public struct STYLESTRUCT { public int Old, New; }
         [StructLayout(LayoutKind.Sequential)] public struct WINDOWPOS { public IntPtr hwnd, after; public int x, y, cx, cy; public uint flags; }
         [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
         [StructLayout(LayoutKind.Sequential)] public struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage, uEdge; public RECT rc; public IntPtr lParam; }
@@ -157,6 +230,8 @@ namespace Utilo.Addons.Clima
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetProp(IntPtr h, string name, IntPtr data);
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();

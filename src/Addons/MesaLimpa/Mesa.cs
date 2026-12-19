@@ -53,11 +53,50 @@ namespace Utilo.Addons.MesaLimpa
             },
         };
 
-        static void Fade(Window w, bool show, double ms, Action done)
+        static void Fade(Window w, bool show, double ms, Action done) => Alfa.Animar(w, show, ms, done);
+    }
+
+    /// <summary>
+    /// Opacidade da janela inteira feita pelo DWM (camada com opacidade fixa, trocada a cada quadro da tela): a
+    /// placa de vídeo só mistura a imagem pronta, sem o WPF redesenhar nem copiar a tela cheia a cada quadro.
+    /// </summary>
+    static class Alfa
+    {
+        static readonly Dictionary<Window, double> _atual = new();
+        static readonly Dictionary<Window, EventHandler> _rodando = new();
+
+        public static void Definir(Window w, double a)
         {
-            var a = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn } };
-            if (done != null) a.Completed += (_, __) => done();
-            w.BeginAnimation(UIElement.OpacityProperty, a);
+            a = Math.Clamp(a, 0, 1);
+            _atual[w] = a;
+            var h = new WindowInteropHelper(w).Handle;
+            if (h != IntPtr.Zero) NativeM.SetLayeredWindowAttributes(h, 0, (byte)Math.Round(a * 255), 2 /*LWA_ALPHA*/);
+        }
+
+        public static void Esquecer(Window w)
+        {
+            if (_rodando.Remove(w, out var t)) CompositionTarget.Rendering -= t;
+            _atual.Remove(w);
+        }
+
+        public static void Animar(Window w, bool show, double ms, Action done)
+        {
+            if (_rodando.Remove(w, out var old)) CompositionTarget.Rendering -= old;
+            double from = _atual.TryGetValue(w, out var a) ? a : (show ? 0 : 1), to = show ? 1 : 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            EventHandler tick = null;
+            tick = (_, __) =>
+            {
+                double t = Math.Min(1, clock.Elapsed.TotalMilliseconds / ms);
+                double e = show ? 1 - Math.Pow(1 - t, 3) : t * t * t;
+                Definir(w, from + (to - from) * e);
+                if (t < 1) return;
+                CompositionTarget.Rendering -= tick;
+                _rodando.Remove(w);
+                done?.Invoke();
+            };
+            _rodando[w] = tick;
+            CompositionTarget.Rendering += tick;
         }
     }
 
@@ -90,46 +129,64 @@ namespace Utilo.Addons.MesaLimpa
             Mostrar(idleSince ?? DateTime.Now, preview);
         }
 
-        public static void Mostrar(DateTime idleSince, bool preview)
-        {
-            if (Visivel) return;
-            _closing = false; _preview = preview;
-            var c = Settings.Current;
-            var preset = Animacoes.Presets.TryGetValue(c.Animacao, out var p) ? p : Animacoes.Presets["fade"];
-            var screens = System.Windows.Forms.Screen.AllScreens;
-            // a tela de agora é fotografada antes de qualquer janela nossa aparecer
-            var shots = new Dictionary<System.Windows.Forms.Screen, BitmapSource>();
-            if (c.Fundo == "tela" || (c.Fundo == "papel" && Papel() == null) || (c.Fundo == "imagem" && !File.Exists(c.Imagem ?? "")) || (c.Fundo == "gif" && !File.Exists(c.Gif ?? "")))
-                foreach (var s in screens) shots[s] = Foto(s.Bounds, c.Vidro);
-            BitmapSource still = null;
-            if (c.Fundo == "papel") still = Carregar(Papel(), 2560);
-            else if (c.Fundo == "imagem") still = Carregar(c.Imagem, 2560);
-            if (still != null && c.Vidro) still = Desfocar(still, 0.25, 14);
+        static bool _abrindo;
 
-            foreach (var s in screens)
+        /// <summary>
+        /// Prepara o fundo numa linha separada (foto, arquivo, desfoque) e só então cria as janelas, invisíveis;
+        /// quando a placa de vídeo já desenhou o primeiro quadro, a entrada começa: sem tranco no início.
+        /// </summary>
+        public static async void Mostrar(DateTime idleSince, bool preview)
+        {
+            if (Visivel || _abrindo) return;
+            _abrindo = true;
+            try
             {
-                try
+                _closing = false; _preview = preview;
+                var c = Settings.Current;
+                var preset = Animacoes.Presets.TryGetValue(c.Animacao, out var p) ? p : Animacoes.Presets["fade"];
+                Fundos.Pronto fundos;
+                try { fundos = await Fundos.Preparar(c); }
+                catch (Exception ex) { Shell.Log("fundo: " + ex.Message); fundos = new Fundos.Pronto(); }
+                if (Visivel) return;
+
+                foreach (var s in System.Windows.Forms.Screen.AllScreens)
                 {
-                    var t = Montar(s, shots.TryGetValue(s, out var sh) ? sh : null, still, c, preset, idleSince);
-                    _telas.Add(t);
+                    try
+                    {
+                        fundos.PorTela.TryGetValue(Fundos.Id(s), out var img);
+                        _telas.Add(Montar(s, img, c, preset, idleSince));
+                    }
+                    catch (Exception ex) { Shell.Log("mesa (monitor): " + ex.Message); }
                 }
-                catch (Exception ex) { Shell.Log("mesa (monitor): " + ex.Message); }
+                if (_telas.Count == 0) return;
+                NativeM.GetCursorPos(out var cp);
+                _mouse0 = new Point(cp.X, cp.Y);
+                int faltam = _telas.Count;
+                bool comecou = false;
+                void Comecar()
+                {
+                    if (comecou || _closing) return;
+                    comecou = true;
+                    _shownAt = DateTime.UtcNow;
+                    foreach (var t in _telas) preset.Animar(t.Win, t.Content, true, null);
+                }
+                foreach (var t in _telas)
+                {
+                    preset.Preparar(t.Content);
+                    t.Win.ContentRendered += (_, __) => { if (--faltam == 0) t.Win.Dispatcher.BeginInvoke(new Action(Comecar), DispatcherPriority.Render); };
+                    t.Win.Show();
+                }
+                _shownAt = DateTime.UtcNow;
+                // garantia: se algum monitor demorar a desenhar, começa assim mesmo
+                var guard = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                guard.Tick += (_, __) => { guard.Stop(); Comecar(); };
+                guard.Start();
+                // a principal recebe o teclado (para sair pelo teclado)
+                var main = _telas.FirstOrDefault(t => t.Win.Tag is true) ?? _telas[0];
+                main.Win.Activate();
+                Shell.Log(preview ? "prévia" : "mostrando");
             }
-            if (_telas.Count == 0) return;
-            NativeM.GetCursorPos(out var cp);
-            _mouse0 = new Point(cp.X, cp.Y);
-            _shownAt = DateTime.UtcNow;
-            foreach (var t in _telas)
-            {
-                t.Win.Opacity = 0;
-                t.Win.Show();
-                preset.Preparar(t.Content);
-                preset.Animar(t.Win, t.Content, true, null);
-            }
-            // a principal recebe o teclado (para sair com qualquer tecla)
-            var main = _telas.FirstOrDefault(t => t.Win.Tag is true) ?? _telas[0];
-            main.Win.Activate();
-            Shell.Log(preview ? "prévia" : "mostrando");
+            finally { _abrindo = false; }
         }
 
         public static void Esconder()
@@ -154,19 +211,19 @@ namespace Utilo.Addons.MesaLimpa
             foreach (var t in _telas)
             {
                 try { t.Gif?.Stop(); } catch { }
-                try { t.Win.Content = null; t.Win.Close(); } catch { }
+                try { Alfa.Esquecer(t.Win); t.Win.Content = null; t.Win.Close(); } catch { }
             }
             _telas.Clear();
             _closing = false;
             Fechou?.Invoke();
         }
 
-        static Tela Montar(System.Windows.Forms.Screen s, BitmapSource shot, BitmapSource still, Config c, Animacoes.Preset preset, DateTime idleSince)
+        static Tela Montar(System.Windows.Forms.Screen s, BitmapSource pronto, Config c, Animacoes.Preset preset, DateTime idleSince)
         {
             var b = s.Bounds;
             var win = new Window
             {
-                WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Black, ResizeMode = ResizeMode.NoResize,
+                WindowStyle = WindowStyle.None, AllowsTransparency = false, Background = Brushes.Black, ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false, Topmost = true, Title = "Mesa Limpa", WindowStartupLocation = WindowStartupLocation.Manual,
                 Left = -32000, Top = -32000, Width = 100, Height = 100, Cursor = Cursors.None, Tag = s.Primary,
             };
@@ -174,12 +231,11 @@ namespace Utilo.Addons.MesaLimpa
             var bg = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(bg, BitmapScalingMode.HighQuality);
             GifPlayer gif = null;
-            if (shot != null) bg.Source = shot;
-            else if (still != null) bg.Source = still;
+            if (pronto != null) bg.Source = pronto;
             else if (c.Fundo == "gif") gif = GifPlayer.Play(c.Gif, bg, Math.Min(1920, b.Width));
             // vidro: desfoque forte e um véu branco quase transparente (as cores do fundo continuam aparecendo)
             if (c.Vidro && gif != null) bg.Effect = new BlurEffect { Radius = 48, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
-            if (c.Vidro) { bg.Margin = new Thickness(-60); }
+            if (c.Vidro) { bg.Margin = new Thickness(-60); RenderOptions.SetBitmapScalingMode(bg, BitmapScalingMode.Linear); }
             root.Children.Add(bg);
             if (c.Vidro)
             {
@@ -192,12 +248,17 @@ namespace Utilo.Addons.MesaLimpa
             win.SourceInitialized += (_, __) =>
             {
                 var h = new WindowInteropHelper(win).Handle;
-                long ex = NativeM.GetWindowLongPtr(h, -20).ToInt64();
-                NativeM.SetWindowLongPtr(h, -20, new IntPtr(ex | 0x80 /*TOOLWINDOW*/));
-                NativeM.SetWindowPos(h, new IntPtr(-1), b.Left, b.Top, b.Width, b.Height, 0x0040);
+                // começa invisível (opacidade 0 pelo DWM); o WPF tiraria a camada, então a mensagem é interceptada
                 HwndSource.FromHwnd(h)?.AddHook((IntPtr hh, int msg, IntPtr w, IntPtr l, ref bool handled) =>
                 {
-                    if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/)
+                    if (msg == 0x007C /*WM_STYLECHANGING*/ && w.ToInt32() == -20)
+                    {
+                        var ss = Marshal.PtrToStructure<NativeM.STYLESTRUCT>(l);
+                        ss.New |= 0x80000 | 0x80; // LAYERED | TOOLWINDOW
+                        Marshal.StructureToPtr(ss, l, false);
+                        handled = true;
+                    }
+                    else if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/)
                     {
                         var wp = Marshal.PtrToStructure<NativeM.WINDOWPOS>(l);
                         wp.x = b.Left; wp.y = b.Top; wp.cx = b.Width; wp.cy = b.Height; wp.flags &= ~0x3u;
@@ -205,13 +266,20 @@ namespace Utilo.Addons.MesaLimpa
                     }
                     return IntPtr.Zero;
                 });
+                long ex = NativeM.GetWindowLongPtr(h, -20).ToInt64();
+                NativeM.SetWindowLongPtr(h, -20, new IntPtr(ex | 0x80 /*TOOLWINDOW*/ | 0x80000 /*LAYERED*/));
+                Alfa.Definir(win, 0);
+                int v = 1; NativeM.DwmSetWindowAttribute(h, 3 /*TRANSITIONS_FORCEDISABLED*/, ref v, 4);
+                NativeM.SetWindowPos(h, new IntPtr(-1), b.Left, b.Top, b.Width, b.Height, 0x0040);
             };
-            win.PreviewKeyDown += (_, e) => { e.Handled = true; Sair(); };
+            // sair: Esc sempre; no modo "mexer o mouse", qualquer tecla e o mouse andando; no modo "clicar", só o clique
+            win.PreviewKeyDown += (_, e) => { e.Handled = true; if (e.Key == Key.Escape || c.Saida == "mouse") Sair(); };
             win.PreviewMouseDown += (_, e) => { e.Handled = true; Sair(); };
             win.MouseMove += (_, __) =>
             {
+                if (c.Saida != "mouse") return;
                 NativeM.GetCursorPos(out var p);
-                if (Math.Abs(p.X - _mouse0.X) > 10 || Math.Abs(p.Y - _mouse0.Y) > 10) Sair();
+                if (Math.Abs(p.X - _mouse0.X) > 12 || Math.Abs(p.Y - _mouse0.Y) > 12) Sair();
             };
             win.Deactivated += (_, __) => { if (win.Tag is true && !_closing && (DateTime.UtcNow - _shownAt).TotalMilliseconds > 600 && !_telas.Any(t => t.Win.IsActive)) Sair(); };
             return new Tela { Win = win, Content = root, Gif = gif };
@@ -252,67 +320,8 @@ namespace Utilo.Addons.MesaLimpa
             return g;
         }
 
-        // ---------------- fundos ----------------
-
-        /// <summary>Foto do monitor agora. Com vidro, já sai desfocada e pequena (leve na memória e na placa).</summary>
-        static BitmapSource Foto(System.Drawing.Rectangle r, bool blur)
-        {
-            try
-            {
-                using var bmp = new System.Drawing.Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-                using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(r.Left, r.Top, 0, 0, r.Size);
-                var hb = bmp.GetHbitmap();
-                BitmapSource src;
-                try { src = Imaging.CreateBitmapSourceFromHBitmap(hb, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); }
-                finally { NativeM.DeleteObject(hb); }
-                if (!blur) { src.Freeze(); return src; }
-                return Desfocar(src, 0.25, 14);
-            }
-            catch (Exception ex) { Shell.Log("foto da tela: " + ex.Message); return null; }
-        }
-
-        /// <summary>Desfoque feito uma vez, numa cópia reduzida (fica macio ao esticar e não pesa).</summary>
-        static BitmapSource Desfocar(BitmapSource src, double k, double radius)
-        {
-            int w = Math.Max(8, (int)(src.PixelWidth * k)), h = Math.Max(8, (int)(src.PixelHeight * k));
-            var img = new Image { Source = src, Width = w, Height = h, Stretch = Stretch.Fill, Effect = new BlurEffect { Radius = radius, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Quality } };
-            // borda extra para o desfoque não escurecer os cantos
-            var host = new Grid { Width = w, Height = h, ClipToBounds = true };
-            img.Margin = new Thickness(-radius * 2); img.Width = w + radius * 4; img.Height = h + radius * 4;
-            host.Children.Add(img);
-            host.Measure(new Size(w, h)); host.Arrange(new Rect(0, 0, w, h));
-            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(host);
-            rtb.Freeze();
-            return rtb;
-        }
-
-        static BitmapSource Carregar(string path, int maxW)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
-                var bi = new BitmapImage();
-                bi.BeginInit();
-                bi.UriSource = new Uri(path);
-                bi.CacheOption = BitmapCacheOption.OnLoad; // lê tudo e solta o arquivo
-                bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-                bi.DecodePixelWidth = maxW;
-                bi.EndInit();
-                bi.Freeze();
-                return bi;
-            }
-            catch (Exception ex) { Shell.Log("imagem de fundo: " + ex.Message); return null; }
-        }
-
-        /// <summary>O papel de parede que está no Windows agora (null se for cor sólida ou não existir).</summary>
-        public static string Papel()
-        {
-            var sb = new StringBuilder(520);
-            if (!NativeM.SystemParametersInfo(0x0073 /*SPI_GETDESKWALLPAPER*/, sb.Capacity, sb, 0)) return null;
-            var p = sb.ToString();
-            return !string.IsNullOrEmpty(p) && File.Exists(p) ? p : null;
-        }
+        /// <summary>O papel de parede do Windows agora (null se for cor sólida ou não existir).</summary>
+        public static string Papel() => Fundos.PapelDoWindows();
     }
 
     static class NativeM
@@ -320,6 +329,10 @@ namespace Utilo.Addons.MesaLimpa
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] public struct WINDOWPOS { public IntPtr hwnd, after; public int x, y, cx, cy; public uint flags; }
         [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize, dwTime; }
+        [StructLayout(LayoutKind.Sequential)] public struct STYLESTRUCT { public int Old, New; }
+        [StructLayout(LayoutKind.Sequential)] public struct MARGINS { public int Left, Right, Top, Bottom; }
+        [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+        [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);

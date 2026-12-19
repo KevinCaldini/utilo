@@ -36,7 +36,7 @@ namespace Utilo.Addons.Clima
             _proc = (h, ev, hwnd, o, c, t, tm) => { if (_running) Visibilidade(); };
             foreach (var (a, b) in new[] { (3u, 3u) /*FOREGROUND*/, (0x16u, 0x17u) /*MINIMIZE*/, (0x0Bu, 0x0Bu) /*MOVESIZEEND*/ })
             {
-                var h = Native.SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0x0002 /*SKIPOWNPROCESS*/);
+                var h = Native.SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0 /*OUTOFCONTEXT: avisa também quando o próprio Utilo ganha o foco*/);
                 if (h != IntPtr.Zero) _hooks.Add(h);
             }
             SystemEvents.DisplaySettingsChanged += OnDisplay;
@@ -164,18 +164,54 @@ namespace Utilo.Addons.Clima
             var c = Settings.Current;
             var desktop = Native.GetShellWindow();
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
+            var foco = Foco(fg);
             foreach (var t in _telas)
             {
                 bool show = c.Visibilidade switch
                 {
-                    "todas" => true,
                     "desktop" => !Coberto(t.Monitor),
-                    _ => !TelaCheia(fg, t.Monitor),
+                    // a janela em foco cobre o monitor inteiro (F11, vídeo, jogo): a neve estaria toda atrás dela
+                    "todas" => !(foco != IntPtr.Zero && TelaCheia(foco, t.Monitor)),
+                    _ => !(foco != IntPtr.Zero && TelaCheia(foco, t.Monitor)) && !AlgumaTelaCheia(t.Monitor),
                 };
-                if (show) t.Mostrar(c.Visibilidade != "desktop", desktop);
-                else t.Esconder();
+                if (!show) { t.Esconder(); continue; }
+                t.Mostrar();
+                if (c.Visibilidade == "desktop") t.Fundo(desktop);
+                else t.Ordem(foco);
             }
             Laco(_telas.Any(t => t.Mostrando));
+        }
+
+        /// <summary>
+        /// A janela em que a pessoa está trabalhando (a da frente, com o tracinho azul na barra), ou nada quando o
+        /// foco está na barra de tarefas, na Área de Trabalho, no Iniciar/pesquisa, numa janela "sempre por cima" ou
+        /// numa janela escondida.
+        /// </summary>
+        static IntPtr Foco(IntPtr fg)
+        {
+            if (fg == IntPtr.Zero || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return IntPtr.Zero;
+            foreach (var t in _telas) if (t.Hwnd == fg) return IntPtr.Zero;
+            if (Native.DwmGetWindowAttribute(fg, 14 /*DWMWA_CLOAKED*/, out int cloak, 4) == 0 && cloak != 0) return IntPtr.Zero;
+            if ((Native.GetWindowLongPtr(fg, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return IntPtr.Zero;
+            if (Native.ClassOf(fg) is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Windows.UI.Core.CoreWindow"
+                or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "NotifyIconOverflowWindow" or "tooltips_class32"
+                or "ForegroundStaging" or "MultitaskingViewFrame" or "TaskListThumbnailWnd") return IntPtr.Zero;
+            return fg;
+        }
+
+        /// <summary>Alguma janela visível cobre este monitor inteiro sem ser uma maximizada comum?</summary>
+        static bool AlgumaTelaCheia(IntPtr mon)
+        {
+            bool found = false;
+            Native.EnumWindows((h, _) =>
+            {
+                if (!Native.IsWindowVisible(h) || Native.IsIconic(h) || Nosso(h) || Shell_(h)) return true;
+                if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                if ((Native.GetWindowLongPtr(h, -20).ToInt64() & 0x80 /*TOOLWINDOW*/) != 0) return true;
+                if (TelaCheia(h, mon)) { found = true; return false; }
+                return true;
+            }, IntPtr.Zero);
+            return found;
         }
 
         static bool Nosso(IntPtr h)
@@ -189,7 +225,8 @@ namespace Utilo.Addons.Clima
         /// <summary>A janela da frente ocupa o monitor inteiro sem ser uma maximizada comum (F11, vídeo, jogo).</summary>
         static bool TelaCheia(IntPtr fg, IntPtr mon)
         {
-            if (fg == IntPtr.Zero || Nosso(fg) || Shell_(fg) || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return false;
+            if (fg == IntPtr.Zero || Shell_(fg) || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return false;
+            foreach (var t in _telas) if (t.Hwnd == fg) return false;
             if (Native.MonitorFromWindow(fg, 2) != mon) return false;
             var mi = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
             if (!Native.GetMonitorInfo(mon, ref mi) || !Native.GetWindowRect(fg, out var r)) return false;
@@ -240,8 +277,12 @@ namespace Utilo.Addons.Clima
             }
         }
 
+        static TimeSpan _ultimo;
+
         static void OnFrame(object s, EventArgs e)
         {
+            // o WPF pode avisar mais de uma vez no mesmo quadro: só um passo por quadro da tela
+            if (e is RenderingEventArgs re) { if (re.RenderingTime == _ultimo) return; _ultimo = re.RenderingTime; }
             double now = _clock.Elapsed.TotalSeconds;
             double dt = Math.Clamp(now - _last, 0, 0.05); // depois de travar ou dormir, não dá saltos
             _last = now;

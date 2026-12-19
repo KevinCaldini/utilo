@@ -89,7 +89,8 @@ namespace Utilo.Addons.Clima
                 var sp = new StackPanel();
                 sp.Children.Add(Choice("Velocidade", new[] { ("Lenta", 0.6), ("Normal", 1.0), ("Rápida", 1.6) }, c.NeveVelocidade, v => { c.NeveVelocidade = v; Save(true); }));
                 sp.Children.Add(Choice("Quantidade", new[] { ("Pouca", 0.6), ("Média", 1.0), ("Muita", 1.7) }, c.NeveDensidade, v => { c.NeveDensidade = v; Save(false); }));
-                sp.Children.Add(Stepper("Altura do monte", () => c.NeveAltura, v => { c.NeveAltura = v; Save(false); }, 20, 150, 10));
+                sp.Children.Add(Choice("Detalhe dos flocos", new[] { ("16 px", 16.0), ("32 px", 32.0), ("64 px", 64.0) }, c.NeveResolucao, v => { c.NeveResolucao = (int)v; Save(true); }));
+                sp.Children.Add(Stepper("Altura do monte", () => c.NeveAltura, v => { c.NeveAltura = v; Save(true); }, 20, 150, 10));
                 var b = Pill("Testar queda", "\uE74B", Clima.Resetar); b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
                 sp.Children.Add(b);
                 _page.Children.Add(Card(sp));
@@ -100,10 +101,10 @@ namespace Utilo.Addons.Clima
                 var sp = new StackPanel();
                 sp.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); Fill(); }));
                 sp.Children.Add(Choice("Intensidade", new[] { ("Leve", 0.6), ("Média", 1.0), ("Forte", 1.8) }, c.ChuvaIntensidade, v => { c.ChuvaIntensidade = v; Save(false); }));
-                sp.Children.Add(Choice("Vento", new[] { ("←", -20.0), ("Sem", 0.0), ("→", 8.0), ("→→", 22.0) }, c.ChuvaVento, v => { c.ChuvaVento = (int)v; Save(false); }));
+                sp.Children.Add(Choice("Vento", new[] { ("←", -20.0), ("Sem", 0.0), ("→", 8.0), ("→→", 22.0) }, c.ChuvaVento, v => { c.ChuvaVento = (int)v; Save(true); }));
                 if (c.ChuvaPoca)
                 {
-                    sp.Children.Add(Stepper("Altura máxima da poça", () => c.ChuvaAltura, v => { c.ChuvaAltura = v; Save(false); }, 10, 80, 10));
+                    sp.Children.Add(Stepper("Altura máxima da poça", () => c.ChuvaAltura, v => { c.ChuvaAltura = v; Save(true); }, 10, 80, 10));
                     var b = Pill("Esvaziar poça", "\uE74B", Clima.Resetar); b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
                     sp.Children.Add(b);
                 }

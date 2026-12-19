@@ -29,6 +29,9 @@ namespace Utilo.Addons.Clima
             _panel = null; _view = null;
         }
 
+        /// <summary>Acionar (ícone no menu da barra, botão de abrir no Utilo): abre o painel com as opções.</summary>
+        public static void Launch() => Options();
+
         /// <summary>Configurações no painel que sobe da barra de tarefas.</summary>
         public static void Options()
         {

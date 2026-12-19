@@ -32,8 +32,12 @@ namespace Utilo.Addons.MesaLimpa
         public string Atalho { get; set; } = "1:76";
         /// <summary>Animação de entrada e saída (id de Animacoes.Presets).</summary>
         public string Animacao { get; set; } = "fade";
-        /// <summary>"tela" (a tela de agora), "papel" (papel de parede atual), "imagem" ou "gif".</summary>
-        public string Fundo { get; set; } = "tela";
+        /// <summary>"papel" (papel de parede atual, também o do Wallpaper Engine), "tela" (a tela de agora), "imagem" ou "gif".</summary>
+        public string Fundo { get; set; } = "papel";
+        /// <summary>Como sair: "mouse" (mexer o mouse) ou "clique" (só clicando na tela). Esc e o atalho sempre saem.</summary>
+        public string Saida { get; set; } = "mouse";
+        /// <summary>Versão do formato (para ajustar opções de versões anteriores).</summary>
+        public int Versao { get; set; }
         public string Imagem { get; set; }
         public string Gif { get; set; }
         /// <summary>Vidro fosco (desfoque) por cima do fundo.</summary>
@@ -43,7 +47,10 @@ namespace Utilo.Addons.MesaLimpa
         public void Clamp()
         {
             OciosoSegundos = Math.Clamp(OciosoSegundos, 30, 4 * 3600);
-            if (Fundo is not ("papel" or "imagem" or "gif")) Fundo = "tela";
+            // até a versão 1 o padrão era a tela de agora; o padrão passou a ser o papel de parede
+            if (Versao < 2) { if (Fundo is null or "tela") Fundo = "papel"; Versao = 2; }
+            if (Fundo is not ("tela" or "imagem" or "gif")) Fundo = "papel";
+            if (Saida is not "clique") Saida = "mouse";
             if (!Animacoes.Presets.ContainsKey(Animacao ?? "")) Animacao = "fade";
             Widgets ??= new();
             Widgets.RemoveAll(w => w == null || string.IsNullOrEmpty(w.Id));

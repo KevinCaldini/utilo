@@ -21,6 +21,8 @@ namespace Utilo.Addons.Clima
         public double NeveDensidade { get; set; } = 1;
         /// <summary>Neve: altura do monte (px) em que ele escorrega para trás da barra.</summary>
         public int NeveAltura { get; set; } = 50;
+        /// <summary>Neve: pontos por lado na forma de cada floco (16, 32 ou 64): mais pontos, contorno mais suave.</summary>
+        public int NeveResolucao { get; set; } = 32;
 
         /// <summary>Chuva: acumula uma poça em cima da barra.</summary>
         public bool ChuvaPoca { get; set; } = true;
@@ -38,6 +40,7 @@ namespace Utilo.Addons.Clima
             NeveVelocidade = Math.Clamp(NeveVelocidade, 0.5, 2);
             NeveDensidade = Math.Clamp(NeveDensidade, 0.5, 2);
             NeveAltura = Math.Clamp(NeveAltura, 20, 150);
+            if (NeveResolucao is not (16 or 64)) NeveResolucao = 32;
             ChuvaIntensidade = Math.Clamp(ChuvaIntensidade, 0.5, 2);
             ChuvaVento = Math.Clamp(ChuvaVento, -30, 30);
             ChuvaAltura = Math.Clamp(ChuvaAltura, 10, 80);

@@ -38,7 +38,7 @@
       ],
       "cor": "#2B7BE4",
       "categoria": "produtividade",
-      "tamanho": 45230
+      "tamanho": 45228
     },
     {
       "id": "historicopc",
@@ -90,7 +90,7 @@
       ],
       "cor": "#2FA8E8",
       "categoria": "produtividade",
-      "tamanho": 50714
+      "tamanho": 50716
     },
     {
       "id": "atalhos",
@@ -145,7 +145,7 @@
       ],
       "cor": "#687789",
       "categoria": "produtividade",
-      "tamanho": 47128
+      "tamanho": 47130
     },
     {
       "id": "notas",
@@ -176,7 +176,7 @@
       ],
       "cor": "#F2C230",
       "categoria": "explorador",
-      "tamanho": 53558
+      "tamanho": 53557
     },
     {
       "id": "cartao",
@@ -210,7 +210,7 @@
       ],
       "cor": "#13A9C4",
       "categoria": "explorador",
-      "tamanho": 53813
+      "tamanho": 53810
     },
     {
       "id": "espiar",
@@ -241,7 +241,7 @@
       ],
       "cor": "#3D7BF0",
       "categoria": "explorador",
-      "tamanho": 310516
+      "tamanho": 310517
     },
     {
       "id": "colar",
@@ -276,7 +276,7 @@
       ],
       "cor": "#2EA44F",
       "categoria": "explorador",
-      "tamanho": 12832
+      "tamanho": 12833
     },
     {
       "id": "copia",
@@ -303,7 +303,7 @@
       ],
       "cor": "#5B6CEB",
       "categoria": "explorador",
-      "tamanho": 27639
+      "tamanho": 27641
     },
     {
       "id": "microfone",
@@ -333,7 +333,7 @@
       ],
       "cor": "#8462E8",
       "categoria": "ferramentas",
-      "tamanho": 39493
+      "tamanho": 39491
     },
     {
       "id": "contagotas",
@@ -365,7 +365,7 @@
       "cor": "#F2792B",
       "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 52956
+      "tamanho": 52955
     },
     {
       "id": "colagem",
@@ -404,7 +404,7 @@
       ],
       "cor": "#6BB82E",
       "categoria": "produtividade",
-      "tamanho": 16346
+      "tamanho": 16348
     },
     {
       "id": "pip",
@@ -432,7 +432,7 @@
       "cor": "#4A7FC8",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 29738
+      "tamanho": 29742
     },
     {
       "id": "caixas",
@@ -495,7 +495,7 @@
       ],
       "cor": "#F5B83D",
       "categoria": "area",
-      "tamanho": 55018
+      "tamanho": 55021
     },
     {
       "id": "temporeverso",
@@ -524,7 +524,7 @@
       "cor": "#4F6BED",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 48847
+      "tamanho": 48850
     },
     {
       "id": "lembretes",
@@ -582,7 +582,7 @@
       ],
       "cor": "#5B6CF0",
       "categoria": "area",
-      "tamanho": 54527
+      "tamanho": 54525
     },
     {
       "id": "cursores",
@@ -605,7 +605,7 @@
       ],
       "cor": "#4CC2FF",
       "categoria": "visual",
-      "tamanho": 91084
+      "tamanho": 91085
     },
     {
       "id": "animacoes",
@@ -628,7 +628,7 @@
       ],
       "cor": "#A78BFA",
       "categoria": "visual",
-      "tamanho": 63577
+      "tamanho": 63679
     },
     {
       "id": "dispositivos",
@@ -663,7 +663,7 @@
       ],
       "cor": "#22B8CF",
       "categoria": "ferramentas",
-      "tamanho": 368506
+      "tamanho": 368507
     },
     {
       "id": "mesalimpa",
@@ -672,7 +672,7 @@
       "abre": true,
       "titulo": "Mesa Limpa",
       "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio e downloads.",
-      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do que estava aberto, do papel de parede, de uma imagem ou de um GIF. Mostra o relógio, há quanto tempo o PC está parado e o progresso dos downloads. Some com qualquer tecla, clique ou movimento do mouse.",
+      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do papel de parede atual (inclusive os do Wallpaper Engine), do que estava aberto, de uma imagem ou de um GIF. Mostra o relógio, há quanto tempo o PC está parado e o progresso dos downloads. Pelo ícone no menu da barra abre um painel com as opções e o botão para ativar. Sai mexendo o mouse ou só clicando na tela, como você escolher; Esc e o atalho sempre saem.",
       "atalho": "Alt + L para mostrar e esconder",
       "glyph": "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
       "icone": [
@@ -695,16 +695,16 @@
       ],
       "cor": "#7DD3FC",
       "categoria": "area",
-      "tamanho": 50458
+      "tamanho": 58568
     },
     {
       "id": "clima",
       "assembly": "Utilo.Clima.dll",
       "versao": "1.0.0",
-      "abre": false,
+      "abre": true,
       "titulo": "Clima na Tela",
-      "resumo": "Neve em pixels ou chuva com poça caindo sobre a tela, acima da barra de tarefas.",
-      "detalhes": "Neve em pixels cai devagar e se acumula sobre a barra de tarefas formando um monte; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça de água que ondula de verdade a cada gota e escoa por trás da barra quando enche. O efeito não pega cliques nem foco, funciona em cada monitor e pode aparecer em todas as telas, só com janelas maximizadas e na área de trabalho, ou apenas na área de trabalho.",
+      "resumo": "Neve ou chuva caindo pela tela, acumulando em cima da barra de tarefas.",
+      "detalhes": "Flocos de neve de contorno macio caem devagar e formam um monte em cima da barra de tarefas; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça que ondula a cada gota e escoa por trás da barra quando enche. A janela em que você está trabalhando fica sempre na frente do efeito, que continua em volta dela e volta para a frente quando você clica na barra ou na Área de Trabalho. Os cliques sempre passam direto, em cada monitor.",
       "glyph": "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
       "icone": [
         [
@@ -718,7 +718,7 @@
       ],
       "cor": "#60A5FA",
       "categoria": "visual",
-      "tamanho": 44481
+      "tamanho": 48285
     }
   ]
 }

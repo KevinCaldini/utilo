@@ -32,8 +32,11 @@ namespace Utilo.Addons.MesaLimpa
             _panel = null; _view = null;
         }
 
-        /// <summary>Acionar (botão de abrir no Utilo, favorito ou atalho do Utilo): mostra a Mesa Limpa agora.</summary>
-        public static void Launch() => Mesa.Alternar();
+        /// <summary>
+        /// Acionar (ícone no menu da barra, botão de abrir no Utilo): abre o painel lateral com as opções e o botão
+        /// "Ativar Mesa Limpa". Quem mostra a tela é esse botão (ou o atalho e o PC parado).
+        /// </summary>
+        public static void Launch() => Options();
 
         /// <summary>Configurações no painel que sobe da barra de tarefas.</summary>
         public static void Options()

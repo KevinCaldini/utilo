@@ -79,8 +79,12 @@ namespace Utilo.Addons.Animacoes
             long ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
             SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST));
             HwndSource.FromHwnd(h)?.AddHook(Hook);
-            // o tamanho é sempre o do monitor, em pixels (o WPF pode tentar outro ao trocar de escala)
-            SetWindowPos(h, new IntPtr(-1) /*HWND_TOPMOST*/, _px.L, _px.T, _px.W, _px.H, 0x0010 /*SWP_NOACTIVATE*/);
+            // Uma janela "sempre por cima" do tamanho exato do monitor parece um programa em tela cheia para o
+            // Windows: a barra de tarefas sai da frente e, se houver um jogo em tela cheia atrás, ela não volta
+            // sozinha quando a animação acaba (só depois de um clique). O palco avisa que não é tela cheia
+            // (NonRudeHWND) e fica 1 pixel mais baixo que o monitor, então o Windows nunca o conta como tela cheia.
+            SetProp(h, "NonRudeHWND", new IntPtr(1));
+            SetWindowPos(h, new IntPtr(-1) /*HWND_TOPMOST*/, _px.L, _px.T, _px.W, _px.H - 1, 0x0010 /*SWP_NOACTIVATE*/);
         }
 
         IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
@@ -88,7 +92,7 @@ namespace Utilo.Addons.Animacoes
             if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/)
             {
                 var wp = Marshal.PtrToStructure<WINDOWPOS>(l);
-                wp.x = _px.L; wp.y = _px.T; wp.cx = _px.W; wp.cy = _px.H;
+                wp.x = _px.L; wp.y = _px.T; wp.cx = _px.W; wp.cy = _px.H - 1;
                 wp.flags &= ~0x3u; // tira SWP_NOSIZE e SWP_NOMOVE
                 Marshal.StructureToPtr(wp, l, false);
             }
@@ -128,6 +132,9 @@ namespace Utilo.Addons.Animacoes
             if (!more) Close();
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string name, IntPtr data);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr RemoveProp(IntPtr h, string name);
+
         void Finish(bool close)
         {
             if (_done) return;
@@ -135,6 +142,7 @@ namespace Utilo.Addons.Animacoes
             CompositionTarget.Rendering -= OnRender;
             _guard?.Stop();
             Layer.Children.Clear();
+            try { var h = new WindowInteropHelper(this).Handle; if (h != IntPtr.Zero) RemoveProp(h, "NonRudeHWND"); } catch { }
             var s = _shown; _shown = null;
             var e = _end; _end = null;
             try { s?.Invoke(); } catch (Exception ex) { Shell.Log("animação (fim): " + ex.Message); }

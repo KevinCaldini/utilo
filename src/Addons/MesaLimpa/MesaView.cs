@@ -83,6 +83,13 @@ namespace Utilo.Addons.MesaLimpa
             var c = Settings.Current;
             _page.Children.Clear();
 
+            // ---- ativar agora
+            var go = Pill("Ativar Mesa Limpa", "\uE768", Ativar);
+            go.SetResourceReference(StyleProperty, "AccentPill");
+            go.HorizontalAlignment = HorizontalAlignment.Stretch;
+            go.Margin = new Thickness(0, 4, 0, 2);
+            _page.Children.Add(go);
+
             // ---- quando aparece
             _page.Children.Add(Section("Quando aparece"));
             var act = new StackPanel();
@@ -103,8 +110,8 @@ namespace Utilo.Addons.MesaLimpa
             _page.Children.Add(Section("Fundo"));
             var bg = new StackPanel();
             bg.Children.Add(Options("fundo", c.Fundo, id => { c.Fundo = id; Save(); Fill(); },
-                ("tela", "Tela atual", Glyph("\uE7F4", 15, "#4CC2FF")),
                 ("papel", "Papel de parede atual", Glyph("\uE91B", 15, "#5EEAD4")),
+                ("tela", "Tela atual", Glyph("\uE7F4", 15, "#4CC2FF")),
                 ("imagem", "Imagem", Glyph("\uEB9F", 15, "#FCD34D")),
                 ("gif", "GIF animado", Glyph("\uE8B2", 15, "#F472B6"))));
             if (c.Fundo == "imagem") bg.Children.Add(FileRow(c.Imagem, "Imagens|*.png;*.jpg;*.jpeg;*.bmp;*.webp", p => { c.Imagem = p; Save(); Fill(); }));
@@ -112,6 +119,12 @@ namespace Utilo.Addons.MesaLimpa
             bg.Children.Add(Divider());
             bg.Children.Add(SwitchRow("Vidro fosco", c.Vidro, on => { c.Vidro = on; Save(); }));
             _page.Children.Add(Card(bg));
+
+            // ---- como sair
+            _page.Children.Add(Section("Como sair"));
+            _page.Children.Add(Card(Options("saida", c.Saida, id => { c.Saida = id; Save(); },
+                ("mouse", "Mover o mouse", Glyph("\uE962", 15, "#4CC2FF")),
+                ("clique", "Clicar na tela", Glyph("\uE8B0", 15, "#FCD34D")))));
 
             // ---- widgets
             _page.Children.Add(Section("Widgets"));
@@ -127,11 +140,17 @@ namespace Utilo.Addons.MesaLimpa
             }
             _page.Children.Add(Card(wl));
 
-            // ---- prévia
-            var prev = Pill("Prévia", "\uE768", () => Mesa.Mostrar(DateTime.Now - TimeSpan.FromMinutes(7), true));
-            prev.Margin = new Thickness(0, 14, 0, 0);
-            prev.HorizontalAlignment = HorizontalAlignment.Left;
-            _page.Children.Add(prev);
+        }
+
+        /// <summary>Fecha o painel (sem ele aparecer na foto) e mostra a Mesa Limpa.</summary>
+        void Ativar()
+        {
+            Settings.Flush();
+            if (_panel == null) { Mesa.Mostrar(DateTime.Now, false); return; }
+            _panel.HideNow();
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+            t.Tick += (_, __) => { t.Stop(); Mesa.Mostrar(DateTime.Now, false); };
+            t.Start();
         }
 
         static void Save()
