@@ -37,7 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 45226
+      "tamanho": 45229
     },
     {
       "id": "historicopc",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 47126
+      "tamanho": 47129
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 53556
+      "tamanho": 53558
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 53807
+      "tamanho": 53810
     },
     {
       "id": "espiar",
@@ -234,7 +234,7 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 310512
+      "tamanho": 310514
     },
     {
       "id": "colar",
@@ -268,7 +268,7 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12833
+      "tamanho": 12834
     },
     {
       "id": "copia",
@@ -294,7 +294,7 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 27636
+      "tamanho": 27638
     },
     {
       "id": "microfone",
@@ -323,7 +323,7 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39486
+      "tamanho": 39496
     },
     {
       "id": "contagotas",
@@ -354,7 +354,7 @@
       ],
       "cor": "#F2792B",
       "destaque": true,
-      "tamanho": 52956
+      "tamanho": 52955
     },
     {
       "id": "colagem",
@@ -392,7 +392,7 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16344
+      "tamanho": 16346
     },
     {
       "id": "pip",
@@ -419,7 +419,7 @@
       ],
       "cor": "#4A7FC8",
       "destaque": true,
-      "tamanho": 29737
+      "tamanho": 29739
     },
     {
       "id": "caixas",
@@ -509,7 +509,7 @@
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
       "destaque": true,
-      "tamanho": 48849
+      "tamanho": 48848
     },
     {
       "id": "lembretes",
@@ -539,7 +539,7 @@
         ]
       ],
       "cor": "#E5484D",
-      "tamanho": 55705
+      "tamanho": 55710
     },
     {
       "id": "moldura",
@@ -587,7 +587,7 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91082
+      "tamanho": 91084
     },
     {
       "id": "animacoes",
@@ -609,7 +609,7 @@
         ]
       ],
       "cor": "#A78BFA",
-      "tamanho": 63323
+      "tamanho": 63321
     },
     {
       "id": "dispositivos",
@@ -643,7 +643,7 @@
         ]
       ],
       "cor": "#22B8CF",
-      "tamanho": 368505
+      "tamanho": 368504
     }
   ]
 }

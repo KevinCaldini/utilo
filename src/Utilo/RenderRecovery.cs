@@ -38,25 +38,47 @@ namespace Utilo
         {
             var app = Application.Current;
             if (app == null) return;
-            int n = 0;
+            int n = 0, later = 0;
             foreach (Window w in app.Windows)
             {
                 try
                 {
-                    if (PresentationSource.FromVisual(w) is not HwndSource src || src.CompositionTarget == null) continue;
-                    src.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
-                    var target = src.CompositionTarget;
-                    var win = w;
-                    app.Dispatcher.BeginInvoke(new Action(() =>
+                    // escondida agora (o painel da bandeja, os das extensões): conserta quando aparecer de novo,
+                    // senão ela volta só com o vidro, sem nada desenhado
+                    if (!w.IsVisible)
                     {
-                        try { target.RenderMode = RenderMode.Default; win.InvalidateVisual(); win.UpdateLayout(); }
-                        catch { }
-                    }), DispatcherPriority.Render);
-                    n++;
+                        if (_pending.Add(w)) w.IsVisibleChanged += OnShown;
+                        later++;
+                        continue;
+                    }
+                    if (Fix(w)) n++;
                 }
                 catch { }
             }
-            if (n > 0) Log.Write($"redesenhando {n} janela(s) após troca de área de trabalho");
+            if (n > 0 || later > 0) Log.Write($"redesenhando {n} janela(s) após troca de área de trabalho ({later} ao reaparecer)");
+        }
+
+        static readonly System.Collections.Generic.HashSet<Window> _pending = new();
+
+        static void OnShown(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (sender is not Window w || !(bool)e.NewValue) return;
+            w.IsVisibleChanged -= OnShown;
+            _pending.Remove(w);
+            w.Dispatcher.BeginInvoke(new Action(() => { try { if (Fix(w)) Log.Write("redesenhada ao reaparecer: " + w.GetType().Name); } catch { } }), DispatcherPriority.Loaded);
+        }
+
+        static bool Fix(Window w)
+        {
+            if (PresentationSource.FromVisual(w) is not HwndSource src || src.CompositionTarget == null) return false;
+            var target = src.CompositionTarget;
+            target.RenderMode = RenderMode.SoftwareOnly;
+            w.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { target.RenderMode = RenderMode.Default; w.InvalidateVisual(); w.UpdateLayout(); }
+                catch { }
+            }), DispatcherPriority.Render);
+            return true;
         }
     }
 }
