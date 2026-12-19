@@ -41,7 +41,7 @@ namespace Utilo.Addons
             ShowInTaskbar = false;
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
-            Width = 400;
+            Width = 460;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");

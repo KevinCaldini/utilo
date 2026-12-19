@@ -607,7 +607,7 @@ namespace Utilo
             catch (Exception ex) { Log.Write("abrir " + a.Id + ": " + ex); return false; }
         }
 
-        /// <summary>Lugar do painel flutuante: canto do relógio, 400 de largura, acima da barra de tarefas.</summary>
+        /// <summary>Lugar do painel flutuante: canto do relógio, 460 de largura, acima da barra de tarefas.</summary>
         public static System.Drawing.Rectangle FlyoutRect()
         {
             Native.GetCursorPos(out var p);
@@ -615,7 +615,7 @@ namespace Utilo
             var wa = scr.WorkingArea;
             double sc = Native.GetMonitorScale(new Native.POINT { X = wa.Right - 10, Y = wa.Bottom - 10 });
             int gap = (int)Math.Round(12 * sc);
-            int w = (int)Math.Round(400 * sc);
+            int w = (int)Math.Round(460 * sc);
             int h = (int)Math.Min(Math.Round(640 * sc), wa.Height - 2 * gap);
             return new System.Drawing.Rectangle(wa.Right - gap - w, wa.Bottom - gap - h, w, h);
         }

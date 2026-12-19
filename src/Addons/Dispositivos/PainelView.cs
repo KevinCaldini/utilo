@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -19,11 +20,13 @@ namespace Utilo.Addons.Dispositivos
         Action _backAct;
         Salvo _detail;
         TextBlock _badge, _title;
-        Button _back;
+        Button _back, _gear;
+        Grid _bar;
+        ScrollViewer _configScroll;
         FrameworkElement _headIcon;
         Grid _pages;
         ScrollViewer _listScroll, _detailScroll;
-        WrapPanel _cards;
+        UniformGrid _cards;
         Border _aviso;
         TextBlock _avisoText;
         DispatcherTimer _avisoHide;
@@ -75,27 +78,29 @@ namespace Utilo.Addons.Dispositivos
             _title = new TextBlock { Text = "Prévia de Dispositivos", Margin = new Thickness(12, 0, 8, 1), TextTrimming = TextTrimming.CharacterEllipsis };
             _title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(_title, 1); head.Children.Add(_title);
-            _badge = new TextBlock { FontFamily = Ui.Mono, FontSize = 11.5, Foreground = Tema.B("#A8A8A8"), VerticalAlignment = VerticalAlignment.Center };
-            var badge = new Border { CornerRadius = new CornerRadius(10), Background = Tema.B("#0FFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(9, 2, 9, 3), Child = _badge, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(badge, 2); head.Children.Add(badge);
+            _gear = new Button { Width = 28, Height = 28, Margin = new Thickness(0, -4, -4, -4), ToolTip = "Configurações", Content = Ui.Glyph("\uE713", 14), Focusable = false };
+            _gear.SetResourceReference(StyleProperty, "IconButton");
+            _gear.Click += (_, __) => AbrirConfig();
+            Grid.SetColumn(_gear, 2); head.Children.Add(_gear);
             root.Children.Add(head);
 
-            // barra: tema, lado a lado, fechar todos, novo
-            var bar = new Grid { Margin = new Thickness(12, 2, 12, 8) };
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            bar.ColumnDefinitions.Add(new ColumnDefinition());
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            bar.Children.Add(Ui.Segment(new[] { ("claro", "Claro"), ("escuro", "Escuro"), ("auto", "Auto") }, Settings.Current.Tema, Tema.Escolher));
+            // barra: ações para os aparelhos na tela à esquerda, quantos estão abertos à direita
+            _bar = new Grid { Margin = new Thickness(12, 0, 14, 6) };
+            _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _bar.ColumnDefinitions.Add(new ColumnDefinition());
+            _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var acts = new StackPanel { Orientation = Orientation.Horizontal };
-            acts.Children.Add(Ui.IconButton("\uF0E2", "Lado a lado", Gerente.LadoALado));
-            var closeAll = Ui.IconButton("\uE711", "Fechar todos", () => Gerente.FecharTodos());
-            closeAll.Margin = new Thickness(2, 0, 6, 0);
-            acts.Children.Add(closeAll);
-            var novo = Ui.Pill("Novo", "\uE710", Novo, "AccentPill");
-            novo.VerticalAlignment = VerticalAlignment.Center;
-            acts.Children.Add(novo);
-            Grid.SetColumn(acts, 2); bar.Children.Add(acts);
-            Grid.SetRow(bar, 1); root.Children.Add(bar);
+            acts.Children.Add(Ui.IconButton("\uE72C", "Recarregar todos os aparelhos", Gerente.RecarregarTodos));
+            var arrange = Ui.IconButton("", "Organizar lado a lado na tela", Gerente.LadoALado);
+            arrange.Content = Ui.ArrangeIcon();
+            arrange.Margin = new Thickness(2, 0, 2, 0);
+            acts.Children.Add(arrange);
+            acts.Children.Add(Ui.IconButton("\uE711", "Fechar todos os aparelhos", () => Gerente.FecharTodos()));
+            _bar.Children.Add(acts);
+            _badge = new TextBlock { FontFamily = Ui.Mono, FontSize = 11.5, Foreground = Tema.B("#A8A8A8"), VerticalAlignment = VerticalAlignment.Center };
+            var badge = new Border { CornerRadius = new CornerRadius(10), Background = Tema.B("#0FFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(9, 2, 9, 3), Child = _badge, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(badge, 2); _bar.Children.Add(badge);
+            Grid.SetRow(_bar, 1); root.Children.Add(_bar);
 
             _pages = new Grid { ClipToBounds = true };
             Grid.SetRow(_pages, 2);
@@ -103,10 +108,14 @@ namespace Utilo.Addons.Dispositivos
             _listScroll = Scroll();
             _detailScroll = Scroll();
             _detailScroll.Visibility = Visibility.Collapsed;
+            _configScroll = Scroll();
+            _configScroll.Visibility = Visibility.Collapsed;
             _pages.Children.Add(_listScroll);
             _pages.Children.Add(_detailScroll);
+            _pages.Children.Add(_configScroll);
             Content = root;
             Lista();
+            Config();
             if (_detail != null) Detalhe(_detail);
             Atualizar();
         }
@@ -134,19 +143,32 @@ namespace Utilo.Addons.Dispositivos
             _aviso = new Border { CornerRadius = new CornerRadius(6), Background = Tema.B("#1AFCE100", "#FFF4CE"), BorderBrush = Tema.B("#33FCE100", "#33000000"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 0, 8), Child = ag, Visibility = Visibility.Collapsed };
             page.Children.Add(_aviso);
 
-            // sincronização
-            var sync = new StackPanel();
-            sync.Children.Add(Ui.SwitchRow("Sincronizar endereço", Settings.Current.SyncUrl, on => { Settings.Current.SyncUrl = on; Settings.Touch(); }, "\uE71B"));
-            sync.Children.Add(Ui.SwitchRow("Sincronizar rolagem", Settings.Current.SyncRolagem, on => { Settings.Current.SyncRolagem = on; Settings.Touch(); }, "\uE8CB"));
-            var reload = Ui.Pill("Recarregar tudo", "\uE72C", Gerente.RecarregarTodos);
-            reload.HorizontalAlignment = HorizontalAlignment.Left;
-            reload.Margin = new Thickness(0, 8, 0, 0);
-            sync.Children.Add(reload);
-            page.Children.Add(Card(sync));
-
             page.Children.Add(Section("Dispositivos salvos"));
-            _cards = new WrapPanel { Margin = new Thickness(0, 0, -10, 0) };
+            _cards = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
             page.Children.Add(_cards);
+            _listScroll.Content = page;
+            Cartoes();
+        }
+
+        // ---------------- configurações (engrenagem) ----------------
+
+        void Config()
+        {
+            var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
+            page.Children.Add(Section("Aparência"));
+            var tema = Ui.OptionRow("\uE790", "Tema", null, out var temaHost);
+            temaHost.Child = Ui.Segment(new[] { ("claro", "Claro"), ("escuro", "Escuro"), ("auto", "Automático") }, Settings.Current.Tema, Tema.Escolher, 28);
+            page.Children.Add(Card(tema));
+
+            page.Children.Add(Section("Sincronização"));
+            var sync = new StackPanel();
+            var su = Ui.OptionRow("\uE71B", "Sincronizar endereço", "Ao abrir outra página em um aparelho, os outros aparelhos na tela abrem a mesma página.", out var suHost);
+            suHost.Child = Ui.Switch(Settings.Current.SyncUrl, on => { Settings.Current.SyncUrl = on; Settings.Touch(); });
+            sync.Children.Add(su);
+            var sr = Ui.OptionRow("\uE8CB", "Sincronizar rolagem", "Ao rolar a página em um aparelho, os outros rolam até o mesmo ponto, na proporção do tamanho de cada página.", out var srHost);
+            srHost.Child = Ui.Switch(Settings.Current.SyncRolagem, on => { Settings.Current.SyncRolagem = on; Settings.Touch(); });
+            sync.Children.Add(sr);
+            page.Children.Add(Card(sync));
 
             page.Children.Add(Section("Padrões para novos dispositivos"));
             page.Children.Add(Card(Padroes()));
@@ -164,19 +186,17 @@ namespace Utilo.Addons.Dispositivos
             nav.Children.Add(clear);
             nav.Children.Add(status);
             page.Children.Add(Card(nav));
-
-            _listScroll.Content = page;
-            Cartoes();
+            _configScroll.Content = page;
         }
 
         void Cartoes()
         {
             _cards.Children.Clear();
-            foreach (var s in Settings.Current.Salvos) _cards.Children.Add(Cartao(s));
             _cards.Children.Add(NovoCartao());
+            foreach (var s in Settings.Current.Salvos) _cards.Children.Add(Cartao(s));
         }
 
-        const double CardSize = 183;
+        const double CardSize = 200;
 
         FrameworkElement Cartao(Salvo s)
         {
@@ -190,7 +210,8 @@ namespace Utilo.Addons.Dispositivos
             top.Children.Add(new TextBlock { Text = s.Titulo, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = s.Titulo.Length > 18 ? s.Titulo : null });
             if (open)
             {
-                var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), Background = Tema.B("#6CCB5F", "#0F7B0F"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 1, 0, 0), ToolTip = "Na tela" };
+                bool vis = Gerente.De(s)?.Visivel == true;
+                var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), Background = vis ? Tema.B("#6CCB5F", "#0F7B0F") : Tema.B("#8A8A8A"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 1, 0, 0), ToolTip = vis ? "Na tela" : "Escondido (aparece pela bandeja)" };
                 Grid.SetColumn(dot, 1); top.Children.Add(dot);
             }
             g.Children.Add(top);
@@ -228,10 +249,12 @@ namespace Utilo.Addons.Dispositivos
         {
             var b = new Border
             {
-                Width = CardSize, Height = CardSize, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8),
+                Height = CardSize, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8),
                 Background = Tema.B("#0DFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1),
                 Padding = new Thickness(12, 11, 12, 10), Child = child, Cursor = Cursors.Hand
             };
+            // sempre quadrado, na largura que a coluna der
+            b.SizeChanged += (_, e) => { if (e.WidthChanged && e.NewSize.Width > 40 && Math.Abs(b.Height - e.NewSize.Width) > 0.5) b.Height = e.NewSize.Width; };
             b.MouseEnter += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.Accent; b.Background = Tema.B("#15FFFFFF"); };
             b.MouseLeave += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.B("#17FFFFFF"); b.Background = Tema.B("#0DFFFFFF"); };
             return b;
@@ -298,7 +321,7 @@ namespace Utilo.Addons.Dispositivos
             _launch.SetResourceReference(StyleProperty, "AccentPill");
             _launch.Click += (_, __) =>
             {
-                if (Gerente.EstaAberto(s)) Gerente.Fechar(s);
+                if (Gerente.De(s) is DeviceWindow dw && dw.Visivel) Gerente.Fechar(s);
                 else
                 {
                     var why = Gerente.Abrir(s);
@@ -381,7 +404,8 @@ namespace Utilo.Addons.Dispositivos
             Grid.SetRow(foot, 2); g.Children.Add(foot);
             _detailCard.Child = g;
             bool open = Gerente.EstaAberto(s);
-            _launchText.Text = open ? "Fechar na tela" : "Abrir na tela";
+            bool shown = Gerente.De(s)?.Visivel == true;
+            _launchText.Text = shown ? "Fechar na tela" : open ? "Mostrar na tela" : "Abrir na tela";
             _launch.IsEnabled = open || Gerente.Count < Gerente.Limite;
             if (!open && Gerente.Count >= Gerente.Limite)
             {
@@ -394,33 +418,35 @@ namespace Utilo.Addons.Dispositivos
 
         // ---------------- navegação entre as páginas ----------------
 
-        void MostrarDetalhe()
+        void MostrarDetalhe() => Pagina(_detailScroll, _detail?.Titulo ?? "", 1);
+
+        void AbrirConfig() => Pagina(_configScroll, "Configurações", 1);
+
+        // troca de página deslizando: avançar entra pela direita, voltar entra pela esquerda
+        void Pagina(ScrollViewer page, string title, int dir)
         {
-            _listScroll.Visibility = Visibility.Collapsed;
-            _detailScroll.Visibility = Visibility.Visible;
-            _detailScroll.ScrollToTop();
-            _back.Visibility = Visibility.Visible;
-            _headIcon.Visibility = Visibility.Collapsed;
-            _title.Text = _detail?.Titulo ?? "";
-            PanelWindow.PageIn(_detailScroll, 1);
+            foreach (var p in new[] { _listScroll, _detailScroll, _configScroll }) p.Visibility = p == page ? Visibility.Visible : Visibility.Collapsed;
+            page.ScrollToTop();
+            bool list = page == _listScroll;
+            bool fromUtilo = _backAct != null;
+            _back.Visibility = !list || fromUtilo ? Visibility.Visible : Visibility.Collapsed;
+            _headIcon.Visibility = _back.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            _gear.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
+            _bar.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
+            _title.Text = title;
+            if (dir != 0) PanelWindow.PageIn(page, dir);
         }
 
         void MostrarLista(bool animate)
         {
-            _detailScroll.Visibility = Visibility.Collapsed;
-            _listScroll.Visibility = Visibility.Visible;
-            bool fromUtilo = _backAct != null;
-            _back.Visibility = fromUtilo ? Visibility.Visible : Visibility.Collapsed;
-            _headIcon.Visibility = fromUtilo ? Visibility.Collapsed : Visibility.Visible;
-            _title.Text = "Prévia de Dispositivos";
             _detail = null;
+            Pagina(_listScroll, "Prévia de Dispositivos", animate ? -1 : 0);
             Atualizar();
-            if (animate) PanelWindow.PageIn(_listScroll, -1);
         }
 
         void GoBack()
         {
-            if (_detailScroll.Visibility == Visibility.Visible) { MostrarLista(true); return; }
+            if (_listScroll.Visibility != Visibility.Visible) { MostrarLista(true); return; }
             if (_backAct == null) { _panel.HidePanel(); return; }
             _backAct();
             _panel.HideNow();
@@ -439,7 +465,7 @@ namespace Utilo.Addons.Dispositivos
             if (_badge == null) return;
             _badge.Text = $"{Gerente.Count} / {Gerente.Limite} ativos";
             if (_listScroll.Visibility == Visibility.Visible) Cartoes();
-            else AtualizarDetalhe();
+            else if (_detailScroll.Visibility == Visibility.Visible) AtualizarDetalhe();
             var aviso = Gerente.Aviso;
             if (aviso == null && Web.Versao() == null) aviso = "Falta o WebView2 Runtime da Microsoft para mostrar as páginas. Instale pelo site da Microsoft (Microsoft Edge WebView2) e abra de novo.";
             if (aviso != null)

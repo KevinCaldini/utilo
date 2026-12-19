@@ -92,7 +92,7 @@ namespace Utilo.Addons.Dispositivos
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;
             ShowActivated = false;
-            Topmost = m.PorCima;
+            Topmost = m.Fixo && m.PorCima;
             UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             Content = _root;
@@ -130,7 +130,7 @@ namespace Utilo.Addons.Dispositivos
             Width = L.WinW; Height = L.WinH; Left = -32000; Top = -32000;
             Show();
             new WindowInteropHelper(_web).Owner = _h;
-            _web.Topmost = M.PorCima;
+            _web.Topmost = Topmost;
             _web.Show();
             _web.Ensure();
             Place(true);
@@ -432,7 +432,9 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             Native.MoveTogether(_h, x, y, w, h, _web.Ensure(), wx, wy, ww, wh, size);
             if (size) WebBounds(ww, wh, k);
             try { _ctl?.NotifyParentWindowPositionChanged(); } catch { }
-            _fly?.Seguir();
+            // o painel de opções só acompanha quando o aparelho é arrastado; ao mudar a escala ele fica parado
+            // (senão a barra de escala sai debaixo do mouse no meio do arraste e tudo pisca)
+            if (_drag == Drag.Move) _fly?.Seguir();
         }
 
         void WebBounds(int ww, int wh, double k)
@@ -543,14 +545,48 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             Mudou?.Invoke(this);
         }
 
-        public void AplicarFixo() { if (!_dead) Build(); }
+        public void AplicarFixo() { if (_dead) return; Build(); AplicarPorCima(); }
 
         public void AplicarPorCima()
         {
             if (_dead) return;
-            Topmost = M.PorCima;
-            _web.Topmost = M.PorCima;
-            if (!M.PorCima) Raise();
+            // "Sempre por cima" só vale com o aparelho fixo na tela
+            bool top = M.Fixo && M.PorCima;
+            Topmost = top;
+            _web.Topmost = top;
+            var after = top ? new IntPtr(-1) : new IntPtr(-2); // HWND_TOPMOST / HWND_NOTOPMOST
+            const uint f = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE;
+            if (_h != IntPtr.Zero) Native.SetWindowPos(_h, after, 0, 0, 0, 0, f);
+            if (_web.Handle != IntPtr.Zero) Native.SetWindowPos(_web.Handle, after, 0, 0, 0, 0, f);
+            if (!top) Raise();
+        }
+
+        // ---------------- mostrar e esconder (bandeja) sem fechar a página ----------------
+
+        public bool Visivel { get; private set; } = true;
+
+        public void Esconder()
+        {
+            if (_dead || !Visivel) return;
+            Visivel = false;
+            FecharFlyout();
+            try { if (_ctl != null) _ctl.IsVisible = false; } catch { }
+            _web.Hide();
+            Hide();
+            Mudou?.Invoke(this);
+        }
+
+        public void Reexibir()
+        {
+            if (_dead || Visivel) return;
+            Visivel = true;
+            Show();
+            _web.Show();
+            Recalc(); ClampInside(); Build(); Place(true);
+            try { if (_ctl != null) _ctl.IsVisible = true; } catch { }
+            AplicarPorCima();
+            Raise();
+            Mudou?.Invoke(this);
         }
 
         public void AplicarTema()

@@ -47,6 +47,84 @@ namespace Utilo.Addons.Dispositivos
             return line;
         }
 
+        /// <summary>Linha de opção: ícone, texto (com o "i" de explicação, se tiver) e o controle à direita.</summary>
+        public static FrameworkElement OptionRow(string glyph, string text, string info, out Border control)
+        {
+            var g = new Grid { MinHeight = 38 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var ic = Glyph(glyph, 15);
+            ic.HorizontalAlignment = HorizontalAlignment.Left;
+            g.Children.Add(ic);
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) });
+            if (info != null) sp.Children.Add(Info(info));
+            Grid.SetColumn(sp, 1); g.Children.Add(sp);
+            control = new Border { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(control, 2); g.Children.Add(control);
+            return g;
+        }
+
+        /// <summary>O "i" num círculo: ao passar o mouse, explica o que a opção faz.</summary>
+        public static FrameworkElement Info(string text)
+        {
+            var t = Glyph("\uE946", 13, Tema.B("#8A8A8A"));
+            t.IsHitTestVisible = true;
+            t.Margin = new Thickness(7, 1, 0, 0);
+            t.Cursor = Cursors.Help;
+            t.ToolTip = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 240 };
+            ToolTipService.SetInitialShowDelay(t, 150);
+            ToolTipService.SetShowDuration(t, 20000);
+            t.MouseEnter += (_, __) => t.Foreground = Tema.Accent;
+            t.MouseLeave += (_, __) => t.Foreground = Tema.B("#8A8A8A");
+            return t;
+        }
+
+        public static CheckBox Switch(bool on, Action<bool> set)
+        {
+            var sw = new CheckBox { IsChecked = on, VerticalAlignment = VerticalAlignment.Center, Focusable = false };
+            sw.SetResourceReference(FrameworkElement.StyleProperty, "Switch");
+            sw.Checked += (_, __) => set(true);
+            sw.Unchecked += (_, __) => set(false);
+            return sw;
+        }
+
+        public static FrameworkElement Divider() =>
+            new Border { Height = 1, Background = Tema.B("#14FFFFFF"), Margin = new Thickness(0, 14, 0, 6) };
+
+        /// <summary>Linha clicável no jeito dos menus do Windows 11 (ícone, texto, seta).</summary>
+        public static FrameworkElement MenuRow(string glyph, string text, Action click)
+        {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var ic = Glyph(glyph, 15); ic.HorizontalAlignment = HorizontalAlignment.Left;
+            g.Children.Add(ic);
+            var t = new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
+            Grid.SetColumn(t, 1); g.Children.Add(t);
+            var ch = Glyph("\uE76C", 11, Tema.B("#8A8A8A"));
+            Grid.SetColumn(ch, 2); g.Children.Add(ch);
+            var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            b.MouseEnter += (_, __) => b.Background = Tema.B("#14FFFFFF");
+            b.MouseLeave += (_, __) => b.Background = Brushes.Transparent;
+            b.MouseLeftButtonUp += (_, __) => click();
+            return b;
+        }
+
+        /// <summary>Ícone de "lado a lado": três aparelhos de alturas diferentes, alinhados embaixo.</summary>
+        public static FrameworkElement ArrangeIcon()
+        {
+            var gg = new GeometryGroup();
+            gg.Children.Add(new RectangleGeometry(new Rect(1, 5, 4.2, 9), 1, 1));
+            gg.Children.Add(new RectangleGeometry(new Rect(6.9, 2, 6.2, 12), 1.2, 1.2));
+            gg.Children.Add(new RectangleGeometry(new Rect(14.8, 7, 4.2, 7), 1, 1));
+            var p = new Path { Data = gg, StrokeThickness = 1.3, Width = 16, Height = 13, Stretch = Stretch.Uniform, IsHitTestVisible = false };
+            p.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
+            return p;
+        }
+
         public static Button Pill(string text, string glyph, Action click, string style = "Pill")
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
@@ -103,9 +181,9 @@ namespace Utilo.Addons.Dispositivos
         }
 
         /// <summary>Claro / Escuro / Automático lado a lado.</summary>
-        public static FrameworkElement Segment((string id, string text)[] items, string current, Action<string> pick)
+        public static FrameworkElement Segment((string id, string text)[] items, string current, Action<string> pick, double height = 30)
         {
-            var outer = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), BorderBrush = Tema.B("#1FFFFFFF"), Background = Tema.B("#0FFFFFFF"), Height = 30, ClipToBounds = true };
+            var outer = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), BorderBrush = Tema.B("#1FFFFFFF"), Background = Tema.B("#0FFFFFFF"), Height = height, ClipToBounds = true };
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             outer.Child = sp;
             var cells = new List<Border>();
@@ -347,18 +425,18 @@ namespace Utilo.Addons.Dispositivos
     sealed class Opcoes : StackPanel
     {
         readonly Salvo _m;
-        TextBox _url;
-        AparelhoPicker _picker;
-        EscalaBox _escala;
-        CheckBox _fixo, _cima;
-        Button _girar, _dobrar;
-        TextBlock _girarText, _dobrarText;
-        FrameworkElement _extras;
+        readonly bool _flyout;
+        readonly TextBox _url;
+        readonly AparelhoPicker _picker;
+        readonly EscalaBox _escala;
+        readonly CheckBox _fixo, _cima;
+        readonly FrameworkElement _cimaRow;
+        readonly StackPanel _formato = new();
         bool _sync;
 
         public Opcoes(Salvo m, bool flyout)
         {
-            _m = m;
+            _m = m; _flyout = flyout;
             Children.Add(Ui.Label("Página", flyout ? 4 : 12));
             var urlRow = Ui.UrlRow(() => _m.Url, v => Gerente.MudarUrl(_m, v));
             _url = (TextBox)((StackPanel)urlRow).Tag;
@@ -374,35 +452,22 @@ namespace Utilo.Addons.Dispositivos
             _escala.Mudou += (v, auto) => { if (_sync) return; _m.EscalaAuto = auto; if (!auto) _m.Escala = v; Gerente.Aplicar(_m, "escala"); if (auto) Atualizar(); };
             Children.Add(_escala);
 
-            var sw1 = Ui.SwitchRow("Fixar na tela", m.Fixo, on => { if (_sync) return; _m.Fixo = on; Gerente.Aplicar(_m, "fixo"); }, "\uE718");
-            sw1.Margin = new Thickness(0, 10, 0, 0);
-            _fixo = sw1 is Grid g1 ? g1.Children.OfType<CheckBox>().First() : null;
-            Children.Add(sw1);
-            var sw2 = Ui.SwitchRow("Sempre por cima", m.PorCima, on => { if (_sync) return; _m.PorCima = on; Gerente.Aplicar(_m, "porcima"); }, "\uE8A7");
-            _cima = sw2 is Grid g2 ? g2.Children.OfType<CheckBox>().First() : null;
-            Children.Add(sw2);
+            Children.Add(Ui.Divider());
+            var fixoRow = Ui.OptionRow("\uE718", "Fixar na tela", "Trava a posição e o tamanho do aparelho. A página continua funcionando normalmente.", out var fixoHost);
+            _fixo = Ui.Switch(m.Fixo, on => { if (_sync) return; _m.Fixo = on; Gerente.Aplicar(_m, "fixo"); Atualizar(); });
+            fixoHost.Child = _fixo;
+            Children.Add(fixoRow);
+            _cimaRow = Ui.OptionRow("\uE8A7", "Sempre por cima", "Com o aparelho fixo na tela, ele fica por cima de todas as outras janelas.", out var cimaHost);
+            _cima = Ui.Switch(m.PorCima, on => { if (_sync) return; _m.PorCima = on; Gerente.Aplicar(_m, "porcima"); });
+            cimaHost.Child = _cima;
+            Children.Add(_cimaRow);
+            Children.Add(_formato);
 
-            var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            _girar = Ui.Pill("", "\uE7AD", () => { _m.Paisagem = !_m.Paisagem; Gerente.Aplicar(_m, "aparelho"); Atualizar(); });
-            _girarText = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-            ((StackPanel)_girar.Content).Children.Add(_girarText);
-            ((TextBlock)((StackPanel)_girar.Content).Children[0]).Margin = new Thickness(0, 1, 8, 0);
-            _girar.Margin = new Thickness(0, 0, 6, 6);
-            row.Children.Add(_girar);
-            _dobrar = Ui.Pill("", "\uE8A1", () => { _m.Desdobrado = !_m.Desdobrado; Gerente.Aplicar(_m, "aparelho"); Atualizar(); });
-            _dobrarText = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-            ((StackPanel)_dobrar.Content).Children.Add(_dobrarText);
-            ((TextBlock)((StackPanel)_dobrar.Content).Children[0]).Margin = new Thickness(0, 1, 8, 0);
-            _dobrar.Margin = new Thickness(0, 0, 6, 6);
-            row.Children.Add(_dobrar);
             if (flyout)
             {
-                var dev = Ui.Pill("Ferramentas do desenvolvedor", "\uEC7A", () => Gerente.De(_m)?.DevTools());
-                dev.Margin = new Thickness(0, 0, 6, 6);
-                row.Children.Add(dev);
+                Children.Add(Ui.Divider());
+                Children.Add(Ui.MenuRow("\uEC7A", "Ferramentas do desenvolvedor", () => Gerente.De(_m)?.DevTools()));
             }
-            _extras = row;
-            Children.Add(row);
             Atualizar();
         }
 
@@ -415,13 +480,27 @@ namespace Utilo.Addons.Dispositivos
                 if (!_url.IsKeyboardFocused) _url.Text = _m.Url ?? "";
                 _picker.Set(_m.Aparelho);
                 _escala.Set(Gerente.EscalaDe(_m), _m.EscalaAuto);
-                if (_fixo != null) _fixo.IsChecked = _m.Fixo;
-                if (_cima != null) _cima.IsChecked = _m.PorCima;
+                _fixo.IsChecked = _m.Fixo;
+                _cima.IsChecked = _m.PorCima;
+                // "Sempre por cima" só vale com o aparelho fixo
+                _cima.IsEnabled = _m.Fixo;
+                _cimaRow.Opacity = _m.Fixo ? 1 : 0.45;
                 var a = _m.Ficha;
-                _girar.Visibility = a.Girar ? Visibility.Visible : Visibility.Collapsed;
-                _girarText.Text = _m.Paisagem ? "Paisagem" : "Retrato";
-                _dobrar.Visibility = a.Dobravel ? Visibility.Visible : Visibility.Collapsed;
-                _dobrarText.Text = _m.Desdobrado ? "Aberto" : "Fechado";
+                _formato.Children.Clear();
+                if (a.Girar)
+                {
+                    var r = Ui.OptionRow("\uE7AD", "Orientação", null, out var host);
+                    host.Child = Ui.Segment(new[] { ("retrato", "Retrato"), ("paisagem", "Paisagem") }, _m.Paisagem ? "paisagem" : "retrato",
+                        id => { bool p = id == "paisagem"; if (p == _m.Paisagem) return; _m.Paisagem = p; Gerente.Aplicar(_m, "aparelho"); Atualizar(); }, 28);
+                    _formato.Children.Add(r);
+                }
+                if (a.Dobravel)
+                {
+                    var r = Ui.OptionRow("\uE8A1", "Tela", null, out var host);
+                    host.Child = Ui.Segment(new[] { ("fechada", "Fechada"), ("aberta", "Aberta") }, _m.Desdobrado ? "aberta" : "fechada",
+                        id => { bool o = id == "aberta"; if (o == _m.Desdobrado) return; _m.Desdobrado = o; Gerente.Aplicar(_m, "aparelho"); Atualizar(); }, 28);
+                    _formato.Children.Add(r);
+                }
             }
             finally { _sync = false; }
         }

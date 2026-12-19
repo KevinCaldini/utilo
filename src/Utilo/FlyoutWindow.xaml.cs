@@ -92,7 +92,9 @@ namespace Utilo
                 var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 double sc = Native.GetMonitorScale(_anchor);
                 // no máximo 2/3 da tela; o resto rola
-                MaxHeight = Math.Min(scr.Bounds.Height * 2.0 / 3.0, scr.WorkingArea.Height - 2 * Gap * sc) / sc;
+                MaxHeight = Math.Min(scr.Bounds.Height * 0.72, scr.WorkingArea.Height - 2 * Gap * sc) / sc;
+                // mais alto e retangular, mesmo com pouco conteúdo (sem passar do máximo em telas pequenas)
+                MinHeight = Math.Min(620, MaxHeight);
             }
             catch { }
             _closing = false;

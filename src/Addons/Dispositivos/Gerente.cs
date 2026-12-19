@@ -16,6 +16,7 @@ namespace Utilo.Addons.Dispositivos
         public const int Limite = 4;
         static readonly List<DeviceWindow> _abertos = new();
         static DispatcherTimer _notify;
+        static readonly HashSet<DeviceWindow> _escalaPendente = new();
 
         public static IReadOnlyList<DeviceWindow> Abertos => _abertos;
         public static int Count => _abertos.Count;
@@ -68,7 +69,7 @@ namespace Utilo.Addons.Dispositivos
         public static string Abrir(Salvo s)
         {
             var aberto = De(s);
-            if (aberto != null) return null;
+            if (aberto != null) { if (!aberto.Visivel) { aberto.Reexibir(); Notify(); } return null; }
             if (_abertos.Count >= Limite) return Aviso = $"Já há {Limite} aparelhos na tela. Feche um para abrir outro.";
             if (Web.Versao() == null) return Aviso = "Falta o WebView2 Runtime da Microsoft para mostrar as páginas.";
             var d = new DeviceWindow(s);
@@ -108,6 +109,21 @@ namespace Utilo.Addons.Dispositivos
             foreach (var d in _abertos.ToList()) Fechar(d.M, doUsuario);
         }
 
+        /// <summary>Mostra ou esconde um aparelho aberto (a página continua carregada). Fechado: abre.</summary>
+        public static void Alternar(Salvo s)
+        {
+            var d = De(s);
+            if (d == null) { Abrir(s); return; }
+            if (d.Visivel) d.Esconder(); else d.Reexibir();
+            Notify();
+        }
+
+        public static void MostrarTodos(bool mostrar)
+        {
+            foreach (var d in _abertos) { if (mostrar) d.Reexibir(); else d.Esconder(); }
+            Notify();
+        }
+
         public static void RecarregarTodos() { foreach (var d in _abertos) d.Recarregar(); }
 
         /// <summary>Mudou uma opção do cartão: leva para o aparelho aberto e guarda.</summary>
@@ -120,7 +136,11 @@ namespace Utilo.Addons.Dispositivos
                 switch (oque)
                 {
                     case "aparelho": d.AplicarAparelho(); break;
-                    case "escala": d.AplicarEscala(); break;
+                    case "escala":
+                        // arrastando a barra: junta os passos e redesenha no máximo uma vez por quadro
+                        if (_escalaPendente.Add(d))
+                            d.Dispatcher.BeginInvoke(new Action(() => { _escalaPendente.Remove(d); d.AplicarEscala(); }), DispatcherPriority.Render);
+                        break;
                     case "fixo": d.AplicarFixo(); break;
                     case "porcima": d.AplicarPorCima(); break;
                 }
@@ -158,11 +178,11 @@ namespace Utilo.Addons.Dispositivos
         /// <summary>Põe os aparelhos abertos lado a lado no monitor do mouse, diminuindo todos por igual se não couberem.</summary>
         public static void LadoALado()
         {
-            if (_abertos.Count == 0) return;
+            var list = _abertos.Where(d => d.Visivel).ToList();
+            if (list.Count == 0) return;
             var c = Native.Cursor();
             var m = Native.MonitorAt(c.X, c.Y);
             double k = m.Scale;
-            var list = _abertos.ToList();
             for (int pass = 0; pass < 3; pass++)
             {
                 double total = list.Sum(d => d.LarguraPx(k)), tall = list.Max(d => d.AlturaPx(k));

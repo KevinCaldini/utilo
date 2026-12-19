@@ -4,7 +4,7 @@
         Title="Utilo"
         WindowStyle="SingleBorderWindow" AllowsTransparency="False" Background="Transparent"
         ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize"
-        SizeToContent="Height" Width="400" ShowActivated="True"
+        SizeToContent="Height" Width="460" ShowActivated="True"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12"
         TextOptions.TextFormattingMode="Ideal"
