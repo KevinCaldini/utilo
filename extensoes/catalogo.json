@@ -38,7 +38,7 @@
       ],
       "cor": "#2B7BE4",
       "categoria": "produtividade",
-      "tamanho": 45231
+      "tamanho": 45230
     },
     {
       "id": "historicopc",
@@ -66,7 +66,7 @@
       ],
       "cor": "#14A39A",
       "categoria": "ferramentas",
-      "tamanho": 66360
+      "tamanho": 66357
     },
     {
       "id": "prateleira",
@@ -90,7 +90,7 @@
       ],
       "cor": "#2FA8E8",
       "categoria": "produtividade",
-      "tamanho": 50717
+      "tamanho": 50714
     },
     {
       "id": "atalhos",
@@ -145,7 +145,7 @@
       ],
       "cor": "#687789",
       "categoria": "produtividade",
-      "tamanho": 47133
+      "tamanho": 47128
     },
     {
       "id": "notas",
@@ -176,7 +176,7 @@
       ],
       "cor": "#F2C230",
       "categoria": "explorador",
-      "tamanho": 53559
+      "tamanho": 53558
     },
     {
       "id": "cartao",
@@ -210,7 +210,7 @@
       ],
       "cor": "#13A9C4",
       "categoria": "explorador",
-      "tamanho": 53811
+      "tamanho": 53813
     },
     {
       "id": "espiar",
@@ -241,7 +241,7 @@
       ],
       "cor": "#3D7BF0",
       "categoria": "explorador",
-      "tamanho": 310518
+      "tamanho": 310516
     },
     {
       "id": "colar",
@@ -276,7 +276,7 @@
       ],
       "cor": "#2EA44F",
       "categoria": "explorador",
-      "tamanho": 12833
+      "tamanho": 12832
     },
     {
       "id": "copia",
@@ -303,7 +303,7 @@
       ],
       "cor": "#5B6CEB",
       "categoria": "explorador",
-      "tamanho": 27644
+      "tamanho": 27639
     },
     {
       "id": "microfone",
@@ -333,7 +333,7 @@
       ],
       "cor": "#8462E8",
       "categoria": "ferramentas",
-      "tamanho": 39497
+      "tamanho": 39493
     },
     {
       "id": "contagotas",
@@ -365,7 +365,7 @@
       "cor": "#F2792B",
       "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 52959
+      "tamanho": 52956
     },
     {
       "id": "colagem",
@@ -404,7 +404,7 @@
       ],
       "cor": "#6BB82E",
       "categoria": "produtividade",
-      "tamanho": 16348
+      "tamanho": 16346
     },
     {
       "id": "pip",
@@ -432,7 +432,7 @@
       "cor": "#4A7FC8",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 29742
+      "tamanho": 29738
     },
     {
       "id": "caixas",
@@ -495,7 +495,7 @@
       ],
       "cor": "#F5B83D",
       "categoria": "area",
-      "tamanho": 55019
+      "tamanho": 55018
     },
     {
       "id": "temporeverso",
@@ -524,7 +524,7 @@
       "cor": "#4F6BED",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 48851
+      "tamanho": 48847
     },
     {
       "id": "lembretes",
@@ -555,7 +555,7 @@
       ],
       "cor": "#E5484D",
       "categoria": "produtividade",
-      "tamanho": 55711
+      "tamanho": 55710
     },
     {
       "id": "moldura",
@@ -605,7 +605,7 @@
       ],
       "cor": "#4CC2FF",
       "categoria": "visual",
-      "tamanho": 91089
+      "tamanho": 91084
     },
     {
       "id": "animacoes",
@@ -663,7 +663,7 @@
       ],
       "cor": "#22B8CF",
       "categoria": "ferramentas",
-      "tamanho": 368513
+      "tamanho": 368506
     },
     {
       "id": "mesalimpa",
@@ -695,7 +695,30 @@
       ],
       "cor": "#7DD3FC",
       "categoria": "area",
-      "tamanho": 50464
+      "tamanho": 50458
+    },
+    {
+      "id": "clima",
+      "assembly": "Utilo.Clima.dll",
+      "versao": "1.0.0",
+      "abre": false,
+      "titulo": "Clima na Tela",
+      "resumo": "Neve em pixels ou chuva com poça caindo sobre a tela, acima da barra de tarefas.",
+      "detalhes": "Neve em pixels cai devagar e se acumula sobre a barra de tarefas formando um monte; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça de água que ondula de verdade a cada gota e escoa por trás da barra quando enche. O efeito não pega cliques nem foco, funciona em cada monitor e pode aparecer em todas as telas, só com janelas maximizadas e na área de trabalho, ou apenas na área de trabalho.",
+      "glyph": "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
+      "icone": [
+        [
+          "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
+          "g"
+        ],
+        [
+          "M5,14.5 H6.6 V16.1 H5 Z M9.2,15.6 H10.8 V17.2 H9.2 Z M13.4,14.3 H15 V15.9 H13.4 Z",
+          "w"
+        ]
+      ],
+      "cor": "#60A5FA",
+      "categoria": "visual",
+      "tamanho": 44481
     }
   ]
 }
