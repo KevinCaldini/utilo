@@ -37,7 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 45229
+      "tamanho": 45231
     },
     {
       "id": "historicopc",
@@ -64,7 +64,7 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 66358
+      "tamanho": 66361
     },
     {
       "id": "prateleira",
@@ -87,7 +87,7 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 50716
+      "tamanho": 50721
     },
     {
       "id": "atalhos",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 47129
+      "tamanho": 47133
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 53558
+      "tamanho": 53559
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 53810
+      "tamanho": 53812
     },
     {
       "id": "espiar",
@@ -234,7 +234,7 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 310514
+      "tamanho": 310518
     },
     {
       "id": "colar",
@@ -294,7 +294,7 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 27638
+      "tamanho": 27640
     },
     {
       "id": "microfone",
@@ -323,7 +323,7 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39496
+      "tamanho": 39498
     },
     {
       "id": "contagotas",
@@ -354,7 +354,7 @@
       ],
       "cor": "#F2792B",
       "destaque": true,
-      "tamanho": 52955
+      "tamanho": 52958
     },
     {
       "id": "colagem",
@@ -392,7 +392,7 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16346
+      "tamanho": 16347
     },
     {
       "id": "pip",
@@ -419,7 +419,7 @@
       ],
       "cor": "#4A7FC8",
       "destaque": true,
-      "tamanho": 29739
+      "tamanho": 29743
     },
     {
       "id": "caixas",
@@ -481,7 +481,7 @@
         ]
       ],
       "cor": "#F5B83D",
-      "tamanho": 55017
+      "tamanho": 55019
     },
     {
       "id": "temporeverso",
@@ -509,7 +509,7 @@
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
       "destaque": true,
-      "tamanho": 48848
+      "tamanho": 48852
     },
     {
       "id": "lembretes",
@@ -539,7 +539,7 @@
         ]
       ],
       "cor": "#E5484D",
-      "tamanho": 55710
+      "tamanho": 55712
     },
     {
       "id": "moldura",
@@ -565,7 +565,7 @@
         ]
       ],
       "cor": "#5B6CF0",
-      "tamanho": 54525
+      "tamanho": 54528
     },
     {
       "id": "cursores",
@@ -587,7 +587,7 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91084
+      "tamanho": 91087
     },
     {
       "id": "animacoes",
@@ -609,7 +609,7 @@
         ]
       ],
       "cor": "#A78BFA",
-      "tamanho": 63321
+      "tamanho": 63328
     },
     {
       "id": "dispositivos",
@@ -643,7 +643,7 @@
         ]
       ],
       "cor": "#22B8CF",
-      "tamanho": 368504
+      "tamanho": 368508
     }
   ]
 }

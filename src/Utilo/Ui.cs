@@ -105,7 +105,9 @@ namespace Utilo
             string kind = id switch
             {
                 "lembretes" => "swing",
-                "microfone" or "espiar" or "pip" or "animacoes" => "pulse",
+                "microfone" => "pulse",
+                "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -131,13 +133,27 @@ namespace Utilo
                 ring.RenderTransform = spin;
             }
 
+            // gestos por camada: cada parte do desenho (seta, ponteiro, tecla, janela...) ganha a sua transformação
+            var parts = new System.Collections.Generic.Dictionary<int, (ScaleTransform s, RotateTransform r, TranslateTransform m)>();
+            (ScaleTransform s, RotateTransform r, TranslateTransform m) Part(int i, double cx, double cy)
+            {
+                if (parts.TryGetValue(i, out var p)) return p;
+                p = (new ScaleTransform(1, 1, cx, cy), new RotateTransform(0, cx, cy), new TranslateTransform());
+                if (i < canvas.Children.Count && canvas.Children[i] is UIElement el) el.RenderTransform = new TransformGroup { Children = { p.s, p.r, p.m } };
+                parts[i] = p;
+                return p;
+            }
+            UIElement Layer(int i) => i < canvas.Children.Count ? canvas.Children[i] : new Canvas();
+            // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
+            if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
+
             void Play()
             {
                 if (busy || (DateTime.Now - last).TotalMilliseconds < 250) return;
                 busy = true;
                 double total = 0;
                 // animação direta em cada transformação (sem Storyboard: ele não acha alvos que não estão na árvore)
-                void Keys(Animatable target, DependencyProperty prop, params (double t, double v)[] keys)
+                void Keys(IAnimatable target, DependencyProperty prop, params (double t, double v)[] keys)
                 {
                     var k = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
                     foreach (var (t, v) in keys)
@@ -145,6 +161,120 @@ namespace Utilo
                     total = Math.Max(total, keys[^1].t);
                     target.BeginAnimation(prop, k);
                 }
+                // linhas que se apagam e são escritas de novo, uma de cada vez, da esquerda para a direita
+                void Write(double x, int from, int to, double start)
+                {
+                    for (int i = from, k = 0; i <= to; i++, k++)
+                    {
+                        var p = Part(i, x, 0);
+                        double d = start + k * 90;
+                        Keys(p.s, ScaleTransform.ScaleXProperty, (0, 1), (110, 0), (d, 0), (d + 150, 1));
+                    }
+                }
+                void Press(int i, double d)
+                {
+                    var p = Part(i, 10, 10);
+                    Keys(p.m, TranslateTransform.YProperty, (0, 0), (d, 0), (d + 60, 0.7), (d + 150, 0));
+                    Keys(Layer(i), UIElement.OpacityProperty, (0, 1), (d, 1), (d + 60, 0.5), (d + 150, 1));
+                }
+                void Pop(int i, double cx, double cy, double from, double d)
+                {
+                    var p = Part(i, cx, cy);
+                    Keys(p.s, ScaleTransform.ScaleXProperty, (0, 1), (d, from), (d + 180, 1.06), (d + 280, 1));
+                    Keys(p.s, ScaleTransform.ScaleYProperty, (0, 1), (d, from), (d + 180, 1.06), (d + 280, 1));
+                }
+                void Gesto()
+                {
+                    switch (id)
+                    {
+                        case "historico": // a prancheta prende a folha e as linhas são escritas de novo
+                            Keys(Part(2, 10, 3.4).m, TranslateTransform.YProperty, (0, 0), (110, 1.0), (220, -0.4), (320, 0));
+                            Write(7.6, 3, 5, 200);
+                            break;
+                        case "historicopc": // o ponteiro dá uma volta inteira no relógio
+                            Keys(Part(2, 10, 10.3).r, RotateTransform.AngleProperty, (0, 0), (620, 360));
+                            foreach (var i in new[] { 0, 1 })
+                            {
+                                Keys(Part(i, 10, 10.3).s, ScaleTransform.ScaleXProperty, (0, 1), (200, 1.06), (440, 1));
+                                Keys(Part(i, 10, 10.3).s, ScaleTransform.ScaleYProperty, (0, 1), (200, 1.06), (440, 1));
+                            }
+                            break;
+                        case "prateleira": // a seta cai na bandeja, que afunda, e volta de cima
+                            Keys(Part(0, 10, 6).m, TranslateTransform.YProperty, (0, 0), (170, 4.2), (230, -4), (440, 0));
+                            Keys(Layer(0), UIElement.OpacityProperty, (0, 1), (150, 1), (200, 0), (260, 0), (440, 1));
+                            Keys(Part(1, 10, 18).s, ScaleTransform.ScaleYProperty, (0, 1), (170, 1), (240, 0.86), (360, 1.04), (460, 1));
+                            Keys(Part(1, 10, 18).s, ScaleTransform.ScaleXProperty, (0, 1), (170, 1), (240, 1.06), (360, 0.99), (460, 1));
+                            break;
+                        case "atalhos": // teclas apertadas em sequência, como quem digita
+                            int n = 0;
+                            foreach (var i in new[] { 1, 3, 5, 7, 8, 9 }) Press(i, n++ * 75);
+                            break;
+                        case "notas": // o canto dobra e as linhas são escritas
+                            Keys(Part(1, 17.5, 17.5).s, ScaleTransform.ScaleXProperty, (0, 1), (150, 1.4), (320, 0.95), (420, 1));
+                            Keys(Part(1, 17.5, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (150, 1.4), (320, 0.95), (420, 1));
+                            Write(6.1, 2, 3, 180);
+                            break;
+                        case "pip": // a janelinha muda de canto e volta
+                            Keys(Part(2, 12.4, 11.8).m, TranslateTransform.XProperty, (0, 0), (220, -5), (380, -5), (600, 0));
+                            Keys(Part(2, 12.4, 11.8).m, TranslateTransform.YProperty, (0, 0), (220, -3.5), (380, -3.5), (600, 0));
+                            break;
+                        case "dispositivos": // o celular gira para a horizontal e volta
+                            foreach (var i in new[] { 2, 3, 4 })
+                            {
+                                var p = Part(i, 13.9, 12.25);
+                                Keys(p.r, RotateTransform.AngleProperty, (0, 0), (220, -90), (400, -90), (620, 0));
+                                Keys(p.s, ScaleTransform.ScaleXProperty, (0, 1), (220, 0.8), (400, 0.8), (620, 1));
+                                Keys(p.s, ScaleTransform.ScaleYProperty, (0, 1), (220, 0.8), (400, 0.8), (620, 1));
+                            }
+                            break;
+                        case "animacoes": // a estrela gira e cresce, a pequena pisca
+                            Keys(Part(0, 9.5, 9).r, RotateTransform.AngleProperty, (0, 0), (520, 90));
+                            Keys(Part(0, 9.5, 9).s, ScaleTransform.ScaleXProperty, (0, 1), (220, 1.15), (520, 1));
+                            Keys(Part(0, 9.5, 9).s, ScaleTransform.ScaleYProperty, (0, 1), (220, 1.15), (520, 1));
+                            Keys(Part(1, 15.6, 15.3).s, ScaleTransform.ScaleXProperty, (0, 1), (150, 1), (280, 0.2), (450, 1.3), (560, 1));
+                            Keys(Part(1, 15.6, 15.3).s, ScaleTransform.ScaleYProperty, (0, 1), (150, 1), (280, 0.2), (450, 1.3), (560, 1));
+                            Keys(Part(1, 15.6, 15.3).r, RotateTransform.AngleProperty, (0, 0), (560, -90));
+                            break;
+                        case "moldura": // a tela encolhe e a moldura arredondada aparece em volta
+                            Keys(Part(2, 10, 9).s, ScaleTransform.ScaleXProperty, (0, 1), (180, 0.8), (330, 1.04), (440, 1));
+                            Keys(Part(2, 10, 9).s, ScaleTransform.ScaleYProperty, (0, 1), (180, 0.72), (330, 1.05), (440, 1));
+                            break;
+                        case "espiar": // o olho pisca e olha para os lados
+                            foreach (var i in new[] { 0, 1, 2, 3 })
+                                Keys(Part(i, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (110, 0.1), (220, 1));
+                            foreach (var i in new[] { 2, 3 })
+                                Keys(Part(i, 10, 10).m, TranslateTransform.XProperty, (0, 0), (240, 0), (360, 1.3), (480, -1.3), (580, 0));
+                            break;
+                        case "copia": // a cópia sai de trás e o visto é desenhado
+                            Keys(Part(0, 7.5, 11.5).m, TranslateTransform.XProperty, (0, 0), (160, 1.6), (360, 0));
+                            Keys(Part(0, 7.5, 11.5).m, TranslateTransform.YProperty, (0, 0), (160, -1.4), (360, 0));
+                            if (Layer(2) is Shape ck) Keys(ck, Shape.StrokeDashOffsetProperty, (0, 20), (120, 20), (420, 0));
+                            break;
+                        case "colar": // a imagem é colada na folha
+                            Keys(Part(4, 10, 3.4).m, TranslateTransform.YProperty, (0, 0), (110, 1.0), (220, -0.4), (320, 0));
+                            foreach (var i in new[] { 2, 3 }) Pop(i, 10, 11.5, 0.3, 120);
+                            break;
+                        case "colagem": // a faísca gira e as linhas aparecem
+                            Keys(Part(5, 15.4, 13.9).r, RotateTransform.AngleProperty, (0, 0), (520, 180));
+                            Pop(5, 15.4, 13.9, 0.4, 0);
+                            Write(7.6, 3, 4, 160);
+                            break;
+                        case "cartao": // a foto aparece e as informações são escritas
+                            Pop(1, 6.6, 9.2, 0.5, 0);
+                            Write(11.25, 2, 4, 140);
+                            break;
+                        case "caixas": // a pasta abre e os ícones pulam um a um
+                            Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
+                            for (int i = 2; i < canvas.Children.Count; i++)
+                            {
+                                int g = i >= 9 ? i - 7 : i; // os símbolos brancos pulam junto com o quadradinho deles
+                                double d = 60 + (g - 2) * 45;
+                                Keys(Part(i, 10, 10).m, TranslateTransform.YProperty, (0, 0), (d, 0), (d + 100, -1.4), (d + 220, 0));
+                            }
+                            break;
+                    }
+                }
+
                 switch (kind)
                 {
                     case "swing":
@@ -168,6 +298,9 @@ namespace Utilo
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (560, -360));
                         Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (280, 0.9), (560, 1));
                         Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.9), (560, 1));
+                        break;
+                    case "layers":
+                        Gesto();
                         break;
                     default:
                         Keys(move, TranslateTransform.YProperty, (0, 0), (150, -3.2), (290, 0), (360, 0));
