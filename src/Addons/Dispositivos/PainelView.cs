@@ -33,7 +33,8 @@ namespace Utilo.Addons.Dispositivos
         // detalhe
         Border _detailCard;
         Button _launch;
-        TextBlock _launchText;
+        TextBlock _launchText, _launchGlyph, _detailNome, _detailSub, _detailEstado;
+        Border _detailDot;
         Opcoes _detailOpts;
         TextBlock _detailAviso;
 
@@ -307,18 +308,31 @@ namespace Utilo.Addons.Dispositivos
         void Detalhe(Salvo s)
         {
             var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
-            var top = new Grid();
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.ColumnDefinitions.Add(new ColumnDefinition());
-            _detailCard = new Border { Width = 132, Height = 132, CornerRadius = new CornerRadius(8), Background = Tema.B("#0DFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(10, 9, 10, 8) };
-            top.Children.Add(_detailCard);
-            var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+
+            // resumo: miniatura, nome, aparelho e estado, com um único botão neutro
+            var head = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#0DFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(12) };
+            var hg = new Grid();
+            hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            hg.ColumnDefinitions.Add(new ColumnDefinition());
+            hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _detailCard = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(6), Background = Tema.B("#08FFFFFF"), VerticalAlignment = VerticalAlignment.Center };
+            hg.Children.Add(_detailCard);
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 10, 0) };
+            _detailNome = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            _detailSub = new TextBlock { FontSize = 12, Foreground = Tema.B("#A8A8A8"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+            var st = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
+            _detailDot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 6, 0) };
+            _detailEstado = new TextBlock { FontSize = 12, Foreground = Tema.B("#C8C8C8"), VerticalAlignment = VerticalAlignment.Center };
+            st.Children.Add(_detailDot); st.Children.Add(_detailEstado);
+            info.Children.Add(_detailNome); info.Children.Add(_detailSub); info.Children.Add(st);
+            Grid.SetColumn(info, 1); hg.Children.Add(info);
+
+            _launchGlyph = new TextBlock { FontFamily = Ui.Icons, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) };
             _launchText = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-            var lsp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            lsp.Children.Add(new TextBlock { Text = "\uE8EA", FontFamily = Ui.Icons, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) });
-            lsp.Children.Add(_launchText);
-            _launch = new Button { Content = lsp, Cursor = Cursors.Hand, Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            _launch.SetResourceReference(StyleProperty, "AccentPill");
+            var lsp = new StackPanel { Orientation = Orientation.Horizontal };
+            lsp.Children.Add(_launchGlyph); lsp.Children.Add(_launchText);
+            _launch = new Button { Content = lsp, Cursor = Cursors.Hand, Focusable = false, VerticalAlignment = VerticalAlignment.Center };
+            _launch.SetResourceReference(StyleProperty, "Pill");
             _launch.Click += (_, __) =>
             {
                 if (Gerente.De(s) is DeviceWindow dw && dw.Visivel) Gerente.Fechar(s);
@@ -330,32 +344,9 @@ namespace Utilo.Addons.Dispositivos
                 }
                 Atualizar();
             };
-            col.Children.Add(_launch);
-            Button del = null;
-            bool armed = false;
-            del = Ui.Pill("Excluir modelo", "\uE74D", () =>
-            {
-                if (!armed)
-                {
-                    armed = true;
-                    ((TextBlock)((StackPanel)del.Content).Children[1]).Text = "Confirmar exclusão";
-                    var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                    t.Tick += (_, __) => { t.Stop(); armed = false; try { ((TextBlock)((StackPanel)del.Content).Children[1]).Text = "Excluir modelo"; } catch { } };
-                    t.Start();
-                    return;
-                }
-                Gerente.Fechar(s);
-                Settings.Current.Salvos.Remove(s);
-                Settings.Touch();
-                _detail = null;
-                Cartoes();
-                MostrarLista(true);
-            }, "DangerPill");
-            del.Margin = new Thickness(0, 6, 0, 0);
-            col.Children.Add(del);
-            Grid.SetColumn(col, 1);
-            top.Children.Add(col);
-            page.Children.Add(top);
+            Grid.SetColumn(_launch, 2); hg.Children.Add(_launch);
+            head.Child = hg;
+            page.Children.Add(head);
             _detailAviso = new TextBlock { FontSize = 12, Foreground = Tema.B("#FF99A4"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), Visibility = Visibility.Collapsed };
             page.Children.Add(_detailAviso);
 
@@ -375,37 +366,67 @@ namespace Utilo.Addons.Dispositivos
 
             _detailOpts = new Opcoes(s, false);
             page.Children.Add(_detailOpts);
+            page.Children.Add(Ui.Divider());
+            page.Children.Add(Excluir(s));
             _detailScroll.Content = page;
             AtualizarDetalhe();
+        }
+
+        /// <summary>Linha discreta no fim da página; o primeiro clique arma, o segundo exclui.</summary>
+        FrameworkElement Excluir(Salvo s)
+        {
+            var red = Tema.B("#FF99A4", "#C42B1C");
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            var ic = Ui.Glyph("\uE74D", 15, red); ic.HorizontalAlignment = HorizontalAlignment.Left;
+            g.Children.Add(ic);
+            var t = new TextBlock { Text = "Excluir dispositivo", FontSize = 13, Foreground = red, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
+            Grid.SetColumn(t, 1); g.Children.Add(t);
+            var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            b.MouseEnter += (_, __) => b.Background = Tema.B("#14FFFFFF");
+            b.MouseLeave += (_, __) => b.Background = Brushes.Transparent;
+            bool armed = false;
+            DispatcherTimer timer = null;
+            b.MouseLeftButtonUp += (_, __) =>
+            {
+                if (!armed)
+                {
+                    armed = true;
+                    t.Text = "Confirmar exclusão";
+                    b.Background = Tema.B("#1AFF99A4", "#1AC42B1C");
+                    timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                    timer.Tick += (_, __) => { timer.Stop(); armed = false; t.Text = "Excluir dispositivo"; b.Background = b.IsMouseOver ? Tema.B("#14FFFFFF") : Brushes.Transparent; };
+                    timer.Start();
+                    return;
+                }
+                timer?.Stop();
+                Gerente.Fechar(s);
+                Settings.Current.Salvos.Remove(s);
+                Settings.Touch();
+                _detail = null;
+                Cartoes();
+                MostrarLista(true);
+            };
+            return b;
         }
 
         void AtualizarDetalhe()
         {
             var s = _detail;
             if (s == null || _detailCard == null) return;
-            var g = new Grid();
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            g.RowDefinitions.Add(new RowDefinition());
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var t = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-            t.ColumnDefinitions.Add(new ColumnDefinition()); t.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            t.Children.Add(new TextBlock { Text = s.Titulo, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (Gerente.EstaAberto(s))
-            {
-                var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), Background = Tema.B("#6CCB5F", "#0F7B0F"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 1, 0, 0) };
-                Grid.SetColumn(dot, 1); t.Children.Add(dot);
-            }
-            g.Children.Add(t);
-            var art = Ui.DeviceArt(s.Ficha, s.Paisagem, s.Desdobrado, 96, 62);
+            var art = Ui.DeviceArt(s.Ficha, s.Paisagem, s.Desdobrado, 50, 50);
             art.HorizontalAlignment = HorizontalAlignment.Center; art.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetRow(art, 1); g.Children.Add(art);
+            _detailCard.Child = art;
             var L = Layout.Of(s, Gerente.EscalaDe(s));
-            var foot = new TextBlock { Text = L.Leitura, FontFamily = Ui.Mono, FontSize = 10.5, Foreground = Tema.B("#A8A8A8"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-            Grid.SetRow(foot, 2); g.Children.Add(foot);
-            _detailCard.Child = g;
+            _detailNome.Text = s.Titulo;
+            _detailSub.Text = s.Titulo == s.Ficha.Nome ? L.Leitura : $"{s.Ficha.Nome}  ·  {L.Leitura}";
             bool open = Gerente.EstaAberto(s);
             bool shown = Gerente.De(s)?.Visivel == true;
-            _launchText.Text = shown ? "Fechar na tela" : open ? "Mostrar na tela" : "Abrir na tela";
+            _detailEstado.Text = shown ? "Na tela" : open ? "Minimizado" : "Fechado";
+            _detailDot.Background = shown ? Tema.B("#6CCB5F", "#0F7B0F") : Tema.B("#5A5A5A", "#B8B8B8");
+            _launchText.Text = shown ? "Fechar" : open ? "Mostrar" : "Abrir";
+            _launchGlyph.Text = shown ? "\uE711" : "\uE8A7";
             _launch.IsEnabled = open || Gerente.Count < Gerente.Limite;
             if (!open && Gerente.Count >= Gerente.Limite)
             {

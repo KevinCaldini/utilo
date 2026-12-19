@@ -499,6 +499,10 @@ namespace Utilo.Addons.Moldura
         static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
         {
             "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "CEF-OSC-WIDGET", "NVIDIA GeForce Overlay",
+            // telas do próprio Windows que cobrem o monitor sem ser tela cheia: as prévias de um grupo da barra de tarefas,
+            // a Visão de Tarefas, o Alt+Tab e a bandeja de ícones escondidos
+            "XamlExplorerHostIslandWindow", "TaskListThumbnailWnd", "MultitaskingViewFrame", "ForegroundStaging",
+            "TopLevelWindowForOverflowXamlIsland", "Shell_InputSwitchTopLevelWindow",
         };
 
         /// <summary>
