@@ -16,6 +16,10 @@ namespace Utilo.Addons.Animacoes
         public bool Shot { get; set; } = true;
         /// <summary>"iniciar" (voa até o botão Iniciar) ou "flash".</summary>
         public string ShotPreset { get; set; } = "iniciar";
+        /// <summary>Animação ao minimizar e restaurar janelas.</summary>
+        public bool MinRestore { get; set; }
+        /// <summary>"papel" (papel amassado), "tecido" (pinça de tecido, só ao minimizar) ou "genio".</summary>
+        public string MinPreset { get; set; } = "genio";
         /// <summary>Também por cima de jogos e janelas em tela cheia.</summary>
         public bool Fullscreen { get; set; }
 
@@ -23,6 +27,7 @@ namespace Utilo.Addons.Animacoes
         {
             if (TrashPreset is not "buraconegro") TrashPreset = "gravidade";
             if (ShotPreset is not "flash") ShotPreset = "iniciar";
+            if (MinPreset is not ("papel" or "tecido")) MinPreset = "genio";
         }
     }
 

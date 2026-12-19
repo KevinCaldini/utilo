@@ -25,7 +25,8 @@ namespace Utilo.Addons.Animacoes
         Func<double, bool> _frame;
         readonly Stopwatch _clock = new();
         DispatcherTimer _guard;
-        bool _done;
+        bool _done, _first = true;
+        Action _shown, _end;
 
         public readonly Canvas Layer = new() { IsHitTestVisible = false };
         /// <summary>Pixels da tela por DIP neste monitor.</summary>
@@ -58,10 +59,18 @@ namespace Utilo.Addons.Animacoes
         }
 
         /// <summary>Toca uma animação no monitor indicado. O construtor monta o desenho e devolve o quadro (t em segundos; falso encerra).</summary>
-        public static void Play(Monitor mon, Func<Stage, Func<double, bool>> build)
+        public static void Play(Monitor mon, Func<Stage, Func<double, bool>> build) => Play(mon, build, null, null);
+
+        /// <summary>shown: chamado logo depois do primeiro quadro na tela; end: sempre chamado uma vez quando o palco fecha.</summary>
+        public static void Play(Monitor mon, Func<Stage, Func<double, bool>> build, Action shown, Action end)
         {
-            try { new Stage(mon, build).Show(); }
-            catch (Exception ex) { Shell.Log("animação: " + ex.Message); }
+            try { new Stage(mon, build) { _shown = shown, _end = end }.Show(); }
+            catch (Exception ex)
+            {
+                Shell.Log("animação: " + ex.Message);
+                try { shown?.Invoke(); } catch { }
+                try { end?.Invoke(); } catch { }
+            }
         }
 
         void Prepare()
@@ -110,6 +119,12 @@ namespace Utilo.Addons.Animacoes
             bool more;
             try { more = _frame(_clock.Elapsed.TotalSeconds); }
             catch (Exception ex) { Shell.Log("animação: " + ex.Message); more = false; }
+            if (_first)
+            {
+                _first = false;
+                var a = _shown; _shown = null;
+                if (a != null) Dispatcher.BeginInvoke(a, DispatcherPriority.Background);
+            }
             if (!more) Close();
         }
 
@@ -120,6 +135,10 @@ namespace Utilo.Addons.Animacoes
             CompositionTarget.Rendering -= OnRender;
             _guard?.Stop();
             Layer.Children.Clear();
+            var s = _shown; _shown = null;
+            var e = _end; _end = null;
+            try { s?.Invoke(); } catch (Exception ex) { Shell.Log("animação (fim): " + ex.Message); }
+            try { e?.Invoke(); } catch (Exception ex) { Shell.Log("animação (fim): " + ex.Message); }
             if (close) Close();
         }
 

@@ -13,6 +13,7 @@ namespace Utilo.Addons.Animacoes
         static AnimView _view;
         static TrashWatch _trash;
         static ShotWatch _shot;
+        static MinWatch _min;
 
         public static void Start(string dir)
         {
@@ -20,9 +21,10 @@ namespace Utilo.Addons.Animacoes
             Settings.Load();
             try { _trash = new TrashWatch(); } catch (Exception ex) { Shell.Log("lixeira: " + ex.Message); }
             try { _shot = new ShotWatch(); } catch (Exception ex) { Shell.Log("captura: " + ex.Message); }
+            try { _min = new MinWatch(); } catch (Exception ex) { Shell.Log("minimizar: " + ex.Message); }
             Taskbar.Refresh();
             var c = Settings.Current;
-            Shell.Log($"ativo (lixeira {(c.Trash ? c.TrashPreset : "desligada")}, captura {(c.Shot ? c.ShotPreset : "desligada")})");
+            Shell.Log($"ativo (lixeira {(c.Trash ? c.TrashPreset : "desligada")}, captura {(c.Shot ? c.ShotPreset : "desligada")}, minimizar {(c.MinRestore ? c.MinPreset : "desligado")})");
         }
 
         public static void Stop()
@@ -30,6 +32,7 @@ namespace Utilo.Addons.Animacoes
             Settings.Flush();
             _trash?.Dispose(); _trash = null;
             _shot?.Dispose(); _shot = null;
+            _min?.Dispose(); _min = null;
             try { _panel?.Close(); } catch { }
             _panel = null; _view = null;
         }

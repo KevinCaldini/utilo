@@ -37,7 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 45230
+      "tamanho": 45226
     },
     {
       "id": "historicopc",
@@ -64,7 +64,7 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 66359
+      "tamanho": 66358
     },
     {
       "id": "prateleira",
@@ -87,7 +87,7 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 50720
+      "tamanho": 50716
     },
     {
       "id": "atalhos",
@@ -141,7 +141,7 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 47131
+      "tamanho": 47126
     },
     {
       "id": "notas",
@@ -171,7 +171,7 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 53554
+      "tamanho": 53556
     },
     {
       "id": "cartao",
@@ -204,7 +204,7 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 53813
+      "tamanho": 53807
     },
     {
       "id": "espiar",
@@ -268,7 +268,7 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12835
+      "tamanho": 12833
     },
     {
       "id": "copia",
@@ -294,7 +294,7 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 27641
+      "tamanho": 27636
     },
     {
       "id": "microfone",
@@ -323,7 +323,7 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39496
+      "tamanho": 39486
     },
     {
       "id": "contagotas",
@@ -392,7 +392,7 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16347
+      "tamanho": 16344
     },
     {
       "id": "pip",
@@ -419,7 +419,7 @@
       ],
       "cor": "#4A7FC8",
       "destaque": true,
-      "tamanho": 29740
+      "tamanho": 29737
     },
     {
       "id": "caixas",
@@ -509,7 +509,7 @@
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
       "destaque": true,
-      "tamanho": 48846
+      "tamanho": 48849
     },
     {
       "id": "lembretes",
@@ -539,7 +539,7 @@
         ]
       ],
       "cor": "#E5484D",
-      "tamanho": 55710
+      "tamanho": 55705
     },
     {
       "id": "moldura",
@@ -565,7 +565,7 @@
         ]
       ],
       "cor": "#5B6CF0",
-      "tamanho": 54526
+      "tamanho": 54525
     },
     {
       "id": "cursores",
@@ -587,7 +587,7 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91078
+      "tamanho": 91082
     },
     {
       "id": "animacoes",
@@ -609,7 +609,7 @@
         ]
       ],
       "cor": "#A78BFA",
-      "tamanho": 49232
+      "tamanho": 63323
     },
     {
       "id": "dispositivos",
@@ -643,7 +643,7 @@
         ]
       ],
       "cor": "#22B8CF",
-      "tamanho": 368503
+      "tamanho": 368505
     }
   ]
 }

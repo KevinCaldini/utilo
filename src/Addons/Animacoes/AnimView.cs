@@ -91,6 +91,16 @@ namespace Utilo.Addons.Animacoes
             shot.Children.Add(TestButton(TestShot));
             _page.Children.Add(Card(shot));
 
+            _page.Children.Add(Section("Minimizar e restaurar"));
+            var min = new StackPanel();
+            min.Children.Add(SwitchRow("Animar ao minimizar e restaurar", c.MinRestore, on => { c.MinRestore = on; Settings.Touch(); MinWatch.Current?.Refresh(); }));
+            min.Children.Add(Options("minimizar", c.MinPreset, id => { c.MinPreset = id; Settings.Touch(); },
+                (Minimizar.Papel, "Papel amassado", PaperIcon()),
+                (Minimizar.Tecido, "Pinça de tecido (só ao minimizar)", PinchIcon()),
+                (Minimizar.Genio, "Gênio", GenieIcon())));
+            min.Children.Add(TestButton(() => MinWatch.Previa(Settings.Current.MinPreset)));
+            _page.Children.Add(Card(min));
+
             _page.Children.Add(Section("Geral"));
             _page.Children.Add(Card(SwitchRow("Também sobre jogos e tela cheia", c.Fullscreen, on => { c.Fullscreen = on; Settings.Touch(); })));
         }
@@ -166,6 +176,30 @@ namespace Utilo.Addons.Animacoes
             var g = new Grid { Width = 20, Height = 20 };
             g.Children.Add(new Ellipse { Width = 18, Height = 18, Fill = Hex("#08080A"), Stroke = Hex("#D6DAE0"), StrokeThickness = 1.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
             g.Children.Add(new Path { Data = Geometry.Parse("M6.2,12.5 A4.6,4.6 0 0 1 8.5,6.4"), Stroke = Hex("#80848C"), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+            return g;
+        }
+
+        static FrameworkElement PaperIcon()
+        {
+            var g = new Grid { Width = 20, Height = 20 };
+            g.Children.Add(new Path { Data = Geometry.Parse("M10,2.2 L14.6,3.6 L17.6,7.4 L17.2,12.6 L14.2,16.6 L9.4,17.8 L5,15.8 L2.6,11.4 L3.4,6.4 L6.6,3.2 Z"), Fill = Hex("#F1F5F9"), Stroke = Hex("#94A3B8"), StrokeThickness = 1, StrokeLineJoin = PenLineJoin.Round });
+            g.Children.Add(new Path { Data = Geometry.Parse("M6.6,3.2 L9,9 L14.6,3.6 M9,9 L2.6,11.4 M9,9 L9.4,17.8 M9,9 L17.2,12.6"), Stroke = Hex("#94A3B8"), StrokeThickness = 0.9, StrokeLineJoin = PenLineJoin.Round });
+            return g;
+        }
+
+        static FrameworkElement PinchIcon()
+        {
+            var g = new Grid { Width = 20, Height = 20 };
+            g.Children.Add(new Path { Data = Geometry.Parse("M2.5,3.5 Q10,8 17.5,3.5 Q12,10 17.5,16.5 Q10,12 2.5,16.5 Q8,10 2.5,3.5 Z"), Fill = Hex("#5EEAD4"), Opacity = 0.9 });
+            g.Children.Add(new Ellipse { Width = 3.4, Height = 3.4, Fill = Hex("#0F766E"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            return g;
+        }
+
+        static FrameworkElement GenieIcon()
+        {
+            var g = new Grid { Width = 20, Height = 20 };
+            g.Children.Add(new Path { Data = Geometry.Parse("M2.5,2.5 H17.5 V6.5 C17.5,11 12.2,12 11.4,17.5 H8.6 C7.8,12 2.5,11 2.5,6.5 Z"), Fill = Hex("#A78BFA") });
+            g.Children.Add(new Rectangle { Width = 8, Height = 1.6, RadiusX = 0.8, RadiusY = 0.8, Fill = Hex("#A78BFA"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0.6) });
             return g;
         }
 
