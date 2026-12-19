@@ -43,12 +43,22 @@ namespace Utilo.Addons.Dispositivos
 
         static void Ensure()
         {
-            if (_panel != null) return;
-            _panel = new PanelWindow { Title = "Prévia de Dispositivos" };
-            _view = new PainelView(_panel);
-            _panel.Body = _view;
-            _panel.Hidden += Settings.Flush;
-            _panel.SourceInitialized += (_, __) => PintarPainel();
+            if (_panel != null && _view != null) return;
+            // se algo falhar no meio, a próxima tentativa começa do zero (não fica um painel pela metade)
+            var panel = new PanelWindow { Title = "Prévia de Dispositivos" };
+            try
+            {
+                var view = new PainelView(panel);
+                panel.Body = view;
+                panel.Hidden += Settings.Flush;
+                panel.SourceInitialized += (_, __) => PintarPainel();
+                _panel = panel; _view = view;
+            }
+            catch
+            {
+                try { panel.Close(); } catch { }
+                throw;
+            }
         }
 
         static void OnTema()

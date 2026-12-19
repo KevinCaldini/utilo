@@ -210,14 +210,14 @@ namespace Utilo.Addons.Dispositivos
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             sp.Children.Add(Ui.Glyph("\uE710", 20, Tema.B("#A8A8A8")));
             sp.Children.Add(new TextBlock { Text = "Criar dispositivo", FontSize = 12.5, Foreground = Tema.B("#A8A8A8"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
-            var b = Tile(sp);
-            b.BorderBrush = new DrawingBrush(); // trocado logo abaixo por uma borda tracejada
-            b.BorderThickness = new Thickness(0);
+            // borda tracejada no lugar da borda comum
             var dash = new System.Windows.Shapes.Rectangle { RadiusX = 8, RadiusY = 8, Stroke = Tema.B("#40FFFFFF"), StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false };
             var holder = new Grid();
             holder.Children.Add(dash);
             holder.Children.Add(sp);
-            b.Child = holder;
+            var b = Tile(holder);
+            b.BorderThickness = new Thickness(0);
+            b.Padding = new Thickness(0);
             b.MouseEnter += (_, __) => dash.Stroke = Tema.Accent;
             b.MouseLeave += (_, __) => dash.Stroke = Tema.B("#40FFFFFF");
             b.MouseLeftButtonUp += (_, __) => Novo();
