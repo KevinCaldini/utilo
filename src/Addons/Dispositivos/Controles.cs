@@ -481,7 +481,7 @@ namespace Utilo.Addons.Dispositivos
                 _picker.Set(_m.Aparelho);
                 _escala.Set(Gerente.EscalaDe(_m), _m.EscalaAuto);
                 _fixo.IsChecked = _m.Fixo;
-                _cima.IsChecked = _m.PorCima;
+                _cima.IsChecked = _m.Fixo && _m.PorCima;
                 // "Sempre por cima" só vale com o aparelho fixo
                 _cima.IsEnabled = _m.Fixo;
                 _cimaRow.Opacity = _m.Fixo ? 1 : 0.45;

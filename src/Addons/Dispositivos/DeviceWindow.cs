@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
@@ -89,8 +90,11 @@ namespace Utilo.Addons.Dispositivos
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
-            ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = false;
+            ResizeMode = ResizeMode.CanMinimize; // clicar no botão da barra minimiza e traz de volta
+            // na barra de tarefas como um app: um botão só para todos os aparelhos, com a prévia de cada um
+            ShowInTaskbar = true;
+            Icon = Barra.Icone;
+            Title = string.IsNullOrWhiteSpace(m.Titulo) ? "Prévia de Dispositivos" : m.Titulo;
             ShowActivated = false;
             Topmost = m.Fixo && m.PorCima;
             UseLayoutRounding = true;
@@ -102,12 +106,25 @@ namespace Utilo.Addons.Dispositivos
             SourceInitialized += (_, __) =>
             {
                 _h = new WindowInteropHelper(this).Handle;
-                // a moldura não rouba o foco de quem está digitando (a página sim, quando clicada)
-                Native.AddExStyle(_h, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
+                Native.AddExStyle(_h, 0x00040000); // WS_EX_APPWINDOW: aparece na barra de tarefas
+                Barra.Agrupar(_h);
+                Barra.PreviaPropria(_h);
+                HwndSource.FromHwnd(_h)?.AddHook(Hook);
             };
             DpiChanged += (_, __) => Dispatcher.BeginInvoke(new Action(() => { if (!_dead) { Recalc(); Build(); Place(true); } }), DispatcherPriority.Render);
             _web.Dpi += () => Dispatcher.BeginInvoke(new Action(() => { if (!_dead) Place(true); }), DispatcherPriority.Render);
             PreviewMouseDown += (_, __) => Raise();
+            StateChanged += (_, __) =>
+            {
+                if (_dead) return;
+                if (WindowState == WindowState.Maximized) { WindowState = WindowState.Normal; return; }
+                if (WindowState == WindowState.Normal) { Place(true); try { if (_ctl != null) _ctl.IsVisible = true; } catch { } }
+                else { FecharFlyout(); try { if (_ctl != null) _ctl.IsVisible = false; } catch { } }
+                Mudou?.Invoke(this);
+            };
+            Deactivated += (_, __) => FotografarDepois(200);
+            // "Fechar janela" pela barra de tarefas fecha o aparelho do jeito certo (página, opções e contador)
+            Closing += (_, e) => { if (_dead) return; e.Cancel = true; Dispatcher.BeginInvoke(new Action(() => Gerente.Fechar(M))); };
         }
 
         public IntPtr Handle => _h;
@@ -310,6 +327,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
             _loading = false;
             SpinRefresh();
             if (_dead) return;
+            FotografarDepois(900);
             if (e.IsSuccess || _erro) return;
             Shell.Log($"página não abriu: {e.WebErrorStatus}, HTTP {e.HttpStatusCode}");
             // só a navegação mais recente conta (uma pesquisa que troca de página no meio não é erro)
@@ -422,7 +440,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
 
         void Place(bool size)
         {
-            if (_h == IntPtr.Zero || L == null) return;
+            if (_h == IntPtr.Zero || L == null || WindowState == WindowState.Minimized) return;
             double k = WinScale();
             int x = R(_cx - L.WinW / 2 * k), y = R(_cy - (Layout.PadTop + L.Dh / 2) * k);
             int w = R(L.WinW * k), h = R(L.WinH * k);
@@ -563,30 +581,125 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
 
         // ---------------- mostrar e esconder (bandeja) sem fechar a página ----------------
 
-        public bool Visivel { get; private set; } = true;
+        /// <summary>Na tela (não minimizado na barra de tarefas).</summary>
+        public bool Visivel => !_dead && WindowState != WindowState.Minimized;
 
-        public void Esconder()
-        {
-            if (_dead || !Visivel) return;
-            Visivel = false;
-            FecharFlyout();
-            try { if (_ctl != null) _ctl.IsVisible = false; } catch { }
-            _web.Hide();
-            Hide();
-            Mudou?.Invoke(this);
-        }
+        public void Esconder() { if (Visivel) WindowState = WindowState.Minimized; }
 
         public void Reexibir()
         {
-            if (_dead || Visivel) return;
-            Visivel = true;
-            Show();
-            _web.Show();
-            Recalc(); ClampInside(); Build(); Place(true);
-            try { if (_ctl != null) _ctl.IsVisible = true; } catch { }
-            AplicarPorCima();
+            if (_dead) return;
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
             Raise();
-            Mudou?.Invoke(this);
+        }
+
+        // ---------------- prévia na barra de tarefas ----------------
+
+        BitmapSource _snap;
+        bool _fresh, _snapping;
+        DispatcherTimer _snapTimer;
+
+        IntPtr Hook(IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+        {
+            if (msg == Barra.WM_DWMSENDICONICTHUMBNAIL)
+            {
+                long l = lp.ToInt64();
+                int maxW = (int)((l >> 16) & 0xFFFF), maxH = (int)(l & 0xFFFF);
+                if (_snap != null) Barra.Miniatura(hwnd, Recorte(_snap), maxW, maxH);
+                if (!_fresh) Fotografar();
+                _fresh = false;
+                handled = true;
+            }
+            else if (msg == Barra.WM_DWMSENDICONICLIVEPREVIEWBITMAP)
+            {
+                if (_snap != null) Barra.Ao_Vivo(hwnd, _snap);
+                handled = true;
+            }
+            return IntPtr.Zero;
+        }
+
+        // só o aparelho, sem o espaço transparente em volta
+        BitmapSource Recorte(BitmapSource full)
+        {
+            try
+            {
+                double k = full.PixelWidth / Math.Max(1, _snapW);
+                int x = Math.Max(0, R((Layout.PadX - 6) * k)), y = Math.Max(0, R((Layout.PadTop - 6) * k));
+                int w = Math.Min(full.PixelWidth - x, R((_snapDw + 12) * k)), h = Math.Min(full.PixelHeight - y, R((_snapDh + 12) * k));
+                if (w < 4 || h < 4) return full;
+                var c = new CroppedBitmap(full, new Int32Rect(x, y, w, h)); c.Freeze();
+                return c;
+            }
+            catch { return full; }
+        }
+
+        double _snapW, _snapDw, _snapDh;
+
+        void FotografarDepois(int ms)
+        {
+            _snapTimer ??= new DispatcherTimer();
+            _snapTimer.Stop();
+            _snapTimer.Interval = TimeSpan.FromMilliseconds(ms);
+            _snapTimer.Tick -= SnapTick; _snapTimer.Tick += SnapTick;
+            _snapTimer.Start();
+        }
+
+        void SnapTick(object s, EventArgs e) { _snapTimer.Stop(); Fotografar(); }
+
+        /// <summary>Foto do aparelho (moldura desenhada + a página de verdade) para a prévia da barra de tarefas.</summary>
+        async void Fotografar()
+        {
+            if (_snapping || _dead || L == null || WindowState == WindowState.Minimized || !IsVisible) return;
+            _snapping = true;
+            try
+            {
+                double k = WinScale();
+                var lay = L;
+                int w = Math.Max(1, R(lay.WinW * k)), h = Math.Max(1, R(lay.WinH * k));
+                var frame = new RenderTargetBitmap(w, h, 96 * k, 96 * k, PixelFormats.Pbgra32);
+                frame.Render(_root);
+                BitmapSource web = null;
+                if (Core != null && !_erro)
+                {
+                    using var ms = new System.IO.MemoryStream();
+                    await Core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+                    if (_dead) return;
+                    ms.Position = 0;
+                    var bi = new BitmapImage();
+                    bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = ms; bi.EndInit(); bi.Freeze();
+                    web = bi;
+                }
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen())
+                {
+                    dc.DrawImage(frame, new Rect(0, 0, lay.WinW, lay.WinH));
+                    if (web != null)
+                    {
+                        var sr = lay.ScreenInWin;
+                        Geometry clip = lay.A.Notebook ? RoundRect(sr, lay.ScreenR, lay.ScreenR, 0, 0) : new RectangleGeometry(sr, lay.ScreenR, lay.ScreenR);
+                        dc.PushClip(clip);
+                        dc.DrawImage(web, sr);
+                        dc.Pop();
+                        foreach (var c in lay.Cortes)
+                        {
+                            var r = new Rect(sr.X + c.R.X, sr.Y + c.R.Y, c.R.Width, c.R.Height);
+                            if (c.Forma == "circle") dc.DrawEllipse(Brushes.Black, null, new Point(r.X + r.Width / 2, r.Y + r.Height / 2), r.Width / 2, r.Height / 2);
+                            else if (c.Forma == "pill") dc.DrawRoundedRectangle(Brushes.Black, null, r, c.Raio, c.Raio);
+                            else if (c.Forma == "notchTop") dc.DrawGeometry(Brushes.Black, null, RoundRect(r, 0, 0, c.Raio, c.Raio));
+                            else if (c.Forma == "notchLeft") dc.DrawGeometry(Brushes.Black, null, RoundRect(r, 0, c.Raio, c.Raio, 0));
+                        }
+                    }
+                }
+                var full = new RenderTargetBitmap(w, h, 96 * k, 96 * k, PixelFormats.Pbgra32);
+                full.Render(dv);
+                full.Freeze();
+                _snap = full; _snapW = lay.WinW; _snapDw = lay.Dw; _snapDh = lay.Dh;
+                _fresh = true;
+                Barra.Invalidar(_h);
+            }
+            catch (Exception ex) { if (!_dead) Shell.Log("prévia da barra: " + ex.Message); }
+            finally { _snapping = false; }
         }
 
         public void AplicarTema()
@@ -936,7 +1049,12 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             _fly.Abrir();
         }
 
-        public void AtualizarFlyout() { try { _fly?.Atualizar(); } catch { } }
+        public void AtualizarFlyout()
+        {
+            var t = string.IsNullOrWhiteSpace(M.Titulo) ? "Prévia de Dispositivos" : M.Titulo;
+            if (Title != t) Title = t;
+            try { _fly?.Atualizar(); } catch { }
+        }
 
         public void FecharFlyout() { try { _fly?.Esconder(); } catch { } }
     }

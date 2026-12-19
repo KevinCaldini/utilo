@@ -25,8 +25,6 @@ namespace Utilo.Addons.Dispositivos
             Tema.Start();
             Gerente.Start();
             Tema.Mudou += OnTema;
-            Bandeja.AbrirPainel = Launch;
-            Bandeja.Start();
             // os que estavam na tela quando o Utilo fechou voltam, sem pressa
             var volta = Settings.Current.Salvos.Where(s => s.AbrirAoIniciar).Take(Gerente.Limite).ToList();
             if (volta.Count > 0)
@@ -36,7 +34,6 @@ namespace Utilo.Addons.Dispositivos
 
         public static void Stop()
         {
-            Bandeja.Stop();
             Gerente.Stop();
             Tema.Stop();
             Settings.Flush();
