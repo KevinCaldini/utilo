@@ -64,6 +64,7 @@ namespace Utilo.Addons.Dispositivos
         IntPtr _h;
         CoreWebView2Controller _ctl;
         bool _dead, _loading, _erro;
+        ulong _navId;
         string _uaPadrao, _rgnKey;
         double _cx, _cy;
         Flyout _fly;
@@ -175,7 +176,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
                 _uaPadrao = Core.Settings.UserAgent;
                 Core.Settings.IsStatusBarEnabled = false;
                 Core.Settings.IsZoomControlEnabled = false;
-                Core.NavigationStarting += (_, e) => { _loading = true; SpinRefresh(); };
+                Core.NavigationStarting += (_, e) => { _navId = e.NavigationId; _loading = true; SpinRefresh(); };
                 Core.NavigationCompleted += OnNavDone;
                 Core.SourceChanged += (_, __) => OnSource();
                 Core.NewWindowRequested += (_, e) => { e.Handled = true; try { Core?.Navigate(e.Uri); } catch { } };
@@ -217,7 +218,36 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
             var a = L.A;
             try
             {
-                core.Settings.UserAgent = string.IsNullOrEmpty(a.Ua) ? _uaPadrao : a.Ua;
+                // navegador do aparelho por inteiro: o texto do navegador e as dicas (Sec-CH-UA) batem entre si,
+                // senão sites como o Google desconfiam e pedem "não sou um robô"
+                core.Settings.UserAgent = _uaPadrao;
+                if (!string.IsNullOrEmpty(a.Ua))
+                {
+                    object meta = null;
+                    if (a.Ua.Contains("Chrome/"))
+                    {
+                        bool android = a.Ua.Contains("Android");
+                        string ver = System.Text.RegularExpressions.Regex.Match(a.Ua, @"Chrome/(\d+)").Groups[1].Value;
+                        string model = android ? System.Text.RegularExpressions.Regex.Match(a.Ua, @"Android [\d.]+; ([^;)]+)").Groups[1].Value.Trim() : "";
+                        meta = new
+                        {
+                            brands = new[] { new { brand = "Chromium", version = ver }, new { brand = "Google Chrome", version = ver }, new { brand = "Not_A Brand", version = "24" } },
+                            fullVersion = ver + ".0.0.0",
+                            platform = android ? "Android" : "macOS",
+                            platformVersion = android ? System.Text.RegularExpressions.Regex.Match(a.Ua, @"Android ([\d.]+)").Groups[1].Value : "10.15.7",
+                            architecture = android ? "" : "arm",
+                            model,
+                            mobile = a.Mobile
+                        };
+                    }
+                    string plat = a.Ua.Contains("iPhone") ? "iPhone" : a.Ua.Contains("iPad") ? "iPad" : a.Ua.Contains("Android") ? "Linux armv8l" : a.Ua.Contains("Mac") ? "MacIntel" : "Win32";
+                    var ua = meta != null
+                        ? JsonSerializer.Serialize(new { userAgent = a.Ua, platform = plat, userAgentMetadata = meta })
+                        : JsonSerializer.Serialize(new { userAgent = a.Ua, platform = plat });
+                    await core.CallDevToolsProtocolMethodAsync("Emulation.setUserAgentOverride", ua);
+                }
+                else await core.CallDevToolsProtocolMethodAsync("Emulation.setUserAgentOverride", JsonSerializer.Serialize(new { userAgent = _uaPadrao }));
+                if (_dead) return;
                 string orient = L.Paisagem || (a.Notebook) ? "landscapePrimary" : "portraitPrimary";
                 int angle = L.Paisagem ? 90 : 0;
                 var metrics = JsonSerializer.Serialize(new
@@ -280,7 +310,13 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
             _loading = false;
             SpinRefresh();
             if (_dead) return;
-            if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && !_erro)
+            if (e.IsSuccess || _erro) return;
+            Shell.Log($"página não abriu: {e.WebErrorStatus}, HTTP {e.HttpStatusCode}");
+            // só a navegação mais recente conta (uma pesquisa que troca de página no meio não é erro)
+            if (e.NavigationId != _navId) return;
+            // o site respondeu (ex.: a verificação "não sou um robô" do Google, 404, 429): mostra a página dele, não a nossa
+            if (e.HttpStatusCode != 0) return;
+            if (e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.Unknown or CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired or CoreWebView2WebErrorStatus.ValidProxyAuthenticationRequired) return;
             {
                 string why = e.WebErrorStatus switch
                 {
