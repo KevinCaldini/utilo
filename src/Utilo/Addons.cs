@@ -25,6 +25,8 @@ namespace Utilo
         public bool TrayWide { get; set; }
         /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
         public List<string> Pinned { get; set; } = new();
+        /// <summary>Categorias abertas em Meus Apps.</summary>
+        public List<string> OpenCategories { get; set; } = new();
         /// <summary>Atalho de teclado para acionar cada extensão ("modificadores:tecla").</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = new();
         /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
@@ -72,7 +74,7 @@ namespace Utilo
     /// </summary>
     public sealed class Addon
     {
-        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256, Release;
+        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256, Release, Category;
         /// <summary>Ícone colorido em camadas (desenho, preenchimento), no padrão das extensões.</summary>
         public List<string[]> Icon;
         /// <summary>Tamanho do pacote em bytes (o build escreve no catálogo).</summary>
@@ -126,7 +128,7 @@ namespace Utilo
                     Opens = e.TryGetProperty("abre", out var o) && o.ValueKind == JsonValueKind.True,
                     Featured = e.TryGetProperty("destaque", out var f) && f.ValueKind == JsonValueKind.True,
                     Size = e.TryGetProperty("tamanho", out var z) && z.ValueKind == JsonValueKind.Number ? z.GetInt64() : 0,
-                    Release = S("lancamento"),
+                    Release = S("lancamento"), Category = S("categoria"),
                     Icon = e.TryGetProperty("icone", out var ic) && ic.ValueKind == JsonValueKind.Array
                         ? ic.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Array && l.GetArrayLength() == 2)
                             .Select(l => new[] { l[0].GetString(), l[1].GetString() }).ToList()
@@ -560,6 +562,19 @@ namespace Utilo
         {
             if (!_loaded.TryGetValue(a.Id, out var t)) return a.Opens;
             return t.GetMethod("Launch", BindingFlags.Public | BindingFlags.Static) != null || t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static) != null;
+        }
+
+        /// <summary>
+        /// As configurações da extensão para ir dentro da tela dela no Utilo (método estático "Embed" que devolve
+        /// um elemento). Extensões sem ele abrem as opções na tela própria.
+        /// </summary>
+        public System.Windows.FrameworkElement Embed(Addon a)
+        {
+            var t = Running(a);
+            var m = t?.GetMethod("Embed", BindingFlags.Public | BindingFlags.Static);
+            if (m == null) return null;
+            try { return m.Invoke(null, null) as System.Windows.FrameworkElement; }
+            catch (Exception ex) { Log.Write("embutir " + a.Id + ": " + ex); return null; }
         }
 
         /// <summary>Tem tela de opções própria.</summary>

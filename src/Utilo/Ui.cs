@@ -107,7 +107,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -262,6 +262,12 @@ namespace Utilo
                         case "cartao": // a foto aparece e as informações são escritas
                             Pop(1, 6.6, 9.2, 0.5, 0);
                             Write(11.25, 2, 4, 140);
+                            break;
+                        case "mesalimpa": // a tela clareia como vidro e o brilho pisca
+                            Keys(Layer(0), UIElement.OpacityProperty, (0, 1), (180, 0.55), (420, 1));
+                            Pop(3, 14.2, 10.5, 0.2, 120);
+                            Keys(Part(3, 14.2, 10.5).r, RotateTransform.AngleProperty, (0, 0), (520, 90));
+                            Write(5.4, 2, 2, 160);
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));

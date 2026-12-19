@@ -51,9 +51,25 @@ namespace Utilo
                 sp.Children.Add(StoreTitle("Novidades"));
                 sp.Children.Add(CardGrid(news));
             }
-            sp.Children.Add(StoreTitle("Todos os apps"));
-            sp.Children.Add(CardGrid(all));
+            // todas as extensões, separadas pelas mesmas categorias de Meus Apps (sempre abertas aqui)
+            foreach (var (cat, itens) in Categoria.Agrupar(all))
+            {
+                sp.Children.Add(CategoryTitle(cat));
+                sp.Children.Add(CardGrid(itens));
+            }
             return Page("Loja", sp);
+        }
+
+        /// <summary>Título de seção da Loja com o ícone da categoria à esquerda.</summary>
+        static FrameworkElement CategoryTitle(Categoria c)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 26, 0, 12) };
+            var ic = Ui.Icon(c.Glyph, 18, c.Cor);
+            ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 2, 12, 0);
+            sp.Children.Add(ic);
+            var t = StoreTitle(c.Nome); t.Margin = new Thickness(0);
+            sp.Children.Add(t);
+            return sp;
         }
 
         static TextBlock StoreTitle(string text) => new()

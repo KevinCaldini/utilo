@@ -17,7 +17,7 @@ namespace Utilo
         void AfterChange()
         {
             BuildNav();
-            if (_page == "loja" || _page == "meusapps" || _page == "config") RebuildUnderPanel();
+            if (_cfgFor != null || _page == "loja" || _page == "meusapps" || _page == "config") RebuildUnderPanel();
         }
 
         /// <summary>Atualiza a tela que está por baixo do painel lateral, sem fechar o painel.</summary>
@@ -25,7 +25,8 @@ namespace Utilo
         {
             var sv = FindScroll(_view);
             double off = sv?.VerticalOffset ?? 0;
-            var view = _page switch { "meusapps" => MyAppsView(), "config" => SettingsView(), "sobre" => AboutView(), _ => StoreView() };
+            if (_cfgFor != null && !_cfgFor.Installed) _cfgFor = null;
+            var view = _cfgFor != null ? ConfigView(_cfgFor) : _page switch { "meusapps" => MyAppsView(), "config" => SettingsView(), "sobre" => AboutView(), _ => StoreView() };
             Swap(view, false, true);
             var nsv = FindScroll(view);
             if (nsv != null) { nsv.UpdateLayout(); nsv.ScrollToVerticalOffset(off); }
@@ -54,6 +55,7 @@ namespace Utilo
             {
                 _app.RemoveAddon(a);
                 ClosePanel();
+                if (_cfgFor == a) { _cfgFor = null; Swap(MyAppsView(), true, false); BuildNav(); return; }
                 AfterChange();
             });
         }
@@ -78,8 +80,80 @@ namespace Utilo
                 list.Children.Add(sp);
                 return Page("Meus Apps", list);
             }
-            foreach (var a in mine) list.Children.Add(AppRow(a));
+            foreach (var (cat, itens) in Categoria.Agrupar(mine)) list.Children.Add(Folder(cat, itens));
             return Page("Meus Apps", list);
+        }
+
+        /// <summary>Pasta de uma categoria: o retângulo abre e fecha para baixo mostrando as extensões dela.</summary>
+        FrameworkElement Folder(Categoria cat, List<Addon> itens)
+        {
+            bool open = App.Config.OpenCategories.Contains(cat.Id);
+            var outer = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var ic = Ui.Icon(cat.Glyph, 18, cat.Cor); ic.Width = 24; ic.Margin = new Thickness(0, 0, 12, 0);
+            g.Children.Add(ic);
+            var title = new TextBlock { Text = cat.Nome, FontSize = 14.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(title, 1); g.Children.Add(title);
+            var count = Ui.Badge(itens.Count.ToString(), "#A8A8A8"); count.Margin = new Thickness(0, 0, 12, 0);
+            Grid.SetColumn(count, 2); g.Children.Add(count);
+            var chevRot = new RotateTransform(open ? 90 : 0);
+            var chev = Ui.Icon("\uE76C", 12, "#A8A8A8"); chev.RenderTransformOrigin = new Point(0.5, 0.5); chev.RenderTransform = chevRot;
+            Grid.SetColumn(chev, 3); g.Children.Add(chev);
+            var head = Ui.Card(g, true, new Thickness(16, 12, 16, 12));
+            head.Margin = new Thickness(0);
+            outer.Children.Add(head);
+
+            var items = new StackPanel { Margin = new Thickness(18, 6, 0, 2) };
+            foreach (var a in itens) items.Children.Add(AppRow(a));
+            var clip = new Border { ClipToBounds = true, Child = items, Visibility = open ? Visibility.Visible : Visibility.Collapsed };
+            outer.Children.Add(clip);
+
+            bool busy = false;
+            head.MouseLeftButtonUp += (_, __) =>
+            {
+                if (busy) return;
+                busy = true;
+                bool opening = !App.Config.OpenCategories.Contains(cat.Id);
+                App.Config.OpenCategories.Remove(cat.Id);
+                if (opening) App.Config.OpenCategories.Add(cat.Id);
+                App.Config.Save();
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                var d = TimeSpan.FromMilliseconds(opening ? 260 : 200);
+                chevRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(opening ? 90 : 0, d) { EasingFunction = ease });
+                if (opening)
+                {
+                    clip.Visibility = Visibility.Visible;
+                    items.Measure(new Size(Math.Max(1, outer.ActualWidth), double.PositiveInfinity));
+                    double h = items.DesiredSize.Height;
+                    var a = new DoubleAnimation(0, h, d) { EasingFunction = ease };
+                    a.Completed += (_, ___) => { clip.BeginAnimation(HeightProperty, null); clip.Height = double.NaN; busy = false; };
+                    clip.BeginAnimation(HeightProperty, a);
+                    // os cards descem um atrás do outro
+                    int i = 0;
+                    foreach (FrameworkElement c in items.Children)
+                    {
+                        var tt = new TranslateTransform(0, -8);
+                        c.RenderTransform = tt; c.Opacity = 0;
+                        var delay = TimeSpan.FromMilliseconds(30 + i * 35);
+                        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-8, 0, TimeSpan.FromMilliseconds(220)) { BeginTime = delay, EasingFunction = ease });
+                        c.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { BeginTime = delay });
+                        i++;
+                    }
+                }
+                else
+                {
+                    var a = new DoubleAnimation(clip.ActualHeight, 0, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+                    a.Completed += (_, ___) => { clip.Visibility = Visibility.Collapsed; clip.BeginAnimation(HeightProperty, null); clip.Height = double.NaN; busy = false; };
+                    clip.BeginAnimation(HeightProperty, a);
+                    items.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(160)) { FillBehavior = FillBehavior.Stop });
+                }
+            };
+            return outer;
         }
 
         FrameworkElement AppRow(Addon a)
@@ -110,14 +184,6 @@ namespace Utilo
                 re.Click += (_, e) => { e.Handled = true; _app.Restart("meusapps"); };
                 btns.Children.Add(re);
             }
-            if (_app.Host.CanLaunch(a))
-            {
-                bool fav = App.Config.Pinned.Contains(a.Id);
-                var star = Ui.IconButton(fav ? "\uE735" : "\uE734", fav ? "Tirar dos favoritos" : "Favoritar", (_, e) => { e.Handled = true; SetFavorite(a, !App.Config.Pinned.Contains(a.Id)); Refresh(); });
-                if (fav) ((TextBlock)star.Content).Foreground = Ui.B("#FCD34D");
-                btns.Children.Add(star);
-            }
-            // atualizar: botão pequeno, à direita da estrela, só quando há versão nova
             if (a.ShowUpdate)
             {
                 Button up = null;
@@ -125,19 +191,169 @@ namespace Utilo
                 ((TextBlock)up.Content).Foreground = Ui.B("#4CC2FF");
                 btns.Children.Add(up);
             }
-            btns.Children.Add(Ui.IconButton("\uE74D", "Excluir", (_, e) => { e.Handled = true; AskRemove(a); }));
-            var more = Ui.IconButton("\uE712", "Opções", (_, e) => { e.Handled = true; OpenOptions(a); });
-            more.Margin = new Thickness(2, 0, -4, 0);
-            btns.Children.Add(more);
+            // um botão só: abre a ferramenta (quadrado com a seta para fora); sem tela própria, liga ou pausa
+            Button go;
+            if (_app.Host.CanLaunch(a))
+                go = Ui.IconButton("\uE8A7", "Abrir extensão", (_, e) => { e.Handled = true; Launch(a); });
+            else
+            {
+                go = Ui.IconButton(paused ? "\uE768" : "\uE769", paused ? "Ativar" : "Pausar", (_, e) =>
+                {
+                    e.Handled = true;
+                    bool on = App.Config.Paused.Contains(a.Id);
+                    App.Config.Paused.Remove(a.Id);
+                    if (!on) App.Config.Paused.Add(a.Id);
+                    _app.ApplySettings();
+                    RebuildUnderPanel();
+                });
+            }
+            go.Margin = new Thickness(2, 0, -4, 0);
+            btns.Children.Add(go);
             Grid.SetColumn(btns, 2); g.Children.Add(btns);
 
             var card = Ui.Card(g, true, new Thickness(12, 10, 12, 10));
             card.MouseLeftButtonUp += (_, e) =>
             {
                 if (FindParent<ButtonBase>(e.OriginalSource as DependencyObject) != null) return;
-                if (_app.Host.CanLaunch(a)) Launch(a); else OpenOptions(a);
+                e.Handled = true;
+                OpenConfig(a);
             };
             return card;
+        }
+
+        // ======================= tela da extensão (entra pela direita) =======================
+
+        Addon _cfgFor;
+        MediaElement _cfgVideo;
+
+        void OpenConfig(Addon a)
+        {
+            if (_cfgFor == a) return;
+            ClosePanel(true);
+            _cfgFor = a;
+            Swap(ConfigView(a), true, true);
+        }
+
+        void CloseConfig()
+        {
+            if (_cfgFor == null) return;
+            _cfgFor = null;
+            StopConfigVideo();
+            Swap(MyAppsView(), true, false);
+        }
+
+        void StopConfigVideo()
+        {
+            try { _cfgVideo?.Stop(); _cfgVideo?.Close(); } catch { }
+            _cfgVideo = null;
+        }
+
+        FrameworkElement ConfigView(Addon a)
+        {
+            StopConfigVideo();
+            var sp = new StackPanel { Margin = new Thickness(36, 20, 36, 32) };
+
+            // voltar + nome
+            var head = new Grid { Margin = new Thickness(-8, 0, 0, 18) };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var back = Ui.IconButton("\uE72B", "Voltar", (_, __) => CloseConfig());
+            back.Margin = new Thickness(0, 0, 8, 0);
+            head.Children.Add(back);
+            var title = Ui.Title(a.Title, 24); title.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(title, 1); head.Children.Add(title);
+            bool paused = App.Config.Paused.Contains(a.Id);
+            var stBadge = Ui.Badge(paused ? "Pausada" : "Ligada", paused ? "#FFB04C" : "#6CCB5F");
+            Grid.SetColumn(stBadge, 2); head.Children.Add(stBadge);
+            sp.Children.Add(head);
+
+            // prévia: o vídeo da extensão em loop (sem vídeo, a capa com o ícone dela)
+            var inner = new Grid();
+            inner.Children.Add(Poster(a, 54));
+            var frame = new Border { Height = 240, CornerRadius = new CornerRadius(8), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            frame.SizeChanged += (_, e) => inner.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
+            try
+            {
+                var v = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Close, IsMuted = true, Stretch = Stretch.UniformToFill, Opacity = 0 };
+                v.MediaOpened += (_, __) => v.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
+                v.MediaEnded += (_, __) => { v.Position = TimeSpan.Zero; v.Play(); };
+                v.MediaFailed += (_, __) => inner.Children.Remove(v);
+                inner.Children.Add(v);
+                v.Source = new Uri(a.VideoSource);
+                v.Play();
+                _cfgVideo = v;
+            }
+            catch { }
+            sp.Children.Add(frame);
+
+            // o que ela faz e como usar
+            var about = new StackPanel();
+            about.Children.Add(new TextBlock { Text = a.Details ?? a.Summary, TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Ui.B("#D6D6D6"), LineHeight = 19 });
+            if (!string.IsNullOrEmpty(a.Shortcut))
+            {
+                var how = Ui.Muted("Como usar: " + a.Shortcut); how.Margin = new Thickness(0, 8, 0, 0);
+                about.Children.Add(how);
+            }
+            var ver = Ui.Muted("Versão " + a.InstalledVersionText + (string.IsNullOrEmpty(a.SizeText) ? "" : "  ·  " + a.SizeText)); ver.Margin = new Thickness(0, 8, 0, 0);
+            about.Children.Add(ver);
+            var aboutCard = Ui.Card(about, false, new Thickness(18, 14, 18, 14)); aboutCard.Margin = new Thickness(0, 12, 0, 0);
+            sp.Children.Add(aboutCard);
+
+            sp.Children.Add(Ui.Section("Geral"));
+            sp.Children.Add(Ui.SettingRow("Ligada", null, Ui.Switch(!paused, on =>
+            {
+                App.Config.Paused.Remove(a.Id);
+                if (!on) App.Config.Paused.Add(a.Id);
+                _app.ApplySettings();
+                RebuildUnderPanel();
+            }), "\uE7E8"));
+            if (_app.Host.CanLaunch(a))
+            {
+                sp.Children.Add(Ui.SettingRow("Favorito", "Aparece no menu da esquerda para abrir com um clique.", Ui.Switch(App.Config.Pinned.Contains(a.Id), on =>
+                {
+                    SetFavorite(a, on);
+                }), "\uE734"));
+                sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a), "\uE765"));
+            }
+
+            // as opções da própria extensão: aqui dentro quando ela sabe se mostrar; senão, abre a tela dela
+            var own = paused ? null : _app.Host.Embed(a);
+            if (own != null)
+            {
+                sp.Children.Add(Ui.Section("Configurações da extensão"));
+                own.Margin = new Thickness(0);
+                sp.Children.Add(own);
+            }
+            else if (_app.Host.HasOwnSettings(a))
+            {
+                sp.Children.Add(Ui.Section("Configurações da extensão"));
+                var more = Ui.SettingRow("Abrir as configurações", null, Ui.Icon("\uE8A7", 13, "#A8A8A8"), "\uE713");
+                more.Cursor = Cursors.Hand;
+                more.MouseLeftButtonUp += (_, __) => { if (!_app.Host.OpenOptions(a)) Toast("Não consegui abrir as opções de " + a.Title + "."); };
+                sp.Children.Add(more);
+            }
+
+            var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 22, 0, 0) };
+            if (a.Staged)
+            {
+                var re = Ui.Button("Reabrir o Utilo", "\uE72C", "accent", (_, __) => _app.Restart("meusapps"));
+                re.Margin = new Thickness(0, 0, 8, 0);
+                foot.Children.Add(re);
+            }
+            else if (a.ShowUpdate)
+            {
+                Button up = null;
+                up = Ui.Button("Atualizar", "\uE896", "accent", async (_, __) => await UpdateOne(a, up, null));
+                up.Margin = new Thickness(0, 0, 8, 0);
+                foot.Children.Add(up);
+            }
+            foot.Children.Add(Ui.Button("Excluir extensão", "\uE74D", null, (_, __) => AskRemove(a)));
+            sp.Children.Add(foot);
+
+            var sv = new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
+            sv.Unloaded += (_, __) => { if (_cfgVideo != null && !_host.Children.Contains(sv)) StopConfigVideo(); };
+            return sv;
         }
 
         /// <summary>Ícone "i": ao passar o mouse, abre um vídeo curto mostrando a diferença entre as opções.</summary>
@@ -195,52 +411,6 @@ namespace Utilo
         {
             while (d != null) { if (d is T t) return t; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); }
             return null;
-        }
-
-        // opções da extensão (três pontinhos): painel lateral
-        void OpenOptions(Addon a)
-        {
-            var dock = new DockPanel();
-            var head = PanelHead(a, "Versão " + a.InstalledVersionText + (string.IsNullOrEmpty(a.SizeText) ? "" : "  ·  " + a.SizeText));
-            DockPanel.SetDock(head, Dock.Top);
-            dock.Children.Add(head);
-
-            var foot = new Border { BorderBrush = Ui.B("#14FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 16, 24, 20) };
-            var del = Ui.Button("Excluir extensão", "\uE74D", null, (_, __) => AskRemove(a));
-            del.HorizontalAlignment = HorizontalAlignment.Left;
-            foot.Child = del;
-            DockPanel.SetDock(foot, Dock.Bottom);
-            dock.Children.Add(foot);
-
-            var sp = new StackPanel { Margin = new Thickness(24, 0, 24, 20) };
-            sp.Children.Add(Ui.SettingRow("Ligada", null, Ui.Switch(!App.Config.Paused.Contains(a.Id), on =>
-            {
-                App.Config.Paused.Remove(a.Id);
-                if (!on) App.Config.Paused.Add(a.Id);
-                _app.ApplySettings();
-                RebuildUnderPanel();
-            }), "\uE7E8"));
-            if (_app.Host.CanLaunch(a))
-            {
-                sp.Children.Add(Ui.SettingRow("Favorito", "Aparece no menu da esquerda para abrir com um clique.", Ui.Switch(App.Config.Pinned.Contains(a.Id), on =>
-                {
-                    SetFavorite(a, on);
-                    RebuildUnderPanel();
-                }), "\uE734"));
-                sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a), "\uE765"));
-            }
-            if (_app.Host.HasOwnSettings(a))
-            {
-                var more = Ui.SettingRow("Mais opções", null, Ui.Icon("\uE76C", 12, "#A8A8A8"), "\uE713");
-                more.Cursor = Cursors.Hand;
-                more.MouseLeftButtonUp += (_, __) =>
-                {
-                    if (!_app.Host.OpenOptions(a)) Toast("Não consegui abrir as opções de " + a.Title + ".");
-                };
-                sp.Children.Add(more);
-            }
-            dock.Children.Add(new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp });
-            OpenPanel(dock);
         }
 
         // ---------------- caixa de atalho de teclado ----------------

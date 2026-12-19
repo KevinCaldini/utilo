@@ -189,6 +189,7 @@ namespace Utilo
                 if (_dialogLayer.Visibility == Visibility.Visible) CloseDialog();
                 else if (CloseExpand(false)) { }
                 else if (_panelOpen) ClosePanel();
+                else if (_cfgFor != null) CloseConfig();
                 else HideHub();
                 e.Handled = true;
             }
@@ -290,6 +291,7 @@ namespace Utilo
 
         public void Go(string page, bool animate = true)
         {
+            if (_cfgFor != null) { _cfgFor = null; StopConfigVideo(); if (page == _page) animate = true; }
             ClosePanel(true);
             CloseExpand(true);
             CloseDialog();
@@ -324,6 +326,7 @@ namespace Utilo
         public void Refresh()
         {
             if (_page == null) return;
+            if (_cfgFor != null) { RebuildUnderPanel(); return; }
             double off = (_view as ScrollViewer)?.VerticalOffset ?? FindScroll(_view)?.VerticalOffset ?? 0;
             Go(_page, false);
             var sv = FindScroll(_view);

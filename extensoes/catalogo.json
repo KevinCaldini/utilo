@@ -37,6 +37,7 @@
         ]
       ],
       "cor": "#2B7BE4",
+      "categoria": "produtividade",
       "tamanho": 45231
     },
     {
@@ -64,7 +65,8 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 66361
+      "categoria": "ferramentas",
+      "tamanho": 66360
     },
     {
       "id": "prateleira",
@@ -87,7 +89,8 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 50721
+      "categoria": "produtividade",
+      "tamanho": 50717
     },
     {
       "id": "atalhos",
@@ -141,6 +144,7 @@
         ]
       ],
       "cor": "#687789",
+      "categoria": "produtividade",
       "tamanho": 47133
     },
     {
@@ -171,6 +175,7 @@
         ]
       ],
       "cor": "#F2C230",
+      "categoria": "explorador",
       "tamanho": 53559
     },
     {
@@ -204,7 +209,8 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 53812
+      "categoria": "explorador",
+      "tamanho": 53811
     },
     {
       "id": "espiar",
@@ -234,6 +240,7 @@
         ]
       ],
       "cor": "#3D7BF0",
+      "categoria": "explorador",
       "tamanho": 310518
     },
     {
@@ -268,7 +275,8 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12834
+      "categoria": "explorador",
+      "tamanho": 12833
     },
     {
       "id": "copia",
@@ -294,7 +302,8 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 27640
+      "categoria": "explorador",
+      "tamanho": 27644
     },
     {
       "id": "microfone",
@@ -323,7 +332,8 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39498
+      "categoria": "ferramentas",
+      "tamanho": 39497
     },
     {
       "id": "contagotas",
@@ -353,8 +363,9 @@
         ]
       ],
       "cor": "#F2792B",
+      "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 52958
+      "tamanho": 52959
     },
     {
       "id": "colagem",
@@ -392,7 +403,8 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16347
+      "categoria": "produtividade",
+      "tamanho": 16348
     },
     {
       "id": "pip",
@@ -418,8 +430,9 @@
         ]
       ],
       "cor": "#4A7FC8",
+      "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 29743
+      "tamanho": 29742
     },
     {
       "id": "caixas",
@@ -481,6 +494,7 @@
         ]
       ],
       "cor": "#F5B83D",
+      "categoria": "area",
       "tamanho": 55019
     },
     {
@@ -508,8 +522,9 @@
       ],
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
+      "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 48852
+      "tamanho": 48851
     },
     {
       "id": "lembretes",
@@ -539,7 +554,8 @@
         ]
       ],
       "cor": "#E5484D",
-      "tamanho": 55712
+      "categoria": "produtividade",
+      "tamanho": 55711
     },
     {
       "id": "moldura",
@@ -565,7 +581,8 @@
         ]
       ],
       "cor": "#5B6CF0",
-      "tamanho": 54528
+      "categoria": "area",
+      "tamanho": 54527
     },
     {
       "id": "cursores",
@@ -587,7 +604,8 @@
         ]
       ],
       "cor": "#4CC2FF",
-      "tamanho": 91087
+      "categoria": "visual",
+      "tamanho": 91089
     },
     {
       "id": "animacoes",
@@ -609,7 +627,8 @@
         ]
       ],
       "cor": "#A78BFA",
-      "tamanho": 63328
+      "categoria": "visual",
+      "tamanho": 63577
     },
     {
       "id": "dispositivos",
@@ -643,7 +662,40 @@
         ]
       ],
       "cor": "#22B8CF",
-      "tamanho": 368508
+      "categoria": "ferramentas",
+      "tamanho": 368513
+    },
+    {
+      "id": "mesalimpa",
+      "assembly": "Utilo.MesaLimpa.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Mesa Limpa",
+      "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio e downloads.",
+      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do que estava aberto, do papel de parede, de uma imagem ou de um GIF. Mostra o relógio, há quanto tempo o PC está parado e o progresso dos downloads. Some com qualquer tecla, clique ou movimento do mouse.",
+      "atalho": "Alt + L para mostrar e esconder",
+      "glyph": "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
+      "icone": [
+        [
+          "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z",
+          "g"
+        ],
+        [
+          "M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
+          "d"
+        ],
+        [
+          "M5.4,6.4 H9.8 A0.7,0.7 0 0 1 9.8,7.8 H5.4 A0.7,0.7 0 0 1 5.4,6.4 Z",
+          "w8"
+        ],
+        [
+          "M14.2,8.6 Q14.5,10.2 16,10.5 Q14.5,10.8 14.2,12.4 Q13.9,10.8 12.4,10.5 Q13.9,10.2 14.2,8.6 Z",
+          "w8"
+        ]
+      ],
+      "cor": "#7DD3FC",
+      "categoria": "area",
+      "tamanho": 50464
     }
   ]
 }
