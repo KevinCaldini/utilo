@@ -59,10 +59,12 @@ namespace Utilo.Addons.Clima
         }
 
         /// <summary>[forma * Cores + cor].</summary>
-        public static BitmapSource[] De(string paleta)
+        /// <summary>[forma * Cores + cor], em "res" px (32 para folhas pequenas, 64 para as grandes).</summary>
+        public static BitmapSource[] De(string paleta, int res = 64)
         {
             if (!Paletas.ContainsKey(paleta ?? "")) paleta = "outono";
-            if (_cache.TryGetValue(paleta, out var s)) return s;
+            string chave = paleta + "/" + res;
+            if (_cache.TryGetValue(chave, out var s)) return s;
             var cores = Paletas[paleta];
             bool seca = paleta == "secas";
             s = new BitmapSource[Formas * Cores];
@@ -93,6 +95,8 @@ namespace Utilo.Addons.Clima
                     var dv = new DrawingVisual();
                     using (var dc = dv.RenderOpen())
                     {
+                        var esc = new ScaleTransform(res / (double)Res, res / (double)Res); esc.Freeze();
+                        dc.PushTransform(esc);
                         var cabo = new Pen(Solid(Mix(cor, Colors.Black, 0.45)), 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; cabo.Freeze();
                         dc.DrawGeometry(null, cabo, caboG);
                         var g = new LinearGradientBrush { StartPoint = new Point(0.25, 0), EndPoint = new Point(0.75, 1) };
@@ -108,14 +112,15 @@ namespace Utilo.Addons.Clima
                         dc.DrawGeometry(null, fina, laterais);
                         dc.Pop();
                         dc.DrawGeometry(null, nerv, central);
+                        dc.Pop();
                     }
-                    var rt = new RenderTargetBitmap(Res, Res, 96, 96, PixelFormats.Pbgra32);
+                    var rt = new RenderTargetBitmap(res, res, 96, 96, PixelFormats.Pbgra32);
                     rt.Render(dv);
                     rt.Freeze();
                     s[f * Cores + c] = rt;
                 }
             }
-            _cache[paleta] = s;
+            _cache[chave] = s;
             return s;
         }
     }
@@ -138,7 +143,7 @@ namespace Utilo.Addons.Clima
         double _s, _t, _spawnAcc, _queda, _vQueda;
         bool _caindo, _sujo;
         Random _rnd;
-        BitmapSource[] _img;
+        BitmapSource[] _img, _img32;
 
         public Recorte Foco { get; set; } = new();
         public double Queda => _queda;
@@ -148,9 +153,10 @@ namespace Utilo.Addons.Clima
         public void Iniciar(int w, int h, double s, Random rnd)
         {
             _w = w; _h = h; _s = s; _rnd = rnd;
-            _img = FolhasImg.De(Settings.Current.FolhasPaleta);
+            _img = FolhasImg.De(Settings.Current.FolhasPaleta, 64);
+            _img32 = FolhasImg.De(Settings.Current.FolhasPaleta, 32);
             _f = new Folha[Math.Clamp((int)(w / s * 0.3), 80, 700)];
-            _d = new Deitada[Math.Max(20, (int)(w / s / 16))];
+            _d = new Deitada[Math.Max(20, (int)(w / s / 16 * 4))]; // cabe a altura máxima (80 px)
             int n = (int)(Taxa() * (h / s) / 40.0);
             for (int i = 0; i < n; i++) Nova(rnd.NextDouble() * h * 0.9);
         }
@@ -226,18 +232,23 @@ namespace Utilo.Addons.Clima
             }
         }
 
+        /// <summary>Quantas folhas cabem deitadas com a altura escolhida (20 px = uma camada baixa).</summary>
+        int Capacidade() => Math.Clamp((int)(_w / _s / 16 * (Settings.Current.FolhasAltura / 20.0)), 10, _d.Length);
+
         void Deitar(in Folha f)
         {
-            // deitada: quase na horizontal, encurtada (vista de lado), numa camada baixa
+            int cap = Capacidade();
+            // deitada: quase na horizontal, encurtada (vista de lado); quanto mais cheio, mais alto o monte pode ir
+            double alto = Settings.Current.FolhasAltura * _s * Math.Min(1, (_nd + 1) / (double)cap);
             var d = new Deitada
             {
-                X = Math.Clamp(f.X, 0, _w), Y = (float)(_h - f.Tam * (0.12 + _rnd.NextDouble() * 0.2) - _rnd.NextDouble() * 2 * _s),
+                X = Math.Clamp(f.X, 0, _w), Y = (float)(_h - f.Tam * (0.12 + _rnd.NextDouble() * 0.2) - _rnd.NextDouble() * Math.Max(2 * _s, alto - f.Tam * 0.3)),
                 Ang = (float)((_rnd.NextDouble() < 0.5 ? 90 : -90) + (_rnd.NextDouble() - 0.5) * 50),
                 Sx = (float)(0.55 + _rnd.NextDouble() * 0.35), Tam = f.Tam, Img = f.Img,
             };
-            if (_nd < _d.Length) _d[_nd++] = d;
+            if (_nd < cap) _d[_nd++] = d;
             else if (Settings.Current.FolhasEsvaziar) { Resetar(); return; }
-            else { _d[_proxima] = d; _proxima = (_proxima + 1) % _d.Length; } // cheia: a mais antiga dá lugar
+            else { _nd = Math.Min(_nd, cap); _d[_proxima % _nd] = d; _proxima = (_proxima + 1) % _nd; } // cheia: a mais antiga dá lugar
             _sujo = true;
         }
 
@@ -253,7 +264,7 @@ namespace Utilo.Addons.Clima
             for (int i = 0; i < _nd; i++)
             {
                 ref var d = ref _d[i];
-                DesenharFolha(dc, _img[d.Img], d.X, d.Y, d.Tam, d.Ang, d.Sx, 1);
+                DesenharFolha(dc, (d.Tam > 30 ? _img : _img32)[d.Img], d.X, d.Y, d.Tam, d.Ang, d.Sx, 1);
             }
         }
 
@@ -266,7 +277,7 @@ namespace Utilo.Addons.Clima
                 double sn = Math.Sin(_t * f.Freq * Math.PI * 2 + f.Fase);
                 double ang = f.Gira ? f.Giro : 32 * sn + f.Giro * 0.08;
                 double sx = f.Gira ? Math.Cos(f.Flip) : 0.82 + 0.18 * Math.Cos(f.Flip + sn);
-                DesenharFolha(dc, _img[f.Img], f.X, f.Y, f.Tam, ang, sx, f.Alpha);
+                DesenharFolha(dc, (f.Tam > 30 ? _img : _img32)[f.Img], f.X, f.Y, f.Tam, ang, sx, f.Alpha);
             }
         }
 
@@ -303,7 +314,7 @@ namespace Utilo.Addons.Clima
         int _w, _h, _vivos, _n0, _n1;
         double _s, _t;
         Random _rnd;
-        BitmapSource _glow;
+        BitmapSource _glow, _glow32;
         BitmapSource[] _corpo;
 
         public Recorte Foco { get; set; } = new();
@@ -316,7 +327,8 @@ namespace Utilo.Addons.Clima
         {
             _w = w; _h = h; _s = s; _rnd = rnd;
             var cor = Settings.Current.VagalumesCor;
-            _glow = Brilho(cor);
+            _glow = Brilho(cor, 64);
+            _glow32 = Brilho(cor, 32);
             _corpo = Corpo(cor);
             _l = new Luz[Math.Clamp((int)(w / s / 200.0 * 3 * 2) + 4, 8, 300)];
             int n = Alvo();
@@ -397,7 +409,7 @@ namespace Utilo.Addons.Clima
                 if (!l.Vivo || l.Cam != camada) continue;
                 double fade = Math.Min(1, Math.Min(l.Vida / 2.0, (l.Dur - l.Vida) / 2.0));
                 if (fade <= 0.01) continue;
-                Inseto(dc, _corpo, _glow, l.X, l.Y, l.Tam, l.Ang, Pisca(l.Pulso), Math.Sin(l.Asa) > 0 ? 0 : 1, fade);
+                Inseto(dc, _corpo, l.Tam * 3.5 > 40 ? _glow : _glow32, l.X, l.Y, l.Tam, l.Ang, Pisca(l.Pulso), Math.Sin(l.Asa) > 0 ? 0 : 1, fade);
             }
         }
 
@@ -463,12 +475,12 @@ namespace Utilo.Addons.Clima
         }
 
         /// <summary>A luz: núcleo quase branco, halo largo e suave na cor escolhida (64 px, uma vez por cor).</summary>
-        internal static BitmapSource Brilho(string cor)
+        internal static BitmapSource Brilho(string cor, int n = 64)
         {
             cor ??= "verde";
-            if (cor != "windows" && _cache.TryGetValue(cor, out var b)) return b;
+            string chave = cor + "/" + n;
+            if (cor != "windows" && _cache.TryGetValue(chave, out var b)) return b;
             var c = CorDe(cor);
-            const int n = 64;
             var px = new uint[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
@@ -481,7 +493,7 @@ namespace Utilo.Addons.Clima
                     px[y * n + x] = Efeitos.Cor(c.R + (255 - c.R) * wt, c.G + (255 - c.G) * wt, c.B + (255 - c.B) * wt, a);
                 }
             var img = Efeitos.Imagem(n, n, px);
-            if (cor != "windows") _cache[cor] = img; // a do Windows é lida de novo (o usuário pode trocar a cor)
+            if (cor != "windows") _cache[chave] = img; // a do Windows é lida de novo (o usuário pode trocar a cor)
             return img;
         }
 
@@ -505,6 +517,8 @@ namespace Utilo.Addons.Clima
                 var dv = new DrawingVisual();
                 using (var dc = dv.RenderOpen())
                 {
+                    var esc = new ScaleTransform(0.5, 0.5); esc.Freeze();
+                    dc.PushTransform(esc); // desenhado em 64, guardado em 32 (o corpo aparece com 8 a 14 px)
                     // asas (atrás do corpo), presas no tórax e abertas para trás: mais abertas no quadro 0
                     double abre = f == 0 ? 28 : 12;
                     foreach (int lado in new[] { -1, 1 })
@@ -519,8 +533,9 @@ namespace Utilo.Addons.Clima
                     dc.DrawEllipse(escuro, null, new Point(38.5, 32), 3.3, 3.0);    // cabeça
                     dc.DrawLine(antena, new Point(41, 30.6), new Point(47, 26.5));
                     dc.DrawLine(antena, new Point(41, 33.4), new Point(47, 37.5));
+                    dc.Pop();
                 }
-                var rt = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+                var rt = new RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
                 rt.Render(dv);
                 rt.Freeze();
                 s[f] = rt;

@@ -189,6 +189,7 @@ namespace Utilo.Addons.Clima
         // ---------------- visibilidade ----------------
 
         static IntPtr _ancora;          // a janela de trabalho atual (a camada de trás fica logo atrás dela)
+        static bool _focadoAntes;
 
         static void Visibilidade()
         {
@@ -201,25 +202,32 @@ namespace Utilo.Addons.Clima
             if (tipo == Foco_.App) _ancora = fg;
             if (_ancora != IntPtr.Zero && (!Native.IsWindowVisible(_ancora) || Native.IsIconic(_ancora))) _ancora = IntPtr.Zero;
             var foco = _ancora;
-            bool focado = foco != IntPtr.Zero && fg == foco;
+            // painel ou menu do próprio Utilo abrindo não conta como "perdeu o foco": mantém o estado de antes
+            // (Iniciar, barra, Área de Trabalho e qualquer outra janela contam)
+            bool nossoPainel = tipo == Foco_.Passageira && fg != IntPtr.Zero && Nosso(fg);
+            bool focado = nossoPainel ? _focadoAntes && foco != IntPtr.Zero : foco != IntPtr.Zero && fg == foco;
+            _focadoAntes = focado;
             bool desempenho = c.Desempenho && c.Visibilidade != "todas";
             bool desktop = c.Visibilidade == "desktop";
             IntPtr acima = desktop ? AcimaDoFundo() : IntPtr.Zero;
             IntPtr teto = desktop ? IntPtr.Zero : Teto();
+            IntPtr topo = desktop ? IntPtr.Zero : AbaixoDosPaineis();
             foreach (var t in _telas)
             {
                 bool show = c.Visibilidade switch
                 {
                     "desktop" => !Coberto(t.Monitor),
-                    // a janela em foco cobre o monitor inteiro (F11, vídeo, jogo): a neve estaria toda atrás dela
-                    "todas" => !(foco != IntPtr.Zero && TelaCheia(foco, t.Monitor)),
+                    // todas: aparece também por cima de tela cheia / F11 (camada da frente na faixa "sempre por cima")
+                    "todas" => true,
                     _ => !(foco != IntPtr.Zero && TelaCheia(foco, t.Monitor)) && !AlgumaTelaCheia(t.Monitor),
                 };
                 // modo desempenho: pausa com tela cheia (e, se pedido, com janela maximizada) neste monitor
                 if (show && desempenho && (AlgumaTelaCheia(t.Monitor) || (c.DesempenhoMaximizadas && AlgumaMaximizada(t.Monitor)))) show = false;
                 if (!show) { t.Esconder(); continue; }
                 t.Mostrar();
-                t.Ordem(desktop, acima, foco, focado, teto);
+                // tela cheia / F11 em foco com "todas": o que entra passa pela frente dela
+                bool cheia = c.Visibilidade == "todas" && foco != IntPtr.Zero && TelaCheia(foco, t.Monitor);
+                t.Ordem(desktop, acima, foco, focado && !cheia, teto, topo);
             }
             Laco(_telas.Any(t => t.Mostrando));
         }
@@ -245,6 +253,29 @@ namespace Utilo.Addons.Clima
                 return false;                                      // a primeira janela comum: para aqui
             }, IntPtr.Zero);
             return teto;
+        }
+
+        /// <summary>
+        /// Onde a camada da frente fica: na faixa "sempre por cima" (só assim o Windows deixa um programa que não
+        /// está em foco ficar na frente da janela que está, como o Explorador sem foco, e por cima de tela cheia),
+        /// mas logo abaixo do último painel que precisa ficar por cima: barra de tarefas, Iniciar, bandeja, menus,
+        /// dicas e todos os painéis e menus do Utilo. Zero: ninguém assim, vai para o alto da faixa.
+        /// </summary>
+        static IntPtr AbaixoDosPaineis()
+        {
+            IntPtr ultimo = IntPtr.Zero;
+            Native.EnumWindows((h, _) =>
+            {
+                if (!Native.IsWindowVisible(h) || Nossa(h)) return true;
+                long ex = Native.GetWindowLongPtr(h, -20).ToInt64();
+                if ((ex & 0x8) == 0) return false;               // acabou a faixa "sempre por cima"
+                if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                var cls = Native.ClassOf(h);
+                if (cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "ForegroundStaging" or "MultitaskingViewFrame"
+                    || Passageira(h, cls, ex) || Nosso(h)) ultimo = h;
+                return true;
+            }, IntPtr.Zero);
+            return ultimo;
         }
 
         static bool Nossa(IntPtr h)

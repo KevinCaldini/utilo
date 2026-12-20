@@ -102,15 +102,16 @@ namespace Utilo.Addons.Clima
 
     /// <summary>
     /// As formas dos flocos: grãos de neve irregulares (um pouco ovais, borda ondulada), amostrados numa grade de 1 a
-    /// 128 pontos por lado ("Detalhe dos flocos") com borda suavizada e um leve volume. Acima de 64 a forma é
-    /// amostrada no tamanho pedido e reduzida para 64 (mais suave, mas a memória fica limitada).
+    /// 128 pontos por lado ("Detalhe dos flocos") com borda suavizada e um leve volume. A imagem guardada tem no
+    /// máximo 16 px (os flocos aparecem com 3 a 11 px): acima disso a forma é amostrada no detalhe pedido e reduzida
+    /// por média (supersampling), então mais detalhe deixa a borda mais fiel sem pesar na placa de vídeo.
     ///
     /// Trocar o detalhe não trava a tela: a nova série é feita numa thread de fundo, só depois que o valor fica
     /// parado por ~150 ms; enquanto isso a série anterior continua sendo usada. Guarda no máximo 3 séries.
     /// </summary>
     static class Flocos
     {
-        public const int Variantes = 10, Tons = 3, MaxTextura = 64;
+        public const int Variantes = 10, Tons = 3, MaxTextura = 16;
         static readonly object _lock = new();
         static readonly Dictionary<int, BitmapSource[]> _cache = new();
         static readonly List<int> _ordem = new();
@@ -165,7 +166,7 @@ namespace Utilo.Addons.Clima
         static BitmapSource[] Gerar(int res)
         {
             var rnd = new Random(7);
-            int outRes = Math.Min(res, MaxTextura), k = res / outRes; // redução por média (k x k) acima de 64
+            int outRes = Math.Min(res, MaxTextura), k = res / outRes; // redução por média (k x k) acima de 16
             if (k < 1) k = 1;
             int amostra = outRes * k;
             var s = new BitmapSource[Variantes * Tons];
@@ -236,7 +237,7 @@ namespace Utilo.Addons.Clima
         double _s, _spawnAcc, _t, _relaxAcc, _limite;
         Random _rnd;
         BitmapSource[] _img;
-        bool _caindo, _sujo;
+        bool _caindo, _sujo, _temMonte, _cheio;
         double _queda, _vQueda;
         Rect _r;
         Brush _neve;
@@ -309,6 +310,9 @@ namespace Utilo.Addons.Clima
             while (_spawnAcc >= 1) { _spawnAcc -= 1; Novo(-8 * _s); }
 
             float fv = (float)(dt * c.NeveVelocidade);
+            bool acumula = c.NeveAcumular;
+            // desligou o acúmulo: o monte que havia escorrega para trás da barra
+            if (!acumula && !_caindo && _temMonte) Resetar();
             double w2 = _t * Math.PI * 2, dtv = dt * c.NeveVelocidade * Math.PI;
             var foco = Foco;
             int n0 = 0, n1 = 0;
@@ -321,11 +325,11 @@ namespace Utilo.Addons.Clima
                 f.X += (float)(Math.Cos(w2 * f.Freq + f.Fase) * f.Amp * f.Freq * dtv);
                 if (f.X < -f.Tam) f.X += _w + f.Tam; else if (f.X >= _w + f.Tam) f.X -= _w + f.Tam;
                 int col = Math.Clamp((int)f.X, 0, _w - 1);
-                double chao = _caindo ? _h + f.Tam : _h - _alt[col];
+                double chao = _caindo || !acumula ? _h + f.Tam : _h - _alt[col];
                 if (f.Y + f.Tam * 0.3 >= chao)
                 {
                     f.Vivo = false; _vivos--;
-                    if (!_caindo) Depositar(col, f.Tam);
+                    if (!_caindo && acumula && !_cheio) Depositar(col, f.Tam);
                     continue;
                 }
                 f.Cam = foco.Atravessa(f.X, f.Y, ref f.Dentro, f.Cam);
@@ -335,9 +339,9 @@ namespace Utilo.Addons.Clima
 
             // de tempos em tempos, a neve toda se acomoda mais um pouco (planície com ondulações leves)
             _relaxAcc += dt;
-            if (_relaxAcc > 0.5) { _relaxAcc = 0; Espalhar(0, _w - 1, 3); }
+            if (_relaxAcc > 0.5 && _temMonte) { _relaxAcc = 0; Espalhar(0, _w - 1, 3); }
 
-            if (!_caindo)
+            if (!_caindo && acumula)
             {
                 // o pico (média de uma janela de ~6 px lógicos) chegou na altura: o monte escorrega para trás da barra
                 double pico = 0, soma = 0;
@@ -348,16 +352,19 @@ namespace Utilo.Addons.Clima
                     if (x >= 2 * r + 1) soma -= _alt[x - 2 * r - 1];
                     if (x >= 2 * r) pico = Math.Max(pico, soma / (2 * r + 1));
                 }
-                if (pico >= _limite) Resetar();
+                _temMonte = pico > 0.5;
+                // cheio: escorrega para trás da barra; ou fica cheio (os flocos só somem ao tocar nele)
+                if (pico >= _limite) { if (c.NeveEsvaziar) Resetar(); else _cheio = true; }
+                else _cheio = false;
             }
-            else
+            if (_caindo)
             {
                 _vQueda += 40 * _s * dt;           // aceleração suave
                 _queda += _vQueda * dt;
                 if (_queda > _limite * 1.4 + 8 * _s)
                 {
                     Array.Clear(_alt);
-                    _caindo = false; _queda = 0; _vQueda = 0;
+                    _caindo = false; _queda = 0; _vQueda = 0; _temMonte = false; _cheio = false;
                     _sujo = true;
                 }
             }

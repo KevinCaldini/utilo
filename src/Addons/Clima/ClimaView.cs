@@ -80,6 +80,7 @@ namespace Utilo.Addons.Clima
                 root.Children.Add(head);
 
                 _paginas = new Grid { ClipToBounds = true };
+                SmoothWheel.SetNoCache(_lista, true); // as miniaturas se animam: sem imagem em cache da lista
                 _scrollLista = Rolagem(_lista, _tLista);
                 _scrollAjustes = Rolagem(_ajustes, _tAjustes);
                 _scrollAjustes.Visibility = Visibility.Collapsed;
@@ -268,8 +269,13 @@ namespace Utilo.Addons.Clima
                     mov.Children.Add(Intensidade(() => c.NeveQtd, v => c.NeveQtd = v));
                     mov.Children.Add(Velocidade(c.NeveVelocidade, v => c.NeveVelocidade = v));
                     mov.Children.Add(Detalhe());
-                    barra.Children.Add(Altura("Altura do monte", c.NeveAltura, 20, 150, v => c.NeveAltura = v));
-                    if (id == c.Efeito) barra.Children.Add(Testar());
+                    barra.Children.Add(SwitchRow("Acumular monte de neve", c.NeveAcumular, on => { c.NeveAcumular = on; Save(false); FillAjustes(); }));
+                    if (c.NeveAcumular)
+                    {
+                        barra.Children.Add(SwitchRow("Esvaziar ao encher", c.NeveEsvaziar, on => { c.NeveEsvaziar = on; Save(false); }));
+                        barra.Children.Add(Altura("Altura do monte", c.NeveAltura, 20, 150, v => c.NeveAltura = v));
+                        if (id == c.Efeito) barra.Children.Add(Testar());
+                    }
                     break;
                 case "chuva":
                     mov.Children.Add(Intensidade(() => c.ChuvaQtd, v => c.ChuvaQtd = v));
@@ -287,10 +293,11 @@ namespace Utilo.Addons.Clima
                 case "folhas":
                     mov.Children.Add(Intensidade(() => c.FolhasQtd, v => c.FolhasQtd = v));
                     mov.Children.Add(Velocidade(c.FolhasVelocidade, v => c.FolhasVelocidade = v));
-                    barra.Children.Add(SwitchRow("Acumular folhas na barra", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); FillAjustes(); }));
+                    barra.Children.Add(SwitchRow("Acumular folhas", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); FillAjustes(); }));
                     if (c.FolhasAcumular)
                     {
                         barra.Children.Add(SwitchRow("Esvaziar ao encher", c.FolhasEsvaziar, on => { c.FolhasEsvaziar = on; Save(false); }));
+                        barra.Children.Add(Altura("Altura do monte", c.FolhasAltura, 10, 80, v => c.FolhasAltura = v));
                         if (id == c.Efeito) barra.Children.Add(Testar());
                     }
                     break;
@@ -418,7 +425,7 @@ namespace Utilo.Addons.Clima
 
         /// <summary>A luz do vaga-lume na cor escolhida.</summary>
         static FrameworkElement Luz(string cor) =>
-            new Image { Source = Vagalumes.Brilho(cor), Width = 22, Height = 22, Margin = new Thickness(-1), IsHitTestVisible = false };
+            new Image { Source = Vagalumes.Brilho(cor, 32), Width = 22, Height = 22, Margin = new Thickness(-1), IsHitTestVisible = false };
 
         // ---------------- peças ----------------
 
@@ -575,8 +582,48 @@ namespace Utilo.Addons.Clima
             var g = new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90); g.Freeze();
             var canvas = new Canvas { Width = 20, Height = 20 };
             canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(IconeNuvem), Fill = g });
-            foreach (var d in IconePixels) canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(d), Fill = Brushes.White });
-            return new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
+            var flocos = new System.Collections.Generic.List<UIElement>();
+            foreach (var d in IconePixels)
+            {
+                var p = new System.Windows.Shapes.Path { Data = Geometry.Parse(d), Fill = Brushes.White };
+                canvas.Children.Add(p); flocos.Add(p);
+            }
+            var vb = new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
+            Nevando(vb, flocos);
+            return vb;
+        }
+
+        /// <summary>Os pontinhos de neve do ícone caem devagar em loop, só enquanto o ícone está visível.</summary>
+        static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos)
+        {
+            var moves = new TranslateTransform[flocos.Count];
+            for (int i = 0; i < flocos.Count; i++) { moves[i] = new TranslateTransform(); flocos[i].RenderTransform = moves[i]; }
+            bool on = false;
+            void Liga(bool v)
+            {
+                if (v == on) return;
+                on = v;
+                for (int i = 0; i < flocos.Count; i++)
+                {
+                    if (!v) { moves[i].BeginAnimation(TranslateTransform.YProperty, null); flocos[i].BeginAnimation(OpacityProperty, null); continue; }
+                    var dur = TimeSpan.FromMilliseconds(1700);
+                    var begin = TimeSpan.FromMilliseconds(-i * 560);
+                    var y = new DoubleAnimationUsingKeyFrames { Duration = dur, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
+                    y.KeyFrames.Add(new LinearDoubleKeyFrame(-1.6, KeyTime.FromPercent(0)));
+                    y.KeyFrames.Add(new LinearDoubleKeyFrame(2.2, KeyTime.FromPercent(1)));
+                    var o = new DoubleAnimationUsingKeyFrames { Duration = dur, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
+                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
+                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.25)));
+                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.7)));
+                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+                    y.Freeze(); o.Freeze();
+                    moves[i].BeginAnimation(TranslateTransform.YProperty, y);
+                    flocos[i].BeginAnimation(OpacityProperty, o);
+                }
+            }
+            host.IsVisibleChanged += (_, __) => Liga(host.IsVisible);
+            host.Unloaded += (_, __) => Liga(false);
+            host.Loaded += (_, __) => Liga(host.IsVisible);
         }
 
         public const string IconeNuvem = "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z";

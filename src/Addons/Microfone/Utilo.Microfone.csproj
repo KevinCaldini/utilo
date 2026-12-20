@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
     <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Shared\TrayMenu.cs" Link="TrayMenu.cs" />

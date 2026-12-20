@@ -44,7 +44,8 @@ namespace Utilo.Addons
             if (e.Handled) return;
             for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
                 if ((bool)d.GetValue(OwnWheelProperty)) return;
-            var sv = FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
+            // rolando agora (itens sem hover): a roda continua indo para a mesma lista
+            var sv = _running && _semHover != null && _sv != null ? _sv : FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
             // lista interna que já chegou no fim: a roda passa para a lista de fora
             while (sv != null && sv.ScrollableHeight > 0 &&
                    ((e.Delta > 0 && sv.VerticalOffset <= 0) || (e.Delta < 0 && sv.VerticalOffset >= sv.ScrollableHeight)) &&
@@ -69,6 +70,12 @@ namespace Utilo.Addons
                 _running = true;
                 _clock.Restart();
                 _lastMs = 0;
+                // responde já neste clique (sem esperar o próximo quadro): um primeiro passo de ~1/3 do caminho
+                _pos += (_target - _pos) * 0.3;
+                Place(sv, _pos);
+                // enquanto rola, os itens sob o mouse não trocam de destaque: cada troca refaria a imagem da lista
+                // inteira em cache (com o hover animado, a cada quadro). Volta ao parar.
+                if (sv.Content is UIElement c) { _semHover = c; c.IsHitTestVisible = false; }
                 CompositionTarget.Rendering += OnFrame;
             }
         }
@@ -83,8 +90,8 @@ namespace Utilo.Addons
             _target = Math.Min(_target, sv.ScrollableHeight);
             double diff = _target - _pos;
             if (Math.Abs(diff) < 0.05) { _pos = _target; Place(sv, _pos); Stop(); return; }
-            // aproxima ~63% do caminho a cada 90 ms (desaceleração exponencial)
-            _pos += diff * (1 - Math.Exp(-dt / 90.0));
+            // aproxima ~63% do caminho a cada 55 ms (desaceleração exponencial): acompanha a roda sem ficar para trás
+            _pos += diff * (1 - Math.Exp(-dt / 55.0));
             Place(sv, _pos);
         }
 
@@ -100,19 +107,31 @@ namespace Utilo.Addons
         }
 
         // o conteúdo vira uma imagem pronta na placa de vídeo: rolar só move a imagem, sem redesenhar tudo a cada quadro
+        /// <summary>
+        /// Marca um conteúdo que se anima sozinho (miniaturas, ícones animados): ele NÃO vira imagem em cache, porque
+        /// cada quadro da animação obrigaria a refazer a imagem da lista inteira (era o que deixava a rolagem lenta).
+        /// </summary>
+        public static readonly DependencyProperty NoCacheProperty =
+            DependencyProperty.RegisterAttached("NoCache", typeof(bool), typeof(SmoothWheel), new PropertyMetadata(false));
+        public static void SetNoCache(DependencyObject d, bool v) => d.SetValue(NoCacheProperty, v);
+
         void Cache(ScrollViewer sv)
         {
             if (sv.Content is not FrameworkElement el || el.CacheMode != null) return;
+            if ((bool)el.GetValue(NoCacheProperty)) return;
             if (el.ActualHeight > 6000) return; // muito comprido: a imagem ficaria grande demais
             double scale = 1;
             try { scale = VisualTreeHelper.GetDpi(_host).DpiScaleX; } catch { }
             el.CacheMode = new BitmapCache(scale) { SnapsToDevicePixels = true };
         }
 
+        UIElement _semHover;
+
         void Stop()
         {
             _running = false;
             CompositionTarget.Rendering -= OnFrame;
+            if (_semHover != null) { _semHover.IsHitTestVisible = true; _semHover = null; }
         }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject

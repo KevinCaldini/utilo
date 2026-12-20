@@ -28,6 +28,10 @@ namespace Utilo.Addons.Clima
         /// <summary>Antigo (Pouca/Média/Muita): lido só para migrar para NeveQtd.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? NeveDensidade { get; set; }
+        /// <summary>Neve: forma um monte em cima da barra.</summary>
+        public bool NeveAcumular { get; set; } = true;
+        /// <summary>Neve: o monte cheio escorrega para trás da barra e recomeça (desligado: fica cheio).</summary>
+        public bool NeveEsvaziar { get; set; } = true;
         /// <summary>Neve: altura do monte (px) em que ele escorrega para trás da barra.</summary>
         public int NeveAltura { get; set; } = 50;
         /// <summary>Neve: pontos por lado na forma de cada floco (16, 32 ou 64): mais pontos, contorno mais suave.</summary>
@@ -59,6 +63,8 @@ namespace Utilo.Addons.Clima
         public bool FolhasAcumular { get; set; } = true;
         /// <summary>Folhas: com o acúmulo cheio, as folhas deitadas escorregam para trás da barra e recomeça.</summary>
         public bool FolhasEsvaziar { get; set; } = true;
+        /// <summary>Folhas: altura máxima do monte de folhas deitadas (px).</summary>
+        public int FolhasAltura { get; set; } = 20;
 
         /// <summary>Vaga-lumes: intensidade (quantos), 1 a 100%.</summary>
         public int VagalumesQtd { get; set; } = 32;
@@ -95,6 +101,7 @@ namespace Utilo.Addons.Clima
             NeveResolucao = NeveResolucao <= 0 ? 32 : Math.Clamp(NeveResolucao, 1, 128);
             ChuvaVento = Math.Clamp(ChuvaVento, -30, 30);
             ChuvaAltura = Math.Clamp(ChuvaAltura, 10, 80);
+            FolhasAltura = Math.Clamp(FolhasAltura, 10, 80);
             if (FolhasPaleta is not ("verde" or "secas")) FolhasPaleta = "outono";
             // v2: os vaga-lumes passaram a ser verdes por padrão
             if (Versao < 2) { VagalumesCor = "verde"; Versao = 2; }

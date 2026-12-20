@@ -1,5 +1,5 @@
 <UserControl x:Class="Utilo.Addons.Notas.NotesView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:u="clr-namespace:Utilo.Addons" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Utilo.Addons.Notas"
              xmlns:a="clr-namespace:Utilo.Addons"
@@ -51,9 +51,9 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <Border x:Name="Bd" Width="34" Height="28" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                            <u:HoverBorder x:Name="Bd" Width="34" Height="28" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
+                            </u:HoverBorder>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/></Trigger>
                                 <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF"/><Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/></Trigger>

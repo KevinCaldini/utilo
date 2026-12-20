@@ -50,7 +50,7 @@ namespace Utilo.Addons.Clima
             Width = Height = L;
             IsHitTestVisible = false;
             Clip = new RectangleGeometry(new Rect(0, 0, L, L), 9, 9);
-            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
             AddVisualChild(_dv);
             _p = new P[tipo switch { "neve" => 16, "chuva" => 18, "folhas" => 5, _ => 7 }];
             for (int i = 0; i < _p.Length; i++) Novo(ref _p[i], true);
@@ -163,8 +163,8 @@ namespace Utilo.Addons.Clima
             {
                 case "neve": _imgs = Flocos.De(32); break;
                 case "chuva": _imgs = Chuva.Riscos(); break;
-                case "folhas": _imgs = FolhasImg.De(v); break;
-                default: _img = Vagalumes.Brilho(v); _corpo = Vagalumes.Corpo(v); break;
+                case "folhas": _imgs = FolhasImg.De(v, 32); break;
+                default: _img = Vagalumes.Brilho(v, 32); _corpo = Vagalumes.Corpo(v); break;
             }
         }
 

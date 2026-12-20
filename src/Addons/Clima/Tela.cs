@@ -30,6 +30,7 @@ namespace Utilo.Addons.Clima
         readonly TranslateTransform _desce = new();
         IntPtr _ancora;
         int _monteEm = -1;   // em qual camada o acúmulo está desenhado
+        double _monteT;      // tempo desde o último desenho do acúmulo (refeito no máximo ~40 vezes por segundo)
         public bool Mostrando { get; private set; }
 
         public IntPtr Hwnd => _atras.Hwnd;
@@ -53,7 +54,7 @@ namespace Utilo.Addons.Clima
         /// fundo). Senão: a de trás logo abaixo da janela de trabalho; a da frente no alto das janelas comuns, logo
         /// abaixo de "teto" (o painel/menu mais baixo que precisa ficar por cima; zero: o alto da faixa comum).
         /// </summary>
-        public void Ordem(bool desktop, IntPtr acima, IntPtr ancora, bool focado, IntPtr teto)
+        public void Ordem(bool desktop, IntPtr acima, IntPtr ancora, bool focado, IntPtr teto, IntPtr topo)
         {
             if (!Mostrando) return;
             _foco.SoFundo = desktop;
@@ -67,7 +68,7 @@ namespace Utilo.Addons.Clima
                 return;
             }
             _frente.Mostrar();
-            _frente.Abaixo(teto);
+            _frente.Topo(topo);
             if (_ancora != IntPtr.Zero && Cruza(_ancora)) _atras.Depois(_ancora);
             else _atras.Abaixo(teto);
         }
@@ -121,7 +122,7 @@ namespace Utilo.Addons.Clima
                 _monteEm = em;
                 (em == 0 ? _atras : _frente).Monte(Efeito.DesenharMonte);
             }
-            else if (Efeito.MonteSujo) (em == 0 ? _atras : _frente).Monte(Efeito.DesenharMonte);
+            else if (Efeito.MonteSujo && (_monteT += dt) >= 1 / 40.0) { _monteT = 0; (em == 0 ? _atras : _frente).Monte(Efeito.DesenharMonte); }
             if (_desce.Y != Efeito.Queda) _desce.Y = Efeito.Queda;
             _atras.Particulas(Efeito.Quantos(0));
             if (!_foco.SoFundo) _frente.Particulas(Efeito.Quantos(1));
@@ -170,9 +171,15 @@ namespace Utilo.Addons.Clima
 
                 _part = new Desenho();
                 _dvPart = _part.Visual;
-                RenderOptions.SetBitmapScalingMode(_part, BitmapScalingMode.HighQuality);
-                RenderOptions.SetBitmapScalingMode(_dvPart, BitmapScalingMode.HighQuality);
+                // Linear (filtro bilinear da própria placa de vídeo). Com HighQuality, o WPF reduz cada imagem no
+                // PROCESSADOR para cada tamanho diferente em que ela aparece; folhas virando e luzes pulsando mudam de
+                // tamanho a todo quadro, então ele refazia essas reduções sem parar (era isso que travava as Folhas).
+                // As imagens já são feitas perto do tamanho em que aparecem, então o bilinear fica limpo.
+                RenderOptions.SetBitmapScalingMode(_part, BitmapScalingMode.Linear);
+                RenderOptions.SetBitmapScalingMode(_dvPart, BitmapScalingMode.Linear);
                 _monte = new Desenho { RenderTransform = t._desce };
+                RenderOptions.SetBitmapScalingMode(_monte, BitmapScalingMode.Linear);
+                RenderOptions.SetBitmapScalingMode(_monte.Visual, BitmapScalingMode.Linear);
                 var root = new Canvas { Width = t.W, Height = t.H, IsHitTestVisible = false, Focusable = false };
                 root.Children.Add(_part);
                 root.Children.Add(_monte);
@@ -283,6 +290,25 @@ namespace Utilo.Addons.Clima
                     while (prev != IntPtr.Zero && (!Native.IsWindowVisible(prev) || _t.EhNossa(prev))) prev = Native.GetWindow(prev, 3);
                     if (prev == IntPtr.Zero || Topmost(prev)) return;
                     Native.SetWindowPos(Hwnd, IntPtr.Zero /*HWND_TOP*/, 0, 0, 0, 0, Z);
+                }
+                finally { _ordenando = false; }
+            }
+
+            /// <summary>
+            /// Na faixa "sempre por cima", logo abaixo de "depoisDe" (o último painel/menu que fica por cima; zero: no
+            /// alto da faixa). Só mexe se não estiver já no lugar.
+            /// </summary>
+            public void Topo(IntPtr depoisDe)
+            {
+                if (!_mostrando) return;
+                var prev = Native.GetWindow(Hwnd, 3 /*GW_HWNDPREV*/);
+                while (prev != IntPtr.Zero && (!Native.IsWindowVisible(prev) || _t.EhNossa(prev))) prev = Native.GetWindow(prev, 3);
+                if (Topmost(Hwnd) && prev == depoisDe) return;
+                _ordenando = true;
+                try
+                {
+                    if (Native.GetWindowLongPtr(Hwnd, -8) != IntPtr.Zero) Native.SetWindowLongPtr(Hwnd, -8, IntPtr.Zero);
+                    Native.SetWindowPos(Hwnd, depoisDe != IntPtr.Zero ? depoisDe : new IntPtr(-1) /*HWND_TOPMOST*/, 0, 0, 0, 0, Z);
                 }
                 finally { _ordenando = false; }
             }
