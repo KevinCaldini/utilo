@@ -39,3 +39,19 @@ Como fazer:
 - Não troque o número da versão nem publique release no GitHub antes do Kevin confirmar que testou e funcionou no PC dele.
 - Toda versão lançada ganha notas de atualização (corrigido, adicionado, visual) no histórico do app (`CHANGELOG.md`) e no GitHub.
 - Entrega de teste: instalador `.exe` (`./build.sh --teste NOME.exe`) na pasta Downloads do Kevin.
+
+## Vídeos de prévia dentro do app (cards e cabeçalho da extensão)
+
+> Escopo: vale **só** para os vídeos curtos de prévia que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho
+> da tela da extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para vídeos externos de redes sociais,
+> que seguem outro formato.
+
+- Direto ao ponto: o vídeo já começa mostrando a função principal da extensão. Nada de abrir menus, telas de
+  configurações ou painéis de opções antes (a não ser que o painel seja a própria função).
+- Mostrar só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo.
+- Enquadramento igual em todos: área de trabalho 1280x720 renderizada por `tools/videos/cenas.html` (`node render.js <cena>
+  <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
+- Ritmo: de 4 a 10 s, pensado para repetir em loop (termina num estado parecido com o do começo). Arquivo compacto
+  (de preferência abaixo de ~350 KB).
+- A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
+- Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
