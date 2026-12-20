@@ -729,23 +729,9 @@ namespace Utilo
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     }
 
+    /// <summary>Registro do Utilo: o mesmo arquivo diário (logs\\utilo-AAAAMMDD.log), gravado em segundo plano.</summary>
     public static class Log
     {
-        static readonly object _lock = new();
-        public static void Write(string msg)
-        {
-            try
-            {
-                lock (_lock)
-                {
-                    var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo");
-                    Directory.CreateDirectory(dir);
-                    var f = Path.Combine(dir, "utilo.log");
-                    if (File.Exists(f) && new FileInfo(f).Length > 512 * 1024) File.Delete(f);
-                    File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{Environment.ProcessId}] {msg}{Environment.NewLine}");
-                }
-            }
-            catch { }
-        }
+        public static void Write(string msg) => Utilo.Addons.RegistroDisco.Escrever("utilo:" + Environment.ProcessId, msg);
     }
 }

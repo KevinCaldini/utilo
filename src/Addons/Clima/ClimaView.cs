@@ -34,6 +34,7 @@ namespace Utilo.Addons.Clima
         ScrollViewer _scrollLista, _scrollAjustes;
         Grid _paginas;
         bool _sub;
+        string _pagina = "geral";   // a página de ajustes aberta: o id de um efeito, ou "geral" (engrenagem)
 
         public ClimaView(PanelWindow panel)
         {
@@ -41,7 +42,7 @@ namespace Utilo.Addons.Clima
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Clima;component/Theme.xaml") });
             if (panel == null)
             {
-                // dentro do Utilo: tudo numa página só (lista e ajustes)
+                // dentro do Utilo: tudo numa página só (lista, ajustes do efeito escolhido e os gerais)
                 var all = new StackPanel();
                 all.Children.Add(_lista);
                 all.Children.Add(_ajustes);
@@ -63,17 +64,17 @@ namespace Utilo.Addons.Clima
                 _backBtn.SetResourceReference(StyleProperty, "IconButton");
                 _backBtn.Click += (_, __) =>
                 {
-                    if (_sub) { Ir(false); return; }
+                    if (_sub) { Voltar(); return; }
                     if (_back == null) _panel.HidePanel(); else { _back(); _panel.HideNow(); }
                 };
                 head.Children.Add(_backBtn);
                 _title = new TextBlock { Text = "Clima na Tela", Margin = new Thickness(12, 0, 8, 1), TextTrimming = TextTrimming.CharacterEllipsis };
                 _title.SetResourceReference(StyleProperty, "PageTitle");
                 Grid.SetColumn(_title, 1); head.Children.Add(_title);
-                // canto direito: recomeçar o efeito e os ajustes (que entram deslizando aqui mesmo)
+                // canto direito: recomeçar o efeito e as configurações gerais (que entram deslizando aqui mesmo)
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -4, -4, -4) };
                 acts.Children.Add(IconBtn("\uE72C", "Resetar efeito", Clima.Reiniciar));
-                _gear = IconBtn("\uE713", "Ajustes", () => Ir(true));
+                _gear = IconBtn("\uE713", "Configurações", () => Abrir("geral"));
                 acts.Children.Add(_gear);
                 Grid.SetColumn(acts, 2); head.Children.Add(acts);
                 root.Children.Add(head);
@@ -121,45 +122,51 @@ namespace Utilo.Addons.Clima
             _backBtn.Visibility = voltar ? Visibility.Visible : Visibility.Collapsed;
             _headIcon.Visibility = voltar ? Visibility.Collapsed : Visibility.Visible;
             _gear.Visibility = _sub ? Visibility.Collapsed : Visibility.Visible;
-            _title.Text = _sub ? "Ajustes de " + Nome(Settings.Current.Efeito) : "Clima na Tela";
+            _title.Text = !_sub ? "Clima na Tela" : _pagina == "geral" ? "Configurações" : "Ajustes de " + Nome(_pagina);
         }
 
         static string Nome(string id) => Efeitos.Registro.TryGetValue(id ?? "", out var e) ? e.Nome : id;
 
         /// <summary>
-        /// Lista ⇄ ajustes, deslizando no padrão da Arca: avançando, a lista sai pela esquerda e os ajustes entram
-        /// pela direita; voltando, o inverso. As miniaturas param enquanto os ajustes estão na frente.
+        /// Abre uma página de ajustes (de um efeito, mesmo que não seja o escolhido, ou a geral) deslizando no
+        /// padrão da Arca: a lista sai pela esquerda e os ajustes entram pela direita. As miniaturas param.
         /// </summary>
-        void Ir(bool ajustes)
+        void Abrir(string pagina)
         {
-            if (_paginas == null || ajustes == _sub) return;
-            _sub = ajustes;
+            if (_paginas == null || _sub) return;
+            _pagina = pagina;
+            _sub = true;
+            Cabecalho();
+            FillAjustes();
+            _scrollAjustes.ScrollToTop();
+            double w = Math.Max(1, _paginas.ActualWidth);
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            _scrollLista.Visibility = _scrollAjustes.Visibility = Visibility.Visible;
+            var sai = new DoubleAnimation(0, -w, Desliza) { EasingFunction = ease };
+            sai.Completed += (_, __) =>
+            {
+                if (!_sub) return;
+                _scrollLista.Visibility = Visibility.Collapsed;
+                foreach (var m in _minis) m.Ativa = false;
+            };
+            _tLista.BeginAnimation(TranslateTransform.XProperty, sai);
+            _tAjustes.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(w, 0, Desliza) { EasingFunction = ease });
+        }
+
+        /// <summary>De volta para a lista: o inverso (os ajustes saem pela direita, a lista volta pela esquerda).</summary>
+        void Voltar()
+        {
+            if (_paginas == null || !_sub) return;
+            _sub = false;
             Cabecalho();
             double w = Math.Max(1, _paginas.ActualWidth);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             _scrollLista.Visibility = _scrollAjustes.Visibility = Visibility.Visible;
-            if (ajustes)
-            {
-                FillAjustes();
-                _scrollAjustes.ScrollToTop();
-                var sai = new DoubleAnimation(0, -w, Desliza) { EasingFunction = ease };
-                sai.Completed += (_, __) =>
-                {
-                    if (!_sub) return;
-                    _scrollLista.Visibility = Visibility.Collapsed;
-                    foreach (var m in _minis) m.Ativa = false;
-                };
-                _tLista.BeginAnimation(TranslateTransform.XProperty, sai);
-                _tAjustes.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(w, 0, Desliza) { EasingFunction = ease });
-            }
-            else
-            {
-                foreach (var m in _minis) m.Ativa = true;
-                var sai = new DoubleAnimation(0, w, Desliza) { EasingFunction = ease };
-                sai.Completed += (_, __) => { if (!_sub) _scrollAjustes.Visibility = Visibility.Collapsed; };
-                _tAjustes.BeginAnimation(TranslateTransform.XProperty, sai);
-                _tLista.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-w, 0, Desliza) { EasingFunction = ease });
-            }
+            foreach (var m in _minis) m.Ativa = true;
+            var sai = new DoubleAnimation(0, w, Desliza) { EasingFunction = ease };
+            sai.Completed += (_, __) => { if (!_sub) _scrollAjustes.Visibility = Visibility.Collapsed; };
+            _tAjustes.BeginAnimation(TranslateTransform.XProperty, sai);
+            _tLista.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-w, 0, Desliza) { EasingFunction = ease });
         }
 
         static void Save(bool rebuild)
@@ -177,7 +184,7 @@ namespace Utilo.Addons.Clima
             }
             catch (Exception ex)
             {
-                // nunca deixa o painel em branco: mostra o erro no lugar e grava no registro
+                // nunca deixa o painel em branco: mostra o aviso no lugar e grava o erro no registro
                 Shell.Log("montar painel: " + ex);
                 _lista.Children.Clear();
                 _lista.Children.Add(new TextBlock { Text = "Não foi possível montar as opções. Feche e abra o painel de novo.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 8, 6, 0) });
@@ -200,7 +207,11 @@ namespace Utilo.Addons.Clima
             string group = Guid.NewGuid().ToString("N");
             foreach (var (id, nome, sub) in Lista)
             {
-                var rb = new RadioButton { GroupName = group, IsChecked = c.Efeito == id, Margin = new Thickness(0, 0, 0, 2) };
+                var linha = new Grid { Margin = new Thickness(0, 0, 0, 2) };
+                linha.ColumnDefinitions.Add(new ColumnDefinition());
+                linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                // a linha escolhe o efeito; a seta ao lado abre os ajustes dele (mesmo sem escolher)
+                var rb = new RadioButton { GroupName = group, IsChecked = c.Efeito == id };
                 rb.SetResourceReference(StyleProperty, "OptionRow");
                 var row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -208,13 +219,21 @@ namespace Utilo.Addons.Clima
                 var mini = new Miniatura(id) { Margin = new Thickness(-2, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Ativa = !_sub };
                 _minis.Add(mini);
                 row.Children.Add(mini);
-                var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
                 txt.Children.Add(new TextBlock { Text = nome, FontSize = 13.5 });
                 txt.Children.Add(new TextBlock { Text = sub, FontSize = 12, Margin = new Thickness(0, 1, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), TextTrimming = TextTrimming.CharacterEllipsis });
                 Grid.SetColumn(txt, 1); row.Children.Add(txt);
                 rb.Content = row;
-                rb.Checked += (_, __) => { c.Efeito = id; Save(true); Cabecalho(); FillAjustes(); };
-                sp.Children.Add(rb);
+                rb.Checked += (_, __) => { c.Efeito = id; Save(true); };
+                linha.Children.Add(rb);
+                if (_panel != null)
+                {
+                    var seta = new Button { Width = 30, Height = 30, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Configurar efeito", Content = Glyph("\uE76C", 11, null), Cursor = Cursors.Hand };
+                    seta.SetResourceReference(StyleProperty, "IconButton");
+                    seta.Click += (_, __) => Abrir(id);
+                    Grid.SetColumn(seta, 1); linha.Children.Add(seta);
+                }
+                sp.Children.Add(linha);
             }
             _lista.Children.Add(Card(sp));
         }
@@ -223,65 +242,93 @@ namespace Utilo.Addons.Clima
 
         void FillAjustes()
         {
-            var c = Settings.Current;
             _ajustes.Children.Clear();
-            var sp = new StackPanel();
-            switch (c.Efeito)
+            if (_panel == null)
+            {
+                // dentro do Utilo: os ajustes do efeito escolhido e os gerais, um embaixo do outro
+                var c = Settings.Current;
+                _ajustes.Children.Add(Section("Ajustes de " + Nome(c.Efeito)));
+                AjustesDe(c.Efeito);
+                Gerais();
+                return;
+            }
+            if (_pagina == "geral") Gerais();
+            else AjustesDe(_pagina);
+        }
+
+        /// <summary>Os ajustes de um efeito: movimento num cartão, o acúmulo na barra em outro, as cores no último.</summary>
+        void AjustesDe(string id)
+        {
+            var c = Settings.Current;
+            var mov = new StackPanel();
+            var barra = new StackPanel();
+            switch (id)
             {
                 case "neve":
-                    sp.Children.Add(Intensidade(() => c.NeveQtd, v => c.NeveQtd = v));
-                    sp.Children.Add(Velocidade(() => c.NeveVelocidade, v => c.NeveVelocidade = v));
-                    sp.Children.Add(Choice("Detalhe dos flocos", new[] { ("16 px", 16.0), ("32 px", 32.0), ("64 px", 64.0) }, c.NeveResolucao, v => { c.NeveResolucao = (int)v; Save(true); }));
-                    sp.Children.Add(Stepper("Altura do monte", () => c.NeveAltura, v => { c.NeveAltura = v; Save(true); }, 20, 150, 10));
-                    sp.Children.Add(Testar());
+                    mov.Children.Add(Intensidade(() => c.NeveQtd, v => c.NeveQtd = v));
+                    mov.Children.Add(Velocidade(c.NeveVelocidade, v => c.NeveVelocidade = v));
+                    mov.Children.Add(Detalhe());
+                    barra.Children.Add(Altura("Altura do monte", c.NeveAltura, 20, 150, v => c.NeveAltura = v));
+                    if (id == c.Efeito) barra.Children.Add(Testar());
                     break;
                 case "chuva":
-                    sp.Children.Add(Intensidade(() => c.ChuvaQtd, v => c.ChuvaQtd = v));
-                    sp.Children.Add(Velocidade(() => c.ChuvaVelocidade, v => c.ChuvaVelocidade = v));
-                    sp.Children.Add(Choice("Vento", new[] { ("\u2190", -20.0), ("Sem", 0.0), ("\u2192", 8.0), ("\u2192\u2192", 22.0) }, c.ChuvaVento, v => { c.ChuvaVento = (int)v; Save(true); }));
-                    sp.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); FillAjustes(); }));
+                    mov.Children.Add(Intensidade(() => c.ChuvaQtd, v => c.ChuvaQtd = v));
+                    mov.Children.Add(Velocidade(c.ChuvaVelocidade, v => c.ChuvaVelocidade = v));
+                    mov.Children.Add(new Barra("Vento", -30, 30, 1, c.ChuvaVento, v => v == 0 ? "Sem vento" : (v < 0 ? "\u2190 " : "\u2192 ") + Math.Abs(v).ToString("0") + "\u00B0",
+                        v => { c.ChuvaVento = (int)Math.Round(v); Settings.Touch(); }));
+                    barra.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); FillAjustes(); }));
                     if (c.ChuvaPoca)
                     {
-                        sp.Children.Add(SwitchRow("Esvaziar ao encher", c.ChuvaEsvaziar, on => { c.ChuvaEsvaziar = on; Save(false); }));
-                        sp.Children.Add(Stepper("Altura máxima da poça", () => c.ChuvaAltura, v => { c.ChuvaAltura = v; Save(true); }, 10, 80, 10));
-                        sp.Children.Add(Testar());
+                        barra.Children.Add(SwitchRow("Esvaziar ao encher", c.ChuvaEsvaziar, on => { c.ChuvaEsvaziar = on; Save(false); }));
+                        barra.Children.Add(Altura("Altura máxima da poça", c.ChuvaAltura, 10, 80, v => c.ChuvaAltura = v));
+                        if (id == c.Efeito) barra.Children.Add(Testar());
                     }
                     break;
                 case "folhas":
-                    sp.Children.Add(Intensidade(() => c.FolhasQtd, v => c.FolhasQtd = v));
-                    sp.Children.Add(Velocidade(() => c.FolhasVelocidade, v => c.FolhasVelocidade = v));
-                    sp.Children.Add(SwitchRow("Acumular folhas na barra", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); FillAjustes(); }));
+                    mov.Children.Add(Intensidade(() => c.FolhasQtd, v => c.FolhasQtd = v));
+                    mov.Children.Add(Velocidade(c.FolhasVelocidade, v => c.FolhasVelocidade = v));
+                    barra.Children.Add(SwitchRow("Acumular folhas na barra", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); FillAjustes(); }));
                     if (c.FolhasAcumular)
                     {
-                        sp.Children.Add(SwitchRow("Esvaziar ao encher", c.FolhasEsvaziar, on => { c.FolhasEsvaziar = on; Save(false); }));
-                        sp.Children.Add(Testar());
+                        barra.Children.Add(SwitchRow("Esvaziar ao encher", c.FolhasEsvaziar, on => { c.FolhasEsvaziar = on; Save(false); }));
+                        if (id == c.Efeito) barra.Children.Add(Testar());
                     }
                     break;
                 default:
-                    sp.Children.Add(Intensidade(() => c.VagalumesQtd, v => c.VagalumesQtd = v));
-                    sp.Children.Add(Velocidade(() => c.VagalumesVelocidade, v => c.VagalumesVelocidade = v));
+                    mov.Children.Add(Intensidade(() => c.VagalumesQtd, v => c.VagalumesQtd = v));
+                    mov.Children.Add(Velocidade(c.VagalumesVelocidade, v => c.VagalumesVelocidade = v));
                     break;
             }
-            _ajustes.Children.Add(Section(_panel == null ? "Ajustes de " + Nome(c.Efeito) : Nome(c.Efeito)));
-            _ajustes.Children.Add(Card(sp));
-
-            if (c.Efeito == "folhas")
+            if (_panel != null) _ajustes.Children.Add(Section("Quantidade e movimento"));
+            _ajustes.Children.Add(Card(mov));
+            if (barra.Children.Count > 0)
+            {
+                _ajustes.Children.Add(Section("Na barra de tarefas"));
+                _ajustes.Children.Add(Card(barra));
+            }
+            if (id == "folhas")
             {
                 _ajustes.Children.Add(Section("Cores das folhas"));
-                _ajustes.Children.Add(Card(Options(c.FolhasPaleta, id => { c.FolhasPaleta = id; Save(true); },
+                _ajustes.Children.Add(Card(Options(c.FolhasPaleta, v => { c.FolhasPaleta = v; Save(true); },
                     ("outono", "Outono", Amostras(FolhasImg.Amostra("outono"))),
                     ("verde", "Verde", Amostras(FolhasImg.Amostra("verde"))),
                     ("secas", "Folhas secas", Amostras(FolhasImg.Amostra("secas"))))));
             }
-            else if (c.Efeito == "vagalumes")
+            else if (id == "vagalumes")
             {
                 _ajustes.Children.Add(Section("Cor da luz"));
-                _ajustes.Children.Add(Card(Options(c.VagalumesCor, id => { c.VagalumesCor = id; Save(true); },
+                _ajustes.Children.Add(Card(Options(c.VagalumesCor, v => { c.VagalumesCor = v; Save(true); },
+                    ("verde", "Verde", Luz("verde")),
                     ("dourado", "Dourado", Luz("dourado")),
                     ("windows", "Cor do Windows", Luz("windows")),
                     ("gelo", "Azul gelo", Luz("gelo")))));
             }
+        }
 
+        /// <summary>Configurações gerais (engrenagem): onde aparece e o modo desempenho.</summary>
+        void Gerais()
+        {
+            var c = Settings.Current;
             _ajustes.Children.Add(Section("Onde aparece"));
             _ajustes.Children.Add(Card(Options(c.Visibilidade, id => { c.Visibilidade = id; Save(true); FillAjustes(); },
                 ("todas", "Todas as telas (incluindo tela cheia / F11)", Glyph("\uE740", 15, "#A78BFA")),
@@ -297,20 +344,20 @@ namespace Utilo.Addons.Clima
             perf.Children.Add(r1);
             if (c.Desempenho && !todas)
                 perf.Children.Add(SwitchRow("Pausar também com janela maximizada", c.DesempenhoMaximizadas, on => { c.DesempenhoMaximizadas = on; Save(false); Clima.Aplicar(); }));
-            if (todas)
-                perf.Children.Add(new TextBlock
-                {
-                    Text = "Para ligar o modo desempenho, troque \u201cTodas as telas\u201d em Onde aparece por outra opção.",
-                    FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4),
-                    Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)),
-                });
+            if (todas) perf.Children.Add(Aviso("Para ligar o modo desempenho, troque \u201cTodas as telas\u201d em Onde aparece por outra opção.", true));
             _ajustes.Children.Add(Card(perf));
         }
+
+        static TextBlock Aviso(string texto, bool forte) => new()
+        {
+            Text = texto, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
+            Foreground = new SolidColorBrush(forte ? Color.FromRgb(0xFC, 0xD3, 0x4D) : Color.FromRgb(0xC8, 0xB8, 0x8A)),
+        };
 
         FrameworkElement Testar()
         {
             var b = PillV("Testar queda", Vetor(IconeQueda, null, true, 13), Clima.Resetar);
-            b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.Margin = new Thickness(0, 8, 0, 2); b.HorizontalAlignment = HorizontalAlignment.Left;
             return b;
         }
 
@@ -318,8 +365,42 @@ namespace Utilo.Addons.Clima
         static FrameworkElement Intensidade(Func<int> get, Action<int> set) =>
             new Barra("Intensidade", get(), v => { set(v); Settings.Touch(); });
 
-        FrameworkElement Velocidade(Func<double> get, Action<double> set) =>
-            Choice("Velocidade", new[] { ("Lenta", 0.6), ("Normal", 1.0), ("Rápida", 1.6) }, get(), v => { set(v); Save(false); });
+        /// <summary>Velocidade de 0,25x a 2x, na hora (sem recomeçar o efeito).</summary>
+        static FrameworkElement Velocidade(double atual, Action<double> set) =>
+            new Barra("Velocidade", 0.25, 2, 0.05, atual, v => v.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + "\u00D7", v => { set(v); Settings.Touch(); });
+
+        /// <summary>Altura em px (monte ou poça), na hora.</summary>
+        static FrameworkElement Altura(string rotulo, int atual, int min, int max, Action<int> set) =>
+            new Barra(rotulo, min, max, 5, atual, v => v.ToString("0") + " px", v => { set((int)Math.Round(v)); Settings.Touch(); });
+
+        /// <summary>
+        /// Detalhe dos flocos de 1 a 128 px. A nova série de imagens é feita em segundo plano quando o valor para de
+        /// mudar (o arraste nunca trava). Valores altos mostram um aviso de desempenho logo abaixo.
+        /// </summary>
+        FrameworkElement Detalhe()
+        {
+            var c = Settings.Current;
+            var sp = new StackPanel();
+            var aviso = Aviso("", false);
+            void Mostrar(int v)
+            {
+                aviso.Visibility = v > 48 ? Visibility.Visible : Visibility.Collapsed;
+                bool forte = v > 96;
+                aviso.Text = forte
+                    ? "Detalhe muito alto: pode reduzir os quadros por segundo e usar bem mais memória de vídeo."
+                    : "Detalhe alto: pode pesar um pouco mais na placa de vídeo.";
+                aviso.Foreground = new SolidColorBrush(forte ? Color.FromRgb(0xFC, 0xD3, 0x4D) : Color.FromRgb(0xC8, 0xB8, 0x8A));
+            }
+            sp.Children.Add(new Barra("Detalhe dos flocos", 1, 128, 1, c.NeveResolucao, v => v.ToString("0") + " px", v =>
+            {
+                c.NeveResolucao = (int)Math.Round(v);
+                Mostrar(c.NeveResolucao);
+                Settings.Touch();
+            }));
+            Mostrar(c.NeveResolucao);
+            sp.Children.Add(aviso);
+            return sp;
+        }
 
         /// <summary>Três bolinhas com as cores da paleta.</summary>
         static FrameworkElement Amostras(Color[] cores)
@@ -335,7 +416,7 @@ namespace Utilo.Addons.Clima
             return c;
         }
 
-        /// <summary>O brilho do vaga-lume na cor escolhida.</summary>
+        /// <summary>A luz do vaga-lume na cor escolhida.</summary>
         static FrameworkElement Luz(string cor) =>
             new Image { Source = Vagalumes.Brilho(cor), Width = 22, Height = 22, Margin = new Thickness(-1), IsHitTestVisible = false };
 

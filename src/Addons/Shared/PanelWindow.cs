@@ -238,8 +238,11 @@ namespace Utilo.Addons
 
         IntPtr InsertAfter()
         {
+            // logo abaixo da barra, mas só se ela estiver "sempre por cima": quando o Windows a tira dessa faixa (jogo ou
+            // vídeo em tela cheia), ficar abaixo dela tiraria o painel também, e o efeito de clima passaria por cima
             var tray = FindWindow("Shell_TrayWnd", null);
-            return tray != IntPtr.Zero ? tray : new IntPtr(-1);
+            if (tray != IntPtr.Zero && (GetWindowLongPtr(tray, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return tray;
+            return new IntPtr(-1);
         }
 
         System.Drawing.Rectangle WorkArea()
@@ -370,6 +373,7 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();

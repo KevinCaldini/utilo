@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,252 +9,157 @@ using System.Windows.Threading;
 namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
-    /// Roleta de números (horas ou minutos), como o seletor de horário do Windows 11: mostra o de cima, o escolhido
-    /// no meio e o de baixo. Gira com a roda do mouse (devagar vai de um em um; rápido acelera), arrastando,
-    /// pelas setinhas, clicando no número de cima ou de baixo, ou pelas setas do teclado. Dá a volta (59 → 00).
+    /// Uma caixinha de número compacta (do tamanho de uma linha comum): parada, mostra só o valor. Girando a roda do
+    /// mouse em cima dela (sem clicar antes; a lista de fora não rola), o número rola para cima ou para baixo e os
+    /// vizinhos (o anterior acima, o próximo abaixo) aparecem por um instante, sumindo de novo ~500 ms depois que a
+    /// roda para. Clicar abre a digitação (Enter confirma, Esc cancela). Dá a volta (59 → 00).
     /// </summary>
-    sealed class TimeWheel : Grid
+    sealed class Caixa : Grid
     {
-        const double ItemH = 32;
-        const int Shown = 7;
+        static readonly Brush Fundo = Congelar(new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)));
+        static readonly Brush FundoHover = Congelar(new SolidColorBrush(Color.FromArgb(0x22, 255, 255, 255)));
+        static readonly Brush Borda = Congelar(new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)));
+        static readonly Brush Acento = Congelar(new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)));
+        static readonly Brush Vizinho = Congelar(new SolidColorBrush(Color.FromRgb(0xB0, 0xB0, 0xB0)));
+
         readonly int _count;
-        readonly Canvas _canvas = new() { ClipToBounds = true, Background = Brushes.Transparent };
-        readonly TextBlock[] _items = new TextBlock[Shown];
-        readonly Border _up, _down;
-        double _pos, _target;
-        bool _rendering;
-        readonly Stopwatch _clock = Stopwatch.StartNew();
-        double _lastFrame, _lastWheel = -1000;
-        readonly DispatcherTimer _snap;
-        // arrastar
-        bool _dragging, _moved;
-        double _dragStartY, _dragStartPos, _vel, _lastY, _lastT;
+        readonly Border _box;
+        readonly TextBlock _txt, _ant, _prox;
+        readonly TranslateTransform _rola = new();
+        readonly DispatcherTimer _some;
+        TextBox _edit;
+        int _value;
 
         public event Action Changed;
 
-        public TimeWheel(int count)
+        static Brush Congelar(Brush b) { b.Freeze(); return b; }
+
+        public Caixa(int count)
         {
             _count = count;
-            Width = 56;
-            Focusable = true;
-            FocusVisualStyle = null;
+            Width = 40; Height = 28;
+            ClipToBounds = false;
+            _box = new Border { CornerRadius = new CornerRadius(5), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
+            var clip = new Grid { ClipToBounds = true };
+            _txt = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1), RenderTransform = _rola };
+            clip.Children.Add(_txt);
+            _box.Child = clip;
+            // os vizinhos ficam fora da caixa (espiando por cima e por baixo), invisíveis até a roda girar
+            _ant = Viz(-22); _prox = Viz(22);
+            Children.Add(_ant); Children.Add(_prox); Children.Add(_box);
+
+            _some = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _some.Tick += (_, __) => { _some.Stop(); Vizinhos(0, 220); };
+
             SmoothWheel.SetOwnWheel(this, true);
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(ItemH * 3) });
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
-
-            // faixa do escolhido
-            var band = new Border
-            {
-                Height = ItemH, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255)),
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 2, 0), IsHitTestVisible = false
-            };
-            SetRow(band, 1); Children.Add(band);
-            for (int i = 0; i < Shown; i++)
-            {
-                _items[i] = new TextBlock
-                {
-                    Width = 56, TextAlignment = TextAlignment.Center, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
-                    FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2)), IsHitTestVisible = false
-                };
-                _canvas.Children.Add(_items[i]);
-            }
-            SetRow(_canvas, 1); Children.Add(_canvas);
-            _up = Arrow("", -1); SetRow(_up, 0); Children.Add(_up);
-            _down = Arrow("", 1); SetRow(_down, 2); Children.Add(_down);
-
-            _snap = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
-            _snap.Tick += (_, __) => { _snap.Stop(); _target = Math.Round(_target); Animate(); };
-
-            MouseEnter += (_, __) => Fade(1);
-            MouseLeave += (_, __) => { if (!IsKeyboardFocusWithin) Fade(0); };
-            LostKeyboardFocus += (_, __) => { if (!IsMouseOver) Fade(0); };
-            MouseWheel += OnWheel;
-            _canvas.MouseLeftButtonDown += OnDown;
-            _canvas.MouseMove += OnMove;
-            _canvas.MouseLeftButtonUp += OnUp;
-            KeyDown += (_, e) =>
-            {
-                int step = e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0;
-                if (step == 0) return;
-                e.Handled = true;
-                Step(step);
-            };
-            Loaded += (_, __) => Layout();
-            Layout();
+            _box.MouseEnter += (_, __) => _box.Background = FundoHover;
+            _box.MouseLeave += (_, __) => _box.Background = Fundo;
+            _box.MouseWheel += (_, e) => { e.Handled = true; if (_edit == null) Passo(e.Delta < 0 ? 1 : -1); };
+            _box.MouseLeftButtonUp += (_, e) => { e.Handled = true; Editar(); };
+            Mostrar();
         }
+
+        TextBlock Viz(double y) => new()
+        {
+            FontSize = 12, Foreground = Vizinho, Opacity = 0, IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            RenderTransform = new TranslateTransform(0, y),
+        };
 
         public int Value
         {
-            get => Mod((int)Math.Round(_target));
-            set { _pos = _target = Mod(value); Layout(); }
+            get => _value;
+            set { _value = ((value % _count) + _count) % _count; Mostrar(); }
         }
 
-        int Mod(int v) => ((v % _count) + _count) % _count;
-
-        Border Arrow(string glyph, int dir)
+        void Mostrar()
         {
-            var b = new Border
+            _txt.Text = _value.ToString("00");
+            _ant.Text = ((_value - 1 + _count) % _count).ToString("00");
+            _prox.Text = ((_value + 1) % _count).ToString("00");
+        }
+
+        void Passo(int d)
+        {
+            Value = _value + d;
+            // o número novo entra rolando do lado de onde veio
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            _rola.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(d * 12, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
+            Vizinhos(0.55, 120);
+            _some.Stop(); _some.Start();
+            Changed?.Invoke();
+        }
+
+        void Vizinhos(double a, int ms)
+        {
+            var anim = new DoubleAnimation(a, TimeSpan.FromMilliseconds(ms));
+            _ant.BeginAnimation(OpacityProperty, anim);
+            _prox.BeginAnimation(OpacityProperty, anim);
+        }
+
+        /// <summary>Digitação do número direto na caixa.</summary>
+        void Editar()
+        {
+            if (_edit != null) return;
+            _edit = new TextBox
             {
-                Background = Brushes.Transparent, Cursor = Cursors.Hand, Opacity = 0, CornerRadius = new CornerRadius(4), Margin = new Thickness(2, 0, 2, 0),
-                Child = new TextBlock
-                {
-                    Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 9,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                }
+                Text = _value.ToString("00"), FontSize = 14, FontWeight = FontWeights.SemiBold, MaxLength = 3,
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.White, CaretBrush = Acento,
+                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(0),
             };
-            b.MouseEnter += (_, __) => b.Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255));
-            b.MouseLeave += (_, __) => b.Background = Brushes.Transparent;
-            b.MouseLeftButtonDown += (_, e) => { e.Handled = true; Focus(); Step(dir); };
-            return b;
-        }
-
-        void Fade(double to)
-        {
-            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(120));
-            _up.BeginAnimation(OpacityProperty, a);
-            _down.BeginAnimation(OpacityProperty, a);
-        }
-
-        public void Step(int n)
-        {
-            _target = Math.Round(_target) + n;
-            Animate();
-            Changed?.Invoke();
-        }
-
-        void OnWheel(object sender, MouseWheelEventArgs e)
-        {
-            e.Handled = true;
-            double now = _clock.Elapsed.TotalMilliseconds, gap = now - _lastWheel;
-            _lastWheel = now;
-            // roda devagar: um por clique; girando rápido, cada clique anda mais (minutos aceleram mais que horas)
-            double mult = gap < 35 ? 5 : gap < 70 ? 3 : gap < 120 ? 1.8 : 1;
-            if (_count <= 24) mult = Math.Min(mult, 2.5);
-            double notches = e.Delta / 120.0;
-            _target -= notches * mult;
-            if (Math.Abs(e.Delta) >= 120) _target = Math.Round(_target);
-            else { _snap.Stop(); _snap.Start(); }
-            Animate();
-            Changed?.Invoke();
-        }
-
-        void OnDown(object sender, MouseButtonEventArgs e)
-        {
-            Focus();
-            _dragging = true; _moved = false;
-            _dragStartY = _lastY = e.GetPosition(this).Y;
-            _dragStartPos = _pos; _vel = 0; _lastT = _clock.Elapsed.TotalMilliseconds;
-            _target = _pos;
-            _canvas.CaptureMouse();
-            e.Handled = true;
-        }
-
-        void OnMove(object sender, MouseEventArgs e)
-        {
-            if (!_dragging) return;
-            double y = e.GetPosition(this).Y, t = _clock.Elapsed.TotalMilliseconds;
-            if (Math.Abs(y - _dragStartY) > 3) _moved = true;
-            if (!_moved) return;
-            double dt = Math.Max(1, t - _lastT);
-            _vel = 0.7 * _vel + 0.3 * (-(y - _lastY) / ItemH / dt); // itens por ms
-            _lastY = y; _lastT = t;
-            _pos = _target = _dragStartPos - (y - _dragStartY) / ItemH;
-            Layout();
-        }
-
-        void OnUp(object sender, MouseButtonEventArgs e)
-        {
-            if (!_dragging) return;
-            _dragging = false;
-            _canvas.ReleaseMouseCapture();
-            if (!_moved)
+            _edit.PreviewTextInput += (_, e) => e.Handled = !int.TryParse(e.Text, out int _);
+            _edit.KeyDown += (_, e) =>
             {
-                // clique no número de cima ou de baixo
-                double y = e.GetPosition(_canvas).Y;
-                if (y < ItemH) Step(-1); else if (y > ItemH * 2) Step(1);
-                return;
-            }
-            // solta com embalo: quanto mais rápido arrastou, mais longe vai
-            _target = Math.Round(_pos + _vel * 220);
-            Animate();
-            Changed?.Invoke();
+                if (e.Key == Key.Enter) { Fechar(true); e.Handled = true; }
+                else if (e.Key == Key.Escape) { Fechar(false); e.Handled = true; }
+            };
+            _edit.LostKeyboardFocus += (_, __) => Fechar(true);
+            _box.BorderBrush = Acento;
+            ((Grid)_box.Child).Children.Add(_edit);
+            _txt.Visibility = Visibility.Hidden;
+            Window.GetWindow(this)?.Activate();
+            _edit.Focus();
+            _edit.SelectAll();
         }
 
-        void Animate()
+        void Fechar(bool salvar)
         {
-            if (_rendering) return;
-            _rendering = true;
-            _lastFrame = _clock.Elapsed.TotalMilliseconds;
-            CompositionTarget.Rendering += OnFrame;
-        }
-
-        void OnFrame(object sender, EventArgs e)
-        {
-            double now = _clock.Elapsed.TotalMilliseconds, dt = Math.Min(50, now - _lastFrame);
-            _lastFrame = now;
-            _pos += (_target - _pos) * (1 - Math.Exp(-dt / 55.0));
-            if (Math.Abs(_target - _pos) < 0.002) _pos = _target;
-            Layout();
-            if (_pos == _target)
+            if (_edit == null) return;
+            var e = _edit;
+            _edit = null;
+            if (salvar && int.TryParse(e.Text, out int v))
             {
-                CompositionTarget.Rendering -= OnFrame;
-                _rendering = false;
-                // mantém o número pequeno (dá a volta sem pular na tela)
-                double k = Math.Floor(_target / _count) * _count;
-                _pos -= k; _target -= k;
+                v = Math.Clamp(v, 0, _count - 1);
+                if (v != _value) { _value = v; Mostrar(); Changed?.Invoke(); }
             }
-        }
-
-        void Layout()
-        {
-            int baseIdx = (int)Math.Floor(_pos);
-            double frac = _pos - baseIdx;
-            for (int i = 0; i < Shown; i++)
-            {
-                int k = i - Shown / 2;
-                var tb = _items[i];
-                tb.Text = Mod(baseIdx + k).ToString("00");
-                double y = ItemH + (k - frac) * ItemH;          // linha do meio começa em ItemH
-                Canvas.SetTop(tb, y + (ItemH - 21) / 2);
-                double d = Math.Abs(k - frac);
-                tb.Opacity = Math.Max(0, 1 - 0.55 * d);
-                tb.FontWeight = d < 0.5 ? FontWeights.SemiBold : FontWeights.Normal;
-            }
+            ((Grid)_box.Child).Children.Remove(e);
+            _txt.Visibility = Visibility.Visible;
+            _box.BorderBrush = Borda;
         }
     }
 
-    /// <summary>
-    /// Tempo para aparecer: duas roletas (minutos de 0 a 120 e segundos de 0 a 59), lado a lado num card de borda
-    /// fina. A roda do mouse em cima de cada uma gira só ela (a lista de fora não rola). Nunca menos de 15 s.
-    /// </summary>
-    sealed class TempoPicker : Border
+    /// <summary>Tempo em minutos (0 a 120) e segundos (0 a 59), compacto: [05] min : [00] seg. Mínimo de 15 s.</summary>
+    sealed class TempoPicker : StackPanel
     {
         public const int Minimo = 15;
-        readonly TimeWheel _m = new(121), _s = new(60);
+        readonly Caixa _m = new(121), _s = new(60);
         public event Action Changed;
 
         public TempoPicker()
         {
-            CornerRadius = new CornerRadius(6);
-            Background = new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255));
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255));
-            BorderThickness = new Thickness(1);
-            Padding = new Thickness(4, 0, 8, 0);
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(_m);
-            row.Children.Add(Rotulo("min"));
-            row.Children.Add(new TextBlock { Text = ":", FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 3) });
-            row.Children.Add(_s);
-            row.Children.Add(Rotulo("seg"));
-            Child = row;
+            Orientation = Orientation.Horizontal;
+            Children.Add(_m);
+            Children.Add(Rotulo("min"));
+            Children.Add(new TextBlock { Text = ":", FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 2) });
+            Children.Add(_s);
+            Children.Add(Rotulo("seg"));
             _m.Changed += Mudou;
             _s.Changed += Mudou;
         }
 
         static TextBlock Rotulo(string t) => new()
         {
-            Text = t, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1)
+            Text = t, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 1)
         };
 
         void Mudou()

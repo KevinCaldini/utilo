@@ -17,7 +17,7 @@ namespace Utilo.Addons.Clima
         static readonly Pen Contorno;
         static readonly RotateTransform Inclina = new(-8, L / 2, L / 2);
 
-        struct P { public double X, Y, V, F, A, T, G; public int I; }
+        struct P { public double X, Y, V, F, A, T, G, Ang; public int I; }
 
         readonly string _tipo;
         readonly DrawingVisual _dv = new();
@@ -29,6 +29,7 @@ namespace Utilo.Addons.Clima
         string _variante;
         BitmapSource[] _imgs;
         BitmapSource _img;
+        BitmapSource[] _corpo;
 
         static Miniatura()
         {
@@ -53,7 +54,9 @@ namespace Utilo.Addons.Clima
             AddVisualChild(_dv);
             _p = new P[tipo switch { "neve" => 16, "chuva" => 18, "folhas" => 5, _ => 7 }];
             for (int i = 0; i < _p.Length; i++) Novo(ref _p[i], true);
+            // começa a andar assim que aparece (o painel abrindo): Loaded e IsVisibleChanged, o que vier por último
             IsVisibleChanged += (_, __) => Atualizar();
+            Loaded += (_, __) => Atualizar();
             Unloaded += (_, __) => Atualizar();
             Desenhar();
         }
@@ -70,7 +73,7 @@ namespace Utilo.Addons.Clima
 
         void Atualizar()
         {
-            bool on = _ativa && IsVisible && IsLoaded;
+            bool on = _ativa && IsVisible;
             if (on == _rodando) return;
             _rodando = on;
             if (on) { _last = default; _acc = 0; CompositionTarget.Rendering += Tick; }
@@ -106,7 +109,7 @@ namespace Utilo.Addons.Clima
                     p = new P { X = R(4, L - 4), Y = meio ? R(-6, L - 8) : -8, V = R(6, 10), F = R(0, 6.3), A = R(5, 9), T = R(10, 13), G = R(0, 360), I = _rnd.Next(FolhasImg.Formas * FolhasImg.Cores) };
                     break;
                 default:
-                    p = new P { X = R(4, L - 4), Y = R(10, L - 6), F = R(0, 6.3), A = R(0, 6.3), V = R(1.2, 2.4), T = R(10, 15), G = R(0, 6.3) };
+                    p = new P { X = R(6, L - 6), Y = R(10, L - 8), F = R(0, 6.3), A = R(0, 6.3), V = R(0.9, 1.6), T = R(5.5, 8), G = R(0, 6.3) };
                     break;
             }
         }
@@ -135,10 +138,15 @@ namespace Utilo.Addons.Clima
                         if (p.Y > L + 8) Novo(ref p, false);
                         break;
                     default:
-                        p.X += (Math.Sin(_t * 0.7 + p.F) + 0.5 * Math.Sin(_t * 1.3 + p.A)) * 4 * dt;
-                        p.Y += (Math.Sin(_t * 0.6 + p.A) + 0.5 * Math.Sin(_t * 1.1 + p.F)) * 3 * dt;
+                        double vx = (Math.Sin(_t * 0.7 + p.F) + 0.5 * Math.Sin(_t * 1.3 + p.A)) * 5;
+                        double vy = (Math.Sin(_t * 0.6 + p.A) + 0.5 * Math.Sin(_t * 1.1 + p.F)) * 3.5;
+                        p.X += vx * dt; p.Y += vy * dt;
+                        double d = Math.Atan2(vy, vx) * 180 / Math.PI - p.Ang;
+                        while (d > 180) d -= 360;
+                        while (d < -180) d += 360;
+                        p.Ang += d * Math.Min(1, dt * 4);
                         p.G += p.V * dt;
-                        p.X = Math.Clamp(p.X, 2, L - 2); p.Y = Math.Clamp(p.Y, 6, L - 4);
+                        p.X = Math.Clamp(p.X, 4, L - 4); p.Y = Math.Clamp(p.Y, 6, L - 5);
                         break;
                 }
             }
@@ -156,7 +164,7 @@ namespace Utilo.Addons.Clima
                 case "neve": _imgs = Flocos.De(32); break;
                 case "chuva": _imgs = Chuva.Riscos(); break;
                 case "folhas": _imgs = FolhasImg.De(v); break;
-                default: _img = Vagalumes.Brilho(v); break;
+                default: _img = Vagalumes.Brilho(v); _corpo = Vagalumes.Corpo(v); break;
             }
         }
 
@@ -186,13 +194,7 @@ namespace Utilo.Addons.Clima
                     break;
                 default:
                     foreach (var p in _p)
-                    {
-                        double g = Vagalumes.Pisca(p.G);
-                        double t = p.T * (0.75 + 0.35 * g);
-                        dc.PushOpacity(g);
-                        dc.DrawImage(_img, new Rect(p.X - t / 2, p.Y - t / 2, t, t));
-                        dc.Pop();
-                    }
+                        Vagalumes.Inseto(dc, _corpo, _img, p.X, p.Y, p.T, p.Ang, Vagalumes.Pisca(p.G), Math.Sin(_t * 38 + p.F) > 0 ? 0 : 1, 1);
                     break;
             }
             dc.DrawRoundedRectangle(null, Contorno, new Rect(0.5, 0.5, L - 1, L - 1), 8.5, 8.5);

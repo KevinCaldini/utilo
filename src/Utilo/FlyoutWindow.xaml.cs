@@ -236,8 +236,9 @@ namespace Utilo
         IntPtr InsertAfter()
         {
             if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
+            // só abaixo da barra se ela estiver "sempre por cima" (senão o painel sairia da faixa de cima)
             var tray = FindWindow("Shell_TrayWnd", null);
-            return tray != IntPtr.Zero ? tray : Native.HWND_TOPMOST;
+            return tray != IntPtr.Zero && (Native.GetWindowLong(tray, -20) & 0x8) != 0 ? tray : Native.HWND_TOPMOST;
         }
 
         // Aberto pela setinha dos ocultos: a janelinha dela ainda some devagar e voltaria por cima do painel.

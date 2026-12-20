@@ -410,7 +410,7 @@ namespace Utilo.Addons.Microfone
             ComputeTarget();
             var h = new WindowInteropHelper(this).Handle;
             var tray = FindWindow("Shell_TrayWnd", null);
-            IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
+            IntPtr after = tray != IntPtr.Zero && (GetWindowLong(tray, -20) & 0x8) != 0 ? tray : new IntPtr(-1);
             int startY = opening ? _ty + fromOffset : (GetWindowRect(h, out var r) ? r.T : _ty);
             Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
             _anim.Start(h, after, _tx, startY, _ty + toOffset, ms, opening, () =>
@@ -440,7 +440,7 @@ namespace Utilo.Addons.Microfone
         void MoveTo(int y)
         {
             var tray = FindWindow("Shell_TrayWnd", null);
-            SetWindowPos(new WindowInteropHelper(this).Handle, tray != IntPtr.Zero ? tray : new IntPtr(-1), _tx, y, 0, 0, 0x0001 | 0x0010);
+            SetWindowPos(new WindowInteropHelper(this).Handle, tray != IntPtr.Zero && (GetWindowLong(tray, -20) & 0x8) != 0 ? tray : new IntPtr(-1), _tx, y, 0, 0, 0x0001 | 0x0010);
         }
 
         double Scale(out RECT wa, out RECT b)

@@ -9,7 +9,7 @@ using System.Windows.Shapes;
 namespace Utilo.Addons.Clima
 {
     /// <summary>
-    /// Controle deslizante de 1 a 100% no visual do Windows 11: trilho fino, parte preenchida em azul de acento e o
+    /// Controle deslizante (mín. a máx., com passo) no visual do Windows 11: trilho fino, parte preenchida em azul de acento e o
     /// botão redondo com o miolo azul que cresce sob o mouse. Arrastar, clicar no trilho ou girar a roda do mouse
     /// em cima (sem clicar antes; a lista de fora não rola). O valor aparece ao lado, na hora.
     /// </summary>
@@ -18,21 +18,27 @@ namespace Utilo.Addons.Clima
         const double Thumb = 20;
         static readonly Brush Acento = Congelar(new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)));
 
-        readonly Action<int> _mudou;
+        readonly Action<double> _mudou;
+        readonly Func<double, string> _texto;
+        readonly double _min, _max, _passo;
         readonly Grid _area = new() { Height = 24, Background = Brushes.Transparent, Cursor = Cursors.Hand };
         readonly Border _fill;
         readonly Grid _thumb;
         readonly Ellipse _miolo;
         readonly TranslateTransform _pos = new();
         readonly TextBlock _valor;
-        int _v;
+        double _v;
 
         static Brush Congelar(Brush b) { b.Freeze(); return b; }
 
         public Barra(string rotulo, int valor, Action<int> mudou)
+            : this(rotulo, 1, 100, 1, valor, v => (int)v + "%", v => mudou((int)Math.Round(v))) { }
+
+        public Barra(string rotulo, double min, double max, double passo, double valor, Func<double, string> texto, Action<double> mudou)
         {
+            _min = min; _max = max; _passo = passo; _texto = texto;
             _mudou = mudou;
-            _v = Math.Clamp(valor, 1, 100);
+            _v = Arredondar(valor);
             Margin = new Thickness(0, 2, 0, 6);
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -62,7 +68,7 @@ namespace Utilo.Addons.Clima
             _area.MouseMove += (_, e) => { if (_area.IsMouseCaptured) Pelo(e); };
             _area.MouseLeftButtonUp += (_, e) => { if (!_area.IsMouseCaptured) return; _area.ReleaseMouseCapture(); Miolo(_area.IsMouseOver ? 1.17 : 1); e.Handled = true; };
             _area.LostMouseCapture += (_, __) => Miolo(_area.IsMouseOver ? 1.17 : 1);
-            _area.MouseWheel += (_, e) => { Definir(_v + Math.Sign(e.Delta)); e.Handled = true; };
+            _area.MouseWheel += (_, e) => { Definir(_v + Math.Sign(e.Delta) * _passo); e.Handled = true; };
             Mostrar();
         }
 
@@ -79,13 +85,15 @@ namespace Utilo.Addons.Clima
             double w = _area.ActualWidth - Thumb;
             if (w <= 0) return;
             double f = Math.Clamp((e.GetPosition(_area).X - Thumb / 2) / w, 0, 1);
-            Definir((int)Math.Round(1 + f * 99));
+            Definir(_min + f * (_max - _min));
         }
 
-        void Definir(int v)
+        double Arredondar(double v) => Math.Clamp(Math.Round((v - _min) / _passo) * _passo + _min, _min, _max);
+
+        void Definir(double v)
         {
-            v = Math.Clamp(v, 1, 100);
-            if (v == _v) return;
+            v = Arredondar(v);
+            if (Math.Abs(v - _v) < 1e-9) return;
             _v = v;
             Mostrar();
             _mudou(v);
@@ -93,9 +101,9 @@ namespace Utilo.Addons.Clima
 
         void Mostrar()
         {
-            _valor.Text = _v + "%";
+            _valor.Text = _texto(_v);
             double w = Math.Max(0, _area.ActualWidth - Thumb);
-            double x = (_v - 1) / 99.0 * w;
+            double x = (_v - _min) / (_max - _min) * w;
             _pos.X = x;
             _fill.Width = Math.Max(0, x + 2);
         }

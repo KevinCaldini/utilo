@@ -59,6 +59,10 @@ namespace Utilo.Addons.MesaLimpa
                 Content = root;
             }
             PreviewKeyDown += OnKey;
+            // gravando o atalho: clicar em qualquer outro lugar (no painel ou fora dele) cancela e mantém o atual
+            PreviewMouseDown += (_, e) => { if (_recording && !(e.OriginalSource is DependencyObject d && Dentro(d, _rec))) Cancelar(); };
+            IsVisibleChanged += (_, __) => { if (!IsVisible) Cancelar(); };
+            Loaded += (_, __) => { var w = Window.GetWindow(this); if (w != null) { w.Deactivated -= OnDeactivated; w.Deactivated += OnDeactivated; } };
             Fill();
         }
 
@@ -185,11 +189,11 @@ namespace Utilo.Addons.MesaLimpa
 
         static readonly int[] Steps = { 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 7200 };
 
-        /// <summary>Tempo para aparecer: roletas de minutos e segundos (a roda do mouse gira cada uma).</summary>
+        /// <summary>Tempo para aparecer: caixinhas compactas de minutos e segundos (a roda do mouse gira cada uma).</summary>
         FrameworkElement Tempo()
         {
             var c = Settings.Current;
-            var g = new Grid { Margin = new Thickness(0, 2, 0, 8) };
+            var g = new Grid { MinHeight = 34 };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = "Tempo para aparecer", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
@@ -239,17 +243,42 @@ namespace Utilo.Addons.MesaLimpa
             _rec.SetResourceReference(StyleProperty, "Pill");
             _rec.Click += (_, __) =>
             {
+                if (_recording) { Cancelar(); return; }
                 _recording = true;
-                ((TextBlock)_rec.Content).Text = "Aperte as teclas...";
-                _rec.Focus();
+                ((TextBlock)_rec.Content).Text = "Pressione um atalho... (Esc cancela)";
+                // as teclas só chegam com a janela ativa e o botão com o foco do teclado
+                Window.GetWindow(this)?.Activate();
+                _rec.Focusable = true;
+                Keyboard.Focus(_rec);
             };
-            _rec.LostKeyboardFocus += (_, __) => { if (_recording) { _recording = false; ((TextBlock)_rec.Content).Text = Gatilhos.Texto(Settings.Current.Atalho); } };
+            _rec.LostKeyboardFocus += (_, __) => Cancelar();
             Grid.SetColumn(_rec, 1); g.Children.Add(_rec);
             sp.Children.Add(g);
             _hkWarn = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x99, 0xA4)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 2), Visibility = Visibility.Collapsed };
             sp.Children.Add(_hkWarn);
             ShowWarn();
             return sp;
+        }
+
+        void OnDeactivated(object s, EventArgs e) => Cancelar();
+
+        static bool Dentro(DependencyObject d, DependencyObject alvo)
+        {
+            for (; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d == alvo) return true;
+            return false;
+        }
+
+        /// <summary>Sai da gravação do atalho sem mudar nada (Esc, clique fora, painel fechou).</summary>
+        void Cancelar()
+        {
+            if (!_recording) return;
+            _recording = false;
+            if (_rec != null)
+            {
+                ((TextBlock)_rec.Content).Text = Gatilhos.Texto(Settings.Current.Atalho);
+                _rec.Focusable = false;
+            }
         }
 
         void ShowWarn()
@@ -265,13 +294,14 @@ namespace Utilo.Addons.MesaLimpa
             if (!_recording) return;
             e.Handled = true;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.Escape) { _recording = false; ((TextBlock)_rec.Content).Text = Gatilhos.Texto(Settings.Current.Atalho); return; }
+            if (key == Key.Escape) { Cancelar(); return; }
             if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
             var m = Keyboard.Modifiers;
             bool win = Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
             int mods = ((m & ModifierKeys.Alt) != 0 ? 1 : 0) | ((m & ModifierKeys.Control) != 0 ? 2 : 0) | ((m & ModifierKeys.Shift) != 0 ? 4 : 0) | (win ? 8 : 0);
             string combo = $"{mods}:{KeyInterop.VirtualKeyFromKey(key)}";
             _recording = false;
+            _rec.Focusable = false;
             var bad = Gatilhos.Validar(combo);
             if (bad != null)
             {

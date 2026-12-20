@@ -24,6 +24,15 @@ namespace Utilo.Addons.Clima
         static bool _running, _looping;
         static double _last;
         static string _sig;
+        static Dispatcher _disp;
+        static bool _agendado;
+
+        static void Agendar()
+        {
+            if (_agendado || _disp == null) return;
+            _agendado = true;
+            _disp.BeginInvoke(DispatcherPriority.Input, new Action(() => { _agendado = false; if (_running) Visibilidade(); }));
+        }
 
         public static void Start()
         {
@@ -35,14 +44,21 @@ namespace Utilo.Addons.Clima
             _rebuild.Tick += (_, __) => { _rebuild.Stop(); Montar(); };
             _confirmar = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
             _confirmar.Tick += (_, __) => { _confirmar.Stop(); if (_running) Visibilidade(); };
-            _proc = (h, ev, hwnd, o, c, t, tm) => { if (_running) Visibilidade(); };
+            _disp = Dispatcher.CurrentDispatcher;
+            // o aviso do Windows só marca e agenda (nada pesado dentro do gancho); vários avisos seguidos viram um só
+            _proc = (h, ev, hwnd, o, c, t, tm) => { if (_running && o == 0) Agendar(); };
             foreach (var (a, b) in new[] { (3u, 3u) /*FOREGROUND*/, (0x16u, 0x17u) /*MINIMIZE*/, (0x0Bu, 0x0Bu) /*MOVESIZEEND*/ })
             {
                 var h = Native.SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0 /*OUTOFCONTEXT: avisa também quando o próprio Utilo ganha o foco*/);
                 if (h != IntPtr.Zero) _hooks.Add(h);
             }
+            // painéis e menus do próprio Utilo aparecendo: confere a camada na hora (o efeito fica sempre atrás deles)
+            var hs = Native.SetWinEventHook(0x8002, 0x8002 /*OBJECT_SHOW*/, IntPtr.Zero, _proc, (uint)Environment.ProcessId, 0, 0);
+            if (hs != IntPtr.Zero) _hooks.Add(hs);
             SystemEvents.DisplaySettingsChanged += OnDisplay;
             SystemEvents.UserPreferenceChanged += OnPref;
+            SystemEvents.PowerModeChanged += OnPower;
+            SystemEvents.SessionSwitch += OnSession;
             Montar();
             _check.Start();
         }
@@ -56,10 +72,15 @@ namespace Utilo.Addons.Clima
             _hooks.Clear();
             SystemEvents.DisplaySettingsChanged -= OnDisplay;
             SystemEvents.UserPreferenceChanged -= OnPref;
+            SystemEvents.PowerModeChanged -= OnPower;
+            SystemEvents.SessionSwitch -= OnSession;
             Limpar();
         }
 
         static void OnDisplay(object s, EventArgs e) => Refazer();
+        // voltou da suspensão ou desbloqueou: a placa de vídeo pode ter sido reiniciada; monta as janelas de novo
+        static void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) _disp?.BeginInvoke(new Action(Refazer)); }
+        static void OnSession(object s, SessionSwitchEventArgs e) { if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect) _disp?.BeginInvoke(new Action(Refazer)); }
         static void OnPref(object s, UserPreferenceChangedEventArgs e) { if (e.Category is UserPreferenceCategory.Desktop or UserPreferenceCategory.General) Refazer(); }
 
         /// <summary>Monitor, escala ou barra mudou: monta de novo (agrupando avisos seguidos).</summary>
@@ -167,8 +188,7 @@ namespace Utilo.Addons.Clima
 
         // ---------------- visibilidade ----------------
 
-        static IntPtr _ancora;          // a janela de trabalho atual (a neve fica logo atrás dela); zero: na frente
-        static DateTime? _fundoDesde;   // desde quando o foco está na barra/Área de Trabalho
+        static IntPtr _ancora;          // a janela de trabalho atual (a camada de trás fica logo atrás dela)
 
         static void Visibilidade()
         {
@@ -176,20 +196,16 @@ namespace Utilo.Addons.Clima
             var c = Settings.Current;
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
             var tipo = Tipo(fg);
-            // a janela de trabalho: muda só com uma janela de verdade em foco, ou com a barra/Área de Trabalho em foco
-            // por um instante (clicar no ícone do Utilo passa pela barra antes do menu abrir: isso não conta)
-            if (tipo == Foco_.App) { _ancora = fg; _fundoDesde = null; }
-            else if (tipo == Foco_.Fundo)
-            {
-                _fundoDesde ??= DateTime.UtcNow;
-                if ((DateTime.UtcNow - _fundoDesde.Value).TotalMilliseconds >= 200) _ancora = IntPtr.Zero;
-                else _confirmar.Start();
-            }
-            else _fundoDesde = null;
+            // a janela de trabalho muda só com uma janela de verdade em foco; Iniciar, barra, Área de Trabalho, menus e
+            // painéis do Utilo não a trocam: ela só perde o foco (e aí o que entra por cima dela passa pela frente)
+            if (tipo == Foco_.App) _ancora = fg;
             if (_ancora != IntPtr.Zero && (!Native.IsWindowVisible(_ancora) || Native.IsIconic(_ancora))) _ancora = IntPtr.Zero;
             var foco = _ancora;
+            bool focado = foco != IntPtr.Zero && fg == foco;
             bool desempenho = c.Desempenho && c.Visibilidade != "todas";
-            IntPtr acima = c.Visibilidade == "desktop" ? AcimaDoFundo() : IntPtr.Zero;
+            bool desktop = c.Visibilidade == "desktop";
+            IntPtr acima = desktop ? AcimaDoFundo() : IntPtr.Zero;
+            IntPtr teto = desktop ? IntPtr.Zero : Teto();
             foreach (var t in _telas)
             {
                 bool show = c.Visibilidade switch
@@ -203,11 +219,44 @@ namespace Utilo.Addons.Clima
                 if (show && desempenho && (AlgumaTelaCheia(t.Monitor) || (c.DesempenhoMaximizadas && AlgumaMaximizada(t.Monitor)))) show = false;
                 if (!show) { t.Esconder(); continue; }
                 t.Mostrar();
-                if (c.Visibilidade == "desktop") t.Fundo(acima);
-                else t.Ordem(foco);
+                t.Ordem(desktop, acima, foco, focado, teto);
             }
             Laco(_telas.Any(t => t.Mostrando));
         }
+
+        /// <summary>
+        /// O "teto" da camada da frente: o painel ou menu mais baixo (na pilha de janelas) que precisa ficar por cima
+        /// do efeito e não é "sempre por cima" (painéis e menus do Utilo, menus e painéis do Windows). Procura de cima
+        /// para baixo até a primeira janela comum. Zero: o alto da faixa comum já basta (as "sempre por cima", como a
+        /// barra, o Iniciar e os painéis que sobem da barra, ficam acima de qualquer forma).
+        /// </summary>
+        static IntPtr Teto()
+        {
+            IntPtr teto = IntPtr.Zero;
+            Native.EnumWindows((h, _) =>
+            {
+                if (!Native.IsWindowVisible(h) || Nossa(h)) return true;
+                if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                long ex = Native.GetWindowLongPtr(h, -20).ToInt64();
+                if ((ex & 0x8) != 0) return true;                 // sempre por cima: já está acima
+                var cls = Native.ClassOf(h);
+                if (cls is "Progman" or "WorkerW") return false;  // chegou no fundo
+                if (Passageira(h, cls, ex)) { teto = h; return true; }
+                return false;                                      // a primeira janela comum: para aqui
+            }, IntPtr.Zero);
+            return teto;
+        }
+
+        static bool Nossa(IntPtr h)
+        {
+            foreach (var t in _telas) if (t.EhNossa(h)) return true;
+            return false;
+        }
+
+        static bool Passageira(IntPtr h, string cls, long ex) =>
+            cls is "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "NotifyIconOverflowWindow"
+                or "tooltips_class32" or "#32768" or "DropDown" or "SysShadow" or "TaskListThumbnailWnd" or "Shell_InputSwitchTopLevelWindow"
+            || (Nosso(h) && (ex & 0x80 /*TOOLWINDOW*/) != 0);
 
         enum Foco_ { App, Fundo, Passageira }
 
@@ -219,7 +268,7 @@ namespace Utilo.Addons.Clima
         static Foco_ Tipo(IntPtr fg)
         {
             if (fg == IntPtr.Zero || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return Foco_.Passageira;
-            foreach (var t in _telas) if (t.Hwnd == fg) return Foco_.Passageira;
+            if (Nossa(fg)) return Foco_.Passageira;
             var cls = Native.ClassOf(fg);
             if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return Foco_.Fundo;
             if (Native.DwmGetWindowAttribute(fg, 14 /*DWMWA_CLOAKED*/, out int cloak, 4) == 0 && cloak != 0) return Foco_.Passageira;
@@ -239,10 +288,9 @@ namespace Utilo.Addons.Clima
         static IntPtr AcimaDoFundo()
         {
             IntPtr ultima = IntPtr.Zero, achada = IntPtr.Zero;
-            var nossas = new HashSet<IntPtr>(_telas.Select(t => t.Hwnd));
             Native.EnumWindows((h, _) =>
             {
-                if (nossas.Contains(h) || !Native.IsWindowVisible(h)) return true;
+                if (Nossa(h) || !Native.IsWindowVisible(h)) return true;
                 var cls = Native.ClassOf(h);
                 if (cls is "Progman" or "WorkerW") { achada = ultima; return false; }
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
@@ -293,7 +341,7 @@ namespace Utilo.Addons.Clima
         static bool TelaCheia(IntPtr fg, IntPtr mon)
         {
             if (fg == IntPtr.Zero || Shell_(fg) || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return false;
-            foreach (var t in _telas) if (t.Hwnd == fg) return false;
+            if (Nossa(fg)) return false;
             if (Native.MonitorFromWindow(fg, 2) != mon) return false;
             var mi = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
             if (!Native.GetMonitorInfo(mon, ref mi) || !Native.GetWindowRect(fg, out var r)) return false;
@@ -351,9 +399,11 @@ namespace Utilo.Addons.Clima
             // o WPF pode avisar mais de uma vez no mesmo quadro: só um passo por quadro da tela
             if (e is RenderingEventArgs re) { if (re.RenderingTime == _ultimo) return; _ultimo = re.RenderingTime; }
             double now = _clock.Elapsed.TotalSeconds;
+            // no máximo ~85 quadros por segundo: em monitores de 120/144/165 Hz desenha um quadro sim, outro não
+            // (60 Hz continua em todos), metade do trabalho e o movimento continua liso
+            if (now - _last < 0.0118) return;
             double dt = Math.Clamp(now - _last, 0, 0.05); // depois de travar ou dormir, não dá saltos
             _last = now;
-            if (dt <= 0) return;
             foreach (var t in _telas)
             {
                 try { t.Quadro(dt); }

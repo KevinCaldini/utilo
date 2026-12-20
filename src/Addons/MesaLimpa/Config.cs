@@ -78,7 +78,8 @@ namespace Utilo.Addons.MesaLimpa
 
         public static void Load()
         {
-            try { if (File.Exists(FilePath)) Current = JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath), Json) ?? new(); }
+            try { var txt = Disk.ReadWithBackup(FilePath, t => { try { return JsonSerializer.Deserialize<Config>(t, Json) != null; } catch (JsonException) { return false; } });
+                if (txt != null) Current = JsonSerializer.Deserialize<Config>(txt, Json) ?? new(); /* gravação interrompida: usa a cópia .bak */ }
             catch (Exception ex) { Shell.Log("ler opções: " + ex.Message); Current = new(); }
             Current.Clamp();
         }

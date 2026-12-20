@@ -64,8 +64,11 @@ namespace Utilo.Addons.Clima
         public int VagalumesQtd { get; set; } = 32;
         /// <summary>Vaga-lumes: velocidade do voo (0,5 a 2).</summary>
         public double VagalumesVelocidade { get; set; } = 1;
-        /// <summary>Vaga-lumes: "dourado", "windows" (cor de destaque do Windows) ou "gelo".</summary>
-        public string VagalumesCor { get; set; } = "dourado";
+        /// <summary>Vaga-lumes: "verde" (padrão), "dourado", "windows" (cor de destaque do Windows) ou "gelo".</summary>
+        public string VagalumesCor { get; set; } = "verde";
+
+        /// <summary>Versão das opções gravadas (para migrar só uma vez).</summary>
+        public int Versao { get; set; }
 
         /// <summary>Pouca/Média/Muita (e Leve/Média/Forte) antigas para a nova escala de 1 a 100%.</summary>
         static int Migrar(double? antigo, double media) =>
@@ -82,16 +85,20 @@ namespace Utilo.Addons.Clima
             ChuvaQtd = Math.Clamp(ChuvaQtd, 1, 100);
             FolhasQtd = Math.Clamp(FolhasQtd, 1, 100);
             VagalumesQtd = Math.Clamp(VagalumesQtd, 1, 100);
-            NeveVelocidade = Math.Clamp(NeveVelocidade, 0.5, 2);
-            ChuvaVelocidade = Math.Clamp(ChuvaVelocidade, 0.5, 2);
-            FolhasVelocidade = Math.Clamp(FolhasVelocidade, 0.5, 2);
-            VagalumesVelocidade = Math.Clamp(VagalumesVelocidade, 0.5, 2);
+            // velocidade: um controle deslizante de 0,25x a 2x (as antigas Lenta/Normal/Rápida eram 0,6/1/1,6 e
+            // continuam valendo como estão)
+            NeveVelocidade = Math.Clamp(NeveVelocidade, 0.25, 2);
+            ChuvaVelocidade = Math.Clamp(ChuvaVelocidade, 0.25, 2);
+            FolhasVelocidade = Math.Clamp(FolhasVelocidade, 0.25, 2);
+            VagalumesVelocidade = Math.Clamp(VagalumesVelocidade, 0.25, 2);
             NeveAltura = Math.Clamp(NeveAltura, 20, 150);
-            if (NeveResolucao is not (16 or 64)) NeveResolucao = 32;
+            NeveResolucao = NeveResolucao <= 0 ? 32 : Math.Clamp(NeveResolucao, 1, 128);
             ChuvaVento = Math.Clamp(ChuvaVento, -30, 30);
             ChuvaAltura = Math.Clamp(ChuvaAltura, 10, 80);
             if (FolhasPaleta is not ("verde" or "secas")) FolhasPaleta = "outono";
-            if (VagalumesCor is not ("windows" or "gelo")) VagalumesCor = "dourado";
+            // v2: os vaga-lumes passaram a ser verdes por padrão
+            if (Versao < 2) { VagalumesCor = "verde"; Versao = 2; }
+            if (VagalumesCor is not ("dourado" or "windows" or "gelo")) VagalumesCor = "verde";
         }
 
         /// <summary>
@@ -111,7 +118,8 @@ namespace Utilo.Addons.Clima
 
         public static void Load()
         {
-            try { if (File.Exists(FilePath)) Current = JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath), Json) ?? new(); }
+            try { var txt = Disk.ReadWithBackup(FilePath, t => { try { return JsonSerializer.Deserialize<Config>(t, Json) != null; } catch (JsonException) { return false; } });
+                if (txt != null) Current = JsonSerializer.Deserialize<Config>(txt, Json) ?? new(); /* gravação interrompida: usa a cópia .bak */ }
             catch (Exception ex) { Shell.Log("ler opções: " + ex.Message); Current = new(); }
             Current.Clamp();
         }
