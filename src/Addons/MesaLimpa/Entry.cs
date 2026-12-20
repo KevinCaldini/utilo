@@ -4,7 +4,7 @@ using System.Windows;
 namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
-    /// Extensão "Mesa Limpa": uma tela calma de vidro fosco por cima de tudo quando o PC fica parado ou no atalho,
+    /// Extensão "Tela de Descanso": uma tela calma de vidro fosco por cima de tudo quando o PC fica parado ou no atalho,
     /// com relógio e downloads em andamento. Parada, só olha a hora do último uso a cada segundo (se ligado) e
     /// espera o atalho; a tela existe só enquanto está aparecendo.
     /// </summary>
@@ -34,7 +34,7 @@ namespace Utilo.Addons.MesaLimpa
 
         /// <summary>
         /// Acionar (ícone no menu da barra, botão de abrir no Utilo): abre o painel lateral com as opções e o botão
-        /// "Ativar Mesa Limpa". Quem mostra a tela é esse botão (ou o atalho e o PC parado).
+        /// "Ativar Tela de Descanso". Quem mostra a tela é esse botão (ou o atalho e o PC parado).
         /// </summary>
         public static void Launch() => Options();
 
@@ -52,7 +52,7 @@ namespace Utilo.Addons.MesaLimpa
         static void Ensure()
         {
             if (_panel != null) return;
-            _panel = new PanelWindow { Title = "Mesa Limpa" };
+            _panel = new PanelWindow { Title = "Tela de Descanso" };
             _view = new MesaView(_panel);
             _panel.Body = _view;
             _panel.Hidden += Settings.Flush;

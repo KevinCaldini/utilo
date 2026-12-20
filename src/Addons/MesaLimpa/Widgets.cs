@@ -12,7 +12,7 @@ using System.Windows.Threading;
 namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
-    /// Um módulo que aparece na Mesa Limpa. Outras extensões podem registrar os seus com WidgetRegistry.Register:
+    /// Um módulo que aparece na Tela de Descanso. Outras extensões podem registrar os seus com WidgetRegistry.Register:
     /// eles entram sozinhos na lista das configurações (ligar, ordem e lado).
     /// </summary>
     public interface IMesaWidget
@@ -25,13 +25,13 @@ namespace Utilo.Addons.MesaLimpa
         string LadoPadrao { get; }
         /// <summary>Cria o desenho para uma exibição. idleSince: desde quando o PC está parado; preview: na prévia.</summary>
         FrameworkElement Criar(DateTime idleSince, bool preview);
-        /// <summary>Para tudo o que Criar começou (timers, leituras). Chamado quando a Mesa Limpa some.</summary>
+        /// <summary>Para tudo o que Criar começou (timers, leituras). Chamado quando a Tela de Descanso some.</summary>
         void Parar();
     }
 
     public static class WidgetRegistry
     {
-        static readonly List<IMesaWidget> _all = new() { new TimerWidget(), new DownloadsWidget() };
+        static readonly List<IMesaWidget> _all = new() { new RelogioWidget(), new TimerWidget(), new DownloadsWidget(), new MidiaWidget() };
         public static IReadOnlyList<IMesaWidget> All => _all;
         public static event Action Changed;
 
@@ -68,15 +68,15 @@ namespace Utilo.Addons.MesaLimpa
         };
     }
 
-    // =========================================================== Timer
+    // =========================================================== Relógio e Data
 
-    /// <summary>Relógio grande com a data e, embaixo, há quanto tempo o PC está parado.</summary>
-    sealed class TimerWidget : IMesaWidget
+    /// <summary>Hora grande e a data por extenso, em português.</summary>
+    sealed class RelogioWidget : IMesaWidget
     {
         DispatcherTimer _t;
-        public string Id => "timer";
-        public string Nome => "Timer";
-        public string Glyph => "\uE916";
+        public string Id => "relogio";
+        public string Nome => "Relógio e Data";
+        public string Glyph => "\uE823";
         public string LadoPadrao => "esquerda";
 
         public FrameworkElement Criar(DateTime idleSince, bool preview)
@@ -86,9 +86,7 @@ namespace Utilo.Addons.MesaLimpa
             var clock = W.T("", 96, 1, FontWeights.SemiBold, W.Display);
             clock.Margin = new Thickness(-4, 0, 0, -6);
             var date = W.T("", 20, 0.9);
-            var away = W.T("", 15, 0.75);
-            away.Margin = new Thickness(0, 10, 0, 0);
-            sp.Children.Add(clock); sp.Children.Add(date); sp.Children.Add(away);
+            sp.Children.Add(clock); sp.Children.Add(date);
             var pt = new System.Globalization.CultureInfo("pt-BR");
             void Tick()
             {
@@ -96,9 +94,6 @@ namespace Utilo.Addons.MesaLimpa
                 clock.Text = now.ToString("HH:mm", pt);
                 var d = now.ToString("dddd, d 'de' MMMM", pt);
                 date.Text = char.ToUpper(d[0], pt) + d.Substring(1);
-                var el = now - idleSince;
-                if (el < TimeSpan.Zero) el = TimeSpan.Zero;
-                away.Text = "Parado há " + (el.TotalHours >= 1 ? $"{(int)el.TotalHours}:{el.Minutes:00}:{el.Seconds:00}" : $"{el.Minutes:00}:{el.Seconds:00}");
             }
             Tick();
             _t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -108,6 +103,133 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         public void Parar() { _t?.Stop(); _t = null; }
+    }
+
+    // =========================================================== Timer
+
+    /// <summary>
+    /// Há quanto tempo o PC está parado: um anel translúcido com os segundos andando dentro (o arco avança a cada
+    /// segundo e fecha a volta no minuto) e, ao lado, o tempo escrito por extenso.
+    /// </summary>
+    sealed class TimerWidget : IMesaWidget
+    {
+        DispatcherTimer _t;
+        public string Id => "timer";
+        public string Nome => "Timer";
+        public string Glyph => "\uE916";
+        public string LadoPadrao => "esquerda";
+
+        const double Lado = 76, Espessura = 4;
+
+        public FrameworkElement Criar(DateTime idleSince, bool preview)
+        {
+            Parar();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+
+            var ring = new Grid { Width = Lado, Height = Lado, VerticalAlignment = VerticalAlignment.Center };
+            ring.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Stroke = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)), StrokeThickness = Espessura,
+                Fill = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
+            });
+            var arc = new System.Windows.Shapes.Path
+            {
+                Stroke = Brushes.White, StrokeThickness = Espessura, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 3, ShadowDepth = 0, Opacity = 0.35 },
+            };
+            ring.Children.Add(arc);
+            var unidade = W.T("", 26, 1, FontWeights.SemiBold, W.Display);
+            unidade.HorizontalAlignment = HorizontalAlignment.Center; unidade.VerticalAlignment = VerticalAlignment.Center; unidade.Margin = new Thickness(0, -6, 0, 0);
+            var sufixo = W.T("s", 11, 0.7);
+            sufixo.HorizontalAlignment = HorizontalAlignment.Center; sufixo.VerticalAlignment = VerticalAlignment.Bottom; sufixo.Margin = new Thickness(0, 0, 0, 15);
+            ring.Children.Add(unidade); ring.Children.Add(sufixo);
+            row.Children.Add(ring);
+
+            var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
+            txt.Children.Add(W.T("Parado há", 13, 0.72));
+            var escrito = W.T("", 20, 0.95);
+            escrito.Margin = new Thickness(0, 2, 0, 0);
+            txt.Children.Add(escrito);
+            row.Children.Add(txt);
+
+            // o arco anda suave entre um segundo e o outro (não salta)
+            double atual = 0;
+            var anim = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+            DateTime inicio = idleSince;
+            void Desenhar()
+            {
+                var el = DateTime.Now - inicio;
+                if (el < TimeSpan.Zero) el = TimeSpan.Zero;
+                double alvo = (el.TotalSeconds % 60) / 60.0;
+                // na virada do minuto fecha a volta e recomeça do zero
+                atual = alvo < atual - 0.5 ? alvo : atual + (alvo - atual) * 0.35;
+                arc.Data = Arco(atual);
+            }
+            void Tick()
+            {
+                var el = DateTime.Now - inicio;
+                if (el < TimeSpan.Zero) el = TimeSpan.Zero;
+                unidade.Text = el.Seconds.ToString();
+                escrito.Text = Duracao.Escrever(el);
+            }
+            Tick(); Desenhar();
+            _t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _t.Tick += (_, __) => Tick();
+            _t.Start();
+            anim.Tick += (_, __) => Desenhar();
+            anim.Start();
+            _anim = anim;
+            return row;
+        }
+
+        DispatcherTimer _anim;
+
+        static Geometry Arco(double frac)
+        {
+            frac = Math.Clamp(frac, 0, 0.9999);
+            double r = (Lado - Espessura) / 2, c = Lado / 2;
+            if (frac < 0.002) return Geometry.Empty;
+            double a = frac * 2 * Math.PI;
+            var ini = new Point(c, c - r);
+            var fim = new Point(c + r * Math.Sin(a), c - r * Math.Cos(a));
+            var fig = new PathFigure { StartPoint = ini, IsClosed = false };
+            fig.Segments.Add(new ArcSegment(fim, new Size(r, r), 0, frac > 0.5, SweepDirection.Clockwise, true));
+            var g = new PathGeometry(); g.Figures.Add(fig); g.Freeze();
+            return g;
+        }
+
+        public void Parar() { _t?.Stop(); _t = null; _anim?.Stop(); _anim = null; }
+    }
+
+    /// <summary>Tempo por extenso em português, com as unidades aparecendo conforme o tempo passa.</summary>
+    public static class Duracao
+    {
+        static string N(long n, string um, string varios) => n + " " + (n == 1 ? um : varios);
+
+        /// <summary>
+        /// "42 segundos", "5 min e 12 s", "2 horas, 14 min e 30 s", "1 dia, 22 horas, 15 min e 8 s",
+        /// "1 mês, 3 dias, 4 horas e 12 min" (um mês = 30 dias; a partir de um mês os segundos saem).
+        /// Unidades zeradas no meio ficam de fora.
+        /// </summary>
+        public static string Escrever(TimeSpan t)
+        {
+            if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+            long total = (long)t.TotalSeconds;
+            if (total < 60) return N(total, "segundo", "segundos");
+            long meses = total / (30L * 86400); total %= 30L * 86400;
+            long dias = total / 86400; total %= 86400;
+            long horas = total / 3600; total %= 3600;
+            long min = total / 60, seg = total % 60;
+            var partes = new List<string>();
+            if (meses > 0) partes.Add(N(meses, "mês", "meses"));
+            if (dias > 0) partes.Add(N(dias, "dia", "dias"));
+            if (horas > 0) partes.Add(N(horas, "hora", "horas"));
+            if (min > 0) partes.Add(min + " min");
+            if (seg > 0 && meses == 0) partes.Add(seg + " s");
+            if (partes.Count == 0) partes.Add(N(meses * 30 + dias, "dia", "dias"));
+            if (partes.Count == 1) return partes[0];
+            return string.Join(", ", partes.Take(partes.Count - 1)) + " e " + partes[^1];
+        }
     }
 
     // =========================================================== Downloads

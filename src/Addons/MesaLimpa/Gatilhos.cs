@@ -6,7 +6,7 @@ using System.Windows.Threading;
 namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
-    /// O que faz a Mesa Limpa aparecer: o PC parado (GetLastInputInfo a cada segundo, sem gancho de teclado ou mouse)
+    /// O que faz a Tela de Descanso aparecer: o PC parado (GetLastInputInfo a cada segundo, sem gancho de teclado ou mouse)
     /// e o atalho de teclado (RegisterHotKey; com a tecla Windows, pelo gancho de teclado, que pega antes do Windows).
     /// </summary>
     sealed class Gatilhos : IDisposable

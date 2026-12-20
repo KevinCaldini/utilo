@@ -14,7 +14,7 @@ using System.Windows.Media.Imaging;
 namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
-    /// Os fundos da Mesa Limpa, preparados fora da tela (numa linha de trabalho separada): foto, leitura de arquivo e
+    /// Os fundos da Tela de Descanso, preparados fora da tela (numa linha de trabalho separada): foto, leitura de arquivo e
     /// desfoque acontecem antes de a animação começar, então ela já começa lisa no primeiro quadro.
     ///
     /// Papel de parede atual, nesta ordem:
@@ -330,7 +330,7 @@ namespace Utilo.Addons.MesaLimpa
                     conv.CopyPixels(buf, w * 4, 0);
                     r = Desfocado(buf, w, h, Math.Max(2, w / 64));
                 }
-                // não guarda a imagem: com a Mesa Limpa fora da tela, nada dela fica na memória
+                // não guarda a imagem: com a Tela de Descanso fora da tela, nada dela fica na memória
                 return r;
             }
             catch (Exception ex) { Shell.Log("imagem de fundo: " + ex.Message); return null; }

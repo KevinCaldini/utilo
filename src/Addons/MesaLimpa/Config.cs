@@ -57,6 +57,21 @@ namespace Utilo.Addons.MesaLimpa
             if (!Animacoes.Presets.ContainsKey(Animacao ?? "")) Animacao = "fade";
             Widgets ??= new();
             Widgets.RemoveAll(w => w == null || string.IsNullOrEmpty(w.Id));
+            // até a versão 2 o "timer" era o relógio com a data e o tempo parado juntos: vira "Relógio e Data" no
+            // mesmo lugar (mesmo lado, mesma ordem, ligado do mesmo jeito) e o "Timer" novo logo abaixo
+            if (Versao < 3)
+            {
+                var ord0 = Widgets.OrderBy(w => w.Ordem).ToList();
+                int i = ord0.FindIndex(w => w.Id == "timer");
+                if (i >= 0 && !ord0.Any(w => w.Id == "relogio"))
+                {
+                    var t = ord0[i];
+                    ord0.Insert(i, new WidgetCfg { Id = "relogio", Ligado = t.Ligado, Lado = t.Lado });
+                    for (int k = 0; k < ord0.Count; k++) ord0[k].Ordem = k;
+                    Widgets = ord0;
+                }
+                Versao = 3;
+            }
             // widgets novos (de outras extensões, por exemplo) entram no fim da lista
             foreach (var w in WidgetRegistry.All)
                 if (!Widgets.Any(x => x.Id == w.Id))

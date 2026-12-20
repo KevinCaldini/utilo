@@ -101,7 +101,7 @@ namespace Utilo.Addons.MesaLimpa
     }
 
     /// <summary>
-    /// A Mesa Limpa: uma janela por monitor cobrindo tudo, com o fundo escolhido (a tela de agora, o papel de parede
+    /// A Tela de Descanso: uma janela por monitor cobrindo tudo, com o fundo escolhido (a tela de agora, o papel de parede
     /// atual, uma imagem ou um GIF), o vidro fosco quase transparente por cima e os widgets no monitor principal.
     /// Some com qualquer tecla, clique ou movimento de mouse de verdade. Ao sumir, solta tudo (janelas, imagens, GIF).
     /// </summary>
@@ -230,7 +230,7 @@ namespace Utilo.Addons.MesaLimpa
             var win = new Window
             {
                 WindowStyle = WindowStyle.None, AllowsTransparency = false, Background = Brushes.Black, ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false, Topmost = true, Title = "Mesa Limpa", WindowStartupLocation = WindowStartupLocation.Manual,
+                ShowInTaskbar = false, Topmost = true, Title = "Tela de Descanso", WindowStartupLocation = WindowStartupLocation.Manual,
                 Left = -32000, Top = -32000, Width = 100, Height = 100, Cursor = Cursors.None, Tag = s.Primary,
             };
             var root = new Grid { ClipToBounds = true };

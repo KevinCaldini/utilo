@@ -5,86 +5,174 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
-    /// Configurações da Mesa Limpa. A mesma tela vai dentro do Utilo (tela da extensão) e no painel que sobe da
-    /// barra de tarefas (com título e voltar).
+    /// Configurações da Tela de Descanso. A mesma tela vai dentro do Utilo (tela da extensão) e no painel que sobe da
+    /// barra de tarefas. Compacta: na principal só o fundo e os widgets; o resto (quando aparece, como sair e a
+    /// animação) fica na engrenagem, numa tela que entra deslizando da direita.
     /// </summary>
     sealed class MesaView : UserControl
     {
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+        static readonly Duration Deslize = new(TimeSpan.FromMilliseconds(260));
         readonly StackPanel _page = new();
+        readonly StackPanel _cfg = new();
         readonly PanelWindow _panel;
+        readonly Grid _host = new() { ClipToBounds = true };
+        readonly FrameworkElement _mainView, _cfgView;
+        readonly TextBlock _title = new() { Margin = new Thickness(12, 0, 8, 1) };
         Action _back;
-        Button _backBtn;
+        Button _backBtn, _play, _gear;
         FrameworkElement _headIcon;
-        ScrollViewer _scroll;
+        bool _naConfig;
         bool _recording;
         Button _rec;
         TextBlock _hkWarn;
 
-        /// <param name="panel">null: dentro do Utilo (sem cabeçalho e sem rolagem própria).</param>
+        /// <param name="panel">null: dentro do Utilo (sem título e sem rolagem própria).</param>
         public MesaView(PanelWindow panel)
         {
             _panel = panel;
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.MesaLimpa;component/Theme.xaml") });
-            if (panel == null)
-            {
-                Content = _page;
-            }
-            else
-            {
-                _page.Margin = new Thickness(12, 0, 12, 24);
-                var root = new Grid();
-                root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                root.RowDefinitions.Add(new RowDefinition());
-                var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
-                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                head.ColumnDefinitions.Add(new ColumnDefinition());
-                _headIcon = AppIcon();
-                head.Children.Add(_headIcon);
-                _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
-                _backBtn.SetResourceReference(StyleProperty, "IconButton");
-                _backBtn.Click += (_, __) => GoBack();
-                head.Children.Add(_backBtn);
-                var title = new TextBlock { Text = "Mesa Limpa", Margin = new Thickness(12, 0, 8, 1) };
-                title.SetResourceReference(StyleProperty, "PageTitle");
-                Grid.SetColumn(title, 1); head.Children.Add(title);
-                root.Children.Add(head);
-                _scroll = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-                _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
-                Grid.SetRow(_scroll, 1); root.Children.Add(_scroll);
-                Content = root;
-            }
+            var root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = panel == null ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
+
+            // ---- cabeçalho: ícone e título à esquerda; ativar e engrenagem à direita
+            var head = new Grid { Margin = panel == null ? new Thickness(0, 0, 0, 8) : new Thickness(18, 14, 12, 10), MinHeight = 28 };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _headIcon = AppIcon();
+            _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
+            _backBtn.SetResourceReference(StyleProperty, "IconButton");
+            _backBtn.Click += (_, __) => GoBack();
+            if (panel != null) head.Children.Add(_headIcon);
+            head.Children.Add(_backBtn);
+            _title.SetResourceReference(StyleProperty, "PageTitle");
+            Grid.SetColumn(_title, 1); head.Children.Add(_title);
+            _play = IconBtn("\uE768", "Ativar Tela de Descanso", Alternar);
+            _play.Width = _play.Height = 32;
+            ((TextBlock)_play.Content).FontSize = 13;
+            Grid.SetColumn(_play, 2); head.Children.Add(_play);
+            _gear = IconBtn("\uE713", "Configurações", () => Ir(true));
+            _gear.Width = _gear.Height = 32;
+            ((TextBlock)_gear.Content).FontSize = 13;
+            _gear.Margin = new Thickness(2, 0, 0, 0);
+            Grid.SetColumn(_gear, 3); head.Children.Add(_gear);
+            root.Children.Add(head);
+
+            // ---- as duas telas, uma de cada vez, deslizando
+            _page.Margin = _cfg.Margin = panel == null ? new Thickness(0) : new Thickness(12, 0, 12, 24);
+            _mainView = Tela(_page, panel != null);
+            _cfgView = Tela(_cfg, panel != null);
+            _cfgView.Visibility = Visibility.Collapsed;
+            _host.Children.Add(_mainView);
+            _host.Children.Add(_cfgView);
+            Grid.SetRow(_host, 1); root.Children.Add(_host);
+            Content = root;
+            Cabecalho();
+
             PreviewKeyDown += OnKey;
             // gravando o atalho: clicar em qualquer outro lugar (no painel ou fora dele) cancela e mantém o atual
             PreviewMouseDown += (_, e) => { if (_recording && !(e.OriginalSource is DependencyObject d && Dentro(d, _rec))) Cancelar(); };
-            IsVisibleChanged += (_, __) => { if (!IsVisible) Cancelar(); };
-            Loaded += (_, __) => { var w = Window.GetWindow(this); if (w != null) { w.Deactivated -= OnDeactivated; w.Deactivated += OnDeactivated; } };
+            IsVisibleChanged += (_, __) => { if (!IsVisible) Cancelar(); else EstadoPlay(); };
+            Loaded += (_, __) =>
+            {
+                var w = Window.GetWindow(this); if (w != null) { w.Deactivated -= OnDeactivated; w.Deactivated += OnDeactivated; }
+                Mesa.Fechou -= EstadoPlay; Mesa.Fechou += EstadoPlay;
+                EstadoPlay();
+            };
+            Unloaded += (_, __) => Mesa.Fechou -= EstadoPlay;
             Fill();
+        }
+
+        static FrameworkElement Tela(StackPanel conteudo, bool rolagem)
+        {
+            FrameworkElement v = conteudo;
+            if (rolagem)
+            {
+                var sv = new ScrollViewer { Content = conteudo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+                sv.SetResourceReference(StyleProperty, "OverlayScroll");
+                v = sv;
+            }
+            v.RenderTransform = new TranslateTransform();
+            v.VerticalAlignment = VerticalAlignment.Top;
+            return v;
         }
 
         public void Prepare(Action back)
         {
             _back = back;
-            if (_backBtn != null) _backBtn.Visibility = back != null ? Visibility.Visible : Visibility.Collapsed;
-            if (_headIcon != null) _headIcon.Visibility = back != null ? Visibility.Collapsed : Visibility.Visible;
+            Ir(false, animar: false);
             Fill();
-            _scroll?.ScrollToTop();
+            (_mainView as ScrollViewer)?.ScrollToTop();
         }
 
         void GoBack()
         {
+            if (_naConfig) { Ir(false); return; }
             if (_back == null) { _panel?.HidePanel(); return; }
             _back();
             _panel?.HideNow();
         }
 
+        void Cabecalho()
+        {
+            _title.Text = _naConfig ? "Configurações" : _panel != null ? "Tela de Descanso" : "";
+            bool voltar = _naConfig || _back != null;
+            _backBtn.Visibility = voltar ? Visibility.Visible : Visibility.Collapsed;
+            _headIcon.Visibility = voltar ? Visibility.Collapsed : Visibility.Visible;
+            _gear.Visibility = _naConfig ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Troca entre a tela principal e a da engrenagem: ao avançar a atual sai para a esquerda e a nova entra pela
+        /// direita; ao voltar, o inverso.
+        /// </summary>
+        void Ir(bool config, bool animar = true)
+        {
+            Cancelar();
+            if (_naConfig == config) { if (!animar) Posicionar(); return; }
+            _naConfig = config;
+            Cabecalho();
+            var entra = config ? _cfgView : _mainView;
+            var sai = config ? _mainView : _cfgView;
+            if (!animar || !IsVisible || _host.ActualWidth <= 0) { Posicionar(); return; }
+            double w = _host.ActualWidth, dir = config ? 1 : -1;
+            (entra as ScrollViewer)?.ScrollToTop();
+            entra.Visibility = Visibility.Visible;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            ((TranslateTransform)entra.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(dir * w, 0, Deslize) { EasingFunction = ease });
+            entra.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Deslize) { EasingFunction = ease });
+            var fora = new DoubleAnimation(0, -dir * w, Deslize) { EasingFunction = ease };
+            fora.Completed += (_, __) => { if (_naConfig == config) Posicionar(); };
+            ((TranslateTransform)sai.RenderTransform).BeginAnimation(TranslateTransform.XProperty, fora);
+            sai.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, Deslize) { EasingFunction = ease });
+        }
+
+        /// <summary>Sem animação: só a tela certa aparece, no lugar.</summary>
+        void Posicionar()
+        {
+            Cabecalho();
+            foreach (var v in new[] { _mainView, _cfgView })
+            {
+                bool on = v == (_naConfig ? _cfgView : _mainView);
+                ((TranslateTransform)v.RenderTransform).BeginAnimation(TranslateTransform.XProperty, null);
+                ((TranslateTransform)v.RenderTransform).X = 0;
+                v.BeginAnimation(OpacityProperty, null);
+                v.Opacity = 1;
+                v.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
         void Fill()
         {
-            try { Montar(); }
+            try { Montar(); MontarConfig(); }
             catch (Exception ex)
             {
                 // nunca deixa o painel em branco: mostra o aviso no lugar e grava no registro
@@ -94,59 +182,36 @@ namespace Utilo.Addons.MesaLimpa
             }
         }
 
+        /// <summary>Tela principal: o fundo e os widgets.</summary>
         void Montar()
         {
             var c = Settings.Current;
             _page.Children.Clear();
 
-            // ---- ativar agora
-            var go = Pill("Ativar Mesa Limpa", "\uE768", Ativar);
-            go.SetResourceReference(StyleProperty, "AccentPill");
-            go.HorizontalAlignment = HorizontalAlignment.Stretch;
-            go.Margin = new Thickness(0, 4, 0, 2);
-            _page.Children.Add(go);
-
-            // ---- quando aparece
-            _page.Children.Add(Section("Quando aparece"));
-            var act = new StackPanel();
-            act.Children.Add(Tempo());
-            act.Children.Add(SwitchRow("Quando o PC ficar parado", c.Ocioso, on => { c.Ocioso = on; Save(); }));
-            act.Children.Add(SwitchRow("Não aparecer sobre jogos e tela cheia", c.RespeitarTelaCheia, on => { c.RespeitarTelaCheia = on; Save(); }));
-            act.Children.Add(Divider());
-            act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
-            act.Children.Add(HotkeyRow());
-            _page.Children.Add(Card(act));
-
-            // ---- animação
-            _page.Children.Add(Section("Animação"));
-            _page.Children.Add(Card(Options("anim", c.Animacao, id => { c.Animacao = id; Save(); },
-                Animacoes.Presets.Select(kv => (kv.Key, kv.Value.Nome, (FrameworkElement)Glyph(kv.Key == "fade" ? "\uE81E" : "\uE71E", 15, "#A78BFA"))).ToArray())));
-
             // ---- fundo
             _page.Children.Add(Section("Fundo"));
             var bg = new StackPanel();
-            bg.Children.Add(Options("fundo", c.Fundo, id => { c.Fundo = id; Save(); Fill(); },
-                ("papel", "Papel de parede atual", Glyph("\uE91B", 15, "#5EEAD4")),
-                ("tela", "Tela atual", Glyph("\uE7F4", 15, "#4CC2FF")),
-                ("imagem", "Imagem", Glyph("\uEB9F", 15, "#FCD34D")),
-                ("gif", "GIF animado", Glyph("\uE8B2", 15, "#F472B6"))));
+            var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(-3) };
+            foreach (var (id, text, glyph, cor) in new[]
+            {
+                ("papel", "Papel de parede atual", "\uE91B", "#5EEAD4"),
+                ("tela", "Tela atual", "\uE7F4", "#4CC2FF"),
+                ("imagem", "Imagem", "\uEB9F", "#FCD34D"),
+                ("gif", "GIF animado", "\uE8B2", "#F472B6"),
+            })
+                tiles.Children.Add(Tile(text, glyph, cor, c.Fundo == id, () => { if (c.Fundo == id) return; c.Fundo = id; Save(); Fill(); }));
+            bg.Children.Add(tiles);
             if (c.Fundo == "imagem") bg.Children.Add(FileRow(c.Imagem, "Imagens|*.png;*.jpg;*.jpeg;*.bmp;*.webp", p => { c.Imagem = p; Save(); Fill(); }));
             if (c.Fundo == "gif") bg.Children.Add(FileRow(c.Gif, "GIF animado|*.gif", p => { c.Gif = p; Save(); Fill(); }));
             bg.Children.Add(Divider());
             bg.Children.Add(SwitchRow("Vidro fosco", c.Vidro, on => { c.Vidro = on; Save(); }));
             _page.Children.Add(Card(bg));
 
-            // ---- como sair
-            _page.Children.Add(Section("Como sair"));
-            _page.Children.Add(Card(Options("saida", c.Saida, id => { c.Saida = id; Save(); },
-                ("mouse", "Mover o mouse", Glyph("\uE962", 15, "#4CC2FF")),
-                ("clique", "Clicar na tela", Glyph("\uE8B0", 15, "#FCD34D")))));
-
             // ---- widgets
             _page.Children.Add(Section("Widgets"));
             var wl = new StackPanel();
             // posição de todos os widgets juntos, na altura da tela
-            var vg = new Grid { MinHeight = 34, Margin = new Thickness(0, 0, 0, 6) };
+            var vg = new Grid { MinHeight = 32, Margin = new Thickness(0, 0, 0, 4) };
             vg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             vg.ColumnDefinitions.Add(new ColumnDefinition());
             vg.Children.Add(new TextBlock { Text = "Posição na tela", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) });
@@ -154,29 +219,83 @@ namespace Utilo.Addons.MesaLimpa
             vs.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(vs, 1); vg.Children.Add(vs);
             wl.Children.Add(vg);
-            wl.Children.Add(Divider());
             var ordered = c.Widgets.OrderBy(w => w.Ordem).ToList();
             for (int i = 0; i < ordered.Count; i++)
             {
                 var wc = ordered[i];
                 var def = WidgetRegistry.Find(wc.Id);
                 if (def == null) continue;
-                if (i > 0) wl.Children.Add(Divider());
+                wl.Children.Add(Divider());
                 wl.Children.Add(WidgetRow(def, wc, i, ordered.Count));
             }
             _page.Children.Add(Card(wl));
-
         }
 
-        /// <summary>Fecha o painel (sem ele aparecer na foto) e mostra a Mesa Limpa.</summary>
-        void Ativar()
+        /// <summary>Tela da engrenagem: quando aparece, como sair e a animação.</summary>
+        void MontarConfig()
         {
+            var c = Settings.Current;
+            _cfg.Children.Clear();
+
+            _cfg.Children.Add(Section("Quando aparece"));
+            var act = new StackPanel();
+            act.Children.Add(Tempo());
+            act.Children.Add(SwitchRow("Quando o PC ficar parado", c.Ocioso, on => { c.Ocioso = on; Save(); }));
+            act.Children.Add(SwitchRow("Não aparecer sobre jogos e tela cheia", c.RespeitarTelaCheia, on => { c.RespeitarTelaCheia = on; Save(); }));
+            act.Children.Add(Divider());
+            act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
+            act.Children.Add(HotkeyRow());
+            _cfg.Children.Add(Card(act));
+
+            _cfg.Children.Add(Section("Como sair"));
+            _cfg.Children.Add(Card(Segmentos(c.Saida, new[] { ("mouse", "Mover o mouse"), ("clique", "Clicar na tela") }, id => { c.Saida = id; Save(); MontarConfig(); }, new Thickness(0))));
+
+            _cfg.Children.Add(Section("Animação"));
+            _cfg.Children.Add(Card(Segmentos(c.Animacao, Animacoes.Presets.Select(kv => (kv.Key, kv.Value.Nome)).ToArray(), id => { c.Animacao = id; Save(); MontarConfig(); }, new Thickness(0))));
+        }
+
+        /// <summary>Um quadrado do fundo: ícone colorido em cima e o nome embaixo; o escolhido ganha a borda azul.</summary>
+        static FrameworkElement Tile(string text, string glyph, string cor, bool on, Action pick)
+        {
+            var normal = new SolidColorBrush(on ? Color.FromArgb(0x1F, 0x4C, 0xC2, 0xFF) : Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF));
+            var hover = new SolidColorBrush(on ? Color.FromArgb(0x2B, 0x4C, 0xC2, 0xFF) : Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF));
+            var b = new Border
+            {
+                Margin = new Thickness(3), MinHeight = 62, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                Background = normal.Clone(),
+                BorderBrush = new SolidColorBrush(on ? Color.FromRgb(0x4C, 0xC2, 0xFF) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
+                Padding = new Thickness(8, 9, 8, 9),
+            };
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var ic = Glyph(glyph, 17, cor); ic.Margin = new Thickness(0, 0, 0, 6);
+            sp.Children.Add(ic);
+            sp.Children.Add(new TextBlock { Text = text, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2)) });
+            b.Child = sp;
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, hover);
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, normal);
+            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; pick(); };
+            return b;
+        }
+
+        /// <summary>Ativa (fechando o painel antes, para ele não aparecer na foto) ou, se já estiver na tela, sai.</summary>
+        void Alternar()
+        {
+            if (Mesa.Visivel) { Mesa.Esconder(); return; }
             Settings.Flush();
             if (_panel == null) { Mesa.Mostrar(DateTime.Now, false); return; }
             _panel.HideNow();
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
             t.Tick += (_, __) => { t.Stop(); Mesa.Mostrar(DateTime.Now, false); };
             t.Start();
+        }
+
+        /// <summary>Play quando está fora da tela; Stop quando está na tela.</summary>
+        void EstadoPlay()
+        {
+            if (_play == null) return;
+            bool on = Mesa.Visivel;
+            ((TextBlock)_play.Content).Text = on ? "\uE71A" : "\uE768";
+            _play.ToolTip = on ? "Sair da Tela de Descanso" : "Ativar Tela de Descanso";
         }
 
         static void Save()
@@ -186,8 +305,6 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         // ---------------- tempo parado ----------------
-
-        static readonly int[] Steps = { 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 7200 };
 
         /// <summary>Tempo para aparecer: caixinhas compactas de minutos e segundos (a roda do mouse gira cada uma).</summary>
         FrameworkElement Tempo()
@@ -200,33 +317,6 @@ namespace Utilo.Addons.MesaLimpa
             var pk = new TempoPicker { Segundos = c.OciosoSegundos, VerticalAlignment = VerticalAlignment.Center };
             pk.Changed += () => { c.OciosoSegundos = pk.Segundos; Settings.Touch(); }; // gravação já é adiada (sem gravar a cada giro)
             Grid.SetColumn(pk, 1); g.Children.Add(pk);
-            return g;
-        }
-
-        FrameworkElement Stepper()
-        {
-            var c = Settings.Current;
-            var g = new Grid { MinHeight = 34, Margin = new Thickness(0, 2, 0, 2) };
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(new TextBlock { Text = "Depois de", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.85 });
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var val = new TextBlock { FontSize = 13, MinWidth = 76, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            void Show() => val.Text = c.OciosoSegundos < 60 ? $"{c.OciosoSegundos} s" : c.OciosoSegundos < 3600 ? $"{c.OciosoSegundos / 60} min" : $"{c.OciosoSegundos / 3600} h";
-            void Move(int dir)
-            {
-                int i = Array.FindIndex(Steps, s => s >= c.OciosoSegundos);
-                if (i < 0) i = Steps.Length - 1;
-                if (Steps[i] != c.OciosoSegundos && dir < 0) i++;
-                i = Math.Clamp(i + dir, 0, Steps.Length - 1);
-                c.OciosoSegundos = Steps[i];
-                Show(); Save();
-            }
-            var minus = IconBtn("\uE738", "Menos", () => Move(-1));
-            var plus = IconBtn("\uE710", "Mais", () => Move(1));
-            sp.Children.Add(minus); sp.Children.Add(val); sp.Children.Add(plus);
-            Show();
-            Grid.SetColumn(sp, 1); g.Children.Add(sp);
             return g;
         }
 
@@ -414,29 +504,6 @@ namespace Utilo.Addons.MesaLimpa
             sw.Unchecked += (_, __) => set(false);
             Grid.SetColumn(sw, 1); line.Children.Add(sw);
             return line;
-        }
-
-        static FrameworkElement Options(string group, string current, Action<string> pick, params (string id, string text, FrameworkElement icon)[] list)
-        {
-            var sp = new StackPanel { Margin = new Thickness(-8, 0, -8, 0) };
-            for (int i = 0; i < list.Length; i++)
-            {
-                var (id, text, icon) = list[i];
-                var rb = new RadioButton { GroupName = group + Guid.NewGuid().ToString("N"), IsChecked = current == id, Margin = new Thickness(0, 0, 0, i == list.Length - 1 ? 0 : 2) };
-                rb.SetResourceReference(StyleProperty, "OptionRow");
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                var holder = new Grid { Width = 20, Height = 20, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-                holder.Children.Add(icon);
-                row.Children.Add(holder);
-                row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
-                rb.Content = row;
-                rb.Checked += (_, __) => pick(id);
-                sp.Children.Add(rb);
-            }
-            // um grupo por lista (o nome único evita misturar com outra tela aberta ao mesmo tempo)
-            string gname = group + Guid.NewGuid().ToString("N");
-            foreach (RadioButton rb in sp.Children) rb.GroupName = gname;
-            return sp;
         }
 
         static Border Divider() => new() { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 8, 0, 8) };

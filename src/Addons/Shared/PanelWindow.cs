@@ -134,7 +134,7 @@ namespace Utilo.Addons
         }
 
         /// <summary>
-        /// Janela escondida enquanto a placa de vídeo foi reiniciada (tela cheia de jogo, Mesa Limpa, troca de monitor)
+        /// Janela escondida enquanto a placa de vídeo foi reiniciada (tela cheia de jogo, Tela de Descanso, troca de monitor)
         /// volta só com o fundo cinza, sem nada desenhado: um quadro desenhado pelo processador e de volta à placa
         /// obriga o WPF a desenhar tudo de novo, já no primeiro quadro.
         /// </summary>

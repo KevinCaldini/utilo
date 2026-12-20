@@ -670,9 +670,9 @@
       "assembly": "Utilo.MesaLimpa.dll",
       "versao": "1.0.0",
       "abre": true,
-      "titulo": "Mesa Limpa",
-      "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio e downloads.",
-      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do papel de parede atual (inclusive os do Wallpaper Engine), do que estava aberto, de uma imagem ou de um GIF. Mostra o relógio, há quanto tempo o PC está parado e o progresso dos downloads. Pelo ícone no menu da barra abre um painel com as opções e o botão para ativar. Sai mexendo o mouse ou só clicando na tela, como você escolher; Esc e o atalho sempre saem.",
+      "titulo": "Tela de Descanso",
+      "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio, timer, música e downloads.",
+      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do papel de parede atual (inclusive os do Wallpaper Engine), do que estava aberto, de uma imagem ou de um GIF. Mostra o relógio com a data, há quanto tempo o PC está parado, a música que está tocando e o progresso dos downloads. Pelo ícone no menu da barra abre um painel compacto com o fundo, os widgets e o botão para ativar. Sai mexendo o mouse ou só clicando na tela, como você escolher; Esc e o atalho sempre saem.",
       "atalho": "Alt + L para mostrar e esconder",
       "glyph": "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
       "icone": [

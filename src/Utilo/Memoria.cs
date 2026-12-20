@@ -7,7 +7,7 @@ namespace Utilo
     /// <summary>
     /// Devolve memória ao Windows quando nada está na tela: junta o lixo (compactando as imagens grandes) e tira
     /// da memória física as páginas que ninguém está usando. Chamado quando a janela principal dorme e quando uma
-    /// tela cheia de uma extensão (Mesa Limpa) some. Nunca durante uma animação.
+    /// tela cheia de uma extensão (Tela de Descanso) some. Nunca durante uma animação.
     /// </summary>
     static class Memoria
     {

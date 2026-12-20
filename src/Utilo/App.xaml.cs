@@ -485,7 +485,7 @@ namespace Utilo
                 Balloon(t, m, false);
                 _balloonClick = click;
             }))));
-            // as extensões avisam quando soltaram algo grande (a Mesa Limpa ao sumir): a memória volta ao Windows
+            // as extensões avisam quando soltaram algo grande (a Tela de Descanso ao sumir): a memória volta ao Windows
             AppDomain.CurrentDomain.SetData("Utilo.Aliviar", new Action(() => Dispatcher.BeginInvoke(new Action(Memoria.Aliviar), DispatcherPriority.ApplicationIdle)));
             // as extensões pedem a tela completa delas dentro do Utilo (a engrenagem do painel)
             AppDomain.CurrentDomain.SetData("Utilo.AbrirConfig", new Action<string>(id => Dispatcher.BeginInvoke(new Action(() =>

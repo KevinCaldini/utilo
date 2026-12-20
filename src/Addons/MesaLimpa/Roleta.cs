@@ -164,7 +164,7 @@ namespace Utilo.Addons.MesaLimpa
 
         void Mudou()
         {
-            // 0 min com menos de 15 s: sobe para 15 s (a Mesa Limpa nunca aparece na hora)
+            // 0 min com menos de 15 s: sobe para 15 s (a Tela de Descanso nunca aparece na hora)
             if (_m.Value == 0 && _s.Value < Minimo) _s.Value = Minimo;
             Changed?.Invoke();
         }
