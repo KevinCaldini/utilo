@@ -118,10 +118,19 @@ namespace Utilo.Addons.Clima
 
         static void Limpar()
         {
+            // a trava fica só o tempo de tirar as telas da lista e soltar o que é da placa de vídeo; esconder e destruir
+            // as janelas (mensagens do Windows) acontece fora dela, sem a interface esperar a thread de desenho
+            List<Tela> velhas;
             lock (Motor.Sync)
             {
-                foreach (var t in _telas) t.Fechar();
+                velhas = new List<Tela>(_telas);
                 _telas.Clear();
+                foreach (var t in velhas) t.SoltarGpu();
+            }
+            foreach (var t in velhas)
+            {
+                try { t.Fechar(); }
+                catch (Exception ex) { Falha.Registrar(ex); }
             }
         }
 

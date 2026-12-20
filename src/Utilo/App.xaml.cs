@@ -48,6 +48,7 @@ namespace Utilo
             AppDomain.CurrentDomain.UnhandledException += (s, ev) => Log.Write("erro fatal: " + ev.ExceptionObject);
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
             RenderRecovery.Start();
+            Vigia.Start(Dispatcher);
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();
 
