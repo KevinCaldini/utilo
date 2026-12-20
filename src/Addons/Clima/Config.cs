@@ -79,6 +79,9 @@ namespace Utilo.Addons.Clima
         public int FolhasTamanho { get; set; } = 70;
         public int VagalumesTamanho { get; set; } = 70;
 
+        /// <summary>Modo leve (GPUs integradas / bateria): "auto" (padrão), "ligado" ou "desligado".</summary>
+        public string ModoLeve { get; set; } = "auto";
+
         /// <summary>Versão das opções gravadas (para migrar só uma vez).</summary>
         public int Versao { get; set; }
 
@@ -112,6 +115,7 @@ namespace Utilo.Addons.Clima
             ChuvaEspessura = ChuvaEspessura <= 0 ? 70 : Math.Min(ChuvaEspessura, 100);
             FolhasTamanho = FolhasTamanho <= 0 ? 70 : Math.Min(FolhasTamanho, 100);
             VagalumesTamanho = VagalumesTamanho <= 0 ? 70 : Math.Min(VagalumesTamanho, 100);
+            if (ModoLeve is not ("ligado" or "desligado")) ModoLeve = "auto";
             if (FolhasPaleta is not ("verde" or "secas")) FolhasPaleta = "outono";
             // v2: os vaga-lumes passaram a ser verdes por padrão
             if (Versao < 2) { VagalumesCor = "verde"; Versao = 2; }
@@ -122,7 +126,7 @@ namespace Utilo.Addons.Clima
         /// Multiplicador da quantidade a partir do percentual: linear, 50% = a antiga "Muita" (neve 2,4; chuva 1,8)
         /// e 100% = o dobro dela. 1% ainda solta partículas (nunca zero).
         /// </summary>
-        public static double Fator(int pct, double muita) => Math.Clamp(pct, 1, 100) / 50.0 * muita;
+        public static double Fator(int pct, double muita) => Math.Clamp(pct, 1, 100) / 50.0 * muita * Motor.Perfil.Particulas;
 
         /// <summary>
         /// Escala do tamanho a partir do percentual: 70% = 1 (os tamanhos de sempre), 100% = 100/70 (~1,43x), 1% =

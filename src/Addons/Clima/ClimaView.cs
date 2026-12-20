@@ -357,6 +357,13 @@ namespace Utilo.Addons.Clima
                 perf.Children.Add(SwitchRow("Pausar também com janela maximizada", c.DesempenhoMaximizadas, on => { c.DesempenhoMaximizadas = on; Save(false); Clima.Aplicar(); }));
             if (todas) perf.Children.Add(Aviso("Para ligar o modo desempenho, troque \u201cTodas as telas\u201d em Onde aparece por outra opção.", true));
             _ajustes.Children.Add(Card(perf));
+
+            // modo leve: menos quadros e partículas em GPUs integradas, por software ou na bateria
+            _ajustes.Children.Add(Section("Modo leve (GPUs integradas / bateria)"));
+            _ajustes.Children.Add(Card(Options(c.ModoLeve, id => { c.ModoLeve = id; Save(false); Motor.Perfil.Conferir(); },
+                ("auto", "Automático", Glyph("\uE945", 15, "#5EEAD4")),
+                ("ligado", "Ligado", Glyph("\uEBAA", 15, "#FCD34D")),
+                ("desligado", "Desligado", Glyph("\uE7E8", 15, "#A78BFA")))));
         }
 
         static TextBlock Aviso(string texto, bool forte) => new()

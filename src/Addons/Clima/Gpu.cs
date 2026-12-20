@@ -36,6 +36,38 @@ namespace Utilo.Addons.Clima
     /// </summary>
     static class Motor
     {
+        /// <summary>
+        /// O perfil da máquina, conferido ao criar o dispositivo e quando a energia muda (tomada / bateria):
+        /// - Placa dedicada (2 GB ou mais de memória de vídeo própria): sem limite de quadros e todas as partículas.
+        /// - Integrada (memória compartilhada, menos de 2 GB própria: Intel UHD/Iris, Radeon Vega...): no máximo 60
+        ///   quadros por segundo, detalhe dos flocos limitado e ~70% das partículas em telas grandes (1440p ou mais).
+        /// - Placa por software (WARP) ou notebook na bateria: 30 quadros por segundo e metade das partículas.
+        /// "Modo leve" ligado à mão = como na bateria; desligado = sempre completo.
+        /// </summary>
+        public static class Perfil
+        {
+            public static volatile int Fps;              // 0: sem limite (o VSync manda)
+            public static volatile float Particulas = 1; // multiplica a intensidade
+            public static volatile bool Integrada;       // limita o detalhe dos flocos
+            public static string Nivel = "dedicada";
+            internal static bool Software;
+            internal static ulong Vram;
+
+            /// <summary>Recalcula (opção, energia ou placa mudaram).</summary>
+            public static void Conferir()
+            {
+                string modo = Settings.Current.ModoLeve;
+                bool bateria = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline;
+                bool integrada = !Software && Vram > 0 && Vram < 2UL << 30;
+                bool grande = Clima.MaiorTela() > 2560 * 1300;
+                if (modo == "desligado" || (modo != "ligado" && !Software && !bateria && !integrada))
+                { Fps = 0; Particulas = 1; Integrada = false; Nivel = "dedicada"; return; }
+                if (modo == "ligado" || Software || bateria)
+                { Fps = 30; Particulas = 0.5f; Integrada = true; Nivel = Software ? "software" : bateria ? "bateria" : "leve"; return; }
+                Fps = 60; Particulas = grande ? 0.7f : 1f; Integrada = true; Nivel = "integrada";
+            }
+        }
+
         /// <summary>Trava das telas: a interface só mexe nelas (montar, mudar camada, fechar) com ela.</summary>
         public static readonly object Sync = new();
 
@@ -113,7 +145,9 @@ namespace Utilo.Addons.Clima
                 }
                 IntPtr ritmo; IRitmo dono;
                 lock (Sync) { ritmo = _ritmo; dono = _ritmoDono; _ritmo = IntPtr.Zero; _ritmoDono = null; }
-                EsperarQuadro(ritmo, dono);
+                int fps = Perfil.Fps;
+                if (fps > 0) EsperarAte(relogio, ultimo + 1.0 / fps); // limite do modo leve: no tempo certo, sem pular quadro
+                else EsperarQuadro(ritmo, dono);
                 double agora = relogio.Elapsed.TotalSeconds;
                 double dt = Math.Clamp(agora - ultimo, 0, 0.05); // depois de travar ou dormir, não dá saltos
                 ultimo = agora;
@@ -152,12 +186,40 @@ namespace Utilo.Addons.Clima
             Thread.Sleep(15);
         }
 
+        static IntPtr _timer;
+
+        /// <summary>Dorme até o instante pedido com um timer de alta resolução (o Sleep comum anda de 15 em 15 ms).</summary>
+        static void EsperarAte(Stopwatch relogio, double alvo)
+        {
+            double falta = alvo - relogio.Elapsed.TotalSeconds;
+            if (falta <= 0) return;
+            if (_timer == IntPtr.Zero) _timer = CreateWaitableTimerExW(IntPtr.Zero, null, 0x2 /*HIGH_RESOLUTION*/, 0x1F0003);
+            if (_timer == IntPtr.Zero) { Thread.Sleep(Math.Max(1, (int)(falta * 1000))); return; }
+            long due = -(long)(falta * 10_000_000); // relativo, em unidades de 100 ns
+            if (SetWaitableTimerEx(_timer, ref due, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0))
+                Native.WaitForSingleObjectEx(_timer, 1000, false);
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWaitableTimerExW(IntPtr attrs, string name, uint flags, uint access);
+        [DllImport("kernel32.dll")] static extern bool SetWaitableTimerEx(IntPtr h, ref long due, int period, IntPtr apc, IntPtr arg, IntPtr reason, uint delay);
+
         static void Criar()
         {
             var niveis = new[] { FeatureLevel.Level_11_1, FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0 };
             if (D3D11.D3D11CreateDevice(IntPtr.Zero, DriverType.Hardware, DeviceCreationFlags.BgraSupport, niveis, out D3d).Failure)
                 D3D11.D3D11CreateDevice(IntPtr.Zero, DriverType.Warp, DeviceCreationFlags.BgraSupport, niveis, out D3d).CheckError();
             _dxgi = D3d.QueryInterface<IDXGIDevice>();
+            try
+            {
+                using var ad = _dxgi.GetAdapter();
+                var d = ad.Description;
+                Perfil.Vram = (ulong)d.DedicatedVideoMemory;
+                // a "Placa de vídeo básica da Microsoft" (WARP): tudo no processador
+                Perfil.Software = d.VendorId == 0x1414 && d.DeviceId == 0x8C;
+                Shell.Log($"placa de vídeo: {d.Description} ({Perfil.Vram >> 20} MB próprios){(Perfil.Software ? ", por software" : "")}");
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+            Perfil.Conferir();
             Fabrica = DXGI.CreateDXGIFactory2<IDXGIFactory2>(false);
             D2 ??= D2D1.D2D1CreateFactory<ID2D1Factory1>(FactoryType.MultiThreaded);
             _d2dev = D2.CreateDevice(_dxgi);

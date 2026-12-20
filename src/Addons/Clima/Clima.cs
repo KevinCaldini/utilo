@@ -80,7 +80,12 @@ namespace Utilo.Addons.Clima
 
         static void OnDisplay(object s, EventArgs e) => Refazer();
         // voltou da suspensão ou desbloqueou: a placa de vídeo pode ter sido reiniciada; monta as janelas de novo
-        static void OnPower(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) _disp?.BeginInvoke(new Action(Refazer)); }
+        static void OnPower(object s, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Resume) _disp?.BeginInvoke(new Action(Refazer));
+            // tomada / bateria (WM_POWERBROADCAST): só o perfil do modo leve muda
+            if (e.Mode == PowerModes.StatusChange) Motor.Perfil.Conferir();
+        }
         static void OnSession(object s, SessionSwitchEventArgs e) { if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect) _disp?.BeginInvoke(new Action(Refazer)); }
         static void OnPref(object s, UserPreferenceChangedEventArgs e) { if (e.Category is UserPreferenceCategory.Desktop or UserPreferenceCategory.General) Refazer(); }
 
@@ -121,6 +126,14 @@ namespace Utilo.Addons.Clima
         }
 
         // ---------------- chamados pela thread de desenho (com a trava) ----------------
+
+        /// <summary>A maior tela (em pixels) com o efeito: para o modo leve saber se é 1440p/4K.</summary>
+        internal static long MaiorTela()
+        {
+            long m = 0;
+            foreach (var t in _telas) m = Math.Max(m, (long)t.W * t.H);
+            return m;
+        }
 
         internal static bool AlgumaMostrando()
         {

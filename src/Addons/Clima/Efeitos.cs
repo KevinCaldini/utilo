@@ -478,7 +478,10 @@ namespace Utilo.Addons.Clima
 
         public BitmapSource[] Imagens(out string chave)
         {
-            _img = Flocos.Atual(Settings.Current.NeveResolucao, out int de);
+            // GPU integrada ou modo leve: o detalhe dos flocos fica em até 32 pontos por lado
+            int res = Settings.Current.NeveResolucao;
+            if (Motor.Perfil.Integrada) res = Math.Min(res, 32);
+            _img = Flocos.Atual(res, out int de);
             if (de != _chaveDe) { _chaveDe = de; _chave = "neve/" + de; } // a chave só muda com o detalhe
             chave = _chave;
             return _img;
