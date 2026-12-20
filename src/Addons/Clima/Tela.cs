@@ -129,6 +129,7 @@ namespace Utilo.Addons.Clima
             if (Mostrando) return;
             _chao.Source = Efeito.Chao;
             _monteT = 1;
+            _monte.Desenhar(Efeito.DesenharMonte); // o que já estava acumulado volta na hora
             Encaixar();
             ConferirEstilo();
             Native.ShowWindow(Hwnd, 4 /*SW_SHOWNOACTIVATE*/);

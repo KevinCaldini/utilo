@@ -48,7 +48,7 @@ namespace Utilo.Addons.MesaLimpa
 
         public void Clamp()
         {
-            OciosoSegundos = Math.Clamp(OciosoSegundos, 30, 4 * 3600);
+            OciosoSegundos = Math.Clamp(OciosoSegundos, TempoPicker.Minimo, 120 * 60 + 59);
             // até a versão 1 o padrão era a tela de agora; o padrão passou a ser o papel de parede
             if (Versao < 2) { if (Fundo is null or "tela") Fundo = "papel"; Versao = 2; }
             if (Fundo is not ("tela" or "imagem" or "gif")) Fundo = "papel";

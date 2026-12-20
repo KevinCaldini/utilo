@@ -80,6 +80,18 @@ namespace Utilo.Addons.MesaLimpa
 
         void Fill()
         {
+            try { Montar(); }
+            catch (Exception ex)
+            {
+                // nunca deixa o painel em branco: mostra o aviso no lugar e grava no registro
+                Shell.Log("montar painel: " + ex);
+                _page.Children.Clear();
+                _page.Children.Add(new TextBlock { Text = "Não foi possível montar as opções. Feche e abra o painel de novo.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 8, 6, 0) });
+            }
+        }
+
+        void Montar()
+        {
             var c = Settings.Current;
             _page.Children.Clear();
 
@@ -93,8 +105,8 @@ namespace Utilo.Addons.MesaLimpa
             // ---- quando aparece
             _page.Children.Add(Section("Quando aparece"));
             var act = new StackPanel();
+            act.Children.Add(Tempo());
             act.Children.Add(SwitchRow("Quando o PC ficar parado", c.Ocioso, on => { c.Ocioso = on; Save(); }));
-            act.Children.Add(Stepper());
             act.Children.Add(SwitchRow("Não aparecer sobre jogos e tela cheia", c.RespeitarTelaCheia, on => { c.RespeitarTelaCheia = on; Save(); }));
             act.Children.Add(Divider());
             act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
@@ -172,6 +184,20 @@ namespace Utilo.Addons.MesaLimpa
         // ---------------- tempo parado ----------------
 
         static readonly int[] Steps = { 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 7200 };
+
+        /// <summary>Tempo para aparecer: roletas de minutos e segundos (a roda do mouse gira cada uma).</summary>
+        FrameworkElement Tempo()
+        {
+            var c = Settings.Current;
+            var g = new Grid { Margin = new Thickness(0, 2, 0, 8) };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(new TextBlock { Text = "Tempo para aparecer", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            var pk = new TempoPicker { Segundos = c.OciosoSegundos, VerticalAlignment = VerticalAlignment.Center };
+            pk.Changed += () => { c.OciosoSegundos = pk.Segundos; Settings.Touch(); }; // gravação já é adiada (sem gravar a cada giro)
+            Grid.SetColumn(pk, 1); g.Children.Add(pk);
+            return g;
+        }
 
         FrameworkElement Stepper()
         {

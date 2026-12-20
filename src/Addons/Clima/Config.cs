@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows.Threading;
 
 namespace Utilo.Addons.Clima
@@ -22,8 +23,11 @@ namespace Utilo.Addons.Clima
 
         /// <summary>Neve: velocidade da queda (0,5 a 2).</summary>
         public double NeveVelocidade { get; set; } = 1;
-        /// <summary>Neve: quantidade (0,5 a 2).</summary>
-        public double NeveDensidade { get; set; } = 1;
+        /// <summary>Neve: intensidade, 1 a 100% (50% = a antiga "Muita").</summary>
+        public int NeveQtd { get; set; }
+        /// <summary>Antigo (Pouca/Média/Muita): lido só para migrar para NeveQtd.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? NeveDensidade { get; set; }
         /// <summary>Neve: altura do monte (px) em que ele escorrega para trás da barra.</summary>
         public int NeveAltura { get; set; } = 50;
         /// <summary>Neve: pontos por lado na forma de cada floco (16, 32 ou 64): mais pontos, contorno mais suave.</summary>
@@ -31,25 +35,70 @@ namespace Utilo.Addons.Clima
 
         /// <summary>Chuva: acumula uma poça em cima da barra.</summary>
         public bool ChuvaPoca { get; set; } = true;
-        /// <summary>Chuva: intensidade (0,5 a 2).</summary>
-        public double ChuvaIntensidade { get; set; } = 1;
+        /// <summary>Chuva: a poça cheia escorre para trás da barra e recomeça (desligado: fica cheia, com ondas).</summary>
+        public bool ChuvaEsvaziar { get; set; } = true;
+        /// <summary>Chuva: intensidade, 1 a 100% (50% = a antiga "Forte").</summary>
+        public int ChuvaQtd { get; set; }
+        /// <summary>Antigo (Leve/Média/Forte): lido só para migrar para ChuvaQtd.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? ChuvaIntensidade { get; set; }
+        /// <summary>Chuva: velocidade da queda (0,5 a 2).</summary>
+        public double ChuvaVelocidade { get; set; } = 1;
         /// <summary>Chuva: inclinação pelo vento, em graus (-30 a 30).</summary>
         public int ChuvaVento { get; set; } = 8;
         /// <summary>Chuva: altura máxima da poça (px).</summary>
         public int ChuvaAltura { get; set; } = 40;
 
+        /// <summary>Folhas: intensidade, 1 a 100%.</summary>
+        public int FolhasQtd { get; set; } = 32;
+        /// <summary>Folhas: velocidade da queda (0,5 a 2).</summary>
+        public double FolhasVelocidade { get; set; } = 1;
+        /// <summary>Folhas: "outono", "verde" ou "secas".</summary>
+        public string FolhasPaleta { get; set; } = "outono";
+        /// <summary>Folhas: algumas ficam deitadas na beira da barra.</summary>
+        public bool FolhasAcumular { get; set; } = true;
+        /// <summary>Folhas: com o acúmulo cheio, as folhas deitadas escorregam para trás da barra e recomeça.</summary>
+        public bool FolhasEsvaziar { get; set; } = true;
+
+        /// <summary>Vaga-lumes: intensidade (quantos), 1 a 100%.</summary>
+        public int VagalumesQtd { get; set; } = 32;
+        /// <summary>Vaga-lumes: velocidade do voo (0,5 a 2).</summary>
+        public double VagalumesVelocidade { get; set; } = 1;
+        /// <summary>Vaga-lumes: "dourado", "windows" (cor de destaque do Windows) ou "gelo".</summary>
+        public string VagalumesCor { get; set; } = "dourado";
+
+        /// <summary>Pouca/Média/Muita (e Leve/Média/Forte) antigas para a nova escala de 1 a 100%.</summary>
+        static int Migrar(double? antigo, double media) =>
+            antigo is not double v ? 32 : v < media * 0.8 ? 18 : v < media * 1.5 ? 32 : 50;
+
         public void Clamp()
         {
             if (!Efeitos.Registro.ContainsKey(Efeito ?? "")) Efeito = "neve";
             if (Visibilidade is not ("todas" or "desktop")) Visibilidade = "maximizadas";
+            if (NeveQtd <= 0) NeveQtd = Migrar(NeveDensidade, 1);
+            if (ChuvaQtd <= 0) ChuvaQtd = Migrar(ChuvaIntensidade, 1);
+            NeveDensidade = null; ChuvaIntensidade = null;
+            NeveQtd = Math.Clamp(NeveQtd, 1, 100);
+            ChuvaQtd = Math.Clamp(ChuvaQtd, 1, 100);
+            FolhasQtd = Math.Clamp(FolhasQtd, 1, 100);
+            VagalumesQtd = Math.Clamp(VagalumesQtd, 1, 100);
             NeveVelocidade = Math.Clamp(NeveVelocidade, 0.5, 2);
-            NeveDensidade = Math.Clamp(NeveDensidade, 0.5, 2.5);
+            ChuvaVelocidade = Math.Clamp(ChuvaVelocidade, 0.5, 2);
+            FolhasVelocidade = Math.Clamp(FolhasVelocidade, 0.5, 2);
+            VagalumesVelocidade = Math.Clamp(VagalumesVelocidade, 0.5, 2);
             NeveAltura = Math.Clamp(NeveAltura, 20, 150);
             if (NeveResolucao is not (16 or 64)) NeveResolucao = 32;
-            ChuvaIntensidade = Math.Clamp(ChuvaIntensidade, 0.5, 2);
             ChuvaVento = Math.Clamp(ChuvaVento, -30, 30);
             ChuvaAltura = Math.Clamp(ChuvaAltura, 10, 80);
+            if (FolhasPaleta is not ("verde" or "secas")) FolhasPaleta = "outono";
+            if (VagalumesCor is not ("windows" or "gelo")) VagalumesCor = "dourado";
         }
+
+        /// <summary>
+        /// Multiplicador da quantidade a partir do percentual: linear, 50% = a antiga "Muita" (neve 2,4; chuva 1,8)
+        /// e 100% = o dobro dela. 1% ainda solta partículas (nunca zero).
+        /// </summary>
+        public static double Fator(int pct, double muita) => Math.Clamp(pct, 1, 100) / 50.0 * muita;
     }
 
     public static class Settings

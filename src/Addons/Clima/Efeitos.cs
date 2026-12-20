@@ -40,6 +40,8 @@ namespace Utilo.Addons.Clima
         {
             ["neve"] = ("Neve", () => new Neve()),
             ["chuva"] = ("Chuva", () => new Chuva()),
+            ["folhas"] = ("Folhas", () => new Folhas()),
+            ["vagalumes"] = ("Vaga-lumes", () => new Vagalumes()),
         };
 
         /// <summary>Cor pré-multiplicada (BGRA) a partir de RGB e opacidade.</summary>
@@ -152,7 +154,8 @@ namespace Utilo.Addons.Clima
             _w = w; _h = h; _s = s; _rnd = rnd;
             var c = Settings.Current;
             _img = Flocos.De(c.NeveResolucao);
-            _f = new Floco[Math.Clamp((int)(w / s * 1.6), 400, 4000)];
+            // cabe a intensidade máxima (100% = o dobro da antiga "Muita")
+            _f = new Floco[Math.Clamp((int)(w / s * 3.4), 400, 6000)];
             _alt = new float[w];
             _limite = c.NeveAltura * s;
             // um degradê só no monte inteiro: branco puro em cima, um gelo bem suave embaixo
@@ -166,18 +169,21 @@ namespace Utilo.Addons.Clima
             for (int i = 0; i < _f.Length / 2; i++) Novo(rnd.NextDouble() * h * 0.92);
         }
 
+        int _livre;
+
         void Novo(double y)
         {
             if (_vivos >= _f.Length) return;
-            for (int i = 0; i < _f.Length; i++)
+            for (int n = 0; n < _f.Length; n++)
             {
+                int i = _livre; if (++_livre >= _f.Length) _livre = 0;
                 if (_f[i].Vivo) continue;
                 var c = Settings.Current;
                 // três planos: os de trás são menores, mais lentos e mais transparentes
                 double plano = _rnd.NextDouble();
                 int tom = plano < 0.45 ? 0 : plano < 0.8 ? 1 : 2;
                 double tam = (tom switch { 0 => 3.0, 1 => 4.2, _ => 5.6 } + _rnd.NextDouble() * 1.4) * _s;
-                double vel = (12 + _rnd.NextDouble() * 10) * (0.8 + tom * 0.22) * c.NeveVelocidade * _s;
+                double vel = (12 + _rnd.NextDouble() * 10) * (0.8 + tom * 0.22) * _s; // vezes a velocidade escolhida, no passo
                 _f[i] = new Floco
                 {
                     X = (float)(_rnd.NextDouble() * _w), Y = (float)y, Vy = (float)vel, Tam = (float)tam,
@@ -193,17 +199,17 @@ namespace Utilo.Addons.Clima
         {
             var c = Settings.Current;
             _t += dt;
-            // novos flocos no alto: ~1,6 por segundo a cada 200 pixels lógicos de largura, vezes a quantidade
-            // (Pouca 0,6 · Média 1 · Muita 2,4)
-            _spawnAcc += dt * _w / _s / 200.0 * 1.6 * c.NeveDensidade;
+            // novos flocos no alto: ~1,6 por segundo a cada 200 pixels lógicos de largura, vezes a intensidade
+            // (50% = 2,4, a antiga "Muita"; 100% = 4,8)
+            _spawnAcc += dt * _w / _s / 200.0 * 1.6 * Config.Fator(c.NeveQtd, 2.4);
             while (_spawnAcc >= 1) { _spawnAcc -= 1; Novo(-8 * _s); }
 
-            float fdt = (float)dt;
+            float fdt = (float)dt, fv = (float)(dt * c.NeveVelocidade);
             for (int i = 0; i < _f.Length; i++)
             {
                 ref var f = ref _f[i];
                 if (!f.Vivo) continue;
-                f.Y += f.Vy * fdt;
+                f.Y += f.Vy * fv;
                 // balanço: a velocidade de lado é a derivada de um seno (posição contínua, sem trancos)
                 f.X += (float)(Math.Cos(_t * f.Freq * Math.PI * 2 + f.Fase) * f.Amp * f.Freq * Math.PI * 2 * dt * 0.5);
                 if (f.X < -f.Tam) f.X += _w + f.Tam; else if (f.X >= _w + f.Tam) f.X -= _w + f.Tam;
@@ -386,7 +392,7 @@ namespace Utilo.Addons.Clima
         {
             _w = w; _h = h; _s = s; _rnd = rnd;
             var c = Settings.Current;
-            _g = new Gota[Math.Clamp((int)(w / s * 1.2), 600, 5000)];
+            _g = new Gota[Math.Clamp((int)(w / s * 2.2), 600, 8000)];
             _p = new Pingo[700];
             // a onda corre em colunas de ~2 px lógicos e é desenhada interpolada em cada pixel
             _col = 2 * s;
@@ -411,7 +417,7 @@ namespace Utilo.Addons.Clima
         static BitmapSource[] _riscosCache, _pingosCache;
 
         /// <summary>Risco da gota: fino, mais forte na ponta de baixo e sumindo na cauda. Três opacidades.</summary>
-        static BitmapSource[] Riscos()
+        internal static BitmapSource[] Riscos()
         {
             if (_riscosCache != null) return _riscosCache;
             const int w = 4, h = 64;
@@ -455,12 +461,14 @@ namespace Utilo.Addons.Clima
             return _pingosCache = list;
         }
 
+        int _livre;
+
         void Nova(double y)
         {
             if (_vivas >= _g.Length) return;
-            var c = Settings.Current;
-            for (int i = 0; i < _g.Length; i++)
+            for (int n = 0; n < _g.Length; n++)
             {
+                int i = _livre; if (++_livre >= _g.Length) _livre = 0;
                 if (_g[i].Vivo) continue;
                 double extra = _h * Math.Abs(Math.Tan(_ang));
                 _g[i] = new Gota
@@ -502,10 +510,10 @@ namespace Utilo.Addons.Clima
         public void Passo(double dt)
         {
             var c = Settings.Current;
-            double v = 650 * _s; // rápida, mas não violenta
+            double v = 650 * _s * c.ChuvaVelocidade; // rápida, mas não violenta
             _vx = v * _sin; _vy = v * _cos;
-            // o dobro da versão anterior em todas as intensidades: ~44 gotas por segundo a cada 200 px lógicos (Média)
-            _spawnAcc += dt * _w / _s / 200.0 * 44 * c.ChuvaIntensidade;
+            // ~44 gotas por segundo a cada 200 px lógicos, vezes a intensidade (50% = 1,8, a antiga "Forte")
+            _spawnAcc += dt * _w / _s / 200.0 * 44 * Config.Fator(c.ChuvaQtd, 1.8);
             while (_spawnAcc >= 1) { _spawnAcc -= 1; Nova(-_rnd.NextDouble() * 30 * _s); }
 
             double max = c.ChuvaAltura * _s;
@@ -549,7 +557,12 @@ namespace Utilo.Addons.Clima
                 // ondas: passo fixo de 1/120 s
                 _acc += dt;
                 while (_acc >= 1 / 120.0) { _acc -= 1 / 120.0; Ondas(1 / 120.0); }
-                if (_nivel >= max) _nivel = Math.Max(0, max - 0.2 * _s * dt); // cheia: escoa devagar atrás da barra
+                if (_nivel >= max)
+                {
+                    // cheia: escorre inteira para trás da barra e recomeça; ou fica cheia, só com as ondas
+                    if (c.ChuvaEsvaziar) Resetar();
+                    else _nivel = max;
+                }
                 _parado += dt;
                 _sujo |= _parado < 4 || _caindo; // parada há alguns segundos: não precisa repintar
             }

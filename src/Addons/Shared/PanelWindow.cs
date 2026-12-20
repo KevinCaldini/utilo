@@ -78,7 +78,7 @@ namespace Utilo.Addons
             double sc = Scale(_anchor);
             Width = w / sc;
             Height = h / sc;
-            if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            if (!IsVisible) { Preparar(); Left = -32000; Top = -32000; Show(); Redesenhar(); }
             SlideAnimator.Cloak(Handle, false);
             UpdateLayout();
             _tx = x; _ty = y;
@@ -99,7 +99,7 @@ namespace Utilo.Addons
             var wa = WorkArea();
             Height = Math.Max(320, Math.Min(height, wa.Height / sc - 2 * Gap));
             bool wasVisible = IsVisible;
-            if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            if (!IsVisible) { Preparar(); Left = -32000; Top = -32000; Show(); Redesenhar(); }
             SlideAnimator.Cloak(Handle, false);
             UpdateLayout();
             ComputeTarget();
@@ -116,6 +116,41 @@ namespace Utilo.Addons
                 if (!_closing) SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             });
             StartGuard();
+        }
+
+        /// <summary>
+        /// Antes de reaparecer: tira qualquer resto de animação (página fechada no meio da entrada) e deixa o
+        /// conteúdo inteiro, visível e no lugar.
+        /// </summary>
+        void Preparar()
+        {
+            _host.BeginAnimation(OpacityProperty, null);
+            _host.Opacity = 1;
+            if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = 0; }
+            _host.Visibility = Visibility.Visible;
+            _host.IsHitTestVisible = true;
+            if (Body is UIElement b) { b.BeginAnimation(OpacityProperty, null); b.Opacity = 1; b.Visibility = Visibility.Visible; }
+            _host.InvalidateMeasure();
+        }
+
+        /// <summary>
+        /// Janela escondida enquanto a placa de vídeo foi reiniciada (tela cheia de jogo, Mesa Limpa, troca de monitor)
+        /// volta só com o fundo cinza, sem nada desenhado: um quadro desenhado pelo processador e de volta à placa
+        /// obriga o WPF a desenhar tudo de novo, já no primeiro quadro.
+        /// </summary>
+        void Redesenhar()
+        {
+            if (PresentationSource.FromVisual(this) is not HwndSource src || src.CompositionTarget == null) return;
+            var target = src.CompositionTarget;
+            try
+            {
+                target.RenderMode = RenderMode.SoftwareOnly;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try { target.RenderMode = RenderMode.Default; InvalidateVisual(); UpdateLayout(); } catch { }
+                }), DispatcherPriority.Render);
+            }
+            catch { }
         }
 
         // ---------------- fechar ----------------

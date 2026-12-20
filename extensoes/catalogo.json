@@ -38,7 +38,7 @@
       ],
       "cor": "#2B7BE4",
       "categoria": "produtividade",
-      "tamanho": 45231
+      "tamanho": 45554
     },
     {
       "id": "historicopc",
@@ -66,7 +66,7 @@
       ],
       "cor": "#14A39A",
       "categoria": "ferramentas",
-      "tamanho": 66357
+      "tamanho": 66690
     },
     {
       "id": "prateleira",
@@ -90,7 +90,7 @@
       ],
       "cor": "#2FA8E8",
       "categoria": "produtividade",
-      "tamanho": 50717
+      "tamanho": 51018
     },
     {
       "id": "atalhos",
@@ -145,7 +145,7 @@
       ],
       "cor": "#687789",
       "categoria": "produtividade",
-      "tamanho": 47132
+      "tamanho": 47539
     },
     {
       "id": "notas",
@@ -176,7 +176,7 @@
       ],
       "cor": "#F2C230",
       "categoria": "explorador",
-      "tamanho": 53559
+      "tamanho": 53947
     },
     {
       "id": "cartao",
@@ -210,7 +210,7 @@
       ],
       "cor": "#13A9C4",
       "categoria": "explorador",
-      "tamanho": 53813
+      "tamanho": 54202
     },
     {
       "id": "espiar",
@@ -276,7 +276,7 @@
       ],
       "cor": "#2EA44F",
       "categoria": "explorador",
-      "tamanho": 12833
+      "tamanho": 12831
     },
     {
       "id": "copia",
@@ -303,7 +303,7 @@
       ],
       "cor": "#5B6CEB",
       "categoria": "explorador",
-      "tamanho": 27639
+      "tamanho": 27636
     },
     {
       "id": "microfone",
@@ -333,7 +333,7 @@
       ],
       "cor": "#8462E8",
       "categoria": "ferramentas",
-      "tamanho": 39495
+      "tamanho": 39488
     },
     {
       "id": "contagotas",
@@ -365,7 +365,7 @@
       "cor": "#F2792B",
       "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 52957
+      "tamanho": 52954
     },
     {
       "id": "colagem",
@@ -404,7 +404,7 @@
       ],
       "cor": "#6BB82E",
       "categoria": "produtividade",
-      "tamanho": 16348
+      "tamanho": 16343
     },
     {
       "id": "pip",
@@ -432,7 +432,7 @@
       "cor": "#4A7FC8",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 29742
+      "tamanho": 29738
     },
     {
       "id": "caixas",
@@ -495,7 +495,7 @@
       ],
       "cor": "#F5B83D",
       "categoria": "area",
-      "tamanho": 55020
+      "tamanho": 55015
     },
     {
       "id": "temporeverso",
@@ -524,7 +524,7 @@
       "cor": "#4F6BED",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 48852
+      "tamanho": 48846
     },
     {
       "id": "lembretes",
@@ -555,7 +555,7 @@
       ],
       "cor": "#E5484D",
       "categoria": "produtividade",
-      "tamanho": 55711
+      "tamanho": 55980
     },
     {
       "id": "moldura",
@@ -582,7 +582,7 @@
       ],
       "cor": "#5B6CF0",
       "categoria": "area",
-      "tamanho": 54686
+      "tamanho": 55004
     },
     {
       "id": "cursores",
@@ -605,7 +605,7 @@
       ],
       "cor": "#4CC2FF",
       "categoria": "visual",
-      "tamanho": 91084
+      "tamanho": 91391
     },
     {
       "id": "animacoes",
@@ -628,7 +628,7 @@
       ],
       "cor": "#A78BFA",
       "categoria": "visual",
-      "tamanho": 63682
+      "tamanho": 63938
     },
     {
       "id": "dispositivos",
@@ -663,7 +663,7 @@
       ],
       "cor": "#22B8CF",
       "categoria": "ferramentas",
-      "tamanho": 368505
+      "tamanho": 368862
     },
     {
       "id": "mesalimpa",
@@ -695,7 +695,7 @@
       ],
       "cor": "#7DD3FC",
       "categoria": "area",
-      "tamanho": 59835
+      "tamanho": 62731
     },
     {
       "id": "clima",
@@ -703,8 +703,8 @@
       "versao": "1.0.0",
       "abre": true,
       "titulo": "Clima na Tela",
-      "resumo": "Neve ou chuva caindo pela tela, acumulando em cima da barra de tarefas.",
-      "detalhes": "Flocos de neve de contorno macio caem devagar e formam um monte em cima da barra de tarefas; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça que ondula a cada gota e escoa por trás da barra quando enche. A janela em que você está trabalhando fica sempre na frente do efeito, que continua em volta dela e volta para a frente quando você clica na barra ou na Área de Trabalho. Os cliques sempre passam direto, em cada monitor.",
+      "resumo": "Neve, chuva, folhas ou vaga-lumes na tela, acumulando em cima da barra de tarefas.",
+      "detalhes": "Flocos de neve de contorno macio caem devagar e formam um monte em cima da barra de tarefas; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça que ondula a cada gota e escoa por trás da barra quando enche. As folhas caem balançando e girando e algumas ficam deitadas na beira da barra; os vaga-lumes vagam piscando devagar. A janela em que você está trabalhando fica sempre na frente do efeito, que continua em volta dela e volta para a frente quando você clica na barra ou na Área de Trabalho. Os cliques sempre passam direto, em cada monitor.",
       "glyph": "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
       "icone": [
         [
@@ -718,7 +718,7 @@
       ],
       "cor": "#60A5FA",
       "categoria": "visual",
-      "tamanho": 51294
+      "tamanho": 63338
     }
   ]
 }
