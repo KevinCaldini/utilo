@@ -31,6 +31,8 @@ namespace Utilo
         public Dictionary<string, string> Hotkeys { get; set; } = new();
         /// <summary>Abre/fecha o menu rápido da barra de tarefas pelo atalho guardado em Hotkeys["utilo.menu"].</summary>
         public bool MenuHotkey { get; set; }
+        /// <summary>Já recebeu o atalho padrão do menu rápido (Win + U): não volta se o usuário tirar.</summary>
+        public bool MenuHotkeyPadrao { get; set; }
         /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
         public List<string> PendingRemoval { get; set; } = new();
         /// <summary>Menu lateral aberto (com os nomes) ou recolhido (só ícones).</summary>
@@ -678,12 +680,17 @@ namespace Utilo
         {
             foreach (var k in _ids.Keys) UnregisterHotKey(_src.Handle, k);
             _ids.Clear();
+            Utilo.Addons.Teclado.RemoverDe(_src.Handle);
             var failed = new List<string>();
             foreach (var kv in map)
             {
                 if (!TryParse(kv.Value, out int mods, out int vk)) continue;
+                if (Utilo.Addons.Teclado.Proibido(mods, vk) != null) { failed.Add(kv.Key); continue; }
                 int id = _next++;
-                if (RegisterHotKey(_src.Handle, id, mods | 0x4000 /*NOREPEAT*/, vk)) _ids[id] = kv.Key;
+                // com a tecla Windows (Win + U...): o Windows é dono da combinação; vai pelo gancho de teclado, que a
+                // pega antes dele. As outras: RegisterHotKey, que não custa nada.
+                if ((mods & Utilo.Addons.Teclado.Win) != 0) { Utilo.Addons.Teclado.Definir(id, mods, vk, _src.Handle); _ids[id] = kv.Key; }
+                else if (RegisterHotKey(_src.Handle, id, mods | 0x4000 /*NOREPEAT*/, vk)) _ids[id] = kv.Key;
                 else failed.Add(kv.Key);
             }
             return failed;
@@ -700,30 +707,13 @@ namespace Utilo
         public static string Text(string s)
         {
             if (!TryParse(s, out int mods, out int vk)) return null;
-            var parts = new List<string>();
-            if ((mods & 2) != 0) parts.Add("Ctrl");
-            if ((mods & 1) != 0) parts.Add("Alt");
-            if ((mods & 4) != 0) parts.Add("Shift");
-            if ((mods & 8) != 0) parts.Add("Windows");
-            var key = System.Windows.Input.KeyInterop.KeyFromVirtualKey(vk);
-            string name = key switch
-            {
-                System.Windows.Input.Key.Space => "Espaço",
-                System.Windows.Input.Key.Return => "Enter",
-                System.Windows.Input.Key.OemComma => ",",
-                System.Windows.Input.Key.OemPeriod => ".",
-                System.Windows.Input.Key.OemMinus => "-",
-                System.Windows.Input.Key.OemPlus => "=",
-                >= System.Windows.Input.Key.D0 and <= System.Windows.Input.Key.D9 => ((int)(key - System.Windows.Input.Key.D0)).ToString(),
-                _ => key.ToString()
-            };
-            parts.Add(name);
-            return string.Join(" + ", parts);
+            return Utilo.Addons.Teclado.Texto(mods, vk);
         }
 
         public void Dispose()
         {
             foreach (var k in _ids.Keys) UnregisterHotKey(_src.Handle, k);
+            Utilo.Addons.Teclado.RemoverDe(_src.Handle);
             _src.Dispose();
         }
 

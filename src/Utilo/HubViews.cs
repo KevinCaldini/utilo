@@ -458,9 +458,13 @@ namespace Utilo
                 if (_capture == box) { CancelCapture(); return; }
                 CancelCapture();
                 _capture = box; _captureFor = id;
-                ((TextBlock)box.Content).Text = "Aperte as teclas... (Esc cancela)";
                 ((TextBlock)box.Content).Foreground = Ui.B("#4CC2FF");
                 box.Tag = (Action)Show;
+                // as teclas vêm do gancho de gravação (pega até Win + letra, que nunca chegaria na janela)
+                Utilo.Addons.Gravador.Iniciar(
+                    t => { if (_capture == box) ((TextBlock)box.Content).Text = t; },
+                    (mods, vk) => { if (_capture == box) Capturado(mods, vk); },
+                    () => { if (_capture == box) { _capture = null; Show(); } });
             };
             sp.Children.Add(box);
             var clear = Ui.IconButton("\uE711", "Tirar o atalho", (_, __) =>
@@ -479,6 +483,7 @@ namespace Utilo
             if (_capture == null) return;
             var show = _capture.Tag as Action;
             _capture = null;
+            Utilo.Addons.Gravador.Parar();
             show?.Invoke();
         }
 
@@ -491,22 +496,23 @@ namespace Utilo
             CancelCapture();
         }
 
-        /// <summary>Lê a combinação apertada enquanto a caixa de atalho está esperando.</summary>
+        /// <summary>Enquanto grava, as teclas não fazem mais nada na janela (vêm todas pelo gancho).</summary>
         bool HandleCapture(KeyEventArgs e)
         {
             if (_capture == null) return false;
             e.Handled = true;
-            var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            var show = _capture.Tag as Action;
-            if (key == Key.Escape) { CancelCapture(); return true; }
-            if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return true;
-            var m = Keyboard.Modifiers;
-            bool win = Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
-            int mods = ((m & ModifierKeys.Alt) != 0 ? 1 : 0) | ((m & ModifierKeys.Control) != 0 ? 2 : 0) | ((m & ModifierKeys.Shift) != 0 ? 4 : 0) | (win ? 8 : 0);
-            if ((mods & ~4) == 0) return true; // precisa de Ctrl, Alt ou Windows junto
-            int vk = KeyInterop.VirtualKeyFromKey(key);
+            return true;
+        }
+
+        /// <summary>A combinação gravada: confere, registra e, se o Windows recusar, volta à anterior e avisa.</summary>
+        void Capturado(int mods, int vk)
+        {
+            var show = _capture?.Tag as Action;
             var a = _captureFor;
             _capture = null;
+            string erro = Utilo.Addons.Teclado.Proibido(mods, vk)
+                ?? ((mods & ~4) == 0 ? "Use Ctrl, Alt ou Win junto com outra tecla." : null);
+            if (erro != null) { Toast(erro); show?.Invoke(); return; }
             var old = App.Config.Hotkeys.TryGetValue(a, out var o) ? o : null;
             App.Config.Hotkeys[a] = $"{mods}:{vk}";
             var failed = _app.ApplySettings();
@@ -518,7 +524,6 @@ namespace Utilo
             }
             show?.Invoke();
             RebuildUnderPanel();
-            return true;
         }
 
         // ======================= Configurações =======================

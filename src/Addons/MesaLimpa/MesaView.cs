@@ -245,13 +245,12 @@ namespace Utilo.Addons.MesaLimpa
             {
                 if (_recording) { Cancelar(); return; }
                 _recording = true;
-                ((TextBlock)_rec.Content).Text = "Pressione um atalho... (Esc cancela)";
-                // as teclas só chegam com a janela ativa e o botão com o foco do teclado
-                Window.GetWindow(this)?.Activate();
-                _rec.Focusable = true;
-                Keyboard.Focus(_rec);
+                // as teclas vêm do gancho de gravação: não dependem do foco do teclado e pegam até Win + letra
+                Gravador.Iniciar(
+                    t => { if (_recording) ((TextBlock)_rec.Content).Text = t; },
+                    (mods, vk) => { if (_recording) Gravado(mods, vk); },
+                    () => Cancelar());
             };
-            _rec.LostKeyboardFocus += (_, __) => Cancelar();
             Grid.SetColumn(_rec, 1); g.Children.Add(_rec);
             sp.Children.Add(g);
             _hkWarn = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x99, 0xA4)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 2), Visibility = Visibility.Collapsed };
@@ -274,11 +273,8 @@ namespace Utilo.Addons.MesaLimpa
         {
             if (!_recording) return;
             _recording = false;
-            if (_rec != null)
-            {
-                ((TextBlock)_rec.Content).Text = Gatilhos.Texto(Settings.Current.Atalho);
-                _rec.Focusable = false;
-            }
+            Gravador.Parar();
+            if (_rec != null) ((TextBlock)_rec.Content).Text = Gatilhos.Texto(Settings.Current.Atalho);
         }
 
         void ShowWarn()
@@ -289,19 +285,16 @@ namespace Utilo.Addons.MesaLimpa
             _hkWarn.Visibility = p != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        /// <summary>Enquanto grava, as teclas não fazem mais nada no painel (vêm todas pelo gancho).</summary>
         void OnKey(object s, KeyEventArgs e)
         {
-            if (!_recording) return;
-            e.Handled = true;
-            var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.Escape) { Cancelar(); return; }
-            if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
-            var m = Keyboard.Modifiers;
-            bool win = Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
-            int mods = ((m & ModifierKeys.Alt) != 0 ? 1 : 0) | ((m & ModifierKeys.Control) != 0 ? 2 : 0) | ((m & ModifierKeys.Shift) != 0 ? 4 : 0) | (win ? 8 : 0);
-            string combo = $"{mods}:{KeyInterop.VirtualKeyFromKey(key)}";
+            if (_recording) e.Handled = true;
+        }
+
+        void Gravado(int mods, int vk)
+        {
+            string combo = $"{mods}:{vk}";
             _recording = false;
-            _rec.Focusable = false;
             var bad = Gatilhos.Validar(combo);
             if (bad != null)
             {

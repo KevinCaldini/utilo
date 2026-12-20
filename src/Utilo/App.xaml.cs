@@ -226,6 +226,13 @@ namespace Utilo
             }
             Log.Write("Utilo " + VersionText + " na bandeja");
             Config = Settings.Load();
+            // atalho padrão do menu rápido: Win + U (uma vez; quem já escolheu outro, ou tirou, fica como está)
+            if (!Config.MenuHotkeyPadrao)
+            {
+                Config.MenuHotkeyPadrao = true;
+                if (!Config.Hotkeys.ContainsKey(MenuHotkeyId)) { Config.Hotkeys[MenuHotkeyId] = "8:85"; Config.MenuHotkey = true; }
+                Config.Save();
+            }
             Addon.Housekeeping(Config);
             Addon.Migrate(Config);
             Config.Save();

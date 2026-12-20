@@ -7,7 +7,7 @@ namespace Utilo.Addons.MesaLimpa
 {
     /// <summary>
     /// O que faz a Mesa Limpa aparecer: o PC parado (GetLastInputInfo a cada segundo, sem gancho de teclado ou mouse)
-    /// e o atalho de teclado (RegisterHotKey). Atalhos com a tecla Windows não são aceitos: são do próprio Windows.
+    /// e o atalho de teclado (RegisterHotKey; com a tecla Windows, pelo gancho de teclado, que pega antes do Windows).
     /// </summary>
     sealed class Gatilhos : IDisposable
     {
@@ -41,14 +41,19 @@ namespace Utilo.Addons.MesaLimpa
             var c = Settings.Current;
             if (c.Ocioso) { _armedAfter = LastInput(); if (!_idle.IsEnabled) _idle.Start(); } else _idle.Stop();
             if (_registered) { NativeM.UnregisterHotKey(_src.Handle, HotId); _registered = false; }
+            Teclado.RemoverDe(_src.Handle);
             Problema = null;
             if (c.AtalhoLigado)
             {
                 Problema = Validar(c.Atalho);
                 if (Problema == null && TryParse(c.Atalho, out int mods, out int vk))
                 {
-                    _registered = NativeM.RegisterHotKey(_src.Handle, HotId, mods | 0x4000 /*NOREPEAT*/, vk);
-                    if (!_registered) Problema = "Esse atalho já é usado por outro programa ou por outra extensão.";
+                    if ((mods & Teclado.Win) != 0) Teclado.Definir(HotId, mods, vk, _src.Handle);
+                    else
+                    {
+                        _registered = NativeM.RegisterHotKey(_src.Handle, HotId, mods | 0x4000 /*NOREPEAT*/, vk);
+                        if (!_registered) Problema = "Esse atalho já é usado por outro programa ou por outra extensão.";
+                    }
                 }
             }
             if (Problema != null) Shell.Log("atalho: " + Problema);
@@ -59,8 +64,9 @@ namespace Utilo.Addons.MesaLimpa
         public static string Validar(string s)
         {
             if (!TryParse(s, out int mods, out int vk)) return "Escolha um atalho.";
-            if ((mods & 8) != 0) return "Atalhos com a tecla Windows (como Windows + L) são reservados pelo Windows.";
-            if ((mods & 7) == 0 || mods == 4) return "Use Ctrl ou Alt junto com outra tecla.";
+            var proibido = Teclado.Proibido(mods, vk);
+            if (proibido != null) return proibido;
+            if ((mods & ~4) == 0) return "Use Ctrl, Alt ou Win junto com outra tecla.";
             if (mods == 1 && vk is 0x09 or 0x73 or 0x1B) return "Alt + Tab, Alt + F4 e Alt + Esc são do Windows.";
             if (mods == 2 && vk is 0x1B) return "Ctrl + Esc é do Windows.";
             if ((mods & 3) == 3 && vk == 0x2E) return "Ctrl + Alt + Delete é do Windows.";
@@ -95,29 +101,13 @@ namespace Utilo.Addons.MesaLimpa
             return p.Length == 2 && int.TryParse(p[0], out mods) && int.TryParse(p[1], out vk) && vk != 0;
         }
 
-        public static string Texto(string s)
-        {
-            if (!TryParse(s, out int mods, out int vk)) return "Nenhum";
-            var parts = new System.Collections.Generic.List<string>();
-            if ((mods & 2) != 0) parts.Add("Ctrl");
-            if ((mods & 1) != 0) parts.Add("Alt");
-            if ((mods & 4) != 0) parts.Add("Shift");
-            if ((mods & 8) != 0) parts.Add("Windows");
-            var key = KeyInterop.KeyFromVirtualKey(vk);
-            parts.Add(key switch
-            {
-                Key.Space => "Espaço",
-                Key.Return => "Enter",
-                >= Key.D0 and <= Key.D9 => ((int)(key - Key.D0)).ToString(),
-                _ => key.ToString(),
-            });
-            return string.Join(" + ", parts);
-        }
+        public static string Texto(string s) => TryParse(s, out int mods, out int vk) ? Teclado.Texto(mods, vk) : "Nenhum";
 
         public void Dispose()
         {
             _idle.Stop();
             if (_registered) NativeM.UnregisterHotKey(_src.Handle, HotId);
+            Teclado.RemoverDe(_src.Handle);
             _src.Dispose();
             if (Current == this) Current = null;
         }
