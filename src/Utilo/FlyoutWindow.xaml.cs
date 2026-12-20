@@ -72,7 +72,7 @@ namespace Utilo
         public bool IsOpen => IsVisible && !_closing;
 
         void Trace(string what) => Log.Write($"painel {_mode}: {what} (visível={IsVisible}, fechando={_closing}, animando={_animating}, foco={(IsActive ? "sim" : "não")})");
-        static string Caller() { try { return new StackTrace(2, false).GetFrame(0)?.GetMethod()?.Name ?? "?"; } catch { return "?"; } }
+        static string Caller() { try { return new StackTrace(2, false).GetFrame(0)?.GetMethod()?.Name ?? "?"; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return "?"; } }
 
         public void ShowFlyout() => ShowFlyout(false);
 
@@ -92,9 +92,11 @@ namespace Utilo
                 var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 double sc = Native.GetMonitorScale(_anchor);
                 // no máximo 2/3 da tela; o resto rola
-                MaxHeight = Math.Min(scr.Bounds.Height * 2.0 / 3.0, scr.WorkingArea.Height - 2 * Gap * sc) / sc;
+                MaxHeight = Math.Min(scr.Bounds.Height * 0.72, scr.WorkingArea.Height - 2 * Gap * sc) / sc;
+                // mais alto e retangular, mesmo com pouco conteúdo (sem passar do máximo em telas pequenas)
+                MinHeight = Math.Min(620, MaxHeight);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _closing = false;
             _shownAt = DateTime.Now;
             if (!IsVisible)
@@ -234,8 +236,9 @@ namespace Utilo
         IntPtr InsertAfter()
         {
             if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
+            // só abaixo da barra se ela estiver "sempre por cima" (senão o painel sairia da faixa de cima)
             var tray = FindWindow("Shell_TrayWnd", null);
-            return tray != IntPtr.Zero ? tray : Native.HWND_TOPMOST;
+            return tray != IntPtr.Zero && (Native.GetWindowLong(tray, -20) & 0x8) != 0 ? tray : Native.HWND_TOPMOST;
         }
 
         // Aberto pela setinha dos ocultos: a janelinha dela ainda some devagar e voltaria por cima do painel.
@@ -279,14 +282,37 @@ namespace Utilo
             Native.SetWindowPos(h, InsertAfter(), _tx, y, 0, 0, Native.SWP_NOSIZE | SWP_NOACTIVATE);
         }
 
+        /// <summary>
+        /// Em que borda do monitor está a barra de tarefas ('T', 'B', 'L' ou 'R'), pela própria janela dela. Não dá para
+        /// deduzir pela área de trabalho: outras barras (como a reserva da Moldura de tela) também tiram espaço das bordas.
+        /// </summary>
+        static char TaskbarEdge(System.Windows.Forms.Screen s)
+        {
+            var b = s.Bounds;
+            foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+            {
+                IntPtr h = IntPtr.Zero;
+                while ((h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero)
+                {
+                    if (!GetWindowRect(h, out var r)) continue;
+                    int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
+                    if (cx < b.Left || cx >= b.Right || cy < b.Top || cy >= b.Bottom) continue;
+                    if (r.Right - r.Left >= r.Bottom - r.Top) return cy < (b.Top + b.Bottom) / 2 ? 'T' : 'B';
+                    return cx < (b.Left + b.Right) / 2 ? 'L' : 'R';
+                }
+            }
+            return 'B';
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+
         bool TaskbarOnTop()
         {
             try
             {
                 var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
-                return screen.WorkingArea.Top > screen.Bounds.Top;
+                return TaskbarEdge(screen) == 'T';
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         void ComputeTarget()
@@ -315,9 +341,10 @@ namespace Utilo
 
             int x = wa.Right - gap - w;
             int y;
-            if (wa.Top > b.Top) y = wa.Top + gap;           // barra em cima
+            char edge = TaskbarEdge(screen);
+            if (edge == 'T') y = wa.Top + gap;              // barra em cima
             else y = wa.Bottom - gap - hgt;                 // barra embaixo (padrão)
-            if (wa.Left > b.Left && _anchor.X < wa.Left + w) x = wa.Left + gap; // barra na esquerda
+            if (edge == 'L' && _anchor.X < wa.Left + w) x = wa.Left + gap; // barra na esquerda
             if (y < wa.Top) y = wa.Top;
             _tx = x; _ty = y;
         }
@@ -612,7 +639,7 @@ namespace Utilo
                     if (Process.GetProcessesByName("explorer").Length > 0) break;
                 }
                 if (Process.GetProcessesByName("explorer").Length == 0)
-                    try { Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true }); } catch { }
+                    try { Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 await Task.Delay(1200);
             }
             finally
@@ -641,7 +668,7 @@ namespace Utilo
         void OnTaskManager(object sender, RoutedEventArgs e)
         {
             HideFlyout();
-            try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch { }
+            try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
     }

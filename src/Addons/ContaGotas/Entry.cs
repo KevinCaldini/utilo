@@ -20,7 +20,7 @@ namespace Utilo.Addons.ContaGotas
         public static void Stop()
         {
             Store.Save(false);
-            try { _win?.Close(); } catch { }
+            try { _win?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _win = null;
         }
 

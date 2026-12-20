@@ -75,16 +75,8 @@ namespace Utilo.Addons
     {
         public static string LogName = "complementos";
 
-        public static void Log(string msg)
-        {
-            try
-            {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo");
-                Directory.CreateDirectory(dir);
-                File.AppendAllText(Path.Combine(dir, "utilo.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{LogName}] {msg}{Environment.NewLine}");
-            }
-            catch { }
-        }
+        /// <summary>Registro: vai para uma fila e é gravado em segundo plano (nunca trava a tela com disco).</summary>
+        public static void Log(string msg) => RegistroDisco.Escrever(LogName, msg);
 
         /// <summary>
         /// O Explorador está na frente e o foco está na lista de arquivos (não renomeando, nem na barra de endereço/pesquisa)?
@@ -143,10 +135,10 @@ namespace Utilo.Addons
                 for (int i = 0; i < n; i++)
                 {
                     dynamic w = null;
-                    try { w = windows.Item(i); } catch { }
+                    try { w = windows.Item(i); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (w == null) continue;
                     long hwnd;
-                    try { hwnd = (long)w.HWND; } catch { continue; }
+                    try { hwnd = (long)w.HWND; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                     if (hwnd != top.ToInt64()) continue;
                     fallback ??= w;
                     if (activeTab == IntPtr.Zero) return w;
@@ -161,7 +153,7 @@ namespace Utilo.Addons
                             if (tab == activeTab) return w;
                         }
                     }
-                    catch { }
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
                 return fallback;
             }
@@ -179,7 +171,7 @@ namespace Utilo.Addons
                 int n = items.Count;
                 for (int i = 0; i < n; i++)
                 {
-                    try { string p = items.Item(i).Path; if (!string.IsNullOrEmpty(p)) list.Add(p); } catch { }
+                    try { string p = items.Item(i).Path; if (!string.IsNullOrEmpty(p)) list.Add(p); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
                 // o item com foco primeiro
                 try
@@ -187,7 +179,7 @@ namespace Utilo.Addons
                     string f = doc.FocusedItem?.Path;
                     if (f != null && list.Remove(f)) list.Insert(0, f);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             catch (Exception ex) { Log("SelectedPaths: " + ex.Message); }
             return list;
@@ -215,10 +207,10 @@ namespace Utilo.Addons
                 if (n > 5000) return list;
                 for (int i = 0; i < n; i++)
                 {
-                    try { dynamic it = items.Item(i); if (!(bool)it.IsFolder) list.Add((string)it.Path); } catch { }
+                    try { dynamic it = items.Item(i); if (!(bool)it.IsFolder) list.Add((string)it.Path); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return list;
         }
 
@@ -232,7 +224,7 @@ namespace Utilo.Addons
                 doc.SelectItem(item, 1 | 4 | 8 | 16); // seleciona, tira o resto, mostra e foca
                 return true;
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         static readonly Guid SID_STopLevelBrowser = new("4C96BE40-915C-11CF-99D3-00AA004AE837");
@@ -281,5 +273,91 @@ namespace Utilo.Addons
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
         [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    }
+
+    /// <summary>
+    /// Registro em %LocalAppData%\Utilo\logs\utilo-AAAAMMDD.log (um arquivo por dia, guarda 7 dias). As linhas
+    /// entram numa fila e uma tarefa de fundo grava (com data, hora e o nome de quem escreveu).
+    /// </summary>
+    /// <summary>
+    /// Registro de falhas que antes eram engolidas em silêncio. Cada local (arquivo:linha) grava no máximo uma vez por
+    /// minuto, e o total fica limitado a 120 linhas por minuto, para um erro repetido em laço não encher o disco.
+    /// </summary>
+    static class Falha
+    {
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _ultimo = new();
+        static long _janela;
+        static int _naJanela;
+
+        public static void Registrar(Exception ex,
+            [System.Runtime.CompilerServices.CallerFilePath] string arquivo = "",
+            [System.Runtime.CompilerServices.CallerMemberName] string membro = "",
+            [System.Runtime.CompilerServices.CallerLineNumber] int linha = 0)
+        {
+            try
+            {
+                long agora = Environment.TickCount64;
+                string local = Path.GetFileName(arquivo) + ":" + linha;
+                if (_ultimo.TryGetValue(local, out var t) && agora - t < 60_000) return;
+                _ultimo[local] = agora;
+                long jan = agora / 60_000;
+                if (System.Threading.Interlocked.Exchange(ref _janela, jan) != jan) System.Threading.Interlocked.Exchange(ref _naJanela, 0);
+                if (System.Threading.Interlocked.Increment(ref _naJanela) > 120) return;
+                string asm = typeof(Falha).Assembly.GetName().Name;
+                RegistroDisco.Escrever(asm, $"{local} {membro}: {ex?.GetType().Name}: {ex?.Message}");
+            }
+            catch (Exception) { /* o registro de falhas nunca pode derrubar quem o chamou */ }
+        }
+    }
+
+    static class RegistroDisco
+    {
+        static readonly System.Collections.Concurrent.ConcurrentQueue<string> _fila = new();
+        static int _gravando;
+        static bool _limpou;
+
+        public static void Escrever(string quem, string msg)
+        {
+            _fila.Enqueue($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{quem}] {msg}");
+            if (System.Threading.Interlocked.CompareExchange(ref _gravando, 1, 0) == 0)
+                System.Threading.Tasks.Task.Run(Gravar);
+        }
+
+        static void Gravar()
+        {
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "logs");
+                Directory.CreateDirectory(dir);
+                if (!_limpou)
+                {
+                    _limpou = true;
+                    foreach (var f in Directory.GetFiles(dir, "utilo-*.log"))
+                        try { if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f); } catch (IOException) { }
+                }
+                var sb = new System.Text.StringBuilder();
+                while (_fila.TryDequeue(out var l)) sb.AppendLine(l);
+                if (sb.Length == 0) return;
+                var path = Path.Combine(dir, $"utilo-{DateTime.Now:yyyyMMdd}.log");
+                for (int i = 0; i < 3; i++)
+                {
+                    try
+                    {
+                        using var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                        var b = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+                        fs.Write(b, 0, b.Length);
+                        break;
+                    }
+                    catch (IOException) { System.Threading.Thread.Sleep(30); }
+                }
+            }
+            catch { /* o registro nunca derruba o Utilo */ }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _gravando, 0);
+                if (!_fila.IsEmpty && System.Threading.Interlocked.CompareExchange(ref _gravando, 1, 0) == 0)
+                    System.Threading.Tasks.Task.Run(Gravar);
+            }
+        }
     }
 }

@@ -57,7 +57,7 @@ namespace Utilo.Addons.TempoReverso
 
         public void Stop()
         {
-            foreach (var w in _w) { try { w.Dispose(); } catch { } }
+            foreach (var w in _w) { try { w.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _w.Clear();
             _flush?.Stop();
         }
@@ -182,14 +182,14 @@ namespace Utilo.Addons.TempoReverso
                 foreach (dynamic it in bin.Items())
                 {
                     string from = null, path = null;
-                    try { from = (string)it.ExtendedProperty("System.Recycle.DeletedFrom"); path = (string)it.Path; } catch { }
+                    try { from = (string)it.ExtendedProperty("System.Recycle.DeletedFrom"); path = (string)it.Path; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (from == null || path == null || !string.Equals(from.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
                     string itName = null;
-                    try { itName = (string)it.Name; } catch { }
+                    try { itName = (string)it.Name; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     bool same = string.Equals(itName, name, StringComparison.OrdinalIgnoreCase) || string.Equals(itName, Path.GetFileNameWithoutExtension(name), StringComparison.OrdinalIgnoreCase);
                     if (!same) continue;
                     DateTime when = DateTime.MinValue;
-                    try { when = (DateTime)it.ExtendedProperty("System.Recycle.DateDeleted"); } catch { }
+                    try { when = (DateTime)it.ExtendedProperty("System.Recycle.DateDeleted"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (best == null || when > bestTime) { best = it; bestTime = when; }
                 }
                 if (best == null) return false;
@@ -198,7 +198,7 @@ namespace Utilo.Addons.TempoReverso
                 if (Directory.Exists(r)) Directory.Move(r, original); else File.Move(r, original);
                 // o arquivo $I guarda os dados da exclusão; sem o $R ele vira lixo
                 var info = Path.Combine(Path.GetDirectoryName(r), "$I" + Path.GetFileName(r).Substring(2));
-                try { if (File.Exists(info)) File.Delete(info); } catch { }
+                try { if (File.Exists(info)) File.Delete(info); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 return true;
             }
             catch (Exception ex) { Shell.Log("lixeira: " + ex.Message); return false; }

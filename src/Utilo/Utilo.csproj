@@ -11,7 +11,7 @@
     <AssemblyName>Utilo</AssemblyName>
     <ApplicationIcon>Assets\utilo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.3.1</Version>
+    <Version>1.4.0</Version>
     <Product>Utilo</Product>
     <Company>Utilo</Company>
     <Description>Utilo - descubra quem está usando um arquivo</Description>
@@ -26,6 +26,8 @@
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <EmbeddedResource Include="..\..\extensoes\catalogo.json" LogicalName="catalogo.json" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Addons\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Addons\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
     <Compile Include="..\Addons\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
     <Compile Include="..\Addons\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Addons\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />

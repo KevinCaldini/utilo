@@ -25,8 +25,14 @@ namespace Utilo
         public bool TrayWide { get; set; }
         /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
         public List<string> Pinned { get; set; } = new();
+        /// <summary>Categorias abertas em Meus Apps.</summary>
+        public List<string> OpenCategories { get; set; } = new();
         /// <summary>Atalho de teclado para acionar cada extensão ("modificadores:tecla").</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = new();
+        /// <summary>Abre/fecha o menu rápido da barra de tarefas pelo atalho guardado em Hotkeys["utilo.menu"].</summary>
+        public bool MenuHotkey { get; set; }
+        /// <summary>Já recebeu o atalho padrão do menu rápido (Win + U): não volta se o usuário tirar.</summary>
+        public bool MenuHotkeyPadrao { get; set; }
         /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
         public List<string> PendingRemoval { get; set; } = new();
         /// <summary>Menu lateral aberto (com os nomes) ou recolhido (só ícones).</summary>
@@ -41,6 +47,10 @@ namespace Utilo
         public string LastRunVersion { get; set; }
         /// <summary>Tema: "auto" (segue o Windows), "claro" ou "escuro".</summary>
         public string Theme { get; set; } = "auto";
+        /// <summary>Tamanho da janela principal escolhido à mão (DIPs) e a versão desse formato (2: depois do tamanho novo padrão).</summary>
+        public double HubW { get; set; }
+        public double HubH { get; set; }
+        public int HubSizeVer { get; set; }
         public static bool Existed => File.Exists(FilePath);
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo");
@@ -49,7 +59,7 @@ namespace Utilo
         public static Settings Load()
         {
             try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings(); }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return new Settings();
         }
 
@@ -72,7 +82,7 @@ namespace Utilo
     /// </summary>
     public sealed class Addon
     {
-        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256, Release;
+        public string Id, Title, Summary, Details, Glyph, Assembly, Shortcut, Version, ColorHex, Url, Sha256, Release, Category;
         /// <summary>Ícone colorido em camadas (desenho, preenchimento), no padrão das extensões.</summary>
         public List<string[]> Icon;
         /// <summary>Tamanho do pacote em bytes (o build escreve no catálogo).</summary>
@@ -126,14 +136,14 @@ namespace Utilo
                     Opens = e.TryGetProperty("abre", out var o) && o.ValueKind == JsonValueKind.True,
                     Featured = e.TryGetProperty("destaque", out var f) && f.ValueKind == JsonValueKind.True,
                     Size = e.TryGetProperty("tamanho", out var z) && z.ValueKind == JsonValueKind.Number ? z.GetInt64() : 0,
-                    Release = S("lancamento"),
+                    Release = S("lancamento"), Category = S("categoria"),
                     Icon = e.TryGetProperty("icone", out var ic) && ic.ValueKind == JsonValueKind.Array
                         ? ic.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Array && l.GetArrayLength() == 2)
                             .Select(l => new[] { l[0].GetString(), l[1].GetString() }).ToList()
                         : null,
                 };
                 if (string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Assembly)) continue;
-                try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch { a.Color = Brushes_.Accent; }
+                try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); a.Color = Brushes_.Accent; }
                 list.Add(a);
             }
             return list;
@@ -143,7 +153,7 @@ namespace Utilo
         public static async Task RefreshCatalogAsync()
         {
             string json = null;
-            try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch { }
+            try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (json == null)
             {
                 try
@@ -189,11 +199,11 @@ namespace Utilo
                 var f = new FileInfo(LocalZip);
                 if (f.Exists) return $"local:{f.Length}:{f.LastWriteTimeUtc.Ticks}";
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return Version;
         }
 
-        public string InstalledStamp { get { try { return File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : ""; } catch { return ""; } } }
+        public string InstalledStamp { get { try { return File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : ""; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return ""; } } }
 
         /// <summary>Versão para mostrar na tela.</summary>
         public string InstalledVersionText
@@ -304,7 +314,7 @@ namespace Utilo
                 var stamp = WantedStamp();
                 await Task.Run(() =>
                 {
-                    if (Directory.Exists(target)) { try { Directory.Delete(target, true); } catch { } }
+                    if (Directory.Exists(target)) { try { Directory.Delete(target, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                     Directory.CreateDirectory(target);
                     ZipFile.ExtractToDirectory(tmp, target, true);
                     File.WriteAllText(Path.Combine(target, ".versao"), stamp);
@@ -318,7 +328,7 @@ namespace Utilo
                 Log.Write("instalar " + Id + ": " + ex);
                 return "Não consegui instalar: " + ex.Message;
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
         }
 
         /// <summary>
@@ -348,7 +358,107 @@ namespace Utilo
         [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         static extern int SHSetKnownFolderPath(ref Guid id, uint flags, IntPtr token, string path);
 
-        static readonly string[] Retired = { "print", "camadas" };
+        /// <summary>
+        /// As "Pastas na barra de tarefas" saíram do Utilo: os botões de janela que elas tiraram da barra voltam (a lista
+        /// ficou gravada) e as configurações delas são apagadas.
+        /// </summary>
+        static void RestoreTaskbarFromFolders()
+        {
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "PastasBarra");
+                if (!Directory.Exists(dir)) return;
+                var hidden = Path.Combine(dir, "escondidas.json");
+                if (File.Exists(hidden))
+                {
+                    var list = JsonSerializer.Deserialize<List<long>>(File.ReadAllText(hidden)) ?? new();
+                    var tb = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090")));
+                    tb.HrInit();
+                    foreach (var h in list) if (IsWindow(new IntPtr(h))) tb.AddTab(new IntPtr(h));
+                    Log.Write($"pastas na barra: {list.Count} botões devolvidos à barra");
+                }
+                // a parte que ficou presa no Explorer só sai quando ele reiniciar: o que não der para apagar fica
+                try { Directory.Delete(dir, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            }
+            catch (Exception ex) { Log.Write("pastas na barra: " + ex.Message); }
+        }
+
+        [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+        interface ITaskbarList
+        {
+            void HrInit();
+            void AddTab(IntPtr hwnd);
+            void DeleteTab(IntPtr hwnd);
+            void ActivateTab(IntPtr hwnd);
+            void SetActiveAlt(IntPtr hwnd);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+
+        /// <summary>
+        /// A parte das "Pastas na barra" que entrou no Explorer só sai quando ele reinicia. Se ela ainda estiver lá,
+        /// pede espaço zero (a margem extra no ícone da barra some) e esquece o Utilo antigo.
+        /// </summary>
+        static void ResetFoldersTap()
+        {
+            IntPtr map = IntPtr.Zero, view = IntPtr.Zero, ev = IntPtr.Zero;
+            try
+            {
+                map = OpenFileMapping(0xF001F, false, @"Local\UtiloPastasBarra4");
+                if (map == IntPtr.Zero) return;
+                view = MapViewOfFile(map, 0xF001F, 0, 0, (UIntPtr)20);
+                if (view == IntPtr.Zero) return;
+                System.Runtime.InteropServices.Marshal.WriteInt32(view, 4, 0);  // espaço pedido
+                System.Runtime.InteropServices.Marshal.WriteInt32(view, 8, 0);  // sem animação
+                System.Runtime.InteropServices.Marshal.WriteInt32(view, 12, 0); // nenhum Utilo
+                ev = OpenEvent(0x0002 /*EVENT_MODIFY_STATE*/, false, @"Local\UtiloPastasBarraWant4");
+                if (ev != IntPtr.Zero) SetEvent(ev);
+                int tap = System.Runtime.InteropServices.Marshal.ReadInt32(view, 20);
+                Log.Write($"pastas na barra: a parte que ficou no Explorer ({tap}) devolveu o espaço da barra");
+                // a margem pode ter ficado presa num ícone que ela já não acompanha: o Explorer reinicia uma vez e ela sai de vez
+                var mark = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "explorer-reiniciado.txt");
+                string done = File.Exists(mark) ? File.ReadAllText(mark).Trim() : "";
+                if (tap > 0 && done != tap.ToString())
+                {
+                    File.WriteAllText(mark, tap.ToString());
+                    System.Threading.Tasks.Task.Run(() => RestartExplorer(tap));
+                }
+            }
+            catch (Exception ex) { Log.Write("pastas na barra (Explorer): " + ex.Message); }
+            finally
+            {
+                if (view != IntPtr.Zero) UnmapViewOfFile(view);
+                if (map != IntPtr.Zero) CloseHandle(map);
+                if (ev != IntPtr.Zero) CloseHandle(ev);
+            }
+        }
+
+        static void RestartExplorer(int pid)
+        {
+            try
+            {
+                System.Threading.Thread.Sleep(4000);
+                using var p = System.Diagnostics.Process.GetProcessById(pid);
+                if (!string.Equals(p.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase)) return;
+                p.Kill();
+                p.WaitForExit(5000);
+                // o Windows costuma abrir o Explorer sozinho; se não abrir, abre aqui
+                System.Threading.Thread.Sleep(2500);
+                if (System.Diagnostics.Process.GetProcessesByName("explorer").Length == 0)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+                Log.Write("pastas na barra: Explorer reiniciado para tirar a parte que tinha ficado nele");
+            }
+            catch (Exception ex) { Log.Write("pastas na barra (reiniciar Explorer): " + ex.Message); }
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr OpenFileMapping(uint access, bool inherit, string name);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr MapViewOfFile(IntPtr map, uint access, uint hi, uint lo, UIntPtr bytes);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool UnmapViewOfFile(IntPtr view);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr OpenEvent(uint access, bool inherit, string name);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetEvent(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
+        static readonly string[] Retired = { "print", "camadas", "pastasbarra" };
 
         /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
         public static void Housekeeping(Settings st)
@@ -358,6 +468,8 @@ namespace Utilo
                 if (!Directory.Exists(Root)) return;
                 // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
                 RestoreDesktopFromLayers();
+                RestoreTaskbarFromFolders();
+                ResetFoldersTap();
                 foreach (var id in Retired)
                 {
                     if (!st.PendingRemoval.Contains(id) && Directory.Exists(Path.Combine(Root, id))) st.PendingRemoval.Add(id);
@@ -460,6 +572,19 @@ namespace Utilo
             return t.GetMethod("Launch", BindingFlags.Public | BindingFlags.Static) != null || t.GetMethod("Open", BindingFlags.Public | BindingFlags.Static) != null;
         }
 
+        /// <summary>
+        /// As configurações da extensão para ir dentro da tela dela no Utilo (método estático "Embed" que devolve
+        /// um elemento). Extensões sem ele abrem as opções na tela própria.
+        /// </summary>
+        public System.Windows.FrameworkElement Embed(Addon a)
+        {
+            var t = Running(a);
+            var m = t?.GetMethod("Embed", BindingFlags.Public | BindingFlags.Static);
+            if (m == null) return null;
+            try { return m.Invoke(null, null) as System.Windows.FrameworkElement; }
+            catch (Exception ex) { Log.Write("embutir " + a.Id + ": " + ex); return null; }
+        }
+
         /// <summary>Tem tela de opções própria.</summary>
         public bool HasOwnSettings(Addon a) =>
             _loaded.TryGetValue(a.Id, out var t) && t.GetMethod("Options", BindingFlags.Public | BindingFlags.Static) != null;
@@ -505,7 +630,7 @@ namespace Utilo
             catch (Exception ex) { Log.Write("abrir " + a.Id + ": " + ex); return false; }
         }
 
-        /// <summary>Lugar do painel flutuante: canto do relógio, 400 de largura, acima da barra de tarefas.</summary>
+        /// <summary>Lugar do painel flutuante: canto do relógio, 460 de largura, acima da barra de tarefas.</summary>
         public static System.Drawing.Rectangle FlyoutRect()
         {
             Native.GetCursorPos(out var p);
@@ -513,7 +638,7 @@ namespace Utilo
             var wa = scr.WorkingArea;
             double sc = Native.GetMonitorScale(new Native.POINT { X = wa.Right - 10, Y = wa.Bottom - 10 });
             int gap = (int)Math.Round(12 * sc);
-            int w = (int)Math.Round(400 * sc);
+            int w = (int)Math.Round(460 * sc);
             int h = (int)Math.Min(Math.Round(640 * sc), wa.Height - 2 * gap);
             return new System.Drawing.Rectangle(wa.Right - gap - w, wa.Bottom - gap - h, w, h);
         }
@@ -555,12 +680,17 @@ namespace Utilo
         {
             foreach (var k in _ids.Keys) UnregisterHotKey(_src.Handle, k);
             _ids.Clear();
+            Utilo.Addons.Teclado.RemoverDe(_src.Handle);
             var failed = new List<string>();
             foreach (var kv in map)
             {
                 if (!TryParse(kv.Value, out int mods, out int vk)) continue;
+                if (Utilo.Addons.Teclado.Proibido(mods, vk) != null) { failed.Add(kv.Key); continue; }
                 int id = _next++;
-                if (RegisterHotKey(_src.Handle, id, mods | 0x4000 /*NOREPEAT*/, vk)) _ids[id] = kv.Key;
+                // com a tecla Windows (Win + U...): o Windows é dono da combinação; vai pelo gancho de teclado, que a
+                // pega antes dele. As outras: RegisterHotKey, que não custa nada.
+                if ((mods & Utilo.Addons.Teclado.Win) != 0) { Utilo.Addons.Teclado.Definir(id, mods, vk, _src.Handle); _ids[id] = kv.Key; }
+                else if (RegisterHotKey(_src.Handle, id, mods | 0x4000 /*NOREPEAT*/, vk)) _ids[id] = kv.Key;
                 else failed.Add(kv.Key);
             }
             return failed;
@@ -577,30 +707,13 @@ namespace Utilo
         public static string Text(string s)
         {
             if (!TryParse(s, out int mods, out int vk)) return null;
-            var parts = new List<string>();
-            if ((mods & 2) != 0) parts.Add("Ctrl");
-            if ((mods & 1) != 0) parts.Add("Alt");
-            if ((mods & 4) != 0) parts.Add("Shift");
-            if ((mods & 8) != 0) parts.Add("Windows");
-            var key = System.Windows.Input.KeyInterop.KeyFromVirtualKey(vk);
-            string name = key switch
-            {
-                System.Windows.Input.Key.Space => "Espaço",
-                System.Windows.Input.Key.Return => "Enter",
-                System.Windows.Input.Key.OemComma => ",",
-                System.Windows.Input.Key.OemPeriod => ".",
-                System.Windows.Input.Key.OemMinus => "-",
-                System.Windows.Input.Key.OemPlus => "=",
-                >= System.Windows.Input.Key.D0 and <= System.Windows.Input.Key.D9 => ((int)(key - System.Windows.Input.Key.D0)).ToString(),
-                _ => key.ToString()
-            };
-            parts.Add(name);
-            return string.Join(" + ", parts);
+            return Utilo.Addons.Teclado.Texto(mods, vk);
         }
 
         public void Dispose()
         {
             foreach (var k in _ids.Keys) UnregisterHotKey(_src.Handle, k);
+            Utilo.Addons.Teclado.RemoverDe(_src.Handle);
             _src.Dispose();
         }
 
@@ -608,23 +721,9 @@ namespace Utilo
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     }
 
+    /// <summary>Registro do Utilo: o mesmo arquivo diário (logs\\utilo-AAAAMMDD.log), gravado em segundo plano.</summary>
     public static class Log
     {
-        static readonly object _lock = new();
-        public static void Write(string msg)
-        {
-            try
-            {
-                lock (_lock)
-                {
-                    var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo");
-                    Directory.CreateDirectory(dir);
-                    var f = Path.Combine(dir, "utilo.log");
-                    if (File.Exists(f) && new FileInfo(f).Length > 512 * 1024) File.Delete(f);
-                    File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{Environment.ProcessId}] {msg}{Environment.NewLine}");
-                }
-            }
-            catch { }
-        }
+        public static void Write(string msg) => Utilo.Addons.RegistroDisco.Escrever("utilo:" + Environment.ProcessId, msg);
     }
 }

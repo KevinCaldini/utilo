@@ -198,7 +198,7 @@ namespace Utilo.Addons.Notas
                 vol = info.VolumeSerialNumber;
                 id = ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         static string Resolve(NoteEntry e)
@@ -223,7 +223,7 @@ namespace Utilo.Addons.Notas
                 if (InRecycleBin(p)) return null;
                 return p;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;

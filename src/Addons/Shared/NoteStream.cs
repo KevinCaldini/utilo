@@ -48,12 +48,12 @@ namespace Utilo.Addons
             get
             {
                 try { using var k = Registry.CurrentUser.OpenSubKey(FlagKey); return k?.GetValue("Ativo") is int v && v == 1; }
-                catch { return false; }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
             }
             set
             {
                 try { using var k = Registry.CurrentUser.CreateSubKey(FlagKey); k.SetValue("Ativo", value ? 1 : 0, RegistryValueKind.DWord); }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
         }
 
@@ -71,7 +71,7 @@ namespace Utilo.Addons
                 var all = r.ReadToEnd();
                 return Parse(all);
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public const string DuePrefix = "@prazo ";
@@ -144,7 +144,7 @@ namespace Utilo.Addons
                 ro = !dir && attr.HasFlag(FileAttributes.ReadOnly);
                 if (ro) File.SetAttributes(path, attr & ~FileAttributes.ReadOnly);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             string err;
             try { err = action(); }
             catch (Exception ex) { err = ex.Message; }
@@ -154,9 +154,9 @@ namespace Utilo.Addons
                 if (access != null) { if (dir) Directory.SetLastAccessTimeUtc(path, access.Value); else File.SetLastAccessTimeUtc(path, access.Value); }
                 if (ro) File.SetAttributes(path, attr);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // avisa o Explorador para redesenhar o ícone (quadradinho da nota) na hora
-            if (err == null) try { SHChangeNotify(dir ? 0x00001000 : 0x00002000, 0x0005 | 0x3000, path, IntPtr.Zero); } catch { }
+            if (err == null) try { SHChangeNotify(dir ? 0x00001000 : 0x00002000, 0x0005 | 0x3000, path, IntPtr.Zero); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return err;
         }
 

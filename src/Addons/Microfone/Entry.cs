@@ -53,11 +53,11 @@ namespace Utilo.Addons.Microfone
                 else if (b == 1) ToggleMute();
                 else
                 {
-                    bool muted = false; try { Audio.Get(out _, out muted); } catch { }
+                    bool muted = false; try { Audio.Get(out _, out muted); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     TrayMenu.Show(new[]
                     {
                         new TrayMenu.Item { Glyph = muted ? "\uE720" : "\uF781", Text = muted ? "Ligar o microfone" : "Desligar o microfone", Act = ToggleMute },
-                        new TrayMenu.Item { Glyph = "\uE713", Text = "Configurações de som", Act = () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { } } },
+                        new TrayMenu.Item { Glyph = "\uE713", Text = "Configurações de som", Act = () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } },
                     });
                 }
             };
@@ -70,21 +70,21 @@ namespace Utilo.Addons.Microfone
             _watch?.Stop();
             _button?.Stop(); _button = null;
             if (_tray != null) { _tray.Dispose(); _tray = null; }
-            try { _flyout?.Close(); } catch { }
+            try { _flyout?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _flyout = null;
             _icon?.Dispose(); _icon = null;
         }
 
         static void ToggleMute()
         {
-            try { if (Audio.Get(out _, out bool m)) Audio.SetMute(!m); } catch { }
+            try { if (Audio.Get(out _, out bool m)) Audio.SetMute(!m); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             UpdateIcon();
         }
 
         static void UpdateIcon()
         {
             bool has = false, mute = false; float vol = 0;
-            try { has = Audio.Get(out vol, out mute); } catch { }
+            try { has = Audio.Get(out vol, out mute); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             bool state = !has || mute;
             if (_button != null) { _button.Muted = state; return; }
             if (_tray == null) return;
@@ -95,7 +95,7 @@ namespace Utilo.Addons.Microfone
                 using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
                 light = k?.GetValue("SystemUsesLightTheme") is int v && v == 1;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // redesenha quando muda o mudo ou o tema da barra (no claro, cinza bem escuro em vez de branco)
             if (_lastMute == state && _lastLight == light && _icon != null) { _tray.Update(null, tip); return; }
             _lastMute = state; _lastLight = light;

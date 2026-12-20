@@ -13,6 +13,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
+using System.Windows.Threading;
 using Path = System.Windows.Shapes.Path;
 
 namespace Utilo
@@ -28,6 +29,7 @@ namespace Utilo
 
         readonly App _app;
         readonly Grid _frame = new();
+        readonly TextBlock _pageTitle = new();
         readonly Border _nav = new() { ClipToBounds = true };
         readonly StackPanel _navTop = new(), _navPins = new(), _navBottom = new();
         readonly Grid _host = new() { ClipToBounds = true };
@@ -44,8 +46,16 @@ namespace Utilo
         {
             _app = app;
             Title = "Utilo";
-            Width = 1000; Height = 680; MinWidth = 760; MinHeight = 520;
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            MinWidth = 760; MinHeight = 520;
+            // tamanho ao abrir: ~81% da largura e ~83% da altura da área livre da tela (sem a barra), centralizada;
+            // um tamanho escolhido à mão depois disso (formato 2) é lembrado, se ainda couber na tela
+            var wa = SystemParameters.WorkArea;
+            double w = Math.Round(wa.Width * 0.81), h = Math.Round(wa.Height * 0.83);
+            var cfg = App.Config;
+            if (cfg.HubSizeVer == 2 && cfg.HubW >= MinWidth && cfg.HubH >= MinHeight && cfg.HubW <= wa.Width && cfg.HubH <= wa.Height) { w = cfg.HubW; h = cfg.HubH; }
+            Width = Math.Max(MinWidth, Math.Min(w, wa.Width)); Height = Math.Max(MinHeight, Math.Min(h, wa.Height));
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = wa.Left + (wa.Width - Width) / 2; Top = wa.Top + (wa.Height - Height) / 2;
             Background = Ui.B("#202020");
             FontFamily = Ui.Font; FontSize = 13; Foreground = Ui.B("#F2F2F2");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
@@ -72,6 +82,13 @@ namespace Utilo
             brand.Children.Add(new TextBlock { Text = "Utilo", FontSize = 12, Foreground = Ui.B("#E8E8E8"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             bar.Children.Add(brand);
             _frame.Children.Add(bar);
+            // o título da página: centralizado na largura toda da barra (não só no espaço que sobra ao lado dos botões),
+            // sem receber o mouse: arrastar e o clique duplo continuam movendo e maximizando a janela
+            _pageTitle.FontSize = 13; _pageTitle.FontWeight = FontWeights.SemiBold; _pageTitle.FontFamily = Ui.Font;
+            _pageTitle.Foreground = Ui.B("#E8E8E8");
+            _pageTitle.HorizontalAlignment = HorizontalAlignment.Center; _pageTitle.VerticalAlignment = VerticalAlignment.Center;
+            _pageTitle.IsHitTestVisible = false;
+            _frame.Children.Add(_pageTitle);
 
             // corpo: menu + conteúdo
             var body = new Grid();
@@ -120,6 +137,8 @@ namespace Utilo
             };
             Closing += (_, e) => { if (_disposed) return; e.Cancel = true; HideHub(); };
             PreviewKeyDown += OnKey;
+            PreviewMouseDown += (_, e) => CaptureMouseDown(e);
+            Deactivated += (_, __) => CancelCapture();
             Utilo.Addons.SmoothWheel.Attach(this);
             BuildNav();
         }
@@ -135,9 +154,13 @@ namespace Utilo
 
         public void BringUp(string page)
         {
-            if (page != null || _page == null) Go(page ?? "loja", animate: _page != null && IsVisible);
+            _dormir?.Stop();
+            if (page != null || _page == null) Go(page ?? "loja", animate: _page != null && IsVisible && _view != null);
             else if (!IsVisible) Refresh(); // estava escondida: mostra o estado de agora
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            // a troca de tema pode ter deixado ShowActivated = false; com a janela maximizada o WPF
+            // recusa o Show() e a tela nunca mais abria pela bandeja
+            ShowActivated = true;
             Show();
             Activate();
             Topmost = true; Topmost = false;
@@ -148,10 +171,12 @@ namespace Utilo
         public void ShowQuietly(string page, bool active, bool minimized)
         {
             Go(page ?? "loja", animate: false);
-            ShowActivated = active;
+            // maximizada exige ShowActivated = true (senão o WPF lança exceção)
+            ShowActivated = active || WindowState == WindowState.Maximized;
             if (minimized) WindowState = WindowState.Minimized;
             Show();
             if (active) Activate();
+            ShowActivated = true;
         }
 
         bool _disposed;
@@ -168,12 +193,42 @@ namespace Utilo
             if (old.WindowState == WindowState.Maximized) WindowState = WindowState.Maximized;
         }
 
+        DispatcherTimer _dormir;
+
         void HideHub()
         {
             ClosePanel(true);
             CloseExpand(true);
             CloseDialog();
+            LembrarTamanho();
             Hide();
+            // escondida por um tempo: solta as telas montadas (vídeos, imagens, cards) e devolve a memória;
+            // ao abrir de novo, a página é montada outra vez
+            _dormir ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _dormir.Tick -= Dormir; _dormir.Tick += Dormir;
+            _dormir.Stop(); _dormir.Start();
+        }
+
+        void Dormir(object s, EventArgs e)
+        {
+            _dormir.Stop();
+            if (IsVisible || _disposed) return;
+            StopConfigVideo();
+            _host.Children.Clear();
+            _view = null;
+            Memoria.Aliviar();
+        }
+
+        /// <summary>Tamanho mudado à mão: lembra para a próxima vez (só se for diferente do padrão).</summary>
+        void LembrarTamanho()
+        {
+            if (WindowState != WindowState.Normal) return;
+            var wa = SystemParameters.WorkArea;
+            double dw = Math.Round(wa.Width * 0.81), dh = Math.Round(wa.Height * 0.83);
+            if (Math.Abs(ActualWidth - dw) < 4 && Math.Abs(ActualHeight - dh) < 4 && App.Config.HubSizeVer != 2) return;
+            if (Math.Abs(App.Config.HubW - ActualWidth) < 1 && Math.Abs(App.Config.HubH - ActualHeight) < 1 && App.Config.HubSizeVer == 2) return;
+            App.Config.HubW = Math.Round(ActualWidth); App.Config.HubH = Math.Round(ActualHeight); App.Config.HubSizeVer = 2;
+            App.Config.Save();
         }
 
         void OnKey(object s, KeyEventArgs e)
@@ -184,6 +239,7 @@ namespace Utilo
                 if (_dialogLayer.Visibility == Visibility.Visible) CloseDialog();
                 else if (CloseExpand(false)) { }
                 else if (_panelOpen) ClosePanel();
+                else if (_cfgFor != null) CloseConfig();
                 else HideHub();
                 e.Handled = true;
             }
@@ -285,6 +341,7 @@ namespace Utilo
 
         public void Go(string page, bool animate = true)
         {
+            if (_cfgFor != null) { _cfgFor = null; StopConfigVideo(); if (page == _page) animate = true; }
             ClosePanel(true);
             CloseExpand(true);
             CloseDialog();
@@ -319,6 +376,7 @@ namespace Utilo
         public void Refresh()
         {
             if (_page == null) return;
+            if (_cfgFor != null) { RebuildUnderPanel(); return; }
             double off = (_view as ScrollViewer)?.VerticalOffset ?? FindScroll(_view)?.VerticalOffset ?? 0;
             Go(_page, false);
             var sv = FindScroll(_view);
@@ -362,18 +420,31 @@ namespace Utilo
             view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { BeginTime = TimeSpan.FromMilliseconds(60) });
         }
 
-        /// <summary>Página padrão: título no alto e conteúdo rolando por baixo.</summary>
-        static FrameworkElement Page(string title, UIElement body, UIElement headerRight = null)
+        /// <summary>
+        /// Página padrão: o título vai para a barra da janela (centralizado, só o texto) e o conteúdo começa logo no
+        /// alto, rolando por baixo.
+        /// </summary>
+        FrameworkElement Page(string title, UIElement body, UIElement headerRight = null)
         {
-            var sp = new StackPanel { Margin = new Thickness(36, 26, 36, 32) };
-            var head = new Grid { Margin = new Thickness(0, 0, 0, 20) };
-            head.ColumnDefinitions.Add(new ColumnDefinition());
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(Ui.Title(title));
-            if (headerRight != null) { Grid.SetColumn(headerRight, 1); head.Children.Add(headerRight); }
-            sp.Children.Add(head);
+            SetPageTitle(title);
+            var sp = new StackPanel { Margin = new Thickness(36, 12, 36, 32) };
+            if (headerRight is FrameworkElement hr) { hr.HorizontalAlignment = HorizontalAlignment.Right; hr.Margin = new Thickness(0, 0, 0, 12); sp.Children.Add(hr); }
             sp.Children.Add(body);
             return new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
+        }
+
+        /// <summary>Troca o título da barra com um esmaecer rápido (o mesmo texto: nada muda).</summary>
+        void SetPageTitle(string title)
+        {
+            if (_pageTitle.Text == title) return;
+            if (!IsLoaded || string.IsNullOrEmpty(_pageTitle.Text)) { _pageTitle.Text = title; return; }
+            var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(80));
+            fade.Completed += (_, __) =>
+            {
+                _pageTitle.Text = title;
+                _pageTitle.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            };
+            _pageTitle.BeginAnimation(OpacityProperty, fade);
         }
 
         // ---------------- painel lateral (entra da direita para a esquerda) ----------------
@@ -408,7 +479,7 @@ namespace Utilo
         void ClosePanel(bool now = false)
         {
             if (_overlay.Visibility != Visibility.Visible) return;
-            _capture = null;
+            CancelCapture();
             _panelOpen = false;
             int gen = ++_panelGen;
             var tt = (TranslateTransform)_panel.RenderTransform;

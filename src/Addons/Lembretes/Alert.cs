@@ -53,12 +53,12 @@ namespace Utilo.Addons.Lembretes
                 if (NtQueryWnfStateData(ref state, IntPtr.Zero, IntPtr.Zero, out _, buf, ref size) == 0 && size >= 4 && BitConverter.ToInt32(buf, 0) != 0)
                     return true;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try
             {
                 if (SHQueryUserNotificationState(out int q) == 0 && (q == 2 || q == 3 || q == 4 || q == 6)) return true;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return false;
         }
 
@@ -117,11 +117,11 @@ namespace Utilo.Addons.Lembretes
                 // o SAPI lendo WAV reservava dezenas de GB de memória de uma vez
                 if (chime) WaveOut.Play(Chime.File(), device);
                 string wav = null;
-                try { wav = synth.Wait(TimeSpan.FromSeconds(90)) ? synth.Result : null; } catch { }
+                try { wav = synth.Wait(TimeSpan.FromSeconds(90)) ? synth.Result : null; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 if (wav != null)
                 {
                     bool ok = WaveOut.Play(wav, device);
-                    try { File.Delete(wav); } catch { }
+                    try { File.Delete(wav); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (ok) return;
                 }
                 try
@@ -129,7 +129,7 @@ namespace Utilo.Addons.Lembretes
                     dynamic pt = v.GetVoices("Language=416");
                     if (pt.Count > 0) v.Voice = pt.Item(0);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 v.Speak(text, 0);
             }, false);
         }
@@ -351,7 +351,7 @@ namespace Utilo.Addons.Lembretes
         public static void Play()
         {
             try { var f = File(); if (f != null) new SoundPlayer(f).Play(); else SystemSounds.Asterisk.Play(); }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         static byte[] Make()

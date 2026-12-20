@@ -45,6 +45,10 @@ namespace Utilo
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); ev.Handled = true; };
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) => Log.Write("erro fatal: " + ev.ExceptionObject);
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
+            RenderRecovery.Start();
+            Vigia.Start(Dispatcher);
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();
 
@@ -106,12 +110,12 @@ namespace Utilo
                     c.Write(b, 0, b.Length);
                     return true;
                 }
-                catch { return false; }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
             }
-            try { AllowSetForegroundWindow(-1); } catch { }
+            try { AllowSetForegroundWindow(-1); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (Try(path)) return;
             // o Utilo não está aberto: abre na bandeja e espera o complemento ficar pronto
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "--tray") { UseShellExecute = false }); } catch { }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "--tray") { UseShellExecute = false }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             for (int i = 0; i < 40; i++) { System.Threading.Thread.Sleep(250); if (Try(path)) return; }
         }
 
@@ -128,7 +132,7 @@ namespace Utilo
                         list.AddRange(File.ReadAllLines(f, Encoding.Unicode).Where(l => l.Trim().Length > 0));
                         File.Delete(f);
                     }
-                    catch { }
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     continue;
                 }
                 if (args[i].StartsWith("--")) continue;
@@ -142,7 +146,7 @@ namespace Utilo
             p = p.Trim().Trim('"');
             if (p.Length == 0) return null;
             if (p.Length == 2 && p[1] == ':') p += "\\";
-            try { return Path.GetFullPath(p); } catch { return null; }
+            try { return Path.GetFullPath(p); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         // ---------------- vários arquivos: junta no painel que já está aberto ----------------
@@ -160,7 +164,7 @@ namespace Utilo
                     c.Flush();
                     return true;
                 }
-                catch { Thread.Sleep(100); }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); Thread.Sleep(100); }
             }
             return false;
         }
@@ -217,12 +221,19 @@ namespace Utilo
             if (!created)
             {
                 // já está rodando: só pede para abrir a janela
-                if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch { }
+                if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 Shutdown();
                 return;
             }
             Log.Write("Utilo " + VersionText + " na bandeja");
             Config = Settings.Load();
+            // atalho padrão do menu rápido: Win + U (uma vez; quem já escolheu outro, ou tirou, fica como está)
+            if (!Config.MenuHotkeyPadrao)
+            {
+                Config.MenuHotkeyPadrao = true;
+                if (!Config.Hotkeys.ContainsKey(MenuHotkeyId)) { Config.Hotkeys[MenuHotkeyId] = "8:85"; Config.MenuHotkey = true; }
+                Config.Save();
+            }
             Addon.Housekeeping(Config);
             Addon.Migrate(Config);
             Config.Save();
@@ -239,7 +250,7 @@ namespace Utilo
             StartMemoryGuard();
             _host = new AddonHost();
             _hotkeys = new Hotkeys();
-            _hotkeys.Pressed += id => { var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
+            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
             _watcher = new FileInUseWatcher();
             _watcher.Detected += OnFileInUse;
             Addon.CatalogChanged += () => Dispatcher.BeginInvoke(new Action(() => _hub?.CatalogChanged()));
@@ -269,7 +280,7 @@ namespace Utilo
             Config.Save();
             EnsureStartup();
             _host.Apply(Config);
-            var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
+            var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
             _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
             return failed;
@@ -297,8 +308,12 @@ namespace Utilo
             var old = _hub;
             bool visible = old.IsVisible, active = old.IsActive, minimized = old.WindowState == WindowState.Minimized;
             _hub = new HubWindow(this);
-            _hub.TakePlaceOf(old);
-            if (visible) _hub.ShowQuietly(old.CurrentPage, active, minimized);
+            try
+            {
+                _hub.TakePlaceOf(old);
+                if (visible) _hub.ShowQuietly(old.CurrentPage, active, minimized);
+            }
+            catch (Exception ex) { Log.Write("tema (janela): " + ex.Message); }
             old.Dispose();
         }
 
@@ -306,7 +321,15 @@ namespace Utilo
         {
             long before = PrivateMB();
             _hub ??= new HubWindow(this);
-            _hub.BringUp(page);
+            try { _hub.BringUp(page); }
+            catch (Exception ex)
+            {
+                // nunca deixa a bandeja "presa": descarta a janela com problema e abre uma nova
+                Log.Write("tela: " + ex.Message);
+                try { _hub.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                _hub = new HubWindow(this);
+                _hub.BringUp(page);
+            }
             // registra a memória ao abrir a tela e alguns segundos depois (para achar qualquer pulo)
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             t.Tick += (_, __) => { t.Stop(); Log.Write($"tela aberta ({page ?? "loja"}): memória {before} MB -> {PrivateMB()} MB"); };
@@ -315,7 +338,7 @@ namespace Utilo
 
         static long PrivateMB()
         {
-            try { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / (1024 * 1024); } catch { return 0; }
+            try { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / (1024 * 1024); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return 0; }
         }
 
         DispatcherTimer _memTimer;
@@ -341,7 +364,7 @@ namespace Utilo
                 {
                     _memTimer.Stop();
                     Log.Write("memória passou de 3 GB: reabrindo o Utilo para devolver a memória");
-                    try { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false }); } catch { }
+                    try { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     ExitApp();
                 }
             };
@@ -463,6 +486,16 @@ namespace Utilo
                 Balloon(t, m, false);
                 _balloonClick = click;
             }))));
+            // as extensões avisam quando soltaram algo grande (a Tela de Descanso ao sumir): a memória volta ao Windows
+            AppDomain.CurrentDomain.SetData("Utilo.Aliviar", new Action(() => Dispatcher.BeginInvoke(new Action(Memoria.Aliviar), DispatcherPriority.ApplicationIdle)));
+            // as extensões pedem a tela completa delas dentro do Utilo (a engrenagem do painel)
+            AppDomain.CurrentDomain.SetData("Utilo.AbrirConfig", new Action<string>(id => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var a = Addon.Find(id);
+                if (a == null) return;
+                ShowHub("meusapps");
+                _hub?.ShowConfig(a);
+            }))));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -551,7 +584,7 @@ namespace Utilo
         {
             _updateBalloon = update;
             _balloonClick = null;
-            try { _tray?.ShowBalloon(title, text, silent); } catch { }
+            try { _tray?.ShowBalloon(title, text, silent); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Roda o instalador baixado e fecha o Utilo; o instalador abre ele de novo no fim.</summary>
@@ -563,11 +596,24 @@ namespace Utilo
         }
 
         TrayLauncher _launcher;
+        /// <summary>Chave do atalho do menu rápido em Config.Hotkeys (as outras chaves são ids de extensões).</summary>
+        public const string MenuHotkeyId = "utilo.menu";
+
+        /// <summary>Abre o menu rápido no centro da barra; se já estiver aberto, fecha.</summary>
+        void ToggleLauncher()
+        {
+            if (_launcher != null) { _launcher.Retract(); return; }
+            if ((DateTime.Now - TrayLauncher.LastClosed).TotalMilliseconds < 300) return;
+            _launcher = new TrayLauncher(this);
+            _launcher.Closed += (_, __) => _launcher = null;
+            _launcher.Show();
+            _launcher.Activate();
+        }
 
         void CreateTray()
         {
             try { _trayIcon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/utilo.ico")).Stream, Forms.SystemInformation.SmallIconSize); }
-            catch { _trayIcon = System.Drawing.SystemIcons.Application; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); _trayIcon = System.Drawing.SystemIcons.Application; }
             // ícone próprio (GUID do Utilo), nasce dentro da setinha dos ícones ocultos
             _tray = new Utilo.Addons.GuidTrayIcon(Utilo.Addons.GuidTrayIcon.UtiloGuid, "Utilo", visible: false);
             _tray.Clicked += b => Dispatcher.BeginInvoke(new Action(() =>
@@ -575,11 +621,7 @@ namespace Utilo
                 if (b == 0)
                 {
                     // painel rápido no centro da barra; clicar de novo fecha
-                    if (_launcher != null) { _launcher.Retract(); return; }
-                    if ((DateTime.Now - TrayLauncher.LastClosed).TotalMilliseconds < 300) return;
-                    _launcher = new TrayLauncher(this);
-                    _launcher.Closed += (_, __) => _launcher = null;
-                    _launcher.Show();
+                    ToggleLauncher();
                 }
                 else if (b == 2)
                 {
@@ -597,9 +639,9 @@ namespace Utilo
 
         public void ExitApp()
         {
-            try { _host?.StopAll(); } catch { }
-            try { _hotkeys?.Dispose(); } catch { }
-            try { _watcher.Enabled = false; } catch { }
+            try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _hotkeys?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _watcher.Enabled = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (_tray != null) { _tray.Dispose(); _tray = null; }
             Shutdown();
         }
@@ -608,8 +650,8 @@ namespace Utilo
 
         protected override void OnExit(ExitEventArgs e)
         {
-            try { _host?.StopAll(); } catch { }
-            try { _tray?.Dispose(); _tray = null; } catch { }
+            try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _tray?.Dispose(); _tray = null; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             base.OnExit(e);
         }
     }

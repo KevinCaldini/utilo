@@ -140,7 +140,7 @@ namespace Utilo
                 var mon = MonitorFromPoint(pt, 2);
                 if (GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0) return dx / 96.0;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return 1.0;
         }
     }

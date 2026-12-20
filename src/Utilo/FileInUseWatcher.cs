@@ -104,7 +104,7 @@ namespace Utilo
                 using var p = Process.GetProcessById(pid);
                 return string.Equals(p.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase);
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         // a janela do Explorador de onde saiu a operação (dona do aviso, ou a última que esteve na frente)
@@ -140,7 +140,7 @@ namespace Utilo
                         paths = Directory.EnumerateFileSystemEntries(folder).Take(5000)
                             .Where(p => Mentions(text, p)).OrderByDescending(p => Path.GetFileName(p).Length).Take(3).ToList();
                     }
-                    catch { }
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (paths.Count == 0) paths = sel;
                 }
                 else paths = sel;
@@ -167,7 +167,7 @@ namespace Utilo
                 var sb = new StringBuilder();
                 foreach (AutomationElement el in root.FindAll(TreeScope.Descendants, Condition.TrueCondition))
                 {
-                    try { var n = el.Current.Name; if (!string.IsNullOrEmpty(n)) sb.Append(n).Append('\n'); } catch { }
+                    try { var n = el.Current.Name; if (!string.IsNullOrEmpty(n)) sb.Append(n).Append('\n'); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (sb.Length > 8000) break;
                 }
                 return sb.ToString();

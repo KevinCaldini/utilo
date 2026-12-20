@@ -24,15 +24,15 @@ namespace Utilo.Addons.Espiar
     public sealed class PreviewWindow : Window
     {
         const string Ui = @"
-<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:u='clr-namespace:Utilo.Addons;assembly=Utilo.Espiar'>
   <Grid.Resources>
     <Style x:Key='Pill' TargetType='Button'>
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center' VerticalAlignment='Center'/>
-          </Border>
+          </u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#22FFFFFF'/></Trigger>
           </ControlTemplate.Triggers>
@@ -44,7 +44,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Foreground' Value='#D0D0D0'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14FFFFFF'/><Setter Property='Foreground' Value='#FFFFFF'/></Trigger>
           </ControlTemplate.Triggers>
@@ -185,7 +185,7 @@ namespace Utilo.Addons.Espiar
         }
 
         bool _forGood;
-        public void CloseForGood() { _forGood = true; try { _web?.Dispose(); } catch { } Close(); }
+        public void CloseForGood() { _forGood = true; try { _web?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } Close(); }
 
         // ---------------- mostrar ----------------
 
@@ -249,7 +249,7 @@ namespace Utilo.Addons.Espiar
             _smallIcon.Source = ShellThumb.Get(path, 32, iconOnly: true);
             _open.Content = isDir ? "Abrir pasta" : "Abrir";
             long size = 0;
-            try { if (!isDir) size = new FileInfo(path).Length; } catch { }
+            try { if (!isDir) size = new FileInfo(path).Length; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _info.Text = _order.Count > 1 ? $"{_index + 1} de {_order.Count}" : (isDir ? "" : FormatSize(size));
 
             Kind kind = Kind.Info;
@@ -381,7 +381,7 @@ namespace Utilo.Addons.Espiar
                 }
                 return ctrl < n / 100 + 1;
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         static string ReadText(string path)
@@ -414,7 +414,7 @@ namespace Utilo.Addons.Espiar
             if (isDir)
             {
                 int count = 0;
-                try { count = Directory.EnumerateFileSystemEntries(path).Take(100000).Count(); } catch { }
+                try { count = Directory.EnumerateFileSystemEntries(path).Take(100000).Count(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 _bigType.Text = count == 1 ? "Pasta · 1 item" : $"Pasta · {count.ToString("N0", pt)} itens";
             }
             else _bigType.Text = ShellThumb.TypeName(path) + " · " + FormatSize(size);
@@ -423,7 +423,7 @@ namespace Utilo.Addons.Espiar
                 var t = isDir ? Directory.GetLastWriteTime(path) : File.GetLastWriteTime(path);
                 _bigDate.Text = "Modificado em " + t.ToString("dd/MM/yyyy 'às' HH:mm", pt);
             }
-            catch { _bigDate.Text = ""; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); _bigDate.Text = ""; }
         }
 
         static string FormatSize(long b)
@@ -461,14 +461,14 @@ namespace Utilo.Addons.Espiar
                 Shell.Log("webview: " + ex);
                 _webHost.Visibility = Visibility.Collapsed;
                 _infoCard.Visibility = Visibility.Visible;
-                long size = 0; try { size = new FileInfo(path).Length; } catch { }
+                long size = 0; try { size = new FileInfo(path).Length; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 FillInfo(path, false, size);
             }
         }
 
         void StopWeb()
         {
-            try { if (_web?.CoreWebView2 != null) _web.CoreWebView2.Navigate("about:blank"); } catch { }
+            try { if (_web?.CoreWebView2 != null) _web.CoreWebView2.Navigate("about:blank"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         // ---------------- tela ----------------
@@ -509,7 +509,7 @@ namespace Utilo.Addons.Espiar
                 }
                 finally { Marshal.ReleaseComObject(f); }
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         static BitmapSource FromHBitmap(IntPtr hbmp)

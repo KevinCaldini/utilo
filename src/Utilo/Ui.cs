@@ -41,7 +41,7 @@ namespace Utilo
         public static FrameworkElement Glyph(string data, Brush color, double size = 16, double stroke = 1.4)
         {
             Geometry g;
-            try { g = Geometry.Parse(data); } catch { g = Geometry.Parse("M4,4 H16 V16 H4 Z"); }
+            try { g = Geometry.Parse(data); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); g = Geometry.Parse("M4,4 H16 V16 H4 Z"); }
             var p = new Path
             {
                 Data = g, Stroke = color, StrokeThickness = stroke, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
@@ -75,22 +75,40 @@ namespace Utilo
                 _ => new SolidColorBrush(c)
             };
             var canvas = new Canvas { Width = 20, Height = 20 };
+            System.Collections.Generic.List<UIElement> flocos = null;
             foreach (var l in a.Icon)
             {
                 try
                 {
+                    // Clima na Tela: os pontinhos de neve embaixo da nuvem viram peças soltas, que caem devagar
+                    if (a.Id == "clima" && l[1] == "w" && !l[0].StartsWith("S:"))
+                    {
+                        flocos = new();
+                        foreach (var fig in l[0].Split('M', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var fp = new Path { Data = Geometry.Parse("M" + fig), Fill = Fill(l[1]) };
+                            canvas.Children.Add(fp);
+                            flocos.Add(fp);
+                        }
+                        continue;
+                    }
                     bool stroke = l[0].StartsWith("S:");
                     var p = new Path { Data = Geometry.Parse(stroke ? l[0].Substring(2) : l[0]) };
                     if (stroke) { p.Stroke = Fill(l[1]); p.StrokeThickness = 1.7; p.StrokeStartLineCap = p.StrokeEndLineCap = PenLineCap.Round; p.StrokeLineJoin = PenLineJoin.Round; }
                     else p.Fill = Fill(l[1]);
                     canvas.Children.Add(p);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             var vb = new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
             Animated(vb, canvas, a.Id);
+            if (flocos != null) Nevando(vb, flocos);
             return vb;
         }
+
+        /// <summary>As gotas do ícone do Clima: paradas; caem uma vez a cada entrada do mouse (veja NeveNoIcone).</summary>
+        public static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) =>
+            global::Utilo.Addons.NeveNoIcone.Ligar(host, flocos);
 
         // ---------------- ícone que se mexe ao passar o mouse ----------------
 
@@ -105,9 +123,12 @@ namespace Utilo
             string kind = id switch
             {
                 "lembretes" => "swing",
-                "microfone" or "espiar" or "pip" => "pulse",
+                "microfone" => "pulse",
+                "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
+                "cursores" => "cursor",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -119,6 +140,30 @@ namespace Utilo
             };
             bool busy = false;
             DateTime last = DateTime.MinValue;
+            // cursores: a seta dá um clique e o anel de espera dá uma volta, cada um com a sua transformação
+            ScaleTransform tapScale = null; TranslateTransform tapMove = null; RotateTransform spin = null;
+            if (kind == "cursor" && canvas.Children.Count >= 2 && canvas.Children[0] is FrameworkElement arrow && canvas.Children[1] is FrameworkElement ring)
+            {
+                tapScale = new ScaleTransform(1, 1, 3.2, 2.2);
+                tapMove = new TranslateTransform(0, 0);
+                arrow.RenderTransform = new TransformGroup { Children = { tapScale, tapMove } };
+                spin = new RotateTransform(0, 15.6, 15.9);
+                ring.RenderTransform = spin;
+            }
+
+            // gestos por camada: cada parte do desenho (seta, ponteiro, tecla, janela...) ganha a sua transformação
+            var parts = new System.Collections.Generic.Dictionary<int, (ScaleTransform s, RotateTransform r, TranslateTransform m)>();
+            (ScaleTransform s, RotateTransform r, TranslateTransform m) Part(int i, double cx, double cy)
+            {
+                if (parts.TryGetValue(i, out var p)) return p;
+                p = (new ScaleTransform(1, 1, cx, cy), new RotateTransform(0, cx, cy), new TranslateTransform());
+                if (i < canvas.Children.Count && canvas.Children[i] is UIElement el) el.RenderTransform = new TransformGroup { Children = { p.s, p.r, p.m } };
+                parts[i] = p;
+                return p;
+            }
+            UIElement Layer(int i) => i < canvas.Children.Count ? canvas.Children[i] : new Canvas();
+            // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
+            if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
 
             void Play()
             {
@@ -126,7 +171,7 @@ namespace Utilo
                 busy = true;
                 double total = 0;
                 // animação direta em cada transformação (sem Storyboard: ele não acha alvos que não estão na árvore)
-                void Keys(Animatable target, DependencyProperty prop, params (double t, double v)[] keys)
+                void Keys(IAnimatable target, DependencyProperty prop, params (double t, double v)[] keys)
                 {
                     var k = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
                     foreach (var (t, v) in keys)
@@ -134,6 +179,126 @@ namespace Utilo
                     total = Math.Max(total, keys[^1].t);
                     target.BeginAnimation(prop, k);
                 }
+                // linhas que se apagam e são escritas de novo, uma de cada vez, da esquerda para a direita
+                void Write(double x, int from, int to, double start)
+                {
+                    for (int i = from, k = 0; i <= to; i++, k++)
+                    {
+                        var p = Part(i, x, 0);
+                        double d = start + k * 90;
+                        Keys(p.s, ScaleTransform.ScaleXProperty, (0, 1), (110, 0), (d, 0), (d + 150, 1));
+                    }
+                }
+                void Press(int i, double d)
+                {
+                    var p = Part(i, 10, 10);
+                    Keys(p.m, TranslateTransform.YProperty, (0, 0), (d, 0), (d + 60, 0.7), (d + 150, 0));
+                    Keys(Layer(i), UIElement.OpacityProperty, (0, 1), (d, 1), (d + 60, 0.5), (d + 150, 1));
+                }
+                void Pop(int i, double cx, double cy, double from, double d)
+                {
+                    var p = Part(i, cx, cy);
+                    Keys(p.s, ScaleTransform.ScaleXProperty, (0, 1), (d, from), (d + 180, 1.06), (d + 280, 1));
+                    Keys(p.s, ScaleTransform.ScaleYProperty, (0, 1), (d, from), (d + 180, 1.06), (d + 280, 1));
+                }
+                void Gesto()
+                {
+                    switch (id)
+                    {
+                        case "historico": // a prancheta prende a folha e as linhas são escritas de novo
+                            Keys(Part(2, 10, 3.4).m, TranslateTransform.YProperty, (0, 0), (110, 1.0), (220, -0.4), (320, 0));
+                            Write(7.6, 3, 5, 200);
+                            break;
+                        case "historicopc": // o ponteiro dá uma volta inteira no relógio
+                            Keys(Part(2, 10, 10.3).r, RotateTransform.AngleProperty, (0, 0), (620, 360));
+                            foreach (var i in new[] { 0, 1 })
+                            {
+                                Keys(Part(i, 10, 10.3).s, ScaleTransform.ScaleXProperty, (0, 1), (200, 1.06), (440, 1));
+                                Keys(Part(i, 10, 10.3).s, ScaleTransform.ScaleYProperty, (0, 1), (200, 1.06), (440, 1));
+                            }
+                            break;
+                        case "prateleira": // a seta cai na bandeja, que afunda, e volta de cima
+                            Keys(Part(0, 10, 6).m, TranslateTransform.YProperty, (0, 0), (170, 4.2), (230, -4), (440, 0));
+                            Keys(Layer(0), UIElement.OpacityProperty, (0, 1), (150, 1), (200, 0), (260, 0), (440, 1));
+                            Keys(Part(1, 10, 18).s, ScaleTransform.ScaleYProperty, (0, 1), (170, 1), (240, 0.86), (360, 1.04), (460, 1));
+                            Keys(Part(1, 10, 18).s, ScaleTransform.ScaleXProperty, (0, 1), (170, 1), (240, 1.06), (360, 0.99), (460, 1));
+                            break;
+                        case "atalhos": // teclas apertadas em sequência, como quem digita
+                            int n = 0;
+                            foreach (var i in new[] { 1, 3, 5, 7, 8, 9 }) Press(i, n++ * 75);
+                            break;
+                        case "notas": // o canto dobra e as linhas são escritas
+                            Keys(Part(1, 17.5, 17.5).s, ScaleTransform.ScaleXProperty, (0, 1), (150, 1.4), (320, 0.95), (420, 1));
+                            Keys(Part(1, 17.5, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (150, 1.4), (320, 0.95), (420, 1));
+                            Write(6.1, 2, 3, 180);
+                            break;
+                        case "pip": // a janelinha muda de canto e volta
+                            Keys(Part(2, 12.4, 11.8).m, TranslateTransform.XProperty, (0, 0), (220, -5), (380, -5), (600, 0));
+                            Keys(Part(2, 12.4, 11.8).m, TranslateTransform.YProperty, (0, 0), (220, -3.5), (380, -3.5), (600, 0));
+                            break;
+                        case "dispositivos": // o celular gira para a horizontal e volta
+                            foreach (var i in new[] { 2, 3, 4 })
+                            {
+                                var p = Part(i, 13.9, 12.25);
+                                Keys(p.r, RotateTransform.AngleProperty, (0, 0), (220, -90), (400, -90), (620, 0));
+                                Keys(p.s, ScaleTransform.ScaleXProperty, (0, 1), (220, 0.8), (400, 0.8), (620, 1));
+                                Keys(p.s, ScaleTransform.ScaleYProperty, (0, 1), (220, 0.8), (400, 0.8), (620, 1));
+                            }
+                            break;
+                        case "animacoes": // a estrela gira e cresce, a pequena pisca
+                            Keys(Part(0, 9.5, 9).r, RotateTransform.AngleProperty, (0, 0), (520, 90));
+                            Keys(Part(0, 9.5, 9).s, ScaleTransform.ScaleXProperty, (0, 1), (220, 1.15), (520, 1));
+                            Keys(Part(0, 9.5, 9).s, ScaleTransform.ScaleYProperty, (0, 1), (220, 1.15), (520, 1));
+                            Keys(Part(1, 15.6, 15.3).s, ScaleTransform.ScaleXProperty, (0, 1), (150, 1), (280, 0.2), (450, 1.3), (560, 1));
+                            Keys(Part(1, 15.6, 15.3).s, ScaleTransform.ScaleYProperty, (0, 1), (150, 1), (280, 0.2), (450, 1.3), (560, 1));
+                            Keys(Part(1, 15.6, 15.3).r, RotateTransform.AngleProperty, (0, 0), (560, -90));
+                            break;
+                        case "moldura": // a tela encolhe e a moldura arredondada aparece em volta
+                            Keys(Part(2, 10, 9).s, ScaleTransform.ScaleXProperty, (0, 1), (180, 0.8), (330, 1.04), (440, 1));
+                            Keys(Part(2, 10, 9).s, ScaleTransform.ScaleYProperty, (0, 1), (180, 0.72), (330, 1.05), (440, 1));
+                            break;
+                        case "espiar": // o olho pisca e olha para os lados
+                            foreach (var i in new[] { 0, 1, 2, 3 })
+                                Keys(Part(i, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (110, 0.1), (220, 1));
+                            foreach (var i in new[] { 2, 3 })
+                                Keys(Part(i, 10, 10).m, TranslateTransform.XProperty, (0, 0), (240, 0), (360, 1.3), (480, -1.3), (580, 0));
+                            break;
+                        case "copia": // a cópia sai de trás e o visto é desenhado
+                            Keys(Part(0, 7.5, 11.5).m, TranslateTransform.XProperty, (0, 0), (160, 1.6), (360, 0));
+                            Keys(Part(0, 7.5, 11.5).m, TranslateTransform.YProperty, (0, 0), (160, -1.4), (360, 0));
+                            if (Layer(2) is Shape ck) Keys(ck, Shape.StrokeDashOffsetProperty, (0, 20), (120, 20), (420, 0));
+                            break;
+                        case "colar": // a imagem é colada na folha
+                            Keys(Part(4, 10, 3.4).m, TranslateTransform.YProperty, (0, 0), (110, 1.0), (220, -0.4), (320, 0));
+                            foreach (var i in new[] { 2, 3 }) Pop(i, 10, 11.5, 0.3, 120);
+                            break;
+                        case "colagem": // a faísca gira e as linhas aparecem
+                            Keys(Part(5, 15.4, 13.9).r, RotateTransform.AngleProperty, (0, 0), (520, 180));
+                            Pop(5, 15.4, 13.9, 0.4, 0);
+                            Write(7.6, 3, 4, 160);
+                            break;
+                        case "cartao": // a foto aparece e as informações são escritas
+                            Pop(1, 6.6, 9.2, 0.5, 0);
+                            Write(11.25, 2, 4, 140);
+                            break;
+                        case "mesalimpa": // a tela clareia como vidro e o brilho pisca
+                            Keys(Layer(0), UIElement.OpacityProperty, (0, 1), (180, 0.55), (420, 1));
+                            Pop(3, 14.2, 10.5, 0.2, 120);
+                            Keys(Part(3, 14.2, 10.5).r, RotateTransform.AngleProperty, (0, 0), (520, 90));
+                            Write(5.4, 2, 2, 160);
+                            break;
+                        case "caixas": // a pasta abre e os ícones pulam um a um
+                            Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
+                            for (int i = 2; i < canvas.Children.Count; i++)
+                            {
+                                int g = i >= 9 ? i - 7 : i; // os símbolos brancos pulam junto com o quadradinho deles
+                                double d = 60 + (g - 2) * 45;
+                                Keys(Part(i, 10, 10).m, TranslateTransform.YProperty, (0, 0), (d, 0), (d + 100, -1.4), (d + 220, 0));
+                            }
+                            break;
+                    }
+                }
+
                 switch (kind)
                 {
                     case "swing":
@@ -146,10 +311,20 @@ namespace Utilo
                     case "drip":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (160, -16), (300, -16), (460, 4), (560, 0));
                         break;
+                    case "cursor" when spin != null:
+                        Keys(tapMove, TranslateTransform.XProperty, (0, 0), (140, -1.1), (260, 0.3), (380, 0));
+                        Keys(tapMove, TranslateTransform.YProperty, (0, 0), (140, -1.1), (260, 0.3), (380, 0));
+                        Keys(tapScale, ScaleTransform.ScaleXProperty, (0, 1), (200, 0.86), (330, 1.04), (440, 1));
+                        Keys(tapScale, ScaleTransform.ScaleYProperty, (0, 1), (200, 0.86), (330, 1.04), (440, 1));
+                        Keys(spin, RotateTransform.AngleProperty, (0, 0), (180, 40), (640, 360));
+                        break;
                     case "rewind":
                         Keys(rot, RotateTransform.AngleProperty, (0, 0), (560, -360));
                         Keys(scale, ScaleTransform.ScaleXProperty, (0, 1), (280, 0.9), (560, 1));
                         Keys(scale, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.9), (560, 1));
+                        break;
+                    case "layers":
+                        Gesto();
                         break;
                     default:
                         Keys(move, TranslateTransform.YProperty, (0, 0), (150, -3.2), (290, 0), (360, 0));
@@ -234,6 +409,52 @@ namespace Utilo
         };
 
         /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro, com a marca azul.</summary>
+        /// <summary>
+        /// Texto de resumo de card: no máximo "linhas" linhas (ou as que couberem no espaço dado, se forem menos),
+        /// cortado no fim de uma palavra com um único "..." (sem pontuação antes, então nunca "...."). O texto
+        /// inteiro continua nos dados e na tela de detalhes; nada se expande com o mouse.
+        /// </summary>
+        public static FrameworkElement Resumo(string texto, double fontSize, Brush cor, double lineHeight, int linhas, Thickness margin)
+        {
+            texto ??= "";
+            var tb = new TextBlock
+            {
+                FontSize = fontSize, Foreground = cor, TextWrapping = TextWrapping.Wrap, LineHeight = lineHeight,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextTrimming = TextTrimming.None, Text = texto,
+            };
+            var host = new Border { Child = tb, Margin = margin, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Stretch };
+            double lastW = -1, lastH = -1;
+            void Cortar()
+            {
+                double w = host.ActualWidth, h = host.ActualHeight;
+                if (w <= 0 || (Math.Abs(w - lastW) < 0.5 && Math.Abs(h - lastH) < 0.5)) return;
+                lastW = w; lastH = h;
+                int max = linhas;
+                if (h > 0 && !double.IsInfinity(h)) max = Math.Max(1, Math.Min(linhas, (int)Math.Floor((h + 0.5) / lineHeight)));
+                double limite = max * lineHeight + 0.5;
+                double dpi = VisualTreeHelper.GetDpi(host).PixelsPerDip;
+                double Alto(string t)
+                {
+                    var ft = new FormattedText(t, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                        new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), fontSize, Brushes.White, dpi)
+                    { MaxTextWidth = w, LineHeight = lineHeight };
+                    return ft.Height;
+                }
+                if (Alto(texto) <= limite) { tb.Text = texto; return; }
+                var palavras = texto.Split(' ');
+                int lo = 1, hi = palavras.Length - 1, ok = 1;
+                while (lo <= hi)
+                {
+                    int mid = (lo + hi) / 2;
+                    if (Alto(Final(string.Join(" ", palavras, 0, mid))) <= limite) { ok = mid; lo = mid + 1; } else hi = mid - 1;
+                }
+                tb.Text = Final(string.Join(" ", palavras, 0, ok));
+            }
+            static string Final(string t) => t.TrimEnd(' ', '.', ',', ';', ':', '\u2026', '-', '\u2013', '(') + "...";
+            host.SizeChanged += (_, __) => Cortar();
+            return host;
+        }
+
         public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
         {
             var bg = new SolidColorBrush(C("#0DFFFFFF"));
@@ -304,8 +525,8 @@ namespace Utilo
             {
                 int idx = i;
                 var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
-                it.MouseEnter += (_, __) => { if (it.Tag is not true) it.Background = B("#12FFFFFF"); };
-                it.MouseLeave += (_, __) => { if (it.Tag is not true) it.Background = Brushes.Transparent; };
+                it.MouseEnter += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, B("#12FFFFFF")); };
+                it.MouseLeave += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, Brushes.Transparent); };
                 it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };
                 items[i] = it;
                 row.Children.Add(it);

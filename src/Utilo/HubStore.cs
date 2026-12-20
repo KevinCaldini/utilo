@@ -29,9 +29,11 @@ namespace Utilo
             var sp = new StackPanel();
             var all = Addon.All.OrderBy(a => a.Title, StringComparer.CurrentCulture).ToList();
 
-            var featured = all.Where(a => a.Featured).ToList();
+            // Recomendados: exatamente esta seleção, nesta ordem (as que não estiverem no catálogo ficam de fora)
+            var featured = Recomendados.Select(id => all.FirstOrDefault(a => a.Id == id)).Where(a => a != null).ToList();
+            if (featured.Count < 3) featured.AddRange(all.Where(a => a.Featured && !featured.Contains(a)));
             if (featured.Count < 3) featured.AddRange(all.Where(a => !featured.Contains(a)).Take(3 - featured.Count));
-            var recTitle = StoreTitle("Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 4);
+            var recTitle = IconTitle("\uE8E1", "#4CC2FF", "Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 6);
             sp.Children.Add(recTitle);
             sp.Children.Add(new Carousel(this, featured));
 
@@ -51,9 +53,33 @@ namespace Utilo
                 sp.Children.Add(StoreTitle("Novidades"));
                 sp.Children.Add(CardGrid(news));
             }
-            sp.Children.Add(StoreTitle("Todos os apps"));
-            sp.Children.Add(CardGrid(all));
+            // todas as extensões, separadas pelas mesmas categorias de Meus Apps (sempre abertas aqui)
+            foreach (var (cat, itens) in Categoria.Agrupar(all))
+            {
+                sp.Children.Add(CategoryTitle(cat));
+                sp.Children.Add(CardGrid(itens));
+            }
             return Page("Loja", sp);
+        }
+
+        static readonly string[] Recomendados =
+        {
+            "temporeverso", "moldura", "caixas", "animacoes", "clima", "mesalimpa", "espiar", "pip", "dispositivos", "colar",
+        };
+
+        /// <summary>Título de seção da Loja com o ícone da categoria à esquerda.</summary>
+        static FrameworkElement CategoryTitle(Categoria c) => IconTitle(c.Glyph, c.Cor, c.Nome);
+
+        /// <summary>Título de seção com ícone colorido à esquerda, centrado na altura do texto.</summary>
+        static FrameworkElement IconTitle(string glyph, string cor, string text)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 26, 0, 12) };
+            var ic = Ui.Icon(glyph, 18, cor);
+            ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 2, 12, 0);
+            sp.Children.Add(ic);
+            var t = StoreTitle(text); t.Margin = new Thickness(0); t.VerticalAlignment = VerticalAlignment.Center;
+            sp.Children.Add(t);
+            return sp;
         }
 
         static TextBlock StoreTitle(string text) => new()
@@ -61,14 +87,14 @@ namespace Utilo
             Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.B("#F2F2F2"), Margin = new Thickness(2, 26, 0, 12)
         };
 
-        /// <summary>Grade de até 3 colunas; 2 ou 1 quando a janela fica estreita.</summary>
+        /// <summary>Grade de até 4 colunas (janela larga); 3, 2 ou 1 quando a janela fica mais estreita.</summary>
         FrameworkElement CardGrid(List<Addon> items)
         {
             var grid = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 0) };
             foreach (var a in items) grid.Children.Add(AppCard(a));
             grid.SizeChanged += (_, e) =>
             {
-                int cols = e.NewSize.Width >= 760 ? 3 : e.NewSize.Width >= 480 ? 2 : 1;
+                int cols = e.NewSize.Width >= 1300 ? 4 : e.NewSize.Width >= 760 ? 3 : e.NewSize.Width >= 480 ? 2 : 1;
                 if (grid.Columns != cols) grid.Columns = cols;
             };
             return grid;
@@ -89,7 +115,7 @@ namespace Utilo
             right.RowDefinitions.Add(new RowDefinition());
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             right.Children.Add(new TextBlock { Text = a.Title, FontSize = 16.5, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap, MaxHeight = 46, TextTrimming = TextTrimming.CharacterEllipsis });
-            var sum = new TextBlock { Text = a.Summary, FontSize = 12, Foreground = Ui.B("#B0B0B0"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 6), LineHeight = 16 };
+            var sum = Ui.Resumo(a.Summary, 12, Ui.B("#B0B0B0"), 16, 4, new Thickness(0, 4, 0, 6));
             Grid.SetRow(sum, 1); right.Children.Add(sum);
             var act = InstallArea(a, false);
             Grid.SetRow(act, 2); right.Children.Add(act);
@@ -171,7 +197,7 @@ namespace Utilo
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 g.Children.Add(img);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return g;
         }
 
@@ -279,7 +305,7 @@ namespace Utilo
             // cresce do lugar do card até o centro
             var target = box.TransformToAncestor(_expandLayer).TransformBounds(new Rect(0, 0, box.ActualWidth, box.ActualHeight));
             Rect src = target;
-            try { if (from != null && from.IsVisible) src = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch { }
+            try { if (from != null && from.IsVisible) src = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             var st = new ScaleTransform(); var tt = new TranslateTransform();
             box.RenderTransform = new TransformGroup { Children = { st, tt } };
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -291,7 +317,7 @@ namespace Utilo
             tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(src.Y - target.Y, 0, dur) { EasingFunction = ease });
             box.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(160)));
             dim.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
-            try { v.Source = new Uri(a.VideoSource); v.Play(); } catch { }
+            try { v.Source = new Uri(a.VideoSource); v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _expandVideo = v;
 
             _expandClose = () =>
@@ -299,7 +325,7 @@ namespace Utilo
                 var back = TimeSpan.FromMilliseconds(220);
                 var ein = new CubicEase { EasingMode = EasingMode.EaseIn };
                 Rect now = src;
-                try { if (from != null && from.IsVisible) now = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch { }
+                try { if (from != null && from.IsVisible) now = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(now.Width / target.Width, back) { EasingFunction = ein });
                 st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(now.Height / target.Height, back) { EasingFunction = ein });
                 tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(now.X - target.X, back) { EasingFunction = ein });
@@ -314,7 +340,7 @@ namespace Utilo
         bool CloseExpand(bool now)
         {
             if (_expandLayer.Visibility != Visibility.Visible) return false;
-            try { _expandVideo?.Stop(); _expandVideo?.Close(); } catch { }
+            try { _expandVideo?.Stop(); _expandVideo?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _expandVideo = null;
             var close = _expandClose;
             _expandClose = null;
@@ -354,7 +380,7 @@ namespace Utilo
                 _stage.SizeChanged += (_, __) => Layout(false);
                 _auto.Tick += (_, __) => { if (!_stage.IsMouseOver) GoTo(_index + 1); };
                 Loaded += (_, __) => { _auto.Start(); Layout(false); };
-                Unloaded += (_, __) => { _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch { } } };
+                Unloaded += (_, __) => { _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } };
                 IsVisibleChanged += (_, __) => { if (IsVisible) { _auto.Start(); PlayCenter(); } else { _auto.Stop(); foreach (var c in _cards) c.v.Pause(); } };
             }
 
@@ -376,16 +402,32 @@ namespace Utilo
                 right.RowDefinitions.Add(new RowDefinition());
                 right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 right.Children.Add(new TextBlock { Text = a.Title, FontSize = 26, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
-                var d = new TextBlock { Text = a.Details, FontSize = 12.5, LineHeight = 18, Foreground = Ui.B("#C8C8C8"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 10) };
+                // no máximo 4 linhas, com um "..." limpo (o texto inteiro fica nos detalhes)
+                var d = Ui.Resumo(a.Details, 12.5, Ui.B("#C8C8C8"), 18, 4, new Thickness(0, 8, 0, 10));
+                d.VerticalAlignment = VerticalAlignment.Top;
                 Grid.SetRow(d, 1); right.Children.Add(d);
                 var act = _hub.InstallArea(a, true);
                 Grid.SetRow(act, 2); right.Children.Add(act);
                 Grid.SetColumn(right, 1); g.Children.Add(right);
 
+                // a mesma superfície de vidro e a mesma borda fina dos cards das categorias (Ui.Card), com o mesmo hover suave
+                var bg = new SolidColorBrush(Color.FromArgb(0x0D, 255, 255, 255));
+                var bd = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
                 var card = new Border
                 {
-                    Height = CardH, CornerRadius = new CornerRadius(10), Background = Ui.B("#2C2C2C"), BorderBrush = Ui.B("#1CFFFFFF"), BorderThickness = new Thickness(1),
+                    Height = CardH, CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1),
                     Child = g, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand
+                };
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                card.MouseEnter += (_, __) =>
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x17, 255, 255, 255), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+                    bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x3A, 0x4C, 0xC2, 0xFF), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+                };
+                card.MouseLeave += (_, __) =>
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0D, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+                    bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x16, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
                 };
                 var s = new ScaleTransform(1, 1); var t = new TranslateTransform();
                 card.RenderTransformOrigin = new Point(0.5, 0.5);
@@ -422,8 +464,9 @@ namespace Utilo
                 int pw = (int)Math.Ceiling(W * dpi.DpiScaleX), ph = (int)Math.Ceiling(H * dpi.DpiScaleY);
                 if (_maskSize == (pw, ph)) return;
                 _maskSize = (pw, ph);
+                // só a ponta de fora some no fundo: o resto do card do lado fica inteiro e legível
                 double side = Math.Max(24, x0 - 8);
-                double solid = side * 0.22, band = Math.Max(20, Math.Min(45, side * 0.09));
+                double solid = Math.Min(6, side * 0.04), band = Math.Max(18, Math.Min(48, side * 0.3));
                 var rng = new Random(7);
                 var px = new byte[pw * ph * 4];
                 for (int x = 0; x < pw; x++)
@@ -459,7 +502,9 @@ namespace Utilo
             {
                 double W = _stage.ActualWidth;
                 if (W <= 0) return;
-                double cw = Math.Min(W * 0.72, 760), x0 = (W - cw) / 2, step = cw * 0.86;
+                // card do meio um pouco mais estreito, para os dos lados aparecerem com espaço; os dos lados ficam
+                // encostados nele com uma folga pequena, sem passar por baixo
+                double cw = Math.Min(W * 0.62, 720), x0 = (W - cw) / 2, step = cw * 0.96;
                 Blend(W, x0);
                 var dur = TimeSpan.FromMilliseconds(animate ? 480 : 0);
                 var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
@@ -497,7 +542,7 @@ namespace Utilo
                     var c = _cards[i];
                     if (Rel(i) == 0)
                     {
-                        try { if (c.v.Source == null) c.v.Source = new Uri(c.a.VideoSource); c.v.Play(); } catch { }
+                        try { if (c.v.Source == null) c.v.Source = new Uri(c.a.VideoSource); c.v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     }
                     else c.v.Pause();
                 }

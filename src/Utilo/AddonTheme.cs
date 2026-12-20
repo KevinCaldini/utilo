@@ -129,7 +129,7 @@ namespace Utilo
                         continue;
                     }
                     int n = 0;
-                    try { n = d is Visual ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch { }
+                    try { n = d is Visual ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     for (int i = 0; i < n; i++) stack.Push(VisualTreeHelper.GetChild(d, i));
                 }
             }
@@ -161,7 +161,7 @@ namespace Utilo
                 if (d is FrameworkElement sk && Skip.TryGetValue(sk, out _)) continue; // ícone colorido: já vem pronto
                 Apply(d);
                 int n = 0;
-                try { n = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch { }
+                try { n = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 for (int i = 0; i < n; i++) stack.Push(VisualTreeHelper.GetChild(d, i));
             }
         }
@@ -276,7 +276,7 @@ namespace Utilo
                     SetWindowPos(h, IntPtr.Zero, 0, 0, r.R - r.L, r.B - r.T, 0x0002 | 0x0004 | 0x0010);
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);

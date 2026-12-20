@@ -68,9 +68,9 @@ namespace Utilo.Addons.Atalhos
             try { if (File.Exists(ListPath)) Items = JsonSerializer.Deserialize<List<Snippet>>(File.ReadAllText(ListPath)) ?? new(); }
             catch (Exception ex) { Shell.Log("ler atalhos: " + ex.Message); Items = new(); }
             try { if (File.Exists(ConfigPath)) Settings = JsonSerializer.Deserialize<SnipSettings>(File.ReadAllText(ConfigPath)) ?? new(); }
-            catch { Settings = new(); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); Settings = new(); }
             try { if (File.Exists(DraftsPath)) Drafts = JsonSerializer.Deserialize<List<Draft>>(File.ReadAllText(DraftsPath)) ?? new(); }
-            catch { Drafts = new(); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); Drafts = new(); }
             Directory.CreateDirectory(ImagesDir);
             PurgeDrafts();
         }
@@ -93,7 +93,7 @@ namespace Utilo.Addons.Atalhos
         {
             if (d == null) return;
             Drafts.Remove(d);
-            try { if (File.Exists(d.ImagePath)) File.Delete(d.ImagePath); } catch { }
+            try { if (File.Exists(d.ImagePath)) File.Delete(d.ImagePath); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (save) SaveDrafts();
         }
 
@@ -114,7 +114,7 @@ namespace Utilo.Addons.Atalhos
         public static void Delete(Snippet s)
         {
             Items.Remove(s);
-            try { if (File.Exists(s.ImagePath)) File.Delete(s.ImagePath); } catch { }
+            try { if (File.Exists(s.ImagePath)) File.Delete(s.ImagePath); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Save();
         }
 

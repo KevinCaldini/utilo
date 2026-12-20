@@ -149,21 +149,21 @@ namespace Utilo.Addons.Microfone
                 }
                 finally { Marshal.ReleaseComObject(d); }
             }
-            catch { StopMeter(); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); StopMeter(); }
             finally { Marshal.ReleaseComObject(en); }
         }
 
         public static void StopMeter()
         {
-            try { if (_client != null) { _client.Stop(); Marshal.ReleaseComObject(_client); } } catch { }
-            try { if (_meter != null) Marshal.ReleaseComObject(_meter); } catch { }
+            try { if (_client != null) { _client.Stop(); Marshal.ReleaseComObject(_client); } } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { if (_meter != null) Marshal.ReleaseComObject(_meter); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _client = null; _meter = null;
         }
 
         /// <summary>Pico do sinal agora, de 0 a 1.</summary>
         public static float Peak()
         {
-            try { return _meter != null && _meter.GetPeakValue(out float v) == 0 ? v : 0; } catch { return 0; }
+            try { return _meter != null && _meter.GetPeakValue(out float v) == 0 ? v : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return 0; }
         }
 
         // ---------------- interop ----------------

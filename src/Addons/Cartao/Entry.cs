@@ -56,13 +56,13 @@ namespace Utilo.Addons.Cartao
         public static void Stop()
         {
             _cts?.Cancel();
-            try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch { }
+            try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador volta a mostrar a dica normal
             if (!StillEnabled()) Enabled = false;
             _usb?.Dispose(); _usb = null;
             _hover?.Dispose(); _hover = null;
             _track?.Stop();
-            try { _card?.Close(); } catch { }
+            try { _card?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _card = null;
         }
 
@@ -72,7 +72,7 @@ namespace Utilo.Addons.Cartao
             set
             {
                 try { using var k = Registry.CurrentUser.CreateSubKey(FlagKey); k.SetValue("Ativo", value ? 1 : 0, RegistryValueKind.DWord); }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
         }
 
@@ -84,7 +84,7 @@ namespace Utilo.Addons.Cartao
                 using var doc = JsonDocument.Parse(File.ReadAllText(f));
                 return doc.RootElement.TryGetProperty("Enabled", out var en) && en.EnumerateArray().Any(x => x.GetString() == "cartao");
             }
-            catch { return true; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
         }
 
         static void PipeLoop(CancellationToken token)
@@ -169,7 +169,7 @@ namespace Utilo.Addons.Cartao
 
         static DateTime WriteTime(string path)
         {
-            try { return Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path); } catch { return DateTime.MinValue; }
+            try { return Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return DateTime.MinValue; }
         }
 
         static FileFacts Cached(string path)
@@ -179,7 +179,7 @@ namespace Utilo.Addons.Cartao
                 if (!_cache.TryGetValue(path, out var c)) return null;
                 if ((DateTime.UtcNow - c.At).TotalSeconds > 60 || c.Write != WriteTime(path)) { _cache.Remove(path); return null; }
                 // a nota não muda a data do arquivo: lê de novo (é rápido)
-                try { if (NoteStream.Enabled) c.F.Note = NoteStream.Read(path); } catch { }
+                try { if (NoteStream.Enabled) c.F.Note = NoteStream.Read(path); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 return c.F;
             }
         }
@@ -306,7 +306,7 @@ namespace Utilo.Addons.Cartao
                 });
                 return t.Wait(350) ? t.Result : empty;
             }
-            catch { return empty; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return empty; }
         }
 
         [DllImport("user32.dll")] static extern bool GetCursorPos(out PanelWindow.POINT p);

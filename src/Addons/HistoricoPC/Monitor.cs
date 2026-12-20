@@ -47,7 +47,7 @@ namespace Utilo.Addons.HistoricoPC
         public static List<DriveInfo> Drives()
         {
             try { return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList(); }
-            catch { return new List<DriveInfo>(); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return new List<DriveInfo>(); }
         }
 
         public void Restart(PcSettings st)
@@ -56,7 +56,7 @@ namespace Utilo.Addons.HistoricoPC
             _ignored = st.IgnoredFolders.ToArray();
             lock (_watchers)
             {
-                foreach (var w in _watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch { } }
+                foreach (var w in _watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                 _watchers.Clear();
                 if (_disposed) return;
                 foreach (var d in Drives())
@@ -90,7 +90,7 @@ namespace Utilo.Addons.HistoricoPC
             _timer.Dispose();
             lock (_watchers)
             {
-                foreach (var w in _watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch { } }
+                foreach (var w in _watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                 _watchers.Clear();
             }
         }
@@ -300,7 +300,7 @@ namespace Utilo.Addons.HistoricoPC
                 var txt = r.ReadToEnd();
                 return txt.Contains("ZoneId=3") || txt.Contains("ZoneId=4") || txt.Contains("HostUrl=");
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         // ---------------- linha da interface: junta com o que já está no histórico ----------------

@@ -34,10 +34,10 @@ namespace Utilo.Addons.Cartao
                 var c = dir ? Directory.GetCreationTime(path) : File.GetCreationTime(path);
                 f.Created = c.ToString("d/M/yyyy");
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (!dir)
             {
-                try { f.Size = FormatSize(new FileInfo(path).Length); } catch { }
+                try { f.Size = FormatSize(new FileInfo(path).Length); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             f.Author = AuthorOf(path);
             if (NoteStream.Enabled) f.Note = NoteStream.Read(path);
@@ -86,7 +86,7 @@ namespace Utilo.Addons.Cartao
                     if ((items & 255) == 0 && DateTime.UtcNow > until) { cut = true; break; }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (items == 0) return "Pasta vazia";
             var count = items == 1 ? "1 item" : items.ToString("N0", PtBr) + (cut ? "+" : "") + " itens";
             return count + " · " + (cut ? "mais de " : "") + FormatSize(bytes);
@@ -130,7 +130,7 @@ namespace Utilo.Addons.Cartao
                 }
                 finally { PropVariantClear(ref pv); }
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
             finally { if (store != null) Marshal.ReleaseComObject(store); }
         }
 

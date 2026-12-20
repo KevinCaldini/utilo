@@ -42,7 +42,7 @@ namespace Utilo.Addons.Historico
         static string FilePath => Path.Combine(Store.Root, "config.json");
         public static HistSettings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<HistSettings>(File.ReadAllText(FilePath)) ?? new(); } catch { }
+            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<HistSettings>(File.ReadAllText(FilePath)) ?? new(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return new HistSettings();
         }
         public void Save()
@@ -121,7 +121,7 @@ namespace Utilo.Addons.Historico
                 if (fresh.HasHtml) { File.Move(fresh.HtmlPath, keep.HtmlPath, true); keep.HasHtml = true; }
                 if (fresh.HasRtf) { File.Move(fresh.RtfPath, keep.RtfPath, true); keep.HasRtf = true; }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         public static void Bump(string id)
@@ -158,7 +158,7 @@ namespace Utilo.Addons.Historico
             Changed?.Invoke();
         }
 
-        static void TryDelete(string p) { try { if (File.Exists(p)) File.Delete(p); } catch { } }
+        static void TryDelete(string p) { try { if (File.Exists(p)) File.Delete(p); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
 
         public static void SaveSoon()
         {

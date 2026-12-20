@@ -143,7 +143,7 @@ namespace Utilo.Addons.Cartao
             var bytes = Encoding.UTF8.GetBytes(text);
             bool dir = Directory.Exists(path);
             DateTime? write = null, access = null;
-            try { write = dir ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path); access = dir ? Directory.GetLastAccessTimeUtc(path) : File.GetLastAccessTimeUtc(path); } catch { }
+            try { write = dir ? Directory.GetLastWriteTimeUtc(path) : File.GetLastWriteTimeUtc(path); access = dir ? Directory.GetLastAccessTimeUtc(path) : File.GetLastAccessTimeUtc(path); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try
             {
                 using var h = CreateFileW(path.TrimEnd('\\') + UsbStream, 0x40000000, 1, IntPtr.Zero, 2, 0x02000000, IntPtr.Zero);
@@ -151,13 +151,13 @@ namespace Utilo.Addons.Cartao
                 using var fs = new FileStream(h, FileAccess.Write);
                 fs.Write(bytes, 0, bytes.Length);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try
             {
                 if (write != null) { if (dir) Directory.SetLastWriteTimeUtc(path, write.Value); else File.SetLastWriteTimeUtc(path, write.Value); }
                 if (access != null) { if (dir) Directory.SetLastAccessTimeUtc(path, access.Value); else File.SetLastAccessTimeUtc(path, access.Value); }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         static string ReadText(string stream)
@@ -171,7 +171,7 @@ namespace Utilo.Addons.Cartao
                 using var r = new StreamReader(fs, Encoding.UTF8, true);
                 return r.ReadToEnd();
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

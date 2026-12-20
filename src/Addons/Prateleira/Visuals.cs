@@ -79,7 +79,7 @@ namespace Utilo.Addons.Prateleira
                     Background = new ImageBrush(bi) { Stretch = Stretch.UniformToFill }
                 };
             }
-            catch { return FileIcon(path, 28); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return FileIcon(path, 28); }
         }
 
         /// <summary>Ícone do Windows para o arquivo ou pasta.</summary>
@@ -100,7 +100,7 @@ namespace Utilo.Addons.Prateleira
                     img.Source = src;
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             return img;
         }

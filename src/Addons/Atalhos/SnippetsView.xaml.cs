@@ -335,7 +335,7 @@ namespace Utilo.Addons.Atalhos
                 ShowImage();
                 e.Handled = true;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         static byte[] ClipboardPng()
@@ -402,7 +402,7 @@ namespace Utilo.Addons.Atalhos
                 bi.Freeze();
                 ImagePreview.Source = bi;
             }
-            catch { ImagePreview.Source = null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); ImagePreview.Source = null; }
             ImageCard.Visibility = Visibility.Visible;
             AddImageButton.Visibility = Visibility.Collapsed;
         }
@@ -501,12 +501,12 @@ namespace Utilo.Addons.Atalhos
                     var name = p.ProcessName;
                     if (name is "explorer" or "ApplicationFrameHost" or "TextInputHost" or "SystemSettings" || !seen.Add(name)) return true;
                     string path = null;
-                    try { path = p.MainModule?.FileName; } catch { }
+                    try { path = p.MainModule?.FileName; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     var sb = new StringBuilder(len + 1);
                     GetWindowText(h, sb, sb.Capacity);
                     list.Add(new AppVM { Process = name, Path = path, Name = FriendlyName(path) ?? name, Detail = sb.ToString(), Icon = AppIcon(path) });
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 return true;
             }, IntPtr.Zero);
             return list.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -520,7 +520,7 @@ namespace Utilo.Addons.Atalhos
                 var d = FileVersionInfo.GetVersionInfo(path).FileDescription;
                 return string.IsNullOrWhiteSpace(d) ? Path.GetFileNameWithoutExtension(path) : d.Trim();
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         static ImageSource AppIcon(string path)
@@ -534,7 +534,7 @@ namespace Utilo.Addons.Atalhos
                 src.Freeze();
                 return src;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         delegate bool EnumProc(IntPtr h, IntPtr l);

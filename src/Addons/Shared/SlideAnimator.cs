@@ -77,7 +77,7 @@ namespace Utilo.Addons
         {
             if (h == IntPtr.Zero) return;
             int v = on ? 1 : 0;
-            try { DwmSetWindowAttribute(h, 13 /*DWMWA_CLOAK*/, ref v, 4); } catch { }
+            try { DwmSetWindowAttribute(h, 13 /*DWMWA_CLOAK*/, ref v, 4); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (on) ShowWindow(h, 0 /*SW_HIDE*/);
         }
 
@@ -109,7 +109,7 @@ namespace Utilo.Addons
                     foreach (System.Windows.Automation.AutomationElement b in root.FindAll(System.Windows.Automation.TreeScope.Descendants, cond))
                     {
                         string n = "", id = "";
-                        try { n = b.Current.Name ?? ""; id = b.Current.AutomationId ?? ""; } catch { }
+                        try { n = b.Current.Name ?? ""; id = b.Current.AutomationId ?? ""; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                         bool chevron = n.Contains("ocult", StringComparison.OrdinalIgnoreCase) || n.Contains("hidden", StringComparison.OrdinalIgnoreCase)
                                     || id.Contains("Chevron", StringComparison.OrdinalIgnoreCase);
                         if (!chevron) continue;

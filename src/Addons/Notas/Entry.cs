@@ -59,12 +59,12 @@ namespace Utilo.Addons.Notas
             _dueTimer?.Stop();
             _cts?.Cancel();
             // destrava a espera do pipe
-            try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch { }
+            try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador para de mostrar as notas
             if (!StillEnabled()) { NoteStream.Enabled = false; ClassicVerb(false); }
-            try { _panel?.Close(); } catch { }
-            try { _popup?.Close(); } catch { }
-            try { _alert?.Close(); } catch { }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _popup?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _alert?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _alert = null; _alerts.Clear();
             _panel = null; _view = null; _popup = null; _popupEditor = null;
         }
@@ -98,7 +98,7 @@ namespace Utilo.Addons.Notas
                 using var doc = JsonDocument.Parse(File.ReadAllText(f));
                 return doc.RootElement.TryGetProperty("Enabled", out var en) && en.EnumerateArray().Any(x => x.GetString() == "notas");
             }
-            catch { return true; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>

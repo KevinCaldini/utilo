@@ -116,7 +116,7 @@ namespace Utilo
                 src.Freeze();
                 return src;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
     }
 

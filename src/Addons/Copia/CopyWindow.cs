@@ -20,15 +20,15 @@ namespace Utilo.Addons.Copia
     public sealed class CopyWindow : Window
     {
         const string Ui = @"
-<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Margin='20,16,20,18'>
+<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:u='clr-namespace:Utilo.Addons;assembly=Utilo.Copia' Margin='20,16,20,18'>
   <Grid.Resources>
     <Style x:Key='Pill' TargetType='Button'>
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/><Setter Property='MinWidth' Value='96'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center'/>
-          </Border>
+          </u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#22FFFFFF'/></Trigger>
           </ControlTemplate.Triggers>
@@ -38,9 +38,9 @@ namespace Utilo.Addons.Copia
     <Style x:Key='Accent' TargetType='Button' BasedOn='{StaticResource Pill}'>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='#4CC2FF' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#4CC2FF' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#000000' TextElement.FontSize='12' HorizontalAlignment='Center'/>
-          </Border>
+          </u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#62CBFF'/></Trigger>
           </ControlTemplate.Triggers>
@@ -152,7 +152,7 @@ namespace Utilo.Addons.Copia
             F<TextBlock>("Sub").Text = "Preparando a lista de arquivos...";
             F<Button>("PauseBtn").Click += (s, e) => TogglePause();
             F<Button>("CancelBtn").Click += (s, e) => { if (_done) Close(); else { _job?.Cancel(); F<Button>("CancelBtn").IsEnabled = false; } };
-            F<Button>("OpenDest").Click += (s, e) => { try { Process.Start(new ProcessStartInfo(_dest) { UseShellExecute = true }); } catch { } Close(); };
+            F<Button>("OpenDest").Click += (s, e) => { try { Process.Start(new ProcessStartInfo(_dest) { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } Close(); };
             F<Button>("Retry").Click += (s, e) => RetryFailed();
             Closing += (s, e) => { if (!_done && _job != null) { _job.Cancel(); } };
 

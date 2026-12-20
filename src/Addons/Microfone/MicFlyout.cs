@@ -19,7 +19,7 @@ namespace Utilo.Addons.Microfone
     public sealed class MicFlyout : Window
     {
         const string Ui = @"
-<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:u='clr-namespace:Utilo.Addons;assembly=Utilo.Microfone'
       x:Name='Clipper'>
   <Grid.Resources>
     <SolidColorBrush x:Key='Accent' Color='#4CC2FF'/>
@@ -67,7 +67,7 @@ namespace Utilo.Addons.Microfone
       <Setter Property='Focusable' Value='False'/><Setter Property='Foreground' Value='#F2F2F2'/><Setter Property='Background' Value='Transparent'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14FFFFFF'/></Trigger>
             <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Background' Value='#0AFFFFFF'/></Trigger>
@@ -79,12 +79,12 @@ namespace Utilo.Addons.Microfone
       <Setter Property='Focusable' Value='False'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <Border x:Name='Bd' CornerRadius='6' Background='{TemplateBinding Background}' BorderBrush='#12FFFFFF' BorderThickness='1' Margin='0,0,0,4'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='6' Background='{TemplateBinding Background}' BorderBrush='#12FFFFFF' BorderThickness='1' Margin='0,0,0,4'>
             <Grid>
               <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='-1,0,0,0' Visibility='{TemplateBinding Tag}'/>
               <ContentPresenter Margin='13,10,12,11'/>
             </Grid>
-          </Border>
+          </u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#17FFFFFF'/></Trigger>
             <Trigger Property='IsPressed' Value='True'><Setter TargetName='Bd' Property='Background' Value='#0AFFFFFF'/></Trigger>
@@ -201,7 +201,7 @@ namespace Utilo.Addons.Microfone
             F<Button>("SettingsBtn").Click += (s, e) =>
             {
                 HideFlyout();
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch { }
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             };
 
             Deactivated += (s, e) =>
@@ -255,7 +255,7 @@ namespace Utilo.Addons.Microfone
                 if (Audio.Get(out float v, out _)) { _vol.IsEnabled = true; _vol.Value = Math.Round(v * 100); }
                 else { _vol.IsEnabled = false; _vol.Value = 0; }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             finally { _updating = false; }
             RefreshMute();
         }
@@ -263,7 +263,7 @@ namespace Utilo.Addons.Microfone
         void RefreshMute()
         {
             bool m = false;
-            try { Audio.Get(out _, out m); } catch { }
+            try { Audio.Get(out _, out m); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _slash.Visibility = m ? Visibility.Visible : Visibility.Collapsed;
             _vol.Opacity = m ? 0.5 : 1;
             F<Button>("MuteBtn").ToolTip = m ? "Ligar o microfone" : "Desligar o microfone";
@@ -328,7 +328,7 @@ namespace Utilo.Addons.Microfone
         // nível da voz em bolinhas, como na prévia da Loja: sobe rápido e desce suave
         void PaintMeter()
         {
-            bool muted = false; try { Audio.Get(out _, out muted); } catch { }
+            bool muted = false; try { Audio.Get(out _, out muted); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             double peak = muted ? 0 : Math.Sqrt(Math.Clamp(Audio.Peak(), 0f, 1f));
             _level = peak > _level ? peak : Math.Max(peak, _level - 0.06);
             int lit = (int)Math.Round(_level * Bars);
@@ -410,7 +410,7 @@ namespace Utilo.Addons.Microfone
             ComputeTarget();
             var h = new WindowInteropHelper(this).Handle;
             var tray = FindWindow("Shell_TrayWnd", null);
-            IntPtr after = tray != IntPtr.Zero ? tray : new IntPtr(-1);
+            IntPtr after = tray != IntPtr.Zero && (GetWindowLong(tray, -20) & 0x8) != 0 ? tray : new IntPtr(-1);
             int startY = opening ? _ty + fromOffset : (GetWindowRect(h, out var r) ? r.T : _ty);
             Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
             _anim.Start(h, after, _tx, startY, _ty + toOffset, ms, opening, () =>
@@ -440,7 +440,7 @@ namespace Utilo.Addons.Microfone
         void MoveTo(int y)
         {
             var tray = FindWindow("Shell_TrayWnd", null);
-            SetWindowPos(new WindowInteropHelper(this).Handle, tray != IntPtr.Zero ? tray : new IntPtr(-1), _tx, y, 0, 0, 0x0001 | 0x0010);
+            SetWindowPos(new WindowInteropHelper(this).Handle, tray != IntPtr.Zero && (GetWindowLong(tray, -20) & 0x8) != 0 ? tray : new IntPtr(-1), _tx, y, 0, 0, 0x0001 | 0x0010);
         }
 
         double Scale(out RECT wa, out RECT b)
@@ -452,7 +452,29 @@ namespace Utilo.Addons.Microfone
             return GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0 ? dx / 96.0 : 1;
         }
 
-        bool TaskbarOnTop() { Scale(out var wa, out var b); return wa.T > b.T; }
+        bool TaskbarOnTop() { Scale(out _, out var b); return TaskbarEdge(b) == 'T'; }
+
+        /// <summary>
+        /// Em que borda está a barra de tarefas, pela própria janela dela. Pela área de trabalho não dá: a reserva das bordas
+        /// da Moldura de tela (e outras barras) também tira espaço de cima e da esquerda.
+        /// </summary>
+        static char TaskbarEdge(RECT b)
+        {
+            foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+            {
+                IntPtr h = IntPtr.Zero;
+                while ((h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero)
+                {
+                    if (!GetWindowRect(h, out var r)) continue;
+                    int cx = (r.L + r.R) / 2, cy = (r.T + r.B) / 2;
+                    if (cx < b.L || cx >= b.R || cy < b.T || cy >= b.B) continue;
+                    if (r.R - r.L >= r.B - r.T) return cy < (b.T + b.B) / 2 ? 'T' : 'B';
+                    return cx < (b.L + b.R) / 2 ? 'L' : 'R';
+                }
+            }
+            return 'B';
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
 
         void ComputeTarget()
         {
@@ -460,8 +482,9 @@ namespace Utilo.Addons.Microfone
             int w = (int)Math.Round(ActualWidth * scale), h = (int)Math.Round(ActualHeight * scale);
             int gap = (int)Math.Round(Gap * scale);
             int x = wa.R - gap - w;
-            int y = wa.T > b.T ? wa.T + gap : wa.B - gap - h;
-            if (wa.L > b.L) x = wa.L + gap;
+            char edge = TaskbarEdge(b);
+            int y = edge == 'T' ? wa.T + gap : wa.B - gap - h;
+            if (edge == 'L') x = wa.L + gap;
             if (y < wa.T) y = wa.T;
             _tx = x; _ty = y;
         }
@@ -483,7 +506,7 @@ namespace Utilo.Addons.Microfone
                     v = 3; ok = DwmSetWindowAttribute(h, 38, ref v, 4) == 0; // acrílico transitório
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             SetWindowLong(h, -16, GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000)); // sem botões de janela
             _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         }

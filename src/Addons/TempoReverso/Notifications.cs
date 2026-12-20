@@ -39,7 +39,7 @@ namespace Utilo.Addons.TempoReverso
                 {
                     try { Scan(); failures = 0; }
                     catch (Exception ex) { if (failures++ == 0) Shell.Log("notificações: " + ex.Message); }
-                    try { await Task.Delay(failures > 5 ? 30000 : 4000, ct); } catch { break; }
+                    try { await Task.Delay(failures > 5 ? 30000 : 4000, ct); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); break; }
                 }
             });
         }
@@ -59,7 +59,7 @@ namespace Utilo.Addons.TempoReverso
                     var (title, body) = Parse(row.Blob(1));
                     if (title == null && body == null) continue;
                     DateTime t;
-                    try { t = DateTime.FromFileTime(row.Long(2)); } catch { t = DateTime.Now; }
+                    try { t = DateTime.FromFileTime(row.Long(2)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); t = DateTime.Now; }
                     now[id] = new Note { Title = title, Body = body, Aumid = row.Text(3), Time = t };
                 }
             }
@@ -89,7 +89,7 @@ namespace Utilo.Addons.TempoReverso
                 if (texts.Count == 0) return (null, null);
                 return (texts[0], texts.Count > 1 ? string.Join("\n", texts.Skip(1)) : null);
             }
-            catch { return (null, null); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return (null, null); }
         }
 
         /// <summary>Nome amigável do app a partir da identidade (ex.: "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" vira "Terminal").</summary>
@@ -105,7 +105,7 @@ namespace Utilo.Addons.TempoReverso
                 string n = item?.Name;
                 if (!string.IsNullOrWhiteSpace(n)) return n;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             var s = aumid.Split('!')[0];
             s = s.Split('_')[0];
             var parts = s.Split('.', '\\');
@@ -116,7 +116,7 @@ namespace Utilo.Addons.TempoReverso
         {
             if (string.IsNullOrEmpty(e.Aumid)) return false;
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + e.Aumid) { UseShellExecute = true }); return true; }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
     }
 

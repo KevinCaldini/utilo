@@ -3,7 +3,7 @@
     {
       "id": "historico",
       "assembly": "Utilo.Historico.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Histórico da área de transferência",
       "resumo": "Tudo o que você copia fica guardado, com pesquisa e filtros.",
@@ -37,12 +37,13 @@
         ]
       ],
       "cor": "#2B7BE4",
-      "tamanho": 44865
+      "categoria": "produtividade",
+      "tamanho": 51297
     },
     {
       "id": "historicopc",
       "assembly": "Utilo.HistoricoPC.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Histórico do PC",
       "resumo": "O que foi criado, baixado, renomeado, movido ou apagado no PC.",
@@ -64,12 +65,13 @@
         ]
       ],
       "cor": "#14A39A",
-      "tamanho": 66041
+      "categoria": "ferramentas",
+      "tamanho": 70761
     },
     {
       "id": "prateleira",
       "assembly": "Utilo.Prateleira.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Prateleira",
       "resumo": "Guarde arquivos, prints, links e textos para depois.",
@@ -87,12 +89,13 @@
         ]
       ],
       "cor": "#2FA8E8",
-      "tamanho": 50297
+      "categoria": "produtividade",
+      "tamanho": 55755
     },
     {
       "id": "atalhos",
       "assembly": "Utilo.Atalhos.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Atalhos de texto",
       "resumo": "Digite um código como /mcd e ele vira o texto que você salvou.",
@@ -141,12 +144,13 @@
         ]
       ],
       "cor": "#687789",
-      "tamanho": 46782
+      "categoria": "produtividade",
+      "tamanho": 52300
     },
     {
       "id": "notas",
       "assembly": "Utilo.Notas.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Notas em arquivos e pastas",
       "resumo": "Deixe um recado em qualquer arquivo ou pasta.",
@@ -171,12 +175,13 @@
         ]
       ],
       "cor": "#F2C230",
-      "tamanho": 53210
+      "categoria": "explorador",
+      "tamanho": 57845
     },
     {
       "id": "cartao",
       "assembly": "Utilo.Cartao.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "titulo": "Cartão do arquivo",
       "resumo": "Tipo, tamanho, autor, nota e de onde veio ao parar o mouse.",
       "detalhes": "Parou o mouse em um arquivo ou pasta, aparece um cartão com o tipo, o tamanho, o autor, a nota com o prazo e de onde ele veio (site, WhatsApp, e-mail ou pendrive).",
@@ -204,12 +209,13 @@
         ]
       ],
       "cor": "#13A9C4",
-      "tamanho": 53421
+      "categoria": "explorador",
+      "tamanho": 59095
     },
     {
       "id": "espiar",
       "assembly": "Utilo.Espiar.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "titulo": "Espiar com a barra de espaço",
       "resumo": "Prévia de qualquer arquivo apertando Espaço no Explorador.",
       "detalhes": "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia grande, sem abrir o programa. Espaço de novo fecha.",
@@ -234,12 +240,13 @@
         ]
       ],
       "cor": "#3D7BF0",
-      "tamanho": 310334
+      "categoria": "explorador",
+      "tamanho": 314550
     },
     {
       "id": "colar",
       "assembly": "Utilo.Colar.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "titulo": "Colar print como arquivo",
       "resumo": "Ctrl + V numa pasta cria um .png com a imagem copiada.",
       "detalhes": "Com uma imagem copiada (um print, por exemplo), aperte Ctrl + V numa pasta do Explorador e o Utilo cria um arquivo .png ali.",
@@ -268,12 +275,13 @@
         ]
       ],
       "cor": "#2EA44F",
-      "tamanho": 12834
+      "categoria": "explorador",
+      "tamanho": 17129
     },
     {
       "id": "copia",
       "assembly": "Utilo.Copia.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "titulo": "Cópia confiável",
       "resumo": "Copie arquivos com pausa, sem parar nos erros e com conferência.",
       "detalhes": "Copie arquivos e aperte Ctrl + Shift + V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
@@ -294,12 +302,13 @@
         ]
       ],
       "cor": "#5B6CEB",
-      "tamanho": 27470
+      "categoria": "explorador",
+      "tamanho": 31659
     },
     {
       "id": "microfone",
       "assembly": "Utilo.Microfone.dll",
-      "versao": "1.0.1",
+      "versao": "1.0.2",
       "titulo": "Microfone na barra de tarefas",
       "resumo": "Volume, mudo e troca da entrada de áudio perto do relógio.",
       "detalhes": "Um ícone de microfone perto do relógio com volume, mudo e a lista de entradas de áudio para trocar com um clique.",
@@ -323,12 +332,13 @@
         ]
       ],
       "cor": "#8462E8",
-      "tamanho": 39274
+      "categoria": "ferramentas",
+      "tamanho": 43412
     },
     {
       "id": "contagotas",
       "assembly": "Utilo.ContaGotas.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Conta-gotas e paletas",
       "resumo": "Capture cores da tela e organize em pastas com os códigos prontos.",
@@ -353,13 +363,14 @@
         ]
       ],
       "cor": "#F2792B",
+      "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 52782
+      "tamanho": 57167
     },
     {
       "id": "colagem",
       "assembly": "Utilo.Colagem.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": false,
       "titulo": "Colagem inteligente",
       "resumo": "O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha.",
@@ -392,12 +403,13 @@
         ]
       ],
       "cor": "#6BB82E",
-      "tamanho": 16349
+      "categoria": "produtividade",
+      "tamanho": 20878
     },
     {
       "id": "pip",
       "assembly": "Utilo.Pip.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "PiP de qualquer janela",
       "resumo": "Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo.",
@@ -418,13 +430,14 @@
         ]
       ],
       "cor": "#4A7FC8",
+      "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 29557
+      "tamanho": 34275
     },
     {
       "id": "caixas",
       "assembly": "Utilo.Caixas.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Pastas",
       "resumo": "Pastas na grade de ícones da área de trabalho, com atalhos clicáveis direto.",
@@ -481,12 +494,13 @@
         ]
       ],
       "cor": "#F5B83D",
-      "tamanho": 54611
+      "categoria": "area",
+      "tamanho": 59686
     },
     {
       "id": "temporeverso",
       "assembly": "Utilo.TempoReverso.dll",
-      "versao": "1.0.0",
+      "versao": "1.0.1",
       "abre": true,
       "titulo": "Tempo Reverso",
       "resumo": "Ctrl+Shift+T em qualquer lugar: reabra o que fechou e desfaça o que mudou.",
@@ -508,13 +522,14 @@
       ],
       "atalho": "Ctrl + Shift + T",
       "cor": "#4F6BED",
+      "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 48386
+      "tamanho": 53233
     },
     {
       "id": "lembretes",
       "assembly": "Utilo.Lembretes.dll",
-      "versao": "1.0.1",
+      "versao": "1.0.2",
       "abre": true,
       "titulo": "Lembretes",
       "resumo": "Avisa na hora marcada, com notificação do Windows e leitura em voz alta.",
@@ -539,7 +554,171 @@
         ]
       ],
       "cor": "#E5484D",
-      "tamanho": 55480
+      "categoria": "produtividade",
+      "tamanho": 60653
+    },
+    {
+      "id": "moldura",
+      "assembly": "Utilo.Moldura.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Moldura e Bordas Arredondadas de Tela",
+      "resumo": "Moldura fina e cantos arredondados em volta da tela, sem cobrir a barra de tarefas.",
+      "detalhes": "Desenha uma moldura contínua nas quatro bordas da área de trabalho e arredonda os cantos da tela, por cima do papel de parede e dos ícones e sempre acima da barra de tarefas. Ajuste ao vivo a espessura de cada lado e o raio de cada canto (juntos ou um por um), escolha o visual nativo do sistema (claro ou escuro, junto com o Windows), preto, branco ou transparente, e decida se ela fica só na área de trabalho ou também por cima das janelas maximizadas, que podem encolher para caber dentro dela. Em tela cheia (F11, vídeos e jogos) ela sai da frente sozinha, e os cliques passam direto por ela.",
+      "glyph": "M4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V13.5 A2,2 0 0 1 15.5,15.5 H4.5 A2,2 0 0 1 2.5,13.5 V4.5 A2,2 0 0 1 4.5,2.5 Z M7.5,5 H12.5 A2.5,2.5 0 0 1 15,7.5 V10.5 A2.5,2.5 0 0 1 12.5,13 H7.5 A2.5,2.5 0 0 1 5,10.5 V7.5 A2.5,2.5 0 0 1 7.5,5 Z M7,18 H13",
+      "icone": [
+        [
+          "M7.2,15.2 H12.8 L13.4,18 H6.6 Z",
+          "d"
+        ],
+        [
+          "M3.5,2.5 H16.5 A2,2 0 0 1 18.5,4.5 V13.5 A2,2 0 0 1 16.5,15.5 H3.5 A2,2 0 0 1 1.5,13.5 V4.5 A2,2 0 0 1 3.5,2.5 Z",
+          "g"
+        ],
+        [
+          "M6,4.6 H14 A2.6,2.6 0 0 1 16.6,7.2 V10.8 A2.6,2.6 0 0 1 14,13.4 H6 A2.6,2.6 0 0 1 3.4,10.8 V7.2 A2.6,2.6 0 0 1 6,4.6 Z",
+          "w"
+        ]
+      ],
+      "cor": "#5B6CF0",
+      "categoria": "area",
+      "tamanho": 59947
+    },
+    {
+      "id": "cursores",
+      "assembly": "Utilo.Cursores.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Cursores do Windows 11",
+      "resumo": "Cursores modernos sem cauda, em 6 estilos, 3 tamanhos e nas cores que você quiser.",
+      "detalhes": "Troca os cursores do Windows por cursores no estilo do Windows 11: seta sem cauda, cantos suaves, borda cinza fina e sombra leve no lugar do contorno preto. São 6 estilos (Origami, Gatinho, Dardo, Dois Tons, Argila e Conceito Utilo), em três tamanhos, cada um com todos os estados: seta, mão, espera com anel girando, texto, redimensionar, mover, precisão e os outros. Escolha claro, escuro (grafite azulado, nunca preto puro), automático seguindo o tema do Windows ou a sua cor de preenchimento e de borda, e guarde até 5 cores favoritas. Os cursores são desenhados na hora em vários tamanhos para ficarem nítidos em qualquer escala, e os seus cursores de antes ficam guardados para voltar com um clique.",
+      "glyph": "M5,3 L5,16 L8.6,12.8 L14.4,12.4 Z M15,14 A2.8,2.8 0 1 1 14.99,14",
+      "icone": [
+        [
+          "M3.6,2.2 Q3.0,1.8 3.0,2.6 V15.8 Q3.0,16.8 3.8,16.1 L7.8,12.6 L13.6,12.2 Q14.6,12.1 13.8,11.4 Z",
+          "g"
+        ],
+        [
+          "S:M15.6,12.7 A3.2,3.2 0 1 1 12.4,15.9",
+          "d"
+        ]
+      ],
+      "cor": "#4CC2FF",
+      "categoria": "visual",
+      "tamanho": 95596
+    },
+    {
+      "id": "animacoes",
+      "assembly": "Utilo.Animacoes.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Animações",
+      "resumo": "Animações rápidas ao mover itens para a lixeira e ao capturar a tela.",
+      "detalhes": "Ao mover arquivos ou pastas para a lixeira, uma lixeira flutuante surge no canto inferior direito da tela, puxa os itens num arco a partir de onde eles estavam e cai com gravidade, ou uma esfera preta fosca, o buraco negro, surge no mesmo lugar e puxa os itens, que encolhem no caminho e se esticam como espaguete ao entrar. Excluir de vez (Shift+Delete) e esvaziar a lixeira não animam. Ao capturar a tela (Print Screen, Win+Shift+S), a captura aparece como uma prévia de cantos arredondados junto do mouse, sempre inteira dentro do monitor, e voa até o botão Iniciar encolhendo sem deformar. As animações ficam por cima de tudo sem pegar o foco nem os cliques, não atrasam o Windows e não aparecem sobre jogos e tela cheia, a não ser que você queira. Cada gatilho liga e desliga sozinho, com a animação escolhida e um botão para testar.",
+      "glyph": "M10,2.5 Q10.9,8.1 16.5,9.5 Q10.9,10.9 10,16.5 Q9.1,10.9 3.5,9.5 Q9.1,8.1 10,2.5 Z",
+      "icone": [
+        [
+          "M9.5,2 Q10.5,7.8 16.2,9 Q10.5,10.2 9.5,16 Q8.5,10.2 2.8,9 Q8.5,7.8 9.5,2 Z",
+          "g"
+        ],
+        [
+          "M15.6,12.6 Q16,14.8 18.2,15.3 Q16,15.8 15.6,18 Q15.2,15.8 13,15.3 Q15.2,14.8 15.6,12.6 Z",
+          "d"
+        ]
+      ],
+      "cor": "#A78BFA",
+      "categoria": "visual",
+      "tamanho": 74621
+    },
+    {
+      "id": "dispositivos",
+      "assembly": "Utilo.Dispositivos.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Prévia de Dispositivos",
+      "resumo": "Veja um site em até 4 celulares, tablets e notebooks flutuando na tela.",
+      "detalhes": "Abre até 4 aparelhos flutuantes na área de trabalho (iPhone, Galaxy, Pixel, iPad, Galaxy Tab, MacBook, notebooks e dobráveis) com a página de verdade dentro, na resolução exata de cada um, com toque, navegador e densidade de tela do aparelho. Aumente ou diminua pelas alças curvas dos cantos, sempre por igual, sem mudar a resolução da página. Embaixo de cada aparelho ficam três botões: recarregar, mover e as opções (endereço, aparelho, escala, fixar, sempre por cima, girar, dobrar e ferramentas do desenvolvedor). O endereço pode vir da aba aberta no navegador, e o endereço e a rolagem podem andar juntos em todos os aparelhos. No painel ficam os cartões dos aparelhos salvos, com título, observações e todas as opções, os padrões para novos aparelhos e o tema claro, escuro ou automático. Usa o WebView2 da Microsoft, e só gasta memória com aparelhos abertos.",
+      "glyph": "M4,3 H12 A1.8,1.8 0 0 1 13.8,4.8 V15.2 A1.8,1.8 0 0 1 12,17 H4 A1.8,1.8 0 0 1 2.2,15.2 V4.8 A1.8,1.8 0 0 1 4,3 Z M11.6,6.5 H16.2 A1.6,1.6 0 0 1 17.8,8.1 V16.4 A1.6,1.6 0 0 1 16.2,18 H11.6 A1.6,1.6 0 0 1 10,16.4 V8.1 A1.6,1.6 0 0 1 11.6,6.5 Z",
+      "icone": [
+        [
+          "M3.8,2.2 H12.2 A1.9,1.9 0 0 1 14.1,4.1 V15.4 A1.9,1.9 0 0 1 12.2,17.3 H3.8 A1.9,1.9 0 0 1 1.9,15.4 V4.1 A1.9,1.9 0 0 1 3.8,2.2 Z",
+          "d"
+        ],
+        [
+          "M4,3.6 H12 A0.7,0.7 0 0 1 12.7,4.3 V15.2 A0.7,0.7 0 0 1 12,15.9 H4 A0.7,0.7 0 0 1 3.3,15.2 V4.3 A0.7,0.7 0 0 1 4,3.6 Z",
+          "w5"
+        ],
+        [
+          "M11.4,6.2 H16.4 A1.7,1.7 0 0 1 18.1,7.9 V16.6 A1.7,1.7 0 0 1 16.4,18.3 H11.4 A1.7,1.7 0 0 1 9.7,16.6 V7.9 A1.7,1.7 0 0 1 11.4,6.2 Z",
+          "g"
+        ],
+        [
+          "M11.8,7.4 H16 A0.7,0.7 0 0 1 16.7,8.1 V16.4 A0.7,0.7 0 0 1 16,17.1 H11.8 A0.7,0.7 0 0 1 11.1,16.4 V8.1 A0.7,0.7 0 0 1 11.8,7.4 Z",
+          "w"
+        ],
+        [
+          "M13.1,8.1 H14.7 A0.45,0.45 0 0 1 14.7,9 H13.1 A0.45,0.45 0 0 1 13.1,8.1 Z",
+          "dd"
+        ]
+      ],
+      "cor": "#22B8CF",
+      "categoria": "ferramentas",
+      "tamanho": 374262
+    },
+    {
+      "id": "mesalimpa",
+      "assembly": "Utilo.MesaLimpa.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Tela de Descanso",
+      "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio, timer, música e downloads.",
+      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do papel de parede atual (inclusive os do Wallpaper Engine), do que estava aberto, de uma imagem ou de um GIF. Mostra o relógio com a data, há quanto tempo o PC está parado, a música que está tocando e o progresso dos downloads. Pelo ícone no menu da barra abre um painel compacto com o fundo, os widgets e o botão para ativar. Sai mexendo o mouse ou só clicando na tela, como você escolher; Esc e o atalho sempre saem.",
+      "atalho": "Alt + L para mostrar e esconder",
+      "glyph": "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
+      "icone": [
+        [
+          "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z",
+          "g"
+        ],
+        [
+          "M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
+          "d"
+        ],
+        [
+          "M5.4,6.4 H9.8 A0.7,0.7 0 0 1 9.8,7.8 H5.4 A0.7,0.7 0 0 1 5.4,6.4 Z",
+          "w8"
+        ],
+        [
+          "M14.2,8.6 Q14.5,10.2 16,10.5 Q14.5,10.8 14.2,12.4 Q13.9,10.8 12.4,10.5 Q13.9,10.2 14.2,8.6 Z",
+          "w8"
+        ]
+      ],
+      "cor": "#7DD3FC",
+      "categoria": "area",
+      "tamanho": 75398
+    },
+    {
+      "id": "clima",
+      "assembly": "Utilo.Clima.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Clima na Tela",
+      "resumo": "Neve, chuva, folhas ou vaga-lumes na tela, acumulando em cima da barra de tarefas.",
+      "detalhes": "Flocos de neve de contorno macio caem devagar e formam um monte em cima da barra de tarefas; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça que ondula a cada gota e escoa por trás da barra quando enche. As folhas caem balançando e girando e algumas ficam deitadas na beira da barra; os vaga-lumes vagam piscando devagar. A janela em que você está trabalhando fica sempre na frente do efeito, que continua em volta dela e volta para a frente quando você clica na barra ou na Área de Trabalho. Os cliques sempre passam direto, em cada monitor.",
+      "glyph": "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
+      "icone": [
+        [
+          "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
+          "g"
+        ],
+        [
+          "M6.75,13.4 C7.05,14.65 6.65,16.05 5.8,16.35 C5.1,16.55 4.75,15.85 5.15,15.25 Z M10.95,14.5 C11.25,15.75 10.85,17.15 10,17.45 C9.3,17.65 8.95,16.95 9.35,16.35 Z M15.15,13.3 C15.45,14.55 15.05,15.95 14.2,16.25 C13.5,16.45 13.15,15.75 13.55,15.15 Z",
+          "w"
+        ]
+      ],
+      "cor": "#60A5FA",
+      "categoria": "visual",
+      "tamanho": 740737
     }
   ]
 }

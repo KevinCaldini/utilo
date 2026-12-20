@@ -104,8 +104,8 @@ namespace Utilo.Addons.Lembretes
                     Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
-            b.MouseEnter += (_, __) => b.Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255));
-            b.MouseLeave += (_, __) => b.Background = Brushes.Transparent;
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)));
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
             b.MouseLeftButtonDown += (_, e) => { e.Handled = true; Focus(); Step(dir); };
             return b;
         }

@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Utilo.Addons.Lembretes</RootNamespace>
     <AssemblyName>Utilo.Lembretes</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />

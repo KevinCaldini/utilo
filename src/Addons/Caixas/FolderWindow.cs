@@ -36,7 +36,7 @@ namespace Utilo.Addons.Caixas
         {
             try
             {
-                try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); Dpi = g.DpiX / 96.0; } catch { }
+                try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); Dpi = g.DpiX / 96.0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 var (sx, sy) = DesktopIcons.Spacing();
                 var lv = DesktopIcons.Client();
                 if (sx >= 24 && sy >= 24) { Sx = sx; Sy = sy; }
@@ -165,7 +165,7 @@ namespace Utilo.Addons.Caixas
             }
             catch (Exception ex) { Shell.Log("vigiar: " + ex.Message); }
             _reload.Tick += (_, __) => { _reload.Stop(); Reload(); };
-            Closed += (_, __) => { try { _fsw?.Dispose(); } catch { } try { _fly?.Close(); } catch { } };
+            Closed += (_, __) => { try { _fsw?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } try { _fly?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             _items = Store.Items(Box, _desk);
         }
 
@@ -371,7 +371,7 @@ namespace Utilo.Addons.Caixas
                 if (_downTag is string path && path != "mais" && File.Exists(path) | Directory.Exists(path))
                 {
                     _down = null; _root.ReleaseMouseCapture();
-                    try { DragDrop.DoDragDrop(this, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch { }
+                    try { DragDrop.DoDragDrop(this, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     Reload();
                     return;
                 }
@@ -489,7 +489,7 @@ namespace Utilo.Addons.Caixas
             list.Children.Add(Sep());
             list.Children.Add(MenuRow("", "Renomear", () => { pop.IsOpen = false; Box.HideName = false; Paint(); Rename(); }));
             list.Children.Add(MenuRow(Box.HideName ? "" : "", Box.HideName ? "Mostrar o nome" : "Esconder o nome", () => { pop.IsOpen = false; Box.HideName = !Box.HideName; Entry.Changed(Box); Paint(); }));
-            list.Children.Add(MenuRow("", "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch { } }));
+            list.Children.Add(MenuRow("", "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }));
             var del = MenuRow("", "Excluir pasta", null);
             var delText = (TextBlock)((StackPanel)del.Child).Children[1];
             bool armed = false;
@@ -559,7 +559,7 @@ namespace Utilo.Addons.Caixas
             tb.Focus(); tb.SelectAll();
         }
 
-        public static Color Parse(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch { return Color.FromRgb(0x2B, 0x2B, 0x2B); } }
+        public static Color Parse(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return Color.FromRgb(0x2B, 0x2B, 0x2B); } }
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -709,7 +709,7 @@ namespace Utilo.Addons.Caixas
                 var data = new WinCompData { Attribute = 19, Data = ptr, Size = size };
                 SetWindowCompositionAttribute(h, ref data);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             finally { Marshal.FreeHGlobal(ptr); }
         }
 
@@ -727,7 +727,7 @@ namespace Utilo.Addons.Caixas
             _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-10 * _dirX, dur));
             _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10 * _dirY, dur));
             var fade = new DoubleAnimation(0, dur);
-            fade.Completed += (_, __) => { try { Close(); } catch { } };
+            fade.Completed += (_, __) => { try { Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             _panel.BeginAnimation(OpacityProperty, fade);
         }
 
@@ -749,7 +749,7 @@ namespace Utilo.Addons.Caixas
                 var d = e.GetPosition(this) - _dragStart.Value;
                 if (Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
                 _dragStart = null; _dragging = true;
-                try { DragDrop.DoDragDrop(b, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch { }
+                try { DragDrop.DoDragDrop(b, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 _dragging = false;
                 bg.Color = Colors.Transparent;
                 if (!IsActive) Retract();

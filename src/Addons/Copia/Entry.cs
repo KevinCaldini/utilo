@@ -25,7 +25,7 @@ namespace Utilo.Addons.Copia
 
         public static void Stop()
         {
-            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose();
             _hook = null; _keys = null;
         }
@@ -63,7 +63,7 @@ namespace Utilo.Addons.Copia
                 var w = new CopyWindow(files, dest, move, top);
                 w.Show();
                 w.Activate();
-                if (move) w.Completed += ok => { if (ok) try { System.Windows.Forms.Clipboard.Clear(); } catch { } };
+                if (move) w.Completed += ok => { if (ok) try { System.Windows.Forms.Clipboard.Clear(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             }
             catch (Exception ex) { Shell.Log("copia: " + ex); }
         }

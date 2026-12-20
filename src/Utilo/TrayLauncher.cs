@@ -22,8 +22,10 @@ namespace Utilo
         const int MaxPerRow = 7;
 
         /// <summary>
-        /// Automático: até 7 numa linha só; a partir de 8, divide em linhas equilibradas (8 = 4+4, 9 = 5+4...).
-        /// Largura máxima: uma linha tão larga quanto a tela deixar.
+        /// Automático: no máximo 7 por linha, com o menor número de linhas possível e os ícones divididos por igual
+        /// entre elas (15 = 5/5/5, 13 = 6 em cima e 7 embaixo, 10 = 5/5). As linhas que sobram um a mais ficam
+        /// embaixo, junto da barra; o painel cresce para cima e tem a largura da linha mais larga.
+        /// Largura máxima: o limite por linha passa a ser o que cabe na tela.
         /// </summary>
         public static (int cols, int rows) Layout(int n, bool wide, double screenWidth)
         {
@@ -32,6 +34,15 @@ namespace Utilo
             int rows = (int)Math.Ceiling(n / (double)cap);
             int cols = (int)Math.Ceiling(n / (double)rows);
             return (cols, rows);
+        }
+
+        /// <summary>Quantos ícones em cada linha, de baixo (0) para cima.</summary>
+        public static int[] Rows(int n, int rows)
+        {
+            var r = new int[rows];
+            int b = n / rows, rem = n % rows;
+            for (int i = 0; i < rows; i++) r[i] = b + (i < rem ? 1 : 0);
+            return r;
         }
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         public static DateTime LastClosed;
@@ -51,10 +62,36 @@ namespace Utilo
 
             var apps = Addon.All.Where(a => a.Installed && a.Opens && !App.Config.Paused.Contains(a.Id)).ToList();
             var (cols, rows) = Layout(apps.Count, App.Config.TrayWide, SystemParameters.WorkArea.Width);
-            _w = cols * Cell + Pad * 2; _h = rows * Cell + Pad * 2;
-            var grid = new WrapPanel { ItemWidth = Cell, ItemHeight = Cell, Width = cols * Cell, Margin = new Thickness(Pad) };
-            foreach (var a in apps) grid.Children.Add(Item(a));
-            if (apps.Count == 0) { _w = 240; grid.Width = double.NaN; grid.Children.Add(new TextBlock { Text = "Nenhuma extensão para abrir", FontSize = 12, Foreground = Ui.B("#A8A8A8"), Margin = new Thickness(8, 18, 8, 0) }); }
+            // muitas linhas: no máximo 80% da altura da tela, o resto rola (começando embaixo, na primeira linha)
+            int visRows = Math.Max(1, Math.Min(rows, (int)(SystemParameters.WorkArea.Height * 0.8 / Cell)));
+            _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2;
+            // linhas de baixo para cima: os primeiros itens na linha de baixo, os seguintes logo acima
+            var stack = new StackPanel { Width = cols * Cell };
+            var counts = Rows(apps.Count, rows);
+            var start = new int[rows];
+            for (int r = 1; r < rows; r++) start[r] = start[r - 1] + counts[r - 1];
+            for (int r = rows - 1; r >= 0; r--)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Height = Cell, HorizontalAlignment = HorizontalAlignment.Center };
+                for (int i = start[r]; i < start[r] + counts[r]; i++)
+                {
+                    var it = Item(apps[i]);
+                    it.Width = Cell - 4; it.Height = Cell - 4;
+                    line.Children.Add(it);
+                }
+                stack.Children.Add(line);
+            }
+            FrameworkElement grid = stack;
+            if (rows > visRows)
+            {
+                var sv = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = visRows * Cell, Focusable = false };
+                sv.Loaded += (_, __) => sv.ScrollToBottom();
+                grid = sv;
+                Utilo.Addons.SmoothWheel.Attach(this);
+            }
+            grid.Margin = new Thickness(Pad);
+            grid.VerticalAlignment = VerticalAlignment.Top;
+            if (apps.Count == 0) { _w = 240; grid = new TextBlock { Text = "Nenhuma extensão para abrir", FontSize = 12, Foreground = Ui.B("#A8A8A8"), Margin = new Thickness(8 + Pad, 18 + Pad, 8, 0) }; }
 
             // acrílico: fundo desfocado (fixo na tela enquanto o painel sobe) + cinza translúcido + borda bem sutil
             _backdrop.RenderTransform = _counter;
@@ -130,7 +167,7 @@ namespace Utilo
             var dur = TimeSpan.FromMilliseconds(170);
             var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
             var down = new DoubleAnimation(_h + Gap, dur) { EasingFunction = ease };
-            down.Completed += (_, __) => { try { Close(); } catch { } };
+            down.Completed += (_, __) => { try { Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             _counter.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-(_h + Gap), dur) { EasingFunction = ease });
             _slide.BeginAnimation(TranslateTransform.YProperty, down);
         }

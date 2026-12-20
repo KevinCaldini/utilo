@@ -28,7 +28,7 @@ namespace Utilo.Addons.Colar
 
         public static void Stop()
         {
-            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose();
             _hook = null; _keys = null;
         }

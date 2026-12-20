@@ -43,11 +43,11 @@ namespace Utilo.Addons.HistoricoPC
             TextIndex.Stop();
             _monitor?.Dispose();
             _monitor = null;
-            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose();
             _keys = null; _hook = null;
             Store.SaveNow(true);
-            try { _panel?.Close(); } catch { }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _panel = null; _view = null;
         }
 

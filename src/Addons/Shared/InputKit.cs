@@ -38,7 +38,7 @@ namespace Utilo.Addons
 
         public void Dispose()
         {
-            try { Dispatcher?.InvokeShutdown(); } catch { }
+            try { Dispatcher?.InvokeShutdown(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
     }
 
@@ -102,7 +102,7 @@ namespace Utilo.Addons
                 using var p = Process.GetProcessById((int)pid);
                 return p.ProcessName;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public static uint ProcessId(IntPtr hwnd) { GetWindowThreadProcessId(hwnd, out uint pid); return pid; }
@@ -167,12 +167,12 @@ namespace Utilo.Addons
                             copy.SetData(f, false, v);
                             any = true;
                         }
-                        catch { }
+                        catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     }
                     return any ? copy : null;
                 }
                 catch (ExternalException) { Thread.Sleep(60); }
-                catch { return null; }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
             }
             return null;
         }
@@ -190,12 +190,41 @@ namespace Utilo.Addons
     /// <summary>Gravação segura em disco: escreve num arquivo temporário e troca no fim (nunca fica pela metade).</summary>
     public static class Disk
     {
+        /// <summary>Grava em .tmp e troca de uma vez, guardando a versão anterior em .bak.</summary>
         public static void WriteAtomic(string path, string text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, text);
+            if (File.Exists(path))
+            {
+                try { File.Replace(tmp, path, path + ".bak", true); return; }
+                catch (IOException) { } // disco/antivírus segurando o .bak: troca sem ele
+                catch (UnauthorizedAccessException) { }
+            }
             File.Move(tmp, path, true);
+        }
+
+        /// <summary>
+        /// Lê as opções: o arquivo, ou a cópia .bak se ele estiver faltando, vazio ou não passar em "valido"
+        /// (gravação interrompida). Nulo se nenhum servir.
+        /// </summary>
+        public static string ReadWithBackup(string path, Func<string, bool> valido = null)
+        {
+            foreach (var p in new[] { path, path + ".bak" })
+            {
+                try
+                {
+                    if (!File.Exists(p)) continue;
+                    var t = File.ReadAllText(p);
+                    if (string.IsNullOrWhiteSpace(t)) continue;
+                    if (valido != null && !valido(t)) continue;
+                    return t;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return null;
         }
 
         public static string AppData(string sub)

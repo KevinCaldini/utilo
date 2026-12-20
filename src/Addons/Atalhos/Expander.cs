@@ -62,7 +62,7 @@ namespace Utilo.Addons.Atalhos
                     _kbHook = _mouseHook = IntPtr.Zero;
                 });
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _worker.Dispose();
         }
 
@@ -242,7 +242,7 @@ namespace Utilo.Addons.Atalhos
 
                 await Task.Delay(250); // o programa termina de colar antes de devolver o que estava copiado
                 if (saved != null) { ClipKit.MarkPrivate(saved); ClipKit.Set(saved); }
-                else try { WF.Clipboard.Clear(); } catch { }
+                else try { WF.Clipboard.Clear(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 Shell.Log("atalho usado: " + sn.Code);
             }
             catch (Exception ex) { Shell.Log("usar atalho: " + ex.Message); }

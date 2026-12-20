@@ -28,7 +28,7 @@ namespace Utilo
                     else if (cur != null && line.StartsWith("  ") && cur.Items.Count > 0) cur.Items[^1] += " " + line.Trim();
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return list;
         }
 

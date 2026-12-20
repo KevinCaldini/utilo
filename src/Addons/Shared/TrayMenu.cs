@@ -63,7 +63,7 @@ namespace Utilo.Addons
                 b.MouseEnter += (_, __) => bg.Color = hover;
                 b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
                 var act = it.Act;
-                b.MouseLeftButtonUp += (_, __) => { Dismiss(); try { act?.Invoke(); } catch { } };
+                b.MouseLeftButtonUp += (_, __) => { Dismiss(); try { act?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
                 list.Children.Add(b);
             }
             _box = new Border
@@ -115,7 +115,7 @@ namespace Utilo.Addons
             if (_closing) return;
             _closing = true;
             var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(90));
-            a.Completed += (_, __) => { try { Close(); } catch { } };
+            a.Completed += (_, __) => { try { Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             _box.BeginAnimation(OpacityProperty, a);
         }
 

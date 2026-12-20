@@ -37,7 +37,7 @@ namespace Utilo.Addons.Caixas
         {
             _watch?.Stop();
             CloseAll();
-            try { _win?.Close(); } catch { }
+            try { _win?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _win = null;
             Store.Save();
         }
@@ -171,7 +171,7 @@ namespace Utilo.Addons.Caixas
 
         static void CloseAll()
         {
-            foreach (var w in _open.ToList()) { try { w.Close(); } catch { } }
+            foreach (var w in _open.ToList()) { try { w.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _open.Clear();
         }
 
@@ -181,14 +181,14 @@ namespace Utilo.Addons.Caixas
         {
             if (_desk == null) return;
             string[] made;
-            try { made = Directory.GetFiles(_desk, "*" + Ext).Concat(Directory.GetFiles(_desk, "*.gaveteiro")).ToArray(); } catch { return; }
+            try { made = Directory.GetFiles(_desk, "*" + Ext).Concat(Directory.GetFiles(_desk, "*.gaveteiro")).ToArray(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
             foreach (var f in made)
             {
                 if (_handled.Contains(f)) { TryDelete(f); continue; }
                 _handled.Add(f);
                 System.Drawing.Rectangle? at = null;
-                try { at = DesktopIcons.Find(Path.GetFileNameWithoutExtension(f), Path.GetFileName(f)); } catch { }
-                try { DesktopIcons.CancelRename(); } catch { }
+                try { at = DesktopIcons.Find(Path.GetFileNameWithoutExtension(f), Path.GetFileName(f)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                try { DesktopIcons.CancelRename(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 TryDelete(f);
                 DeskGrid.Refresh();
                 (int c, int r) cell;
@@ -219,7 +219,7 @@ namespace Utilo.Addons.Caixas
 
         static double Dpi()
         {
-            try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); return g.DpiX / 96.0; } catch { return 1; }
+            try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); return g.DpiX / 96.0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return 1; }
         }
 
         static void OpenBox(Box b, bool animate)
@@ -262,7 +262,7 @@ namespace Utilo.Addons.Caixas
         public static void Delete(Box b)
         {
             var w = _open.FirstOrDefault(x => x.Box == b);
-            try { w?.Close(); } catch { }
+            try { w?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             var folder = Store.FolderOf(b, b.Desktop);
             try
             {
@@ -349,7 +349,7 @@ namespace Utilo.Addons.Caixas
                     .Where(p => (File.GetAttributes(p) & FileAttributes.Hidden) == 0)
                     .OrderBy(p => Directory.Exists(p) ? 0 : 1).ThenBy(p => Path.GetFileName(p), StringComparer.CurrentCultureIgnoreCase).ToList();
             }
-            catch { return new List<string>(); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return new List<string>(); }
         }
 
         public static IEnumerable<Box> For(string desk) => D.Boxes.Where(b => string.Equals(b.Desktop, desk, StringComparison.OrdinalIgnoreCase));
@@ -442,7 +442,7 @@ namespace Utilo.Addons.Caixas
                     return s;
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return null;
         }
 
@@ -457,7 +457,7 @@ namespace Utilo.Addons.Caixas
         public static void Register()
         {
             // tira o "Gaveteiro" da versão de teste
-            try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\.gaveteiro", false); Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\Utilo.Gaveteiro", false); } catch { }
+            try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\.gaveteiro", false); Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\Utilo.Gaveteiro", false); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try
             {
                 using var ext = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + Entry.Ext);

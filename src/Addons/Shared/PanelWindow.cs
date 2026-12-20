@@ -41,7 +41,7 @@ namespace Utilo.Addons
             ShowInTaskbar = false;
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
-            Width = 400;
+            Width = 460;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
@@ -60,6 +60,11 @@ namespace Utilo.Addons
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
+                // painel pequeno desenhado pelo processador: depois que a placa de vídeo é reiniciada (pedido de
+                // administrador, bloqueio de tela, jogo em tela cheia) o desenho pela placa às vezes para de atualizar
+                // partes da janela e ela fica cinza; pelo processador isso nunca acontece
+                if (PresentationSource.FromVisual(this) is HwndSource src && src.CompositionTarget != null)
+                    src.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
             };
             Deactivated += (s, e) => OnDeactivated();
             SmoothWheel.Attach(this);
@@ -78,7 +83,7 @@ namespace Utilo.Addons
             double sc = Scale(_anchor);
             Width = w / sc;
             Height = h / sc;
-            if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            if (!IsVisible) { Preparar(); Left = -32000; Top = -32000; Show(); Redesenhar(); }
             SlideAnimator.Cloak(Handle, false);
             UpdateLayout();
             _tx = x; _ty = y;
@@ -99,7 +104,7 @@ namespace Utilo.Addons
             var wa = WorkArea();
             Height = Math.Max(320, Math.Min(height, wa.Height / sc - 2 * Gap));
             bool wasVisible = IsVisible;
-            if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            if (!IsVisible) { Preparar(); Left = -32000; Top = -32000; Show(); Redesenhar(); }
             SlideAnimator.Cloak(Handle, false);
             UpdateLayout();
             ComputeTarget();
@@ -116,6 +121,42 @@ namespace Utilo.Addons
                 if (!_closing) SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             });
             StartGuard();
+        }
+
+        /// <summary>
+        /// Antes de reaparecer: tira qualquer resto de animação (página fechada no meio da entrada) e deixa o
+        /// conteúdo inteiro, visível e no lugar.
+        /// </summary>
+        void Preparar()
+        {
+            _host.BeginAnimation(OpacityProperty, null);
+            _host.Opacity = 1;
+            if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = 0; }
+            _host.Visibility = Visibility.Visible;
+            _host.IsHitTestVisible = true;
+            if (Body is UIElement b) { b.BeginAnimation(OpacityProperty, null); b.Opacity = 1; b.Visibility = Visibility.Visible; }
+            _host.InvalidateMeasure();
+        }
+
+        /// <summary>
+        /// Janela escondida enquanto a placa de vídeo foi reiniciada (tela cheia de jogo, Tela de Descanso, troca de monitor)
+        /// volta só com o fundo cinza, sem nada desenhado: um quadro desenhado pelo processador e de volta à placa
+        /// obriga o WPF a desenhar tudo de novo, já no primeiro quadro.
+        /// </summary>
+        void Redesenhar()
+        {
+            if (PresentationSource.FromVisual(this) is not HwndSource src || src.CompositionTarget == null) return;
+            var target = src.CompositionTarget;
+            if (target.RenderMode == RenderMode.SoftwareOnly) { InvalidateVisual(); return; } // já pelo processador: nada a trocar
+            try
+            {
+                target.RenderMode = RenderMode.SoftwareOnly;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try { target.RenderMode = RenderMode.Default; InvalidateVisual(); UpdateLayout(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                }), DispatcherPriority.Render);
+            }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         // ---------------- fechar ----------------
@@ -203,14 +244,17 @@ namespace Utilo.Addons
 
         IntPtr InsertAfter()
         {
+            // logo abaixo da barra, mas só se ela estiver "sempre por cima": quando o Windows a tira dessa faixa (jogo ou
+            // vídeo em tela cheia), ficar abaixo dela tiraria o painel também, e o efeito de clima passaria por cima
             var tray = FindWindow("Shell_TrayWnd", null);
-            return tray != IntPtr.Zero ? tray : new IntPtr(-1);
+            if (tray != IntPtr.Zero && (GetWindowLongPtr(tray, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return tray;
+            return new IntPtr(-1);
         }
 
         System.Drawing.Rectangle WorkArea()
         {
             try { return System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y)).WorkingArea; }
-            catch { return System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; }
         }
 
         bool TaskbarOnTop()
@@ -218,9 +262,9 @@ namespace Utilo.Addons
             try
             {
                 var s = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
-                return s.WorkingArea.Top > s.Bounds.Top;
+                return TaskbarEdge(s) == 'T';
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         void ComputeTarget()
@@ -231,11 +275,35 @@ namespace Utilo.Addons
             double sc = Scale(_anchor);
             int w = (int)Math.Round(ActualWidth * sc), hgt = (int)Math.Round(ActualHeight * sc), gap = (int)Math.Round(Gap * sc);
             int x = wa.Right - gap - w;
-            int y = wa.Top > b.Top ? wa.Top + gap : wa.Bottom - gap - hgt;
-            if (wa.Left > b.Left) x = wa.Left + gap;
+            char edge = TaskbarEdge(screen);
+            int y = edge == 'T' ? wa.Top + gap : wa.Bottom - gap - hgt;
+            if (edge == 'L') x = wa.Left + gap;
             if (y < wa.Top) y = wa.Top;
             _tx = x; _ty = y;
         }
+
+        /// <summary>
+        /// Em que borda do monitor está a barra de tarefas ('T', 'B', 'L' ou 'R'), pela própria janela dela. Não dá para
+        /// deduzir pela área de trabalho: outras barras (como a reserva da Moldura de tela) também tiram espaço das bordas.
+        /// </summary>
+        static char TaskbarEdge(System.Windows.Forms.Screen s)
+        {
+            var b = s.Bounds;
+            foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+            {
+                IntPtr h = IntPtr.Zero;
+                while ((h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero)
+                {
+                    if (!GetWindowRect(h, out var r)) continue;
+                    int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
+                    if (cx < b.Left || cx >= b.Right || cy < b.Top || cy >= b.Bottom) continue;
+                    if (r.Right - r.Left >= r.Bottom - r.Top) return cy < (b.Top + b.Bottom) / 2 ? 'T' : 'B';
+                    return cx < (b.Left + b.Right) / 2 ? 'L' : 'R';
+                }
+            }
+            return 'B';
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
 
         public static double Scale(POINT pt)
         {
@@ -244,7 +312,7 @@ namespace Utilo.Addons
                 var mon = MonitorFromPoint(pt, 2);
                 if (GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0) return dx / 96.0;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return 1.0;
         }
 
@@ -311,6 +379,7 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
