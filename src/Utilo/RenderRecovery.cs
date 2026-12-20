@@ -72,6 +72,8 @@ namespace Utilo
         {
             if (PresentationSource.FromVisual(w) is not HwndSource src || src.CompositionTarget == null) return false;
             var target = src.CompositionTarget;
+            // janela que já desenha pelo processador (os painéis das extensões): trocar o modo só atrapalha
+            if (target.RenderMode == RenderMode.SoftwareOnly) return false;
             target.RenderMode = RenderMode.SoftwareOnly;
             w.Dispatcher.BeginInvoke(new Action(() =>
             {

@@ -60,6 +60,11 @@ namespace Utilo.Addons
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
+                // painel pequeno desenhado pelo processador: depois que a placa de vídeo é reiniciada (pedido de
+                // administrador, bloqueio de tela, jogo em tela cheia) o desenho pela placa às vezes para de atualizar
+                // partes da janela e ela fica cinza; pelo processador isso nunca acontece
+                if (PresentationSource.FromVisual(this) is HwndSource src && src.CompositionTarget != null)
+                    src.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
             };
             Deactivated += (s, e) => OnDeactivated();
             SmoothWheel.Attach(this);
@@ -142,6 +147,7 @@ namespace Utilo.Addons
         {
             if (PresentationSource.FromVisual(this) is not HwndSource src || src.CompositionTarget == null) return;
             var target = src.CompositionTarget;
+            if (target.RenderMode == RenderMode.SoftwareOnly) { InvalidateVisual(); return; } // já pelo processador: nada a trocar
             try
             {
                 target.RenderMode = RenderMode.SoftwareOnly;
