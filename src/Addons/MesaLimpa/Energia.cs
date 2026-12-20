@@ -46,11 +46,12 @@ namespace Utilo.Addons.MesaLimpa
             }
         }
 
-        /// <summary>Enquanto a Tela de Descanso espera o bloqueio: o Windows não apaga a tela nem dorme antes da hora.</summary>
-        public static void ManterAcordado()
+        /// <summary>Enquanto a Tela de Descanso espera o bloqueio: o PC não dorme antes da hora. tela: segura também a
+        /// tela acesa (só sem o protetor de tela, porque segurar a tela impede o Windows de abrir o protetor).</summary>
+        public static void ManterAcordado(bool tela)
         {
             if (_acordado) return;
-            _acordado = SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED) != 0;
+            _acordado = SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (tela ? ES_DISPLAY_REQUIRED : 0)) != 0;
         }
 
         /// <summary>Devolve ao normal (saiu, desligou, bloqueou ou o Utilo está fechando).</summary>

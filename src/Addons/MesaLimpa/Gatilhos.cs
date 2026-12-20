@@ -33,6 +33,7 @@ namespace Utilo.Addons.MesaLimpa
             // bloqueio e desbloqueio do Windows (para recomeçar a contagem do tempo parado ao voltar)
             _sessao = NativeM.WTSRegisterSessionNotification(_src.Handle, 0 /*NOTIFY_FOR_THIS_SESSION*/);
             AppDomain.CurrentDomain.ProcessExit += (_, __) => Energia.Liberar();
+            Protetor.Iniciar();
             _idle = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
             _idle.Tick += (_, __) => Checar();
             Mesa.Fechou += () => { _armedAfter = LastInput(); Energia.Liberar(); };
@@ -48,6 +49,7 @@ namespace Utilo.Addons.MesaLimpa
             // tela foi aberta pelo atalho)
             if (c.Ocioso || c.Bloqueio) { if (!_idle.IsEnabled) _idle.Start(); } else _idle.Stop();
             if (!c.Bloqueio) Energia.Liberar();
+            Protetor.Aplicar(c);
             if (_registered) { NativeM.UnregisterHotKey(_src.Handle, HotId); _registered = false; }
             Teclado.RemoverDe(_src.Handle);
             Problema = null;
@@ -97,22 +99,24 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         /// <summary>
-        /// Com a Tela de Descanso aberta e o bloqueio ligado: até o tempo de bloquear, segura a tela acordada (sair
-        /// volta direto para a área de trabalho, sem senha); no tempo de bloquear, solta, fecha a Tela de Descanso e
-        /// chama o bloqueio do Windows. Desligado: só a tela visual, sem mexer em energia nem bloqueio.
+        /// Com a Tela de Descanso aberta e o bloqueio ligado: o PC não dorme até o tempo de bloquear. No tempo de bloquear
+        /// quem age é o Windows: abre o protetor de tela (o nosso .scr), que mantém a Tela de Descanso na frente e, quando
+        /// ela fecha, o Windows pede a senha. Se o protetor não estiver instalado (ou o Windows não o abrir em 30 s),
+        /// fecha a Tela de Descanso e chama o bloqueio direto. Desligado: só a tela visual, sem mexer em energia nem bloqueio.
         /// </summary>
         void Bloqueio(Config c)
         {
             if (!c.Bloqueio || Mesa.Previa) { Energia.Liberar(); return; }
             uint idleMs = unchecked((uint)Environment.TickCount - LastInput());
-            if (idleMs >= c.BloqueioSegundos * 1000u)
+            uint limite = (uint)c.BloqueioSegundos * 1000u + (Protetor.Instalado ? 30000u : 0u);
+            if (idleMs >= limite && !Protetor.Pedido)
             {
                 Shell.Log("bloqueando o Windows depois de " + idleMs / 1000 + " s parado");
                 Mesa.FecharJa();
                 Energia.Bloquear();
                 return;
             }
-            Energia.ManterAcordado();
+            Energia.ManterAcordado(tela: !Protetor.Instalado);
         }
 
         /// <summary>Bloqueou: solta tudo. Desbloqueou: a contagem do tempo parado recomeça daqui (não abre na hora).</summary>
@@ -140,6 +144,7 @@ namespace Utilo.Addons.MesaLimpa
 
         public void Dispose()
         {
+            Protetor.Encerrar();
             _idle.Stop();
             Energia.Liberar();
             if (_sessao) NativeM.WTSUnRegisterSessionNotification(_src.Handle);

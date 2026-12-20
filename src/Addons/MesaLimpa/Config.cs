@@ -29,6 +29,14 @@ namespace Utilo.Addons.MesaLimpa
     }
 
     /// <summary>Gravado em %APPDATA%\Utilo\MesaLimpa\mesalimpa.json.</summary>
+    public sealed class ProtetorAnterior
+    {
+        public string Arquivo { get; set; }
+        public bool Ativo { get; set; }
+        public int Segundos { get; set; }
+        public bool Seguro { get; set; }
+    }
+
     public sealed class Config
     {
         /// <summary>Aparece sozinha quando o PC fica parado.</summary>
@@ -62,6 +70,8 @@ namespace Utilo.Addons.MesaLimpa
         public bool Bloqueio { get; set; }
         /// <summary>Tempo total parado até bloquear o Windows (segundos). 0: ainda não lido do Windows.</summary>
         public int BloqueioSegundos { get; set; }
+        /// <summary>O protetor de tela do Windows de antes de ligarmos o bloqueio (para devolver ao desligar).</summary>
+        public ProtetorAnterior Anterior { get; set; }
 
         public void Clamp()
         {

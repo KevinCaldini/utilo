@@ -28,4 +28,15 @@
     <Compile Include="..\Shared\ShellImage.cs" Link="ShellImage.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>
+  <!-- o protetor de tela do Windows (TelaDeDescanso.scr) vai dentro da DLL; o Utilo o grava ao ligar o bloqueio -->
+  <PropertyGroup>
+    <ProtetorScr>$(BaseIntermediateOutputPath)TelaDeDescanso.scr</ProtetorScr>
+  </PropertyGroup>
+  <Target Name="CompilarProtetor" BeforeTargets="PrepareForBuild" Inputs="Protetor\Descanso.c" Outputs="$(ProtetorScr)">
+    <Exec Command="x86_64-w64-mingw32-gcc -O2 -municode -mwindows -s -o &quot;$(ProtetorScr)&quot; Protetor/Descanso.c" />
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="$(ProtetorScr)" LogicalName="TelaDeDescanso.scr" />
+    <None Remove="Protetor\**" />
+  </ItemGroup>
 </Project>
