@@ -106,7 +106,7 @@ namespace Utilo
             return vb;
         }
 
-        /// <summary>Os pontinhos de neve do ícone do Clima: parados; caem só com o mouse em cima (veja NeveNoIcone).</summary>
+        /// <summary>As gotas do ícone do Clima: paradas; caem uma vez a cada entrada do mouse (veja NeveNoIcone).</summary>
         public static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) =>
             global::Utilo.Addons.NeveNoIcone.Ligar(host, flocos);
 
@@ -409,6 +409,52 @@ namespace Utilo
         };
 
         /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro, com a marca azul.</summary>
+        /// <summary>
+        /// Texto de resumo de card: no máximo "linhas" linhas (ou as que couberem no espaço dado, se forem menos),
+        /// cortado no fim de uma palavra com um único "..." (sem pontuação antes, então nunca "...."). O texto
+        /// inteiro continua nos dados e na tela de detalhes; nada se expande com o mouse.
+        /// </summary>
+        public static FrameworkElement Resumo(string texto, double fontSize, Brush cor, double lineHeight, int linhas, Thickness margin)
+        {
+            texto ??= "";
+            var tb = new TextBlock
+            {
+                FontSize = fontSize, Foreground = cor, TextWrapping = TextWrapping.Wrap, LineHeight = lineHeight,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextTrimming = TextTrimming.None, Text = texto,
+            };
+            var host = new Border { Child = tb, Margin = margin, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Stretch };
+            double lastW = -1, lastH = -1;
+            void Cortar()
+            {
+                double w = host.ActualWidth, h = host.ActualHeight;
+                if (w <= 0 || (Math.Abs(w - lastW) < 0.5 && Math.Abs(h - lastH) < 0.5)) return;
+                lastW = w; lastH = h;
+                int max = linhas;
+                if (h > 0 && !double.IsInfinity(h)) max = Math.Max(1, Math.Min(linhas, (int)Math.Floor((h + 0.5) / lineHeight)));
+                double limite = max * lineHeight + 0.5;
+                double dpi = VisualTreeHelper.GetDpi(host).PixelsPerDip;
+                double Alto(string t)
+                {
+                    var ft = new FormattedText(t, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                        new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), fontSize, Brushes.White, dpi)
+                    { MaxTextWidth = w, LineHeight = lineHeight };
+                    return ft.Height;
+                }
+                if (Alto(texto) <= limite) { tb.Text = texto; return; }
+                var palavras = texto.Split(' ');
+                int lo = 1, hi = palavras.Length - 1, ok = 1;
+                while (lo <= hi)
+                {
+                    int mid = (lo + hi) / 2;
+                    if (Alto(Final(string.Join(" ", palavras, 0, mid))) <= limite) { ok = mid; lo = mid + 1; } else hi = mid - 1;
+                }
+                tb.Text = Final(string.Join(" ", palavras, 0, ok));
+            }
+            static string Final(string t) => t.TrimEnd(' ', '.', ',', ';', ':', '\u2026', '-', '\u2013', '(') + "...";
+            host.SizeChanged += (_, __) => Cortar();
+            return host;
+        }
+
         public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
         {
             var bg = new SolidColorBrush(C("#0DFFFFFF"));

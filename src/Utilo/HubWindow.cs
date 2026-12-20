@@ -29,6 +29,7 @@ namespace Utilo
 
         readonly App _app;
         readonly Grid _frame = new();
+        readonly TextBlock _pageTitle = new();
         readonly Border _nav = new() { ClipToBounds = true };
         readonly StackPanel _navTop = new(), _navPins = new(), _navBottom = new();
         readonly Grid _host = new() { ClipToBounds = true };
@@ -81,6 +82,13 @@ namespace Utilo
             brand.Children.Add(new TextBlock { Text = "Utilo", FontSize = 12, Foreground = Ui.B("#E8E8E8"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             bar.Children.Add(brand);
             _frame.Children.Add(bar);
+            // o título da página: centralizado na largura toda da barra (não só no espaço que sobra ao lado dos botões),
+            // sem receber o mouse: arrastar e o clique duplo continuam movendo e maximizando a janela
+            _pageTitle.FontSize = 13; _pageTitle.FontWeight = FontWeights.SemiBold; _pageTitle.FontFamily = Ui.Font;
+            _pageTitle.Foreground = Ui.B("#E8E8E8");
+            _pageTitle.HorizontalAlignment = HorizontalAlignment.Center; _pageTitle.VerticalAlignment = VerticalAlignment.Center;
+            _pageTitle.IsHitTestVisible = false;
+            _frame.Children.Add(_pageTitle);
 
             // corpo: menu + conteúdo
             var body = new Grid();
@@ -412,34 +420,31 @@ namespace Utilo
             view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { BeginTime = TimeSpan.FromMilliseconds(60) });
         }
 
-        /// <summary>Página padrão: título no alto e conteúdo rolando por baixo.</summary>
-        static readonly Dictionary<string, string> PageGlyphs = new()
+        /// <summary>
+        /// Página padrão: o título vai para a barra da janela (centralizado, só o texto) e o conteúdo começa logo no
+        /// alto, rolando por baixo.
+        /// </summary>
+        FrameworkElement Page(string title, UIElement body, UIElement headerRight = null)
         {
-            ["Loja"] = "\uE80F", ["Meus Apps"] = "\uE8F1", ["Configurações"] = "\uE713", ["Sobre"] = "\uE946",
-        };
-
-        static FrameworkElement Page(string title, UIElement body, UIElement headerRight = null)
-        {
-            var sp = new StackPanel { Margin = new Thickness(36, 26, 36, 32) };
-            var head = new Grid { Margin = new Thickness(0, 0, 0, 20) };
-            head.ColumnDefinitions.Add(new ColumnDefinition());
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            // ícone da página (o mesmo do menu lateral) à esquerda do título, centrado na altura das letras
-            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (PageGlyphs.TryGetValue(title, out var glyph))
-            {
-                var ic = Ui.Icon(glyph, 22, "#4CC2FF");
-                ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 3, 14, 0);
-                titleRow.Children.Add(ic);
-            }
-            var tb = Ui.Title(title, 28);
-            tb.VerticalAlignment = VerticalAlignment.Center;
-            titleRow.Children.Add(tb);
-            head.Children.Add(titleRow);
-            if (headerRight != null) { Grid.SetColumn(headerRight, 1); head.Children.Add(headerRight); }
-            sp.Children.Add(head);
+            SetPageTitle(title);
+            var sp = new StackPanel { Margin = new Thickness(36, 12, 36, 32) };
+            if (headerRight is FrameworkElement hr) { hr.HorizontalAlignment = HorizontalAlignment.Right; hr.Margin = new Thickness(0, 0, 0, 12); sp.Children.Add(hr); }
             sp.Children.Add(body);
             return new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
+        }
+
+        /// <summary>Troca o título da barra com um esmaecer rápido (o mesmo texto: nada muda).</summary>
+        void SetPageTitle(string title)
+        {
+            if (_pageTitle.Text == title) return;
+            if (!IsLoaded || string.IsNullOrEmpty(_pageTitle.Text)) { _pageTitle.Text = title; return; }
+            var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(80));
+            fade.Completed += (_, __) =>
+            {
+                _pageTitle.Text = title;
+                _pageTitle.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            };
+            _pageTitle.BeginAnimation(OpacityProperty, fade);
         }
 
         // ---------------- painel lateral (entra da direita para a esquerda) ----------------

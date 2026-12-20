@@ -611,10 +611,10 @@ namespace Utilo.Addons.Clima
             return vb;
         }
 
-        /// <summary>Os pontinhos de neve do ícone: parados; caem só com o mouse em cima (veja NeveNoIcone).</summary>
+        /// <summary>As gotas do ícone: paradas; caem uma vez a cada entrada do mouse (veja NeveNoIcone).</summary>
         static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) => NeveNoIcone.Ligar(host, flocos);
 
         public const string IconeNuvem = "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z";
-        public static readonly string[] IconePixels = { "M5,14.5 H6.6 V16.1 H5 Z", "M9.2,15.6 H10.8 V17.2 H9.2 Z", "M13.4,14.3 H15 V15.9 H13.4 Z" };
+        public static readonly string[] IconePixels = { "M6.75,13.4 C7.05,14.65 6.65,16.05 5.8,16.35 C5.1,16.55 4.75,15.85 5.15,15.25 Z", "M10.95,14.5 C11.25,15.75 10.85,17.15 10,17.45 C9.3,17.65 8.95,16.95 9.35,16.35 Z", "M15.15,13.3 C15.45,14.55 15.05,15.95 14.2,16.25 C13.5,16.45 13.15,15.75 13.55,15.15 Z" };
     }
 }

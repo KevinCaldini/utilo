@@ -33,7 +33,7 @@ namespace Utilo
             var featured = Recomendados.Select(id => all.FirstOrDefault(a => a.Id == id)).Where(a => a != null).ToList();
             if (featured.Count < 3) featured.AddRange(all.Where(a => a.Featured && !featured.Contains(a)));
             if (featured.Count < 3) featured.AddRange(all.Where(a => !featured.Contains(a)).Take(3 - featured.Count));
-            var recTitle = IconTitle("\uE735", "#FFC83D", "Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 6);
+            var recTitle = IconTitle("\uE8E1", "#4CC2FF", "Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 6);
             sp.Children.Add(recTitle);
             sp.Children.Add(new Carousel(this, featured));
 
@@ -115,7 +115,7 @@ namespace Utilo
             right.RowDefinitions.Add(new RowDefinition());
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             right.Children.Add(new TextBlock { Text = a.Title, FontSize = 16.5, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap, MaxHeight = 46, TextTrimming = TextTrimming.CharacterEllipsis });
-            var sum = new TextBlock { Text = a.Summary, FontSize = 12, Foreground = Ui.B("#B0B0B0"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 6), LineHeight = 16 };
+            var sum = Ui.Resumo(a.Summary, 12, Ui.B("#B0B0B0"), 16, 4, new Thickness(0, 4, 0, 6));
             Grid.SetRow(sum, 1); right.Children.Add(sum);
             var act = InstallArea(a, false);
             Grid.SetRow(act, 2); right.Children.Add(act);
@@ -402,16 +402,32 @@ namespace Utilo
                 right.RowDefinitions.Add(new RowDefinition());
                 right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 right.Children.Add(new TextBlock { Text = a.Title, FontSize = 26, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
-                var d = new TextBlock { Text = a.Details, FontSize = 12.5, LineHeight = 18, Foreground = Ui.B("#C8C8C8"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 10) };
+                // no máximo 4 linhas, com um "..." limpo (o texto inteiro fica nos detalhes)
+                var d = Ui.Resumo(a.Details, 12.5, Ui.B("#C8C8C8"), 18, 4, new Thickness(0, 8, 0, 10));
+                d.VerticalAlignment = VerticalAlignment.Top;
                 Grid.SetRow(d, 1); right.Children.Add(d);
                 var act = _hub.InstallArea(a, true);
                 Grid.SetRow(act, 2); right.Children.Add(act);
                 Grid.SetColumn(right, 1); g.Children.Add(right);
 
+                // a mesma superfície de vidro e a mesma borda fina dos cards das categorias (Ui.Card), com o mesmo hover suave
+                var bg = new SolidColorBrush(Color.FromArgb(0x0D, 255, 255, 255));
+                var bd = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
                 var card = new Border
                 {
-                    Height = CardH, CornerRadius = new CornerRadius(10), Background = Ui.B("#2C2C2C"), BorderBrush = Ui.B("#1CFFFFFF"), BorderThickness = new Thickness(1),
+                    Height = CardH, CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1),
                     Child = g, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand
+                };
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                card.MouseEnter += (_, __) =>
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x17, 255, 255, 255), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+                    bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x3A, 0x4C, 0xC2, 0xFF), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+                };
+                card.MouseLeave += (_, __) =>
+                {
+                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0D, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+                    bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x16, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
                 };
                 var s = new ScaleTransform(1, 1); var t = new TranslateTransform();
                 card.RenderTransformOrigin = new Point(0.5, 0.5);
