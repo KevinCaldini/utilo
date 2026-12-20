@@ -20,7 +20,7 @@ namespace Utilo.Addons.Pip
 
         public static void Stop()
         {
-            foreach (var p in _open.ToList()) { try { p.Close(); } catch { } }
+            foreach (var p in _open.ToList()) { try { p.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _open.Clear();
         }
 

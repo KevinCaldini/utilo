@@ -35,7 +35,7 @@ namespace Utilo.Addons
                 using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
                 return k?.GetValue("AppsUseLightTheme") is int v && v == 1;
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         public static Color Map(Color c) => Light ? ToLight(c) : c;
@@ -80,7 +80,7 @@ namespace Utilo.Addons
         /// <summary>Troca as cores de um XAML para o tema atual.</summary>
         public static string MapXaml(string xaml) => !Light ? xaml : HexColor.Replace(xaml, m =>
         {
-            try { return Hex(ToLight((Color)ColorConverter.ConvertFromString(m.Value))); } catch { return m.Value; }
+            try { return Hex(ToLight((Color)ColorConverter.ConvertFromString(m.Value))); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return m.Value; }
         });
 
         /// <summary>Carrega um dicionário de estilos guardado como texto no assembly, já nas cores do tema.</summary>
@@ -89,14 +89,16 @@ namespace Utilo.Addons
             using var s = asm.GetManifestResourceStream(resource);
             if (s == null) return null;
             using var r = new StreamReader(s);
-            return (ResourceDictionary)XamlReader.Parse(MapXaml(r.ReadToEnd()));
+            // Lido como texto, o XAML precisa dizer em qual assembly está a HoverBorder (compilado, isso é implícito).
+            var xaml = r.ReadToEnd().Replace("\"clr-namespace:Utilo.Addons\"", "\"clr-namespace:Utilo.Addons;assembly=" + asm.GetName().Name + "\"");
+            return (ResourceDictionary)XamlReader.Parse(MapXaml(xaml));
         }
 
         /// <summary>Barra de título e bordas do Windows no tema atual.</summary>
         public static void ApplyFrame(IntPtr hwnd)
         {
             int dark = Light ? 0 : 1;
-            try { DwmSetWindowAttribute(hwnd, 20, ref dark, 4); } catch { }
+            try { DwmSetWindowAttribute(hwnd, 20, ref dark, 4); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);

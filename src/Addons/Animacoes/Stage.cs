@@ -68,8 +68,8 @@ namespace Utilo.Addons.Animacoes
             catch (Exception ex)
             {
                 Shell.Log("animação: " + ex.Message);
-                try { shown?.Invoke(); } catch { }
-                try { end?.Invoke(); } catch { }
+                try { shown?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                try { end?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
         }
 
@@ -142,7 +142,7 @@ namespace Utilo.Addons.Animacoes
             CompositionTarget.Rendering -= OnRender;
             _guard?.Stop();
             Layer.Children.Clear();
-            try { var h = new WindowInteropHelper(this).Handle; if (h != IntPtr.Zero) RemoveProp(h, "NonRudeHWND"); } catch { }
+            try { var h = new WindowInteropHelper(this).Handle; if (h != IntPtr.Zero) RemoveProp(h, "NonRudeHWND"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             var s = _shown; _shown = null;
             var e = _end; _end = null;
             try { s?.Invoke(); } catch (Exception ex) { Shell.Log("animação (fim): " + ex.Message); }

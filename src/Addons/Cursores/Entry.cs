@@ -41,7 +41,7 @@ namespace Utilo.Addons.Cursores
             Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnTheme;
             _soon?.Stop();
             Settings.Flush();
-            try { _panel?.Close(); } catch { }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _panel = null; _view = null;
             // os cursores continuam no Windows (os arquivos ficam fora da pasta da extensão)
         }

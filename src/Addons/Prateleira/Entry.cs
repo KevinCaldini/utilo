@@ -76,7 +76,7 @@ namespace Utilo.Addons.Prateleira
         {
             _purge?.Stop();
             Store.Changed -= OnStoreChanged;
-            try { _mouseThread?.Invoke(() => _shake?.Dispose()); } catch { }
+            try { _mouseThread?.Invoke(() => _shake?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _mouseThread?.Dispose();
             _mouseThread = null; _shake = null;
             if (_hotkeyWnd != null) { UnregisterHotKey(_hotkeyWnd.Handle, HotkeyId); _hotkeyWnd.Dispose(); _hotkeyWnd = null; }
@@ -84,9 +84,9 @@ namespace Utilo.Addons.Prateleira
             SavePosition();
             var w = _win; var hw = _handle; var pn = _panel;
             _win = null; _handle = null; _panel = null; _view = null;
-            try { w?.Close(); } catch { }
-            try { hw?.Close(); } catch { }
-            try { pn?.Close(); } catch { }
+            try { w?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { hw?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { pn?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _state = State.Hidden;
         }
 
@@ -123,7 +123,7 @@ namespace Utilo.Addons.Prateleira
             catch (Exception ex)
             {
                 Shell.Log("abrir configurações: " + ex);
-                try { _panel?.Close(); } catch { }
+                try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 _panel = null; _view = null;
                 // sem a tela de configurações, pelo menos abre a prateleira
                 OpenShelf();
@@ -316,7 +316,7 @@ namespace Utilo.Addons.Prateleira
                     if (!string.IsNullOrEmpty(s)) return s;
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
         }
 

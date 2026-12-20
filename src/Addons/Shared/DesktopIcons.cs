@@ -92,7 +92,7 @@ namespace Utilo.Addons
                 }
                 finally { Marshal.FreeHGlobal(p); Marshal.FreeHGlobal(f); }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         [DllImport("shell32.dll")] static extern void SHChangeNotify(int ev, uint flags, IntPtr a, IntPtr b);

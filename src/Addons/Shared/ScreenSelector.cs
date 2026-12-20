@@ -174,7 +174,7 @@ namespace Utilo.Addons
                     if (_done != null) { var c = new CroppedBitmap(_full, px); c.Freeze(); result = c; }
                 }
             }
-            try { _w.Close(); } catch { }
+            try { _w.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _full = null;
             _done?.Invoke(result);
             _doneRegion?.Invoke(region);

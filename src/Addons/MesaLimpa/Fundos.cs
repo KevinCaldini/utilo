@@ -216,7 +216,7 @@ namespace Utilo.Addons.MesaLimpa
                 string exe = null;
                 foreach (var n in new[] { "wallpaper64", "wallpaper32" })
                     foreach (var p in Process.GetProcessesByName(n))
-                        using (p) { try { exe ??= p.MainModule?.FileName; } catch { } }
+                        using (p) { try { exe ??= p.MainModule?.FileName; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                 if (exe == null) return null;
                 var cfg = Path.Combine(Path.GetDirectoryName(exe)!, "config.json");
                 if (!File.Exists(cfg)) return null;
@@ -282,7 +282,7 @@ namespace Utilo.Addons.MesaLimpa
                         if (File.Exists(img)) return img;
                     }
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             foreach (var n in new[] { "preview.jpg", "preview.png", "preview.gif" })
                 if (File.Exists(Path.Combine(dir, n))) return Path.Combine(dir, n);

@@ -196,7 +196,7 @@ namespace Utilo.Addons.Cartao
                 Button copy = null;
                 copy = Pill(G.Copy, C(0xD0D0D0), "Copiar link", () =>
                 {
-                    try { Clipboard.SetText(o.CopyUrl); } catch { }
+                    try { Clipboard.SetText(o.CopyUrl); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (((StackPanel)copy.Content).Children[1] is TextBlock t) t.Text = "Copiado";
                 });
                 buttons.Children.Add(copy);
@@ -302,7 +302,7 @@ namespace Utilo.Addons.Cartao
 
         static void Select(string path)
         {
-            try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); } catch { }
+            try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Abre a janelinha de nota do complemento Notas (mesmo pipe do botão direito).</summary>

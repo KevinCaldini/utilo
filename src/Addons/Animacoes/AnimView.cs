@@ -109,7 +109,7 @@ namespace Utilo.Addons.Animacoes
         {
             var at = Native.Cursor();
             BitmapSource icon = null;
-            try { icon = ShellImage.Get(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), 96); } catch { }
+            try { icon = ShellImage.Get(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), 96); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Efeitos.Trash(at, icon != null ? new List<BitmapSource> { icon } : null, 1, Settings.Current.TrashPreset, test: true);
         }
 

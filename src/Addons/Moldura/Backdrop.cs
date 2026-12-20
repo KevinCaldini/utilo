@@ -346,8 +346,8 @@ namespace Utilo.Addons.Moldura
             {
                 dw = (IDesktopWallpaper)new DesktopWallpaperClass();
                 uint bg = 0; int pos = 4;
-                try { bg = dw.GetBackgroundColor(); } catch { }
-                try { pos = dw.GetPosition(); } catch { }
+                try { bg = dw.GetBackgroundColor(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                try { pos = dw.GetPosition(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 var color = Color.FromRgb((byte)(bg & 0xFF), (byte)((bg >> 8) & 0xFF), (byte)((bg >> 16) & 0xFF));
                 uint n = dw.GetMonitorDevicePathCount();
                 for (uint i = 0; i < n; i++)
@@ -357,12 +357,12 @@ namespace Utilo.Addons.Moldura
                         var id = dw.GetMonitorDevicePathAt(i);
                         var r = dw.GetMonitorRECT(id);
                         string path = null;
-                        try { path = dw.GetWallpaper(id); } catch { }
+                        try { path = dw.GetWallpaper(id); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                         // Destaque do Windows, apresentação ou caminho que sumiu: o Windows guarda a imagem em uso aqui
                         if (string.IsNullOrEmpty(path) || !File.Exists(path)) path = InUse() ?? path;
                         map[r.ToString()] = Make(path, color, pos);
                     }
-                    catch { } // monitor desligado: o Windows ainda lista, mas não tem área
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } // monitor desligado: o Windows ainda lista, mas não tem área
                 }
             }
             catch (Exception ex) { Shell.Log("papel de parede (lista): " + ex.Message); }
@@ -383,14 +383,14 @@ namespace Utilo.Addons.Moldura
                 if (Directory.Exists(cache))
                     return new DirectoryInfo(cache).GetFiles().OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return null;
         }
 
         static Info Make(string path, Color color, int pos)
         {
             long stamp = 0;
-            try { if (!string.IsNullOrEmpty(path) && File.Exists(path)) stamp = File.GetLastWriteTimeUtc(path).Ticks; } catch { }
+            try { if (!string.IsNullOrEmpty(path) && File.Exists(path)) stamp = File.GetLastWriteTimeUtc(path).Ticks; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return new Info { Path = path, Color = color, Position = pos, Stamp = stamp };
         }
 

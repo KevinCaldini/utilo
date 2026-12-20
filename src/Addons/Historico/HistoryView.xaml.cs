@@ -466,7 +466,7 @@ namespace Utilo.Addons.Historico
                             if (File.Exists(p))
                             {
                                 int w = 0;
-                                try { w = BitmapFrame.Create(new Uri(p), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).PixelWidth; } catch { }
+                                try { w = BitmapFrame.Create(new Uri(p), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).PixelWidth; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                                 var bi = new BitmapImage();
                                 bi.BeginInit();
                                 bi.CacheOption = BitmapCacheOption.OnLoad;
@@ -478,7 +478,7 @@ namespace Utilo.Addons.Historico
                                 img = bi;
                             }
                         }
-                        catch { }
+                        catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                         lock (_thumbs) { if (_thumbs.Count > 400) _thumbs.Clear(); _thumbs[p] = img; }
                         Application.Current?.Dispatcher.BeginInvoke(new Action(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumb)))));
                     });

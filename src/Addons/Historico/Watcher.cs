@@ -63,7 +63,7 @@ namespace Utilo.Addons.Historico
                     if (_src != null) { RemoveClipboardFormatListener(_src.Handle); _src.Dispose(); }
                 });
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _worker.Dispose();
         }
 
@@ -183,14 +183,14 @@ namespace Utilo.Addons.Historico
                 if (!d.GetDataPresent(fmt)) return false;
                 if (d.GetData(fmt) is MemoryStream ms && ms.Length >= 4) { var b = ms.ToArray(); return BitConverter.ToInt32(b, 0) == 0; }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return false;
         }
 
         static string ReadString(WF.IDataObject d, string fmt)
         {
             try { if (d.GetData(fmt) is MemoryStream ms) return Encoding.UTF8.GetString(ms.ToArray()).TrimEnd('\0'); }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return null;
         }
 

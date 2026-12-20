@@ -256,8 +256,8 @@ namespace Utilo.Addons.Dispositivos
             };
             // sempre quadrado, na largura que a coluna der
             b.SizeChanged += (_, e) => { if (e.WidthChanged && e.NewSize.Width > 40 && Math.Abs(b.Height - e.NewSize.Width) > 0.5) b.Height = e.NewSize.Width; };
-            b.MouseEnter += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.Accent; b.Background = Tema.B("#15FFFFFF"); };
-            b.MouseLeave += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.B("#17FFFFFF"); b.Background = Tema.B("#0DFFFFFF"); };
+            b.MouseEnter += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.Accent; global::Utilo.Addons.Hover.Fundo(b, Tema.B("#15FFFFFF")); };
+            b.MouseLeave += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.B("#17FFFFFF"); global::Utilo.Addons.Hover.Fundo(b, Tema.B("#0DFFFFFF")); };
             return b;
         }
 
@@ -384,8 +384,8 @@ namespace Utilo.Addons.Dispositivos
             var t = new TextBlock { Text = "Excluir dispositivo", FontSize = 13, Foreground = red, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
             Grid.SetColumn(t, 1); g.Children.Add(t);
             var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            b.MouseEnter += (_, __) => b.Background = Tema.B("#14FFFFFF");
-            b.MouseLeave += (_, __) => b.Background = Brushes.Transparent;
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Tema.B("#14FFFFFF"));
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
             bool armed = false;
             DispatcherTimer timer = null;
             b.MouseLeftButtonUp += (_, __) =>
@@ -396,7 +396,7 @@ namespace Utilo.Addons.Dispositivos
                     t.Text = "Confirmar exclusão";
                     b.Background = Tema.B("#1AFF99A4", "#1AC42B1C");
                     timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                    timer.Tick += (_, __) => { timer.Stop(); armed = false; t.Text = "Excluir dispositivo"; b.Background = b.IsMouseOver ? Tema.B("#14FFFFFF") : Brushes.Transparent; };
+                    timer.Tick += (_, __) => { timer.Stop(); armed = false; t.Text = "Excluir dispositivo"; global::Utilo.Addons.Hover.Fundo(b, b.IsMouseOver ? Tema.B("#14FFFFFF") : Brushes.Transparent); };
                     timer.Start();
                     return;
                 }

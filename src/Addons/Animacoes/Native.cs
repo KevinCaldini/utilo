@@ -60,7 +60,7 @@ namespace Utilo.Addons.Animacoes
         public static string ProcessName(uint pid)
         {
             try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return p.ProcessName.ToLowerInvariant(); }
-            catch { return ""; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return ""; }
         }
 
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);

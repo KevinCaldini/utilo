@@ -84,7 +84,7 @@ namespace Utilo.Addons.Moldura
                     SHAppBarMessage(ABM_REMOVE, ref abd);
                     DestroyHandle();
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
 
             protected override void WndProc(ref Message m)

@@ -196,7 +196,7 @@ namespace Utilo.Addons.ContaGotas
                 bmp.UnlockBits(bd);
                 return data;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         void Finish(bool ok)
@@ -204,8 +204,8 @@ namespace Utilo.Addons.ContaGotas
             if (_finished) return;
             if (ok) Update();
             _finished = true;
-            try { _catcher.Close(); } catch { }
-            try { _loupe.Close(); } catch { }
+            try { _catcher.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _loupe.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Store.Save(false); // raio
             _done?.Invoke(ok ? _current : null, _smart);
         }

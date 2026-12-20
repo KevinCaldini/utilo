@@ -24,7 +24,7 @@ namespace Utilo.Addons.Dispositivos
             if (Scheme.IsMatch(t)) return t;
             if (Regex.IsMatch(t, @"^[a-zA-Z]:[\\/]") || t.StartsWith(@"\\"))
             {
-                try { return new Uri(t).AbsoluteUri; } catch { return t; }
+                try { return new Uri(t).AbsoluteUri; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return t; }
             }
             if (t.StartsWith("//")) t = t[2..];
             var host = t;
@@ -58,7 +58,7 @@ namespace Utilo.Addons.Dispositivos
 
         public static bool LocalUrl(string url)
         {
-            try { return Local(new Uri(url).Host); } catch { return false; }
+            try { return Local(new Uri(url).Host); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         /// <summary>Endereço da aba aberta no navegador que está mais na frente (Chrome, Edge, Brave, Opera, Vivaldi, Firefox...).</summary>
@@ -86,7 +86,7 @@ namespace Utilo.Addons.Dispositivos
                 Native.GetWindowThreadProcessId(h, out uint pid);
                 if (pid == own) return true;
                 string name;
-                try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch { return true; }
+                try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
                 if (Browsers.Contains(name)) wins.Add(h);
                 return wins.Count < 6;
             }, IntPtr.Zero);
@@ -107,7 +107,7 @@ namespace Utilo.Addons.Dispositivos
                     if (!v.Contains('.') && !v.Contains(':') && !v.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)) continue;
                     return Normalizar(v);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             return null;
         }

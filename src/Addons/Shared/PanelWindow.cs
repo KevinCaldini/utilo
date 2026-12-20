@@ -147,10 +147,10 @@ namespace Utilo.Addons
                 target.RenderMode = RenderMode.SoftwareOnly;
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    try { target.RenderMode = RenderMode.Default; InvalidateVisual(); UpdateLayout(); } catch { }
+                    try { target.RenderMode = RenderMode.Default; InvalidateVisual(); UpdateLayout(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }), DispatcherPriority.Render);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         // ---------------- fechar ----------------
@@ -248,7 +248,7 @@ namespace Utilo.Addons
         System.Drawing.Rectangle WorkArea()
         {
             try { return System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y)).WorkingArea; }
-            catch { return System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; }
         }
 
         bool TaskbarOnTop()
@@ -258,7 +258,7 @@ namespace Utilo.Addons
                 var s = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 return TaskbarEdge(s) == 'T';
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         void ComputeTarget()
@@ -306,7 +306,7 @@ namespace Utilo.Addons
                 var mon = MonitorFromPoint(pt, 2);
                 if (GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 && dx > 0) return dx / 96.0;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return 1.0;
         }
 

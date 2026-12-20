@@ -107,8 +107,8 @@ namespace Utilo.Addons.Dispositivos
             var ch = Glyph("\uE76C", 11, Tema.B("#8A8A8A"));
             Grid.SetColumn(ch, 2); g.Children.Add(ch);
             var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            b.MouseEnter += (_, __) => b.Background = Tema.B("#14FFFFFF");
-            b.MouseLeave += (_, __) => b.Background = Brushes.Transparent;
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Tema.B("#14FFFFFF"));
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
             b.MouseLeftButtonUp += (_, __) => click();
             return b;
         }
@@ -193,14 +193,14 @@ namespace Utilo.Addons.Dispositivos
                 {
                     bool on = items[i].id == id;
                     var c = cells[i];
-                    c.Background = on ? Tema.Accent : Brushes.Transparent;
+                    global::Utilo.Addons.Hover.Fundo(c, on ? Tema.Accent : Brushes.Transparent);
                     ((TextBlock)c.Child).Foreground = on ? Tema.B("#000000", "#FFFFFF") : Tema.B("#C8C8C8");
                 }
             }
             foreach (var (id, text) in items)
             {
                 var c = new Border { Padding = new Thickness(11, 0, 11, 1), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(4), Margin = new Thickness(1), Child = new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } };
-                c.MouseEnter += (_, __) => { if (c.Background is SolidColorBrush b && b.Color.A == 0) c.Background = Tema.B("#14FFFFFF"); };
+                c.MouseEnter += (_, __) => { if (c.Background is SolidColorBrush b && b.Color.A == 0) global::Utilo.Addons.Hover.Fundo(c, Tema.B("#14FFFFFF")); };
                 c.MouseLeave += (_, __) => Paint(SegmentValue(outer));
                 c.MouseLeftButtonUp += (_, __) => { outer.Tag = id; Paint(id); pick(id); };
                 cells.Add(c);
@@ -360,8 +360,8 @@ namespace Utilo.Addons.Dispositivos
                 CornerRadius = new CornerRadius(5), Background = Tema.B("#0FFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1),
                 Padding = new Thickness(11, 0, 11, 0), Height = 32, Child = g, Cursor = Cursors.Hand
             };
-            _head.MouseEnter += (_, __) => _head.Background = Tema.B("#15FFFFFF");
-            _head.MouseLeave += (_, __) => _head.Background = Tema.B("#0FFFFFFF");
+            _head.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(_head, Tema.B("#15FFFFFF"));
+            _head.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(_head, Tema.B("#0FFFFFFF"));
             _head.MouseLeftButtonUp += (_, __) => Toggle();
             Children.Add(_head);
             _listHost = new Border { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0), CornerRadius = new CornerRadius(6), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Background = Tema.B("#08FFFFFF") };
@@ -403,8 +403,8 @@ namespace Utilo.Addons.Dispositivos
                     var accentBar = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Tema.Accent, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-8, 0, 0, 0), Visibility = on ? Visibility.Visible : Visibility.Collapsed };
                     g.Children.Add(accentBar);
                     var row = new Border { Padding = new Thickness(12, 6, 10, 7), CornerRadius = new CornerRadius(4), Child = g, Cursor = Cursors.Hand, Background = on ? Tema.B("#14FFFFFF") : Brushes.Transparent };
-                    row.MouseEnter += (_, __) => row.Background = Tema.B("#1AFFFFFF");
-                    row.MouseLeave += (_, __) => row.Background = on ? Tema.B("#14FFFFFF") : Brushes.Transparent;
+                    row.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(row, Tema.B("#1AFFFFFF"));
+                    row.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(row, on ? Tema.B("#14FFFFFF") : Brushes.Transparent);
                     var id = a.Id;
                     row.MouseLeftButtonUp += (_, __) => { _id = id; Show(); Toggle(); Escolheu?.Invoke(id); };
                     sp.Children.Add(row);

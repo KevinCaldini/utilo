@@ -20,14 +20,14 @@ namespace Utilo.Addons.Dispositivos
         public static string Versao()
         {
             try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public static async Task<CoreWebView2Environment> Env()
         {
             _env ??= CoreWebView2Environment.CreateAsync(null, Pasta, new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = false });
             try { return await _env; }
-            catch { _env = null; throw; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); _env = null; throw; }
         }
 
         /// <summary>Aparelho novo pronto: se o usuário pediu para limpar os dados sem nenhum aberto, limpa agora.</summary>
@@ -47,7 +47,7 @@ namespace Utilo.Addons.Dispositivos
             }
             if (_env == null)
             {
-                try { if (Directory.Exists(Pasta)) Directory.Delete(Pasta, true); return; } catch { }
+                try { if (Directory.Exists(Pasta)) Directory.Delete(Pasta, true); return; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             _limpar = true;
         }

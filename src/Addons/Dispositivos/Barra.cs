@@ -77,7 +77,7 @@ namespace Utilo.Addons.Dispositivos
             Native.Dwm(hwnd, 10, 1); // DWMWA_HAS_ICONIC_BITMAP
         }
 
-        public static void Invalidar(IntPtr hwnd) { try { DwmInvalidateIconicBitmaps(hwnd); } catch { } }
+        public static void Invalidar(IntPtr hwnd) { try { DwmInvalidateIconicBitmaps(hwnd); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
 
         /// <summary>Miniatura da barra: a imagem cabendo em maxW x maxH.</summary>
         public static void Miniatura(IntPtr hwnd, BitmapSource img, int maxW, int maxH)
@@ -89,7 +89,7 @@ namespace Utilo.Addons.Dispositivos
             if (k < 0.999) { s = new TransformedBitmap(img, new ScaleTransform(k, k)); }
             var hb = Hbitmap(s);
             if (hb == IntPtr.Zero) return;
-            try { DwmSetIconicThumbnail(hwnd, hb, 0); } catch { }
+            try { DwmSetIconicThumbnail(hwnd, hb, 0); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             DeleteObject(hb);
         }
 
@@ -99,7 +99,7 @@ namespace Utilo.Addons.Dispositivos
             if (img == null) return;
             var hb = Hbitmap(img);
             if (hb == IntPtr.Zero) return;
-            try { DwmSetIconicLivePreviewBitmap(hwnd, hb, IntPtr.Zero, 0); } catch { }
+            try { DwmSetIconicLivePreviewBitmap(hwnd, hb, IntPtr.Zero, 0); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             DeleteObject(hb);
         }
 

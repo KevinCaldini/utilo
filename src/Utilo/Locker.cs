@@ -113,11 +113,11 @@ namespace Utilo
                     }
                     foreach (var sub in Directory.EnumerateDirectories(d))
                     {
-                        try { if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue; } catch { continue; }
+                        try { if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                         stack.Push(sub);
                     }
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
         }
 
@@ -186,7 +186,7 @@ namespace Utilo
             if (info.Pid == 4 || info.Pid == 0) { info.Kind = LockKind.System; info.Name = "Sistema do Windows"; info.ExeName = null; return; }
 
             string desc = null;
-            try { if (info.ExePath != null) desc = FileVersionInfo.GetVersionInfo(info.ExePath).FileDescription?.Trim(); } catch { }
+            try { if (info.ExePath != null) desc = FileVersionInfo.GetVersionInfo(info.ExePath).FileDescription?.Trim(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (info.Kind == LockKind.Explorer) info.Name = "Explorador de Arquivos";
             else if (info.Kind == LockKind.Service)
             {
@@ -241,7 +241,7 @@ namespace Utilo
                     if (HasVisibleWindow(p.Id)) info.Kind = LockKind.App;
                     found.Add(info);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 finally { p.Dispose(); }
             }
             return found;
@@ -269,7 +269,7 @@ namespace Utilo
                 if (!Read(h, ptr, str)) return null;
                 return Encoding.Unicode.GetString(str);
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
             finally { Native.CloseHandle(h); }
         }
 
@@ -297,7 +297,7 @@ namespace Utilo
             var h = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, i.Pid);
             if (h == IntPtr.Zero)
             {
-                try { using var p = Process.GetProcessById(i.Pid); return !p.HasExited; } catch { return false; }
+                try { using var p = Process.GetProcessById(i.Pid); return !p.HasExited; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
             }
             try
             {

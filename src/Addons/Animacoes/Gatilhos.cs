@@ -32,7 +32,7 @@ namespace Utilo.Addons.Animacoes
         public TrashWatch()
         {
             _ui = Dispatcher.CurrentDispatcher;
-            try { _sid = WindowsIdentity.GetCurrent().User?.Value; } catch { }
+            try { _sid = WindowsIdentity.GetCurrent().User?.Value; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _batch = new DispatcherTimer(DispatcherPriority.Normal, _ui) { Interval = TimeSpan.FromMilliseconds(140) };
             _batch.Tick += (_, __) => { _batch.Stop(); Flush(); };
             // discos novos (ou lixeira criada agora): confere de vez em quando, sem custo parado
@@ -68,7 +68,7 @@ namespace Utilo.Addons.Animacoes
 
         void Drop(string dir)
         {
-            if (_watchers.Remove(dir, out var w)) { try { w.Dispose(); } catch { } }
+            if (_watchers.Remove(dir, out var w)) { try { w.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
         }
 
         void OnCreated(object s, FileSystemEventArgs e)
@@ -100,7 +100,7 @@ namespace Utilo.Addons.Animacoes
                     var img = (File.Exists(r) || Directory.Exists(r)) ? ShellImage.Get(r, 96) : null;
                     if (img != null) icons.Add(img);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             Efeitos.Trash(origin, icons, items.Count, Settings.Current.TrashPreset);
         }
@@ -127,7 +127,7 @@ namespace Utilo.Addons.Animacoes
                     var p = new POINT((int)(b.Left + Math.Min(b.Width / 2, 60)), (int)(b.Top + Math.Min(b.Height / 2, 40)));
                     return wr.Contains(p) ? p : null;
                 }
-                catch { return null; }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
             });
             var done = await Task.WhenAny(task, Task.Delay(220));
             return done == task && task.Result is POINT pt ? pt : cursor;
@@ -136,7 +136,7 @@ namespace Utilo.Addons.Animacoes
         public void Dispose()
         {
             _drives.Stop(); _batch.Stop();
-            foreach (var w in _watchers.Values) { try { w.Dispose(); } catch { } }
+            foreach (var w in _watchers.Values) { try { w.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _watchers.Clear();
         }
     }
@@ -217,7 +217,7 @@ namespace Utilo.Addons.Animacoes
                 using var raw = System.Windows.Forms.Clipboard.GetImage();
                 return raw == null ? null : Shrink(raw, 720);
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public static BitmapSource Shrink(System.Drawing.Image raw, int max)
@@ -244,7 +244,7 @@ namespace Utilo.Addons.Animacoes
         public void Dispose()
         {
             _wait.Stop();
-            try { RemoveClipboardFormatListener(_src.Handle); _src.Dispose(); } catch { }
+            try { RemoveClipboardFormatListener(_src.Handle); _src.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
     }
 }

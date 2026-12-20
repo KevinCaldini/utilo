@@ -58,7 +58,7 @@ namespace Utilo.Addons.MesaLimpa
                 W = Convert.ToInt32(meta?.GetQuery("/logscrdesc/Width") ?? 0);
                 H = Convert.ToInt32(meta?.GetQuery("/logscrdesc/Height") ?? 0);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (W <= 0 || H <= 0) { W = dec.Frames[0].PixelWidth; H = dec.Frames[0].PixelHeight; }
             double k = Math.Min(1, maxW / (double)W);
             // muitos quadros grandes: diminui mais para não pesar na memória (até ~120 milhões de pixels no total)
@@ -106,7 +106,7 @@ namespace Utilo.Addons.MesaLimpa
 
         static int Q(BitmapMetadata m, string q)
         {
-            try { var v = m?.GetQuery(q); return v == null ? 0 : Convert.ToInt32(v); } catch { return 0; }
+            try { var v = m?.GetQuery(q); return v == null ? 0 : Convert.ToInt32(v); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return 0; }
         }
 
         public void Stop()

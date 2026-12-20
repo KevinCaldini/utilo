@@ -70,7 +70,7 @@ namespace Utilo.Addons.HistoricoPC
         static string FilePath => System.IO.Path.Combine(Store.Root, "config.json");
         public static PcSettings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PcSettings>(File.ReadAllText(FilePath)) ?? new(); } catch { }
+            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PcSettings>(File.ReadAllText(FilePath)) ?? new(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return new PcSettings();
         }
         public void Save()

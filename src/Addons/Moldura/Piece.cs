@@ -47,7 +47,7 @@ namespace Utilo.Addons.Moldura
 
         public void Destroy()
         {
-            try { if (Handle != IntPtr.Zero) DestroyHandle(); } catch { }
+            try { if (Handle != IntPtr.Zero) DestroyHandle(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Mostra (na camada certa) ou esconde.</summary>
@@ -177,7 +177,7 @@ namespace Utilo.Addons.Moldura
                 var data = new WINCOMPATTRDATA { Attribute = 19 /*WCA_ACCENT_POLICY*/, Data = p, SizeOfData = size };
                 return SetWindowCompositionAttribute(h, ref data);
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
             finally { Marshal.FreeHGlobal(p); }
         }
 

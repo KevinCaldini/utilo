@@ -390,7 +390,7 @@ namespace Utilo.Addons.Moldura
                 using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
                 return !(k?.GetValue("EnableTransparency") is int v && v == 0);
             }
-            catch { return true; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
         }
 
         static bool SystemLight()
@@ -400,7 +400,7 @@ namespace Utilo.Addons.Moldura
                 using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
                 return k?.GetValue("SystemUsesLightTheme") is int v && v == 1;
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         // ---------------- Mica ----------------
@@ -627,7 +627,7 @@ namespace Utilo.Addons.Moldura
                 {
                     case 0x001A: // WM_SETTINGCHANGE
                         string area = null;
-                        try { if (m.LParam != IntPtr.Zero) area = Marshal.PtrToStringUni(m.LParam); } catch { }
+                        try { if (m.LParam != IntPtr.Zero) area = Marshal.PtrToStringUni(m.LParam); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                         OnSettingChange((int)(long)m.WParam, area);
                         break;
                     case 0x007E: // WM_DISPLAYCHANGE

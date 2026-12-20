@@ -72,7 +72,7 @@ namespace Utilo
         public bool IsOpen => IsVisible && !_closing;
 
         void Trace(string what) => Log.Write($"painel {_mode}: {what} (visível={IsVisible}, fechando={_closing}, animando={_animating}, foco={(IsActive ? "sim" : "não")})");
-        static string Caller() { try { return new StackTrace(2, false).GetFrame(0)?.GetMethod()?.Name ?? "?"; } catch { return "?"; } }
+        static string Caller() { try { return new StackTrace(2, false).GetFrame(0)?.GetMethod()?.Name ?? "?"; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return "?"; } }
 
         public void ShowFlyout() => ShowFlyout(false);
 
@@ -96,7 +96,7 @@ namespace Utilo
                 // mais alto e retangular, mesmo com pouco conteúdo (sem passar do máximo em telas pequenas)
                 MinHeight = Math.Min(620, MaxHeight);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _closing = false;
             _shownAt = DateTime.Now;
             if (!IsVisible)
@@ -312,7 +312,7 @@ namespace Utilo
                 var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(_anchor.X, _anchor.Y));
                 return TaskbarEdge(screen) == 'T';
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         void ComputeTarget()
@@ -639,7 +639,7 @@ namespace Utilo
                     if (Process.GetProcessesByName("explorer").Length > 0) break;
                 }
                 if (Process.GetProcessesByName("explorer").Length == 0)
-                    try { Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true }); } catch { }
+                    try { Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 await Task.Delay(1200);
             }
             finally
@@ -668,7 +668,7 @@ namespace Utilo
         void OnTaskManager(object sender, RoutedEventArgs e)
         {
             HideFlyout();
-            try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch { }
+            try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
     }

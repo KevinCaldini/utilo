@@ -34,7 +34,7 @@ namespace Utilo.Addons.Colagem
 
         public static void Stop()
         {
-            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose();
             _hook = null; _keys = null;
         }
@@ -98,7 +98,7 @@ namespace Utilo.Addons.Colagem
                 await Task.Delay(300); // o programa termina de colar antes de devolver o que estava copiado
                 if (saved != null) { ClipKit.MarkPrivate(saved); ClipKit.Set(saved); }
             }
-            catch (Exception ex) { Shell.Log("colar: " + ex.Message); try { KeySender.CtrlV(); } catch { } }
+            catch (Exception ex) { Shell.Log("colar: " + ex.Message); try { KeySender.CtrlV(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             finally { _busy = false; }
         }
 

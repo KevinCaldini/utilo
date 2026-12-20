@@ -194,8 +194,8 @@ namespace Utilo.Addons.Cursores
                 CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 8, 8, 9), Margin = new Thickness(3), Cursor = Cursors.Hand, Child = body,
                 Background = Hex("#0FFFFFFF"), BorderBrush = on ? accent : idle, BorderThickness = new Thickness(on ? 1.5 : 1),
             };
-            tile.MouseEnter += (_, __) => tile.Background = Hex("#17FFFFFF");
-            tile.MouseLeave += (_, __) => tile.Background = Hex("#0FFFFFFF");
+            tile.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(tile, Hex("#17FFFFFF"));
+            tile.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(tile, Hex("#0FFFFFFF"));
             tile.MouseLeftButtonUp += (_, __) =>
             {
                 if (Settings.Current.Style == s.Id) return;

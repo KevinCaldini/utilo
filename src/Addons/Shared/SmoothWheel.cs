@@ -121,7 +121,7 @@ namespace Utilo.Addons
             if ((bool)el.GetValue(NoCacheProperty)) return;
             if (el.ActualHeight > 6000) return; // muito comprido: a imagem ficaria grande demais
             double scale = 1;
-            try { scale = VisualTreeHelper.GetDpi(_host).DpiScaleX; } catch { }
+            try { scale = VisualTreeHelper.GetDpi(_host).DpiScaleX; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             el.CacheMode = new BitmapCache(scale) { SnapsToDevicePixels = true };
         }
 

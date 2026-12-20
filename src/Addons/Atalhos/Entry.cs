@@ -29,7 +29,7 @@ namespace Utilo.Addons.Atalhos
             Store.Changed -= OnChanged;
             _expander?.Dispose();
             _expander = null;
-            try { _panel?.Close(); } catch { }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _panel = null; _view = null;
         }
 

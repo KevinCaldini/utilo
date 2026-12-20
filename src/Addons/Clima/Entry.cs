@@ -24,8 +24,8 @@ namespace Utilo.Addons.Clima
         public static void Stop()
         {
             Settings.Flush();
-            try { Clima.Stop(); } catch { }
-            try { _panel?.Close(); } catch { }
+            try { Clima.Stop(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _panel = null; _view = null;
         }
 

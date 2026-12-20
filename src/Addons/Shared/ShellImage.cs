@@ -33,7 +33,7 @@ namespace Utilo.Addons
                     }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return null;
         }
 
@@ -47,7 +47,7 @@ namespace Utilo.Addons
             {
                 _iconsOnlyAt = DateTime.Now;
                 try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"); _iconsOnly = k?.GetValue("IconsOnly") is int v && v != 0; }
-                catch { _iconsOnly = false; }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); _iconsOnly = false; }
             }
             return _iconsOnly.Value;
         }
@@ -67,7 +67,7 @@ namespace Utilo.Addons
                 bi.Freeze();
                 return bi;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         static BitmapSource Factory(string path, int px)
@@ -88,7 +88,7 @@ namespace Utilo.Addons
             }
             catch (Exception ex)
             {
-                if (!_logged) { _logged = true; try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-shellimage.log"), DateTime.Now + " " + ex + "\n"); } catch { } }
+                if (!_logged) { _logged = true; try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-shellimage.log"), DateTime.Now + " " + ex + "\n"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                 return null;
             }
         }
@@ -97,7 +97,7 @@ namespace Utilo.Addons
         static void Note(string what, int hr, string path)
         {
             if (_notes++ > 20) return;
-            try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-shellimage.log"), $"{DateTime.Now} {what} 0x{hr:X8} {System.IO.Path.GetExtension(path)}\n"); } catch { }
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "utilo-shellimage.log"), $"{DateTime.Now} {what} 0x{hr:X8} {System.IO.Path.GetExtension(path)}\n"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Ícone da lista de imagens do sistema (a mesma que a Área de Trabalho usa): 256 px ou 48 px.</summary>
@@ -125,7 +125,7 @@ namespace Utilo.Addons
                 }
                 finally { Marshal.Release(list); }
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int GetIconFn(IntPtr self, int i, int flags, out IntPtr icon);

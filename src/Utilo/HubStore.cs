@@ -187,7 +187,7 @@ namespace Utilo
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 g.Children.Add(img);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return g;
         }
 
@@ -295,7 +295,7 @@ namespace Utilo
             // cresce do lugar do card até o centro
             var target = box.TransformToAncestor(_expandLayer).TransformBounds(new Rect(0, 0, box.ActualWidth, box.ActualHeight));
             Rect src = target;
-            try { if (from != null && from.IsVisible) src = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch { }
+            try { if (from != null && from.IsVisible) src = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             var st = new ScaleTransform(); var tt = new TranslateTransform();
             box.RenderTransform = new TransformGroup { Children = { st, tt } };
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -307,7 +307,7 @@ namespace Utilo
             tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(src.Y - target.Y, 0, dur) { EasingFunction = ease });
             box.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(160)));
             dim.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
-            try { v.Source = new Uri(a.VideoSource); v.Play(); } catch { }
+            try { v.Source = new Uri(a.VideoSource); v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _expandVideo = v;
 
             _expandClose = () =>
@@ -315,7 +315,7 @@ namespace Utilo
                 var back = TimeSpan.FromMilliseconds(220);
                 var ein = new CubicEase { EasingMode = EasingMode.EaseIn };
                 Rect now = src;
-                try { if (from != null && from.IsVisible) now = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch { }
+                try { if (from != null && from.IsVisible) now = from.TransformToVisual(_expandLayer).TransformBounds(new Rect(0, 0, from.ActualWidth, from.ActualHeight)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(now.Width / target.Width, back) { EasingFunction = ein });
                 st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(now.Height / target.Height, back) { EasingFunction = ein });
                 tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(now.X - target.X, back) { EasingFunction = ein });
@@ -330,7 +330,7 @@ namespace Utilo
         bool CloseExpand(bool now)
         {
             if (_expandLayer.Visibility != Visibility.Visible) return false;
-            try { _expandVideo?.Stop(); _expandVideo?.Close(); } catch { }
+            try { _expandVideo?.Stop(); _expandVideo?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _expandVideo = null;
             var close = _expandClose;
             _expandClose = null;
@@ -370,7 +370,7 @@ namespace Utilo
                 _stage.SizeChanged += (_, __) => Layout(false);
                 _auto.Tick += (_, __) => { if (!_stage.IsMouseOver) GoTo(_index + 1); };
                 Loaded += (_, __) => { _auto.Start(); Layout(false); };
-                Unloaded += (_, __) => { _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch { } } };
+                Unloaded += (_, __) => { _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } };
                 IsVisibleChanged += (_, __) => { if (IsVisible) { _auto.Start(); PlayCenter(); } else { _auto.Stop(); foreach (var c in _cards) c.v.Pause(); } };
             }
 
@@ -516,7 +516,7 @@ namespace Utilo
                     var c = _cards[i];
                     if (Rel(i) == 0)
                     {
-                        try { if (c.v.Source == null) c.v.Source = new Uri(c.a.VideoSource); c.v.Play(); } catch { }
+                        try { if (c.v.Source == null) c.v.Source = new Uri(c.a.VideoSource); c.v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     }
                     else c.v.Pause();
                 }

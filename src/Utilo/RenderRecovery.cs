@@ -53,7 +53,7 @@ namespace Utilo
                     }
                     if (Fix(w)) n++;
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             if (n > 0 || later > 0) Log.Write($"redesenhando {n} janela(s) após troca de área de trabalho ({later} ao reaparecer)");
         }
@@ -65,7 +65,7 @@ namespace Utilo
             if (sender is not Window w || !(bool)e.NewValue) return;
             w.IsVisibleChanged -= OnShown;
             _pending.Remove(w);
-            w.Dispatcher.BeginInvoke(new Action(() => { try { if (Fix(w)) Log.Write("redesenhada ao reaparecer: " + w.GetType().Name); } catch { } }), DispatcherPriority.Loaded);
+            w.Dispatcher.BeginInvoke(new Action(() => { try { if (Fix(w)) Log.Write("redesenhada ao reaparecer: " + w.GetType().Name); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }), DispatcherPriority.Loaded);
         }
 
         static bool Fix(Window w)
@@ -76,7 +76,7 @@ namespace Utilo
             w.Dispatcher.BeginInvoke(new Action(() =>
             {
                 try { target.RenderMode = RenderMode.Default; w.InvalidateVisual(); w.UpdateLayout(); }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }), DispatcherPriority.Render);
             return true;
         }

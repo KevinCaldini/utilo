@@ -20,7 +20,7 @@ namespace Utilo.Addons.Dispositivos
         public static void Start(string dir)
         {
             Shell.LogName = "dispositivos";
-            try { Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(dir); } catch { }
+            try { Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(dir); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Settings.Load();
             Tema.Start();
             Gerente.Start();
@@ -37,7 +37,7 @@ namespace Utilo.Addons.Dispositivos
             Gerente.Stop();
             Tema.Stop();
             Settings.Flush();
-            try { _panel?.Close(); } catch { }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _panel = null; _view = null;
         }
 
@@ -54,9 +54,8 @@ namespace Utilo.Addons.Dispositivos
                 panel.SourceInitialized += (_, __) => PintarPainel();
                 _panel = panel; _view = view;
             }
-            catch
-            {
-                try { panel.Close(); } catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha);
+                try { panel.Close(); } catch (System.Exception falha2) { global::Utilo.Addons.Falha.Registrar(falha2); }
                 throw;
             }
         }
@@ -81,7 +80,7 @@ namespace Utilo.Addons.Dispositivos
                     ? (acrylic ? Color.FromArgb(0xE0, 0xF3, 0xF3, 0xF3) : Color.FromRgb(0xF3, 0xF3, 0xF3))
                     : (acrylic ? Color.FromArgb(0xD6, 0x24, 0x24, 0x24) : Color.FromRgb(0x2B, 0x2B, 0x2B)));
             }
-            try { Native.Dwm(_panel.Handle, 20, light ? 0 : 1); } catch { }
+            try { Native.Dwm(_panel.Handle, 20, light ? 0 : 1); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>

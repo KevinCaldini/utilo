@@ -181,7 +181,7 @@ namespace Utilo.Addons.TempoReverso
                     text.Children.Add(new TextBlock { Text = e.Body, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Foreground = U.B("#E0E0E0") });
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 2) };
                 if (!string.IsNullOrEmpty(e.Aumid)) acts.Children.Add(U.Pill("Abrir app", null, "accent", (_, __) => { if (NotificationTracker.OpenApp(e)) Hide(); }));
-                var copy = U.Pill("Copiar texto", null, null, (_, __) => { try { Clipboard.SetText(e.Title + (e.Body != null ? "\n" + e.Body : "")); U.Toast(Body, "Copiado!"); } catch { } });
+                var copy = U.Pill("Copiar texto", null, null, (_, __) => { try { Clipboard.SetText(e.Title + (e.Body != null ? "\n" + e.Body : "")); U.Toast(Body, "Copiado!"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } });
                 copy.Margin = new Thickness(acts.Children.Count > 0 ? 8 : 0, 0, 0, 0);
                 acts.Children.Add(copy);
                 text.Children.Add(acts);

@@ -190,6 +190,6 @@ namespace Utilo.Addons.Caixas
             U.Rise(card);
         }
 
-        static Color Parse(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch { return Color.FromRgb(0x4C, 0xC2, 0xFF); } }
+        static Color Parse(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return Color.FromRgb(0x4C, 0xC2, 0xFF); } }
     }
 }

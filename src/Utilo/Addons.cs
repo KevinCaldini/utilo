@@ -55,7 +55,7 @@ namespace Utilo
         public static Settings Load()
         {
             try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings(); }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return new Settings();
         }
 
@@ -139,7 +139,7 @@ namespace Utilo
                         : null,
                 };
                 if (string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Assembly)) continue;
-                try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch { a.Color = Brushes_.Accent; }
+                try { var b = (SolidColorBrush)new BrushConverter().ConvertFrom(a.ColorHex); b.Freeze(); a.Color = b; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); a.Color = Brushes_.Accent; }
                 list.Add(a);
             }
             return list;
@@ -149,7 +149,7 @@ namespace Utilo
         public static async Task RefreshCatalogAsync()
         {
             string json = null;
-            try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch { }
+            try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (json == null)
             {
                 try
@@ -195,11 +195,11 @@ namespace Utilo
                 var f = new FileInfo(LocalZip);
                 if (f.Exists) return $"local:{f.Length}:{f.LastWriteTimeUtc.Ticks}";
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return Version;
         }
 
-        public string InstalledStamp { get { try { return File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : ""; } catch { return ""; } } }
+        public string InstalledStamp { get { try { return File.Exists(StampPath) ? File.ReadAllText(StampPath).Trim() : ""; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return ""; } } }
 
         /// <summary>Versão para mostrar na tela.</summary>
         public string InstalledVersionText
@@ -310,7 +310,7 @@ namespace Utilo
                 var stamp = WantedStamp();
                 await Task.Run(() =>
                 {
-                    if (Directory.Exists(target)) { try { Directory.Delete(target, true); } catch { } }
+                    if (Directory.Exists(target)) { try { Directory.Delete(target, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                     Directory.CreateDirectory(target);
                     ZipFile.ExtractToDirectory(tmp, target, true);
                     File.WriteAllText(Path.Combine(target, ".versao"), stamp);
@@ -324,7 +324,7 @@ namespace Utilo
                 Log.Write("instalar " + Id + ": " + ex);
                 return "Não consegui instalar: " + ex.Message;
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
         }
 
         /// <summary>
@@ -374,7 +374,7 @@ namespace Utilo
                     Log.Write($"pastas na barra: {list.Count} botões devolvidos à barra");
                 }
                 // a parte que ficou presa no Explorer só sai quando ele reiniciar: o que não der para apagar fica
-                try { Directory.Delete(dir, true); } catch { }
+                try { Directory.Delete(dir, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             catch (Exception ex) { Log.Write("pastas na barra: " + ex.Message); }
         }

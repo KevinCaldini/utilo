@@ -118,8 +118,8 @@ namespace Utilo.Addons.Dispositivos
             {
                 if (_dead) return;
                 if (WindowState == WindowState.Maximized) { WindowState = WindowState.Normal; return; }
-                if (WindowState == WindowState.Normal) { Place(true); try { if (_ctl != null) _ctl.IsVisible = true; } catch { } }
-                else { FecharFlyout(); try { if (_ctl != null) _ctl.IsVisible = false; } catch { } }
+                if (WindowState == WindowState.Normal) { Place(true); try { if (_ctl != null) _ctl.IsVisible = true; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
+                else { FecharFlyout(); try { if (_ctl != null) _ctl.IsVisible = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                 Mudou?.Invoke(this);
             };
             Deactivated += (_, __) => FotografarDepois(200);
@@ -159,12 +159,12 @@ namespace Utilo.Addons.Dispositivos
         {
             if (_dead) return;
             _dead = true;
-            try { _fly?.Close(); } catch { }
+            try { _fly?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _fly = null;
-            try { _ctl?.Close(); } catch { }
+            try { _ctl?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _ctl = null; Core = null;
-            try { _web.Close(); } catch { }
-            try { Close(); } catch { }
+            try { _web.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         // ---------------- WebView2 e emulação ----------------
@@ -184,7 +184,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
                 var env = await Web.Env();
                 if (_dead) return;
                 var ctl = await env.CreateCoreWebView2ControllerAsync(_web.Ensure());
-                if (_dead) { try { ctl.Close(); } catch { } return; }
+                if (_dead) { try { ctl.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } return; }
                 _ctl = ctl;
                 // a escala visual é só nossa: o WebView2 não deve trocar sozinho ao mudar de monitor
                 _ctl.ShouldDetectMonitorScaleChanges = false;
@@ -196,7 +196,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
                 Core.NavigationStarting += (_, e) => { _navId = e.NavigationId; _loading = true; SpinRefresh(); };
                 Core.NavigationCompleted += OnNavDone;
                 Core.SourceChanged += (_, __) => OnSource();
-                Core.NewWindowRequested += (_, e) => { e.Handled = true; try { Core?.Navigate(e.Uri); } catch { } };
+                Core.NewWindowRequested += (_, e) => { e.Handled = true; try { Core?.Navigate(e.Uri); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
                 Core.WebMessageReceived += OnMessage;
                 Core.ProcessFailed += (_, e) =>
                 {
@@ -207,7 +207,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
                 Core.ServerCertificateErrorDetected += (_, e) =>
                 {
                     // certificado de teste em localhost e na rede: deixa abrir; na internet, o WebView2 bloqueia como sempre
-                    try { if (Navegador.LocalUrl(e.RequestUri)) e.Action = CoreWebView2ServerCertificateErrorAction.AlwaysAllow; } catch { }
+                    try { if (Navegador.LocalUrl(e.RequestUri)) e.Action = CoreWebView2ServerCertificateErrorAction.AlwaysAllow; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 };
                 await Core.AddScriptToExecuteOnDocumentCreatedAsync(Script);
                 if (_dead) return;
@@ -293,34 +293,34 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
             if (Core == null) return;
             _erro = false;
             try { Core.Navigate(u); }
-            catch { MostrarErro("Endereço inválido."); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); MostrarErro("Endereço inválido."); }
         }
 
         /// <summary>Veio da sincronização: abre o endereço sem mandar de volta para os outros.</summary>
         public void SyncNavegar(string url)
         {
             if (Core == null || _dead) return;
-            try { if (string.Equals(Core.Source, url, StringComparison.Ordinal)) return; } catch { }
+            try { if (string.Equals(Core.Source, url, StringComparison.Ordinal)) return; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             LastInput = DateTime.MinValue;
             M.Url = url;
             _erro = false;
-            try { Core.Navigate(url); } catch { }
+            try { Core.Navigate(url); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         public void SyncRolar(double ratio)
         {
             if (Core == null || _dead || _erro) return;
-            try { _ = Core.ExecuteScriptAsync($"window.__utiloScroll&&__utiloScroll({ratio.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)})"); } catch { }
+            try { _ = Core.ExecuteScriptAsync($"window.__utiloScroll&&__utiloScroll({ratio.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)})"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         public void Recarregar()
         {
             if (Core == null) return;
             if (_erro || string.IsNullOrEmpty(Core.Source) || Core.Source.StartsWith("data:")) { Navegar(M.Url, false); return; }
-            try { Core.Reload(); } catch { }
+            try { Core.Reload(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
-        public void DevTools() { try { Core?.OpenDevToolsWindow(); } catch { } }
+        public void DevTools() { try { Core?.OpenDevToolsWindow(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
 
         void OnNavDone(object s, CoreWebView2NavigationCompletedEventArgs e)
         {
@@ -355,7 +355,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
         {
             if (_dead || Core == null || _erro) return;
             string url;
-            try { url = Core.Source; } catch { return; }
+            try { url = Core.Source; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
             if (string.IsNullOrEmpty(url) || url.StartsWith("data:")) return;
             M.Url = url == "about:blank" ? "" : url;
             Settings.Touch();
@@ -366,7 +366,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
         void OnMessage(object s, CoreWebView2WebMessageReceivedEventArgs e)
         {
             string msg;
-            try { msg = e.TryGetWebMessageAsString(); } catch { return; }
+            try { msg = e.TryGetWebMessageAsString(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
             if (string.IsNullOrEmpty(msg)) return;
             try
             {
@@ -376,7 +376,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
                 else if (t == "s" && doc.RootElement.TryGetProperty("y", out var y)) Rolou?.Invoke(this, y.GetDouble());
                 else if (t == "retry") Navegar(M.Url, false);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Tela de erro no tema da extensão, dentro do aparelho, com "Tentar de novo".</summary>
@@ -395,7 +395,7 @@ window.__utiloScroll=r=>{mute=Date.now()+300;scrollTo(0,r*Math.max(0,se().scroll
 button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;background:{ac};color:{at};cursor:pointer}}button:hover{{filter:brightness(1.08)}}</style></head>
 <body><div class=""b""><div class=""i"">&#xE774;</div><h1>{System.Net.WebUtility.HtmlEncode(why)}</h1><p>{url}</p>
 <button onclick=""chrome.webview.postMessage('{{&quot;t&quot;:&quot;retry&quot;}}')"">Tentar de novo</button></div></body></html>";
-            try { Core.NavigateToString(html); } catch { }
+            try { Core.NavigateToString(html); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         // ---------------- medidas e posição ----------------
@@ -416,7 +416,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
 
         double WinScale()
         {
-            try { return VisualTreeHelper.GetDpi(this).DpiScaleX; } catch { return Mon.Scale; }
+            try { return VisualTreeHelper.GetDpi(this).DpiScaleX; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return Mon.Scale; }
         }
 
         /// <summary>Mantém o aparelho inteiro (com alças e botões) dentro de um monitor ligado.</summary>
@@ -449,7 +449,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             if (size) { Width = L.WinW; Height = L.WinH; }
             Native.MoveTogether(_h, x, y, w, h, _web.Ensure(), wx, wy, ww, wh, size);
             if (size) WebBounds(ww, wh, k);
-            try { _ctl?.NotifyParentWindowPositionChanged(); } catch { }
+            try { _ctl?.NotifyParentWindowPositionChanged(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // o painel de opções só acompanha quando o aparelho é arrastado; ao mudar a escala ele fica parado
             // (senão a barra de escala sai debaixo do mouse no meio do arraste e tudo pisca)
             if (_drag == Drag.Move) _fly?.Seguir();
@@ -465,7 +465,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
                     // a página continua com a largura CSS do aparelho: largura em pixels / escala de desenho = CssW
                     _ctl.RasterizationScale = ww / (double)L.CssW;
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             var key = $"{ww}x{wh}|{L.A.Id}|{L.Paisagem}|{L.T.W}|{R(L.ScreenR * k)}";
             if (key == _rgnKey) return;
@@ -631,7 +631,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
                 var c = new CroppedBitmap(full, new Int32Rect(x, y, w, h)); c.Freeze();
                 return c;
             }
-            catch { return full; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return full; }
         }
 
         double _snapW, _snapDw, _snapDh;
@@ -1055,9 +1055,9 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
         {
             var t = string.IsNullOrWhiteSpace(M.Titulo) ? "Prévia de Dispositivos" : M.Titulo;
             if (Title != t) Title = t;
-            try { _fly?.Atualizar(); } catch { }
+            try { _fly?.Atualizar(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
-        public void FecharFlyout() { try { _fly?.Esconder(); } catch { } }
+        public void FecharFlyout() { try { _fly?.Esconder(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
     }
 }

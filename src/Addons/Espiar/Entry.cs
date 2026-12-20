@@ -20,7 +20,7 @@ namespace Utilo.Addons.Espiar
         {
             _dir = dir;
             Shell.LogName = "espiar";
-            try { Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(dir); } catch { }
+            try { Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(dir); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _ui = Dispatcher.CurrentDispatcher;
             // o gancho de teclado fica numa linha própria: se a tela do Utilo travar um instante, o teclado do PC não atrasa
             _keys = new WorkerThread("Utilo.Espiar.Teclas");
@@ -30,10 +30,10 @@ namespace Utilo.Addons.Espiar
 
         public static void Stop()
         {
-            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose();
             _hook = null; _keys = null;
-            try { _win?.CloseForGood(); } catch { }
+            try { _win?.CloseForGood(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _win = null; _winHandle = IntPtr.Zero;
         }
 

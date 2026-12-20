@@ -165,7 +165,7 @@ namespace Utilo.Addons.Dispositivos
             {
                 // arquivo estragado: guarda uma cópia e começa do zero, sem derrubar o Utilo
                 Shell.Log("ler opções: " + ex.Message);
-                try { File.Copy(FilePath, FilePath + ".estragado", true); } catch { }
+                try { File.Copy(FilePath, FilePath + ".estragado", true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 Current = new();
                 novo = true;
             }

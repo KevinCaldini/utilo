@@ -268,7 +268,7 @@ namespace Utilo
 
         void StopConfigVideo()
         {
-            try { _cfgVideo?.Stop(); _cfgVideo?.Close(); } catch { }
+            try { _cfgVideo?.Stop(); _cfgVideo?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _cfgVideo = null;
         }
 
@@ -308,7 +308,7 @@ namespace Utilo
                 v.Play();
                 _cfgVideo = v;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             sp.Children.Add(frame);
 
             // o que ela faz e como usar
@@ -417,7 +417,7 @@ namespace Utilo
             {
                 icon.Background = Brushes.Transparent;
                 pop.IsOpen = false;
-                try { media?.Stop(); media?.Close(); } catch { }
+                try { media?.Stop(); media?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 frame.Child = null; media = null;
             };
             return icon;
@@ -654,7 +654,7 @@ namespace Utilo
             Grid.SetColumn(info, 1); g.Children.Add(info);
             var gh = Ui.Button("Ver no GitHub", "\uE71B", null, (_, __) =>
             {
-                try { Process.Start(new ProcessStartInfo(Updater.RepoUrl) { UseShellExecute = true }); } catch { }
+                try { Process.Start(new ProcessStartInfo(Updater.RepoUrl) { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             });
             Grid.SetColumn(gh, 2); g.Children.Add(gh);
             sp.Children.Add(Ui.Card(g, false, new Thickness(18, 16, 18, 16)));

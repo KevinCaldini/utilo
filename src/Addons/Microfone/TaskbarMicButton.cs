@@ -103,8 +103,8 @@ namespace Utilo.Addons.Microfone
         {
             switch (msg)
             {
-                case WM_TIMER: try { Place(h); } catch { } return IntPtr.Zero;
-                case WM_REFRESH: try { Place(h); } catch { } return IntPtr.Zero;
+                case WM_TIMER: try { Place(h); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } return IntPtr.Zero;
+                case WM_REFRESH: try { Place(h); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } return IntPtr.Zero;
                 case WM_MOUSEMOVE:
                     if (!_tracking)
                     {
@@ -146,7 +146,7 @@ namespace Utilo.Addons.Microfone
                 var b2 = br;
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    try { _trayLeft = FindTrayLeft(bar, b2); } catch { } finally { _reading = false; }
+                    try { _trayLeft = FindTrayLeft(bar, b2); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } finally { _reading = false; }
                     Refresh();
                 });
             }
@@ -180,7 +180,7 @@ namespace Utilo.Addons.Microfone
                 using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
                 light = Convert.ToInt32(k?.GetValue("SystemUsesLightTheme") ?? 0) == 1;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             var color = light ? System.Windows.Media.Color.FromRgb(0x3A, 0x3A, 0x3A) : System.Windows.Media.Colors.White;
             var px = MicIcon.Render(_w, _h, _scale, color, _muted, _hover);
             // o "hover" só aparece com alfa; sem nada desenhado o clique passaria direto, então põe um fundo quase invisível
@@ -214,7 +214,7 @@ namespace Utilo.Addons.Microfone
 
         static double Scale(IntPtr h)
         {
-            try { uint dpi = GetDpiForWindow(h); if (dpi > 0) return dpi / 96.0; } catch { }
+            try { uint dpi = GetDpiForWindow(h); if (dpi > 0) return dpi / 96.0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return 1;
         }
 
@@ -234,7 +234,7 @@ namespace Utilo.Addons.Microfone
                     if (r.Left < br.Left + (br.Right - br.Left) / 2) continue;
                     rects.Add(r);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             if (rects.Count == 0) return 0;
             rects.Sort((a, b) => b.Left.CompareTo(a.Left));

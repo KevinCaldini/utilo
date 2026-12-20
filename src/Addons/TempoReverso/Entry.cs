@@ -40,10 +40,10 @@ namespace Utilo.Addons.TempoReverso
 
         public static void Stop()
         {
-            try { _keys?.Invoke(() => _hook?.Dispose()); } catch { }
+            try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose(); _hook = null; _keys = null;
             _windows?.Stop(); _folders?.Stop(); _notes?.Stop(); _files?.Stop();
-            try { _win?.Close(); } catch { }
+            try { _win?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _win = null;
             History.Save();
         }

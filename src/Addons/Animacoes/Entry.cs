@@ -33,7 +33,7 @@ namespace Utilo.Addons.Animacoes
             _trash?.Dispose(); _trash = null;
             _shot?.Dispose(); _shot = null;
             _min?.Dispose(); _min = null;
-            try { _panel?.Close(); } catch { }
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _panel = null; _view = null;
         }
 

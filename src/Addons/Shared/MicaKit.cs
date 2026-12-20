@@ -36,7 +36,7 @@ namespace Utilo.Addons
                 var themed = Light ? ThemeKit.Load(GetType().Assembly, "Theme.xaml.txt") : null;
                 Resources.MergedDictionaries.Add(themed ?? new ResourceDictionary { Source = new Uri("pack://application:,,,/" + GetType().Assembly.GetName().Name + ";component/Theme.xaml") });
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
 
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
@@ -105,7 +105,7 @@ namespace Utilo.Addons
                     if (DwmSetWindowAttribute(h, 38, ref type, 4) == 0) { Background = Brushes.Transparent; return; }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Background = U.B("#202020");
         }
 

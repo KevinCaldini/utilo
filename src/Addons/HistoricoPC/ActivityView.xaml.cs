@@ -350,7 +350,7 @@ namespace Utilo.Addons.HistoricoPC
                     if (dir) Directory.Move(bin, dest); else File.Move(bin, dest);
                     // o arquivo de informação da Lixeira ($I...) acompanha o $R...
                     var info = Path.Combine(Path.GetDirectoryName(bin), "$I" + Path.GetFileName(bin).Substring(2));
-                    try { if (File.Exists(info)) File.Delete(info); } catch { }
+                    try { if (File.Exists(info)) File.Delete(info); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     a.Path = dest;
                     return null;
                 }
@@ -460,7 +460,7 @@ namespace Utilo.Addons.HistoricoPC
                 var d = drives[i];
                 var root = d.RootDirectory.FullName;
                 string label = "";
-                try { label = d.VolumeLabel; } catch { }
+                try { label = d.VolumeLabel; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 if (string.IsNullOrWhiteSpace(label)) label = "Disco local";
                 var g = new Grid { Margin = new Thickness(0, 7, 0, 7) };
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

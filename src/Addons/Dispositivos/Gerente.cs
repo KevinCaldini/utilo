@@ -82,7 +82,7 @@ namespace Utilo.Addons.Dispositivos
             {
                 Shell.Log("abrir aparelho: " + ex);
                 _abertos.Remove(d);
-                try { d.Fechar(); } catch { }
+                try { d.Fechar(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 Notify();
                 return Aviso = "Não deu para abrir o aparelho.";
             }

@@ -52,8 +52,8 @@ namespace Utilo.Addons.MesaLimpa
             _some.Tick += (_, __) => { _some.Stop(); Vizinhos(0, 220); };
 
             SmoothWheel.SetOwnWheel(this, true);
-            _box.MouseEnter += (_, __) => _box.Background = FundoHover;
-            _box.MouseLeave += (_, __) => _box.Background = Fundo;
+            _box.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(_box, FundoHover);
+            _box.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(_box, Fundo);
             _box.MouseWheel += (_, e) => { e.Handled = true; if (_edit == null) Passo(e.Delta < 0 ? 1 : -1); };
             _box.MouseLeftButtonUp += (_, e) => { e.Handled = true; Editar(); };
             Mostrar();

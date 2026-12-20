@@ -140,7 +140,7 @@ namespace Utilo.Addons.ContaGotas
                     if (DwmSetWindowAttribute(h, 38, ref type, 4) == 0) { Background = Brushes.Transparent; return; }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Background = K.B("#202020");
         }
 

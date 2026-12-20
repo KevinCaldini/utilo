@@ -101,7 +101,7 @@ namespace Utilo.Addons.Cursores
                 var arrow = k?.GetValue("Arrow", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
                 return arrow != null && arrow.StartsWith(Root, StringComparison.OrdinalIgnoreCase) && File.Exists(arrow);
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         /// <summary>Guarda os cursores da pessoa (só se os de agora não forem os do Utilo).</summary>
@@ -157,12 +157,12 @@ namespace Utilo.Addons.Cursores
                 foreach (var d in Directory.GetDirectories(Root))
                     if (!d.Equals(keep, StringComparison.OrdinalIgnoreCase)) TryDelete(d);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         static void TryDelete(string dir)
         {
-            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         [DllImport("user32.dll", SetLastError = true)]

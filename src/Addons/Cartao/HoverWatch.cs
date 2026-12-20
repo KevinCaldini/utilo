@@ -135,7 +135,7 @@ namespace Utilo.Addons.Cartao
                 if (hits.Count == 1) return hits[0];
                 return hits.FirstOrDefault(h => h.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) ?? hits.FirstOrDefault();
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         static string Title(IntPtr h)
@@ -147,7 +147,7 @@ namespace Utilo.Addons.Cartao
 
         public void Dispose()
         {
-            try { _thread.Invoke(() => _timer?.Stop()); } catch { }
+            try { _thread.Invoke(() => _timer?.Stop()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _thread.Dispose();
         }
 

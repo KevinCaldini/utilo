@@ -135,10 +135,10 @@ namespace Utilo.Addons
                 for (int i = 0; i < n; i++)
                 {
                     dynamic w = null;
-                    try { w = windows.Item(i); } catch { }
+                    try { w = windows.Item(i); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (w == null) continue;
                     long hwnd;
-                    try { hwnd = (long)w.HWND; } catch { continue; }
+                    try { hwnd = (long)w.HWND; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                     if (hwnd != top.ToInt64()) continue;
                     fallback ??= w;
                     if (activeTab == IntPtr.Zero) return w;
@@ -153,7 +153,7 @@ namespace Utilo.Addons
                             if (tab == activeTab) return w;
                         }
                     }
-                    catch { }
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
                 return fallback;
             }
@@ -171,7 +171,7 @@ namespace Utilo.Addons
                 int n = items.Count;
                 for (int i = 0; i < n; i++)
                 {
-                    try { string p = items.Item(i).Path; if (!string.IsNullOrEmpty(p)) list.Add(p); } catch { }
+                    try { string p = items.Item(i).Path; if (!string.IsNullOrEmpty(p)) list.Add(p); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
                 // o item com foco primeiro
                 try
@@ -179,7 +179,7 @@ namespace Utilo.Addons
                     string f = doc.FocusedItem?.Path;
                     if (f != null && list.Remove(f)) list.Insert(0, f);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             catch (Exception ex) { Log("SelectedPaths: " + ex.Message); }
             return list;
@@ -207,10 +207,10 @@ namespace Utilo.Addons
                 if (n > 5000) return list;
                 for (int i = 0; i < n; i++)
                 {
-                    try { dynamic it = items.Item(i); if (!(bool)it.IsFolder) list.Add((string)it.Path); } catch { }
+                    try { dynamic it = items.Item(i); if (!(bool)it.IsFolder) list.Add((string)it.Path); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return list;
         }
 
@@ -224,7 +224,7 @@ namespace Utilo.Addons
                 doc.SelectItem(item, 1 | 4 | 8 | 16); // seleciona, tira o resto, mostra e foca
                 return true;
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         static readonly Guid SID_STopLevelBrowser = new("4C96BE40-915C-11CF-99D3-00AA004AE837");
@@ -279,6 +279,37 @@ namespace Utilo.Addons
     /// Registro em %LocalAppData%\Utilo\logs\utilo-AAAAMMDD.log (um arquivo por dia, guarda 7 dias). As linhas
     /// entram numa fila e uma tarefa de fundo grava (com data, hora e o nome de quem escreveu).
     /// </summary>
+    /// <summary>
+    /// Registro de falhas que antes eram engolidas em silêncio. Cada local (arquivo:linha) grava no máximo uma vez por
+    /// minuto, e o total fica limitado a 120 linhas por minuto, para um erro repetido em laço não encher o disco.
+    /// </summary>
+    static class Falha
+    {
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _ultimo = new();
+        static long _janela;
+        static int _naJanela;
+
+        public static void Registrar(Exception ex,
+            [System.Runtime.CompilerServices.CallerFilePath] string arquivo = "",
+            [System.Runtime.CompilerServices.CallerMemberName] string membro = "",
+            [System.Runtime.CompilerServices.CallerLineNumber] int linha = 0)
+        {
+            try
+            {
+                long agora = Environment.TickCount64;
+                string local = Path.GetFileName(arquivo) + ":" + linha;
+                if (_ultimo.TryGetValue(local, out var t) && agora - t < 60_000) return;
+                _ultimo[local] = agora;
+                long jan = agora / 60_000;
+                if (System.Threading.Interlocked.Exchange(ref _janela, jan) != jan) System.Threading.Interlocked.Exchange(ref _naJanela, 0);
+                if (System.Threading.Interlocked.Increment(ref _naJanela) > 120) return;
+                string asm = typeof(Falha).Assembly.GetName().Name;
+                RegistroDisco.Escrever(asm, $"{local} {membro}: {ex?.GetType().Name}: {ex?.Message}");
+            }
+            catch (Exception) { /* o registro de falhas nunca pode derrubar quem o chamou */ }
+        }
+    }
+
     static class RegistroDisco
     {
         static readonly System.Collections.Concurrent.ConcurrentQueue<string> _fila = new();

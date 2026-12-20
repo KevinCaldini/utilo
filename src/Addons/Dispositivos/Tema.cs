@@ -91,7 +91,7 @@ namespace Utilo.Addons.Dispositivos
                 var xaml = r.ReadToEnd();
                 if (light) xaml = HexColor.Replace(xaml, m =>
                 {
-                    try { return ThemeKit.Hex(ThemeKit.ToLight((Color)ColorConverter.ConvertFromString(m.Value))); } catch { return m.Value; }
+                    try { return ThemeKit.Hex(ThemeKit.ToLight((Color)ColorConverter.ConvertFromString(m.Value))); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return m.Value; }
                 });
                 d = (ResourceDictionary)XamlReader.Parse(xaml);
             }

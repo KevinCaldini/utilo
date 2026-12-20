@@ -223,14 +223,14 @@ namespace Utilo.Addons.TempoReverso
                         if (w == null) continue;
                         long hwnd = (long)w.HWND;
                         string path = null;
-                        try { path = (string)w.Document.Folder.Self.Path; } catch { }
+                        try { path = (string)w.Document.Folder.Self.Path; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                         if (!string.IsNullOrEmpty(path)) list.Add((hwnd, path));
                     }
-                    catch { }
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
                 return list;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public static bool Reopen(Ev e)
@@ -282,7 +282,7 @@ namespace Utilo.Addons.TempoReverso
                 }
                 finally { Marshal.FreeHGlobal(buf); }
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
             finally { Native.CloseHandle(h); }
         }
 
@@ -304,7 +304,7 @@ namespace Utilo.Addons.TempoReverso
                 }
                 finally { Marshal.ReleaseComObject(store); }
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public static string FriendlyName(string exe)
@@ -314,7 +314,7 @@ namespace Utilo.Addons.TempoReverso
                 var v = FileVersionInfo.GetVersionInfo(exe);
                 if (!string.IsNullOrWhiteSpace(v.FileDescription)) return v.FileDescription.Trim();
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return System.IO.Path.GetFileNameWithoutExtension(exe);
         }
     }

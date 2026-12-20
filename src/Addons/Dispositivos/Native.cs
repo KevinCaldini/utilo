@@ -42,7 +42,7 @@ namespace Utilo.Addons.Dispositivos
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
             GetMonitorInfo(h, ref mi);
             double sc = 1;
-            try { if (GetDpiForMonitor(h, 0, out uint dx, out _) == 0 && dx > 0) sc = dx / 96.0; } catch { }
+            try { if (GetDpiForMonitor(h, 0, out uint dx, out _) == 0 && dx > 0) sc = dx / 96.0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return new Monitor(mi.rcMonitor, mi.rcWork, sc);
         }
 
@@ -65,7 +65,7 @@ namespace Utilo.Addons.Dispositivos
             if (b != IntPtr.Zero) SetWindowPos(b, IntPtr.Zero, bx, by, bw, bh, f);
         }
 
-        public static void Dwm(IntPtr h, int attr, int value) { try { DwmSetWindowAttribute(h, attr, ref value, 4); } catch { } }
+        public static void Dwm(IntPtr h, int attr, int value) { try { DwmSetWindowAttribute(h, attr, ref value, 4); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
 
         // regiões (recorte da tela do aparelho)
         public const int RGN_AND = 1, RGN_OR = 2, RGN_DIFF = 4;

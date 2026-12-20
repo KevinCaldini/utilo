@@ -76,7 +76,7 @@ namespace Utilo.Addons.Animacoes
                 using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
                 return k?.GetValue("TaskbarAl") is int v && v == 0;
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
     }
 }

@@ -100,7 +100,7 @@ namespace Utilo.Addons.Prateleira
             head.MouseLeftButtonDown += (s, e) =>
             {
                 if (e.OriginalSource is DependencyObject d && PanelWindow.FindParent<Button>(d) != null) return;
-                try { DragMove(); } catch { }
+                try { DragMove(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 Moved?.Invoke();
             };
 
@@ -132,8 +132,8 @@ namespace Utilo.Addons.Prateleira
             _dragAllText.Margin = new Thickness(8, 0, 0, 1);
             da.Children.Add(_dragAllText);
             dragAll.Child = da;
-            dragAll.MouseEnter += (s, e) => dragAll.Background = Visuals.Gray(0xFF, 0x1C);
-            dragAll.MouseLeave += (s, e) => dragAll.Background = Visuals.Gray(0xFF, 0x12);
+            dragAll.MouseEnter += (s, e) => global::Utilo.Addons.Hover.Fundo(dragAll, Visuals.Gray(0xFF, 0x1C));
+            dragAll.MouseLeave += (s, e) => global::Utilo.Addons.Hover.Fundo(dragAll, Visuals.Gray(0xFF, 0x12));
             dragAll.PreviewMouseLeftButtonDown += (s, e) => { _pressAt = e.GetPosition(this); _pressItem = "all"; };
             dragAll.PreviewMouseMove += OnRowMouseMove;
             _footer.Children.Add(dragAll);
@@ -256,7 +256,7 @@ namespace Utilo.Addons.Prateleira
                     if (Directory.Exists(p))
                     {
                         int count = 0;
-                        try { count = Directory.EnumerateFileSystemEntries(p).Take(10000).Count(); } catch { }
+                        try { count = Directory.EnumerateFileSystemEntries(p).Take(10000).Count(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                         return ("Pasta", Visuals.Yellow, System.IO.Path.GetFileName(p.TrimEnd('\\')), count == 1 ? "1 item" : count + " itens");
                     }
                     return ("Arquivo", Visuals.Blue, System.IO.Path.GetFileName(p), it.Owned ? "Cópia guardada" : folder);
@@ -324,8 +324,8 @@ namespace Utilo.Addons.Prateleira
             g.Children.Add(acts);
             bd.Child = g;
 
-            bd.MouseEnter += (s, e) => { bd.Background = Visuals.Gray(0xFF, 0x18); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); mark.Opacity = 1; acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
-            bd.MouseLeave += (s, e) => { bd.Background = Visuals.Gray(0xFF, 0x0F); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); mark.Opacity = 0; acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
+            bd.MouseEnter += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x18)); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); mark.Opacity = 1; acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
+            bd.MouseLeave += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x0F)); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); mark.Opacity = 0; acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
             bd.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 if (e.OriginalSource is DependencyObject d && PanelWindow.FindParent<Button>(d) != null) { _pressItem = null; return; }
@@ -376,7 +376,7 @@ namespace Utilo.Addons.Prateleira
                 foreach (var p in it.Paths) if (File.Exists(p) || Directory.Exists(p)) sc.Add(p);
                 d.SetFileDropList(sc);
                 if (it.Kind == ItemKind.Image)
-                    try { using var img = System.Drawing.Image.FromFile(it.Paths[0]); d.SetImage(new System.Drawing.Bitmap(img)); } catch { }
+                    try { using var img = System.Drawing.Image.FromFile(it.Paths[0]); d.SetImage(new System.Drawing.Bitmap(img)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             else d.SetText(it.Text ?? "", WF.TextDataFormat.UnicodeText);
             ClipKit.Set(d);
@@ -432,7 +432,7 @@ namespace Utilo.Addons.Prateleira
                 return d.GetDataPresent(DataFormats.FileDrop) || d.GetDataPresent(DataFormats.UnicodeText) || d.GetDataPresent(DataFormats.Text)
                     || d.GetDataPresent(DataFormats.Bitmap) || d.GetDataPresent("PNG") || d.GetDataPresent("UniformResourceLocatorW");
             }
-            catch { return false; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
         void OnDragEnter(object sender, DragEventArgs e)

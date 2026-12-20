@@ -174,7 +174,7 @@ namespace Utilo.Addons.MesaLimpa
             var alive = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             IEnumerable<FileInfo> files;
             try { files = new DirectoryInfo(dir).EnumerateFiles().ToList(); }
-            catch { return res; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return res; }
             foreach (var f in files)
             {
                 try
@@ -202,7 +202,7 @@ namespace Utilo.Addons.MesaLimpa
                     if (name.StartsWith("Unconfirmed ", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Não confirmado", StringComparison.OrdinalIgnoreCase)) name = "Download do navegador";
                     res.Add(new Item { Nome = name, Baixado = size, Total = 0, Velocidade = speed });
                 }
-                catch { } // sumiu, terminou ou sem acesso: só ignora
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } // sumiu, terminou ou sem acesso: só ignora
             }
             foreach (var k in _seen.Keys.Where(k => !alive.Contains(k)).ToList()) _seen.Remove(k);
             return res.OrderByDescending(i => i.Velocidade).ToList();
@@ -260,7 +260,7 @@ namespace Utilo.Addons.MesaLimpa
                     try { return Marshal.PtrToStringUni(p); } finally { Marshal.FreeCoTaskMem(p); }
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         }
 

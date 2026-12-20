@@ -41,7 +41,7 @@ namespace Utilo
         public static FrameworkElement Glyph(string data, Brush color, double size = 16, double stroke = 1.4)
         {
             Geometry g;
-            try { g = Geometry.Parse(data); } catch { g = Geometry.Parse("M4,4 H16 V16 H4 Z"); }
+            try { g = Geometry.Parse(data); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); g = Geometry.Parse("M4,4 H16 V16 H4 Z"); }
             var p = new Path
             {
                 Data = g, Stroke = color, StrokeThickness = stroke, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
@@ -98,7 +98,7 @@ namespace Utilo
                     else p.Fill = Fill(l[1]);
                     canvas.Children.Add(p);
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             var vb = new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
             Animated(vb, canvas, a.Id);
@@ -511,8 +511,8 @@ namespace Utilo
             {
                 int idx = i;
                 var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
-                it.MouseEnter += (_, __) => { if (it.Tag is not true) it.Background = B("#12FFFFFF"); };
-                it.MouseLeave += (_, __) => { if (it.Tag is not true) it.Background = Brushes.Transparent; };
+                it.MouseEnter += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, B("#12FFFFFF")); };
+                it.MouseLeave += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, Brushes.Transparent); };
                 it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };
                 items[i] = it;
                 row.Children.Add(it);

@@ -38,7 +38,7 @@ namespace Utilo.Addons
 
         public void Dispose()
         {
-            try { Dispatcher?.InvokeShutdown(); } catch { }
+            try { Dispatcher?.InvokeShutdown(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
     }
 
@@ -102,7 +102,7 @@ namespace Utilo.Addons
                 using var p = Process.GetProcessById((int)pid);
                 return p.ProcessName;
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         public static uint ProcessId(IntPtr hwnd) { GetWindowThreadProcessId(hwnd, out uint pid); return pid; }
@@ -167,12 +167,12 @@ namespace Utilo.Addons
                             copy.SetData(f, false, v);
                             any = true;
                         }
-                        catch { }
+                        catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     }
                     return any ? copy : null;
                 }
                 catch (ExternalException) { Thread.Sleep(60); }
-                catch { return null; }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
             }
             return null;
         }

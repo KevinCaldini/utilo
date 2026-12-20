@@ -159,7 +159,7 @@ namespace Utilo.Addons.Animacoes
             if (img == null) { host?.Dispose(); return; }
             if (preset != Minimizar.Tecido) Guardar(h, img);
             RECT? ir = null;
-            try { var done = await Task.WhenAny(icon, Task.Delay(180)); if (done == icon) ir = icon.Result; } catch { }
+            try { var done = await Task.WhenAny(icon, Task.Delay(180)); if (done == icon) ir = icon.Result; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Tocar(mon, img, pl.Frame, ir, preset, false, host.Dispose, () =>
             {
                 // a pinça de tecido não tem volta: o Windows restaura do jeito dele
@@ -189,7 +189,7 @@ namespace Utilo.Addons.Animacoes
             var mon = MonitorAt(new POINT((fr.L + fr.R) / 2, (fr.T + fr.B) / 2));
             var icon = BotaoDaBarra.Procurar(h, mon);
             RECT? ir = null;
-            try { var done = await Task.WhenAny(icon, Task.Delay(120)); if (done == icon) ir = icon.Result; } catch { }
+            try { var done = await Task.WhenAny(icon, Task.Delay(120)); if (done == icon) ir = icon.Result; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Tocar(mon, img, fr, ir, Settings.Current.MinPreset, true, null, () => Mostrar(h));
         }
 
@@ -213,7 +213,7 @@ namespace Utilo.Addons.Animacoes
                 SetWindowLongPtr(h, -20, new IntPtr(ex & ~0x80000L));
                 RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x0001 | 0x0004 | 0x0080 | 0x0400 /*INVALIDATE|ERASE|ALLCHILDREN|FRAME*/);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         /// <summary>Toca no palco. A volta termina com a janela de verdade aparecendo um instante antes do palco sumir.</summary>
@@ -480,8 +480,8 @@ namespace Utilo.Addons.Animacoes
 
         public void Dispose()
         {
-            if (_thumb != IntPtr.Zero) { try { DwmUnregisterThumbnail(_thumb); } catch { } _thumb = IntPtr.Zero; }
-            try { _host?.Dispose(); } catch { }
+            if (_thumb != IntPtr.Zero) { try { DwmUnregisterThumbnail(_thumb); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } _thumb = IntPtr.Zero; }
+            try { _host?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _host = null;
             Imagem = null;
         }
@@ -532,7 +532,7 @@ namespace Utilo.Addons.Animacoes
                 exe = p.MainModule?.FileName;
                 if (exe != null) desc = FileVersionInfo.GetVersionInfo(exe).FileDescription;
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             return Task.Run<RECT?>(() =>
             {
                 try
@@ -581,7 +581,7 @@ namespace Utilo.Addons.Animacoes
                     if (b.IsEmpty || b.Width < 4) continue;
                     list.Add(new Btn { Id = id.Substring(6).Trim(), Name = c.Name ?? "", R = new RECT((int)b.Left, (int)b.Top, (int)b.Right, (int)b.Bottom) });
                 }
-                catch { }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             lock (_lock) { _list = list; _listBar = bar; _at = DateTime.UtcNow; }
             return list;
@@ -603,7 +603,7 @@ namespace Utilo.Addons.Animacoes
                 }
                 finally { Marshal.ReleaseComObject(store); }
             }
-            catch { return null; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

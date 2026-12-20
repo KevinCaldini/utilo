@@ -167,7 +167,7 @@ namespace Utilo
             var dur = TimeSpan.FromMilliseconds(170);
             var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
             var down = new DoubleAnimation(_h + Gap, dur) { EasingFunction = ease };
-            down.Completed += (_, __) => { try { Close(); } catch { } };
+            down.Completed += (_, __) => { try { Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             _counter.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-(_h + Gap), dur) { EasingFunction = ease });
             _slide.BeginAnimation(TranslateTransform.YProperty, down);
         }

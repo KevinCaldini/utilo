@@ -65,16 +65,16 @@ namespace Utilo.Addons.Cartao
                     var root = d.RootDirectory.FullName;
                     if (_drives.ContainsKey(root)) continue;
                     string label;
-                    try { label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Pendrive" : d.VolumeLabel; } catch { label = "Pendrive"; }
+                    try { label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Pendrive" : d.VolumeLabel; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); label = "Pendrive"; }
                     var drv = new Drive { Root = root, Label = label + " (" + root.TrimEnd('\\') + ")" };
                     _drives[root] = drv;
                     Task.Run(() => Index(drv));
                 }
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
-        static bool SafeReady(DriveInfo d) { try { return d.IsReady; } catch { return false; } }
+        static bool SafeReady(DriveInfo d) { try { return d.IsReady; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; } }
 
         void Index(Drive drv)
         {
@@ -106,7 +106,7 @@ namespace Utilo.Addons.Cartao
             {
                 foreach (var (path, at) in _queue.GetConsumingEnumerable(_cts.Token))
                 {
-                    try { Handle(path, at); } catch { }
+                    try { Handle(path, at); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 }
             }
             catch (OperationCanceledException) { }
@@ -140,13 +140,13 @@ namespace Utilo.Addons.Cartao
                 while (DateTime.UtcNow < until && !_cts.IsCancellationRequested)
                 {
                     long len;
-                    try { len = new FileInfo(path).Length; } catch { return; }
+                    try { len = new FileInfo(path).Length; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
                     if (len == best.Size && len == last) break;
                     if (len > best.Size) return;
                     last = len;
                     Thread.Sleep(1000);
                 }
-                try { if (new FileInfo(path).Length != best.Size) return; } catch { return; }
+                try { if (new FileInfo(path).Length != best.Size) return; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
             }
             Origin.WriteUsb(path, from.Label, best.Path);
         }
@@ -155,7 +155,7 @@ namespace Utilo.Addons.Cartao
         {
             _cts.Cancel();
             _poll?.Dispose();
-            foreach (var w in _watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch { } }
+            foreach (var w in _watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _watchers.Clear();
             _drives.Clear();
         }

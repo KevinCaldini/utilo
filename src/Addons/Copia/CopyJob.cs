@@ -73,7 +73,7 @@ namespace Utilo.Addons.Copia
         void Add(string src, string dst)
         {
             long size = 0;
-            try { size = new FileInfo(src).Length; } catch { }
+            try { size = new FileInfo(src).Length; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             Items.Add(new CopyItem { Source = src, Dest = dst, Size = size });
         }
 
@@ -84,10 +84,10 @@ namespace Utilo.Addons.Copia
             {
                 var d = stack.Pop();
                 string[] subs;
-                try { subs = Directory.GetDirectories(d); } catch { continue; }
+                try { subs = Directory.GetDirectories(d); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                 foreach (var s in subs)
                 {
-                    try { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; } catch { continue; }
+                    try { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                     yield return s;
                     stack.Push(s);
                 }
@@ -99,7 +99,7 @@ namespace Utilo.Addons.Copia
             foreach (var d in new[] { root }.Concat(SafeDirs(root)))
             {
                 string[] files;
-                try { files = Directory.GetFiles(d); } catch { continue; }
+                try { files = Directory.GetFiles(d); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                 foreach (var f in files) yield return f;
             }
         }
@@ -113,7 +113,7 @@ namespace Utilo.Addons.Copia
         void Run(List<CopyItem> list)
         {
             Finished = false;
-            foreach (var f in Folders) { try { Directory.CreateDirectory(f); } catch { } }
+            foreach (var f in Folders) { try { Directory.CreateDirectory(f); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             var buf = new byte[1 << 20];
             foreach (var it in list)
             {
@@ -158,7 +158,7 @@ namespace Utilo.Addons.Copia
                 }
             }
             if (Move && !_cts.IsCancellationRequested && list.All(i => i.Done))
-                foreach (var r in SourceRoots.Where(Directory.Exists)) { try { DeleteEmptyDirs(r); } catch { } }
+                foreach (var r in SourceRoots.Where(Directory.Exists)) { try { DeleteEmptyDirs(r); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             Current = null;
             Finished = true;
         }
@@ -190,7 +190,7 @@ namespace Utilo.Addons.Copia
                 File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(src));
                 File.SetAttributes(tmp, File.GetAttributes(src) & ~FileAttributes.ReadOnly);
             }
-            catch { }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             if (Verify)
             {
@@ -215,7 +215,7 @@ namespace Utilo.Addons.Copia
             DoneBytes = startBytes + size;
         }
 
-        static void TryDelete(string f) { try { File.Delete(f); } catch { } }
+        static void TryDelete(string f) { try { File.Delete(f); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
 
         static void DeleteEmptyDirs(string root)
         {

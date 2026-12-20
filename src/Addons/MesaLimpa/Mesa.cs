@@ -206,21 +206,21 @@ namespace Utilo.Addons.MesaLimpa
         static void Soltar()
         {
             if (_telas.Count == 0) return;
-            foreach (var w in _ativos) { try { w.Parar(); } catch { } }
+            foreach (var w in _ativos) { try { w.Parar(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _ativos.Clear();
             foreach (var t in _telas)
             {
-                try { t.Gif?.Stop(); } catch { }
-                try { Alfa.Esquecer(t.Win); t.Win.Content = null; t.Win.Close(); } catch { }
+                try { t.Gif?.Stop(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                try { Alfa.Esquecer(t.Win); t.Win.Content = null; t.Win.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             _telas.Clear();
             _closing = false;
             Fechou?.Invoke();
             // a Moldura de Tela (se ligada) volta para a frente
-            try { (AppDomain.CurrentDomain.GetData("Utilo.Moldura.Reafirmar") as Action)?.Invoke(); } catch { }
+            try { (AppDomain.CurrentDomain.GetData("Utilo.Moldura.Reafirmar") as Action)?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // as imagens grandes do fundo foram soltas: a memória volta ao Windows
             var aliviar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            aliviar.Tick += (_, __) => { aliviar.Stop(); try { (AppDomain.CurrentDomain.GetData("Utilo.Aliviar") as Action)?.Invoke(); } catch { } };
+            aliviar.Tick += (_, __) => { aliviar.Stop(); try { (AppDomain.CurrentDomain.GetData("Utilo.Aliviar") as Action)?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             aliviar.Start();
         }
 

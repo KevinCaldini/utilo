@@ -76,7 +76,7 @@ namespace Utilo.Addons.HistoricoPC
             while (_now.TryDequeue(out _)) { }
             while (_idle.TryDequeue(out _)) { }
             _queued.Clear();
-            try { File.Delete(FilePath); } catch { }
+            try { File.Delete(FilePath); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             CountChanged?.Invoke();
         }
 
@@ -185,7 +185,7 @@ namespace Utilo.Addons.HistoricoPC
                         if (!_running) return;
                         if (!IsImage(p)) continue;
                         long m;
-                        try { m = File.GetLastWriteTimeUtc(p).Ticks; } catch { continue; }
+                        try { m = File.GetLastWriteTimeUtc(p).Ticks; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); continue; }
                         lock (_lock) if (_map.TryGetValue(p, out var e) && e.M == m) continue;
                         if (_queued.TryAdd(p, 0)) _idle.Enqueue(p);
                     }
@@ -198,7 +198,7 @@ namespace Utilo.Addons.HistoricoPC
         {
             FileInfo fi;
             try { fi = new FileInfo(path); if (!fi.Exists || fi.Length < 1024 || fi.Length > 40L * 1024 * 1024) return; }
-            catch { return; }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
             long m = fi.LastWriteTimeUtc.Ticks;
             lock (_lock) if (_map.TryGetValue(path, out var old) && old.M == m) return;
 
@@ -253,7 +253,7 @@ while(($line=$in.ReadLine()) -ne $null){
   $res=Await ($engine.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
   $t=($res.Lines|%{$_.Text}) -join ' '
   $out.WriteLine('OK'+[char]9+($t -replace '[\r\n\t]',' '))
- }catch{
+ }catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha);
   $out.WriteLine('ERR'+[char]9+($_.Exception.Message -replace '[\r\n\t]',' '))
  }finally{ if($stream -ne $null){$stream.Dispose()} }
  $out.Flush()
@@ -298,7 +298,7 @@ while(($line=$in.ReadLine()) -ne $null){
                     StandardOutputEncoding = new UTF8Encoding(false), StandardInputEncoding = new UTF8Encoding(false)
                 };
                 _ps = Process.Start(psi);
-                try { _ps.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+                try { _ps.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 _ps.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Shell.Log("leitor (erro): " + e.Data); };
                 _ps.BeginErrorReadLine();
                 var t = _ps.StandardOutput.ReadLineAsync();
@@ -319,9 +319,9 @@ while(($line=$in.ReadLine()) -ne $null){
         {
             var p = _ps; _ps = null;
             if (p == null) return;
-            try { p.StandardInput.Close(); } catch { }
-            try { if (!p.WaitForExit(1500)) p.Kill(); } catch { }
-            try { p.Dispose(); } catch { }
+            try { p.StandardInput.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { if (!p.WaitForExit(1500)) p.Kill(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { p.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
         // ---------------- PC parado ----------------
