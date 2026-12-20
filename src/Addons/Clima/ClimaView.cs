@@ -41,6 +41,18 @@ namespace Utilo.Addons.Clima
                 var title = new TextBlock { Text = "Clima na Tela", Margin = new Thickness(12, 0, 8, 1) };
                 title.SetResourceReference(StyleProperty, "PageTitle");
                 Grid.SetColumn(title, 1); head.Children.Add(title);
+                // canto direito: recomeçar o efeito e abrir a tela completa no Utilo
+                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -4, -4, -4) };
+                acts.Children.Add(IconBtn("\uE72C", "Resetar efeito", Clima.Reiniciar));
+                acts.Children.Add(IconBtn("\uE713", "Configurações", () =>
+                {
+                    var abrir = AppDomain.CurrentDomain.GetData("Utilo.AbrirConfig") as Action<string>;
+                    if (abrir == null) return;
+                    _panel.HidePanel();
+                    abrir("clima");
+                }));
+                Grid.SetColumn(acts, 2); head.Children.Add(acts);
                 root.Children.Add(head);
                 _scroll = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
                 _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
@@ -74,30 +86,48 @@ namespace Utilo.Addons.Clima
 
             _page.Children.Add(Section("Efeito"));
             _page.Children.Add(Card(Options(c.Efeito, id => { c.Efeito = id; Save(true); Fill(); },
-                ("neve", "Neve", Glyph("\uE9C9", 15, "#BFE3FF")),
-                ("chuva", "Chuva", Glyph("\uE9E6", 15, "#4CC2FF")))));
+                ("neve", "Neve", Vetor(IconeFloco, "#BFE3FF", true)),
+                ("chuva", "Chuva", Vetor(IconeGota, "#4CC2FF", false)))));
 
             _page.Children.Add(Section("Onde aparece"));
-            _page.Children.Add(Card(Options(c.Visibilidade, id => { c.Visibilidade = id; Save(true); },
+            _page.Children.Add(Card(Options(c.Visibilidade, id => { c.Visibilidade = id; Save(true); Fill(); },
                 ("todas", "Todas as telas (incluindo tela cheia / F11)", Glyph("\uE740", 15, "#A78BFA")),
                 ("maximizadas", "Apenas janelas maximizadas e Área de Trabalho", Glyph("\uE922", 15, "#5EEAD4")),
                 ("desktop", "Apenas a Área de Trabalho do Windows", Glyph("\uE7F4", 15, "#FCD34D")))));
 
+            // modo desempenho: não combina com "todas as telas" (que mostra o efeito justamente na tela cheia)
+            _page.Children.Add(Section("Desempenho"));
+            var perf = new StackPanel();
+            bool todas = c.Visibilidade == "todas";
+            var r1 = SwitchRow("Modo desempenho: pausar com tela cheia e jogos", c.Desempenho && !todas, on => { c.Desempenho = on; Save(false); Clima.Aplicar(); Fill(); });
+            r1.IsEnabled = !todas; if (todas) r1.Opacity = 0.45;
+            perf.Children.Add(r1);
+            if (c.Desempenho && !todas)
+                perf.Children.Add(SwitchRow("Pausar também com janela maximizada", c.DesempenhoMaximizadas, on => { c.DesempenhoMaximizadas = on; Save(false); Clima.Aplicar(); }));
+            if (todas)
+                perf.Children.Add(new TextBlock
+                {
+                    Text = "Para ligar o modo desempenho, troque \u201cTodas as telas\u201d em Onde aparece por outra opção.",
+                    FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)),
+                });
+            _page.Children.Add(Card(perf));
+
             if (c.Efeito == "neve")
             {
-                _page.Children.Add(Section("Neve"));
+                _page.Children.Add(Section("Ajustes de Neve"));
                 var sp = new StackPanel();
                 sp.Children.Add(Choice("Velocidade", new[] { ("Lenta", 0.6), ("Normal", 1.0), ("Rápida", 1.6) }, c.NeveVelocidade, v => { c.NeveVelocidade = v; Save(true); }));
-                sp.Children.Add(Choice("Quantidade", new[] { ("Pouca", 0.6), ("Média", 1.0), ("Muita", 1.7) }, c.NeveDensidade, v => { c.NeveDensidade = v; Save(false); }));
+                sp.Children.Add(Choice("Quantidade", new[] { ("Pouca", 0.6), ("Média", 1.0), ("Muita", 2.4) }, c.NeveDensidade, v => { c.NeveDensidade = v; Save(false); }));
                 sp.Children.Add(Choice("Detalhe dos flocos", new[] { ("16 px", 16.0), ("32 px", 32.0), ("64 px", 64.0) }, c.NeveResolucao, v => { c.NeveResolucao = (int)v; Save(true); }));
                 sp.Children.Add(Stepper("Altura do monte", () => c.NeveAltura, v => { c.NeveAltura = v; Save(true); }, 20, 150, 10));
-                var b = Pill("Testar queda", "\uE74B", Clima.Resetar); b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
+                var b = PillV("Testar queda", Vetor(IconeQueda, null, true, 13), Clima.Resetar); b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
                 sp.Children.Add(b);
                 _page.Children.Add(Card(sp));
             }
             else
             {
-                _page.Children.Add(Section("Chuva"));
+                _page.Children.Add(Section("Ajustes de Chuva"));
                 var sp = new StackPanel();
                 sp.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); Fill(); }));
                 sp.Children.Add(Choice("Intensidade", new[] { ("Leve", 0.6), ("Média", 1.0), ("Forte", 1.8) }, c.ChuvaIntensidade, v => { c.ChuvaIntensidade = v; Save(false); }));
@@ -105,7 +135,7 @@ namespace Utilo.Addons.Clima
                 if (c.ChuvaPoca)
                 {
                     sp.Children.Add(Stepper("Altura máxima da poça", () => c.ChuvaAltura, v => { c.ChuvaAltura = v; Save(true); }, 10, 80, 10));
-                    var b = Pill("Esvaziar poça", "\uE74B", Clima.Resetar); b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
+                    var b = PillV("Esvaziar poça", Vetor(IconeQueda, null, true, 13), Clima.Resetar); b.Margin = new Thickness(0, 10, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left;
                     sp.Children.Add(b);
                 }
                 _page.Children.Add(Card(sp));
@@ -120,13 +150,14 @@ namespace Utilo.Addons.Clima
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = label, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            // botões de largura igual, e o grupo com a mesma largura em todas as linhas (bordas alinhadas)
+            var sp = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = items.Length, Width = 216, VerticalAlignment = VerticalAlignment.Center };
             int best = 0;
             for (int i = 1; i < items.Length; i++) if (Math.Abs(items[i].v - current) < Math.Abs(items[best].v - current)) best = i;
             for (int i = 0; i < items.Length; i++)
             {
                 var (text, v) = items[i];
-                var b = new Button { Content = new TextBlock { Text = text, FontSize = 12 }, Cursor = Cursors.Hand, Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(10, 3, 10, 4), MinHeight = 26 };
+                var b = new Button { Content = new TextBlock { Text = text, FontSize = 12 }, Cursor = Cursors.Hand, Margin = new Thickness(i == 0 ? 0 : 2, 0, i == items.Length - 1 ? 0 : 2, 0), Padding = new Thickness(4, 3, 4, 4), MinHeight = 26, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
                 b.SetResourceReference(StyleProperty, i == best ? "AccentPill" : "Pill");
                 b.Click += (_, __) => { pick(v); Fill(); };
                 sp.Children.Add(b);
@@ -196,6 +227,38 @@ namespace Utilo.Addons.Clima
             b.Click += (_, __) => click();
             return b;
         }
+
+        static Button PillV(string text, FrameworkElement icon, Action click)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            icon.Margin = new Thickness(0, 1, 8, 0);
+            sp.Children.Add(icon);
+            sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Button { Content = sp, Cursor = Cursors.Hand };
+            b.SetResourceReference(StyleProperty, "Pill");
+            b.Click += (_, __) => click();
+            return b;
+        }
+
+        /// <summary>Ícone desenhado (não depende de fonte): traço ou preenchimento, na cor dada (ou na do texto).</summary>
+        static FrameworkElement Vetor(string data, string color, bool stroke, double size = 16)
+        {
+            var path = new System.Windows.Shapes.Path { Data = Geometry.Parse(data), Stretch = Stretch.Uniform, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            Brush br = color != null ? new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)) : null;
+            if (stroke)
+            {
+                path.StrokeThickness = 1.5; path.StrokeStartLineCap = PenLineCap.Round; path.StrokeEndLineCap = PenLineCap.Round; path.StrokeLineJoin = PenLineJoin.Round;
+                if (br != null) path.Stroke = br;
+                else path.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Control), 1) });
+            }
+            else path.Fill = br;
+            return path;
+        }
+
+        // floco de seis pontas, gota, e "queda até a linha" (flocos descendo até a beira)
+        const string IconeFloco = "M10,1.5 V18.5 M2.6,5.75 L17.4,14.25 M2.6,14.25 L17.4,5.75 M8,3 L10,5 L12,3 M8,17 L10,15 L12,17 M3.3,8.4 L5.9,7.8 L5.1,5.2 M16.7,11.6 L14.1,12.2 L14.9,14.8 M3.3,11.6 L5.9,12.2 L5.1,14.8 M16.7,8.4 L14.1,7.8 L14.9,5.2";
+        const string IconeGota = "M10,1.8 C10,1.8 4.2,8.6 4.2,12.6 A5.8,5.8 0 0 0 15.8,12.6 C15.8,8.6 10,1.8 10,1.8 Z";
+        const string IconeQueda = "M10,2.5 V12.5 M6.5,9 L10,12.5 L13.5,9 M3,17 H17 M4,3.5 V4.5 M16,5.5 V6.5";
 
         static Button IconBtn(string glyph, string tip, Action click)
         {

@@ -13,7 +13,7 @@ namespace Utilo.Addons.MesaLimpa
         public string Id { get; set; }
         public bool Ligado { get; set; } = true;
         public int Ordem { get; set; }
-        /// <summary>"esquerda" ou "direita".</summary>
+        /// <summary>"esquerda", "centro" ou "direita".</summary>
         public string Lado { get; set; } = "esquerda";
     }
 
@@ -43,6 +43,8 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>Vidro fosco (desfoque) por cima do fundo.</summary>
         public bool Vidro { get; set; } = true;
         public List<WidgetCfg> Widgets { get; set; } = new();
+        /// <summary>Altura de todos os widgets juntos: "topo", "meio" ou "embaixo".</summary>
+        public string WidgetsVertical { get; set; } = "embaixo";
 
         public void Clamp()
         {
@@ -51,6 +53,7 @@ namespace Utilo.Addons.MesaLimpa
             if (Versao < 2) { if (Fundo is null or "tela") Fundo = "papel"; Versao = 2; }
             if (Fundo is not ("tela" or "imagem" or "gif")) Fundo = "papel";
             if (Saida is not "clique") Saida = "mouse";
+            if (WidgetsVertical is not ("topo" or "meio")) WidgetsVertical = "embaixo";
             if (!Animacoes.Presets.ContainsKey(Animacao ?? "")) Animacao = "fade";
             Widgets ??= new();
             Widgets.RemoveAll(w => w == null || string.IsNullOrEmpty(w.Id));
@@ -59,7 +62,7 @@ namespace Utilo.Addons.MesaLimpa
                 if (!Widgets.Any(x => x.Id == w.Id))
                     Widgets.Add(new WidgetCfg { Id = w.Id, Ligado = true, Ordem = Widgets.Count, Lado = w.LadoPadrao });
             var ord = Widgets.OrderBy(w => w.Ordem).ToList();
-            for (int i = 0; i < ord.Count; i++) { ord[i].Ordem = i; if (ord[i].Lado is not "direita") ord[i].Lado = "esquerda"; }
+            for (int i = 0; i < ord.Count; i++) { ord[i].Ordem = i; if (ord[i].Lado is not ("direita" or "centro")) ord[i].Lado = "esquerda"; }
             Widgets = ord;
         }
     }

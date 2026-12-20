@@ -113,44 +113,61 @@ namespace Utilo
             var clip = new Border { ClipToBounds = true, Child = items, Visibility = open ? Visibility.Visible : Visibility.Collapsed };
             outer.Children.Add(clip);
 
-            bool busy = false;
-            head.MouseLeftButtonUp += (_, __) =>
+            // um clique = uma troca: só conta o soltar de um clique que começou na própria pasta, nunca durante a
+            // animação nem logo depois de outra troca (clique duplo não abre e fecha)
+            bool busy = false, pressed = false;
+            DateTime last = DateTime.MinValue;
+            // abrir a pasta nunca rola a página sozinho (o título "Meus Apps" e a pasta ficam onde estão)
+            outer.RequestBringIntoView += (_, e) => e.Handled = true;
+            head.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
+            head.MouseLeave += (_, __) => pressed = false;
+            head.MouseLeftButtonUp += (_, e) =>
             {
-                if (busy) return;
+                e.Handled = true;
+                if (!pressed) return;
+                pressed = false;
+                if (busy || (DateTime.UtcNow - last).TotalMilliseconds < 350) return;
                 busy = true;
+                last = DateTime.UtcNow;
                 bool opening = !App.Config.OpenCategories.Contains(cat.Id);
                 App.Config.OpenCategories.Remove(cat.Id);
                 if (opening) App.Config.OpenCategories.Add(cat.Id);
-                App.Config.Save();
+                Dispatcher.BeginInvoke(new Action(App.Config.Save), System.Windows.Threading.DispatcherPriority.Background); // grava depois, sem travar a animação
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                var d = TimeSpan.FromMilliseconds(opening ? 260 : 200);
+                var d = TimeSpan.FromMilliseconds(opening ? 210 : 170);
                 chevRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(opening ? 90 : 0, d) { EasingFunction = ease });
+                double from = clip.Visibility == Visibility.Visible ? clip.ActualHeight : 0;
+                clip.BeginAnimation(HeightProperty, null); // cancela qualquer animação anterior
                 if (opening)
                 {
+                    clip.Height = from;
                     clip.Visibility = Visibility.Visible;
-                    items.Measure(new Size(Math.Max(1, outer.ActualWidth), double.PositiveInfinity));
-                    double h = items.DesiredSize.Height;
-                    var a = new DoubleAnimation(0, h, d) { EasingFunction = ease };
-                    a.Completed += (_, ___) => { clip.BeginAnimation(HeightProperty, null); clip.Height = double.NaN; busy = false; };
-                    clip.BeginAnimation(HeightProperty, a);
-                    // os cards descem um atrás do outro
+                    items.Measure(new Size(Math.Max(1, outer.ActualWidth - items.Margin.Left - items.Margin.Right), double.PositiveInfinity));
+                    double h = items.DesiredSize.Height + items.Margin.Top + items.Margin.Bottom;
+                    var an = new DoubleAnimation(from, h, d) { EasingFunction = ease };
+                    an.Completed += (_, ___) => { clip.BeginAnimation(HeightProperty, null); clip.Height = double.NaN; busy = false; };
+                    clip.BeginAnimation(HeightProperty, an);
+                    // os cards aparecem suaves, um logo depois do outro (só opacidade e um deslize curto)
                     int i = 0;
                     foreach (FrameworkElement c in items.Children)
                     {
-                        var tt = new TranslateTransform(0, -8);
-                        c.RenderTransform = tt; c.Opacity = 0;
-                        var delay = TimeSpan.FromMilliseconds(30 + i * 35);
-                        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-8, 0, TimeSpan.FromMilliseconds(220)) { BeginTime = delay, EasingFunction = ease });
-                        c.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { BeginTime = delay });
+                        if (c.RenderTransform is not TranslateTransform tt) c.RenderTransform = tt = new TranslateTransform();
+                        var delay = TimeSpan.FromMilliseconds(Math.Min(120, i * 25));
+                        tt.Y = 0;
+                        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-6, 0, TimeSpan.FromMilliseconds(180 + delay.TotalMilliseconds)) { EasingFunction = ease });
+                        var fade = new DoubleAnimationUsingKeyFrames();
+                        fade.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+                        fade.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(delay)));
+                        fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(delay + TimeSpan.FromMilliseconds(160))));
+                        c.BeginAnimation(OpacityProperty, fade);
                         i++;
                     }
                 }
                 else
                 {
-                    var a = new DoubleAnimation(clip.ActualHeight, 0, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-                    a.Completed += (_, ___) => { clip.Visibility = Visibility.Collapsed; clip.BeginAnimation(HeightProperty, null); clip.Height = double.NaN; busy = false; };
-                    clip.BeginAnimation(HeightProperty, a);
-                    items.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(160)) { FillBehavior = FillBehavior.Stop });
+                    var an = new DoubleAnimation(from, 0, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+                    an.Completed += (_, ___) => { clip.Visibility = Visibility.Collapsed; clip.BeginAnimation(HeightProperty, null); clip.Height = double.NaN; busy = false; };
+                    clip.BeginAnimation(HeightProperty, an);
                 }
             };
             return outer;
@@ -225,6 +242,13 @@ namespace Utilo
 
         Addon _cfgFor;
         MediaElement _cfgVideo;
+
+        /// <summary>Abre a tela da extensão (pedido de fora, como a engrenagem do painel dela).</summary>
+        public void ShowConfig(Addon a)
+        {
+            if (a == null || !a.Installed) return;
+            OpenConfig(a);
+        }
 
         void OpenConfig(Addon a)
         {

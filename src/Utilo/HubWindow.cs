@@ -13,6 +13,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
+using System.Windows.Threading;
 using Path = System.Windows.Shapes.Path;
 
 namespace Utilo
@@ -44,8 +45,16 @@ namespace Utilo
         {
             _app = app;
             Title = "Utilo";
-            Width = 1000; Height = 680; MinWidth = 760; MinHeight = 520;
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            MinWidth = 760; MinHeight = 520;
+            // tamanho ao abrir: ~81% da largura e ~83% da altura da área livre da tela (sem a barra), centralizada;
+            // um tamanho escolhido à mão depois disso (formato 2) é lembrado, se ainda couber na tela
+            var wa = SystemParameters.WorkArea;
+            double w = Math.Round(wa.Width * 0.81), h = Math.Round(wa.Height * 0.83);
+            var cfg = App.Config;
+            if (cfg.HubSizeVer == 2 && cfg.HubW >= MinWidth && cfg.HubH >= MinHeight && cfg.HubW <= wa.Width && cfg.HubH <= wa.Height) { w = cfg.HubW; h = cfg.HubH; }
+            Width = Math.Max(MinWidth, Math.Min(w, wa.Width)); Height = Math.Max(MinHeight, Math.Min(h, wa.Height));
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = wa.Left + (wa.Width - Width) / 2; Top = wa.Top + (wa.Height - Height) / 2;
             Background = Ui.B("#202020");
             FontFamily = Ui.Font; FontSize = 13; Foreground = Ui.B("#F2F2F2");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
@@ -135,7 +144,8 @@ namespace Utilo
 
         public void BringUp(string page)
         {
-            if (page != null || _page == null) Go(page ?? "loja", animate: _page != null && IsVisible);
+            _dormir?.Stop();
+            if (page != null || _page == null) Go(page ?? "loja", animate: _page != null && IsVisible && _view != null);
             else if (!IsVisible) Refresh(); // estava escondida: mostra o estado de agora
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             // a troca de tema pode ter deixado ShowActivated = false; com a janela maximizada o WPF
@@ -173,12 +183,42 @@ namespace Utilo
             if (old.WindowState == WindowState.Maximized) WindowState = WindowState.Maximized;
         }
 
+        DispatcherTimer _dormir;
+
         void HideHub()
         {
             ClosePanel(true);
             CloseExpand(true);
             CloseDialog();
+            LembrarTamanho();
             Hide();
+            // escondida por um tempo: solta as telas montadas (vídeos, imagens, cards) e devolve a memória;
+            // ao abrir de novo, a página é montada outra vez
+            _dormir ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _dormir.Tick -= Dormir; _dormir.Tick += Dormir;
+            _dormir.Stop(); _dormir.Start();
+        }
+
+        void Dormir(object s, EventArgs e)
+        {
+            _dormir.Stop();
+            if (IsVisible || _disposed) return;
+            StopConfigVideo();
+            _host.Children.Clear();
+            _view = null;
+            Memoria.Aliviar();
+        }
+
+        /// <summary>Tamanho mudado à mão: lembra para a próxima vez (só se for diferente do padrão).</summary>
+        void LembrarTamanho()
+        {
+            if (WindowState != WindowState.Normal) return;
+            var wa = SystemParameters.WorkArea;
+            double dw = Math.Round(wa.Width * 0.81), dh = Math.Round(wa.Height * 0.83);
+            if (Math.Abs(ActualWidth - dw) < 4 && Math.Abs(ActualHeight - dh) < 4 && App.Config.HubSizeVer != 2) return;
+            if (Math.Abs(App.Config.HubW - ActualWidth) < 1 && Math.Abs(App.Config.HubH - ActualHeight) < 1 && App.Config.HubSizeVer == 2) return;
+            App.Config.HubW = Math.Round(ActualWidth); App.Config.HubH = Math.Round(ActualHeight); App.Config.HubSizeVer = 2;
+            App.Config.Save();
         }
 
         void OnKey(object s, KeyEventArgs e)

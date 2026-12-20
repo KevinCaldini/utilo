@@ -54,7 +54,8 @@ namespace Utilo.Addons.MesaLimpa
         public static TextBlock T(string text, double size, double opacity = 1, FontWeight? weight = null, FontFamily font = null) => new()
         {
             Text = text, FontSize = size, Foreground = Brushes.White, Opacity = opacity, FontWeight = weight ?? FontWeights.Normal, FontFamily = font ?? Text,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.35 },
+            // contorno escuro fino e uma sombra bem curta e leve (separa do fundo claro sem borrão em volta)
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 3, ShadowDepth = 0, Opacity = 0.42, RenderingBias = System.Windows.Media.Effects.RenderingBias.Quality },
         };
 
         /// <summary>Cartão de vidro bem leve (borda fina e um véu branco quase transparente).</summary>

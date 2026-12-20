@@ -129,13 +129,23 @@ namespace Utilo.Addons.MesaLimpa
             // ---- widgets
             _page.Children.Add(Section("Widgets"));
             var wl = new StackPanel();
+            // posição de todos os widgets juntos, na altura da tela
+            var vg = new Grid { MinHeight = 34, Margin = new Thickness(0, 0, 0, 6) };
+            vg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            vg.ColumnDefinitions.Add(new ColumnDefinition());
+            vg.Children.Add(new TextBlock { Text = "Posição na tela", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) });
+            var vs = Segmentos(c.WidgetsVertical, new[] { ("topo", "Topo"), ("meio", "Meio"), ("embaixo", "Embaixo") }, id => { c.WidgetsVertical = id; Settings.Touch(); Fill(); }, new Thickness(0));
+            vs.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(vs, 1); vg.Children.Add(vs);
+            wl.Children.Add(vg);
+            wl.Children.Add(Divider());
             var ordered = c.Widgets.OrderBy(w => w.Ordem).ToList();
             for (int i = 0; i < ordered.Count; i++)
             {
                 var wc = ordered[i];
                 var def = WidgetRegistry.Find(wc.Id);
                 if (def == null) continue;
-                if (wl.Children.Count > 0) wl.Children.Add(Divider());
+                if (i > 0) wl.Children.Add(Divider());
                 wl.Children.Add(WidgetRow(def, wc, i, ordered.Count));
             }
             _page.Children.Add(Card(wl));
@@ -262,43 +272,53 @@ namespace Utilo.Addons.MesaLimpa
 
         // ---------------- widgets ----------------
 
+        /// <summary>
+        /// Uma linha por widget: em cima o ícone, o nome inteiro, as setas de ordem e o liga/desliga; embaixo os três
+        /// lados (Esquerda | Centro | Direita) em botões de largura igual.
+        /// </summary>
         FrameworkElement WidgetRow(IMesaWidget def, WidgetCfg wc, int index, int count)
         {
-            var c = Settings.Current;
-            var g = new Grid { MinHeight = 40 };
+            var sp = new StackPanel { Margin = new Thickness(0, 2, 0, 4) };
+            var g = new Grid { MinHeight = 36 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var ic = Glyph(def.Glyph, 15, "#4CC2FF"); ic.Width = 20; ic.Margin = new Thickness(0, 0, 12, 0);
             g.Children.Add(ic);
-            var name = new TextBlock { Text = def.Nome, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new TextBlock { Text = def.Nome, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
             Grid.SetColumn(name, 1); g.Children.Add(name);
-
-            // lado: Esquerda | Direita
-            var side = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-            foreach (var (id, text) in new[] { ("esquerda", "Esquerda"), ("direita", "Direita") })
-            {
-                var b = new Button { Content = new TextBlock { Text = text, FontSize = 12 }, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(10, 3, 10, 4), MinHeight = 26 };
-                b.SetResourceReference(StyleProperty, wc.Lado == id ? "AccentPill" : "Pill");
-                b.Click += (_, __) => { wc.Lado = id; Settings.Touch(); Fill(); };
-                side.Children.Add(b);
-            }
-            Grid.SetColumn(side, 2); g.Children.Add(side);
 
             var order = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var up = IconBtn("\uE70E", "Subir", () => Swap(wc, -1)); up.IsEnabled = index > 0; up.Opacity = index > 0 ? 1 : 0.35;
             var down = IconBtn("\uE70D", "Descer", () => Swap(wc, 1)); down.IsEnabled = index < count - 1; down.Opacity = index < count - 1 ? 1 : 0.35;
             order.Children.Add(up); order.Children.Add(down);
-            Grid.SetColumn(order, 3); g.Children.Add(order);
+            Grid.SetColumn(order, 2); g.Children.Add(order);
 
             var sw = new CheckBox { IsChecked = wc.Ligado, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
             sw.SetResourceReference(StyleProperty, "Switch");
             sw.Checked += (_, __) => { wc.Ligado = true; Settings.Touch(); };
             sw.Unchecked += (_, __) => { wc.Ligado = false; Settings.Touch(); };
-            Grid.SetColumn(sw, 4); g.Children.Add(sw);
-            return g;
+            Grid.SetColumn(sw, 3); g.Children.Add(sw);
+            sp.Children.Add(g);
+
+            sp.Children.Add(Segmentos(wc.Lado, new[] { ("esquerda", "Esquerda"), ("centro", "Centro"), ("direita", "Direita") }, id => { wc.Lado = id; Settings.Touch(); Fill(); }, new Thickness(32, 4, 0, 0)));
+            return sp;
+        }
+
+        /// <summary>Grupo de botões de largura igual (um escolhido em azul).</summary>
+        FrameworkElement Segmentos(string atual, (string id, string text)[] itens, Action<string> pick, Thickness margin)
+        {
+            var ug = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = itens.Length, Margin = margin };
+            for (int i = 0; i < itens.Length; i++)
+            {
+                var (id, text) = itens[i];
+                var b = new Button { Content = new TextBlock { Text = text, FontSize = 12 }, Cursor = Cursors.Hand, Margin = new Thickness(i == 0 ? 0 : 2, 0, i == itens.Length - 1 ? 0 : 2, 0), Padding = new Thickness(4, 3, 4, 4), MinHeight = 26, HorizontalContentAlignment = HorizontalAlignment.Center };
+                b.SetResourceReference(StyleProperty, atual == id ? "AccentPill" : "Pill");
+                b.Click += (_, __) => pick(id);
+                ug.Children.Add(b);
+            }
+            return ug;
         }
 
         void Swap(WidgetCfg wc, int dir)

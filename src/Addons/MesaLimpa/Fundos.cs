@@ -330,7 +330,7 @@ namespace Utilo.Addons.MesaLimpa
                     conv.CopyPixels(buf, w * 4, 0);
                     r = Desfocado(buf, w, h, Math.Max(2, w / 64));
                 }
-                lock (_lock) { _chaveCache = chave; _cache = new() { [path] = r }; }
+                // não guarda a imagem: com a Mesa Limpa fora da tela, nada dela fica na memória
                 return r;
             }
             catch (Exception ex) { Shell.Log("imagem de fundo: " + ex.Message); return null; }
@@ -419,8 +419,42 @@ namespace Utilo.Addons.MesaLimpa
                 Caixa(px, tmp, w, h, r, true);
                 Caixa(tmp, px, w, h, r, false);
             }
-            for (int i = 0; i < px.Length; i++) px[i] |= 0xFF000000;
-            var s = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
+            // Esticar 8x direto na tela deixa um quadriculado leve (a interpolação linear "quebra" a cada pixel
+            // pequeno). Aqui a imagem é ampliada 4x com interpolação suave, alisada mais uma vez e recebe um
+            // pontilhado de 1 nível (sem faixas no degradê); na tela, o resto da ampliação é só 2x.
+            const int k = 4;
+            int bw = w * k, bh = h * k;
+            var big = new uint[bw * bh];
+            for (int y = 0; y < bh; y++)
+            {
+                double fy = (y + 0.5) / k - 0.5;
+                int y0 = Math.Clamp((int)Math.Floor(fy), 0, h - 1), y1 = Math.Min(h - 1, y0 + 1);
+                double ty = Math.Clamp(fy - y0, 0, 1);
+                ty = ty * ty * (3 - 2 * ty); // curva suave entre os pontos (sem quinas)
+                for (int x = 0; x < bw; x++)
+                {
+                    double fx = (x + 0.5) / k - 0.5;
+                    int x0 = Math.Clamp((int)Math.Floor(fx), 0, w - 1), x1 = Math.Min(w - 1, x0 + 1);
+                    double tx = Math.Clamp(fx - x0, 0, 1);
+                    tx = tx * tx * (3 - 2 * tx);
+                    uint a = px[y0 * w + x0], b = px[y0 * w + x1], c = px[y1 * w + x0], d = px[y1 * w + x1];
+                    double Ch(int sh) =>
+                        (((a >> sh) & 255) * (1 - tx) + ((b >> sh) & 255) * tx) * (1 - ty) + (((c >> sh) & 255) * (1 - tx) + ((d >> sh) & 255) * tx) * ty;
+                    big[y * bw + x] = 0xFF000000 | ((uint)Ch(16) << 16) | ((uint)Ch(8) << 8) | (uint)Ch(0);
+                }
+            }
+            var tmp2 = new uint[big.Length];
+            Caixa(big, tmp2, bw, bh, k, true);
+            Caixa(tmp2, big, bw, bh, k, false);
+            var rnd = new Random(1);
+            for (int i = 0; i < big.Length; i++)
+            {
+                uint p = big[i];
+                int n = rnd.Next(3) - 1;
+                int rr = Math.Clamp((int)((p >> 16) & 255) + n, 0, 255), gg = Math.Clamp((int)((p >> 8) & 255) + n, 0, 255), bb = Math.Clamp((int)(p & 255) + n, 0, 255);
+                big[i] = 0xFF000000 | ((uint)rr << 16) | ((uint)gg << 8) | (uint)bb;
+            }
+            var s = BitmapSource.Create(bw, bh, 96, 96, PixelFormats.Bgr32, null, big, bw * 4);
             s.Freeze();
             return s;
         }

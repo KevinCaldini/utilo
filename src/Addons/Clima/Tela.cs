@@ -30,7 +30,10 @@ namespace Utilo.Addons.Clima
         readonly HwndSource _src;
         readonly Canvas _root;
         readonly Particulas _part;
+        readonly Desenho _monte;
         readonly Image _chao;
+        bool _ordenando;
+        double _monteT = 1;
         readonly TranslateTransform _desce = new();
         public readonly IntPtr Hwnd;
         public bool Mostrando { get; private set; }
@@ -63,10 +66,12 @@ namespace Utilo.Addons.Clima
             Native.SetProp(Hwnd, "NonRudeHWND", new IntPtr(1)); // nunca conta como "tela cheia" para a barra de tarefas
 
             _part = new Particulas(Efeito);
+            _monte = new Desenho { RenderTransform = _desce };
             _chao = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false, RenderTransform = _desce };
             RenderOptions.SetBitmapScalingMode(_chao, BitmapScalingMode.NearestNeighbor);
             _root = new Canvas { Width = W, Height = H, IsHitTestVisible = false, Focusable = false };
             _root.Children.Add(_part);
+            _root.Children.Add(_monte);
             _root.Children.Add(_chao);
             _src.RootVisual = _root;
             // desenha em pixels reais: desfaz a escala do monitor
@@ -102,6 +107,8 @@ namespace Utilo.Addons.Clima
                 case 0x0046: // WM_WINDOWPOSCHANGING: sempre no lugar e no tamanho exatos
                     var wp = Marshal.PtrToStructure<Native.WINDOWPOS>(l);
                     wp.x = Area.Left; wp.y = Area.Top; wp.cx = W; wp.cy = H; wp.flags &= ~0x3u;
+                    // só o próprio Clima muda a camada: nada de fora (nem o Windows) puxa a neve para a frente
+                    if (!_ordenando) wp.flags |= 0x4u /*SWP_NOZORDER*/;
                     Marshal.StructureToPtr(wp, l, false);
                     break;
             }
@@ -121,6 +128,7 @@ namespace Utilo.Addons.Clima
         {
             if (Mostrando) return;
             _chao.Source = Efeito.Chao;
+            _monteT = 1;
             Encaixar();
             ConferirEstilo();
             Native.ShowWindow(Hwnd, 4 /*SW_SHOWNOACTIVATE*/);
@@ -137,6 +145,12 @@ namespace Utilo.Addons.Clima
         public void Ordem(IntPtr foco)
         {
             if (!Mostrando) return;
+            _ordenando = true;
+            try { OrdemDe(foco); } finally { _ordenando = false; }
+        }
+
+        void OrdemDe(IntPtr foco)
+        {
             if (Native.GetWindowLongPtr(Hwnd, -8) != IntPtr.Zero) Native.SetWindowLongPtr(Hwnd, -8, IntPtr.Zero);
             if ((Native.GetWindowLongPtr(Hwnd, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0)
                 Native.SetWindowPos(Hwnd, new IntPtr(-2) /*NOTOPMOST*/, 0, 0, 0, 0, Z);
@@ -152,14 +166,25 @@ namespace Utilo.Addons.Clima
             Native.SetWindowPos(Hwnd, IntPtr.Zero /*HWND_TOP*/, 0, 0, 0, 0, Z);
         }
 
-        /// <summary>Só a Área de Trabalho: dona = a Área de Trabalho (fica sempre logo acima dela, atrás dos programas).</summary>
-        public void Fundo(IntPtr desktop)
+        /// <summary>
+        /// Só a Área de Trabalho: logo acima das janelas da Área de Trabalho (Progman/WorkerW) e abaixo de TODAS as
+        /// outras janelas, sempre. "acima": a janela visível que está imediatamente acima do fundo (calculada a cada
+        /// vez, sem olhar qual janela está em foco, então menus e painéis abrindo nunca trazem a neve para a frente).
+        /// </summary>
+        public void Fundo(IntPtr acima)
         {
             if (!Mostrando) return;
-            if (Native.GetWindowLongPtr(Hwnd, -8) != desktop) Native.SetWindowLongPtr(Hwnd, -8 /*GWLP_HWNDPARENT*/, desktop);
-            if ((Native.GetWindowLongPtr(Hwnd, -20).ToInt64() & 0x8) != 0) Native.SetWindowPos(Hwnd, new IntPtr(-2), 0, 0, 0, 0, Z);
-            var prev = desktop == IntPtr.Zero ? IntPtr.Zero : Native.GetWindow(desktop, 3 /*GW_HWNDPREV*/);
-            if (prev != Hwnd && prev != IntPtr.Zero) Native.SetWindowPos(Hwnd, prev, 0, 0, 0, 0, Z);
+            _ordenando = true;
+            try
+            {
+                if (Native.GetWindowLongPtr(Hwnd, -8) != IntPtr.Zero) Native.SetWindowLongPtr(Hwnd, -8, IntPtr.Zero);
+                if ((Native.GetWindowLongPtr(Hwnd, -20).ToInt64() & 0x8) != 0) Native.SetWindowPos(Hwnd, new IntPtr(-2), 0, 0, 0, 0, Z);
+                bool topo = acima == IntPtr.Zero || (Native.GetWindowLongPtr(acima, -20).ToInt64() & 0x8) != 0;
+                if (topo) { Native.SetWindowPos(Hwnd, IntPtr.Zero, 0, 0, 0, 0, Z); return; }
+                if (Native.GetWindow(acima, 2 /*GW_HWNDNEXT*/) == Hwnd) return;
+                Native.SetWindowPos(Hwnd, acima, 0, 0, 0, 0, Z);
+            }
+            finally { _ordenando = false; }
         }
 
         bool Cruza(IntPtr h)
@@ -175,6 +200,7 @@ namespace Utilo.Addons.Clima
             Mostrando = false;
             Native.ShowWindow(Hwnd, 0 /*SW_HIDE*/);
             _part.Limpar();
+            _monte.Limpar();
             _chao.Source = null;
         }
 
@@ -183,6 +209,9 @@ namespace Utilo.Addons.Clima
             if (!Mostrando) return;
             Efeito.Passo(dt);
             Efeito.AtualizarChao();
+            // o monte é refeito só quando muda, no máximo ~30 vezes por segundo
+            _monteT += dt;
+            if (Efeito.MonteSujo && _monteT >= 1 / 30.0) { _monteT = 0; _monte.Desenhar(Efeito.DesenharMonte); }
             if (_desce.Y != Efeito.Queda) _desce.Y = Efeito.Queda;
             _part.Desenhar();
         }
@@ -191,6 +220,17 @@ namespace Utilo.Addons.Clima
         {
             Esconder();
             try { _src.Dispose(); } catch { }
+        }
+
+        /// <summary>Um desenho refeito só quando pedido (o monte de neve).</summary>
+        sealed class Desenho : FrameworkElement
+        {
+            readonly DrawingVisual _dv = new();
+            public Desenho() { IsHitTestVisible = false; AddVisualChild(_dv); }
+            protected override int VisualChildrenCount => 1;
+            protected override Visual GetVisualChild(int i) => _dv;
+            public void Desenhar(Action<DrawingContext> d) { using var dc = _dv.RenderOpen(); d(dc); }
+            public void Limpar() { using var dc = _dv.RenderOpen(); }
         }
 
         /// <summary>As partículas: um desenho só, refeito a cada quadro (sem medir nem arrumar layout).</summary>

@@ -22,16 +22,27 @@ namespace Utilo
         const int MaxPerRow = 7;
 
         /// <summary>
-        /// Automático: até 7 por linha; passou de 7, ganha mais linhas de 7, crescendo para cima (a primeira linha
-        /// fica embaixo, junto da barra), sem limite de linhas. Largura máxima: linhas tão largas quanto a tela deixar.
+        /// Automático: no máximo 7 por linha, com o menor número de linhas possível e os ícones divididos por igual
+        /// entre elas (15 = 5/5/5, 13 = 6 em cima e 7 embaixo, 10 = 5/5). As linhas que sobram um a mais ficam
+        /// embaixo, junto da barra; o painel cresce para cima e tem a largura da linha mais larga.
+        /// Largura máxima: o limite por linha passa a ser o que cabe na tela.
         /// </summary>
         public static (int cols, int rows) Layout(int n, bool wide, double screenWidth)
         {
             if (n <= 0) return (1, 1);
             int cap = wide ? Math.Max(1, (int)((screenWidth - 48 - Pad * 2) / Cell)) : MaxPerRow;
-            int cols = Math.Min(n, cap);
-            int rows = (int)Math.Ceiling(n / (double)cols);
+            int rows = (int)Math.Ceiling(n / (double)cap);
+            int cols = (int)Math.Ceiling(n / (double)rows);
             return (cols, rows);
+        }
+
+        /// <summary>Quantos ícones em cada linha, de baixo (0) para cima.</summary>
+        public static int[] Rows(int n, int rows)
+        {
+            var r = new int[rows];
+            int b = n / rows, rem = n % rows;
+            for (int i = 0; i < rows; i++) r[i] = b + (i < rem ? 1 : 0);
+            return r;
         }
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         public static DateTime LastClosed;
@@ -54,12 +65,15 @@ namespace Utilo
             // muitas linhas: no máximo 80% da altura da tela, o resto rola (começando embaixo, na primeira linha)
             int visRows = Math.Max(1, Math.Min(rows, (int)(SystemParameters.WorkArea.Height * 0.8 / Cell)));
             _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2;
-            // linhas de baixo para cima: itens 1 a 7 na linha de baixo, 8 a 14 logo acima, e assim por diante
+            // linhas de baixo para cima: os primeiros itens na linha de baixo, os seguintes logo acima
             var stack = new StackPanel { Width = cols * Cell };
+            var counts = Rows(apps.Count, rows);
+            var start = new int[rows];
+            for (int r = 1; r < rows; r++) start[r] = start[r - 1] + counts[r - 1];
             for (int r = rows - 1; r >= 0; r--)
             {
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Height = Cell, HorizontalAlignment = HorizontalAlignment.Center };
-                for (int i = r * cols; i < Math.Min(apps.Count, (r + 1) * cols); i++)
+                for (int i = start[r]; i < start[r] + counts[r]; i++)
                 {
                     var it = Item(apps[i]);
                     it.Width = Cell - 4; it.Height = Cell - 4;

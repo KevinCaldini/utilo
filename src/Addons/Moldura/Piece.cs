@@ -34,6 +34,13 @@ namespace Utilo.Addons.Moldura
             // a espiada: a moldura fica de fora e continua na tela
             int peek = 1;
             DwmSetWindowAttribute(Handle, 12 /*DWMWA_EXCLUDED_FROM_PEEK*/, ref peek, 4);
+            // nenhuma borda nem sombra do Windows em volta da faixa
+            int none = unchecked((int)0xFFFFFFFE);
+            DwmSetWindowAttribute(Handle, 34 /*DWMWA_BORDER_COLOR: DWMWA_COLOR_NONE*/, ref none, 4);
+            int off = 1;
+            DwmSetWindowAttribute(Handle, 2 /*DWMWA_NCRENDERING_POLICY*/, ref off, 4); // DWMNCRP_DISABLED: sem sombra
+            int notr = 1;
+            DwmSetWindowAttribute(Handle, 3 /*DWMWA_TRANSITIONS_FORCEDISABLED*/, ref notr, 4);
         }
 
         public bool Alive => Handle != IntPtr.Zero && IsWindow(Handle);
@@ -160,6 +167,7 @@ namespace Utilo.Addons.Moldura
 
         static bool SetAccent(IntPtr h, int state, uint tint)
         {
+            // AccentFlags 2: usa a cor; sem os bits de borda (0x20/0x40/0x80/0x100), que desenham um fio cinza em volta
             var accent = new ACCENT_POLICY { AccentState = state, AccentFlags = state == 0 ? 0 : 2, GradientColor = tint };
             int size = Marshal.SizeOf<ACCENT_POLICY>();
             IntPtr p = Marshal.AllocHGlobal(size);
@@ -260,8 +268,8 @@ namespace Utilo.Addons.Moldura
                     }
                     break;
             }
-            if (lightFrame) { k.LineR = k.LineG = k.LineB = 0; k.LineAlpha = 0.08f; }
-            else { k.LineR = k.LineG = k.LineB = 255; k.LineAlpha = 0.10f; }
+            // sem fio na beirada: só a cor da moldura, sem contorno cinza nem sombra
+            k.LineAlpha = 0;
             return k;
         }
 

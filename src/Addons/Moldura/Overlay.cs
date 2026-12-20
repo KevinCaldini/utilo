@@ -94,7 +94,21 @@ namespace Utilo.Addons.Moldura
             _check = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
             _check.Tick += (_, __) => Conference();
             _check.Start();
+            // a Mesa Limpa (outra extensão, mesmo processo) avisa quando some: a moldura volta para a frente na hora
+            AppDomain.CurrentDomain.SetData("Utilo.Moldura.Reafirmar", (Action)Reafirmar);
             Apply();
+        }
+
+        /// <summary>Uma tela cheia do Utilo acabou de sumir: mostra de novo as faixas, por cima, sem pegar o foco.</summary>
+        public static void Reafirmar()
+        {
+            if (!_running) return;
+            _ui.BeginInvoke(new Action(() =>
+            {
+                if (!_running) return;
+                foreach (var m in _mons) { m.FullscreenHidden = false; foreach (var p in m.Pieces) p.Place(_topmost, _owner, true); }
+                CheckFullscreen();
+            }), DispatcherPriority.Background);
         }
 
         public static void Stop()
@@ -102,6 +116,7 @@ namespace Utilo.Addons.Moldura
             if (!_running) return;
             AppBars.RemoveAll();
             _running = false;
+            AppDomain.CurrentDomain.SetData("Utilo.Moldura.Reafirmar", null);
             Unhook();
             _liveTimer?.Stop(); _render?.Stop(); _fs?.Stop(); _poll?.Stop(); _barCheck?.Stop(); _wallSoon?.Stop(); _check?.Stop(); _retry?.Stop();
             foreach (var m in _mons) foreach (var p in m.Pieces) p.Destroy();
@@ -520,7 +535,10 @@ namespace Utilo.Addons.Moldura
             // 1º a janela ativa: se ela ocupa o monitor inteiro (F11, vídeo, jogo), a moldura sai dali, não importa o que
             // estiver por cima (barras flutuantes, sobreposições invisíveis de outros programas)
             var fg = GetAncestor(GetForegroundWindow(), 2 /*GA_ROOT*/);
-            if (fg != IntPtr.Zero && !ours.Contains(fg) && IsWindowVisible(fg) && !IsIconic(fg) && GetWindowRect(fg, out var fr))
+            // as telas do próprio Utilo (a Mesa Limpa, por exemplo) nunca escondem a moldura
+            uint fgPid = 0;
+            if (fg != IntPtr.Zero) GetWindowThreadProcessId(fg, out fgPid);
+            if (fg != IntPtr.Zero && fgPid != me && !ours.Contains(fg) && IsWindowVisible(fg) && !IsIconic(fg) && GetWindowRect(fg, out var fr))
             {
                 var fm = _mons.FirstOrDefault(m => Inside(m.Full, (fr.Left + fr.Right) / 2, (fr.Top + fr.Bottom) / 2));
                 if (fm != null && !Ignored.Contains(ClassOf(fg)))

@@ -18,7 +18,7 @@ namespace Utilo.Addons.Clima
         static readonly List<Tela> _telas = new();
         static readonly Random _rnd = new();
         static readonly Stopwatch _clock = new();
-        static DispatcherTimer _check, _rebuild;
+        static DispatcherTimer _check, _rebuild, _confirmar;
         static Native.WinEventProc _proc;
         static readonly List<IntPtr> _hooks = new();
         static bool _running, _looping;
@@ -30,9 +30,11 @@ namespace Utilo.Addons.Clima
             if (_running) return;
             _running = true;
             _check = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-            _check.Tick += (_, __) => { if (Assinatura() != _sig) Refazer(); else Visibilidade(); };
+            _check.Tick += (_, __) => { if (!Settings.Current.Ligado) return; if (Assinatura() != _sig) Refazer(); else Visibilidade(); };
             _rebuild = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _rebuild.Tick += (_, __) => { _rebuild.Stop(); Montar(); };
+            _confirmar = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+            _confirmar.Tick += (_, __) => { _confirmar.Stop(); if (_running) Visibilidade(); };
             _proc = (h, ev, hwnd, o, c, t, tm) => { if (_running) Visibilidade(); };
             foreach (var (a, b) in new[] { (3u, 3u) /*FOREGROUND*/, (0x16u, 0x17u) /*MINIMIZE*/, (0x0Bu, 0x0Bu) /*MOVESIZEEND*/ })
             {
@@ -49,7 +51,7 @@ namespace Utilo.Addons.Clima
         {
             if (!_running) return;
             _running = false;
-            _check?.Stop(); _rebuild?.Stop();
+            _check?.Stop(); _rebuild?.Stop(); _confirmar?.Stop();
             foreach (var h in _hooks) Native.UnhookWinEvent(h);
             _hooks.Clear();
             SystemEvents.DisplaySettingsChanged -= OnDisplay;
@@ -69,6 +71,13 @@ namespace Utilo.Addons.Clima
 
         /// <summary>As opções mudaram (efeito, modo): monta de novo na hora.</summary>
         public static void Aplicar()
+        {
+            if (!_running) return;
+            Montar();
+        }
+
+        /// <summary>Recomeça do zero: monta tudo de novo (solta partículas, monte e poça presos).</summary>
+        public static void Reiniciar()
         {
             if (!_running) return;
             Montar();
@@ -158,13 +167,29 @@ namespace Utilo.Addons.Clima
 
         // ---------------- visibilidade ----------------
 
+        static IntPtr _ancora;          // a janela de trabalho atual (a neve fica logo atrás dela); zero: na frente
+        static DateTime? _fundoDesde;   // desde quando o foco está na barra/Área de Trabalho
+
         static void Visibilidade()
         {
             if (!_running || _telas.Count == 0) { Laco(false); return; }
             var c = Settings.Current;
-            var desktop = Native.GetShellWindow();
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
-            var foco = Foco(fg);
+            var tipo = Tipo(fg);
+            // a janela de trabalho: muda só com uma janela de verdade em foco, ou com a barra/Área de Trabalho em foco
+            // por um instante (clicar no ícone do Utilo passa pela barra antes do menu abrir: isso não conta)
+            if (tipo == Foco_.App) { _ancora = fg; _fundoDesde = null; }
+            else if (tipo == Foco_.Fundo)
+            {
+                _fundoDesde ??= DateTime.UtcNow;
+                if ((DateTime.UtcNow - _fundoDesde.Value).TotalMilliseconds >= 200) _ancora = IntPtr.Zero;
+                else _confirmar.Start();
+            }
+            else _fundoDesde = null;
+            if (_ancora != IntPtr.Zero && (!Native.IsWindowVisible(_ancora) || Native.IsIconic(_ancora))) _ancora = IntPtr.Zero;
+            var foco = _ancora;
+            bool desempenho = c.Desempenho && c.Visibilidade != "todas";
+            IntPtr acima = c.Visibilidade == "desktop" ? AcimaDoFundo() : IntPtr.Zero;
             foreach (var t in _telas)
             {
                 bool show = c.Visibilidade switch
@@ -174,29 +199,71 @@ namespace Utilo.Addons.Clima
                     "todas" => !(foco != IntPtr.Zero && TelaCheia(foco, t.Monitor)),
                     _ => !(foco != IntPtr.Zero && TelaCheia(foco, t.Monitor)) && !AlgumaTelaCheia(t.Monitor),
                 };
+                // modo desempenho: pausa com tela cheia (e, se pedido, com janela maximizada) neste monitor
+                if (show && desempenho && (AlgumaTelaCheia(t.Monitor) || (c.DesempenhoMaximizadas && AlgumaMaximizada(t.Monitor)))) show = false;
                 if (!show) { t.Esconder(); continue; }
                 t.Mostrar();
-                if (c.Visibilidade == "desktop") t.Fundo(desktop);
+                if (c.Visibilidade == "desktop") t.Fundo(acima);
                 else t.Ordem(foco);
             }
             Laco(_telas.Any(t => t.Mostrando));
         }
 
+        enum Foco_ { App, Fundo, Passageira }
+
         /// <summary>
-        /// A janela em que a pessoa está trabalhando (a da frente, com o tracinho azul na barra), ou nada quando o
-        /// foco está na barra de tarefas, na Área de Trabalho, no Iniciar/pesquisa, numa janela "sempre por cima" ou
-        /// numa janela escondida.
+        /// App: uma janela de trabalho de verdade. Fundo: barra de tarefas ou Área de Trabalho. Passageira: tudo o que
+        /// abre por cima por um instante (menu e painéis do Utilo, Iniciar, pesquisa, ícones escondidos da bandeja,
+        /// menus, dicas, janelas "sempre por cima"): não muda a camada da neve.
         /// </summary>
-        static IntPtr Foco(IntPtr fg)
+        static Foco_ Tipo(IntPtr fg)
         {
-            if (fg == IntPtr.Zero || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return IntPtr.Zero;
-            foreach (var t in _telas) if (t.Hwnd == fg) return IntPtr.Zero;
-            if (Native.DwmGetWindowAttribute(fg, 14 /*DWMWA_CLOAKED*/, out int cloak, 4) == 0 && cloak != 0) return IntPtr.Zero;
-            if ((Native.GetWindowLongPtr(fg, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return IntPtr.Zero;
-            if (Native.ClassOf(fg) is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Windows.UI.Core.CoreWindow"
-                or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "NotifyIconOverflowWindow" or "tooltips_class32"
-                or "ForegroundStaging" or "MultitaskingViewFrame" or "TaskListThumbnailWnd") return IntPtr.Zero;
-            return fg;
+            if (fg == IntPtr.Zero || !Native.IsWindowVisible(fg) || Native.IsIconic(fg)) return Foco_.Passageira;
+            foreach (var t in _telas) if (t.Hwnd == fg) return Foco_.Passageira;
+            var cls = Native.ClassOf(fg);
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return Foco_.Fundo;
+            if (Native.DwmGetWindowAttribute(fg, 14 /*DWMWA_CLOAKED*/, out int cloak, 4) == 0 && cloak != 0) return Foco_.Passageira;
+            if ((Native.GetWindowLongPtr(fg, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return Foco_.Passageira;
+            if (cls is "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "TopLevelWindowForOverflowXamlIsland" or "NotifyIconOverflowWindow"
+                or "tooltips_class32" or "#32768" or "ForegroundStaging" or "MultitaskingViewFrame" or "TaskListThumbnailWnd" or "Shell_InputSwitchTopLevelWindow"
+                or "DropDown" or "SysShadow") return Foco_.Passageira;
+            // painéis e menus do próprio Utilo (janelas de ferramenta sem barra de título)
+            if (Nosso(fg) && (Native.GetWindowLongPtr(fg, -20).ToInt64() & 0x80 /*TOOLWINDOW*/) != 0) return Foco_.Passageira;
+            return Foco_.App;
+        }
+
+        /// <summary>
+        /// A janela visível logo acima do fundo (Progman/WorkerW, os de baixo da pilha): a neve vai logo abaixo dela,
+        /// ou seja, abaixo de todas as janelas abertas. Zero quando não há nenhuma janela comum aberta.
+        /// </summary>
+        static IntPtr AcimaDoFundo()
+        {
+            IntPtr ultima = IntPtr.Zero, achada = IntPtr.Zero;
+            var nossas = new HashSet<IntPtr>(_telas.Select(t => t.Hwnd));
+            Native.EnumWindows((h, _) =>
+            {
+                if (nossas.Contains(h) || !Native.IsWindowVisible(h)) return true;
+                var cls = Native.ClassOf(h);
+                if (cls is "Progman" or "WorkerW") { achada = ultima; return false; }
+                if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                ultima = h;
+                return true;
+            }, IntPtr.Zero);
+            return achada;
+        }
+
+        /// <summary>Alguma janela comum maximizada neste monitor?</summary>
+        static bool AlgumaMaximizada(IntPtr mon)
+        {
+            bool found = false;
+            Native.EnumWindows((h, _) =>
+            {
+                if (!Native.IsWindowVisible(h) || Native.IsIconic(h) || !Native.IsZoomed(h) || Shell_(h)) return true;
+                if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                if (Native.MonitorFromWindow(h, 2) != mon) return true;
+                found = true; return false;
+            }, IntPtr.Zero);
+            return found;
         }
 
         /// <summary>Alguma janela visível cobre este monitor inteiro sem ser uma maximizada comum?</summary>

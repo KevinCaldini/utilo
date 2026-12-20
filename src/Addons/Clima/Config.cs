@@ -15,6 +15,11 @@ namespace Utilo.Addons.Clima
         /// <summary>"todas" (inclusive tela cheia/F11), "maximizadas" (some na tela cheia) ou "desktop" (só a Área de Trabalho).</summary>
         public string Visibilidade { get; set; } = "maximizadas";
 
+        /// <summary>Modo desempenho: pausa com jogo ou janela em tela cheia (não vale com "todas").</summary>
+        public bool Desempenho { get; set; }
+        /// <summary>Modo desempenho: pausa também com uma janela maximizada comum no monitor.</summary>
+        public bool DesempenhoMaximizadas { get; set; }
+
         /// <summary>Neve: velocidade da queda (0,5 a 2).</summary>
         public double NeveVelocidade { get; set; } = 1;
         /// <summary>Neve: quantidade (0,5 a 2).</summary>
@@ -38,7 +43,7 @@ namespace Utilo.Addons.Clima
             if (!Efeitos.Registro.ContainsKey(Efeito ?? "")) Efeito = "neve";
             if (Visibilidade is not ("todas" or "desktop")) Visibilidade = "maximizadas";
             NeveVelocidade = Math.Clamp(NeveVelocidade, 0.5, 2);
-            NeveDensidade = Math.Clamp(NeveDensidade, 0.5, 2);
+            NeveDensidade = Math.Clamp(NeveDensidade, 0.5, 2.5);
             NeveAltura = Math.Clamp(NeveAltura, 20, 150);
             if (NeveResolucao is not (16 or 64)) NeveResolucao = 32;
             ChuvaIntensidade = Math.Clamp(ChuvaIntensidade, 0.5, 2);

@@ -43,6 +43,10 @@ namespace Utilo
         public string LastRunVersion { get; set; }
         /// <summary>Tema: "auto" (segue o Windows), "claro" ou "escuro".</summary>
         public string Theme { get; set; } = "auto";
+        /// <summary>Tamanho da janela principal escolhido à mão (DIPs) e a versão desse formato (2: depois do tamanho novo padrão).</summary>
+        public double HubW { get; set; }
+        public double HubH { get; set; }
+        public int HubSizeVer { get; set; }
         public static bool Existed => File.Exists(FilePath);
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo");

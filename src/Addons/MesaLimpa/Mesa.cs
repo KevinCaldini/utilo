@@ -216,6 +216,12 @@ namespace Utilo.Addons.MesaLimpa
             _telas.Clear();
             _closing = false;
             Fechou?.Invoke();
+            // a Moldura de Tela (se ligada) volta para a frente
+            try { (AppDomain.CurrentDomain.GetData("Utilo.Moldura.Reafirmar") as Action)?.Invoke(); } catch { }
+            // as imagens grandes do fundo foram soltas: a memória volta ao Windows
+            var aliviar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            aliviar.Tick += (_, __) => { aliviar.Stop(); try { (AppDomain.CurrentDomain.GetData("Utilo.Aliviar") as Action)?.Invoke(); } catch { } };
+            aliviar.Start();
         }
 
         static Tela Montar(System.Windows.Forms.Screen s, BitmapSource pronto, Config c, Animacoes.Preset preset, DateTime idleSince)
@@ -239,9 +245,17 @@ namespace Utilo.Addons.MesaLimpa
             root.Children.Add(bg);
             if (c.Vidro)
             {
-                root.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)) });
-                root.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0, 0, 0), 90) });
+                // vidro: um véu branco bem leve (menos lavado que antes)
+                root.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)) });
             }
+            // calma: um escurecido leve no todo e uma vinheta suave nas bordas (o texto lê melhor em papéis claros)
+            root.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x1A, 0, 0, 0)) });
+            var vin = new RadialGradientBrush { GradientOrigin = new Point(0.5, 0.45), Center = new Point(0.5, 0.45), RadiusX = 0.75, RadiusY = 0.8 };
+            vin.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.45));
+            vin.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0, 0, 0), 0.8));
+            vin.GradientStops.Add(new GradientStop(Color.FromArgb(0x5A, 0, 0, 0), 1));
+            vin.Freeze();
+            root.Children.Add(new Border { Background = vin });
             if (s.Primary) root.Children.Add(Widgets(c, idleSince));
 
             win.Content = root;
@@ -292,16 +306,22 @@ namespace Utilo.Addons.MesaLimpa
             Esconder();
         }
 
-        /// <summary>Os widgets ligados, na ordem, divididos entre o lado esquerdo e o direito.</summary>
+        /// <summary>
+        /// Os widgets ligados, na ordem: três colunas (esquerda, centro, direita), todas na mesma altura escolhida
+        /// (topo, meio ou embaixo). Vários no mesmo lugar ficam um embaixo do outro, com o mesmo espaço.
+        /// </summary>
         static FrameworkElement Widgets(Config c, DateTime idleSince)
         {
             var g = new Grid { Margin = new Thickness(72, 64, 72, 72) };
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            var left = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left };
-            var right = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right };
-            Grid.SetColumn(right, 1);
-            g.Children.Add(left); g.Children.Add(right);
+            for (int i = 0; i < 3; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
+            var va = c.WidgetsVertical switch { "topo" => VerticalAlignment.Top, "meio" => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
+            var cols = new[]
+            {
+                new StackPanel { VerticalAlignment = va, HorizontalAlignment = HorizontalAlignment.Left },
+                new StackPanel { VerticalAlignment = va, HorizontalAlignment = HorizontalAlignment.Center },
+                new StackPanel { VerticalAlignment = va, HorizontalAlignment = HorizontalAlignment.Right },
+            };
+            for (int i = 0; i < 3; i++) { Grid.SetColumn(cols[i], i); g.Children.Add(cols[i]); }
             foreach (var cfg in c.Widgets.Where(w => w.Ligado).OrderBy(w => w.Ordem))
             {
                 var w = WidgetRegistry.Find(cfg.Id);
@@ -310,9 +330,11 @@ namespace Utilo.Addons.MesaLimpa
                 {
                     var el = w.Criar(idleSince, _preview);
                     if (el == null) continue;
-                    el.Margin = new Thickness(0, 0, 0, 18);
-                    el.HorizontalAlignment = cfg.Lado == "direita" ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-                    (cfg.Lado == "direita" ? right : left).Children.Add(el);
+                    int k = cfg.Lado switch { "direita" => 2, "centro" => 1, _ => 0 };
+                    var col = cols[k];
+                    el.Margin = new Thickness(0, col.Children.Count == 0 ? 0 : 18, 0, 0);
+                    el.HorizontalAlignment = k switch { 2 => HorizontalAlignment.Right, 1 => HorizontalAlignment.Center, _ => HorizontalAlignment.Left };
+                    col.Children.Add(el);
                     _ativos.Add(w);
                 }
                 catch (Exception ex) { Shell.Log("widget " + cfg.Id + ": " + ex.Message); }

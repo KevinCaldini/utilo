@@ -77,14 +77,14 @@ namespace Utilo
             Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.B("#F2F2F2"), Margin = new Thickness(2, 26, 0, 12)
         };
 
-        /// <summary>Grade de até 3 colunas; 2 ou 1 quando a janela fica estreita.</summary>
+        /// <summary>Grade de até 4 colunas (janela larga); 3, 2 ou 1 quando a janela fica mais estreita.</summary>
         FrameworkElement CardGrid(List<Addon> items)
         {
             var grid = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 0) };
             foreach (var a in items) grid.Children.Add(AppCard(a));
             grid.SizeChanged += (_, e) =>
             {
-                int cols = e.NewSize.Width >= 760 ? 3 : e.NewSize.Width >= 480 ? 2 : 1;
+                int cols = e.NewSize.Width >= 1300 ? 4 : e.NewSize.Width >= 760 ? 3 : e.NewSize.Width >= 480 ? 2 : 1;
                 if (grid.Columns != cols) grid.Columns = cols;
             };
             return grid;
