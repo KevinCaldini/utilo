@@ -338,7 +338,7 @@ namespace Utilo
                 {
                     SetFavorite(a, on);
                 }), "\uE734"));
-                sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a), "\uE765"));
+                sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a.Id), "\uE765"));
             }
 
             // as opções da própria extensão: aqui dentro quando ela sabe se mostrar; senão, abre a tela dela
@@ -440,35 +440,55 @@ namespace Utilo
         // ---------------- caixa de atalho de teclado ----------------
 
         Button _capture;
-        Addon _captureFor;
+        string _captureFor;
 
-        FrameworkElement HotkeyBox(Addon a)
+        FrameworkElement HotkeyBox(string id)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             var box = new Button { Style = Ui.Res<Style>("HubBtn"), MinWidth = 150, Content = new TextBlock() };
             void Show()
             {
-                var t = Hotkeys.Text(App.Config.Hotkeys.TryGetValue(a.Id, out var v) ? v : null);
+                var t = Hotkeys.Text(App.Config.Hotkeys.TryGetValue(id, out var v) ? v : null);
                 ((TextBlock)box.Content).Text = t ?? "Nenhum";
                 ((TextBlock)box.Content).Foreground = Ui.B(t == null ? "#A8A8A8" : "#F2F2F2");
             }
             Show();
             box.Click += (_, __) =>
             {
-                _capture = box; _captureFor = a;
-                ((TextBlock)box.Content).Text = "Aperte as teclas...";
+                if (_capture == box) { CancelCapture(); return; }
+                CancelCapture();
+                _capture = box; _captureFor = id;
+                ((TextBlock)box.Content).Text = "Aperte as teclas... (Esc cancela)";
                 ((TextBlock)box.Content).Foreground = Ui.B("#4CC2FF");
                 box.Tag = (Action)Show;
             };
             sp.Children.Add(box);
             var clear = Ui.IconButton("\uE711", "Tirar o atalho", (_, __) =>
             {
-                if (App.Config.Hotkeys.Remove(a.Id)) { _app.ApplySettings(); RebuildUnderPanel(); }
+                if (App.Config.Hotkeys.Remove(id)) { _app.ApplySettings(); RebuildUnderPanel(); }
                 _capture = null; Show();
             }, 11);
             clear.Margin = new Thickness(4, 0, -6, 0);
             sp.Children.Add(clear);
             return sp;
+        }
+
+        /// <summary>Sai da gravação do atalho sem mudar nada (Esc, clique fora, janela perdeu o foco).</summary>
+        void CancelCapture()
+        {
+            if (_capture == null) return;
+            var show = _capture.Tag as Action;
+            _capture = null;
+            show?.Invoke();
+        }
+
+        /// <summary>Clique fora da caixa que está gravando cancela a gravação.</summary>
+        void CaptureMouseDown(MouseButtonEventArgs e)
+        {
+            if (_capture == null) return;
+            for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d == _capture) return;
+            CancelCapture();
         }
 
         /// <summary>Lê a combinação apertada enquanto a caixa de atalho está esperando.</summary>
@@ -478,7 +498,7 @@ namespace Utilo
             e.Handled = true;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var show = _capture.Tag as Action;
-            if (key == Key.Escape) { _capture = null; show?.Invoke(); return true; }
+            if (key == Key.Escape) { CancelCapture(); return true; }
             if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return true;
             var m = Keyboard.Modifiers;
             bool win = Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
@@ -487,12 +507,12 @@ namespace Utilo
             int vk = KeyInterop.VirtualKeyFromKey(key);
             var a = _captureFor;
             _capture = null;
-            var old = App.Config.Hotkeys.TryGetValue(a.Id, out var o) ? o : null;
-            App.Config.Hotkeys[a.Id] = $"{mods}:{vk}";
+            var old = App.Config.Hotkeys.TryGetValue(a, out var o) ? o : null;
+            App.Config.Hotkeys[a] = $"{mods}:{vk}";
             var failed = _app.ApplySettings();
-            if (failed.Contains(a.Id))
+            if (failed.Contains(a))
             {
-                if (old != null) App.Config.Hotkeys[a.Id] = old; else App.Config.Hotkeys.Remove(a.Id);
+                if (old != null) App.Config.Hotkeys[a] = old; else App.Config.Hotkeys.Remove(a);
                 _app.ApplySettings();
                 Toast("Esse atalho já é usado por outro programa.");
             }
@@ -573,6 +593,15 @@ namespace Utilo
                 right.Children.Add(seg);
                 sp.Children.Add(Ui.SettingRow("Painel da bandeja", null, right, "\uE8A9"));
             }
+            sp.Children.Add(Ui.SettingRow("Abrir menu rápido por atalho", null, Ui.Switch(App.Config.MenuHotkey, on =>
+            {
+                App.Config.MenuHotkey = on;
+                var failed = _app.ApplySettings();
+                if (on && failed.Contains(App.MenuHotkeyId)) Toast("Esse atalho já é usado por outro programa.");
+                Refresh();
+            }), "\uE765"));
+            if (App.Config.MenuHotkey)
+                sp.Children.Add(Ui.SettingRow("Atalho do menu rápido", null, HotkeyBox(App.MenuHotkeyId), "\uE92E"));
             sp.Children.Add(Ui.SettingRow("Iniciar com o Windows", null, Ui.Switch(App.Config.StartWithWindows, on =>
             {
                 App.Config.StartWithWindows = on; _app.ApplySettings();

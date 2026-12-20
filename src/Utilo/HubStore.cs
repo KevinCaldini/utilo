@@ -29,9 +29,11 @@ namespace Utilo
             var sp = new StackPanel();
             var all = Addon.All.OrderBy(a => a.Title, StringComparer.CurrentCulture).ToList();
 
-            var featured = all.Where(a => a.Featured).ToList();
+            // Recomendados: exatamente esta seleção, nesta ordem (as que não estiverem no catálogo ficam de fora)
+            var featured = Recomendados.Select(id => all.FirstOrDefault(a => a.Id == id)).Where(a => a != null).ToList();
+            if (featured.Count < 3) featured.AddRange(all.Where(a => a.Featured && !featured.Contains(a)));
             if (featured.Count < 3) featured.AddRange(all.Where(a => !featured.Contains(a)).Take(3 - featured.Count));
-            var recTitle = StoreTitle("Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 4);
+            var recTitle = IconTitle("\uE735", "#FFC83D", "Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 6);
             sp.Children.Add(recTitle);
             sp.Children.Add(new Carousel(this, featured));
 
@@ -60,14 +62,22 @@ namespace Utilo
             return Page("Loja", sp);
         }
 
+        static readonly string[] Recomendados =
+        {
+            "temporeverso", "moldura", "caixas", "animacoes", "clima", "mesalimpa", "espiar", "pip", "dispositivos", "colar",
+        };
+
         /// <summary>Título de seção da Loja com o ícone da categoria à esquerda.</summary>
-        static FrameworkElement CategoryTitle(Categoria c)
+        static FrameworkElement CategoryTitle(Categoria c) => IconTitle(c.Glyph, c.Cor, c.Nome);
+
+        /// <summary>Título de seção com ícone colorido à esquerda, centrado na altura do texto.</summary>
+        static FrameworkElement IconTitle(string glyph, string cor, string text)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 26, 0, 12) };
-            var ic = Ui.Icon(c.Glyph, 18, c.Cor);
+            var ic = Ui.Icon(glyph, 18, cor);
             ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 2, 12, 0);
             sp.Children.Add(ic);
-            var t = StoreTitle(c.Nome); t.Margin = new Thickness(0);
+            var t = StoreTitle(text); t.Margin = new Thickness(0); t.VerticalAlignment = VerticalAlignment.Center;
             sp.Children.Add(t);
             return sp;
         }

@@ -129,6 +129,8 @@ namespace Utilo
             };
             Closing += (_, e) => { if (_disposed) return; e.Cancel = true; HideHub(); };
             PreviewKeyDown += OnKey;
+            PreviewMouseDown += (_, e) => CaptureMouseDown(e);
+            Deactivated += (_, __) => CancelCapture();
             Utilo.Addons.SmoothWheel.Attach(this);
             BuildNav();
         }
@@ -411,13 +413,29 @@ namespace Utilo
         }
 
         /// <summary>Página padrão: título no alto e conteúdo rolando por baixo.</summary>
+        static readonly Dictionary<string, string> PageGlyphs = new()
+        {
+            ["Loja"] = "\uE80F", ["Meus Apps"] = "\uE8F1", ["Configurações"] = "\uE713", ["Sobre"] = "\uE946",
+        };
+
         static FrameworkElement Page(string title, UIElement body, UIElement headerRight = null)
         {
             var sp = new StackPanel { Margin = new Thickness(36, 26, 36, 32) };
             var head = new Grid { Margin = new Thickness(0, 0, 0, 20) };
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(Ui.Title(title));
+            // ícone da página (o mesmo do menu lateral) à esquerda do título, centrado na altura das letras
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (PageGlyphs.TryGetValue(title, out var glyph))
+            {
+                var ic = Ui.Icon(glyph, 22, "#4CC2FF");
+                ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 3, 14, 0);
+                titleRow.Children.Add(ic);
+            }
+            var tb = Ui.Title(title, 28);
+            tb.VerticalAlignment = VerticalAlignment.Center;
+            titleRow.Children.Add(tb);
+            head.Children.Add(titleRow);
             if (headerRight != null) { Grid.SetColumn(headerRight, 1); head.Children.Add(headerRight); }
             sp.Children.Add(head);
             sp.Children.Add(body);
@@ -456,7 +474,7 @@ namespace Utilo
         void ClosePanel(bool now = false)
         {
             if (_overlay.Visibility != Visibility.Visible) return;
-            _capture = null;
+            CancelCapture();
             _panelOpen = false;
             int gen = ++_panelGen;
             var tt = (TranslateTransform)_panel.RenderTransform;

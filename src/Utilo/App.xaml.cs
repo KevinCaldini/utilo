@@ -242,7 +242,7 @@ namespace Utilo
             StartMemoryGuard();
             _host = new AddonHost();
             _hotkeys = new Hotkeys();
-            _hotkeys.Pressed += id => { var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
+            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
             _watcher = new FileInUseWatcher();
             _watcher.Detected += OnFileInUse;
             Addon.CatalogChanged += () => Dispatcher.BeginInvoke(new Action(() => _hub?.CatalogChanged()));
@@ -272,7 +272,7 @@ namespace Utilo
             Config.Save();
             EnsureStartup();
             _host.Apply(Config);
-            var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
+            var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
             _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
             return failed;
@@ -588,6 +588,19 @@ namespace Utilo
         }
 
         TrayLauncher _launcher;
+        /// <summary>Chave do atalho do menu rápido em Config.Hotkeys (as outras chaves são ids de extensões).</summary>
+        public const string MenuHotkeyId = "utilo.menu";
+
+        /// <summary>Abre o menu rápido no centro da barra; se já estiver aberto, fecha.</summary>
+        void ToggleLauncher()
+        {
+            if (_launcher != null) { _launcher.Retract(); return; }
+            if ((DateTime.Now - TrayLauncher.LastClosed).TotalMilliseconds < 300) return;
+            _launcher = new TrayLauncher(this);
+            _launcher.Closed += (_, __) => _launcher = null;
+            _launcher.Show();
+            _launcher.Activate();
+        }
 
         void CreateTray()
         {
@@ -600,11 +613,7 @@ namespace Utilo
                 if (b == 0)
                 {
                     // painel rápido no centro da barra; clicar de novo fecha
-                    if (_launcher != null) { _launcher.Retract(); return; }
-                    if ((DateTime.Now - TrayLauncher.LastClosed).TotalMilliseconds < 300) return;
-                    _launcher = new TrayLauncher(this);
-                    _launcher.Closed += (_, __) => _launcher = null;
-                    _launcher.Show();
+                    ToggleLauncher();
                 }
                 else if (b == 2)
                 {

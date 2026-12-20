@@ -29,6 +29,8 @@ namespace Utilo
         public List<string> OpenCategories { get; set; } = new();
         /// <summary>Atalho de teclado para acionar cada extensão ("modificadores:tecla").</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = new();
+        /// <summary>Abre/fecha o menu rápido da barra de tarefas pelo atalho guardado em Hotkeys["utilo.menu"].</summary>
+        public bool MenuHotkey { get; set; }
         /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
         public List<string> PendingRemoval { get; set; } = new();
         /// <summary>Menu lateral aberto (com os nomes) ou recolhido (só ícones).</summary>
