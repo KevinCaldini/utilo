@@ -17,7 +17,8 @@ namespace Utilo.Addons
     ///
     /// O retorno do gancho é O(1), sem alocação, sem disco e sem chamar a interface: só lê a tabela (trocada inteira
     /// por quem registra), compara e posta uma mensagem. Ao soltar a tecla Windows depois de uma combinação engolida,
-    /// uma tecla "muda" (VK 0xE8, sem uso) é injetada antes, para o Iniciar não abrir; nada fica preso.
+    /// uma tecla "muda" (VK 0xE8, sem uso) é injetada logo em seguida, ainda com o Win apertado, para o Iniciar não
+    /// abrir ao soltar; nada fica preso.
     /// Nunca engole Ctrl + Alt + Del nem Win + L.
     /// </summary>
     static class Teclado
@@ -37,7 +38,6 @@ namespace Utilo.Addons
         static IntPtr _hook;
         static readonly HookProc _proc = Callback;
         static readonly bool[] _engolida = new bool[256];
-        static bool _mascarar;
         static readonly INPUT[] _mascara = new INPUT[2];
 
         // gravação (lida pela interface num timer)
@@ -139,7 +139,6 @@ namespace Utilo.Addons
             pronto.Set();
             while (GetMessage(out var m, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessage(ref m); }
             if (_hook != IntPtr.Zero) { UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; }
-            _mascarar = false;
             Array.Clear(_engolida);
         }
 
@@ -167,8 +166,6 @@ namespace Utilo.Addons
 
             if (vk is 0x5B or 0x5C)
             {
-                // soltou a tecla Windows depois de uma combinação engolida: a tecla muda antes, e o Iniciar não abre
-                if (up && _mascarar) { _mascarar = false; Mascara(); }
                 if (_gravando) { _gMods = Bit(Mods(), Win, up); _gSeq++; }
                 return CallNextHookEx(IntPtr.Zero, code, w, l);
             }
@@ -193,7 +190,7 @@ namespace Utilo.Addons
                 else { _gMods = mods; _gVk = vk; }
                 _gSeq++;
                 _engolida[vk] = true;
-                if ((mods & Win) != 0) _mascarar = true;
+                if ((mods & Win) != 0) Mascara();
                 return new IntPtr(1);
             }
 
@@ -204,7 +201,9 @@ namespace Utilo.Addons
                     {
                         PostMessage(t.Alvos[i], 0x0312 /*WM_HOTKEY*/, new IntPtr(t.Ids[i]), IntPtr.Zero);
                         _engolida[vk] = true;
-                        if ((mods & Win) != 0) _mascarar = true;
+                        // a tecla muda já agora, com o Win ainda apertado: soltar o Win não abre o Iniciar, e o Utilo
+                        // passa a ser "quem recebeu a última tecla" (o Windows deixa o menu rápido vir para a frente)
+                        if ((mods & Win) != 0) Mascara();
                         return new IntPtr(1);
                     }
             return CallNextHookEx(IntPtr.Zero, code, w, l);

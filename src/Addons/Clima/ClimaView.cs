@@ -268,6 +268,7 @@ namespace Utilo.Addons.Clima
                 case "neve":
                     mov.Children.Add(Intensidade(() => c.NeveQtd, v => c.NeveQtd = v));
                     mov.Children.Add(Velocidade(c.NeveVelocidade, v => c.NeveVelocidade = v));
+                    mov.Children.Add(Tamanho("Tamanho dos flocos", c.NeveTamanho, v => c.NeveTamanho = v));
                     mov.Children.Add(Detalhe());
                     barra.Children.Add(SwitchRow("Acumular monte de neve", c.NeveAcumular, on => { c.NeveAcumular = on; Save(false); FillAjustes(); }));
                     if (c.NeveAcumular)
@@ -280,6 +281,7 @@ namespace Utilo.Addons.Clima
                 case "chuva":
                     mov.Children.Add(Intensidade(() => c.ChuvaQtd, v => c.ChuvaQtd = v));
                     mov.Children.Add(Velocidade(c.ChuvaVelocidade, v => c.ChuvaVelocidade = v));
+                    mov.Children.Add(Tamanho("Espessura das gotas", c.ChuvaEspessura, v => c.ChuvaEspessura = v));
                     mov.Children.Add(new Barra("Vento", -30, 30, 1, c.ChuvaVento, v => v == 0 ? "Sem vento" : (v < 0 ? "\u2190 " : "\u2192 ") + Math.Abs(v).ToString("0") + "\u00B0",
                         v => { c.ChuvaVento = (int)Math.Round(v); Settings.Touch(); }));
                     barra.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); FillAjustes(); }));
@@ -293,6 +295,7 @@ namespace Utilo.Addons.Clima
                 case "folhas":
                     mov.Children.Add(Intensidade(() => c.FolhasQtd, v => c.FolhasQtd = v));
                     mov.Children.Add(Velocidade(c.FolhasVelocidade, v => c.FolhasVelocidade = v));
+                    mov.Children.Add(Tamanho("Tamanho das folhas", c.FolhasTamanho, v => c.FolhasTamanho = v));
                     barra.Children.Add(SwitchRow("Acumular folhas", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); FillAjustes(); }));
                     if (c.FolhasAcumular)
                     {
@@ -304,6 +307,7 @@ namespace Utilo.Addons.Clima
                 default:
                     mov.Children.Add(Intensidade(() => c.VagalumesQtd, v => c.VagalumesQtd = v));
                     mov.Children.Add(Velocidade(c.VagalumesVelocidade, v => c.VagalumesVelocidade = v));
+                    mov.Children.Add(Tamanho("Tamanho dos vaga-lumes", c.VagalumesTamanho, v => c.VagalumesTamanho = v));
                     break;
             }
             if (_panel != null) _ajustes.Children.Add(Section("Quantidade e movimento"));
@@ -371,6 +375,13 @@ namespace Utilo.Addons.Clima
         /// <summary>A intensidade de 1 a 100%: muda o efeito na hora; gravar no disco espera o arraste acabar.</summary>
         static FrameworkElement Intensidade(Func<int> get, Action<int> set) =>
             new Barra("Intensidade", get(), v => { set(v); Settings.Touch(); });
+
+        /// <summary>
+        /// Tamanho das partículas, 1 a 100% (70% = o tamanho original). Vale na hora: a escala vai na matriz de cada
+        /// sprite na placa de vídeo, sem refazer imagem nenhuma; a gravação no disco espera o valor parar.
+        /// </summary>
+        static FrameworkElement Tamanho(string rotulo, int atual, Action<int> set) =>
+            new Barra(rotulo, atual, v => { set(v); Settings.Touch(); });
 
         /// <summary>Velocidade de 0,25x a 2x, na hora (sem recomeçar o efeito).</summary>
         static FrameworkElement Velocidade(double atual, Action<double> set) =>
@@ -593,38 +604,8 @@ namespace Utilo.Addons.Clima
             return vb;
         }
 
-        /// <summary>Os pontinhos de neve do ícone caem devagar em loop, só enquanto o ícone está visível.</summary>
-        static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos)
-        {
-            var moves = new TranslateTransform[flocos.Count];
-            for (int i = 0; i < flocos.Count; i++) { moves[i] = new TranslateTransform(); flocos[i].RenderTransform = moves[i]; }
-            bool on = false;
-            void Liga(bool v)
-            {
-                if (v == on) return;
-                on = v;
-                for (int i = 0; i < flocos.Count; i++)
-                {
-                    if (!v) { moves[i].BeginAnimation(TranslateTransform.YProperty, null); flocos[i].BeginAnimation(OpacityProperty, null); continue; }
-                    var dur = TimeSpan.FromMilliseconds(1700);
-                    var begin = TimeSpan.FromMilliseconds(-i * 560);
-                    var y = new DoubleAnimationUsingKeyFrames { Duration = dur, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-                    y.KeyFrames.Add(new LinearDoubleKeyFrame(-1.6, KeyTime.FromPercent(0)));
-                    y.KeyFrames.Add(new LinearDoubleKeyFrame(2.2, KeyTime.FromPercent(1)));
-                    var o = new DoubleAnimationUsingKeyFrames { Duration = dur, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.25)));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.7)));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-                    y.Freeze(); o.Freeze();
-                    moves[i].BeginAnimation(TranslateTransform.YProperty, y);
-                    flocos[i].BeginAnimation(OpacityProperty, o);
-                }
-            }
-            host.IsVisibleChanged += (_, __) => Liga(host.IsVisible);
-            host.Unloaded += (_, __) => Liga(false);
-            host.Loaded += (_, __) => Liga(host.IsVisible);
-        }
+        /// <summary>Os pontinhos de neve do ícone: parados; caem só com o mouse em cima (veja NeveNoIcone).</summary>
+        static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) => NeveNoIcone.Ligar(host, flocos);
 
         public const string IconeNuvem = "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z";
         public static readonly string[] IconePixels = { "M5,14.5 H6.6 V16.1 H5 Z", "M9.2,15.6 H10.8 V17.2 H9.2 Z", "M13.4,14.3 H15 V15.9 H13.4 Z" };

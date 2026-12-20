@@ -106,41 +106,9 @@ namespace Utilo
             return vb;
         }
 
-        /// <summary>
-        /// Os pontinhos de neve do ícone do Clima caem devagar em loop (cada um no seu tempo, sumindo e voltando).
-        /// Só anda enquanto o ícone está visível: janela escondida na bandeja ou card fora da tela, para tudo.
-        /// </summary>
-        public static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos)
-        {
-            var moves = new TranslateTransform[flocos.Count];
-            for (int i = 0; i < flocos.Count; i++) { moves[i] = new TranslateTransform(); flocos[i].RenderTransform = moves[i]; }
-            bool on = false;
-            void Liga(bool v)
-            {
-                if (v == on) return;
-                on = v;
-                for (int i = 0; i < flocos.Count; i++)
-                {
-                    if (!v) { moves[i].BeginAnimation(TranslateTransform.YProperty, null); flocos[i].BeginAnimation(UIElement.OpacityProperty, null); continue; }
-                    var dur = TimeSpan.FromMilliseconds(1700);
-                    var begin = TimeSpan.FromMilliseconds(-i * 560); // já começam espalhados
-                    var y = new DoubleAnimationUsingKeyFrames { Duration = dur, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-                    y.KeyFrames.Add(new LinearDoubleKeyFrame(-1.6, KeyTime.FromPercent(0)));
-                    y.KeyFrames.Add(new LinearDoubleKeyFrame(2.2, KeyTime.FromPercent(1)));
-                    var o = new DoubleAnimationUsingKeyFrames { Duration = dur, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.25)));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.7)));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-                    y.Freeze(); o.Freeze();
-                    moves[i].BeginAnimation(TranslateTransform.YProperty, y);
-                    flocos[i].BeginAnimation(UIElement.OpacityProperty, o);
-                }
-            }
-            host.IsVisibleChanged += (_, __) => Liga(host.IsVisible);
-            host.Unloaded += (_, __) => Liga(false);
-            host.Loaded += (_, __) => Liga(host.IsVisible);
-        }
+        /// <summary>Os pontinhos de neve do ícone do Clima: parados; caem só com o mouse em cima (veja NeveNoIcone).</summary>
+        public static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) =>
+            global::Utilo.Addons.NeveNoIcone.Ligar(host, flocos);
 
         // ---------------- ícone que se mexe ao passar o mouse ----------------
 

@@ -73,6 +73,12 @@ namespace Utilo.Addons.Clima
         /// <summary>Vaga-lumes: "verde" (padrão), "dourado", "windows" (cor de destaque do Windows) ou "gelo".</summary>
         public string VagalumesCor { get; set; } = "verde";
 
+        /// <summary>Tamanho das partículas de cada efeito, 1 a 100% (70% = o tamanho original de cada uma).</summary>
+        public int NeveTamanho { get; set; } = 70;
+        public int ChuvaEspessura { get; set; } = 70;
+        public int FolhasTamanho { get; set; } = 70;
+        public int VagalumesTamanho { get; set; } = 70;
+
         /// <summary>Versão das opções gravadas (para migrar só uma vez).</summary>
         public int Versao { get; set; }
 
@@ -102,6 +108,10 @@ namespace Utilo.Addons.Clima
             ChuvaVento = Math.Clamp(ChuvaVento, -30, 30);
             ChuvaAltura = Math.Clamp(ChuvaAltura, 10, 80);
             FolhasAltura = Math.Clamp(FolhasAltura, 10, 80);
+            NeveTamanho = NeveTamanho <= 0 ? 70 : Math.Min(NeveTamanho, 100);
+            ChuvaEspessura = ChuvaEspessura <= 0 ? 70 : Math.Min(ChuvaEspessura, 100);
+            FolhasTamanho = FolhasTamanho <= 0 ? 70 : Math.Min(FolhasTamanho, 100);
+            VagalumesTamanho = VagalumesTamanho <= 0 ? 70 : Math.Min(VagalumesTamanho, 100);
             if (FolhasPaleta is not ("verde" or "secas")) FolhasPaleta = "outono";
             // v2: os vaga-lumes passaram a ser verdes por padrão
             if (Versao < 2) { VagalumesCor = "verde"; Versao = 2; }
@@ -113,6 +123,12 @@ namespace Utilo.Addons.Clima
         /// e 100% = o dobro dela. 1% ainda solta partículas (nunca zero).
         /// </summary>
         public static double Fator(int pct, double muita) => Math.Clamp(pct, 1, 100) / 50.0 * muita;
+
+        /// <summary>
+        /// Escala do tamanho a partir do percentual: 70% = 1 (os tamanhos de sempre), 100% = 100/70 (~1,43x), 1% =
+        /// 1/70. Quem desenha garante pelo menos 1 px no tamanho final.
+        /// </summary>
+        public static float Escala(int pct) => Math.Clamp(pct, 1, 100) / 70f;
     }
 
     public static class Settings

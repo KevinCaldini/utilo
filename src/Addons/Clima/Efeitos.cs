@@ -4,6 +4,10 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Vortice.Direct2D1;
+using Vortice.Mathematics;
+using V2 = System.Numerics.Vector2;
+using QuadraticBezierSegment = Vortice.Direct2D1.QuadraticBezierSegment;
 
 namespace Utilo.Addons.Clima
 {
@@ -25,16 +29,22 @@ namespace Utilo.Addons.Clima
         Recorte Foco { get; set; }
         /// <summary>Avança a simulação (dt já limitado).</summary>
         void Passo(double dt);
-        /// <summary>Desenha as partículas de uma camada (o contexto já está em pixels da tela).</summary>
-        void Desenhar(DrawingContext dc, int camada);
+        /// <summary>Põe as partículas de uma camada no lote de sprites (pixels da tela), na ordem de desenho.</summary>
+        void Desenhar(Lote lote, int camada);
+        /// <summary>As imagens do efeito (os índices que Desenhar usa) e uma chave: mesma chave, mesmo atlas.</summary>
+        BitmapSource[] Imagens(out string chave);
         /// <summary>Quantas partículas estão nessa camada agora (zero: a camada nem é redesenhada).</summary>
         int Quantos(int camada);
         /// <summary>Quanto o acúmulo está descido (queda para trás da barra).</summary>
         double Queda { get; }
         /// <summary>O acúmulo mudou desde o último desenho?</summary>
         bool MonteSujo { get; }
-        /// <summary>Desenha o acúmulo (pixels da tela, base na beira de baixo da janela).</summary>
-        void DesenharMonte(DrawingContext dc);
+        /// <summary>Há acúmulo para desenhar?</summary>
+        bool TemMonte { get; }
+        /// <summary>Desenha o acúmulo (pixels da tela, base na beira de baixo da janela). refazer: refaz a forma.</summary>
+        void DesenharMonte(Pintor p, bool refazer);
+        /// <summary>Solta o que é da placa de vídeo ou do Direct2D (formas do acúmulo).</summary>
+        void SoltarGpu();
         /// <summary>Esvazia o acúmulo com uma animação (queda ou escoamento para trás da barra).</summary>
         void Resetar();
     }
@@ -118,24 +128,29 @@ namespace Utilo.Addons.Clima
         static int _pedido = -1, _construindo = -1;
         static DateTime _desde;
         static BitmapSource[] _ultimo;
+        static int _ultimoRes = 32;
 
         /// <summary>A série para esse detalhe, feita na hora (bloqueia: só na primeira vez de um efeito).</summary>
         public static BitmapSource[] De(int res)
         {
             res = Math.Clamp(res, 1, 128);
-            lock (_lock) if (_cache.TryGetValue(res, out var s)) return _ultimo = s;
+            lock (_lock) if (_cache.TryGetValue(res, out var s)) { _ultimoRes = res; return _ultimo = s; }
             var nova = Gerar(res);
             Guardar(res, nova);
+            lock (_lock) _ultimoRes = res;
             return _ultimo = nova;
         }
 
         /// <summary>A melhor série disponível agora; se o detalhe mudou, pede a nova em segundo plano (com espera).</summary>
-        public static BitmapSource[] Atual(int res)
+        public static BitmapSource[] Atual(int res) => Atual(res, out _);
+
+        /// <summary>Como Atual(res), dizendo também de qual detalhe é a série devolvida.</summary>
+        public static BitmapSource[] Atual(int res, out int de)
         {
             res = Math.Clamp(res, 1, 128);
             lock (_lock)
             {
-                if (_cache.TryGetValue(res, out var s)) return _ultimo = s;
+                if (_cache.TryGetValue(res, out var s)) { de = res; _ultimoRes = res; return _ultimo = s; }
                 if (res != _pedido) { _pedido = res; _desde = DateTime.UtcNow; }
                 if (_construindo < 0 && (DateTime.UtcNow - _desde).TotalMilliseconds >= 150)
                 {
@@ -148,7 +163,9 @@ namespace Utilo.Addons.Clima
                         lock (_lock) _construindo = -1;
                     });
                 }
-                return _ultimo ?? De(32);
+                if (_ultimo == null) { de = 32; _ultimoRes = 32; return De(32); }
+                de = _ultimoRes;
+                return _ultimo;
             }
         }
 
@@ -232,15 +249,15 @@ namespace Utilo.Addons.Clima
 
         Floco[] _f;
         float[] _alt;
-        Point[] _pts;
+        ID2D1PathGeometry _geo;
         int _w, _h, _vivos, _livre, _n0, _n1;
         double _s, _spawnAcc, _t, _relaxAcc, _limite;
         Random _rnd;
         BitmapSource[] _img;
         bool _caindo, _sujo, _temMonte, _cheio;
         double _queda, _vQueda;
-        Rect _r;
-        Brush _neve;
+        static readonly Color4[] CoresNeve = { new(1f, 1f, 1f, 250 / 255f), new(246 / 255f, 249 / 255f, 253 / 255f, 250 / 255f), new(222 / 255f, 231 / 255f, 241 / 255f, 250 / 255f) };
+        static readonly float[] PosNeve = { 0, 0.55f, 1 };
 
         public Recorte Foco { get; set; } = new();
         public double Queda => _queda;
@@ -255,23 +272,16 @@ namespace Utilo.Addons.Clima
             // cabe a intensidade máxima (100% = o dobro da antiga "Muita")
             _f = new Floco[Math.Clamp((int)(w / s * 3.4), 400, 6000)];
             _alt = new float[w];
-            _pts = new Point[(w / 2 + 8) * 2];
             Limite(c.NeveAltura * s);
             // começa com a tela já nevando (sem esperar a primeira leva descer)
             int n = (int)(_f.Length * Math.Min(0.5, Config.Fator(c.NeveQtd, 2.4) / 4.8 * 0.5));
             for (int i = 0; i < n; i++) Novo(rnd.NextDouble() * h * 0.92);
         }
 
-        /// <summary>A altura do monte (muda na hora, sem recomeçar) e o degradê dele.</summary>
+        /// <summary>A altura do monte (muda na hora, sem recomeçar; o degradê acompanha).</summary>
         void Limite(double lim)
         {
             _limite = lim;
-            var g = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, _h - _limite * 1.15), EndPoint = new Point(0, _h) };
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(250, 255, 255, 255), 0));
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(250, 246, 249, 253), 0.55));
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(250, 222, 231, 241), 1));
-            g.Freeze();
-            _neve = g;
             _sujo = true;
         }
 
@@ -412,58 +422,77 @@ namespace Utilo.Addons.Clima
             _caindo = true; _queda = 0; _vQueda = 8 * _s;
         }
 
-        /// <summary>O monte como UMA forma fechada (curva suave pelos pontos médios), com um degradê único.</summary>
-        public void DesenharMonte(DrawingContext dc)
+        public bool TemMonte => _geo != null || _sujo;
+
+        /// <summary>
+        /// O monte como UMA forma fechada (curva suave pelos pontos médios), com um degradê único. A forma é refeita
+        /// só quando o monte mudou (no máximo ~40 vezes por segundo); nos outros quadros a mesma forma é pintada.
+        /// </summary>
+        public void DesenharMonte(Pintor p, bool refazer)
+        {
+            if (refazer || (_sujo && _geo == null)) Forma(p.Fabrica);
+            if (_geo == null) return;
+            p.Preencher(_geo, Motor.Gradiente(1, (float)(_h - _limite * 1.15), _h, CoresNeve, PosNeve));
+        }
+
+        void Forma(ID2D1Factory1 fab)
         {
             _sujo = false;
+            _geo?.Dispose(); _geo = null;
             float maior = 0;
             for (int x = 0; x < _w; x += 4) if (_alt[x] > maior) maior = _alt[x];
             if (maior < 0.4f) return;
             int step = Math.Max(2, (int)Math.Round(3 * _s));
-            double Alt(int x0)
+            float Alt(int x0)
             {
                 int a = Math.Max(0, x0 - step / 2), b = Math.Min(_w - 1, x0 + step / 2);
-                double s = 0; for (int x = a; x <= b; x++) s += _alt[x];
+                float s = 0; for (int x = a; x <= b; x++) s += _alt[x];
                 return s / (b - a + 1);
             }
-            int np = 0;
-            var geo = new StreamGeometry();
-            using (var ctx = geo.Open())
+            _geo = fab.CreatePathGeometry();
+            using var sink = _geo.Open();
+            float bottom = _h + 4;
+            float y0 = _h - Alt(0);
+            sink.BeginFigure(new V2(0, bottom), FigureBegin.Filled);
+            sink.AddLine(new V2(0, y0));
+            var prev = new V2(0, y0);
+            for (int x = step; x < _w + step; x += step)
             {
-                double bottom = _h + 4;
-                double y0 = _h - Alt(0);
-                ctx.BeginFigure(new Point(0, bottom), true, true);
-                ctx.LineTo(new Point(0, y0), false, false);
-                Point prev = new(0, y0);
-                for (int x = step; x < _w + step; x += step)
-                {
-                    int xx = Math.Min(x, _w - 1);
-                    var p = new Point(xx, _h - Alt(xx));
-                    if (np + 2 > _pts.Length) Array.Resize(ref _pts, _pts.Length * 2);
-                    _pts[np++] = prev;
-                    _pts[np++] = new Point((prev.X + p.X) * 0.5, (prev.Y + p.Y) * 0.5);
-                    prev = p;
-                    if (xx == _w - 1) break;
-                }
-                ctx.PolyQuadraticBezierTo(new ArraySegment<Point>(_pts, 0, np), true, true);
-                ctx.LineTo(prev, true, true);
-                ctx.LineTo(new Point(_w, prev.Y), true, true);
-                ctx.LineTo(new Point(_w, bottom), false, false);
+                int xx = Math.Min(x, _w - 1);
+                var pt = new V2(xx, _h - Alt(xx));
+                sink.AddQuadraticBezier(new QuadraticBezierSegment { Point1 = prev, Point2 = (prev + pt) * 0.5f });
+                prev = pt;
+                if (xx == _w - 1) break;
             }
-            geo.Freeze();
-            dc.DrawGeometry(_neve, null, geo);
+            sink.AddLine(prev);
+            sink.AddLine(new V2(_w, prev.Y));
+            sink.AddLine(new V2(_w, bottom));
+            sink.EndFigure(FigureEnd.Closed);
+            sink.Close();
         }
 
-        public void Desenhar(DrawingContext dc, int camada)
+        public void SoltarGpu() { _geo?.Dispose(); _geo = null; _sujo = true; }
+
+        int _chaveDe = -1;
+        string _chave;
+
+        public BitmapSource[] Imagens(out string chave)
         {
-            _img = Flocos.Atual(Settings.Current.NeveResolucao);
+            _img = Flocos.Atual(Settings.Current.NeveResolucao, out int de);
+            if (de != _chaveDe) { _chaveDe = de; _chave = "neve/" + de; } // a chave só muda com o detalhe
+            chave = _chave;
+            return _img;
+        }
+
+        public void Desenhar(Lote lote, int camada)
+        {
+            float k = Config.Escala(Settings.Current.NeveTamanho), min = (float)_s;
             for (int i = 0; i < _f.Length; i++)
             {
                 ref var f = ref _f[i];
                 if (!f.Vivo || f.Cam != camada) continue;
-                double t = f.Tam;
-                _r.X = f.X - t * 0.5; _r.Y = f.Y - t * 0.5; _r.Width = t; _r.Height = t;
-                dc.DrawImage(_img[f.Img], _r);
+                float t = Math.Max(f.Tam * k, min);
+                lote.Ret(f.Img, f.X - t * 0.5f, f.Y - t * 0.5f, t, t);
             }
         }
     }
@@ -488,16 +517,15 @@ namespace Utilo.Addons.Clima
         Gota[] _g;
         Pingo[] _p;
         float[] _hgt, _vel, _tmp;
-        Point[] _pts;
-        int _w, _h, _nc, _vivas, _livre, _n0, _n1, _vento = int.MinValue, _alturaBrush = -1;
+        ID2D1PathGeometry _geo, _linha;
+        int _w, _h, _nc, _vivas, _livre, _n0, _n1, _vento = int.MinValue;
         double _s, _col, _spawnAcc, _nivel, _acc, _vx, _vy, _ang, _cos, _sin, _parado, _drenoT, _nivel0;
-        bool _drenando, _sujo = true, _tinha;
+        bool _drenando, _sujo = true;
         Random _rnd;
-        BitmapSource[] _risco, _pingo;
-        RotateTransform _giro;
-        Brush _agua;
-        Pen _crista;
-        Rect _r;
+        static BitmapSource[] _imagens;
+        static readonly Color4[] CoresAgua = { new(120 / 255f, 190 / 255f, 240 / 255f, 125 / 255f), new(90 / 255f, 165 / 255f, 230 / 255f, 135 / 255f), new(60 / 255f, 135 / 255f, 215 / 255f, 150 / 255f) };
+        static readonly float[] PosAgua = { 0, 0.4f, 1 };
+        static readonly Color4 Crista = new(225 / 255f, 244 / 255f, 1f, 200 / 255f);
 
         public Recorte Foco { get; set; } = new();
         public double Queda => 0;
@@ -513,10 +541,7 @@ namespace Utilo.Addons.Clima
             _col = 2 * s;
             _nc = Math.Max(8, (int)Math.Ceiling(w / _col) + 1);
             _hgt = new float[_nc]; _vel = new float[_nc]; _tmp = new float[_nc];
-            _pts = new Point[w / 2 + 16];
-            _risco = Riscos(); _pingo = Pingos();
-            var cr = new Pen(new SolidColorBrush(Color.FromArgb(200, 225, 244, 255)), 1.3 * s) { LineJoin = PenLineJoin.Round }; cr.Freeze();
-            _crista = cr;
+            if (_imagens == null) { var r = Riscos(); var p = Pingos(); _imagens = new[] { r[0], r[1], r[2], p[0], p[1], p[2], p[3] }; }
             Vento();
             int n = (int)(_g.Length * Math.Min(0.5, Config.Fator(Settings.Current.ChuvaQtd, 1.8) / 3.6 * 0.5));
             for (int i = 0; i < n; i++) Nova(rnd.NextDouble() * h);
@@ -529,22 +554,6 @@ namespace Utilo.Addons.Clima
             if (v == _vento) return;
             _vento = v;
             _ang = v * Math.PI / 180; _cos = Math.Cos(_ang); _sin = Math.Sin(_ang);
-            var g = new RotateTransform(-v); g.Freeze();
-            _giro = g;
-        }
-
-        /// <summary>Azul de vidro, mais denso no fundo (refeito só se a altura máxima mudar).</summary>
-        Brush Agua(int altura)
-        {
-            if (altura == _alturaBrush && _agua != null) return _agua;
-            _alturaBrush = altura;
-            double a = Math.Max(4, altura * _s);
-            var g = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, _h - a), EndPoint = new Point(0, _h) };
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(125, 120, 190, 240), 0));
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(135, 90, 165, 230), 0.4));
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(150, 60, 135, 215), 1));
-            g.Freeze();
-            return _agua = g;
         }
 
         static BitmapSource[] _riscosCache, _pingosCache;
@@ -761,64 +770,73 @@ namespace Utilo.Addons.Clima
             _drenando = true; _drenoT = 0; _nivel0 = _nivel;
         }
 
+        public bool TemMonte => Settings.Current.ChuvaPoca && (_nivel > 0.3 || _drenando || _geo != null);
+
         /// <summary>A poça como UMA forma: superfície ondulada, azul de vidro em degradê e um brilho na crista.</summary>
-        public void DesenharMonte(DrawingContext dc)
+        public void DesenharMonte(Pintor p, bool refazer)
         {
-            _sujo = false;
-            bool poca = Settings.Current.ChuvaPoca && (_nivel > 0.3 || _drenando);
-            if (!poca) { _tinha = false; return; }
-            _tinha = true;
-            int step = Math.Max(2, (int)Math.Round(3 * _s));
-            int np = 0;
-            double bottom = _h + 6;
-            var fill = new StreamGeometry();
-            var linha = new StreamGeometry();
-            using (var ctx = fill.Open())
-            {
-                ctx.BeginFigure(new Point(-3, bottom), true, true);
-                for (int x = -3; x <= _w + 3 + step; x += step)
-                {
-                    int xx = Math.Min(x, _w + 3);
-                    double y = _h - Math.Clamp(AlturaEm(Math.Clamp(xx, 0, _w - 1)), -4 * _s, _h);
-                    if (np >= _pts.Length) Array.Resize(ref _pts, _pts.Length * 2);
-                    _pts[np++] = new Point(xx, y);
-                    if (xx >= _w + 3) break;
-                }
-                var seg = new ArraySegment<Point>(_pts, 0, np);
-                ctx.PolyLineTo(seg, true, true);
-                ctx.LineTo(new Point(_w + 3, bottom), false, false);
-            }
-            using (var ctx = linha.Open())
-            {
-                ctx.BeginFigure(_pts[0], false, false);
-                ctx.PolyLineTo(new ArraySegment<Point>(_pts, 1, np - 1), true, true);
-            }
-            fill.Freeze(); linha.Freeze();
-            dc.DrawGeometry(Agua(Settings.Current.ChuvaAltura), null, fill);
-            dc.DrawGeometry(null, _crista, linha);
+            if (refazer || (_sujo && _geo == null)) Forma(p.Fabrica);
+            if (_geo == null) return;
+            float a = (float)Math.Max(4, Settings.Current.ChuvaAltura * _s);
+            p.Preencher(_geo, Motor.Gradiente(2, _h - a, _h, CoresAgua, PosAgua));
+            p.Contorno(_linha, Motor.Solido(Crista), (float)(1.3 * _s));
         }
 
-        public void Desenhar(DrawingContext dc, int camada)
+        void Forma(ID2D1Factory1 fab)
         {
-            // as gotas: todas com a mesma inclinação, então gira o desenho uma vez e desenha em pé
-            dc.PushTransform(_giro);
+            _sujo = false;
+            SoltarGpu();
+            bool poca = Settings.Current.ChuvaPoca && (_nivel > 0.3 || _drenando);
+            if (!poca) return;
+            int step = Math.Max(2, (int)Math.Round(3 * _s));
+            float bottom = _h + 6;
+            _geo = fab.CreatePathGeometry();
+            _linha = fab.CreatePathGeometry();
+            using var sf = _geo.Open();
+            using var sl = _linha.Open();
+            sf.BeginFigure(new V2(-3, bottom), FigureBegin.Filled);
+            bool primeiro = true;
+            for (int x = -3; x <= _w + 3 + step; x += step)
+            {
+                int xx = Math.Min(x, _w + 3);
+                var pt = new V2(xx, (float)(_h - Math.Clamp(AlturaEm(Math.Clamp(xx, 0, _w - 1)), -4 * _s, _h)));
+                sf.AddLine(pt);
+                if (primeiro) { sl.BeginFigure(pt, FigureBegin.Hollow); primeiro = false; }
+                else sl.AddLine(pt);
+                if (xx >= _w + 3) break;
+            }
+            sf.AddLine(new V2(_w + 3, bottom));
+            sf.EndFigure(FigureEnd.Closed);
+            sf.Close();
+            sl.EndFigure(FigureEnd.Open);
+            sl.Close();
+        }
+
+        public void SoltarGpu() { _geo?.Dispose(); _linha?.Dispose(); _geo = _linha = null; }
+
+        public BitmapSource[] Imagens(out string chave) { chave = "chuva"; return _imagens; }
+
+        public void Desenhar(Lote lote, int camada)
+        {
+            // as gotas: todas com a mesma inclinação (o vento), em pé no próprio eixo e giradas na placa de vídeo
+            float k = Config.Escala(Settings.Current.ChuvaEspessura), min = (float)_s;
+            float w = Math.Max((float)(1.2 * _s) * k, min), meio = w * 0.5f;
+            float alonga = 1 + (k - 1) * 0.35f; // o comprimento acompanha de leve
+            var m = Lote.Matriz(1, -_vento, 0, 0); // o giro é o mesmo para todas: só a posição muda
             for (int i = 0; i < _g.Length; i++)
             {
                 ref var g = ref _g[i];
                 if (!g.Vivo || g.Cam != camada) continue;
-                double rx = g.X * _cos - g.Y * _sin, ry = g.X * _sin + g.Y * _cos;
-                double w = 1.2 * _s;
-                _r.X = rx - w * 0.5; _r.Y = ry - g.Len; _r.Width = w; _r.Height = g.Len;
-                dc.DrawImage(_risco[g.Img], _r);
+                m.M31 = g.X; m.M32 = g.Y;
+                lote.Tr(g.Img, -meio, -g.Len * alonga, meio, 0, m);
             }
-            dc.Pop();
             for (int i = 0; i < _p.Length; i++)
             {
                 ref var p = ref _p[i];
                 if (!p.Vivo || p.Cam != camada) continue;
                 int t = Math.Clamp((int)(p.Vida * 10), 0, 3);
-                _r.X = p.X - p.Tam * 0.5; _r.Y = p.Y - p.Tam * 0.5; _r.Width = p.Tam; _r.Height = p.Tam;
-                dc.DrawImage(_pingo[t], _r);
+                float tam = Math.Max(p.Tam * k, min);
+                lote.Ret(3 + t, p.X - tam * 0.5f, p.Y - tam * 0.5f, tam, tam);
             }
         }
     }

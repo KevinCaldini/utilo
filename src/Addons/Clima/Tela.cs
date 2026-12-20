@@ -1,9 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media;
 
 namespace Utilo.Addons.Clima
 {
@@ -27,11 +23,14 @@ namespace Utilo.Addons.Clima
         public readonly IntPtr Monitor;
         readonly Camada _atras, _frente;
         readonly Recorte _foco = new();
-        readonly TranslateTransform _desce = new();
+        readonly Lote _lote = new();
+        readonly Pintor _pintor = new();
         IntPtr _ancora;
-        int _monteEm = -1;   // em qual camada o acúmulo está desenhado
-        double _monteT;      // tempo desde o último desenho do acúmulo (refeito no máximo ~40 vezes por segundo)
-        public bool Mostrando { get; private set; }
+        int _monteEm = -1;      // em qual camada o acúmulo está desenhado
+        double _monteT;         // tempo desde a última reconstrução da forma do acúmulo (no máximo ~40 por segundo)
+        float _quedaAntes = -1;
+        volatile bool _mostrando;
+        public bool Mostrando => _mostrando;
 
         public IntPtr Hwnd => _atras.Hwnd;
         public bool EhNossa(IntPtr h) => h == _atras.Hwnd || h == _frente.Hwnd;
@@ -51,8 +50,8 @@ namespace Utilo.Addons.Clima
 
         /// <summary>
         /// Onde fica cada camada. desktop: só a de trás, abaixo de todas as janelas ("acima" = a janela logo acima do
-        /// fundo). Senão: a de trás logo abaixo da janela de trabalho; a da frente no alto das janelas comuns, logo
-        /// abaixo de "teto" (o painel/menu mais baixo que precisa ficar por cima; zero: o alto da faixa comum).
+        /// fundo). Senão: a de trás logo abaixo da janela de trabalho; a da frente na faixa "sempre por cima", logo
+        /// abaixo de "topo" (o último painel/menu que precisa ficar por cima).
         /// </summary>
         public void Ordem(bool desktop, IntPtr acima, IntPtr ancora, bool focado, IntPtr teto, IntPtr topo)
         {
@@ -76,9 +75,10 @@ namespace Utilo.Addons.Clima
         /// <summary>O retângulo visível da janela de trabalho em pixels desta tela (sem as bordas invisíveis).</summary>
         void Recortar()
         {
-            if (_ancora == IntPtr.Zero || !Native.IsWindowVisible(_ancora) || Native.IsIconic(_ancora)) { _foco.Tem = false; return; }
+            var a = _ancora;
+            if (a == IntPtr.Zero || !Native.IsWindowVisible(a) || Native.IsIconic(a)) { _foco.Tem = false; return; }
             Native.RECT r;
-            if (Native.DwmGetWindowAttribute(_ancora, 9 /*EXTENDED_FRAME_BOUNDS*/, out r, Marshal.SizeOf<Native.RECT>()) != 0 && !Native.GetWindowRect(_ancora, out r)) { _foco.Tem = false; return; }
+            if (Native.DwmGetWindowAttribute(a, 9 /*EXTENDED_FRAME_BOUNDS*/, out r, Marshal.SizeOf<Native.RECT>()) != 0 && !Native.GetWindowRect(a, out r)) { _foco.Tem = false; return; }
             _foco.Tem = r.Right > Area.Left && r.Left < Area.Right && r.Bottom > Area.Top && r.Top < Area.Bottom;
             _foco.L = r.Left - Area.Left; _foco.T = r.Top - Area.Top; _foco.R = r.Right - Area.Left; _foco.B = r.Bottom - Area.Top;
         }
@@ -94,125 +94,143 @@ namespace Utilo.Addons.Clima
         public void Mostrar()
         {
             if (Mostrando) return;
-            Mostrando = true;
+            _mostrando = true;
             _atras.Mostrar();
             if (!_foco.SoFundo) _frente.Mostrar();
             _monteEm = -1; // o que já estava acumulado volta na hora
+            Motor.Acordar();
         }
 
         /// <summary>Esconde e para de desenhar (a simulação fica parada onde estava).</summary>
         public void Esconder()
         {
             if (!Mostrando) return;
-            Mostrando = false;
+            _mostrando = false;
             _atras.Esconder();
             _frente.Esconder();
         }
 
+        /// <summary>Um quadro, na thread de desenho (com a trava das telas): avança e desenha as camadas que mudaram.</summary>
         public void Quadro(double dt)
         {
             if (!Mostrando) return;
             Recortar(); // a janela de trabalho pode ter andado
             Efeito.Passo(dt);
+            var c = Efeito.Imagens(out string chave);
+            _lote.Atlas = _pintor.Monte.Atlas = Motor.AtlasDe(chave, c);
             // o acúmulo fica na camada da frente quando a janela de trabalho não está em foco
             int em = _foco.SoFundo || (_foco.Tem && _foco.Focado) ? 0 : 1;
-            if (em != _monteEm)
+            bool trocou = em != _monteEm;
+            bool refazer = trocou || (Efeito.MonteSujo && (_monteT += dt) >= 1 / 40.0);
+            if (refazer) _monteT = 0;
+            float queda = (float)Efeito.Queda;
+            bool desceu = queda != _quedaAntes;
+            _quedaAntes = queda;
+            _monteEm = em;
+            for (int n = 0; n < 2; n++)
             {
-                (em == 0 ? _frente : _atras).LimparMonte();
-                _monteEm = em;
-                (em == 0 ? _atras : _frente).Monte(Efeito.DesenharMonte);
+                if (n == 1 && _foco.SoFundo) break;
+                var cam = n == 0 ? _atras : _frente;
+                bool monte = em == n && Efeito.TemMonte;
+                int qtd = Efeito.Quantos(n);
+                // nada mudou nesta camada (sem partículas agora nem no quadro anterior, e o acúmulo parado): o último
+                // quadro apresentado continua na tela, sem desenhar nem apresentar de novo
+                bool precisa = qtd > 0 || cam.Particulas || (monte && (refazer || desceu || trocou)) || (!monte && cam.Monte);
+                if (!precisa) continue;
+                _pintor.Queda = queda;
+                cam.Pintar(n, qtd, monte, refazer && monte);
+                if (monte) refazer = false; // a forma já foi refeita para este quadro
             }
-            else if (Efeito.MonteSujo && (_monteT += dt) >= 1 / 40.0) { _monteT = 0; (em == 0 ? _atras : _frente).Monte(Efeito.DesenharMonte); }
-            if (_desce.Y != Efeito.Queda) _desce.Y = Efeito.Queda;
-            _atras.Particulas(Efeito.Quantos(0));
-            if (!_foco.SoFundo) _frente.Particulas(Efeito.Quantos(1));
         }
+
+        /// <summary>O conteúdo de uma camada (chamado dentro do BeginDraw dela): o acúmulo, depois as partículas.</summary>
+        void Conteudo(int camada, int qtd, bool monte, bool refazer)
+        {
+            if (monte) Efeito.DesenharMonte(_pintor, refazer);
+            if (qtd > 0) { _lote.Limpar(); Efeito.Desenhar(_lote, camada); _pintor.Sprites(_lote, false); }
+        }
+
+        /// <summary>Solta o que é da placa de vídeo (dispositivo perdido ou motor desligando).</summary>
+        public void SoltarGpu() { _atras.SoltarGpu(); _frente.SoltarGpu(); Efeito.SoltarGpu(); }
 
         public void Fechar()
         {
             Esconder();
             _atras.Fechar();
             _frente.Fechar();
+            Efeito.SoltarGpu();
         }
 
-        /// <summary>Uma das duas janelas de uma tela.</summary>
-        sealed class Camada
+        /// <summary>
+        /// Uma das duas janelas de uma tela: uma janela Win32 pura (sem WPF), transparente ao clique, com o desenho
+        /// posto pelo DirectComposition (WS_EX_NOREDIRECTIONBITMAP) a partir de uma swapchain na placa de vídeo.
+        /// </summary>
+        sealed class Camada : IRitmo
         {
             const int ExFlags = 0x80 | 0x08000000 | 0x20 | 0x80000; // TOOLWINDOW|NOACTIVATE|TRANSPARENT|LAYERED
+            const int NoRedirection = 0x00200000;                    // WS_EX_NOREDIRECTIONBITMAP
             const uint Z = 0x0001 | 0x0002 | 0x0010 | 0x0200;       // NOSIZE|NOMOVE|NOACTIVATE|NOOWNERZORDER
             readonly Tela _t;
-            readonly int _n;
-            readonly HwndSource _src;
-            readonly Desenho _part, _monte;
-            readonly DrawingVisual _dvPart;
             public readonly IntPtr Hwnd;
-            bool _ordenando, _mostrando, _vazia = true;
+            bool _ordenando, _mostrando;
+            // da placa de vídeo (recriados quando muda a geração do motor)
+            Vortice.DXGI.IDXGISwapChain1 _sc;
+            Vortice.Direct2D1.ID2D1Bitmap1 _alvo;
+            Vortice.DirectComposition.IDCompositionTarget _ct;
+            Vortice.DirectComposition.IDCompositionVisual _vis;
+            IntPtr _espera;
+            int _ger = -1;
+            /// <summary>O último quadro apresentado tinha partículas / o acúmulo.</summary>
+            public bool Particulas { get; private set; }
+            public bool Pronto { get; set; }
+            public bool Monte { get; private set; }
+
+            static readonly Native.WndProc _proc = Proc;
+            static readonly System.Collections.Generic.Dictionary<IntPtr, Camada> _todas = new();
+            static ushort _classe;
+            // um nome por carga da extensão: atualizada sem reiniciar o Utilo, a classe antiga (com o procedimento da
+            // versão antiga) não é reaproveitada
+            static readonly string NomeClasse = "Utilo.Clima." + Guid.NewGuid().ToString("N").Substring(0, 8);
 
             public Camada(Tela t, int n)
             {
-                _t = t; _n = n;
-                var p = new HwndSourceParameters("Utilo.Clima")
+                _t = t;
+                if (_classe == 0)
                 {
-                    WindowStyle = unchecked((int)0x80000000) /*WS_POPUP, escondida*/, ExtendedWindowStyle = ExFlags,
-                    PositionX = t.Area.Left, PositionY = t.Area.Top, Width = t.W, Height = t.H,
-                    UsesPerPixelTransparency = false, HwndSourceHook = Hook,
-                };
-                _src = new HwndSource(p);
-                Hwnd = _src.Handle;
+                    var wc = new Native.WNDCLASSEX { cbSize = Marshal.SizeOf<Native.WNDCLASSEX>(), lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_proc), hInstance = Native.GetModuleHandle(null), lpszClassName = NomeClasse };
+                    _classe = Native.RegisterClassEx(ref wc);
+                }
+                Hwnd = Native.CreateWindowEx(ExFlags | NoRedirection, NomeClasse, "", unchecked((int)0x80000000) /*WS_POPUP, escondida*/,
+                    t.Area.Left, t.Area.Top, t.W, t.H, IntPtr.Zero, IntPtr.Zero, Native.GetModuleHandle(null), IntPtr.Zero);
+                if (Hwnd == IntPtr.Zero) throw new InvalidOperationException("CreateWindowEx: " + Marshal.GetLastWin32Error());
+                lock (_todas) _todas[Hwnd] = this;
                 Native.SetLayeredWindowAttributes(Hwnd, 0, 255, 2 /*LWA_ALPHA*/);
-                var m = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-                Native.DwmExtendFrameIntoClientArea(Hwnd, ref m);
                 int v = 1; Native.DwmSetWindowAttribute(Hwnd, 33 /*CORNER: não arredondar*/, ref v, 4);
                 v = 1; Native.DwmSetWindowAttribute(Hwnd, 12 /*EXCLUDED_FROM_PEEK*/, ref v, 4);
                 v = 1; Native.DwmSetWindowAttribute(Hwnd, 3 /*TRANSITIONS_FORCEDISABLED*/, ref v, 4);
                 v = unchecked((int)0xFFFFFFFE); Native.DwmSetWindowAttribute(Hwnd, 34 /*BORDER_COLOR: nenhuma*/, ref v, 4);
-                _src.CompositionTarget.BackgroundColor = Colors.Transparent;
                 Native.SetProp(Hwnd, "NonRudeHWND", new IntPtr(1)); // nunca conta como "tela cheia" para a barra de tarefas
-
-                _part = new Desenho();
-                _dvPart = _part.Visual;
-                // Linear (filtro bilinear da própria placa de vídeo). Com HighQuality, o WPF reduz cada imagem no
-                // PROCESSADOR para cada tamanho diferente em que ela aparece; folhas virando e luzes pulsando mudam de
-                // tamanho a todo quadro, então ele refazia essas reduções sem parar (era isso que travava as Folhas).
-                // As imagens já são feitas perto do tamanho em que aparecem, então o bilinear fica limpo.
-                RenderOptions.SetBitmapScalingMode(_part, BitmapScalingMode.Linear);
-                RenderOptions.SetBitmapScalingMode(_dvPart, BitmapScalingMode.Linear);
-                _monte = new Desenho { RenderTransform = t._desce };
-                RenderOptions.SetBitmapScalingMode(_monte, BitmapScalingMode.Linear);
-                RenderOptions.SetBitmapScalingMode(_monte.Visual, BitmapScalingMode.Linear);
-                var root = new Canvas { Width = t.W, Height = t.H, IsHitTestVisible = false, Focusable = false };
-                root.Children.Add(_part);
-                root.Children.Add(_monte);
-                _src.RootVisual = root;
-                // desenha em pixels reais: desfaz a escala do monitor
-                root.RenderTransform = new MatrixTransform(_src.CompositionTarget.TransformFromDevice);
             }
 
-            IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
+            static IntPtr Proc(IntPtr h, uint msg, IntPtr w, IntPtr l)
             {
+                Camada c;
+                lock (_todas) _todas.TryGetValue(h, out c);
                 switch (msg)
                 {
-                    case 0x0084: handled = true; return new IntPtr(-1);  // WM_NCHITTEST: HTTRANSPARENT
-                    case 0x0021: handled = true; return new IntPtr(3);   // WM_MOUSEACTIVATE: MA_NOACTIVATE
-                    case 0x007C: // WM_STYLECHANGING: o WPF tiraria o WS_EX_LAYERED; mantém o estilo completo
-                        if (w.ToInt32() == -20)
-                        {
-                            var ss = Marshal.PtrToStructure<Native.STYLESTRUCT>(l);
-                            ss.New |= ExFlags;
-                            Marshal.StructureToPtr(ss, l, false);
-                            handled = true;
-                        }
-                        break;
-                    case 0x02E0: handled = true; Clima.Refazer(); break; // WM_DPICHANGED: monta de novo
+                    case 0x0084: return new IntPtr(-1);  // WM_NCHITTEST: HTTRANSPARENT
+                    case 0x0021: return new IntPtr(3);   // WM_MOUSEACTIVATE: MA_NOACTIVATE
+                    case 0x02E0: Clima.Refazer(); return IntPtr.Zero; // WM_DPICHANGED: monta de novo
                     case 0x0046: // WM_WINDOWPOSCHANGING: sempre no lugar e no tamanho exatos
+                        if (c == null) break;
                         var wp = Marshal.PtrToStructure<Native.WINDOWPOS>(l);
-                        wp.x = _t.Area.Left; wp.y = _t.Area.Top; wp.cx = _t.W; wp.cy = _t.H; wp.flags &= ~0x3u;
+                        wp.x = c._t.Area.Left; wp.y = c._t.Area.Top; wp.cx = c._t.W; wp.cy = c._t.H; wp.flags &= ~0x3u;
                         // só o próprio Clima muda a camada: nada de fora (nem o Windows) puxa a neve para a frente
-                        if (!_ordenando) wp.flags |= 0x4u /*SWP_NOZORDER*/;
+                        if (!c._ordenando) wp.flags |= 0x4u /*SWP_NOZORDER*/;
                         Marshal.StructureToPtr(wp, l, false);
-                        break;
+                        return IntPtr.Zero;
                 }
-                return IntPtr.Zero;
+                return Native.DefWindowProc(h, msg, w, l);
             }
 
             public void ConferirEstilo()
@@ -236,22 +254,74 @@ namespace Utilo.Addons.Clima
                 if (!_mostrando) return;
                 _mostrando = false;
                 Native.ShowWindow(Hwnd, 0 /*SW_HIDE*/);
-                _part.Limpar(); _vazia = true;
-                _monte.Limpar();
+                Particulas = true; // ao voltar, o primeiro quadro redesenha tudo (o que ficou na tela pode ser antigo)
             }
 
-            /// <summary>Redesenha as partículas desta camada (nenhuma, e já estava vazia: nem mexe).</summary>
-            public void Particulas(int n)
+            /// <summary>Swapchain, alvo do Direct2D e ligação com a janela (uma vez por dispositivo).</summary>
+            void Preparar()
+            {
+                if (_ger == Motor.Geracao && _sc != null) return;
+                SoltarGpu();
+                var desc = new Vortice.DXGI.SwapChainDescription1
+                {
+                    Width = (uint)_t.W, Height = (uint)_t.H, Format = Vortice.DXGI.Format.B8G8R8A8_UNorm,
+                    SampleDescription = new Vortice.DXGI.SampleDescription(1, 0), BufferUsage = Vortice.DXGI.Usage.RenderTargetOutput,
+                    BufferCount = 2, Scaling = Vortice.DXGI.Scaling.Stretch, SwapEffect = Vortice.DXGI.SwapEffect.FlipSequential,
+                    AlphaMode = Vortice.DXGI.AlphaMode.Premultiplied, Flags = Vortice.DXGI.SwapChainFlags.FrameLatencyWaitableObject,
+                };
+                _sc = Motor.Fabrica.CreateSwapChainForComposition(Motor.D3d, desc);
+                using (var sc2 = _sc.QueryInterface<Vortice.DXGI.IDXGISwapChain2>())
+                {
+                    sc2.MaximumFrameLatency = 1;
+                    _espera = sc2.FrameLatencyWaitableObject;
+                }
+                using (var surf = _sc.GetBuffer<Vortice.DXGI.IDXGISurface>(0))
+                    _alvo = Motor.Ctx.CreateBitmapFromDxgiSurface(surf, new Vortice.Direct2D1.BitmapProperties1(
+                        new Vortice.DCommon.PixelFormat(Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied), 96, 96,
+                        Vortice.Direct2D1.BitmapOptions.Target | Vortice.Direct2D1.BitmapOptions.CannotDraw));
+                Motor.Comp.CreateTargetForHwnd(Hwnd, true, out _ct).CheckError();
+                _vis = Motor.Comp.CreateVisual();
+                _vis.SetContent(_sc).CheckError();
+                _ct.SetRoot(_vis).CheckError();
+                Motor.Comp.Commit().CheckError();
+                _ger = Motor.Geracao;
+                Particulas = true; // o conteúdo novo começa indefinido: o primeiro quadro limpa
+            }
+
+            /// <summary>Desenha e apresenta (sem partículas nem acúmulo: só limpa). Buffer ainda não liberado pelo compositor: pula este quadro.</summary>
+            public void Pintar(int camada, int particulas, bool monte, bool refazer)
             {
                 if (!_mostrando) return;
-                if (n == 0) { if (!_vazia) { _part.Limpar(); _vazia = true; } return; }
-                _vazia = false;
-                using var dc = _dvPart.RenderOpen();
-                _t.Efeito.Desenhar(dc, _n);
+                Preparar();
+                if (Pronto) Pronto = false;
+                else if (_espera != IntPtr.Zero && Native.WaitForSingleObjectEx(_espera, 0, true) != 0) return;
+                var ctx = Motor.Ctx;
+                ctx.Target = _alvo;
+                ctx.BeginDraw();
+                ctx.Clear(new Vortice.Mathematics.Color4(0, 0, 0, 0));
+                _t.Conteudo(camada, particulas, monte, refazer);
+                var r = ctx.EndDraw();
+                ctx.Target = null;
+                r.CheckError();
+                _sc.Present(1, Vortice.DXGI.PresentFlags.None).CheckError();
+                Motor.Apresentou(this, _espera);
+                Particulas = particulas > 0; Monte = monte;
             }
 
-            public void Monte(Action<DrawingContext> d) => _monte.Desenhar(d);
-            public void LimparMonte() => _monte.Limpar();
+            public void SoltarGpu()
+            {
+                if (_sc == null && _ct == null) return;
+                Motor.Esquecer(this);
+                Pronto = false;
+                try { _ct?.SetRoot(null); } catch (Exception ex) { Falha.Registrar(ex); }
+                _vis?.Dispose(); _vis = null;
+                _ct?.Dispose(); _ct = null;
+                _alvo?.Dispose(); _alvo = null;
+                if (_espera != IntPtr.Zero) { Native.CloseHandle(_espera); _espera = IntPtr.Zero; }
+                _sc?.Dispose(); _sc = null;
+                _ger = -1;
+                Particulas = Monte = false;
+            }
 
             void Tirar()
             {
@@ -325,19 +395,10 @@ namespace Utilo.Addons.Clima
             public void Fechar()
             {
                 Esconder();
-                try { _src.Dispose(); } catch (Exception ex) { Shell.Log("fechar camada: " + ex.Message); }
+                SoltarGpu();
+                lock (_todas) _todas.Remove(Hwnd);
+                if (!Native.DestroyWindow(Hwnd)) Shell.Log("fechar camada: " + Marshal.GetLastWin32Error());
             }
-        }
-
-        /// <summary>Um desenho refeito só quando pedido (partículas a cada quadro; o acúmulo só quando muda).</summary>
-        sealed class Desenho : FrameworkElement
-        {
-            public readonly DrawingVisual Visual = new();
-            public Desenho() { IsHitTestVisible = false; AddVisualChild(Visual); }
-            protected override int VisualChildrenCount => 1;
-            protected override Visual GetVisualChild(int i) => Visual;
-            public void Desenhar(Action<DrawingContext> d) { using var dc = Visual.RenderOpen(); d(dc); }
-            public void Limpar() { using var dc = Visual.RenderOpen(); }
         }
     }
 
@@ -353,6 +414,20 @@ namespace Utilo.Addons.Clima
         public delegate bool MonitorEnumProc(IntPtr h, IntPtr dc, ref RECT r, IntPtr data);
         public delegate bool EnumWindowsProc(IntPtr h, IntPtr l);
         public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+        public delegate IntPtr WndProc(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct WNDCLASSEX
+        {
+            public int cbSize; public uint style; public IntPtr lpfnWndProc; public int cbClsExtra, cbWndExtra;
+            public IntPtr hInstance, hIcon, hCursor, hbrBackground; public string lpszMenuName, lpszClassName; public IntPtr hIconSm;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr CreateWindowEx(int ex, string cls, string title, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
+        [DllImport("user32.dll", SetLastError = true)] public static extern bool DestroyWindow(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr DefWindowProc(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string name);
+        [DllImport("kernel32.dll")] public static extern uint WaitForSingleObjectEx(IntPtr h, uint ms, bool alertable);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);

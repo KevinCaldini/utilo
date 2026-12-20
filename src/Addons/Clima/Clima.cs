@@ -9,20 +9,19 @@ using Microsoft.Win32;
 namespace Utilo.Addons.Clima
 {
     /// <summary>
-    /// Liga o efeito em cada monitor, decide onde aparece conforme o modo de visibilidade e roda o quadro a quadro.
-    /// O laço só existe enquanto algum monitor está mostrando: escondido em todos, nada roda (só a escuta da janela
-    /// da frente, que é aviso do Windows, e uma conferência leve a cada segundo).
+    /// Liga o efeito em cada monitor e decide onde aparece conforme o modo de visibilidade (na thread da interface).
+    /// O quadro a quadro roda no <see cref="Motor"/>, na thread de desenho dele, só enquanto algum monitor está
+    /// mostrando: escondido em todos, nada roda (só a escuta da janela da frente, que é aviso do Windows, e uma
+    /// conferência leve a cada segundo). As telas só mudam com a trava <see cref="Motor.Sync"/>.
     /// </summary>
     static class Clima
     {
         static readonly List<Tela> _telas = new();
         static readonly Random _rnd = new();
-        static readonly Stopwatch _clock = new();
         static DispatcherTimer _check, _rebuild, _confirmar;
         static Native.WinEventProc _proc;
         static readonly List<IntPtr> _hooks = new();
-        static bool _running, _looping;
-        static double _last;
+        static bool _running;
         static string _sig;
         static Dispatcher _disp;
         static bool _agendado;
@@ -59,6 +58,7 @@ namespace Utilo.Addons.Clima
             SystemEvents.UserPreferenceChanged += OnPref;
             SystemEvents.PowerModeChanged += OnPower;
             SystemEvents.SessionSwitch += OnSession;
+            Motor.Ligar();
             Montar();
             _check.Start();
         }
@@ -75,6 +75,7 @@ namespace Utilo.Addons.Clima
             SystemEvents.PowerModeChanged -= OnPower;
             SystemEvents.SessionSwitch -= OnSession;
             Limpar();
+            Motor.Desligar();
         }
 
         static void OnDisplay(object s, EventArgs e) => Refazer();
@@ -107,14 +108,34 @@ namespace Utilo.Addons.Clima
         /// <summary>Esvazia o monte de neve ou a poça (com a queda para trás da barra).</summary>
         public static void Resetar()
         {
-            foreach (var t in _telas) t.Efeito.Resetar();
+            lock (Motor.Sync) foreach (var t in _telas) t.Efeito.Resetar();
         }
 
         static void Limpar()
         {
-            Laco(false);
-            foreach (var t in _telas) t.Fechar();
-            _telas.Clear();
+            lock (Motor.Sync)
+            {
+                foreach (var t in _telas) t.Fechar();
+                _telas.Clear();
+            }
+        }
+
+        // ---------------- chamados pela thread de desenho (com a trava) ----------------
+
+        internal static bool AlgumaMostrando()
+        {
+            for (int i = 0; i < _telas.Count; i++) if (_telas[i].Mostrando) return true;
+            return false;
+        }
+
+        internal static void Quadro(double dt)
+        {
+            for (int i = 0; i < _telas.Count; i++) _telas[i].Quadro(dt);
+        }
+
+        internal static void SoltarGpu()
+        {
+            foreach (var t in _telas) t.SoltarGpu();
         }
 
         static void Montar()
@@ -130,7 +151,8 @@ namespace Utilo.Addons.Clima
                     var area = new Native.RECT { Left = full.Left, Top = full.Top, Right = full.Right, Bottom = Beira(full, work) };
                     if (area.Bottom - area.Top < 50) continue;
                     double scale = Native.GetDpiForMonitor(mon, 0, out uint dx, out _) == 0 ? dx / 96.0 : 1;
-                    _telas.Add(new Tela(mon, area, scale, c.Efeito, _rnd));
+                    var tela = new Tela(mon, area, scale, c.Efeito, _rnd);
+                    lock (Motor.Sync) _telas.Add(tela);
                 }
                 catch (Exception ex) { Shell.Log("monitor: " + ex.Message); }
             }
@@ -193,7 +215,16 @@ namespace Utilo.Addons.Clima
 
         static void Visibilidade()
         {
-            if (!_running || _telas.Count == 0) { Laco(false); return; }
+            if (!_running || _telas.Count == 0) return;
+            // a thread de desenho está no meio de um quadro: tenta de novo logo depois, sem travar a interface
+            if (!System.Threading.Monitor.TryEnter(Motor.Sync, 30)) { _confirmar?.Stop(); _confirmar?.Start(); return; }
+            try { VisibilidadeTravada(); }
+            finally { System.Threading.Monitor.Exit(Motor.Sync); }
+            Motor.Acordar();
+        }
+
+        static void VisibilidadeTravada()
+        {
             var c = Settings.Current;
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
             var tipo = Tipo(fg);
@@ -229,7 +260,6 @@ namespace Utilo.Addons.Clima
                 bool cheia = c.Visibilidade == "todas" && foco != IntPtr.Zero && TelaCheia(foco, t.Monitor);
                 t.Ordem(desktop, acima, foco, focado && !cheia, teto, topo);
             }
-            Laco(_telas.Any(t => t.Mostrando));
         }
 
         /// <summary>
@@ -405,41 +435,5 @@ namespace Utilo.Addons.Clima
             return covered;
         }
 
-        // ---------------- quadro a quadro ----------------
-
-        static void Laco(bool on)
-        {
-            if (on == _looping) return;
-            _looping = on;
-            if (on)
-            {
-                _clock.Restart(); _last = 0;
-                CompositionTarget.Rendering += OnFrame;
-            }
-            else
-            {
-                CompositionTarget.Rendering -= OnFrame;
-                _clock.Stop();
-            }
-        }
-
-        static TimeSpan _ultimo;
-
-        static void OnFrame(object s, EventArgs e)
-        {
-            // o WPF pode avisar mais de uma vez no mesmo quadro: só um passo por quadro da tela
-            if (e is RenderingEventArgs re) { if (re.RenderingTime == _ultimo) return; _ultimo = re.RenderingTime; }
-            double now = _clock.Elapsed.TotalSeconds;
-            // no máximo ~85 quadros por segundo: em monitores de 120/144/165 Hz desenha um quadro sim, outro não
-            // (60 Hz continua em todos), metade do trabalho e o movimento continua liso
-            if (now - _last < 0.0118) return;
-            double dt = Math.Clamp(now - _last, 0, 0.05); // depois de travar ou dormir, não dá saltos
-            _last = now;
-            foreach (var t in _telas)
-            {
-                try { t.Quadro(dt); }
-                catch (Exception ex) { Shell.Log("quadro: " + ex.Message); }
-            }
-        }
     }
 }

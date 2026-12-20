@@ -143,7 +143,9 @@ namespace Utilo.Addons.Clima
         double _s, _t, _spawnAcc, _queda, _vQueda;
         bool _caindo, _sujo;
         Random _rnd;
-        BitmapSource[] _img, _img32;
+        BitmapSource[] _img, _img32, _imagens;
+        string _chave;
+        static readonly Dictionary<string, BitmapSource[]> _juntas = new();
 
         public Recorte Foco { get; set; } = new();
         public double Queda => _queda;
@@ -155,6 +157,14 @@ namespace Utilo.Addons.Clima
             _w = w; _h = h; _s = s; _rnd = rnd;
             _img = FolhasImg.De(Settings.Current.FolhasPaleta, 64);
             _img32 = FolhasImg.De(Settings.Current.FolhasPaleta, 32);
+            // as duas resoluções juntas (as grandes primeiro): um atlas só para todas as telas
+            _chave = "folhas/" + Settings.Current.FolhasPaleta;
+            if (!_juntas.TryGetValue(_chave, out _imagens))
+            {
+                _imagens = new BitmapSource[_img.Length + _img32.Length];
+                _img.CopyTo(_imagens, 0); _img32.CopyTo(_imagens, _img.Length);
+                _juntas[_chave] = _imagens;
+            }
             _f = new Folha[Math.Clamp((int)(w / s * 0.3), 80, 700)];
             _d = new Deitada[Math.Max(20, (int)(w / s / 16 * 4))]; // cabe a altura máxima (80 px)
             int n = (int)(Taxa() * (h / s) / 40.0);
@@ -258,18 +268,29 @@ namespace Utilo.Addons.Clima
             _caindo = true; _queda = 0; _vQueda = 10 * _s;
         }
 
-        public void DesenharMonte(DrawingContext dc)
+        public bool TemMonte => _nd > 0;
+
+        public void DesenharMonte(Pintor p, bool refazer)
         {
             _sujo = false;
+            float k = Config.Escala(Settings.Current.FolhasTamanho);
+            var l = p.Monte;
+            l.Limpar();
             for (int i = 0; i < _nd; i++)
             {
                 ref var d = ref _d[i];
-                DesenharFolha(dc, (d.Tam > 30 ? _img : _img32)[d.Img], d.X, d.Y, d.Tam, d.Ang, d.Sx, 1);
+                PorFolha(l, d.Img, d.X, d.Y, d.Tam * k, d.Ang, d.Sx, 1);
             }
+            p.Sprites(l, true);
         }
 
-        public void Desenhar(DrawingContext dc, int camada)
+        public void SoltarGpu() { }
+
+        public BitmapSource[] Imagens(out string chave) { chave = _chave; return _imagens; }
+
+        public void Desenhar(Lote lote, int camada)
         {
+            float k = Config.Escala(Settings.Current.FolhasTamanho);
             for (int i = 0; i < _f.Length; i++)
             {
                 ref var f = ref _f[i];
@@ -277,8 +298,18 @@ namespace Utilo.Addons.Clima
                 double sn = Math.Sin(_t * f.Freq * Math.PI * 2 + f.Fase);
                 double ang = f.Gira ? f.Giro : 32 * sn + f.Giro * 0.08;
                 double sx = f.Gira ? Math.Cos(f.Flip) : 0.82 + 0.18 * Math.Cos(f.Flip + sn);
-                DesenharFolha(dc, (f.Tam > 30 ? _img : _img32)[f.Img], f.X, f.Y, f.Tam, ang, sx, f.Alpha);
+                PorFolha(lote, f.Img, f.X, f.Y, f.Tam * k, (float)ang, (float)sx, f.Alpha);
             }
+        }
+
+        /// <summary>Uma folha girada e "virada" (escala no eixo X), centrada em (x, y): tudo na matriz do sprite.</summary>
+        void PorFolha(Lote l, int img, float x, float y, float tam, float ang, float sx, float alpha)
+        {
+            tam = Math.Max(tam, (float)_s);
+            if (Math.Abs(sx) < 0.12f) sx = sx < 0 ? -0.12f : 0.12f;
+            float m = tam * 0.5f;
+            // folha grande: a imagem de 64 px; pequena: a de 32 (as duas no mesmo atlas)
+            l.Tr((tam > 30 ? 0 : _img.Length) + img, -m, -m, m, m, Lote.Matriz(sx, ang, x, y), alpha);
         }
 
         /// <summary>Uma folha girada e "virada" (escala no eixo X), centrada em (x, y).</summary>
@@ -315,12 +346,16 @@ namespace Utilo.Addons.Clima
         double _s, _t;
         Random _rnd;
         BitmapSource _glow, _glow32;
-        BitmapSource[] _corpo;
+        BitmapSource[] _corpo, _imagens;
+        string _chave;
 
         public Recorte Foco { get; set; } = new();
         public double Queda => 0;
         public bool MonteSujo => false;
-        public void DesenharMonte(DrawingContext dc) { }
+        public bool TemMonte => false;
+        public void DesenharMonte(Pintor p, bool refazer) { }
+        public void SoltarGpu() { }
+        public BitmapSource[] Imagens(out string chave) { chave = _chave; return _imagens; }
         public int Quantos(int camada) => camada == 0 ? _n0 : _n1;
 
         public void Iniciar(int w, int h, double s, Random rnd)
@@ -330,6 +365,9 @@ namespace Utilo.Addons.Clima
             _glow = Brilho(cor, 64);
             _glow32 = Brilho(cor, 32);
             _corpo = Corpo(cor);
+            _imagens = new[] { _glow, _glow32, _corpo[0], _corpo[1] };
+            // a cor do Windows pode mudar entre uma montagem e outra: a chave leva a cor de verdade
+            _chave = "vagalumes/" + CorDe(cor).ToString();
             _l = new Luz[Math.Clamp((int)(w / s / 200.0 * 3 * 2) + 4, 8, 300)];
             int n = Alvo();
             for (int i = 0; i < n; i++) Novo(true);
@@ -401,15 +439,24 @@ namespace Utilo.Addons.Clima
             return 0.28 + 0.72 * Math.Pow(s, 2.2);
         }
 
-        public void Desenhar(DrawingContext dc, int camada)
+        public void Desenhar(Lote lote, int camada)
         {
+            float k = Config.Escala(Settings.Current.VagalumesTamanho), min = (float)_s;
             for (int i = 0; i < _l.Length; i++)
             {
                 ref var l = ref _l[i];
                 if (!l.Vivo || l.Cam != camada) continue;
-                double fade = Math.Min(1, Math.Min(l.Vida / 2.0, (l.Dur - l.Vida) / 2.0));
-                if (fade <= 0.01) continue;
-                Inseto(dc, _corpo, l.Tam * 3.5 > 40 ? _glow : _glow32, l.X, l.Y, l.Tam, l.Ang, Pisca(l.Pulso), Math.Sin(l.Asa) > 0 ? 0 : 1, fade);
+                float fade = Math.Min(1, Math.Min(l.Vida / 2f, (l.Dur - l.Vida) / 2f));
+                if (fade <= 0.01f) continue;
+                float tam = Math.Max(l.Tam * k, min), luz = (float)Pisca(l.Pulso);
+                float rad = l.Ang * (MathF.PI / 180f);
+                // a luz: redonda, centrada no fim do abdômen ("bundinha"), girando junto com o corpo
+                float tx = l.X - MathF.Cos(rad) * tam * 0.25f, ty = l.Y - MathF.Sin(rad) * tam * 0.25f;
+                float g = tam * (2.6f + 0.9f * luz);
+                lote.Ret(g > 40 ? 0 : 1, tx - g / 2, ty - g / 2, g, g, Math.Clamp(luz * fade, 0, 1));
+                // o corpo, virado para a direção do voo (asas em dois quadros)
+                float b = tam * 1.25f * 0.5f;
+                lote.Tr(Math.Sin(l.Asa) > 0 ? 2 : 3, -b, -b, b, b, Lote.Matriz(1, l.Ang, l.X, l.Y), fade);
             }
         }
 
