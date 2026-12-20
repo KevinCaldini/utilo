@@ -83,48 +83,65 @@ namespace Utilo.Addons
     /// </summary>
     public static class NeveNoIcone
     {
-        const double Queda = 2.6, Volta = -2.0;
+        // gotas: caem reto para baixo e somem perto do fim; depois reaparecem no lugar, sem se mexer
+        const double Queda = 3.2, AtrasoGotas = 80, EntreGotas = 70, Cair = 260, Reaparecer = 150;
+        // nuvem: balança de leve para os lados (só X), assentando no lugar
+        static readonly (double t, double x)[] Balanco = { (0, 0), (140, -1.0), (300, 0.9), (450, -0.5), (580, 0.2), (680, 0) };
 
-        public static void Ligar(FrameworkElement icone, System.Collections.Generic.IList<UIElement> flocos)
+        static KeyTime Ms(double ms) => KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms));
+
+        /// <summary>Liga a animação do ícone do Clima: uma vez a cada entrada do mouse, a nuvem balança para os lados e as
+        /// gotas caem. Nada roda parado: só animações de uma vez (FillBehavior.Stop), sem loop.</summary>
+        public static void Ligar(FrameworkElement icone, System.Collections.Generic.IList<UIElement> flocos, System.Collections.Generic.IList<UIElement> nuvem = null)
         {
             var moves = new TranslateTransform[flocos.Count];
             for (int i = 0; i < flocos.Count; i++) { moves[i] = new TranslateTransform(); flocos[i].RenderTransform = moves[i]; }
+            var lado = new TranslateTransform();
+            if (nuvem != null) foreach (var n in nuvem) n.RenderTransform = lado;
             bool tocando = false;
             var ease = new CubicEase { EasingMode = EasingMode.EaseIn }; ease.Freeze();
-            var easeOut = new CubicEase { EasingMode = EasingMode.EaseOut }; easeOut.Freeze();
+            var suave = new SineEase { EasingMode = EasingMode.EaseInOut }; suave.Freeze();
             void Tocar()
             {
                 if (tocando || !icone.IsVisible) return;
                 tocando = true;
-                int fim = 0;
+                double fim = 0;
+                if (nuvem != null && nuvem.Count > 0)
+                {
+                    var x = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+                    foreach (var (t, v) in Balanco) x.KeyFrames.Add(new EasingDoubleKeyFrame(v, Ms(t), suave));
+                    x.Freeze();
+                    lado.BeginAnimation(TranslateTransform.XProperty, x);
+                    fim = Balanco[^1].t;
+                }
                 for (int i = 0; i < flocos.Count; i++)
                 {
-                    double d = i * 55; // uma gota depois da outra
-                    // cai acelerando e some; reaparece um pouco acima e assenta no lugar
+                    double d = AtrasoGotas + i * EntreGotas; // uma gota depois da outra
+                    double chao = d + Cair, volta = chao + Reaparecer;
                     var y = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))));
-                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d))));
-                    y.KeyFrames.Add(new EasingDoubleKeyFrame(Queda, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 170)), ease));
-                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(Volta, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 175))));
-                    y.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 320)), easeOut));
+                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, Ms(0)));
+                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, Ms(d)));
+                    y.KeyFrames.Add(new EasingDoubleKeyFrame(Queda, Ms(chao), ease));   // cai reto, acelerando
+                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, Ms(chao + 1)));       // já invisível, volta ao lugar
+                    y.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, Ms(volta)));
                     var o = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-                    o.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))));
-                    o.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 60))));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 170))));
-                    o.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 175))));
-                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(d + 320))));
+                    o.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, Ms(0)));
+                    o.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, Ms(d + Cair * 0.45)));
+                    o.KeyFrames.Add(new LinearDoubleKeyFrame(0, Ms(chao)));             // some embaixo, enquanto cai
+                    o.KeyFrames.Add(new LinearDoubleKeyFrame(1, Ms(volta)));            // reaparece parada, no lugar
                     y.Freeze(); o.Freeze();
                     moves[i].BeginAnimation(TranslateTransform.YProperty, y);
                     flocos[i].BeginAnimation(UIElement.OpacityProperty, o);
-                    fim = (int)(d + 320);
+                    fim = Math.Max(fim, volta);
                 }
-                var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(fim + 20) };
-                t.Tick += (_, __) => { t.Stop(); tocando = false; };
-                t.Start();
+                var tm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(fim + 20) };
+                tm.Tick += (_, __) => { tm.Stop(); tocando = false; };
+                tm.Start();
             }
             void Parar()
             {
                 for (int i = 0; i < flocos.Count; i++) { moves[i].BeginAnimation(TranslateTransform.YProperty, null); flocos[i].BeginAnimation(UIElement.OpacityProperty, null); }
+                lado.BeginAnimation(TranslateTransform.XProperty, null);
                 tocando = false;
             }
             FrameworkElement host = null;

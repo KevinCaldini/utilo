@@ -599,7 +599,8 @@ namespace Utilo.Addons.Clima
             Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
             var g = new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90); g.Freeze();
             var canvas = new Canvas { Width = 20, Height = 20 };
-            canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(IconeNuvem), Fill = g });
+            var nuvem = new System.Windows.Shapes.Path { Data = Geometry.Parse(IconeNuvem), Fill = g };
+            canvas.Children.Add(nuvem);
             var flocos = new System.Collections.Generic.List<UIElement>();
             foreach (var d in IconePixels)
             {
@@ -607,12 +608,10 @@ namespace Utilo.Addons.Clima
                 canvas.Children.Add(p); flocos.Add(p);
             }
             var vb = new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
-            Nevando(vb, flocos);
+            NeveNoIcone.Ligar(vb, flocos, new UIElement[] { nuvem });
             return vb;
         }
 
-        /// <summary>As gotas do ícone: paradas; caem uma vez a cada entrada do mouse (veja NeveNoIcone).</summary>
-        static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) => NeveNoIcone.Ligar(host, flocos);
 
         public const string IconeNuvem = "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z";
         public static readonly string[] IconePixels = { "M6.75,13.4 C7.05,14.65 6.65,16.05 5.8,16.35 C5.1,16.55 4.75,15.85 5.15,15.25 Z", "M10.95,14.5 C11.25,15.75 10.85,17.15 10,17.45 C9.3,17.65 8.95,16.95 9.35,16.35 Z", "M15.15,13.3 C15.45,14.55 15.05,15.95 14.2,16.25 C13.5,16.45 13.15,15.75 13.55,15.15 Z" };
