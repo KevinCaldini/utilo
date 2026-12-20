@@ -1,24 +1,86 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace Utilo.Addons.Animacoes
 {
-    /// <summary>Opções das animações: ligar cada gatilho, escolher a animação de cada um e testar na hora.</summary>
+    /// <summary>
+    /// Opções das animações. Na lista, um card por gatilho: a prévia em miniatura da animação escolhida, o nome do
+    /// gatilho, a animação escolhida embaixo e o liga/desliga. Clicar no card abre (deslizando da direita) a tela do
+    /// gatilho, com o liga/desliga, o "Testar" e a lista de animações. As miniaturas só rodam com a lista na tela.
+    /// </summary>
     sealed class AnimView : UserControl
     {
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+        static readonly Duration Deslize = new(TimeSpan.FromMilliseconds(260));
+
+        /// <summary>Uma animação de um gatilho.</summary>
+        sealed record Preset(string Id, string Nome, Func<FrameworkElement> Icone);
+
+        /// <summary>Um gatilho (lixeira, captura, minimizar...). Para um gatilho novo basta uma entrada em Gatilhos().</summary>
+        sealed class Gatilho
+        {
+            public string Id, Nome, Ligar;
+            public Func<bool> Ligado;
+            public Action<bool> Definir;
+            public Func<string> Atual;
+            public Action<string> Escolher;
+            public Preset[] Presets;
+            public Action Testar;
+        }
+
+        static Gatilho[] Gatilhos()
+        {
+            var c = Settings.Current;
+            return new[]
+            {
+                new Gatilho
+                {
+                    Id = "lixeira", Nome = "Mover para a lixeira", Ligar = "Animar ao mover para a lixeira",
+                    Ligado = () => c.Trash, Definir = on => { c.Trash = on; Settings.Touch(); },
+                    Atual = () => c.TrashPreset, Escolher = id => { c.TrashPreset = id; Settings.Touch(); },
+                    Presets = new[] { new Preset("gravidade", "Lixeira com gravidade", () => Glyph("\uE74D", 15, "#4CC2FF")), new Preset("buraconegro", "Buraco negro", HoleIcon) },
+                    Testar = TestTrash,
+                },
+                new Gatilho
+                {
+                    Id = "captura", Nome = "Captura de tela", Ligar = "Animar ao capturar a tela",
+                    Ligado = () => c.Shot, Definir = on => { c.Shot = on; Settings.Touch(); },
+                    Atual = () => c.ShotPreset, Escolher = id => { c.ShotPreset = id; Settings.Touch(); },
+                    Presets = new[] { new Preset("iniciar", "Voar até o Iniciar", StartIcon), new Preset("flash", "Flash e encolher", () => Glyph("\uE722", 15, "#FCD34D")) },
+                    Testar = TestShot,
+                },
+                new Gatilho
+                {
+                    Id = "minimizar", Nome = "Minimizar e restaurar", Ligar = "Animar ao minimizar e restaurar",
+                    Ligado = () => c.MinRestore, Definir = on => { c.MinRestore = on; Settings.Touch(); MinWatch.Current?.Refresh(); },
+                    Atual = () => c.MinPreset, Escolher = id => { c.MinPreset = id; Settings.Touch(); },
+                    Presets = new[] { new Preset(Minimizar.Papel, "Papel amassado", PaperIcon), new Preset(Minimizar.Tecido, "Pinça de tecido (só ao minimizar)", PinchIcon), new Preset(Minimizar.Genio, "Gênio", GenieIcon) },
+                    Testar = () => MinWatch.Previa(Settings.Current.MinPreset),
+                },
+            };
+        }
 
         readonly PanelWindow _panel;
         readonly StackPanel _page = new() { Margin = new Thickness(12, 0, 12, 24) };
-        readonly ScrollViewer _scroll;
+        readonly StackPanel _sub = new() { Margin = new Thickness(12, 0, 12, 24) };
+        readonly ScrollViewer _scroll, _subScroll;
+        readonly Grid _host = new() { ClipToBounds = true };
         readonly Button _back;
         readonly FrameworkElement _headIcon;
+        readonly TextBlock _title = new() { Margin = new Thickness(12, 0, 8, 1) };
+        readonly List<Mini> _minis = new();
+        readonly DispatcherTimer _relogio = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+        readonly System.Diagnostics.Stopwatch _tempo = System.Diagnostics.Stopwatch.StartNew();
+        Gatilho _aberto;
         Action _backAct;
 
         public AnimView(PanelWindow panel)
@@ -38,71 +100,185 @@ namespace Utilo.Addons.Animacoes
             _back.SetResourceReference(StyleProperty, "IconButton");
             _back.Click += (_, __) => GoBack();
             head.Children.Add(_back);
-            var title = new TextBlock { Text = "Animações", Margin = new Thickness(12, 0, 8, 1) };
-            title.SetResourceReference(StyleProperty, "PageTitle");
-            Grid.SetColumn(title, 1);
-            head.Children.Add(title);
+            _title.SetResourceReference(StyleProperty, "PageTitle");
+            Grid.SetColumn(_title, 1);
+            head.Children.Add(_title);
             root.Children.Add(head);
 
-            _scroll = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
-            Grid.SetRow(_scroll, 1);
-            root.Children.Add(_scroll);
+            _scroll = Rolagem(_page);
+            _subScroll = Rolagem(_sub);
+            _subScroll.Visibility = Visibility.Collapsed;
+            _host.Children.Add(_scroll);
+            _host.Children.Add(_subScroll);
+            Grid.SetRow(_host, 1);
+            root.Children.Add(_host);
             Content = root;
+            Cabecalho();
+
+            _relogio.Tick += (_, __) => { double s = _tempo.Elapsed.TotalSeconds; foreach (var m in _minis) m.Quadro(s); };
+            IsVisibleChanged += (_, __) => Previas();
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; GoBack(); } };
+        }
+
+        static ScrollViewer Rolagem(UIElement conteudo)
+        {
+            var sv = new ScrollViewer { Content = conteudo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, RenderTransform = new TranslateTransform() };
+            sv.SetResourceReference(StyleProperty, "OverlayScroll");
+            return sv;
         }
 
         public void Prepare(Action back)
         {
             _backAct = back;
-            _back.Visibility = back != null ? Visibility.Visible : Visibility.Collapsed;
-            _headIcon.Visibility = back != null ? Visibility.Collapsed : Visibility.Visible;
+            _aberto = null;
+            Posicionar();
             Fill();
             _scroll.ScrollToTop();
         }
 
         void GoBack()
         {
+            if (_aberto != null) { Ir(null); return; }
             if (_backAct == null) { _panel.HidePanel(); return; }
             _backAct();
             _panel.HideNow();
         }
 
+        void Cabecalho()
+        {
+            _title.Text = _aberto?.Nome ?? "Animações";
+            bool voltar = _aberto != null || _backAct != null;
+            _back.Visibility = voltar ? Visibility.Visible : Visibility.Collapsed;
+            _headIcon.Visibility = voltar ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>As miniaturas só andam com a lista na tela (painel aberto e fora da tela de um gatilho).</summary>
+        void Previas()
+        {
+            bool on = IsVisible && _aberto == null && _scroll.Visibility == Visibility.Visible;
+            if (on && !_relogio.IsEnabled) _relogio.Start();
+            else if (!on && _relogio.IsEnabled) _relogio.Stop();
+        }
+
+        /// <summary>Abre a tela de um gatilho (entra pela direita) ou volta para a lista (null: entra pela esquerda).</summary>
+        void Ir(Gatilho g)
+        {
+            bool avancar = g != null;
+            if (avancar) { MontarSub(g); _subScroll.ScrollToTop(); }
+            else Fill(); // o card mostra o que mudou lá dentro (liga/desliga e animação)
+            _aberto = g;
+            Cabecalho();
+            Previas();
+            var entra = avancar ? _subScroll : _scroll;
+            var sai = avancar ? _scroll : _subScroll;
+            if (!IsVisible || _host.ActualWidth <= 0) { Posicionar(); return; }
+            double w = _host.ActualWidth, dir = avancar ? 1 : -1;
+            entra.Visibility = Visibility.Visible;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            ((TranslateTransform)entra.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(dir * w, 0, Deslize) { EasingFunction = ease });
+            entra.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Deslize) { EasingFunction = ease });
+            var fora = new DoubleAnimation(0, -dir * w, Deslize) { EasingFunction = ease };
+            fora.Completed += (_, __) => { if (_aberto == g) Posicionar(); };
+            ((TranslateTransform)sai.RenderTransform).BeginAnimation(TranslateTransform.XProperty, fora);
+            sai.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, Deslize) { EasingFunction = ease });
+        }
+
+        void Posicionar()
+        {
+            Cabecalho();
+            foreach (var v in new[] { _scroll, _subScroll })
+            {
+                bool on = v == (_aberto != null ? _subScroll : _scroll);
+                ((TranslateTransform)v.RenderTransform).BeginAnimation(TranslateTransform.XProperty, null);
+                ((TranslateTransform)v.RenderTransform).X = 0;
+                v.BeginAnimation(OpacityProperty, null);
+                v.Opacity = 1;
+                v.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            }
+            Previas();
+        }
+
+        /// <summary>A lista: um card por gatilho e, no fim, a opção geral.</summary>
         void Fill()
         {
             var c = Settings.Current;
             _page.Children.Clear();
+            _minis.Clear();
+            foreach (var g in Gatilhos()) _page.Children.Add(CardGatilho(g));
+            var geral = Card(SwitchRow("Também sobre jogos e tela cheia", c.Fullscreen, on => { c.Fullscreen = on; Settings.Touch(); }));
+            geral.Margin = new Thickness(0, 6, 0, 6);
+            _page.Children.Add(geral);
+            if (_relogio.IsEnabled) foreach (var m in _minis) m.Quadro(_tempo.Elapsed.TotalSeconds);
+        }
 
-            _page.Children.Add(Section("Mover para a lixeira"));
-            var trash = new StackPanel();
-            trash.Children.Add(SwitchRow("Animar ao mover para a lixeira", c.Trash, on => { c.Trash = on; Settings.Touch(); }));
-            trash.Children.Add(Options("lixeira", c.TrashPreset, id => { c.TrashPreset = id; Settings.Touch(); },
-                ("gravidade", "Lixeira com gravidade", Glyph("\uE74D", 15, "#4CC2FF")),
-                ("buraconegro", "Buraco negro", HoleIcon())));
-            trash.Children.Add(TestButton(TestTrash));
-            _page.Children.Add(Card(trash));
+        FrameworkElement CardGatilho(Gatilho g)
+        {
+            var preset = g.Presets.FirstOrDefault(p => p.Id == g.Atual()) ?? g.Presets[0];
+            var normal = new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
+            var hover = new SolidColorBrush(Color.FromArgb(0x19, 0xFF, 0xFF, 0xFF));
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                Background = normal.Clone(), BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)),
+                Padding = new Thickness(10, 10, 14, 10), Margin = new Thickness(0, 0, 0, 6),
+            };
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _page.Children.Add(Section("Captura de tela"));
-            var shot = new StackPanel();
-            shot.Children.Add(SwitchRow("Animar ao capturar a tela", c.Shot, on => { c.Shot = on; Settings.Touch(); }));
-            shot.Children.Add(Options("captura", c.ShotPreset, id => { c.ShotPreset = id; Settings.Touch(); },
-                ("iniciar", "Voar até o Iniciar", StartIcon()),
-                ("flash", "Flash e encolher", Glyph("\uE722", 15, "#FCD34D"))));
-            shot.Children.Add(TestButton(TestShot));
-            _page.Children.Add(Card(shot));
+            var mini = new Mini(preset.Id);
+            _minis.Add(mini);
+            grid.Children.Add(mini);
 
-            _page.Children.Add(Section("Minimizar e restaurar"));
-            var min = new StackPanel();
-            min.Children.Add(SwitchRow("Animar ao minimizar e restaurar", c.MinRestore, on => { c.MinRestore = on; Settings.Touch(); MinWatch.Current?.Refresh(); }));
-            min.Children.Add(Options("minimizar", c.MinPreset, id => { c.MinPreset = id; Settings.Touch(); },
-                (Minimizar.Papel, "Papel amassado", PaperIcon()),
-                (Minimizar.Tecido, "Pinça de tecido (só ao minimizar)", PinchIcon()),
-                (Minimizar.Genio, "Gênio", GenieIcon())));
-            min.Children.Add(TestButton(() => MinWatch.Previa(Settings.Current.MinPreset)));
-            _page.Children.Add(Card(min));
+            var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 10, 0) };
+            txt.Children.Add(new TextBlock { Text = g.Nome, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            var linha = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+            var ic = new Viewbox { Width = 14, Height = 14, Child = preset.Icone(), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            linha.Children.Add(ic);
+            linha.Children.Add(new TextBlock { Text = preset.Nome, FontSize = 12, Foreground = Hex("#B0B0B0"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            txt.Children.Add(linha);
+            Grid.SetColumn(txt, 1); grid.Children.Add(txt);
 
-            _page.Children.Add(Section("Geral"));
-            _page.Children.Add(Card(SwitchRow("Também sobre jogos e tela cheia", c.Fullscreen, on => { c.Fullscreen = on; Settings.Touch(); })));
+            var sw = new CheckBox { IsChecked = g.Ligado(), VerticalAlignment = VerticalAlignment.Center };
+            sw.SetResourceReference(StyleProperty, "Switch");
+            sw.Checked += (_, __) => g.Definir(true);
+            sw.Unchecked += (_, __) => g.Definir(false);
+            Grid.SetColumn(sw, 2); grid.Children.Add(sw);
+            card.Child = grid;
+
+            card.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(card, hover);
+            card.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(card, normal);
+            // o clique no liga/desliga fica só nele (não abre a tela do gatilho)
+            card.MouseLeftButtonUp += (_, e) =>
+            {
+                if (e.OriginalSource is DependencyObject d && Dentro(d, sw)) return;
+                e.Handled = true;
+                Ir(g);
+            };
+            return card;
+        }
+
+        /// <summary>A tela de um gatilho: liga/desliga, testar e as animações.</summary>
+        void MontarSub(Gatilho g)
+        {
+            _sub.Children.Clear();
+            var topo = new StackPanel();
+            topo.Children.Add(SwitchRow(g.Ligar, g.Ligado(), on => g.Definir(on)));
+            topo.Children.Add(TestButton(() => g.Testar()));
+            _sub.Children.Add(Card(topo));
+
+            _sub.Children.Add(Section("Animação"));
+            var lista = Options("preset-" + g.Id, g.Atual(), id => g.Escolher(id), g.Presets.Select(p => (p.Id, p.Nome, p.Icone())).ToArray());
+            lista.Margin = new Thickness(-8, 0, -8, 0);
+            _sub.Children.Add(Card(lista));
+        }
+
+        static bool Dentro(DependencyObject d, DependencyObject alvo)
+        {
+            for (; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d == alvo) return true;
+            return false;
         }
 
         static void TestTrash()
@@ -143,10 +319,11 @@ namespace Utilo.Addons.Animacoes
         FrameworkElement Options(string group, string current, Action<string> pick, params (string id, string text, FrameworkElement icon)[] list)
         {
             var sp = new StackPanel { Margin = new Thickness(-8, 10, -8, 0) };
+            string gname = group + Guid.NewGuid().ToString("N");
             for (int i = 0; i < list.Length; i++)
             {
                 var (id, text, icon) = list[i];
-                var rb = new RadioButton { GroupName = group, IsChecked = current == id, Margin = new Thickness(0, 0, 0, i == list.Length - 1 ? 0 : 2) };
+                var rb = new RadioButton { GroupName = gname, IsChecked = current == id, Margin = new Thickness(0, 0, 0, i == list.Length - 1 ? 0 : 2) };
                 rb.SetResourceReference(StyleProperty, "OptionRow");
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 var holder = new Grid { Width = 20, Height = 20, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -165,7 +342,7 @@ namespace Utilo.Addons.Animacoes
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock { Text = "\uE768", FontFamily = IconFont, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) });
             sp.Children.Add(new TextBlock { Text = "Testar", VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Content = sp, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+            var b = new Button { Content = sp, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 2) };
             b.SetResourceReference(StyleProperty, "Pill");
             b.Click += (_, __) => run();
             return b;
