@@ -147,7 +147,15 @@ namespace Utilo.Addons
         {
             if (PresentationSource.FromVisual(this) is not HwndSource src || src.CompositionTarget == null) return;
             var target = src.CompositionTarget;
-            if (target.RenderMode == RenderMode.SoftwareOnly) { InvalidateVisual(); return; } // já pelo processador: nada a trocar
+            if (target.RenderMode == RenderMode.SoftwareOnly)
+            {
+                // já pelo processador; mas depois de um bloqueio de tela o Windows pode ter jogado fora a imagem guardada
+                // da janela escondida: pede um WM_PAINT completo, que faz o WPF mandar o quadro inteiro de novo
+                var h = new WindowInteropHelper(this).Handle;
+                InvalidateVisual();
+                if (h != IntPtr.Zero) RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+                return;
+            }
             try
             {
                 target.RenderMode = RenderMode.SoftwareOnly;
@@ -385,6 +393,8 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr rgn, uint flags);
+        const uint RDW_INVALIDATE = 0x1, RDW_ERASE = 0x4, RDW_ALLCHILDREN = 0x80, RDW_UPDATENOW = 0x100, RDW_FRAME = 0x400;
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();

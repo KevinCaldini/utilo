@@ -119,7 +119,7 @@ namespace Utilo.Addons.MesaLimpa
         void Sessao(int evento)
         {
             if (evento == 7 /*WTS_SESSION_LOCK*/) { Energia.Liberar(); if (Mesa.Visivel) Mesa.FecharJa(); }
-            else if (evento == 8 /*WTS_SESSION_UNLOCK*/) _armedAfter = LastInput();
+            else if (evento == 8 /*WTS_SESSION_UNLOCK*/) { _armedAfter = LastInput(); Entry.Reciclar(); }
         }
 
         static uint LastInput()

@@ -49,6 +49,15 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>Configurações dentro da tela da extensão no Utilo.</summary>
         public static FrameworkElement Embed() => new MesaView(null);
 
+        /// <summary>Depois de um bloqueio do Windows: o painel escondido é refeito do zero na próxima vez que abrir
+        /// (a janela antiga pode voltar só com o fundo cinza).</summary>
+        public static void Reciclar()
+        {
+            if (_panel == null || _panel.IsVisible) return;
+            try { _panel.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _panel = null; _view = null;
+        }
+
         static void Ensure()
         {
             if (_panel != null) return;
