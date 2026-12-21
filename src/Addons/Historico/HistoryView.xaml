@@ -62,18 +62,9 @@
             <Grid Margin="12,0,12,8">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBox x:Name="Search" Style="{StaticResource SearchBox}" Tag="Pesquisar" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
-                <ToggleButton x:Name="DayButton" Grid.Column="1" Style="{StaticResource ChipButton}" Margin="8,0,0,0" Click="OnDayButton">
+                <ToggleButton x:Name="DayButton" Grid.Column="1" Style="{StaticResource ChipButton}" Margin="8,0,0,0">
                     <TextBlock x:Name="DayText" Text="Todos os dias"/>
                 </ToggleButton>
-                <Popup x:Name="DayPopup" PlacementTarget="{Binding ElementName=DayButton}" Placement="Bottom" HorizontalOffset="-60" VerticalOffset="6"
-                       AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Closed="OnDayPopupClosed">
-                    <Border CornerRadius="8" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="4" Width="200" Margin="0,0,8,8">
-                        <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.45" Color="Black"/></Border.Effect>
-                        <ScrollViewer Style="{StaticResource OverlayScroll}" MaxHeight="300" VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="DayList"/>
-                        </ScrollViewer>
-                    </Border>
-                </Popup>
             </Grid>
             <UniformGrid Grid.Row="1" Rows="1" Margin="9,0,9,8">
                 <RadioButton Style="{StaticResource Chip}" Margin="3,0" Content="Tudo" Tag="all" IsChecked="True" GroupName="kind" Checked="OnKindChecked"/>

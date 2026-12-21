@@ -19,7 +19,8 @@ namespace Utilo.Addons.TempoReverso
         static KeyboardHook _hook;
         static WorkerThread _keys;
         static bool _swallowT;
-        static TempoWindow _win;
+        static PanelWindow _panel;
+        static TempoView _view;
         static WindowTracker _windows;
         static FolderTracker _folders;
         static NotificationTracker _notes;
@@ -43,8 +44,8 @@ namespace Utilo.Addons.TempoReverso
             try { _keys?.Invoke(() => _hook?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _keys?.Dispose(); _hook = null; _keys = null;
             _windows?.Stop(); _folders?.Stop(); _notes?.Stop(); _files?.Stop();
-            try { _win?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            _win = null;
+            try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _panel = null; _view = null;
             History.Save();
         }
 
@@ -53,9 +54,15 @@ namespace Utilo.Addons.TempoReverso
 
         static void Show(bool fromKey)
         {
-            if (_win == null) { _win = new TempoWindow(); _win.Closed += (_, __) => _win = null; }
-            if (fromKey && _win.IsVisible) { _win.Next(); return; }
-            _win.Open();
+            if (_panel == null)
+            {
+                _panel = new PanelWindow { Title = "Tempo Reverso" };
+                _view = new TempoView(_panel);
+                _panel.Body = _view;
+            }
+            if (fromKey && _panel.IsOpen) { _view.Next(); return; }
+            _view.Prepare();
+            _panel.ShowSliding(600);
         }
 
         static readonly string[] Browsers = { "chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "arc", "iexplore", "librewolf", "waterfox", "zen", "thorium", "yandex", "floorp" };

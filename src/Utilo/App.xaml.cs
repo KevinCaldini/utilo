@@ -44,7 +44,7 @@ namespace Utilo
             // dicas (nome ao passar o mouse) aparecem em 0,3 s em todo o Utilo, não no segundo padrão do WPF
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
-            DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); ev.Handled = true; };
+            DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (s, ev) => Log.Write("erro fatal: " + ev.ExceptionObject);
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
             RenderRecovery.Start();

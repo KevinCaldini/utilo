@@ -29,6 +29,109 @@ Como fazer:
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
+## Painéis da barra de tarefas: tokens visuais únicos
+
+Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Todo painel que sobe da barra usa
+`PanelWindow` (`src/Addons/Shared/PanelWindow.cs`) e os valores de `src/Addons/Shared/Tokens.cs` (os mesmos do `Theme.xaml`).
+Nenhum painel inventa fundo, cartão ou borda própria; nenhum painel da barra usa `MicaWindow` (Mica tinge de azul pelo
+papel de parede — era o tom diferente do Tempo Reverso).
+
+| Token | Valor |
+|---|---|
+| Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
+| Cantos / borda da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = arredondado (2), sombra de popup do Windows |
+| Largura | 460 px, a 12 px da área de trabalho |
+| Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 6, padding `14,11,14,12`, margem embaixo 6 |
+| Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
+| Divisor | `#14FFFFFF`, 1 px |
+| Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
+| Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
+| Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
+| Página | margem `12,0,12,24` dentro do `OverlayScroll` |
+| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF`, raio 8, **sem** `DropShadowEffect` (popup transparente é desenhado pelo processador; sombra ali trava) |
+| Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
+
+## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
+
+- **Placa de vídeo primeiro.** `RenderKit.Modo` só escolhe o processador sem placa (nível 0/WARP) ou depois de uma falha
+  real da placa (`UCEERR_*` pego pelo Utilo → `RenderKit.UsarProcessador`, registrado no log). Nunca force
+  `RenderMode.SoftwareOnly` numa janela.
+- **Nada aparece antes do primeiro quadro.** A janela abre escondida (DWM cloak), espera três quadros desenhados
+  (`RenderKit.Revelar`) e só então aparece e anima. Se a área de trabalho trocou desde a última vez (bloqueio, UAC, Tela
+  de Descanso — o Utilo conta em `RenderKit.Geracao`), a superfície é refeita ainda escondida com
+  `RenderKit.RefazerSuperficie` (1 px ida e volta). **Nunca troque `RenderMode` (placa ↔ processador) para "refazer" a
+  superfície:** o quadro pelo processador vira um bloco cinza chapado sobre o acrílico e cada troca deixava a superfície
+  antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background` registra e mostra assim
+  mesmo (nunca fica invisível); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
+- **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
+- **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
+  página antiga depois de refeita (cliques em controles invisíveis).
+- Não arranque da tela o controle que está disparando o próprio evento (interruptor que refaz a página): refaça a página
+  com `Dispatcher.BeginInvoke` depois do clique.
+- **Estado zerado ao reabrir:** opacidade 1, transformações e recortes limpos, `IsHitTestVisible` de volta, mouse preso
+  solto. Esconder no meio de uma animação/rolagem não pode deixar nada pela metade (`SmoothWheel` para sozinho).
+- **Nada que espera outros programas na linha da interface.** Todas as extensões dividem a mesma linha: um
+  `SystemParametersInfo(... SPIF_SENDCHANGE)`, `SendMessage` em broadcast, `SHAppBarMessage(ABM_SETPOS)` ou leitura de
+  disco ali congela todos os painéis. Rode numa `Task` e só quando o valor mudou.
+- Timers que redesenham coisas grandes ficam em prioridade `Background` (abaixo de `Input`), nunca `Render`.
+
+## Filtro de datas padrão (`FiltroDeData`)
+
+Toda tela que filtra ou escolhe datas usa `src/Addons/Shared/FiltroDeData.cs` (já no Histórico do PC e na Área de
+transferência): pílula → lista curta (Todos os dias, Hoje, Ontem, Anteontem, Últimos 7/15/30 dias) + "Escolher data…",
+que desliza para um calendário do mês no estilo do Windows 11 (dias com registro com pontinho, hoje com anel azul,
+escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros). Período `[De, Ate)`. A tela só reage a
+`Mudou` e consulta **fora da linha da interface** (`Task.Run` + `CancellationToken`, a consulta nova cancela a velha).
+
+## Rotina obrigatória ao criar ou mexer numa extensão
+
+**Visual e componentes**
+- `PanelWindow` + tokens acima; cabeçalho com ícone e título centralizados na altura; cartões com no máximo 4 linhas de
+  descrição; hover animado; tooltips do Utilo; rolagem `SmoothWheel`; vídeo de prévia no padrão da seção de vídeos.
+- Reaproveite os componentes: `FiltroDeData` (datas), gravador de atalho com Esc/clique fora para cancelar
+  (`HotkeyKit`), `EvenPanel` para grades equilibradas (até 7 por linha), `PanelWindow`/`RenderKit` para abrir painéis.
+
+**Organização**
+- Pasta por extensão; separar interface (`*View`), serviços (estado, arquivos, monitoramento) e interop do Windows
+  (`Native`). Arquivo passando de ~600 linhas: divida. Código comum vai para `src/Addons/Shared` e é linkado.
+- Listas grandes: virtualização (`VirtualizingPanel.IsVirtualizing`, `IsVirtualizingWhenGrouping`, `ScrollUnit=Pixel`)
+  e páginas ("Mostrar mais").
+
+**Ciclo de vida e desempenho**
+- Dormente até ser chamado: nada de timer, gancho ou laço rodando sem uso. Ganchos (`SetWinEventHook`), timers, COM,
+  DXGI e janelas nativas são soltos no `Stop`/`Dispose`, sempre.
+- Disco, rede, buscas e miniaturas fora da linha da interface, com `CancellationToken`.
+- Nada de `catch { }`: `Falha.Registrar(ex)` (limitado por local e por minuto).
+- Sobreviver a: reinício do Explorer (`TaskbarCreated`), troca de DPI/monitor, suspensão/bloqueio, tema claro/escuro.
+- Migração de configuração com número de versão (`Versao`) e testada a partir do formato antigo.
+
+**Antibugs (o que já deu errado)**
+- Painel vazio/escuro com botões funcionando → apareceu antes do primeiro quadro ou com superfície perdida (use `RenderKit`).
+- Cinza ao abrir → mostrou antes de desenhar; não force processador.
+- Painel visível mas sem clique/rolagem → linha da interface ocupada (broadcast, Render-priority) ou conteúdo com
+  `IsHitTestVisible=false` preso.
+- Lista suspensa travando → `DropShadowEffect` em popup transparente, consulta na linha da interface, lista sem virtualizar.
+- Efeito do Clima por cima de painéis → toda janela flutuante (ferramenta/popup sem título, sempre por cima) de qualquer
+  programa fica acima do efeito.
+- Laços que nunca param, ganchos não soltos, migração de configuração quebrada.
+
+## Tecnologia: avaliação honesta (dez/2026)
+
+| | WPF/.NET 10 (atual) | WinUI 3 / Windows App SDK | C++/Win32 + DirectComposition | Rust (windows-rs) |
+|---|---|---|---|---|
+| Mica/Acrílico nativos | via DWM (`DWMSBT_*`), funciona bem | nativo e mais fácil | via DWM, tudo manual | via DWM, tudo manual |
+| Estabilidade de desenho | boa se o ciclo de mostrar/esconder for cuidado (RenderKit) | boa; janelas sem foco/ferramenta ainda dão trabalho | a melhor, controle total | a melhor, controle total |
+| Memória/abertura | ~40 MB parado, abre rápido | parecido ou maior | mínima | mínima |
+| Overlay na GPU e ganchos do shell | Vortice (D2D/D3D11/DComp) + P/Invoke resolvem | igual (mesmo P/Invoke) | natural | natural |
+| Velocidade de desenvolvimento | alta (todo o Utilo já está aqui) | média (reescrever as telas) | baixa | baixa/média |
+
+**Veredito:** ficar em C#/.NET com WPF. Os bugs de painel vazio, cinza e travado vieram do ciclo de vida das janelas e de
+chamadas bloqueantes na linha da interface, não da linguagem — corrigidos na raiz (RenderKit, tarefas de fundo).
+Reescrever tudo em WinUI 3 trocaria um conjunto conhecido de limitações por outro (janelas de ferramenta, sempre por
+cima e sem foco são mais difíceis lá). Módulos nativos só onde já fazem sentido e já existem: o efeito do Clima direto na
+GPU (Vortice/D2D/DComp), as extensões do Explorer em C++ (`shell/`) e o protetor de tela em C. Se no futuro algum
+subsistema precisar de latência ou memória mínimas (overlay, ganchos globais), isolar só ele num processo/DLL nativo.
+
 ## Erros
 
 - Nada de `catch { }` mudo. Registre com `global::Utilo.Addons.Falha.Registrar(ex)` (dedup por local, limite global; vai para

@@ -101,14 +101,20 @@ namespace Utilo
                 catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             var vb = new Viewbox { Width = size, Height = size, Child = canvas, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
-            Animated(vb, canvas, a.Id);
-            if (flocos != null) Nevando(vb, flocos);
+            if (flocos != null)
+            {
+                // Clima: a nuvem balança para os lados e as gotas caem (sem o pulinho dos outros ícones)
+                var nuvem = new System.Collections.Generic.List<UIElement>();
+                foreach (UIElement ch in canvas.Children) if (!flocos.Contains(ch)) nuvem.Add(ch);
+                Nevando(vb, flocos, nuvem);
+            }
+            else Animated(vb, canvas, a.Id);
             return vb;
         }
 
-        /// <summary>As gotas do ícone do Clima: paradas; caem uma vez a cada entrada do mouse (veja NeveNoIcone).</summary>
-        public static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) =>
-            global::Utilo.Addons.NeveNoIcone.Ligar(host, flocos);
+        /// <summary>O ícone do Clima: parado; a cada entrada do mouse a nuvem balança e as gotas caem uma vez (veja NeveNoIcone).</summary>
+        public static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos, System.Collections.Generic.IList<UIElement> nuvem = null) =>
+            global::Utilo.Addons.NeveNoIcone.Ligar(host, flocos, nuvem);
 
         // ---------------- ícone que se mexe ao passar o mouse ----------------
 

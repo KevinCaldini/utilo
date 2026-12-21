@@ -13,11 +13,30 @@ namespace Utilo.Addons.MesaLimpa
         public string Id { get; set; }
         public bool Ligado { get; set; } = true;
         public int Ordem { get; set; }
-        /// <summary>"esquerda", "centro" ou "direita".</summary>
+        /// <summary>Formato antigo (até a versão 3): "esquerda", "centro" ou "direita". Só lido para migrar.</summary>
         public string Lado { get; set; } = "esquerda";
+        /// <summary>
+        /// Célula da grade 3x3 da tela: linha (t topo, m meio, b base) + coluna (l esquerda, c centro, r direita),
+        /// por exemplo "tl", "mc", "br".
+        /// </summary>
+        public string Celula { get; set; }
+
+        public static readonly string[] Celulas = { "tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br" };
+
+        /// <summary>A célula na linha de baixo, do lado do formato antigo (widget novo, sem célula salva).</summary>
+        public static string DoLado(string lado, string vertical = "embaixo") =>
+            (vertical switch { "topo" => "t", "meio" => "m", _ => "b" }) + (lado switch { "direita" => "r", "centro" => "c", _ => "l" });
     }
 
     /// <summary>Gravado em %APPDATA%\Utilo\MesaLimpa\mesalimpa.json.</summary>
+    public sealed class ProtetorAnterior
+    {
+        public string Arquivo { get; set; }
+        public bool Ativo { get; set; }
+        public int Segundos { get; set; }
+        public bool Seguro { get; set; }
+    }
+
     public sealed class Config
     {
         /// <summary>Aparece sozinha quando o PC fica parado.</summary>
@@ -34,7 +53,7 @@ namespace Utilo.Addons.MesaLimpa
         public string Animacao { get; set; } = "fade";
         /// <summary>"papel" (papel de parede atual, também o do Wallpaper Engine), "tela" (a tela de agora), "imagem" ou "gif".</summary>
         public string Fundo { get; set; } = "papel";
-        /// <summary>Como sair: "mouse" (mexer o mouse) ou "clique" (só clicando na tela). Esc e o atalho sempre saem.</summary>
+        /// <summary>Como sair: "mouse" (mexer o mouse) ou "teclado" (qualquer tecla ou clique na tela; o mouse andando não sai). Esc e o atalho sempre saem.</summary>
         public string Saida { get; set; } = "mouse";
         /// <summary>Versão do formato (para ajustar opções de versões anteriores).</summary>
         public int Versao { get; set; }
@@ -43,8 +62,16 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>Vidro fosco (desfoque) por cima do fundo.</summary>
         public bool Vidro { get; set; } = true;
         public List<WidgetCfg> Widgets { get; set; } = new();
-        /// <summary>Altura de todos os widgets juntos: "topo", "meio" ou "embaixo".</summary>
+        /// <summary>Formato antigo (até a versão 3): altura de todos os widgets juntos. Só lido para migrar.</summary>
         public string WidgetsVertical { get; set; } = "embaixo";
+        /// <summary>Espaço embaixo de cada widget quando vários dividem a mesma célula (0 a 32 px; nunca depois do último).</summary>
+        public int Espacamento { get; set; } = 20;
+        /// <summary>Integrar com o bloqueio do Windows: segura a tela acordada enquanto a Tela de Descanso está aberta e bloqueia no tempo escolhido.</summary>
+        public bool Bloqueio { get; set; }
+        /// <summary>Tempo total parado até bloquear o Windows (segundos). 0: ainda não lido do Windows.</summary>
+        public int BloqueioSegundos { get; set; }
+        /// <summary>O protetor de tela do Windows de antes de ligarmos o bloqueio (para devolver ao desligar).</summary>
+        public ProtetorAnterior Anterior { get; set; }
 
         public void Clamp()
         {
@@ -52,7 +79,12 @@ namespace Utilo.Addons.MesaLimpa
             // até a versão 1 o padrão era a tela de agora; o padrão passou a ser o papel de parede
             if (Versao < 2) { if (Fundo is null or "tela") Fundo = "papel"; Versao = 2; }
             if (Fundo is not ("tela" or "imagem" or "gif")) Fundo = "papel";
-            if (Saida is not "clique") Saida = "mouse";
+            // "Clicar na tela" (até a versão 3) virou "Teclado ou clique na tela"
+            if (Saida is "clique") Saida = "teclado";
+            if (Saida is not "teclado") Saida = "mouse";
+            Espacamento = Math.Clamp(Espacamento, 0, 32);
+            if (BloqueioSegundos <= 0) BloqueioSegundos = Energia.TempoDoWindows();
+            BloqueioSegundos = Math.Clamp(BloqueioSegundos, TempoPicker.Minimo, 120 * 60 + 59);
             if (WidgetsVertical is not ("topo" or "meio")) WidgetsVertical = "embaixo";
             if (!Animacoes.Presets.ContainsKey(Animacao ?? "")) Animacao = "fade";
             Widgets ??= new();
@@ -72,12 +104,23 @@ namespace Utilo.Addons.MesaLimpa
                 }
                 Versao = 3;
             }
+            // até a versão 3: lado por widget + altura de todos juntos; vira a célula 3x3 de cada um (nada se perde)
+            if (Versao < 4)
+            {
+                foreach (var w in Widgets) if (string.IsNullOrEmpty(w.Celula)) w.Celula = WidgetCfg.DoLado(w.Lado, WidgetsVertical);
+                Versao = 4;
+            }
             // widgets novos (de outras extensões, por exemplo) entram no fim da lista
             foreach (var w in WidgetRegistry.All)
                 if (!Widgets.Any(x => x.Id == w.Id))
-                    Widgets.Add(new WidgetCfg { Id = w.Id, Ligado = true, Ordem = Widgets.Count, Lado = w.LadoPadrao });
+                    Widgets.Add(new WidgetCfg { Id = w.Id, Ligado = true, Ordem = Widgets.Count, Lado = w.LadoPadrao, Celula = WidgetCfg.DoLado(w.LadoPadrao) });
             var ord = Widgets.OrderBy(w => w.Ordem).ToList();
-            for (int i = 0; i < ord.Count; i++) { ord[i].Ordem = i; if (ord[i].Lado is not ("direita" or "centro")) ord[i].Lado = "esquerda"; }
+            for (int i = 0; i < ord.Count; i++)
+            {
+                ord[i].Ordem = i;
+                if (Array.IndexOf(WidgetCfg.Celulas, ord[i].Celula) < 0)
+                    ord[i].Celula = WidgetCfg.DoLado(WidgetRegistry.Find(ord[i].Id)?.LadoPadrao ?? ord[i].Lado);
+            }
             Widgets = ord;
         }
     }

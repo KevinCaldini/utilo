@@ -27,12 +27,27 @@ namespace Utilo.Addons.HistoricoPC
         DateTime? _from, _to;   // filtro de dia: [de, até)
         int _limit = Page;
         bool _dirty = true;
-        DateTime _dayPopupClosed;
+        readonly FiltroDeData _filtro;
+        System.Threading.CancellationTokenSource _cts;
+        int _geracao;
+        readonly System.Windows.Threading.DispatcherTimer _digitando;
 
         public ActivityView(PanelWindow panel)
         {
             InitializeComponent();
             _panel = panel;
+            // filtro de datas padrão do Utilo (atalhos + calendário); a consulta roda fora da linha da interface
+            _filtro = new FiltroDeData(DayButton, DayText, () => Store.Items.Select(i => i.Time).ToArray());
+            _filtro.Mudou += () => { _from = _filtro.De; _to = _filtro.Ate; _limit = Page; Refresh(); };
+            // digitação: espera uma pausa curta antes de consultar (cada tecla cancelaria a anterior de qualquer jeito)
+            _digitando = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+            _digitando.Tick += (_, __) => { _digitando.Stop(); Refresh(); };
+            // lista virtualizada (só as linhas visíveis existem), rolando por pixels para a rolagem suave
+            VirtualizingPanel.SetIsVirtualizing(List, true);
+            VirtualizingPanel.SetIsVirtualizingWhenGrouping(List, true);
+            VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
+            VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
+            List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
             Store.Changed += () => { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; };
             PreviewKeyDown += OnKey;
             TextIndex.CountChanged += () => Dispatcher.BeginInvoke(new Action(() =>
@@ -48,6 +63,7 @@ namespace Utilo.Addons.HistoricoPC
             ShowList(false);
             Search.Text = "";
             _limit = Page;
+            _digitando.Stop();
             Refresh();
             List.SelectedIndex = -1;
             Dispatcher.BeginInvoke(new Action(() => { Search.Focus(); Keyboard.Focus(Search); }), System.Windows.Threading.DispatcherPriority.Input);
@@ -115,52 +131,98 @@ namespace Utilo.Addons.HistoricoPC
 
         // ---------------- lista ----------------
 
+        sealed class Resultado
+        {
+            public List<ActVM> Mostrados;
+            public int Total;
+        }
+
+        /// <summary>
+        /// Consulta a lista: uma foto da lista é tirada aqui e tudo o mais (filtros, comparação sem acentos, busca no texto
+        /// das imagens, conferir arquivos no disco) roda numa tarefa de fundo. Uma consulta nova cancela a anterior; só a
+        /// mais nova chega na tela.
+        /// </summary>
         void Refresh()
         {
             _dirty = false;
+            _cts?.Cancel();
+            var cts = _cts = new System.Threading.CancellationTokenSource();
+            int gen = ++_geracao;
             var q = Search.Text.Trim();
-            var cmp = PtBr.CompareInfo;
-            const CompareOptions opt = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-            IEnumerable<Activity> src = Store.Items.Where(Entry.Settings.Shows);
-            HashSet<string> textHits = Entry.Settings.SmartSearch && q.Length >= 2
-                ? new HashSet<string>(TextIndex.Search(q), StringComparer.OrdinalIgnoreCase) : null;
-            if (_kind != "all" && Enum.TryParse<ActKind>(_kind, out var k)) src = src.Where(i => i.Kind == k);
-            if (_from is DateTime f) src = src.Where(i => i.Time >= f);
-            if (_to is DateTime t) src = src.Where(i => i.Time < t);
-            if (q.Length > 0)
-                src = src.Where(i => cmp.IndexOf(i.Name ?? "", q, opt) >= 0
-                    || (i.OldPath != null && cmp.IndexOf(Path.GetFileName(i.OldPath), q, opt) >= 0)
-                    || cmp.IndexOf(i.Path, q, opt) >= 0
-                    || (textHits != null && i.Kind != ActKind.Apagou && textHits.Contains(i.Path)));
+            string kind = _kind; DateTime? from = _from, to = _to; int limit = _limit;
+            var settings = Entry.Settings;
+            var itens = Store.Items.ToArray();
+            int totalGeral = itens.Length;
+            var ct = cts.Token;
+            Task.Run(() => Filtrar(itens, q, kind, from, to, limit, settings, ct), ct).ContinueWith(t =>
+            {
+                if (gen != _geracao || t.IsCanceled) return;
+                if (t.IsFaulted) { Falha.Registrar(t.Exception?.GetBaseException()); return; }
+                Mostrar(t.Result, q, totalGeral);
+            }, System.Threading.CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
+        }
 
-            var all = src.ToList();
-            var shown = all.Take(_limit).Select(i => new ActVM(i, q, SnippetFor(i, q, textHits))).ToList();
+        static Resultado Filtrar(Activity[] itens, string q, string kind, DateTime? from, DateTime? to, int limit, PcSettings settings, System.Threading.CancellationToken ct)
+        {
+            string chave = Normalizar(q);
+            IEnumerable<Activity> src = itens.Where(settings.Shows);
+            HashSet<string> textHits = settings.SmartSearch && q.Length >= 2
+                ? new HashSet<string>(TextIndex.Search(q), StringComparer.OrdinalIgnoreCase) : null;
+            if (kind != "all" && Enum.TryParse<ActKind>(kind, out var k)) src = src.Where(i => i.Kind == k);
+            if (from is DateTime f) src = src.Where(i => i.Time >= f);
+            if (to is DateTime t) src = src.Where(i => i.Time < t);
+            if (chave.Length > 0)
+                src = src.Where(i => Chave(i).Contains(chave, StringComparison.Ordinal)
+                    || (textHits != null && i.Kind != ActKind.Apagou && textHits.Contains(i.Path)));
+            var all = new List<Activity>();
+            foreach (var a in src) { if ((all.Count & 255) == 0) ct.ThrowIfCancellationRequested(); all.Add(a); }
+            var shown = all.Take(limit).Select(i => new ActVM(i, q, SnippetFor(i, q, textHits))).ToList();
             // imagens que não estão no histórico (das pastas escolhidas) mas têm o texto pesquisado
-            if (textHits != null && _kind == "all")
+            if (textHits != null && kind == "all")
             {
                 var seen = new HashSet<string>(all.Select(a => a.Path), StringComparer.OrdinalIgnoreCase);
                 foreach (var p in textHits)
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (seen.Contains(p) || !File.Exists(p)) continue;
                     var mt = File.GetLastWriteTime(p);
-                    if ((_from is DateTime f2 && mt < f2) || (_to is DateTime t2 && mt >= t2)) continue;
+                    if ((from is DateTime f2 && mt < f2) || (to is DateTime t2 && mt >= t2)) continue;
                     var pseudo = new Activity { Id = p, Kind = ActKind.Criou, Path = p, Time = mt };
                     shown.Add(new ActVM(pseudo, q, TextIndex.Snippet(TextIndex.TextOf(p), q), fromText: true));
-                    if (shown.Count > _limit + 200) break;
+                    if (shown.Count > limit + 200) break;
                 }
             }
+            return new Resultado { Mostrados = shown, Total = all.Count };
+        }
+
+        // nome, nome antigo e caminho em minúsculas e sem acentos, calculado uma vez por item
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Activity, string> _chaves = new();
+        static string Chave(Activity a) => _chaves.GetValue(a, x => Normalizar((x.Name ?? "") + "\n" + (x.OldPath != null ? Path.GetFileName(x.OldPath) : "") + "\n" + x.Path));
+
+        static string Normalizar(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var d = s.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+            var sb = new System.Text.StringBuilder(d.Length);
+            foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+            return sb.ToString();
+        }
+
+        void Mostrar(Resultado r, string q, int totalGeral)
+        {
+            var shown = r.Mostrados;
             var sel = (List.SelectedItem as ActVM)?.Item;
             var view = new ListCollectionView(shown);
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ActVM.Group)));
             List.ItemsSource = view;
             if (sel != null) List.SelectedItem = shown.FirstOrDefault(v => v.Item == sel);
-            MoreButton.Visibility = all.Count > _limit ? Visibility.Visible : Visibility.Collapsed;
+            MoreButton.Visibility = r.Total > _limit ? Visibility.Visible : Visibility.Collapsed;
 
             bool filtered = q.Length > 0 || _kind != "all" || _from != null;
-            CountText.Text = all.Count == 1 ? "1 resultado" : all.Count.ToString("N0", PtBr) + " resultados";
-            CountText.Visibility = filtered && all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            CountText.Text = r.Total == 1 ? "1 resultado" : r.Total.ToString("N0", PtBr) + " resultados";
+            CountText.Visibility = filtered && r.Total > 0 ? Visibility.Visible : Visibility.Collapsed;
             Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            EmptyText.Text = Store.Items.Count == 0 ? "Nada por aqui ainda" : "Nada encontrado";
+            EmptyText.Text = totalGeral == 0 ? "Nada por aqui ainda" : "Nada encontrado";
         }
 
         static string SnippetFor(Activity a, string q, HashSet<string> hits)
@@ -248,7 +310,7 @@ namespace Utilo.Addons.HistoricoPC
             finally { _panel.Hold--; _panel.Activate(); }
         }
 
-        void OnSearchChanged(object sender, TextChangedEventArgs e) { _limit = Page; Refresh(); }
+        void OnSearchChanged(object sender, TextChangedEventArgs e) { _limit = Page; _digitando.Stop(); _digitando.Start(); }
 
         void OnKindChecked(object sender, RoutedEventArgs e)
         {
@@ -374,51 +436,7 @@ namespace Utilo.Addons.HistoricoPC
 
         // ---------------- filtro por dia ----------------
 
-        void OnDayButton(object sender, RoutedEventArgs e)
-        {
-            DayButton.IsChecked = false;
-            if ((DateTime.Now - _dayPopupClosed).TotalMilliseconds < 250) return;
-            DayList.Children.Clear();
-            var today = DateTime.Today;
-            AddDay("Todos os dias", null, null);
-            AddDay("Hoje", today, null);
-            AddDay("Ontem", today.AddDays(-1), today);
-            AddDay("Últimos 7 dias", today.AddDays(-6), null);
-            AddDay("Últimos 30 dias", today.AddDays(-29), null);
-            var days = Store.Items.Select(i => i.Time.Date).Where(d => d < today.AddDays(-1)).Distinct().OrderByDescending(d => d).Take(90).ToList();
-            if (days.Count > 0)
-            {
-                DayList.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)), Margin = new Thickness(8, 4, 8, 4) });
-                foreach (var d in days) AddDay(DayName(d), d, d.AddDays(1));
-            }
-            DayPopup.IsOpen = true;
-        }
-
-        void AddDay(string text, DateTime? from, DateTime? to)
-        {
-            var r = new RadioButton { Style = (Style)FindResource("OptionRow"), Content = text, GroupName = "day", IsChecked = _from == from && _to == to };
-            r.Click += (s, e) =>
-            {
-                _from = from; _to = to;
-                DayText.Text = text;
-                DayButton.Tag = from == null ? null : "on";
-                DayPopup.IsOpen = false;
-                _limit = Page;
-                Refresh();
-            };
-            DayList.Children.Add(r);
-        }
-
-        void OnDayPopupClosed(object sender, EventArgs e) => _dayPopupClosed = DateTime.Now;
-
-        public static string DayName(DateTime d)
-        {
-            var today = DateTime.Today;
-            if (d == today) return "Hoje";
-            if (d == today.AddDays(-1)) return "Ontem";
-            var s = d.ToString(d.Year == today.Year ? "dddd, d 'de' MMMM" : "d 'de' MMMM 'de' yyyy", PtBr);
-            return char.ToUpper(s[0]) + s.Substring(1);
-        }
+        public static string DayName(DateTime d) => FiltroDeData.Nome(d);
 
         // ---------------- engrenagem ----------------
 

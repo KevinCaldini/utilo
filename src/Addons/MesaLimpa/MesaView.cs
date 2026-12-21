@@ -210,22 +210,13 @@ namespace Utilo.Addons.MesaLimpa
             // ---- widgets
             _page.Children.Add(Section("Widgets"));
             var wl = new StackPanel();
-            // posição de todos os widgets juntos, na altura da tela
-            var vg = new Grid { MinHeight = 32, Margin = new Thickness(0, 0, 0, 4) };
-            vg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            vg.ColumnDefinitions.Add(new ColumnDefinition());
-            vg.Children.Add(new TextBlock { Text = "Posição na tela", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) });
-            var vs = Segmentos(c.WidgetsVertical, new[] { ("topo", "Topo"), ("meio", "Meio"), ("embaixo", "Embaixo") }, id => { c.WidgetsVertical = id; Settings.Touch(); Fill(); }, new Thickness(0));
-            vs.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(vs, 1); vg.Children.Add(vs);
-            wl.Children.Add(vg);
             var ordered = c.Widgets.OrderBy(w => w.Ordem).ToList();
             for (int i = 0; i < ordered.Count; i++)
             {
                 var wc = ordered[i];
                 var def = WidgetRegistry.Find(wc.Id);
                 if (def == null) continue;
-                wl.Children.Add(Divider());
+                if (wl.Children.Count > 0) wl.Children.Add(Divider());
                 wl.Children.Add(WidgetRow(def, wc, i, ordered.Count));
             }
             _page.Children.Add(Card(wl));
@@ -245,10 +236,16 @@ namespace Utilo.Addons.MesaLimpa
             act.Children.Add(Divider());
             act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
             act.Children.Add(HotkeyRow());
+            act.Children.Add(Divider());
+            act.Children.Add(SwitchRow("Integrar com o bloqueio do Windows", c.Bloqueio, on => { c.Bloqueio = on; Save(); MontarConfig(); }));
+            if (c.Bloqueio) act.Children.Add(BloqueioRows());
             _cfg.Children.Add(Card(act));
 
             _cfg.Children.Add(Section("Como sair"));
-            _cfg.Children.Add(Card(Segmentos(c.Saida, new[] { ("mouse", "Mover o mouse"), ("clique", "Clicar na tela") }, id => { c.Saida = id; Save(); MontarConfig(); }, new Thickness(0))));
+            _cfg.Children.Add(Card(Segmentos(c.Saida, new[] { ("teclado", "Teclado ou clique na tela"), ("mouse", "Mover o mouse") }, id => { c.Saida = id; Save(); MontarConfig(); }, new Thickness(0))));
+
+            _cfg.Children.Add(Section("Widgets"));
+            _cfg.Children.Add(Card(EspacamentoRow()));
 
             _cfg.Children.Add(Section("Animação"));
             _cfg.Children.Add(Card(Segmentos(c.Animacao, Animacoes.Presets.Select(kv => (kv.Key, kv.Value.Nome)).ToArray(), id => { c.Animacao = id; Save(); MontarConfig(); }, new Thickness(0))));
@@ -315,7 +312,7 @@ namespace Utilo.Addons.MesaLimpa
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = "Tempo para aparecer", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
             var pk = new TempoPicker { Segundos = c.OciosoSegundos, VerticalAlignment = VerticalAlignment.Center };
-            pk.Changed += () => { c.OciosoSegundos = pk.Segundos; Settings.Touch(); }; // gravação já é adiada (sem gravar a cada giro)
+            pk.Changed += () => { c.OciosoSegundos = pk.Segundos; Settings.Touch(); _confereBloqueio?.Invoke(); }; // gravação já é adiada (sem gravar a cada giro)
             Grid.SetColumn(pk, 1); g.Children.Add(pk);
             return g;
         }
@@ -412,38 +409,130 @@ namespace Utilo.Addons.MesaLimpa
         // ---------------- widgets ----------------
 
         /// <summary>
-        /// Uma linha por widget: em cima o ícone, o nome inteiro, as setas de ordem e o liga/desliga; embaixo os três
-        /// lados (Esquerda | Centro | Direita) em botões de largura igual.
+        /// Um card por widget: à esquerda o ícone e o nome inteiro, com o liga/desliga e as setas de ordem embaixo;
+        /// à direita a grade 3x3 com a posição na tela.
         /// </summary>
         FrameworkElement WidgetRow(IMesaWidget def, WidgetCfg wc, int index, int count)
         {
-            var sp = new StackPanel { Margin = new Thickness(0, 2, 0, 4) };
-            var g = new Grid { MinHeight = 36 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var ic = Glyph(def.Glyph, 15, "#4CC2FF"); ic.Width = 20; ic.Margin = new Thickness(0, 0, 12, 0);
-            g.Children.Add(ic);
+
+            var esq = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            var top = new Grid();
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.ColumnDefinitions.Add(new ColumnDefinition());
+            var ic = Glyph(def.Glyph, 15, "#4CC2FF"); ic.Width = 20; ic.Margin = new Thickness(0, 0, 10, 0);
+            top.Children.Add(ic);
             var name = new TextBlock { Text = def.Nome, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-            Grid.SetColumn(name, 1); g.Children.Add(name);
+            Grid.SetColumn(name, 1); top.Children.Add(name);
+            esq.Children.Add(top);
 
-            var order = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var up = IconBtn("\uE70E", "Subir", () => Swap(wc, -1)); up.IsEnabled = index > 0; up.Opacity = index > 0 ? 1 : 0.35;
-            var down = IconBtn("\uE70D", "Descer", () => Swap(wc, 1)); down.IsEnabled = index < count - 1; down.Opacity = index < count - 1 ? 1 : 0.35;
-            order.Children.Add(up); order.Children.Add(down);
-            Grid.SetColumn(order, 2); g.Children.Add(order);
-
-            var sw = new CheckBox { IsChecked = wc.Ligado, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            var ctl = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(26, 6, 0, 0) };
+            var sw = new CheckBox { IsChecked = wc.Ligado, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             sw.SetResourceReference(StyleProperty, "Switch");
             sw.Checked += (_, __) => { wc.Ligado = true; Settings.Touch(); };
             sw.Unchecked += (_, __) => { wc.Ligado = false; Settings.Touch(); };
-            Grid.SetColumn(sw, 3); g.Children.Add(sw);
-            sp.Children.Add(g);
+            ctl.Children.Add(sw);
+            var up = IconBtn("\uE70E", "Subir", () => Swap(wc, -1)); up.IsEnabled = index > 0; up.Opacity = index > 0 ? 1 : 0.35;
+            var down = IconBtn("\uE70D", "Descer", () => Swap(wc, 1)); down.IsEnabled = index < count - 1; down.Opacity = index < count - 1 ? 1 : 0.35;
+            ctl.Children.Add(up); ctl.Children.Add(down);
+            esq.Children.Add(ctl);
+            g.Children.Add(esq);
 
-            sp.Children.Add(Segmentos(wc.Lado, new[] { ("esquerda", "Esquerda"), ("centro", "Centro"), ("direita", "Direita") }, id => { wc.Lado = id; Settings.Touch(); Fill(); }, new Thickness(32, 4, 0, 0)));
+            var grade = Grade(wc.Celula, cel => { wc.Celula = cel; Settings.Touch(); Fill(); });
+            Grid.SetColumn(grade, 1); g.Children.Add(grade);
+            return g;
+        }
+
+        static readonly (string id, string dica)[] Posicoes =
+        {
+            ("tl", "Canto superior esquerdo"), ("tc", "Topo central"), ("tr", "Canto superior direito"),
+            ("ml", "Meio à esquerda"), ("mc", "Centro"), ("mr", "Meio à direita"),
+            ("bl", "Canto inferior esquerdo"), ("bc", "Base central"), ("br", "Canto inferior direito"),
+        };
+
+        /// <summary>Seletor de posição: um quadrado com 9 quadradinhos (o escolhido em azul), como uma âncora de 9 pontos.</summary>
+        static FrameworkElement Grade(string atual, Action<string> pick)
+        {
+            var ug = new System.Windows.Controls.Primitives.UniformGrid { Rows = 3, Columns = 3 };
+            var normal = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+            var hover = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var azul = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
+            var azulHover = new SolidColorBrush(Color.FromRgb(0x62, 0xCB, 0xFF));
+            foreach (var (id, dica) in Posicoes)
+            {
+                bool on = id == atual;
+                var cel = new Border
+                {
+                    Width = 14, Height = 14, Margin = new Thickness(2), CornerRadius = new CornerRadius(3), Cursor = Cursors.Hand,
+                    Background = (on ? azul : normal).Clone(), ToolTip = dica,
+                };
+                var cor = on ? azul : normal; var corHover = on ? azulHover : hover;
+                cel.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(cel, corHover);
+                cel.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(cel, cor);
+                cel.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (!on) pick(id); };
+                ug.Children.Add(cel);
+            }
+            return new Border
+            {
+                Child = ug, Padding = new Thickness(3), CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+            };
+        }
+
+        /// <summary>Espaço entre widgets da mesma célula: 0 a 32 px, de 2 em 2.</summary>
+        FrameworkElement EspacamentoRow()
+        {
+            var c = Settings.Current;
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(new TextBlock { Text = "Espaçamento entre widgets", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            var val = new TextBlock { FontSize = 13, MinWidth = 52, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Button menos = null, mais = null;
+            void Mostrar()
+            {
+                val.Text = c.Espacamento + " px";
+                menos.IsEnabled = c.Espacamento > 0; menos.Opacity = menos.IsEnabled ? 1 : 0.35;
+                mais.IsEnabled = c.Espacamento < 32; mais.Opacity = mais.IsEnabled ? 1 : 0.35;
+            }
+            menos = IconBtn("\uE738", "Menos", () => { c.Espacamento = Math.Max(0, c.Espacamento - 2); Settings.Touch(); Mostrar(); });
+            mais = IconBtn("\uE710", "Mais", () => { c.Espacamento = Math.Min(32, c.Espacamento + 2); Settings.Touch(); Mostrar(); });
+            sp.Children.Add(menos); sp.Children.Add(val); sp.Children.Add(mais);
+            Mostrar();
+            Grid.SetColumn(sp, 1); g.Children.Add(sp);
+            return g;
+        }
+
+        /// <summary>Com o bloqueio ligado: tempo para bloquear, aviso se for antes da Tela de Descanso e atalho para o Windows.</summary>
+        FrameworkElement BloqueioRows()
+        {
+            var c = Settings.Current;
+            var sp = new StackPanel();
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(new TextBlock { Text = "Tempo para bloquear o Windows", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            var pk = new TempoPicker { Segundos = c.BloqueioSegundos, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(pk, 1); g.Children.Add(pk);
+            sp.Children.Add(g);
+            var aviso = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 2), Text = "O Windows vai bloquear assim que a Tela de Descanso aparecer." };
+            void Conferir() => aviso.Visibility = c.BloqueioSegundos <= c.OciosoSegundos ? Visibility.Visible : Visibility.Collapsed;
+            pk.Changed += () => { c.BloqueioSegundos = pk.Segundos; Settings.Touch(); Conferir(); };
+            _confereBloqueio = Conferir;
+            Conferir();
+            sp.Children.Add(aviso);
+            var link = new Button { Content = new TextBlock { Text = "Abrir configurações do Windows", FontSize = 12 }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 2), Cursor = Cursors.Hand };
+            link.SetResourceReference(StyleProperty, "FooterLink");
+            link.Click += (_, __) => Energia.AbrirConfiguracoes();
+            sp.Children.Add(link);
             return sp;
         }
+
+        Action _confereBloqueio;
 
         /// <summary>Grupo de botões de largura igual (um escolhido em azul).</summary>
         FrameworkElement Segmentos(string atual, (string id, string text)[] itens, Action<string> pick, Thickness margin)

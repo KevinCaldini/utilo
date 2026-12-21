@@ -19,7 +19,7 @@ namespace Utilo.Addons.Clima
         static readonly List<Tela> _telas = new();
         static readonly Random _rnd = new();
         static DispatcherTimer _check, _rebuild, _confirmar;
-        static Native.WinEventProc _proc;
+        static Native.WinEventProc _proc, _procOutros;
         static readonly List<IntPtr> _hooks = new();
         static bool _running;
         static string _sig;
@@ -54,6 +54,16 @@ namespace Utilo.Addons.Clima
             // painéis e menus do próprio Utilo aparecendo: confere a camada na hora (o efeito fica sempre atrás deles)
             var hs = Native.SetWinEventHook(0x8002, 0x8002 /*OBJECT_SHOW*/, IntPtr.Zero, _proc, (uint)Environment.ProcessId, 0, 0);
             if (hs != IntPtr.Zero) _hooks.Add(hs);
+            // painéis de outros programas que sobem da bandeja sem pegar o foco (Vitals e afins): só janelas de cima,
+            // "sempre por cima", conferidas no próprio aviso (barato) antes de agendar
+            _procOutros = (h, ev, hwnd, o, c, t, tm) =>
+            {
+                if (!_running || o != 0 || hwnd == IntPtr.Zero || Native.GetAncestor(hwnd, 2 /*GA_ROOT*/) != hwnd) return;
+                if ((Native.GetWindowLongPtr(hwnd, -20).ToInt64() & 0x8 /*TOPMOST*/) == 0) return;
+                Agendar();
+            };
+            var ho = Native.SetWinEventHook(0x8002, 0x8003 /*OBJECT_SHOW, OBJECT_HIDE*/, IntPtr.Zero, _procOutros, 0, 0, 2 /*SKIPOWNPROCESS*/);
+            if (ho != IntPtr.Zero) _hooks.Add(ho);
             SystemEvents.DisplaySettingsChanged += OnDisplay;
             SystemEvents.UserPreferenceChanged += OnPref;
             SystemEvents.PowerModeChanged += OnPower;
@@ -324,10 +334,30 @@ namespace Utilo.Addons.Clima
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
                 var cls = Native.ClassOf(h);
                 if (cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "ForegroundStaging" or "MultitaskingViewFrame"
-                    || Passageira(h, cls, ex) || Nosso(h)) ultimo = h;
+                    || Passageira(h, cls, ex) || Nosso(h) || Flutuante(h, ex)) ultimo = h;
                 return true;
             }, IntPtr.Zero);
             return ultimo;
+        }
+
+        /// <summary>
+        /// Painel ou menu flutuante de outro programa (o Vitals, painéis que sobem da bandeja, menus de apps): janela de
+        /// ferramenta ou popup sem barra de título, menor que o monitor. O efeito fica sempre atrás deles.
+        /// </summary>
+        static bool Flutuante(IntPtr h, long ex)
+        {
+            long st = Native.GetWindowLongPtr(h, -16).ToInt64();
+            bool ferramenta = (ex & 0x80 /*TOOLWINDOW*/) != 0;
+            bool popupSemTitulo = (st & 0x80000000L /*POPUP*/) != 0 && (st & 0x00C00000L /*CAPTION*/) != 0x00C00000L;
+            if (!ferramenta && !popupSemTitulo) return false;
+            if ((ex & 0x20 /*TRANSPARENT*/) != 0) return false;   // camada que deixa o clique passar (sobreposições)
+            if (!Native.GetWindowRect(h, out var r)) return false;
+            int w = r.Right - r.Left, hh = r.Bottom - r.Top;
+            if (w < 24 || hh < 24) return false;
+            var mi = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
+            if (!Native.GetMonitorInfo(Native.MonitorFromWindow(h, 2), ref mi)) return false;
+            int mw = mi.rcMonitor.Right - mi.rcMonitor.Left, mh = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
+            return w < mw * 0.8 && hh < mh * 0.9;                 // não é tela cheia nem a moldura inteira
         }
 
         static bool Nossa(IntPtr h)

@@ -241,6 +241,25 @@ namespace Utilo.Addons.Clima
 
         // ---------------- ajustes ----------------
 
+        bool _refazerPendente;
+
+        /// <summary>
+        /// Refaz a página de ajustes depois que o clique (ou o interruptor) terminou o próprio evento: o controle clicado
+        /// não é arrancado da tela no meio do clique, com o mouse ainda preso nele.
+        /// </summary>
+        void RefazerAjustes()
+        {
+            if (_refazerPendente) return;
+            _refazerPendente = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _refazerPendente = false;
+                try { FillAjustes(); }
+                catch (InvalidOperationException ex) { global::Utilo.Addons.Falha.Registrar(ex); }
+                catch (ArgumentException ex) { global::Utilo.Addons.Falha.Registrar(ex); }
+            }), System.Windows.Threading.DispatcherPriority.Normal);
+        }
+
         void FillAjustes()
         {
             _ajustes.Children.Clear();
@@ -270,7 +289,7 @@ namespace Utilo.Addons.Clima
                     mov.Children.Add(Velocidade(c.NeveVelocidade, v => c.NeveVelocidade = v));
                     mov.Children.Add(Tamanho("Tamanho dos flocos", c.NeveTamanho, v => c.NeveTamanho = v));
                     mov.Children.Add(Detalhe());
-                    barra.Children.Add(SwitchRow("Acumular monte de neve", c.NeveAcumular, on => { c.NeveAcumular = on; Save(false); FillAjustes(); }));
+                    barra.Children.Add(SwitchRow("Acumular monte de neve", c.NeveAcumular, on => { c.NeveAcumular = on; Save(false); RefazerAjustes(); }));
                     if (c.NeveAcumular)
                     {
                         barra.Children.Add(SwitchRow("Esvaziar ao encher", c.NeveEsvaziar, on => { c.NeveEsvaziar = on; Save(false); }));
@@ -284,7 +303,7 @@ namespace Utilo.Addons.Clima
                     mov.Children.Add(Tamanho("Espessura das gotas", c.ChuvaEspessura, v => c.ChuvaEspessura = v));
                     mov.Children.Add(new Barra("Vento", -30, 30, 1, c.ChuvaVento, v => v == 0 ? "Sem vento" : (v < 0 ? "\u2190 " : "\u2192 ") + Math.Abs(v).ToString("0") + "\u00B0",
                         v => { c.ChuvaVento = (int)Math.Round(v); Settings.Touch(); }));
-                    barra.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); FillAjustes(); }));
+                    barra.Children.Add(SwitchRow("Acumular poça de água", c.ChuvaPoca, on => { c.ChuvaPoca = on; Save(false); RefazerAjustes(); }));
                     if (c.ChuvaPoca)
                     {
                         barra.Children.Add(SwitchRow("Esvaziar ao encher", c.ChuvaEsvaziar, on => { c.ChuvaEsvaziar = on; Save(false); }));
@@ -296,7 +315,7 @@ namespace Utilo.Addons.Clima
                     mov.Children.Add(Intensidade(() => c.FolhasQtd, v => c.FolhasQtd = v));
                     mov.Children.Add(Velocidade(c.FolhasVelocidade, v => c.FolhasVelocidade = v));
                     mov.Children.Add(Tamanho("Tamanho das folhas", c.FolhasTamanho, v => c.FolhasTamanho = v));
-                    barra.Children.Add(SwitchRow("Acumular folhas", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); FillAjustes(); }));
+                    barra.Children.Add(SwitchRow("Acumular folhas", c.FolhasAcumular, on => { c.FolhasAcumular = on; Save(false); RefazerAjustes(); }));
                     if (c.FolhasAcumular)
                     {
                         barra.Children.Add(SwitchRow("Esvaziar ao encher", c.FolhasEsvaziar, on => { c.FolhasEsvaziar = on; Save(false); }));
@@ -341,7 +360,7 @@ namespace Utilo.Addons.Clima
         {
             var c = Settings.Current;
             _ajustes.Children.Add(Section("Onde aparece"));
-            _ajustes.Children.Add(Card(Options(c.Visibilidade, id => { c.Visibilidade = id; Save(true); FillAjustes(); },
+            _ajustes.Children.Add(Card(Options(c.Visibilidade, id => { c.Visibilidade = id; Save(true); RefazerAjustes(); },
                 ("todas", "Todas as telas (incluindo tela cheia / F11)", Glyph("\uE740", 15, "#A78BFA")),
                 ("maximizadas", "Apenas janelas maximizadas e Área de Trabalho", Glyph("\uE922", 15, "#5EEAD4")),
                 ("desktop", "Apenas a Área de Trabalho do Windows", Glyph("\uE7F4", 15, "#FCD34D")))));
@@ -350,7 +369,7 @@ namespace Utilo.Addons.Clima
             _ajustes.Children.Add(Section("Desempenho"));
             var perf = new StackPanel();
             bool todas = c.Visibilidade == "todas";
-            var r1 = SwitchRow("Modo desempenho: pausar com tela cheia e jogos", c.Desempenho && !todas, on => { c.Desempenho = on; Save(false); Clima.Aplicar(); FillAjustes(); });
+            var r1 = SwitchRow("Modo desempenho: pausar com tela cheia e jogos", c.Desempenho && !todas, on => { c.Desempenho = on; Save(false); Clima.Aplicar(); RefazerAjustes(); });
             r1.IsEnabled = !todas; if (todas) r1.Opacity = 0.45;
             perf.Children.Add(r1);
             if (c.Desempenho && !todas)
@@ -462,7 +481,7 @@ namespace Utilo.Addons.Clima
                 var (text, v) = items[i];
                 var b = new Button { Content = new TextBlock { Text = text, FontSize = 12 }, Cursor = Cursors.Hand, Margin = new Thickness(i == 0 ? 0 : 2, 0, i == items.Length - 1 ? 0 : 2, 0), Padding = new Thickness(4, 3, 4, 4), MinHeight = 26, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
                 b.SetResourceReference(StyleProperty, i == best ? "AccentPill" : "Pill");
-                b.Click += (_, __) => { pick(v); FillAjustes(); };
+                b.Click += (_, __) => { pick(v); RefazerAjustes(); };
                 sp.Children.Add(b);
             }
             Grid.SetColumn(sp, 1); g.Children.Add(sp);
@@ -599,7 +618,8 @@ namespace Utilo.Addons.Clima
             Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
             var g = new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90); g.Freeze();
             var canvas = new Canvas { Width = 20, Height = 20 };
-            canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(IconeNuvem), Fill = g });
+            var nuvem = new System.Windows.Shapes.Path { Data = Geometry.Parse(IconeNuvem), Fill = g };
+            canvas.Children.Add(nuvem);
             var flocos = new System.Collections.Generic.List<UIElement>();
             foreach (var d in IconePixels)
             {
@@ -607,12 +627,10 @@ namespace Utilo.Addons.Clima
                 canvas.Children.Add(p); flocos.Add(p);
             }
             var vb = new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
-            Nevando(vb, flocos);
+            NeveNoIcone.Ligar(vb, flocos, new UIElement[] { nuvem });
             return vb;
         }
 
-        /// <summary>As gotas do ícone: paradas; caem uma vez a cada entrada do mouse (veja NeveNoIcone).</summary>
-        static void Nevando(FrameworkElement host, System.Collections.Generic.IList<UIElement> flocos) => NeveNoIcone.Ligar(host, flocos);
 
         public const string IconeNuvem = "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z";
         public static readonly string[] IconePixels = { "M6.75,13.4 C7.05,14.65 6.65,16.05 5.8,16.35 C5.1,16.55 4.75,15.85 5.15,15.25 Z", "M10.95,14.5 C11.25,15.75 10.85,17.15 10,17.45 C9.3,17.65 8.95,16.95 9.35,16.35 Z", "M15.15,13.3 C15.45,14.55 15.05,15.95 14.2,16.25 C13.5,16.45 13.15,15.75 13.55,15.15 Z" };

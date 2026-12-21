@@ -11,10 +11,11 @@ using System.Windows.Media.Animation;
 namespace Utilo.Addons.TempoReverso
 {
     /// <summary>
-    /// A linha do tempo: sobe da barra de tarefas como os painéis do Windows. O primeiro item já vem selecionado;
-    /// Enter (ou clique) traz de volta, as setas (ou T de novo) andam na lista, Esc fecha.
+    /// A linha do tempo, no painel padrão do Utilo (PanelWindow: sobe da barra de tarefas, mesmo fundo, cartões e bordas
+    /// dos outros painéis). O primeiro item já vem selecionado; Enter (ou clique) traz de volta, as setas (ou T de novo)
+    /// andam na lista, Esc fecha.
     /// </summary>
-    public sealed class TempoWindow : MicaWindow
+    public sealed class TempoView : UserControl
     {
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         readonly StackPanel _list = new();
@@ -24,15 +25,29 @@ namespace Utilo.Addons.TempoReverso
         readonly List<(Border row, Ev ev)> _rows = new();
         string _expanded;
 
-        public TempoWindow() : base("Tempo Reverso", false, null, "")
+        readonly PanelWindow _panel;
+        readonly Grid Body = new();
+
+        public TempoView(PanelWindow panel)
         {
-            Width = 420; Height = 560; ResizeMode = ResizeMode.NoResize; ShowActivated = true;
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            // painel preso no canto como os do Windows: sem faixa de título para arrastar
-            System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
+            _panel = panel;
+            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.TempoReverso;component/Theme.xaml") });
+            Focusable = false;
+            Content = Body;
+            Body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Body.RowDefinitions.Add(new RowDefinition());
-            var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(16, 2, 10, 12) };
+            // cabeçalho no padrão dos painéis (ícone, título)
+            var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.Children.Add(new TextBlock { Text = "\uE7A7", FontFamily = IconFont, FontSize = 17, Foreground = U.B("#4CC2FF"), VerticalAlignment = VerticalAlignment.Center });
+            var title = new TextBlock { Text = "Tempo Reverso", Margin = new Thickness(12, 0, 8, 1) };
+            title.SetResourceReference(StyleProperty, "PageTitle");
+            Grid.SetColumn(title, 1);
+            head.Children.Add(title);
+            Body.Children.Add(head);
+            var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(12, 0, 12, 12) };
             foreach (var (id, name) in new[] { ("tudo", "Tudo"), ("janelas", "Janelas"), ("notificacoes", "Notificações"), ("arquivos", "Arquivos") })
             {
                 var c = U.Chip(name, "filtro");
@@ -41,27 +56,26 @@ namespace Utilo.Addons.TempoReverso
                 c.HorizontalAlignment = HorizontalAlignment.Stretch; c.HorizontalContentAlignment = HorizontalAlignment.Center;
                 chips.Children.Add(c);
             }
+            Grid.SetRow(chips, 1);
             Body.Children.Add(chips);
             // o estilo da rolagem fina ignora Padding: a margem vai na própria lista
-            _list.Margin = new Thickness(16, 0, 16, 16);
+            _list.Margin = Tokens.Pagina;
             _scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
             _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
-            Grid.SetRow(_scroll, 1);
+            Grid.SetRow(_scroll, 2);
             Body.Children.Add(_scroll);
-            Deactivated += (_, __) => Hide();
-            Closing += (_, e) => { e.Cancel = true; Hide(); };
             PreviewKeyDown += OnKey;
             History.Changed += () => { if (IsVisible) Fill(); };
         }
 
-        public void Open()
+        void Hide() => _panel.HidePanel();
+
+        /// <summary>Antes de subir: lista nova, primeiro item selecionado, no topo.</summary>
+        public void Prepare()
         {
-            var wa = SystemParameters.WorkArea;
-            Left = wa.Right - Width - 12;
-            Top = wa.Bottom - Height - 12;
             _sel = 0; _expanded = null;
             Fill();
-            BringUp();
+            _scroll.ScrollToTop();
         }
 
         public void Next() { Move(1); }
@@ -134,8 +148,8 @@ namespace Utilo.Addons.TempoReverso
             for (int i = 0; i < _rows.Count; i++)
             {
                 var b = _rows[i].row;
-                b.BorderBrush = i == _sel ? U.B("#804CC2FF") : U.B("#16FFFFFF");
-                b.Background = i == _sel ? U.B("#14FFFFFF") : U.B("#0DFFFFFF");
+                b.BorderBrush = i == _sel ? U.B("#804CC2FF") : U.B("#17FFFFFF");
+                global::Utilo.Addons.Hover.Fundo(b, i == _sel ? U.B("#1AFFFFFF") : U.B("#0FFFFFFF"));
             }
         }
 
@@ -180,7 +194,7 @@ namespace Utilo.Addons.TempoReverso
                 if (!string.IsNullOrEmpty(e.Body))
                     text.Children.Add(new TextBlock { Text = e.Body, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Foreground = U.B("#E0E0E0") });
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 2) };
-                if (!string.IsNullOrEmpty(e.Aumid)) acts.Children.Add(U.Pill("Abrir app", null, "accent", (_, __) => { if (NotificationTracker.OpenApp(e)) Hide(); }));
+                if (!string.IsNullOrEmpty(e.Aumid)) acts.Children.Add(U.Pill("Abrir app", null, "accent", (_, __) => { if (NotificationTracker.OpenApp(e)) _panel.HideNow(); }));
                 var copy = U.Pill("Copiar texto", null, null, (_, __) => { try { Clipboard.SetText(e.Title + (e.Body != null ? "\n" + e.Body : "")); U.Toast(Body, "Copiado!"); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } });
                 copy.Margin = new Thickness(acts.Children.Count > 0 ? 8 : 0, 0, 0, 0);
                 acts.Children.Add(copy);
@@ -210,11 +224,11 @@ namespace Utilo.Addons.TempoReverso
             switch (e.Kind)
             {
                 case "janela":
-                    if (WindowTracker.Reopen(e)) { History.Remove(e); Hide(); }
+                    if (WindowTracker.Reopen(e)) { History.Remove(e); _panel.HideNow(); }
                     else U.Toast(Body, "O programa não foi encontrado.");
                     break;
                 case "pasta":
-                    if (FolderTracker.Reopen(e)) { History.Remove(e); Hide(); }
+                    if (FolderTracker.Reopen(e)) { History.Remove(e); _panel.HideNow(); }
                     break;
                 case "notificacao":
                     _expanded = _expanded == e.Id ? null : e.Id;

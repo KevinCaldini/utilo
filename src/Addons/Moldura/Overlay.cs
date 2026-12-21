@@ -66,7 +66,9 @@ namespace Utilo.Addons.Moldura
             _transparency = TransparencyOn();
             WorkArea.Recover();
             _host = new Host();
-            _render = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+            // abaixo do teclado e do mouse (Background < Input): redesenhar a moldura enquanto se arrasta a espessura não
+            // pode passar na frente dos cliques e da rolagem do painel (na prioridade Render, o painel parecia morto)
+            _render = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
             _render.Tick += (_, __) => { _render.Stop(); Sync(); };
             _fs = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
             _fs.Tick += (_, __) => { _fs.Stop(); CheckFullscreen(); };
@@ -182,7 +184,10 @@ namespace Utilo.Addons.Moldura
             // reserva das bordas primeiro (o Windows tira a espessura da área de trabalho e reposiciona as maximizadas)
             // (cada lado com a sua espessura; lado com 0 não reserva nada: com 0 em cima e à esquerda, programas que
             // adivinham a barra de tarefas pela área de trabalho não se confundem)
-            AppBars.Sync(found.Select(f => (f.Key, f.Full, c.Edges(f.Scale))).ToList(), c.Fits);
+            // enquanto o botão do mouse está apertado (arrastando a espessura), a reserva espera: cada mudança faz o Explorer
+            // reposicionar todas as janelas maximizadas, e isso a cada pixel travava o painel e o sistema
+            if (System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed && c.Fits) { _barCheck.Stop(); _barCheck.Start(); }
+            else AppBars.Sync(found.Select(f => (f.Key, f.Full, c.Edges(f.Scale))).ToList(), c.Fits);
             // a moldura é desenhada na área de trabalho de verdade: a de agora mais o que as reservas tiraram
             foreach (var f in found)
                 if (AppBars.Base(f.Key, f.Work, out var b)) f.Work = Clip(b, f.Full);

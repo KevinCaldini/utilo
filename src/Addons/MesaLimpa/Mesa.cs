@@ -120,6 +120,8 @@ namespace Utilo.Addons.MesaLimpa
         static Point _mouse0;
         static DateTime _shownAt;
         public static bool Visivel => _telas.Count > 0;
+        /// <summary>Aberta como prévia (das configurações): nunca bloqueia o Windows.</summary>
+        public static bool Previa => _preview;
         public static event Action Fechou;
 
         /// <summary>Mostra (ou esconde, se já estiver na tela). idleSince: para o Timer.</summary>
@@ -201,6 +203,14 @@ namespace Utilo.Addons.MesaLimpa
             var guard = new DispatcherTimer { Interval = preset.Saida + TimeSpan.FromMilliseconds(400) };
             guard.Tick += (_, __) => { guard.Stop(); Soltar(); };
             guard.Start();
+        }
+
+        /// <summary>Some na hora, sem animação (o Windows vai bloquear): nada fica para trás.</summary>
+        public static void FecharJa()
+        {
+            if (!Visivel) return;
+            _closing = true;
+            Soltar();
         }
 
         static void Soltar()
@@ -286,8 +296,19 @@ namespace Utilo.Addons.MesaLimpa
                 int v = 1; NativeM.DwmSetWindowAttribute(h, 3 /*TRANSITIONS_FORCEDISABLED*/, ref v, 4);
                 NativeM.SetWindowPos(h, new IntPtr(-1), b.Left, b.Top, b.Width, b.Height, 0x0040);
             };
-            // sair: Esc sempre; no modo "mexer o mouse", qualquer tecla e o mouse andando; no modo "clicar", só o clique
-            win.PreviewKeyDown += (_, e) => { e.Handled = true; if (e.Key == Key.Escape || c.Saida == "mouse") Sair(); };
+            // sair: Esc e o atalho sempre; "Teclado ou clique na tela": qualquer tecla ou clique (o mouse andando não
+            // sai); "Mover o mouse": o mouse andando além de 12 px, qualquer tecla ou clique. A tecla do atalho que
+            // abriu (Alt + L ainda apertado, repetindo) nunca conta como saída.
+            win.PreviewKeyDown += (_, e) =>
+            {
+                e.Handled = true;
+                var k = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (k == Key.Escape) { Sair(); return; }
+                if (e.IsRepeat) return;
+                bool modificador = k is Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
+                if (modificador && (DateTime.UtcNow - _shownAt).TotalMilliseconds < 1200) return;
+                Sair();
+            };
             win.PreviewMouseDown += (_, e) => { e.Handled = true; Sair(); };
             win.MouseMove += (_, __) =>
             {
@@ -306,22 +327,31 @@ namespace Utilo.Addons.MesaLimpa
             Esconder();
         }
 
+        /// <summary>Margem fixa da tela, nos 4 lados (px lógicos).</summary>
+        const double MargemTela = 32;
+
         /// <summary>
-        /// Os widgets ligados, na ordem: três colunas (esquerda, centro, direita), todas na mesma altura escolhida
-        /// (topo, meio ou embaixo). Vários no mesmo lugar ficam um embaixo do outro, com o mesmo espaço.
+        /// Os widgets ligados, cada um na sua célula da grade 3x3 (dentro da margem fixa de 32 px). Células diferentes
+        /// são independentes; vários na mesma célula ficam um embaixo do outro, na ordem da lista, alinhados como a
+        /// célula (esquerda, centro ou direita; topo, meio ou base). O espaçamento escolhido (0 a 32 px) vai embaixo de
+        /// cada widget da pilha, menos do último: na borda, quem manda é a margem da tela (nunca 32 + 32).
         /// </summary>
         static FrameworkElement Widgets(Config c, DateTime idleSince)
         {
-            var g = new Grid { Margin = new Thickness(72, 64, 72, 72) };
-            for (int i = 0; i < 3; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
-            var va = c.WidgetsVertical switch { "topo" => VerticalAlignment.Top, "meio" => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
-            var cols = new[]
+            var g = new Grid { Margin = new Thickness(MargemTela) };
+            var pilhas = new Dictionary<string, StackPanel>();
+            StackPanel Pilha(string cel)
             {
-                new StackPanel { VerticalAlignment = va, HorizontalAlignment = HorizontalAlignment.Left },
-                new StackPanel { VerticalAlignment = va, HorizontalAlignment = HorizontalAlignment.Center },
-                new StackPanel { VerticalAlignment = va, HorizontalAlignment = HorizontalAlignment.Right },
-            };
-            for (int i = 0; i < 3; i++) { Grid.SetColumn(cols[i], i); g.Children.Add(cols[i]); }
+                if (pilhas.TryGetValue(cel, out var sp)) return sp;
+                sp = new StackPanel
+                {
+                    VerticalAlignment = cel[0] switch { 't' => VerticalAlignment.Top, 'm' => VerticalAlignment.Center, _ => VerticalAlignment.Bottom },
+                    HorizontalAlignment = Horizontal(cel),
+                };
+                pilhas[cel] = sp;
+                g.Children.Add(sp);
+                return sp;
+            }
             foreach (var cfg in c.Widgets.Where(w => w.Ligado).OrderBy(w => w.Ordem))
             {
                 var w = WidgetRegistry.Find(cfg.Id);
@@ -330,17 +360,29 @@ namespace Utilo.Addons.MesaLimpa
                 {
                     var el = w.Criar(idleSince, _preview);
                     if (el == null) continue;
-                    int k = cfg.Lado switch { "direita" => 2, "centro" => 1, _ => 0 };
-                    var col = cols[k];
-                    el.Margin = new Thickness(0, col.Children.Count == 0 ? 0 : 18, 0, 0);
-                    el.HorizontalAlignment = k switch { 2 => HorizontalAlignment.Right, 1 => HorizontalAlignment.Center, _ => HorizontalAlignment.Left };
-                    col.Children.Add(el);
+                    var cel = Array.IndexOf(WidgetCfg.Celulas, cfg.Celula) >= 0 ? cfg.Celula : "bl";
+                    el.HorizontalAlignment = Horizontal(cel);
+                    Pilha(cel).Children.Add(el);
                     _ativos.Add(w);
                 }
                 catch (Exception ex) { Shell.Log("widget " + cfg.Id + ": " + ex.Message); }
             }
+            double esp = Math.Clamp(c.Espacamento, 0, 32);
+            foreach (var sp in pilhas.Values)
+            {
+                void Espacar()
+                {
+                    // só entre os que estão aparecendo (Downloads e Mídia somem sozinhos quando não têm nada)
+                    var vis = sp.Children.OfType<FrameworkElement>().Where(x => x.Visibility == Visibility.Visible).ToList();
+                    foreach (FrameworkElement x in sp.Children) x.Margin = new Thickness(0, 0, 0, x == vis.LastOrDefault() || !vis.Contains(x) ? 0 : esp);
+                }
+                foreach (FrameworkElement x in sp.Children) x.IsVisibleChanged += (_, __) => Espacar();
+                Espacar();
+            }
             return g;
         }
+
+        static HorizontalAlignment Horizontal(string cel) => cel[1] switch { 'r' => HorizontalAlignment.Right, 'c' => HorizontalAlignment.Center, _ => HorizontalAlignment.Left };
 
         /// <summary>O papel de parede do Windows agora (null se for cor sólida ou não existir).</summary>
         public static string Papel() => Fundos.PapelDoWindows();
@@ -348,6 +390,8 @@ namespace Utilo.Addons.MesaLimpa
 
     static class NativeM
     {
+        [DllImport("wtsapi32.dll")] public static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
+        [DllImport("wtsapi32.dll")] public static extern bool WTSUnRegisterSessionNotification(IntPtr h);
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] public struct WINDOWPOS { public IntPtr hwnd, after; public int x, y, cx, cy; public uint flags; }
         [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize, dwTime; }

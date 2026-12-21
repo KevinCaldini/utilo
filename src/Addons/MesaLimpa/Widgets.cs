@@ -64,7 +64,7 @@ namespace Utilo.Addons.MesaLimpa
             Child = child, CornerRadius = new CornerRadius(14), Padding = new Thickness(20, 16, 20, 18),
             Background = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 0, 14),
+            Margin = new Thickness(0), // o espaço entre widgets vem da pilha da célula (e nunca depois do último)
         };
     }
 
@@ -82,10 +82,13 @@ namespace Utilo.Addons.MesaLimpa
         public FrameworkElement Criar(DateTime idleSince, bool preview)
         {
             Parar();
-            var sp = new StackPanel();
+            // hora e data centralizadas uma em relação à outra, em qualquer célula da tela
+            var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             var clock = W.T("", 96, 1, FontWeights.SemiBold, W.Display);
-            clock.Margin = new Thickness(-4, 0, 0, -6);
+            clock.Margin = new Thickness(0, 0, 0, -6);
+            clock.HorizontalAlignment = HorizontalAlignment.Center; clock.TextAlignment = TextAlignment.Center;
             var date = W.T("", 20, 0.9);
+            date.HorizontalAlignment = HorizontalAlignment.Center; date.TextAlignment = TextAlignment.Center;
             sp.Children.Add(clock); sp.Children.Add(date);
             var pt = new System.Globalization.CultureInfo("pt-BR");
             void Tick()
@@ -124,7 +127,7 @@ namespace Utilo.Addons.MesaLimpa
         public FrameworkElement Criar(DateTime idleSince, bool preview)
         {
             Parar();
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
 
             var ring = new Grid { Width = Lado, Height = Lado, VerticalAlignment = VerticalAlignment.Center };
             ring.Children.Add(new System.Windows.Shapes.Ellipse
