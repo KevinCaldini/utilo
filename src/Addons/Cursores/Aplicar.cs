@@ -147,7 +147,15 @@ namespace Utilo.Addons.Cursores
             catch (Exception ex) { Shell.Log("voltar cursores: " + ex.Message); }
         }
 
-        static void Reload() => SystemParametersInfo(0x0057 /*SPI_SETCURSORS*/, 0, IntPtr.Zero, 0x01 | 0x02 /*UPDATEINIFILE | SENDCHANGE*/);
+        /// <summary>
+        /// Recarrega os cursores. O aviso para todas as janelas (SENDCHANGE) espera cada programa responder: numa linha
+        /// própria, para um programa travado no sistema nunca congelar os painéis do Utilo (todos dividem a mesma linha).
+        /// </summary>
+        static void Reload() => System.Threading.Tasks.Task.Run(() =>
+        {
+            if (!SystemParametersInfo(0x0057 /*SPI_SETCURSORS*/, 0, IntPtr.Zero, 0x01 | 0x02 /*UPDATEINIFILE | SENDCHANGE*/))
+                Shell.Log("recarregar cursores: " + Marshal.GetLastWin32Error());
+        });
 
         /// <summary>Apaga os conjuntos antigos (o Windows pode estar usando o novo).</summary>
         static void Cleanup(string keep)

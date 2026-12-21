@@ -22,6 +22,8 @@
     <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
     <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
     <EmbeddedResource Include="aparelhos.json" LogicalName="aparelhos.json" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />

@@ -31,6 +31,9 @@ namespace Utilo.Addons
         {
             var w = new SmoothWheel(host);
             host.PreviewMouseWheel += w.OnWheel;
+            // janela escondida ou fechada no meio da rolagem: para na hora e devolve os cliques ao conteúdo
+            host.IsVisibleChanged += (_, __) => { if (!host.IsVisible) w.Stop(); };
+            host.Unloaded += (_, __) => w.Stop();
             return w;
         }
 
@@ -42,6 +45,9 @@ namespace Utilo.Addons
         void OnWheel(object sender, MouseWheelEventArgs e)
         {
             if (e.Handled) return;
+            // a rolagem anterior ficou sem quadros (janela escondida, desenho parado): recomeça do zero, sem deixar a lista
+            // sem cliques nem a roda presa numa lista antiga
+            if (_running && _clock.Elapsed.TotalMilliseconds - _lastMs > 250) Stop();
             for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
                 if ((bool)d.GetValue(OwnWheelProperty)) return;
             // rolando agora (itens sem hover): a roda continua indo para a mesma lista
@@ -75,7 +81,7 @@ namespace Utilo.Addons
                 Place(sv, _pos);
                 // enquanto rola, os itens sob o mouse não trocam de destaque: cada troca refaria a imagem da lista
                 // inteira em cache (com o hover animado, a cada quadro). Volta ao parar.
-                if (sv.Content is UIElement c) { _semHover = c; c.IsHitTestVisible = false; }
+                if (sv.Content is UIElement c) { _semHover = c; c.IsHitTestVisible = false; c.IsVisibleChanged += SoltarAoSumir; }
                 CompositionTarget.Rendering += OnFrame;
             }
         }
@@ -127,11 +133,16 @@ namespace Utilo.Addons
 
         UIElement _semHover;
 
+        void SoltarAoSumir(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (sender is UIElement u && !u.IsVisible) Stop();
+        }
+
         void Stop()
         {
             _running = false;
             CompositionTarget.Rendering -= OnFrame;
-            if (_semHover != null) { _semHover.IsHitTestVisible = true; _semHover = null; }
+            if (_semHover != null) { _semHover.IsVisibleChanged -= SoltarAoSumir; _semHover.IsHitTestVisible = true; _semHover = null; }
         }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject

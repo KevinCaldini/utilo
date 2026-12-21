@@ -129,7 +129,6 @@
         <Popup x:Name="DuePopup" PlacementTarget="{Binding ElementName=DueButton}" Placement="Bottom" VerticalOffset="4"
                AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
             <Border CornerRadius="8" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="4" MinWidth="170" Margin="0,0,8,8">
-                <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.45" Color="Black"/></Border.Effect>
                 <StackPanel x:Name="DueList"/>
             </Border>
         </Popup>
@@ -148,7 +147,6 @@
         <Popup x:Name="TimePopup" PlacementTarget="{Binding ElementName=TimeButton}" Placement="Bottom" VerticalOffset="4"
                AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
             <Border CornerRadius="8" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="4" Width="110" Margin="0,0,8,8">
-                <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.45" Color="Black"/></Border.Effect>
                 <ScrollViewer x:Name="TimeScroll" Style="{StaticResource OverlayScroll}" MaxHeight="220" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="TimeList"/>
                 </ScrollViewer>
@@ -157,7 +155,6 @@
         <Popup x:Name="CalPopup" PlacementTarget="{Binding ElementName=PickButton}" Placement="Bottom" VerticalOffset="4"
                AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Closed="OnCalClosed">
             <Border CornerRadius="8" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="8" Margin="0,0,8,8">
-                <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.45" Color="Black"/></Border.Effect>
                 <StackPanel>
                     <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

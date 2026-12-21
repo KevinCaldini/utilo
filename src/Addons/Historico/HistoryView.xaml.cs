@@ -29,14 +29,16 @@ namespace Utilo.Addons.Historico
         Action _back;          // aberto pelo card do Utilo: a seta volta para ele
         IntPtr _target;        // aberto pelo Windows + V: cola nesta janela
         string _kind = "all";
-        DateTime? _day;
         int _limit = Page;
         bool _dirty = true;
-        DateTime _dayPopupClosed;
+        FiltroDeData _filtro;
 
         public HistoryView(PanelWindow panel)
         {
             InitializeComponent();
+            // filtro de datas padrão do Utilo (atalhos + calendário)
+            _filtro = new FiltroDeData(DayButton, DayText, () => Store.Items.Select(i => i.Time).ToArray());
+            _filtro.Mudou += () => { _limit = Page; Refresh(); };
             _panel = panel;
             Store.Changed += () => { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; };
             PreviewKeyDown += OnKey;
@@ -118,7 +120,7 @@ namespace Utilo.Addons.Historico
             int gen = ++_gen;
             var q = Normalize(Search.Text.Trim());
             var kind = _kind;
-            var day = _day;
+            DateTime? de = _filtro?.De, ate = _filtro?.Ate;
             var items = Store.Items.ToList(); // retrato da lista: a filtragem roda em outra linha
             var limit = _limit;
             Task.Run(() =>
@@ -132,7 +134,8 @@ namespace Utilo.Addons.Historico
                     "files" => src.Where(i => i.Kind == ClipKind.Files),
                     _ => src
                 };
-                if (day is DateTime d) src = src.Where(i => i.Time.Date == d);
+                if (de is DateTime d) src = src.Where(i => i.Time >= d);
+                if (ate is DateTime a) src = src.Where(i => i.Time < a);
                 if (q.Length > 0) src = src.Where(i => i.Text != null && Chave(i).Contains(q, StringComparison.Ordinal));
                 var all = new List<ClipItem>();
                 foreach (var i in src) { if (gen != _gen) return null; all.Add(i); }
@@ -141,7 +144,7 @@ namespace Utilo.Addons.Historico
             {
                 if (t.IsFaulted) { global::Utilo.Addons.Falha.Registrar(t.Exception); return; }
                 if (t.Result == null || gen != _gen) return;
-                Mostrar(t.Result, day, limit);
+                Mostrar(t.Result, de, limit);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -236,45 +239,7 @@ namespace Utilo.Addons.Historico
 
         // ---------------- filtro por dia ----------------
 
-        void OnDayButton(object sender, RoutedEventArgs e)
-        {
-            DayButton.IsChecked = false;
-            if ((DateTime.Now - _dayPopupClosed).TotalMilliseconds < 250) return; // o clique que fechou a lista
-            DayList.Children.Clear();
-            AddDay("Todos os dias", null);
-            var today = DateTime.Today;
-            AddDay("Hoje", today);
-            AddDay("Ontem", today.AddDays(-1));
-            foreach (var d in Store.Items.Select(i => i.Time.Date).Where(d => d < today.AddDays(-1)).Distinct().OrderByDescending(d => d).Take(90))
-                AddDay(DayName(d), d);
-            DayPopup.IsOpen = true;
-        }
-
-        void AddDay(string text, DateTime? day)
-        {
-            var r = new RadioButton { Style = (Style)FindResource("OptionRow"), Content = text, GroupName = "day", IsChecked = _day == day };
-            r.Click += (s, e) =>
-            {
-                _day = day;
-                DayText.Text = day == null ? "Todos os dias" : text;
-                DayButton.Tag = day == null ? null : "on";
-                DayPopup.IsOpen = false;
-                _limit = Page;
-                Refresh();
-            };
-            DayList.Children.Add(r);
-        }
-
-        void OnDayPopupClosed(object sender, EventArgs e) => _dayPopupClosed = DateTime.Now;
-
-        public static string DayName(DateTime d)
-        {
-            var today = DateTime.Today;
-            if (d == today) return "Hoje";
-            if (d == today.AddDays(-1)) return "Ontem";
-            var s = d.ToString(d.Year == today.Year ? "dddd, d 'de' MMMM" : "d 'de' MMMM 'de' yyyy", PtBr);
-            return char.ToUpper(s[0]) + s.Substring(1);
-        }
+        public static string DayName(DateTime d) => FiltroDeData.Nome(d);
 
         // ---------------- usar um item ----------------
 

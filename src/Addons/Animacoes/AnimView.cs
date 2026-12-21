@@ -214,13 +214,13 @@ namespace Utilo.Addons.Animacoes
         FrameworkElement CardGatilho(Gatilho g)
         {
             var preset = g.Presets.FirstOrDefault(p => p.Id == g.Atual()) ?? g.Presets[0];
-            var normal = new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-            var hover = new SolidColorBrush(Color.FromArgb(0x19, 0xFF, 0xFF, 0xFF));
+            var normal = new SolidColorBrush(Tokens.Cartao);
+            var hover = new SolidColorBrush(Tokens.CartaoHover);
             var card = new Border
             {
-                CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-                Background = normal.Clone(), BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)),
-                Padding = new Thickness(10, 10, 14, 10), Margin = new Thickness(0, 0, 0, 6),
+                CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                Background = normal.Clone(), BorderBrush = new SolidColorBrush(Tokens.CartaoBorda),
+                Padding = new Thickness(10, 10, 14, 10), Margin = Tokens.CartaoMargem,
             };
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

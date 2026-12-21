@@ -243,6 +243,7 @@ namespace Utilo.Addons.Clima
             foreach (var g in _grad.Values) g.Dispose();
             _grad.Clear();
             _solido?.Dispose(); _solido = null;
+            _grao?.Dispose(); _grao = null; _graoBmp?.Dispose(); _graoBmp = null;
             Batch?.Dispose(); BatchMonte?.Dispose(); Batch = BatchMonte = null;
             Ctx?.Dispose(); Ctx = null;
             _d2dev?.Dispose(); _d2dev = null;
@@ -277,6 +278,39 @@ namespace Utilo.Addons.Clima
             b.StartPoint = new Vector2(0, y0);
             b.EndPoint = new Vector2(0, y1);
             return b;
+        }
+
+        static ID2D1BitmapBrush1 _grao;
+        static ID2D1Bitmap1 _graoBmp;
+
+        /// <summary>
+        /// Granulado fosco do monte de neve: um ladrilho de 64x64 sem emenda (pontinhos claros e frios bem fracos), feito
+        /// uma vez no processador e repetido pela placa de vídeo. Nada é gerado por quadro.
+        /// </summary>
+        public static ID2D1BitmapBrush1 Grao()
+        {
+            if (_grao != null || Ctx == null) return _grao;
+            const int N = 64;
+            var px = new byte[N * N * 4];
+            var r = new Random(7);
+            for (int i = 0; i < N * N; i++)
+            {
+                double v = r.NextDouble();
+                // a maioria quase nada; alguns cristais claros; poucos pontos frios (sombra azulada)
+                byte a = v < 0.80 ? (byte)(r.Next(0, 6)) : v < 0.96 ? (byte)r.Next(10, 26) : (byte)r.Next(14, 30);
+                bool frio = v >= 0.96;
+                byte cr = frio ? (byte)(a * 0.72) : a, cg = frio ? (byte)(a * 0.80) : a, cb = a; // pré-multiplicado
+                px[i * 4] = cb; px[i * 4 + 1] = cg; px[i * 4 + 2] = cr; px[i * 4 + 3] = a;
+            }
+            var hnd = GCHandle.Alloc(px, GCHandleType.Pinned);
+            try
+            {
+                _graoBmp = Ctx.CreateBitmap(new SizeI(N, N), hnd.AddrOfPinnedObject(), N * 4,
+                    new BitmapProperties1(new Vortice.DCommon.PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied), 96, 96, BitmapOptions.None));
+            }
+            finally { hnd.Free(); }
+            _grao = Ctx.CreateBitmapBrush(_graoBmp, new BitmapBrushProperties1 { ExtendModeX = ExtendMode.Wrap, ExtendModeY = ExtendMode.Wrap, InterpolationMode = Vortice.Direct2D1.InterpolationMode.NearestNeighbor });
+            return _grao;
         }
 
         public static ID2D1SolidColorBrush Solido(Color4 c)

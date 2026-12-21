@@ -249,15 +249,24 @@ namespace Utilo.Addons.Clima
 
         Floco[] _f;
         float[] _alt;
-        ID2D1PathGeometry _geo;
+        ID2D1PathGeometry _geo, _tras, _crista;
         int _w, _h, _vivos, _livre, _n0, _n1;
         double _s, _spawnAcc, _t, _relaxAcc, _limite;
         Random _rnd;
         BitmapSource[] _img;
         bool _caindo, _sujo, _temMonte, _cheio;
         double _queda, _vQueda;
-        static readonly Color4[] CoresNeve = { new(1f, 1f, 1f, 250 / 255f), new(246 / 255f, 249 / 255f, 253 / 255f, 250 / 255f), new(222 / 255f, 231 / 255f, 241 / 255f, 250 / 255f) };
-        static readonly float[] PosNeve = { 0, 0.55f, 1 };
+        // monte da frente: crista branca, sombra fria azul-acinzentada nos vales e lavanda-ardósia na base (fosco, quase opaco)
+        static readonly Color4[] CoresNeve =
+        {
+            new(1f, 1f, 1f, 252 / 255f), new(243 / 255f, 247 / 255f, 253 / 255f, 250 / 255f),
+            new(214 / 255f, 224 / 255f, 238 / 255f, 248 / 255f), new(186 / 255f, 194 / 255f, 220 / 255f, 248 / 255f),
+        };
+        static readonly float[] PosNeve = { 0, 0.28f, 0.68f, 1 };
+        // monte de trás: mais frio e mais apagado, um pouco mais alto (profundidade)
+        static readonly Color4[] CoresTras = { new(222 / 255f, 231 / 255f, 248 / 255f, 190 / 255f), new(168 / 255f, 180 / 255f, 214 / 255f, 170 / 255f) };
+        static readonly float[] PosTras = { 0, 1 };
+        static readonly Color4 Brilho = new(1f, 1f, 1f, 235 / 255f);
 
         public Recorte Foco { get; set; } = new();
         public double Queda => _queda;
@@ -432,13 +441,22 @@ namespace Utilo.Addons.Clima
         {
             if (refazer || (_sujo && _geo == null)) Forma(p.Fabrica);
             if (_geo == null) return;
-            p.Preencher(_geo, Motor.Gradiente(1, (float)(_h - _limite * 1.15), _h, CoresNeve, PosNeve));
+            float topo = (float)(_h - _limite * 1.15);
+            // 2,5D suave: o monte de trás (mais frio), o da frente com sombra nos vales, o granulado fosco por cima
+            // (uma textura pequena feita uma vez, repetida pela placa de vídeo) e a crista clara
+            if (_tras != null) p.Preencher(_tras, Motor.Gradiente(2, topo - (float)(6 * _s), _h, CoresTras, PosTras));
+            p.Preencher(_geo, Motor.Gradiente(1, topo, _h, CoresNeve, PosNeve));
+            var grao = Motor.Grao();
+            if (grao != null) p.Preencher(_geo, grao);
+            if (_crista != null) p.Contorno(_crista, Motor.Solido(Brilho), (float)(1.1 * _s));
         }
 
         void Forma(ID2D1Factory1 fab)
         {
             _sujo = false;
             _geo?.Dispose(); _geo = null;
+            _tras?.Dispose(); _tras = null;
+            _crista?.Dispose(); _crista = null;
             float maior = 0;
             for (int x = 0; x < _w; x += 4) if (_alt[x] > maior) maior = _alt[x];
             if (maior < 0.4f) return;
@@ -469,9 +487,62 @@ namespace Utilo.Addons.Clima
             sink.AddLine(new V2(_w, bottom));
             sink.EndFigure(FigureEnd.Closed);
             sink.Close();
+
+            // crista: a mesma curva de cima, aberta, para o brilho fino
+            _crista = fab.CreatePathGeometry();
+            using (var sc = _crista.Open())
+            {
+                var c0 = new V2(0, _h - Alt(0));
+                sc.BeginFigure(c0, FigureBegin.Hollow);
+                var cp = c0;
+                for (int x = step; x < _w + step; x += step)
+                {
+                    int xx = Math.Min(x, _w - 1);
+                    var pt = new V2(xx, _h - Alt(xx));
+                    sc.AddQuadraticBezier(new QuadraticBezierSegment { Point1 = cp, Point2 = (cp + pt) * 0.5f });
+                    cp = pt;
+                    if (xx == _w - 1) break;
+                }
+                sc.AddLine(cp);
+                sc.EndFigure(FigureEnd.Open);
+                sc.Close();
+            }
+
+            // monte de trás: a mesma neve, mais lisa (janela maior), deslocada para o lado e um pouco mais alta;
+            // aparece nos vales do da frente, como montes em camadas
+            int larga = step * 5, desloca = (int)Math.Round(22 * _s);
+            float AltTras(int x0)
+            {
+                int xc = Math.Clamp(x0 + desloca, 0, _w - 1);
+                int a = Math.Max(0, xc - larga), b = Math.Min(_w - 1, xc + larga);
+                float s = 0; for (int x = a; x <= b; x += 2) s += _alt[x];
+                float m = s / ((b - a) / 2 + 1);
+                return m < 0.4f ? 0 : m * 1.12f + (float)(2.5 * _s);
+            }
+            _tras = fab.CreatePathGeometry();
+            using (var st = _tras.Open())
+            {
+                float t0 = _h - AltTras(0);
+                st.BeginFigure(new V2(0, bottom), FigureBegin.Filled);
+                st.AddLine(new V2(0, t0));
+                var tp = new V2(0, t0);
+                for (int x = step * 2; x < _w + step * 2; x += step * 2)
+                {
+                    int xx = Math.Min(x, _w - 1);
+                    var pt = new V2(xx, _h - AltTras(xx));
+                    st.AddQuadraticBezier(new QuadraticBezierSegment { Point1 = tp, Point2 = (tp + pt) * 0.5f });
+                    tp = pt;
+                    if (xx == _w - 1) break;
+                }
+                st.AddLine(tp);
+                st.AddLine(new V2(_w, tp.Y));
+                st.AddLine(new V2(_w, bottom));
+                st.EndFigure(FigureEnd.Closed);
+                st.Close();
+            }
         }
 
-        public void SoltarGpu() { _geo?.Dispose(); _geo = null; _sujo = true; }
+        public void SoltarGpu() { _geo?.Dispose(); _tras?.Dispose(); _crista?.Dispose(); _geo = _tras = _crista = null; _sujo = true; }
 
         int _chaveDe = -1;
         string _chave;

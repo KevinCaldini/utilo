@@ -86,14 +86,8 @@ namespace Utilo.Addons.Dispositivos
             ResourceDictionary d = null;
             try
             {
-                using var s = typeof(Tema).Assembly.GetManifestResourceStream("Theme.xaml.txt");
-                using var r = new StreamReader(s);
-                var xaml = r.ReadToEnd();
-                if (light) xaml = HexColor.Replace(xaml, m =>
-                {
-                    try { return ThemeKit.Hex(ThemeKit.ToLight((Color)ColorConverter.ConvertFromString(m.Value))); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return m.Value; }
-                });
-                d = (ResourceDictionary)XamlReader.Parse(xaml);
+                // ThemeKit.Load diz em qual assembly está a HoverBorder (lido como texto, o XAML não sabe sozinho)
+                d = ThemeKit.Load(typeof(Tema).Assembly, "Theme.xaml.txt");
             }
             catch (Exception ex) { Shell.Log("estilos: " + ex.Message); }
             d ??= new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Dispositivos;component/Theme.xaml") };

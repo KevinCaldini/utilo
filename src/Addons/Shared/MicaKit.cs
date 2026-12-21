@@ -58,7 +58,9 @@ namespace Utilo.Addons
             Grid.SetRow(Body, 1);
             _root.Children.Add(Body);
             Content = _root;
-            SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
+            SourceInitialized += (_, __) => { ApplyBackdrop(new WindowInteropHelper(this).Handle); RenderKit.AplicarModo(this); };
+            IsVisibleChanged += (_, __) => { if (!IsVisible) { _cancelarRevelar?.Invoke(); _cancelarRevelar = null; } };
+            RenderKit.Marcar(this);
             SmoothWheel.Attach(this);
         }
 
@@ -70,22 +72,41 @@ namespace Utilo.Addons
             return b;
         }
 
-        /// <summary>Mostra, traz para a frente e sobe com a animação dos painéis do Windows 11.</summary>
+        int _geracao = RenderKit.Geracao;
+        Action _cancelarRevelar;
+
+        /// <summary>
+        /// Mostra, traz para a frente e sobe com a animação dos painéis do Windows 11. Uma janela que estava escondida
+        /// abre escondida (cloak) e só aparece com um quadro de verdade pronto (RenderKit): sem fundo vazio nem cinza.
+        /// </summary>
         public void BringUp()
         {
             bool first = !IsVisible;
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Show();
-            Activate();
-            if (!Topmost) { Topmost = true; Topmost = false; }
-            if (first)
+            if (!first)
             {
-                // janela que já foi escondida: o WPF às vezes reaproveita o último quadro (só o fundo Mica);
-                // força desenhar o conteúdo de novo antes de subir
-                _root.InvalidateVisual();
-                UpdateLayout();
-                U.Rise(_root);
+                Activate();
+                if (!Topmost) { Topmost = true; Topmost = false; }
+                return;
             }
+            _cancelarRevelar?.Invoke();
+            var h = new WindowInteropHelper(this).EnsureHandle();
+            // restos de uma abertura interrompida: conteúdo inteiro, visível e sem mouse preso
+            _root.BeginAnimation(OpacityProperty, null); _root.Opacity = 1;
+            if (_root.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.YProperty, null); t.Y = 0; }
+            if (Mouse.Captured is DependencyObject d && Window.GetWindow(d) == this) Mouse.Capture(null);
+            RenderKit.Esconder(h, true);
+            Show();
+            bool refazer = _geracao != RenderKit.Geracao;
+            _geracao = RenderKit.Geracao;
+            _cancelarRevelar = RenderKit.Revelar(this, h, refazer, () =>
+            {
+                _cancelarRevelar = null;
+                if (!IsVisible) return;
+                Activate();
+                if (!Topmost) { Topmost = true; Topmost = false; }
+                U.Rise(_root);
+            });
         }
 
         void ApplyBackdrop(IntPtr h)
@@ -187,8 +208,8 @@ namespace Utilo.Addons
 
         public static Border Card(UIElement child) => new()
         {
-            CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(A(0x0D, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(A(0x16, 255, 255, 255)), BorderThickness = new Thickness(1),
+            CornerRadius = Tokens.Raio, Background = new SolidColorBrush(Map(Tokens.Cartao)),
+            BorderBrush = new SolidColorBrush(Map(Tokens.CartaoBorda)), BorderThickness = new Thickness(1),
             Padding = new Thickness(16, 12, 16, 12), Child = child, Margin = new Thickness(0, 0, 0, 6)
         };
 

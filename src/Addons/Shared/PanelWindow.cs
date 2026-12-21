@@ -27,6 +27,8 @@ namespace Utilo.Addons
         DateTime _shownAt;
         DispatcherTimer _guard;
         POINT _anchor;
+        int _geracao = RenderKit.Geracao;   // a última troca de área de trabalho que esta janela já viu
+        Action _cancelarRevelar;
 
         /// <summary>Enquanto maior que zero, perder o foco não fecha (janelas de escolher arquivo...).</summary>
         public int Hold;
@@ -41,7 +43,7 @@ namespace Utilo.Addons
             ShowInTaskbar = false;
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
-            Width = 460;
+            Width = Tokens.Largura;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
@@ -60,12 +62,10 @@ namespace Utilo.Addons
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
-                // painel pequeno desenhado pelo processador: depois que a placa de vídeo é reiniciada (pedido de
-                // administrador, bloqueio de tela, jogo em tela cheia) o desenho pela placa às vezes para de atualizar
-                // partes da janela e ela fica cinza; pelo processador isso nunca acontece
-                if (PresentationSource.FromVisual(this) is HwndSource src && src.CompositionTarget != null)
-                    src.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
+                // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
+                RenderKit.AplicarModo(this);
             };
+            RenderKit.Marcar(this);
             Deactivated += (s, e) => OnDeactivated();
             SmoothWheel.Attach(this);
         }
@@ -83,16 +83,19 @@ namespace Utilo.Addons
             double sc = Scale(_anchor);
             Width = w / sc;
             Height = h / sc;
-            if (!IsVisible) { Preparar(); Left = -32000; Top = -32000; Show(); Redesenhar(); }
-            SlideAnimator.Cloak(Handle, false);
+            bool novo = Abrir();
             UpdateLayout();
             _tx = x; _ty = y;
             SetWindowPos(Handle, InsertAfter(), x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-            Activate();
-            BringToFront();
-            _shownAt = DateTime.Now;
-            PageIn(_host, 1);
-            StartGuard();
+            void Entrar()
+            {
+                Activate();
+                BringToFront();
+                _shownAt = DateTime.Now;
+                PageIn(_host, 1);
+                StartGuard();
+            }
+            if (novo) Revelar(Entrar); else Entrar();
         }
 
         /// <summary>Sobe da barra de tarefas, no canto do relógio, com a altura pedida (DIPs).</summary>
@@ -103,24 +106,54 @@ namespace Utilo.Addons
             double sc = Scale(_anchor);
             var wa = WorkArea();
             Height = Math.Max(320, Math.Min(height, wa.Height / sc - 2 * Gap));
-            bool wasVisible = IsVisible;
-            if (!IsVisible) { Preparar(); Left = -32000; Top = -32000; Show(); Redesenhar(); }
-            SlideAnimator.Cloak(Handle, false);
+            bool novo = Abrir();
             UpdateLayout();
             ComputeTarget();
             int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * sc);
             int from = TaskbarOnTop() ? -px : px;
             SetWindowPos(Handle, InsertAfter(), _tx, _ty + from, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-            Activate();
-            BringToFront();
-            _shownAt = DateTime.Now;
-            _animating = true;
-            _slide.Start(Handle, InsertAfter(), _tx, _ty + from, _ty, 230, true, () =>
+            void Subir()
             {
-                _animating = false;
-                if (!_closing) SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+                Activate();
+                BringToFront();
+                _shownAt = DateTime.Now;
+                _animating = true;
+                _slide.Start(Handle, InsertAfter(), _tx, _ty + from, _ty, Tokens.Abrir, true, () =>
+                {
+                    _animating = false;
+                    if (!_closing) SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+                });
+                StartGuard();
+            }
+            if (novo) Revelar(Subir); else Subir();
+        }
+
+        /// <summary>
+        /// Abre escondida (cloak) se ainda não estava na tela: o conteúdo volta ao estado inteiro (Preparar) e a janela
+        /// só aparece em <see cref="Revelar"/>, com um quadro de verdade desenhado. Devolve se acabou de abrir.
+        /// </summary>
+        bool Abrir()
+        {
+            if (IsVisible && _cancelarRevelar == null) { SlideAnimator.Cloak(Handle, false); return false; }
+            _cancelarRevelar?.Invoke(); _cancelarRevelar = null;
+            Preparar();
+            _shownAt = DateTime.Now;
+            RenderKit.Esconder(Handle, true);
+            if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
+            return true;
+        }
+
+        /// <summary>Espera o primeiro quadro (refazendo a superfície se a área de trabalho trocou) e só então aparece.</summary>
+        void Revelar(Action depois)
+        {
+            bool refazer = _geracao != RenderKit.Geracao;
+            _geracao = RenderKit.Geracao;
+            _cancelarRevelar = RenderKit.Revelar(this, Handle, refazer, () =>
+            {
+                _cancelarRevelar = null;
+                if (!IsVisible) return;
+                depois();
             });
-            StartGuard();
         }
 
         /// <summary>
@@ -134,37 +167,16 @@ namespace Utilo.Addons
             if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = 0; }
             _host.Visibility = Visibility.Visible;
             _host.IsHitTestVisible = true;
-            if (Body is UIElement b) { b.BeginAnimation(OpacityProperty, null); b.Opacity = 1; b.Visibility = Visibility.Visible; }
+            if (Body is UIElement b) { b.BeginAnimation(OpacityProperty, null); b.Opacity = 1; b.Visibility = Visibility.Visible; b.IsHitTestVisible = true; }
+            _host.Clip = null;
+            // um elemento desta janela que ficou com o mouse preso (arrastar interrompido) prenderia todos os cliques
+            SoltarMouse();
             _host.InvalidateMeasure();
         }
 
-        /// <summary>
-        /// Janela escondida enquanto a placa de vídeo foi reiniciada (tela cheia de jogo, Tela de Descanso, troca de monitor)
-        /// volta só com o fundo cinza, sem nada desenhado: um quadro desenhado pelo processador e de volta à placa
-        /// obriga o WPF a desenhar tudo de novo, já no primeiro quadro.
-        /// </summary>
-        void Redesenhar()
+        void SoltarMouse()
         {
-            if (PresentationSource.FromVisual(this) is not HwndSource src || src.CompositionTarget == null) return;
-            var target = src.CompositionTarget;
-            if (target.RenderMode == RenderMode.SoftwareOnly)
-            {
-                // já pelo processador; mas depois de um bloqueio de tela o Windows pode ter jogado fora a imagem guardada
-                // da janela escondida: pede um WM_PAINT completo, que faz o WPF mandar o quadro inteiro de novo
-                var h = new WindowInteropHelper(this).Handle;
-                InvalidateVisual();
-                if (h != IntPtr.Zero) RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
-                return;
-            }
-            try
-            {
-                target.RenderMode = RenderMode.SoftwareOnly;
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    try { target.RenderMode = RenderMode.Default; InvalidateVisual(); UpdateLayout(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                }), DispatcherPriority.Render);
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            if (Mouse.Captured is DependencyObject d && Window.GetWindow(d) == this) Mouse.Capture(null);
         }
 
         // ---------------- fechar ----------------
@@ -178,7 +190,7 @@ namespace Utilo.Addons
             int px = (int)Math.Round((ActualHeight + Gap) * sc);
             int startY = GetWindowRect(Handle, out var r) ? r.Top : _ty;
             _animating = true;
-            _slide.Start(Handle, InsertAfter(), _tx, startY, startY + (TaskbarOnTop() ? -px : px), 190, false, () =>
+            _slide.Start(Handle, InsertAfter(), _tx, startY, startY + (TaskbarOnTop() ? -px : px), Tokens.Fechar, false, () =>
             {
                 _animating = false;
                 if (_closing) HideNow();
@@ -188,6 +200,8 @@ namespace Utilo.Addons
         /// <summary>Some na hora (sem animação): para voltar à tela do Utilo ou colar no programa de trás.</summary>
         public void HideNow()
         {
+            _cancelarRevelar?.Invoke(); _cancelarRevelar = null;
+            SoltarMouse();
             _slide.Stop();
             _animating = false;
             _guard?.Stop();
@@ -364,7 +378,7 @@ namespace Utilo.Addons
                     if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
                     var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
                     DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = 3; // DWMSBT_TRANSIENTWINDOW
+                    int type = Tokens.Backdrop; // DWMSBT_TRANSIENTWINDOW
                     ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
                 }
             }
@@ -376,7 +390,7 @@ namespace Utilo.Addons
             style |= unchecked((int)0x80000000);
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
-            _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
+            _surface.Background = Tokens.Pincel(ok ? Tokens.Superficie : Tokens.SuperficieSolida);
         }
 
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -393,8 +407,6 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
-        [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr rgn, uint flags);
-        const uint RDW_INVALIDATE = 0x1, RDW_ERASE = 0x4, RDW_ALLCHILDREN = 0x80, RDW_UPDATENOW = 0x100, RDW_FRAME = 0x400;
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();

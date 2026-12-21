@@ -113,12 +113,24 @@ namespace Utilo.Addons.MesaLimpa
                 c.Anterior = new ProtetorAnterior { Arquivo = atual ?? "", Segundos = seg, Ativo = ativo != 0, Seguro = seguro != 0 };
                 Settings.Touch();
             }
-            k.SetValue("SCRNSAVE.EXE", Curto(Caminho));
-            SystemParametersInfo(SPI_SETSCREENSAVETIMEOUT, (uint)c.BloqueioSegundos, IntPtr.Zero, SPIF);
-            SystemParametersInfo(SPI_SETSCREENSAVESECURE, 1, IntPtr.Zero, SPIF);
-            bool ok = SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, 1, IntPtr.Zero, SPIF);
+            string curto = Curto(Caminho);
+            if (!string.Equals(atual, curto, StringComparison.OrdinalIgnoreCase)) k.SetValue("SCRNSAVE.EXE", curto);
+            // só avisa o Windows do que mudou, e numa linha própria: o aviso (SENDCHANGE) espera todas as janelas do
+            // sistema responderem e chegou a parar o Utilo por 3 s ao abrir
+            SystemParametersInfo(SPI_GETSCREENSAVETIMEOUT, 0, out int seg0, 0);
+            SystemParametersInfo(SPI_GETSCREENSAVEACTIVE, 0, out int ativo0, 0);
+            SystemParametersInfo(SPI_GETSCREENSAVESECURE, 0, out int seguro0, 0);
+            uint alvoSeg = (uint)c.BloqueioSegundos;
+            if (seg0 != alvoSeg || ativo0 == 0 || seguro0 == 0)
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    if (seg0 != alvoSeg) SystemParametersInfo(SPI_SETSCREENSAVETIMEOUT, alvoSeg, IntPtr.Zero, SPIF);
+                    if (seguro0 == 0) SystemParametersInfo(SPI_SETSCREENSAVESECURE, 1, IntPtr.Zero, SPIF);
+                    if (ativo0 == 0 && !SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, 1, IntPtr.Zero, SPIF))
+                        Shell.Log("protetor de tela do Windows: não ligou (" + Marshal.GetLastWin32Error() + ")");
+                });
             if (!Instalado) Shell.Log($"protetor de tela do Windows: ligado ({c.BloqueioSegundos} s, pede a senha ao voltar)");
-            Instalado = ok;
+            Instalado = true;
         }
 
         static void Remover(Config c)
@@ -131,9 +143,12 @@ namespace Utilo.Addons.MesaLimpa
                 if (Nosso(k.GetValue("SCRNSAVE.EXE") as string))
                 {
                     if (string.IsNullOrEmpty(a.Arquivo)) k.DeleteValue("SCRNSAVE.EXE", false); else k.SetValue("SCRNSAVE.EXE", a.Arquivo);
-                    if (a.Segundos > 0) SystemParametersInfo(SPI_SETSCREENSAVETIMEOUT, (uint)a.Segundos, IntPtr.Zero, SPIF);
-                    SystemParametersInfo(SPI_SETSCREENSAVESECURE, a.Seguro ? 1u : 0u, IntPtr.Zero, SPIF);
-                    SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, a.Ativo && !string.IsNullOrEmpty(a.Arquivo) ? 1u : 0u, IntPtr.Zero, SPIF);
+                    System.Threading.Tasks.Task.Run(() =>
+                    {
+                        if (a.Segundos > 0) SystemParametersInfo(SPI_SETSCREENSAVETIMEOUT, (uint)a.Segundos, IntPtr.Zero, SPIF);
+                        SystemParametersInfo(SPI_SETSCREENSAVESECURE, a.Seguro ? 1u : 0u, IntPtr.Zero, SPIF);
+                        SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, a.Ativo && !string.IsNullOrEmpty(a.Arquivo) ? 1u : 0u, IntPtr.Zero, SPIF);
+                    });
                 }
             }
             c.Anterior = null;
