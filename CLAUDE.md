@@ -56,10 +56,18 @@ papel de parede — era o tom diferente do Tempo Reverso).
 - **Placa de vídeo primeiro.** `RenderKit.Modo` só escolhe o processador sem placa (nível 0/WARP) ou depois de uma falha
   real da placa (`UCEERR_*` pego pelo Utilo → `RenderKit.UsarProcessador`, registrado no log). Nunca force
   `RenderMode.SoftwareOnly` numa janela.
-- **Nada aparece antes do primeiro quadro.** A janela abre escondida (DWM cloak), espera dois quadros desenhados
+- **Nada aparece antes do primeiro quadro.** A janela abre escondida (DWM cloak), espera três quadros desenhados
   (`RenderKit.Revelar`) e só então aparece e anima. Se a área de trabalho trocou desde a última vez (bloqueio, UAC, Tela
-  de Descanso — o Utilo conta em `RenderKit.Geracao`), a superfície é refeita ainda escondida. Guarda de 400 ms registra
-  e mostra assim mesmo (nunca fica invisível).
+  de Descanso — o Utilo conta em `RenderKit.Geracao`), a superfície é refeita ainda escondida com
+  `RenderKit.RefazerSuperficie` (1 px ida e volta). **Nunca troque `RenderMode` (placa ↔ processador) para "refazer" a
+  superfície:** o quadro pelo processador vira um bloco cinza chapado sobre o acrílico e cada troca deixava a superfície
+  antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background` registra e mostra assim
+  mesmo (nunca fica invisível); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
+- **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
+- **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
+  página antiga depois de refeita (cliques em controles invisíveis).
+- Não arranque da tela o controle que está disparando o próprio evento (interruptor que refaz a página): refaça a página
+  com `Dispatcher.BeginInvoke` depois do clique.
 - **Estado zerado ao reabrir:** opacidade 1, transformações e recortes limpos, `IsHitTestVisible` de volta, mouse preso
   solto. Esconder no meio de uma animação/rolagem não pode deixar nada pela metade (`SmoothWheel` para sozinho).
 - **Nada que espera outros programas na linha da interface.** Todas as extensões dividem a mesma linha: um
