@@ -91,15 +91,11 @@ namespace Utilo
         static bool Fix(Window w)
         {
             if (PresentationSource.FromVisual(w) is not HwndSource src || src.CompositionTarget == null) return false;
-            var target = src.CompositionTarget;
-            // janela que já desenha pelo processador: trocar o modo só atrapalha
-            if (target.RenderMode == RenderMode.SoftwareOnly) return false;
-            target.RenderMode = RenderMode.SoftwareOnly;
-            w.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                try { target.RenderMode = RenderMode.Default; w.InvalidateVisual(); w.UpdateLayout(); }
-                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            }), DispatcherPriority.Render);
+            if (w.WindowState != WindowState.Normal) { w.InvalidateVisual(); return true; }
+            // refaz a superfície com um redimensionamento de 1 px (o WPF recria o alvo de desenho), sem trocar o modo:
+            // a troca placa -> processador -> placa deixava o bloco cinza e não soltava a superfície antiga (memória)
+            global::Utilo.Addons.RenderKit.RefazerSuperficie(src.Handle);
+            w.InvalidateVisual();
             return true;
         }
     }

@@ -64,7 +64,7 @@ namespace Utilo.Addons
             LastWheel = DateTime.Now;
             if (sv != _sv || !_running)
             {
-                if (_sv != null && _sv != sv) Place(_sv, Math.Round(_pos));
+                if (_sv != null && _sv != sv) { Place(_sv, Math.Round(_pos)); SoltarCache(); }
                 _sv = sv; _target = _pos = sv.VerticalOffset;
             }
             Cache(sv);
@@ -87,6 +87,13 @@ namespace Utilo.Addons
         }
 
         void OnFrame(object sender, EventArgs e)
+        {
+            // nenhuma exceção sai para o laço de desenho (pararia o desenho de todas as janelas do processo)
+            try { Passo(); }
+            catch (Exception ex) { Falha.Registrar(ex); Stop(); }
+        }
+
+        void Passo()
         {
             var sv = _sv;
             if (sv == null || !sv.IsVisible) { Stop(); return; }
@@ -129,6 +136,20 @@ namespace Utilo.Addons
             double scale = 1;
             try { scale = VisualTreeHelper.GetDpi(_host).DpiScaleX; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             el.CacheMode = new BitmapCache(scale) { SnapsToDevicePixels = true };
+            _cacheEl = el;
+        }
+
+        // a imagem em cache vale só enquanto a lista desliza: parada, o conteúdo volta a ser desenhado normalmente.
+        // Uma imagem que ficava para sempre no conteúdo podia continuar mostrando a página antiga depois que ela era
+        // refeita (ajustes do Clima: cliques nos controles novos, invisíveis, sobre a imagem velha) e ocupava memória
+        // da placa em todo painel que já tinha rolado.
+        FrameworkElement _cacheEl;
+
+        void SoltarCache()
+        {
+            if (_cacheEl == null) return;
+            if (_cacheEl.CacheMode is BitmapCache) _cacheEl.CacheMode = null;
+            _cacheEl = null;
         }
 
         UIElement _semHover;
@@ -143,6 +164,7 @@ namespace Utilo.Addons
             _running = false;
             CompositionTarget.Rendering -= OnFrame;
             if (_semHover != null) { _semHover.IsVisibleChanged -= SoltarAoSumir; _semHover.IsHitTestVisible = true; _semHover = null; }
+            SoltarCache();
         }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject

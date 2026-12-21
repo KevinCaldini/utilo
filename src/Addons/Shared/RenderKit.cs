@@ -14,7 +14,7 @@ namespace Utilo.Addons
     /// Nenhum painel aparece antes de ter um quadro pronto: ele abre escondido (DWM cloak), espera dois quadros desenhados
     /// e só então aparece. Isso acaba com o "cinza por um instante" ao abrir e com o painel "vazio" depois de uma troca de
     /// área de trabalho (bloqueio, pedido de administrador, Tela de Descanso), quando a superfície antiga da placa de vídeo
-    /// pode ter sido perdida: nesse caso a superfície é refeita (troca de modo) ainda escondida, antes do primeiro quadro.
+    /// pode ter sido perdida: nesse caso a superfície é refeita (redimensionamento, nunca troca de modo) ainda escondida.
     ///
     /// O estado é do processo inteiro (todas as extensões), guardado no AppDomain: cada extensão tem a própria cópia
     /// desta classe, mas todas leem o mesmo estado.
@@ -75,21 +75,29 @@ namespace Utilo.Addons
 
         /// <summary>
         /// Mostra uma janela que acabou de abrir escondida (cloak) só depois que ela tem um quadro de verdade pronto.
-        /// refazer: a área de trabalho trocou desde a última vez que ela apareceu, então a superfície da placa é refeita
-        /// antes (ainda escondida). Devolve um cancelamento (a janela fechou antes de aparecer).
-        /// Se em 400 ms nenhum quadro chegar, aparece assim mesmo (nunca fica presa invisível) e registra.
+        ///
+        /// refazer: a área de trabalho trocou desde a última vez que ela apareceu (ou esta janela falhou ao aparecer):
+        /// a superfície da placa é refeita com um redimensionamento de 1 px ida e volta, ainda escondida. NUNCA troca o
+        /// modo de desenho (placa ↔ processador) aqui: essa troca era a causa do painel cinza chapado — o quadro pelo
+        /// processador não sabe desenhar transparência sobre o acrílico (vira um bloco cinza sem nada) e, a cada troca, a
+        /// placa refazia a superfície inteira sem soltar a antiga (a memória do Utilo chegou a 2,5 GB); quando a placa não
+        /// conseguia mais criar a superfície nova, o bloco cinza ficava para sempre, em todo painel aberto depois.
+        ///
+        /// Espera três quadros (o terceiro só começa depois que o primeiro foi entregue). A guarda de 400 ms roda abaixo do
+        /// desenho (prioridade Background): depois de um engasgo da interface, os quadros pendentes vêm antes dela. Se
+        /// mesmo assim nada chegar, aparece (nunca fica invisível), registra e avisa por <paramref name="pronto"/>(true),
+        /// para a janela refazer a própria superfície na próxima vez (isolamento: só ela, nenhuma outra).
+        /// Nenhuma exceção sai daqui para o laço de desenho (uma exceção num CompositionTarget.Rendering pararia o
+        /// desenho de todas as janelas do processo): é registrada e a janela aparece assim mesmo.
+        /// Devolve um cancelamento (a janela fechou antes de aparecer).
         /// </summary>
-        public static Action Revelar(Window w, IntPtr h, bool refazer, Action pronto)
+        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto)
         {
             var src = PresentationSource.FromVisual(w) as HwndSource;
             var alvo = src?.CompositionTarget;
-            var modo = Modo;
-            bool trocou = true;
-            if (alvo != null)
-            {
-                if (refazer && modo == RenderMode.Default) { alvo.RenderMode = RenderMode.SoftwareOnly; trocou = false; }
-                else alvo.RenderMode = modo;
-            }
+            // só muda se o Utilo já passou para o processador por uma falha real da placa (uma vez, sem volta)
+            if (alvo != null && alvo.RenderMode != Modo) alvo.RenderMode = Modo;
+            if (refazer) RefazerSuperficie(h);
             int quadros = 0;
             bool fim = false;
             DispatcherTimer guarda = null;
@@ -100,20 +108,18 @@ namespace Utilo.Addons
                 fim = true;
                 CompositionTarget.Rendering -= tick;
                 guarda?.Stop();
-                if (alvo != null && !trocou) alvo.RenderMode = modo;
-                if (atrasou) Falha.Registrar(new TimeoutException($"{w.GetType().Name}: o primeiro quadro não chegou em 400 ms (modo {alvo?.RenderMode})"));
+                if (atrasou) Falha.Registrar(new TimeoutException($"{w.GetType().Name} \"{w.Title}\": o primeiro quadro não chegou em 400 ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
                 Esconder(h, false);
-                pronto?.Invoke();
+                try { pronto?.Invoke(atrasou); }
+                catch (Exception ex) { Falha.Registrar(ex); }
             }
             tick = (_, __) =>
             {
-                quadros++;
-                // primeiro um quadro pelo processador (a superfície é refeita), depois de volta para a placa
-                if (!trocou && quadros >= 1) { alvo.RenderMode = modo; trocou = true; quadros = 0; w.InvalidateVisual(); return; }
-                if (quadros >= 2) Terminar(false);
+                try { if (++quadros >= 3) Terminar(false); }
+                catch (Exception ex) { Falha.Registrar(ex); }
             };
             CompositionTarget.Rendering += tick;
-            guarda = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(400) };
+            guarda = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(400) };
             guarda.Tick += (_, __) => Terminar(true);
             guarda.Start();
             w.InvalidateVisual();
@@ -123,10 +129,25 @@ namespace Utilo.Addons
                 fim = true;
                 CompositionTarget.Rendering -= tick;
                 guarda.Stop();
-                if (alvo != null && !trocou) alvo.RenderMode = modo;
             };
         }
 
+        /// <summary>
+        /// Refaz a superfície de desenho de uma janela (perdida numa troca de área de trabalho) sem trocar o modo:
+        /// 1 px a mais e de volta. O WPF recria o alvo de desenho no tamanho novo, como em qualquer redimensionamento.
+        /// </summary>
+        public static void RefazerSuperficie(IntPtr h)
+        {
+            if (h == IntPtr.Zero || !GetWindowRect(h, out var r)) return;
+            const uint f = 0x0002 /*NOMOVE*/ | 0x0004 /*NOZORDER*/ | 0x0010 /*NOACTIVATE*/ | 0x0200 /*NOOWNERZORDER*/;
+            int cw = r.Right - r.Left, ch = r.Bottom - r.Top;
+            SetWindowPos(h, IntPtr.Zero, 0, 0, cw, ch + 1, f);
+            SetWindowPos(h, IntPtr.Zero, 0, 0, cw, ch, f);
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
     }
 }

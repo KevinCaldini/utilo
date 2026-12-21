@@ -28,6 +28,7 @@ namespace Utilo.Addons
         DispatcherTimer _guard;
         POINT _anchor;
         int _geracao = RenderKit.Geracao;   // a última troca de área de trabalho que esta janela já viu
+        bool _falhou;                       // o primeiro quadro não chegou na última abertura: refaz a superfície na próxima
         Action _cancelarRevelar;
 
         /// <summary>Enquanto maior que zero, perder o foco não fecha (janelas de escolher arquivo...).</summary>
@@ -146,11 +147,16 @@ namespace Utilo.Addons
         /// <summary>Espera o primeiro quadro (refazendo a superfície se a área de trabalho trocou) e só então aparece.</summary>
         void Revelar(Action depois)
         {
-            bool refazer = _geracao != RenderKit.Geracao;
+            // isolamento: só esta janela refaz a própria superfície (troca de área de trabalho ou falha dela mesma na
+            // última abertura); as outras não são tocadas
+            Fundo();
+            bool refazer = _geracao != RenderKit.Geracao || _falhou;
             _geracao = RenderKit.Geracao;
-            _cancelarRevelar = RenderKit.Revelar(this, Handle, refazer, () =>
+            _falhou = false;
+            _cancelarRevelar = RenderKit.Revelar(this, Handle, refazer, atrasou =>
             {
                 _cancelarRevelar = null;
+                _falhou = atrasou;
                 if (!IsVisible) return;
                 depois();
             });
@@ -390,8 +396,14 @@ namespace Utilo.Addons
             style |= unchecked((int)0x80000000);
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
-            _surface.Background = Tokens.Pincel(ok ? Tokens.Superficie : Tokens.SuperficieSolida);
+            _acrilico = ok;
+            Fundo();
         }
+
+        bool _acrilico;
+
+        // pelo processador o WPF não desenha transparência sobre o acrílico: aí o fundo é o sólido (com o conteúdo por cima)
+        void Fundo() => _surface.Background = Tokens.Pincel(_acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? Tokens.Superficie : Tokens.SuperficieSolida);
 
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }

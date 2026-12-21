@@ -73,6 +73,7 @@ namespace Utilo.Addons
         }
 
         int _geracao = RenderKit.Geracao;
+        bool _falhou;   // o primeiro quadro não chegou na última abertura: só esta janela refaz a superfície na próxima
         Action _cancelarRevelar;
 
         /// <summary>
@@ -97,11 +98,13 @@ namespace Utilo.Addons
             if (Mouse.Captured is DependencyObject d && Window.GetWindow(d) == this) Mouse.Capture(null);
             RenderKit.Esconder(h, true);
             Show();
-            bool refazer = _geracao != RenderKit.Geracao;
+            bool refazer = (_geracao != RenderKit.Geracao || _falhou) && WindowState == WindowState.Normal;
             _geracao = RenderKit.Geracao;
-            _cancelarRevelar = RenderKit.Revelar(this, h, refazer, () =>
+            _falhou = false;
+            _cancelarRevelar = RenderKit.Revelar(this, h, refazer, atrasou =>
             {
                 _cancelarRevelar = null;
+                _falhou = atrasou;
                 if (!IsVisible) return;
                 Activate();
                 if (!Topmost) { Topmost = true; Topmost = false; }
