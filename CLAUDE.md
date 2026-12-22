@@ -210,3 +210,28 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   (de preferência abaixo de ~350 KB).
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
 - Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
+
+## Model & Effort Advisory
+
+The default workflow uses **Sonnet + Médio** for routine work. You cannot switch your own model or reasoning effort — NEVER claim, promise, or imply that you changed them. Only the user can switch them manually in the UI.
+
+### When to Warn (BEFORE making edits)
+Pause before editing files and warn me when a task clearly involves ANY of these:
+- Graphics/GPU/compositor/blur pipeline rewrites, or cascading shared-host/rendering bugs (e.g., WPF/Direct2D/Direct3D/Skia/overlay z-order issues)
+- Low-level Windows internals: Win32/P/Invoke, DWM, COM shell extensions (`IExplorerCommand`, sparse package/MSIX), raw volume/disk readers, or lock-screen/Winlogon APIs
+- Hard concurrency issues, UI-thread deadlocks, memory leaks, or silent state corruption
+- Broad refactoring touching roughly 10+ files or altering core architecture/interfaces across the repository
+- A second consecutive failed attempt on the exact same bug or build error
+
+### Exact Alert Format (in Brazilian Portuguese)
+Output only this short warning and wait for confirmation (either that I switched or that I tell you "continuar"):
+> Recomendo trocar manualmente este Thread para Opus + Alto antes de continuar (motivo: <motivo curto>). Se preferir seguir no modelo atual, responda "continuar".
+
+Only mention **Extra/Máximo** or **Ultracode** for rare full-repo audits or massive migrations — never for normal features or bug fixes.
+
+### When NOT to Warn (stay quiet and proceed)
+Do NOT trigger this alert for normal UI tweaks, padding/alignment/spacing, icons, hover transitions, strings/translations, simple toggles/settings, documentation, or straightforward single-file bugs. Do NOT repeat the alert on the same task after I already replied "continuar".
+
+### Reminder After Heavy Tasks
+When a task that triggered the warning is completed and verified, finish your response with one short line:
+> Tarefa complexa concluída: se quiser economizar créditos, já pode voltar este Thread para Sonnet + Médio.
