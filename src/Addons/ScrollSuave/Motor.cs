@@ -334,7 +334,7 @@ namespace Utilo.Addons.ScrollSuave
                     a.Conferido = r != null && !r.Conferir;
                 }
                 Log(null, r != null
-                    ? $"lista {Native.Classe(a.Hwnd)} 0x{a.Hwnd.ToInt64():X}: suave por ScrollPattern em {r.Nome} ({px:0} px por clique)"
+                    ? $"lista {Native.Classe(a.Hwnd)} 0x{a.Hwnd.ToInt64():X}: suave por {r.Nome} ({px:0} px por clique)"
                     : $"lista {Native.Classe(a.Hwnd)} 0x{a.Hwnd.ToInt64():X}: fica com a rolagem do Windows ({motivo})");
             }
         }
@@ -354,9 +354,10 @@ namespace Utilo.Addons.ScrollSuave
                 {
                     double falta = _destino - _pos;
                     if (Math.Abs(falta) < 0.5) { _pos = _destino; _andando = a.Rolador?.Pendente == true; }
-                    else _pos += falta * (1 - Math.Exp(-dt / Math.Max(10, _op?.Inercia ?? 55)));
+                    else _pos += falta * (1 - Math.Exp(-dt / Tau(a)));
                 }
                 pos = _pos; novo = _novoGiro; _novoGiro = false;
+                a.Rolador?.Ritmo(_destino - _pos, Tau(a));
             }
 
             var r = a.Rolador;
@@ -368,6 +369,7 @@ namespace Utilo.Addons.ScrollSuave
                     // não há o que rolar agora (pasta cabe inteira): termina o giro sem mexer
                     Log("cabe|" + a.Hwnd, $"lista 0x{a.Hwnd.ToInt64():X}: {info}");
                     lock (_trava) { _andando = false; }
+                    r.Fim();
                     return false;
                 }
                 bool livre = r.Ir(pos, out double pct);
@@ -387,8 +389,18 @@ namespace Utilo.Addons.ScrollSuave
                 lock (_trava) { _alvos.Remove(a.Hwnd); }
                 return Desistir(a, ex.GetType().Name);
             }
-            lock (_trava) return _andando;
+            bool segue;
+            lock (_trava) segue = _andando;
+            if (!segue) r.Fim();
+            return segue;
         }
+
+        /// <summary>
+        /// Constante da freada. Na árvore, cada linha é um degrau de ~24 px: com a freada das listas, as 3 linhas de um
+        /// clique devagar saíam em ~60 ms e pareciam um salto só; lá ela é o dobro, para as linhas virem espaçadas e
+        /// o deslize interno de cada uma emendar no da próxima.
+        /// </summary>
+        double Tau(Alvo a) => Math.Max(10, _op?.Inercia ?? 55) * (a.Sup == Superficie.Navegacao ? 2.0 : 1.0);
 
         /// <summary>A lista não aceitou: devolve o que faltava como uma rolagem comum e deixa ela com o Windows.</summary>
         bool Desistir(Alvo a, string motivo)
@@ -400,6 +412,7 @@ namespace Utilo.Addons.ScrollSuave
                 _andando = false;
                 if (a.Estado == Estado.Suave && _alvos.ContainsKey(a.Hwnd)) a.Estado = Estado.Nativo;
             }
+            a.Rolador?.Fim();
             Log(null, $"lista 0x{a.Hwnd.ToInt64():X}: volta para a rolagem do Windows ({motivo})");
             int cliques = (int)Math.Round(resto / Math.Max(1, a.PxPorClique) * 120);
             if (cliques != 0)

@@ -22,6 +22,10 @@ namespace Utilo.Addons.ScrollSuave
         /// <summary>Precisa conferir na primeira vez se a posição pedida pegou.</summary>
         public virtual bool Conferir => false;
         public virtual bool Pendente => false;
+        /// <summary>Antes de cada passo: quanto falta andar (px) e a constante da freada (ms), para quem anda em degraus.</summary>
+        public virtual void Ritmo(double restantePx, double tauMs) { }
+        /// <summary>O giro terminou (devolve o que tiver mudado no controle).</summary>
+        public virtual void Fim() { }
         public abstract bool Comecar(out string info);
         public abstract bool Ir(double px, out double pct);
         public virtual double Atual() => double.NaN;
@@ -56,7 +60,7 @@ namespace Utilo.Addons.ScrollSuave
                         // contêiner que rola na vertical (ou que hoje cabe inteiro, mas é o da lista)
                         var c = sp.Current;
                         if (c.VerticallyScrollable || c.VerticalViewSize >= 100)
-                            return new RoladorUia(el, sp, el.Current.ControlType.ProgrammaticName.Replace("ControlType.", "") + " '" + el.Current.Name + "'");
+                            return new RoladorUia(el, sp, "ScrollPattern em " + el.Current.ControlType.ProgrammaticName.Replace("ControlType.", "") + " '" + el.Current.Name + "'");
                     }
                     if (el.Current.NativeWindowHandle == raiz.ToInt32()) break;
                     el = walker.GetParent(el);
