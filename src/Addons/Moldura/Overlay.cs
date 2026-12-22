@@ -24,6 +24,8 @@ namespace Utilo.Addons.Moldura
             public double Scale = 1;
             public readonly List<Piece> Pieces = new();
             public bool FullscreenHidden;
+            /// <summary>Transparente: cantos com uma janela embaixo (bits de Shape.Canto).</summary>
+            public int Cantos;
         }
 
         static readonly List<Mon> _mons = new();
@@ -258,6 +260,7 @@ namespace Utilo.Addons.Moldura
             }
 
             var look = Look.For(c, _light, false, m.Key);
+            look.Cantos = m.Cantos;
             var shape = new Shape(w, e, tl, tr, bl, br);
             // o desfoque do Windows ocupa a janela inteira (não respeita recorte): no acrílico cada janela tem que ser só
             // moldura, então a forma vira retângulos (as faixas retas inteiras e, nos cantos, uma linha por degrau da curva)
@@ -280,6 +283,7 @@ namespace Utilo.Addons.Moldura
                     LoadBackdrops(false);
                     look = Look.For(c, _light, false, m.Key);
                 }
+                p.Fundo(c.Style == "transparente");
                 p.Paint(rects[i], shape, look, m.Full);
                 if (fresh) p.Place(_topmost, _owner, !m.FullscreenHidden);
             }
@@ -674,6 +678,60 @@ namespace Utilo.Addons.Moldura
                 m.FullscreenHidden = fs;
                 foreach (var p in m.Pieces) p.Place(_topmost, _owner, !fs);
             }
+            CheckCorners();
+        }
+
+        // ---------------- cantos do Transparente ----------------
+
+        /// <summary>
+        /// O papel de parede do Transparente só é pintado num canto quando há uma janela ali para arredondar (só acontece
+        /// com "por cima das janelas"). Sem janela, o canto fica vazio (alfa 0): o papel de parede de verdade aparece
+        /// sozinho e o que estiver entre os dois, como a neve do Clima na Tela, continua à vista.
+        /// </summary>
+        static void CheckCorners()
+        {
+            var c = Settings.Current;
+            bool pinta = c.Style == "transparente" && c.OverWindows;
+            foreach (var m in _mons)
+            {
+                if (m.FullscreenHidden) continue;
+                int cantos = pinta ? CantosComJanela(m, c) : 0;
+                if (cantos == m.Cantos) continue;
+                m.Cantos = cantos;
+                Layout(m, c);
+            }
+        }
+
+        static int CantosComJanela(Mon m, Config c)
+        {
+            var e = c.Edges(m.Scale);
+            int l = m.Work.Left + e.left, t = m.Work.Top + e.top, r = m.Work.Right - e.right - 1, b = m.Work.Bottom - e.bottom - 1;
+            var pontos = new (int x, int y)[] { (l, t), (r, t), (l, b), (r, b) }; // a ordem dos bits de Shape.Canto
+            int falta = 15, cantos = 0;
+            EnumWindows((h, _) =>
+            {
+                if (!IsWindowVisible(h) || IsIconic(h) || Cloaked(h)) return true;
+                int ex = GetWindowLong(h, GWL_EXSTYLE);
+                var cls = ClassOf(h);
+                // a camada de trás do Clima na Tela (não é "sempre por cima") na frente da janela de baixo: a neve está
+                // sobre ela, então o canto não é pintado
+                bool neve = (ex & WS_EX_TOPMOST) == 0 && cls.StartsWith("Utilo.Clima.", StringComparison.Ordinal);
+                if (!neve)
+                {
+                    if (cls is "Progman" or "WorkerW") return false; // chegou no fundo
+                    if ((ex & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW)) != 0 || Ignored.Contains(cls)) return true;
+                }
+                // o retângulo visível, sem as bordas invisíveis de redimensionar
+                if (DwmGetWindowAttribute(h, 9 /*EXTENDED_FRAME_BOUNDS*/, out RECT w, Marshal.SizeOf<RECT>()) != 0 && !GetWindowRect(h, out w)) return true;
+                for (int i = 0; i < 4; i++)
+                {
+                    if ((falta & (1 << i)) == 0 || !Inside(w, pontos[i].x, pontos[i].y)) continue;
+                    falta &= ~(1 << i);
+                    if (!neve) cantos |= 1 << i;
+                }
+                return falta != 0;
+            }, IntPtr.Zero);
+            return cantos;
         }
 
         static bool Inside(RECT r, int x, int y) => x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom;

@@ -320,7 +320,7 @@ namespace Utilo.Addons.Clima
         static bool _focadoAntes;
 
         /// <summary>A foto de como o efeito deve ficar: montada sem a trava e nunca alterada depois.</summary>
-        sealed record Cena(bool Desktop, IntPtr Acima, IntPtr Ancora, IntPtr Teto, IntPtr Topo, IReadOnlyList<Vista> Telas);
+        sealed record Cena(bool Desktop, IntPtr Acima, IntPtr Ancora, IntPtr Teto, IntPtr Topo, IReadOnlyList<IntPtr> Fundos, IReadOnlyList<Vista> Telas);
         readonly record struct Vista(Tela Tela, bool Mostrar, bool Focado);
 
         /// <summary>
@@ -336,7 +336,7 @@ namespace Utilo.Addons.Clima
             if (!System.Threading.Monitor.TryEnter(Motor.Sync, 30)) { _confirmar?.Stop(); _confirmar?.Start(); return; }
             try { Publicar(cena); }
             finally { System.Threading.Monitor.Exit(Motor.Sync); }
-            foreach (var v in cena.Telas) if (v.Mostrar) v.Tela.Empilhar(cena.Acima, cena.Teto, cena.Topo);
+            foreach (var v in cena.Telas) if (v.Mostrar) v.Tela.Empilhar(cena.Acima, cena.Teto, cena.Topo, cena.Fundos);
             Motor.Acordar();
         }
 
@@ -347,7 +347,7 @@ namespace Utilo.Addons.Clima
             if (_bloqueado || _telaApagada)
             {
                 foreach (var t in _telas) vistas.Add(new Vista(t, false, false));
-                return new Cena(false, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, vistas);
+                return new Cena(false, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, Array.Empty<IntPtr>(), vistas);
             }
             var c = Settings.Current;
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
@@ -366,7 +366,8 @@ namespace Utilo.Addons.Clima
             bool desktop = c.Visibilidade == "desktop";
             IntPtr acima = desktop ? AcimaDoFundo() : IntPtr.Zero;
             IntPtr teto = desktop ? IntPtr.Zero : Teto();
-            IntPtr topo = desktop ? IntPtr.Zero : AbaixoDosPaineis();
+            var fundos = new List<IntPtr>();
+            IntPtr topo = desktop ? IntPtr.Zero : AbaixoDosPaineis(fundos);
             foreach (var t in _telas)
             {
                 bool show = c.Visibilidade switch
@@ -382,7 +383,7 @@ namespace Utilo.Addons.Clima
                 bool cheia = show && c.Visibilidade == "todas" && foco != IntPtr.Zero && TelaCheia(foco, t.Monitor);
                 vistas.Add(new Vista(t, show, focado && !cheia));
             }
-            return new Cena(desktop, acima, foco, teto, topo, vistas);
+            return new Cena(desktop, acima, foco, teto, topo, fundos, vistas);
         }
 
         /// <summary>Com a trava: mostra ou esconde cada tela e entrega ao desenho a janela de trabalho.</summary>
@@ -407,7 +408,7 @@ namespace Utilo.Addons.Clima
             IntPtr teto = IntPtr.Zero;
             Native.EnumWindows((h, _) =>
             {
-                if (!Native.IsWindowVisible(h) || Nossa(h)) return true;
+                if (!Native.IsWindowVisible(h) || Nossa(h) || DeFundo(h)) return true;
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
                 long ex = Native.GetWindowLongPtr(h, -20).ToInt64();
                 if ((ex & 0x8) != 0) return true;                 // sempre por cima: já está acima
@@ -425,7 +426,7 @@ namespace Utilo.Addons.Clima
         /// mas logo abaixo do último painel que precisa ficar por cima: barra de tarefas, Iniciar, bandeja, menus,
         /// dicas e todos os painéis e menus do Utilo. Zero: ninguém assim, vai para o alto da faixa.
         /// </summary>
-        static IntPtr AbaixoDosPaineis()
+        static IntPtr AbaixoDosPaineis(List<IntPtr> fundos)
         {
             IntPtr ultimo = IntPtr.Zero;
             Native.EnumWindows((h, _) =>
@@ -434,6 +435,7 @@ namespace Utilo.Addons.Clima
                 long ex = Native.GetWindowLongPtr(h, -20).ToInt64();
                 if ((ex & 0x8) == 0) return false;               // acabou a faixa "sempre por cima"
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                if (DeFundo(h)) { fundos.Add(h); return true; }  // não é painel: a neve passa por cima
                 var cls = Native.ClassOf(h);
                 if (cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "ForegroundStaging" or "MultitaskingViewFrame"
                     || Passageira(h, cls, ex) || Nosso(h) || Flutuante(h, ex)) ultimo = h;
@@ -461,6 +463,12 @@ namespace Utilo.Addons.Clima
             int mw = mi.rcMonitor.Right - mi.rcMonitor.Left, mh = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
             return w < mw * 0.8 && hh < mh * 0.9;                 // não é tela cheia nem a moldura inteira
         }
+
+        /// <summary>
+        /// Janela que só repõe o fundo (a Moldura de tela no estilo Transparente, que pinta o papel de parede nos cantos):
+        /// o efeito fica na frente dela, senão os cantos recortariam a neve.
+        /// </summary>
+        static bool DeFundo(IntPtr h) => Native.GetProp(h, "Utilo.Fundo") != IntPtr.Zero;
 
         static bool Nossa(IntPtr h)
         {
@@ -505,7 +513,7 @@ namespace Utilo.Addons.Clima
             IntPtr ultima = IntPtr.Zero, achada = IntPtr.Zero;
             Native.EnumWindows((h, _) =>
             {
-                if (Nossa(h) || !Native.IsWindowVisible(h)) return true;
+                if (Nossa(h) || DeFundo(h) || !Native.IsWindowVisible(h)) return true;
                 var cls = Native.ClassOf(h);
                 if (cls is "Progman" or "WorkerW") { achada = ultima; return false; }
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
