@@ -173,19 +173,7 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>O que toca agora, ou null (nada tocando, pausado ou sessão fechada).</summary>
         public static Info Ler(string chaveCapaAtual)
         {
-            if (_manager == IntPtr.Zero)
-            {
-                IntPtr statics = Fabrica("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager", ref IID_Statics);
-                if (statics == IntPtr.Zero) return null;
-                try
-                {
-                    IntPtr op;
-                    if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)V(statics)[6])(statics, &op) < 0) return null;
-                    _manager = Esperar(op, 3000);
-                }
-                finally { Release(statics); }
-                if (_manager == IntPtr.Zero) return null;
-            }
+            if (!Gerente()) return null;
 
             IntPtr sessao;
             if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)V(_manager)[6])(_manager, &sessao) < 0 || sessao == IntPtr.Zero) return null;
@@ -250,6 +238,73 @@ namespace Utilo.Addons.MesaLimpa
                 return info;
             }
             finally { Release(sessao); }
+        }
+
+        /// <summary>Uma sessão de mídia do Windows: o app (AUMID), o estado (4 = tocando) e o tipo (0 ?, 1 música, 2 vídeo).</summary>
+        public readonly record struct Sessao(string App, int Estado, int Tipo);
+
+        /// <summary>
+        /// TODAS as sessões de mídia abertas (GetSessions), não só a "atual": um Spotify pausado pode ser a atual enquanto
+        /// uma aba do navegador toca vídeo. Leitura síncrona e barata (sem as propriedades assíncronas nem a capa).
+        /// Cada referência COM é solta na hora.
+        /// </summary>
+        public static System.Collections.Generic.List<Sessao> Sessoes()
+        {
+            var lista = new System.Collections.Generic.List<Sessao>();
+            if (!Gerente()) return lista;
+            IntPtr vetor;
+            // IGlobalSystemMediaTransportControlsSessionManager::GetSessions (slot 7) -> IVectorView<Session>
+            if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)V(_manager)[7])(_manager, &vetor) < 0 || vetor == IntPtr.Zero) return lista;
+            try
+            {
+                uint n = 0;
+                ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)V(vetor)[7])(vetor, &n); // get_Size
+                for (uint i = 0; i < n && i < 32; i++)
+                {
+                    IntPtr sessao;
+                    if (((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)V(vetor)[6])(vetor, i, &sessao) < 0 || sessao == IntPtr.Zero) continue; // GetAt
+                    try
+                    {
+                        string app = Texto(sessao, 6); // SourceAppUserModelId
+                        int estado = 0, tipo = 0;
+                        IntPtr play;
+                        if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)V(sessao)[9])(sessao, &play) >= 0 && play != IntPtr.Zero)
+                        {
+                            try
+                            {
+                                ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)V(play)[7])(play, &estado); // PlaybackStatus
+                                IntPtr refTipo; // PlaybackType: IReference<MediaPlaybackType> (pode vir nulo)
+                                if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)V(play)[8])(play, &refTipo) >= 0 && refTipo != IntPtr.Zero)
+                                {
+                                    try { ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)V(refTipo)[6])(refTipo, &tipo); }
+                                    finally { Release(refTipo); }
+                                }
+                            }
+                            finally { Release(play); }
+                        }
+                        lista.Add(new Sessao(app ?? "", estado, tipo));
+                    }
+                    finally { Release(sessao); }
+                }
+            }
+            finally { Release(vetor); }
+            return lista;
+        }
+
+        /// <summary>Pega (uma vez por linha) o gerente de sessões de mídia do Windows.</summary>
+        static bool Gerente()
+        {
+            if (_manager != IntPtr.Zero) return true;
+            IntPtr statics = Fabrica("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager", ref IID_Statics);
+            if (statics == IntPtr.Zero) return false;
+            try
+            {
+                IntPtr op;
+                if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)V(statics)[6])(statics, &op) < 0) return false;
+                _manager = Esperar(op, 3000);
+            }
+            finally { Release(statics); }
+            return _manager != IntPtr.Zero;
         }
 
         static byte[] LerCapa(IntPtr refCapa)

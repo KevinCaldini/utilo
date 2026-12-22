@@ -233,6 +233,12 @@ namespace Utilo.Addons.MesaLimpa
             act.Children.Add(Tempo());
             act.Children.Add(SwitchRow("Quando o PC ficar parado", c.Ocioso, on => { c.Ocioso = on; Save(); }));
             act.Children.Add(SwitchRow("Não aparecer sobre jogos e tela cheia", c.RespeitarTelaCheia, on => { c.RespeitarTelaCheia = on; Save(); }));
+            act.Children.Add(SwitchRow("Ignorar enquanto um vídeo estiver tocando", c.IgnorarVideo, on => { c.IgnorarVideo = on; Save(); MontarConfig(); }));
+            var audio = SwitchRow("Incluir também música e áudio em reprodução (ex.: Spotify, abas minimizadas)", c.IncluirAudio, on => { c.IncluirAudio = on; Save(); });
+            audio.Margin = new Thickness(24, 0, 0, 0);
+            audio.IsEnabled = c.IgnorarVideo;
+            audio.Opacity = c.IgnorarVideo ? 1 : 0.45;
+            act.Children.Add(audio);
             act.Children.Add(Divider());
             act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
             act.Children.Add(HotkeyRow());

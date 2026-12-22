@@ -45,6 +45,10 @@ namespace Utilo.Addons.MesaLimpa
         public int OciosoSegundos { get; set; } = 300;
         /// <summary>Não aparece sozinha sobre jogos, vídeos em tela cheia e apresentações.</summary>
         public bool RespeitarTelaCheia { get; set; } = true;
+        /// <summary>Não aparece nem bloqueia sozinha enquanto um vídeo está tocando (o atalho continua abrindo).</summary>
+        public bool IgnorarVideo { get; set; } = true;
+        /// <summary>Com IgnorarVideo: qualquer música ou áudio tocando também conta (Spotify, abas minimizadas).</summary>
+        public bool IncluirAudio { get; set; }
         /// <summary>Atalho de teclado para mostrar e esconder.</summary>
         public bool AtalhoLigado { get; set; } = true;
         /// <summary>"modificadores:tecla" (1 Alt, 2 Ctrl, 4 Shift, 8 Windows). Padrão: Alt + L.</summary>
@@ -66,11 +70,11 @@ namespace Utilo.Addons.MesaLimpa
         public string WidgetsVertical { get; set; } = "embaixo";
         /// <summary>Espaço embaixo de cada widget quando vários dividem a mesma célula (0 a 32 px; nunca depois do último).</summary>
         public int Espacamento { get; set; } = 20;
-        /// <summary>Integrar com o bloqueio do Windows: segura a tela acordada enquanto a Tela de Descanso está aberta e bloqueia no tempo escolhido.</summary>
+        /// <summary>Integrar com o bloqueio do Windows: segura a tela acordada enquanto a Tela de Descanso está aberta e, no tempo escolhido, chama o bloqueio do Windows.</summary>
         public bool Bloqueio { get; set; }
         /// <summary>Tempo total parado até bloquear o Windows (segundos). 0: ainda não lido do Windows.</summary>
         public int BloqueioSegundos { get; set; }
-        /// <summary>O protetor de tela do Windows de antes de ligarmos o bloqueio (para devolver ao desligar).</summary>
+        /// <summary>O protetor de tela do Windows de antes da integração antiga (1.1.0): só lido para devolver.</summary>
         public ProtetorAnterior Anterior { get; set; }
 
         public void Clamp()
