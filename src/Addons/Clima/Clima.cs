@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -25,6 +27,9 @@ namespace Utilo.Addons.Clima
         static string _sig;
         static Dispatcher _disp;
         static bool _agendado;
+        static bool _bloqueado, _telaApagada;   // ninguém vendo: tudo escondido e nada desenhando
+        static HwndSource _energia;             // janela só de mensagens: avisos de tela apagada / acesa
+        static IntPtr _avisoTela;
 
         static void Agendar()
         {
@@ -68,6 +73,11 @@ namespace Utilo.Addons.Clima
             SystemEvents.UserPreferenceChanged += OnPref;
             SystemEvents.PowerModeChanged += OnPower;
             SystemEvents.SessionSwitch += OnSession;
+            _energia = new HwndSource(new HwndSourceParameters("UtiloClimaEnergia") { ParentWindow = new IntPtr(-3) /*HWND_MESSAGE*/, WindowStyle = 0 });
+            _energia.AddHook(OnEnergia);
+            var tela = TelaDoConsole;
+            _avisoTela = RegisterPowerSettingNotification(_energia.Handle, ref tela, 0 /*DEVICE_NOTIFY_WINDOW_HANDLE*/);
+            if (_avisoTela == IntPtr.Zero) Shell.Log("aviso de tela apagada: " + Marshal.GetLastWin32Error());
             Motor.Ligar();
             Montar();
             _check.Start();
@@ -84,6 +94,9 @@ namespace Utilo.Addons.Clima
             SystemEvents.UserPreferenceChanged -= OnPref;
             SystemEvents.PowerModeChanged -= OnPower;
             SystemEvents.SessionSwitch -= OnSession;
+            if (_avisoTela != IntPtr.Zero) { UnregisterPowerSettingNotification(_avisoTela); _avisoTela = IntPtr.Zero; }
+            _energia?.Dispose(); _energia = null;
+            _bloqueado = _telaApagada = false;
             Limpar();
             Motor.Desligar();
         }
@@ -96,7 +109,46 @@ namespace Utilo.Addons.Clima
             // tomada / bateria (WM_POWERBROADCAST): só o perfil do modo leve muda
             if (e.Mode == PowerModes.StatusChange) Motor.Perfil.Conferir();
         }
-        static void OnSession(object s, SessionSwitchEventArgs e) { if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect) _disp?.BeginInvoke(new Action(Refazer)); }
+        static void OnSession(object s, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionLock) _disp?.BeginInvoke(new Action(() => Pausar(true, _telaApagada)));
+            else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+                _disp?.BeginInvoke(new Action(() => { Pausar(false, _telaApagada); Refazer(); }));
+        }
+
+        static readonly Guid TelaDoConsole = new("6fe69556-704a-47a0-8f24-c28d936fda47"); // GUID_CONSOLE_DISPLAY_STATE
+
+        static IntPtr OnEnergia(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            // POWERBROADCAST_SETTING: GUID (16 bytes), tamanho (4) e o estado: 0 apagada, 1 acesa, 2 escurecida
+            if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w.ToInt64() == 0x8013 /*PBT_POWERSETTINGCHANGE*/
+                && Marshal.PtrToStructure<Guid>(l) == TelaDoConsole)
+            {
+                bool apagada = Marshal.ReadInt32(l, 20) == 0;
+                // fora do aviso do Windows; uma tela religada também volta a ser conferida pela visibilidade
+                _disp?.BeginInvoke(new Action(() => Pausar(_bloqueado, apagada)));
+            }
+            return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Bloqueado ou com a tela apagada: esconde as camadas (a thread de desenho dorme) e para a conferência de 1 s.
+        /// Na volta, mostra de novo de onde parou.
+        /// </summary>
+        static void Pausar(bool bloqueado, bool apagada)
+        {
+            if (!_running) return;
+            bool antes = _bloqueado || _telaApagada, soTela = _bloqueado == bloqueado;
+            _bloqueado = bloqueado; _telaApagada = apagada;
+            bool agora = bloqueado || apagada;
+            if (antes == agora) return;
+            if (agora) _check.Stop(); else _check.Start();
+            // no desbloqueio as janelas são montadas de novo (Refazer): não mostra as antigas antes
+            if (agora || soTela) Visibilidade();
+        }
+
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr RegisterPowerSettingNotification(IntPtr h, ref Guid setting, int flags);
+        [DllImport("user32.dll")] static extern bool UnregisterPowerSettingNotification(IntPtr h);
         static void OnPref(object s, UserPreferenceChangedEventArgs e) { if (e.Category is UserPreferenceCategory.Desktop or UserPreferenceCategory.General) Refazer(); }
 
         /// <summary>Monitor, escala ou barra mudou: monta de novo (agrupando avisos seguidos).</summary>
@@ -257,6 +309,7 @@ namespace Utilo.Addons.Clima
 
         static void VisibilidadeTravada()
         {
+            if (_bloqueado || _telaApagada) { foreach (var t in _telas) t.Esconder(); return; }
             var c = Settings.Current;
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
             var tipo = Tipo(fg);

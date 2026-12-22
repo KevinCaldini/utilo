@@ -74,7 +74,16 @@ namespace Utilo.Addons.Microfone
             var data = bmp.LockBits(new System.Drawing.Rectangle(0, 0, size, size), System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             System.Runtime.InteropServices.Marshal.Copy(px, 0, data.Scan0, px.Length);
             bmp.UnlockBits(data);
-            return System.Drawing.Icon.FromHandle(bmp.GetHicon());
+            // FromHandle não vira dono do HICON: devolve uma cópia (dona do próprio) e destrói o original
+            var h = bmp.GetHicon();
+            try
+            {
+                using var emprestado = System.Drawing.Icon.FromHandle(h);
+                return (System.Drawing.Icon)emprestado.Clone();
+            }
+            finally { DestroyIcon(h); }
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
     }
 }

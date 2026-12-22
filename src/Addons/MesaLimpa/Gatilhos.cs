@@ -149,7 +149,7 @@ namespace Utilo.Addons.MesaLimpa
         /// </summary>
         void Sessao(int evento)
         {
-            if (evento == 7 /*WTS_SESSION_LOCK*/) { _bloqueada = true; Energia.Liberar(); Mesa.SessaoBloqueada(); }
+            if (evento == 7 /*WTS_SESSION_LOCK*/) { _bloqueada = true; Energia.Liberar(); Mesa.SessaoBloqueada(); Mesa.Pausar(true); }
             else if (evento == 8 /*WTS_SESSION_UNLOCK*/) { _bloqueada = false; _armedAfter = LastInput(); Entry.Reciclar(); Mesa.SessaoDesbloqueada(); }
         }
 
@@ -172,6 +172,7 @@ namespace Utilo.Addons.MesaLimpa
         public void Dispose()
         {
             _idle.Stop();
+            Mesa.Pausar(false); // sem a escuta, o desbloqueio não chegaria mais
             _rep?.Dispose();
             Energia.Liberar();
             if (_sessao) NativeM.WTSUnRegisterSessionNotification(_src.Handle);

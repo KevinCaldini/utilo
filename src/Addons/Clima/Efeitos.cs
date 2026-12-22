@@ -862,7 +862,7 @@ namespace Utilo.Addons.Clima
             if (refazer || (_sujo && _geo == null)) Forma(p.Fabrica);
             if (_geo == null) return;
             float a = (float)Math.Max(4, Settings.Current.ChuvaAltura * _s);
-            p.Preencher(_geo, Motor.Gradiente(2, _h - a, _h, CoresAgua, PosAgua));
+            p.Preencher(_geo, Motor.Gradiente(3, _h - a, _h, CoresAgua, PosAgua));
             p.Contorno(_linha, Motor.Solido(Crista), (float)(1.3 * _s));
         }
 

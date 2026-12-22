@@ -17,7 +17,7 @@ namespace Utilo.Addons.MesaLimpa
     /// (o mesmo do painel de volume). Capa pequena, título, artista e uma barra fina de progresso. Some sozinho quando
     /// nada está tocando (na prévia mostra um exemplo). Só consulta o sistema enquanto a Tela de Descanso está aberta.
     /// </summary>
-    sealed class MidiaWidget : IMesaWidget
+    sealed class MidiaWidget : IMesaWidget, IMesaPausavel
     {
         public string Id => "midia";
         public string Nome => "Mídia Tocando";
@@ -26,6 +26,7 @@ namespace Utilo.Addons.MesaLimpa
 
         int _geracao;
         DispatcherTimer _barra;
+        readonly ManualResetEventSlim _livre = new(true);   // fechado: a linha de leitura dorme
 
         public FrameworkElement Criar(DateTime idleSince, bool preview)
         {
@@ -102,6 +103,8 @@ namespace Utilo.Addons.MesaLimpa
                 {
                     while (!Parado())
                     {
+                        _livre.Wait();
+                        if (Parado()) break;
                         Gsmtc.Info i = null;
                         try { i = Gsmtc.Ler(chaveCapaAtual: Volatile.Read(ref chaveCapa)); }
                         catch (Exception ex) when (ex is COMException or InvalidCastException or EntryPointNotFoundException or DllNotFoundException) { global::Utilo.Addons.Falha.Registrar(ex); }
@@ -117,9 +120,17 @@ namespace Utilo.Addons.MesaLimpa
             return host;
         }
 
+        public void Pausar(bool pausar)
+        {
+            if (_barra == null) return;
+            if (pausar) { _livre.Reset(); _barra.Stop(); }
+            else { _livre.Set(); _barra.Start(); }
+        }
+
         public void Parar()
         {
             Interlocked.Increment(ref _geracao);
+            _livre.Set();
             _barra?.Stop(); _barra = null;
         }
 

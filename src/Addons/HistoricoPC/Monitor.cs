@@ -3,9 +3,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace Utilo.Addons.HistoricoPC
 {
@@ -295,13 +297,27 @@ namespace Utilo.Addons.HistoricoPC
         {
             try
             {
-                using var fs = new FileStream(path + ":Zone.Identifier", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                // a maioria dos arquivos não tem a marca: abrir pelo Windows devolve um código, sem exceção
+                var alvo = path + ":Zone.Identifier";
+                if (alvo.Length >= 260) alvo = @"\\?\" + alvo;
+                using var h = CreateFile(alvo, 0x80000000 /*GENERIC_READ*/, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
+                if (h.IsInvalid)
+                {
+                    int erro = Marshal.GetLastWin32Error();
+                    // sem marca, arquivo que já sumiu, ou disco sem fluxos (FAT32/exFAT): normal
+                    if (erro is not (2 or 3 or 123)) global::Utilo.Addons.Falha.Registrar(new System.ComponentModel.Win32Exception(erro));
+                    return false;
+                }
+                using var fs = new FileStream(h, FileAccess.Read);
                 using var r = new StreamReader(fs);
                 var txt = r.ReadToEnd();
                 return txt.Contains("ZoneId=3") || txt.Contains("ZoneId=4") || txt.Contains("HostUrl=");
             }
             catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateFileW")]
+        static extern SafeFileHandle CreateFile(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
 
         // ---------------- linha da interface: junta com o que já está no histórico ----------------
 

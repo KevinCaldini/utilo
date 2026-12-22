@@ -126,6 +126,21 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>Refazendo a superfície de desenho (1 px ida e volta): o gancho deixa o tamanho mudar.</summary>
         static bool _refazendo;
         const int GuardaMs = 700;
+        /// <summary>Sessão do Windows bloqueada: GIF e widgets parados.</summary>
+        static bool _pausada;
+
+        public static void Pausar(bool pausar)
+        {
+            if (_pausada == pausar) return;
+            _pausada = pausar;
+            AplicarPausa();
+        }
+
+        static void AplicarPausa()
+        {
+            foreach (var w in _ativos.OfType<IMesaPausavel>()) { try { w.Pausar(_pausada); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
+            foreach (var t in _telas) t.Gif?.Pausar(_pausada);
+        }
         public static bool Visivel => _telas.Count > 0;
         /// <summary>Aberta como prévia (das configurações): nunca bloqueia o Windows.</summary>
         public static bool Previa => _preview;
@@ -168,6 +183,7 @@ namespace Utilo.Addons.MesaLimpa
                     catch (Exception ex) { Shell.Log("mesa (monitor): " + ex.Message); }
                 }
                 if (_telas.Count == 0) return;
+                if (_pausada) AplicarPausa(); // bloqueou enquanto o fundo era preparado
                 NativeM.GetCursorPos(out var cp);
                 _mouse0 = new Point(cp.X, cp.Y);
                 int faltam = _telas.Count;
@@ -391,6 +407,7 @@ namespace Utilo.Addons.MesaLimpa
         /// </summary>
         public static void SessaoDesbloqueada()
         {
+            Pausar(false);
             if (!Visivel) { _travada = false; return; }
             _travada = false;
             _guardaAte = DateTime.UtcNow.AddMilliseconds(GuardaMs);

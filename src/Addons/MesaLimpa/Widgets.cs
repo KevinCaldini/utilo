@@ -29,6 +29,12 @@ namespace Utilo.Addons.MesaLimpa
         void Parar();
     }
 
+    /// <summary>Widget que para o que faz enquanto o Windows está bloqueado (ninguém vê) e continua na volta.</summary>
+    public interface IMesaPausavel
+    {
+        void Pausar(bool pausar);
+    }
+
     public static class WidgetRegistry
     {
         static readonly List<IMesaWidget> _all = new() { new RelogioWidget(), new TimerWidget(), new DownloadsWidget(), new MidiaWidget() };
@@ -71,9 +77,10 @@ namespace Utilo.Addons.MesaLimpa
     // =========================================================== Relógio e Data
 
     /// <summary>Hora grande e a data por extenso, em português.</summary>
-    sealed class RelogioWidget : IMesaWidget
+    sealed class RelogioWidget : IMesaWidget, IMesaPausavel
     {
         DispatcherTimer _t;
+        Action _agora;
         public string Id => "relogio";
         public string Nome => "Relógio e Data";
         public string Glyph => "\uE823";
@@ -99,13 +106,20 @@ namespace Utilo.Addons.MesaLimpa
                 date.Text = char.ToUpper(d[0], pt) + d.Substring(1);
             }
             Tick();
+            _agora = Tick;
             _t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _t.Tick += (_, __) => Tick();
             _t.Start();
             return sp;
         }
 
-        public void Parar() { _t?.Stop(); _t = null; }
+        public void Pausar(bool pausar)
+        {
+            if (_t == null) return;
+            if (pausar) _t.Stop(); else { _agora(); _t.Start(); }
+        }
+
+        public void Parar() { _t?.Stop(); _t = null; _agora = null; }
     }
 
     // =========================================================== Timer
@@ -114,7 +128,7 @@ namespace Utilo.Addons.MesaLimpa
     /// Há quanto tempo o PC está parado: um anel translúcido com os segundos andando dentro (o arco avança a cada
     /// segundo e fecha a volta no minuto) e, ao lado, o tempo escrito por extenso.
     /// </summary>
-    sealed class TimerWidget : IMesaWidget
+    sealed class TimerWidget : IMesaWidget, IMesaPausavel
     {
         DispatcherTimer _t;
         public string Id => "timer";
@@ -178,6 +192,7 @@ namespace Utilo.Addons.MesaLimpa
                 escrito.Text = Duracao.Escrever(el);
             }
             Tick(); Desenhar();
+            _agora = () => { Tick(); Desenhar(); };
             _t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             _t.Tick += (_, __) => Tick();
             _t.Start();
@@ -188,6 +203,14 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         DispatcherTimer _anim;
+        Action _agora;
+
+        public void Pausar(bool pausar)
+        {
+            if (_t == null) return;
+            if (pausar) { _t.Stop(); _anim?.Stop(); }
+            else { _agora(); _t.Start(); _anim?.Start(); }
+        }
 
         static Geometry Arco(double frac)
         {
@@ -203,7 +226,7 @@ namespace Utilo.Addons.MesaLimpa
             return g;
         }
 
-        public void Parar() { _t?.Stop(); _t = null; _anim?.Stop(); _anim = null; }
+        public void Parar() { _t?.Stop(); _t = null; _anim?.Stop(); _anim = null; _agora = null; }
     }
 
     /// <summary>Tempo por extenso em português, com as unidades aparecendo conforme o tempo passa.</summary>
@@ -244,10 +267,12 @@ namespace Utilo.Addons.MesaLimpa
     /// .opdownload, .download, .partial e .tmp que estão crescendo). Só lê o tamanho (sem abrir o arquivo,
     /// sem travar nada e sem mexer no navegador). Quando o navegador não diz o tamanho final, a barra anda sozinha.
     /// </summary>
-    sealed class DownloadsWidget : IMesaWidget
+    sealed class DownloadsWidget : IMesaWidget, IMesaPausavel
     {
         static readonly string[] Temp = { ".crdownload", ".part", ".opdownload", ".download", ".partial" };
         DispatcherTimer _t;
+        Action _agora;
+        StackPanel _linhas;
         readonly Dictionary<string, (long size, DateTime at, double speed, DateTime grew)> _seen = new(StringComparer.OrdinalIgnoreCase);
 
         public string Id => "downloads";
@@ -279,13 +304,23 @@ namespace Utilo.Addons.MesaLimpa
                 foreach (var it in items.Take(3)) rows.Children.Add(Linha(it));
             }
             Tick();
+            _agora = Tick;
+            _linhas = rows;
             _t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _t.Tick += (_, __) => Tick();
             _t.Start();
             return list;
         }
 
-        public void Parar() { _t?.Stop(); _t = null; _seen.Clear(); }
+        public void Pausar(bool pausar)
+        {
+            if (_t == null) return;
+            // tirar as linhas também solta a animação sem fim da barra sem tamanho final
+            if (pausar) { _t.Stop(); _linhas.Children.Clear(); }
+            else { _agora(); _t.Start(); }
+        }
+
+        public void Parar() { _t?.Stop(); _t = null; _agora = null; _linhas = null; _seen.Clear(); }
 
         static List<Item> Exemplo() => new()
         {

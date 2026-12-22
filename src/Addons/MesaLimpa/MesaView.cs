@@ -83,11 +83,12 @@ namespace Utilo.Addons.MesaLimpa
             IsVisibleChanged += (_, __) => { if (!IsVisible) Cancelar(); else EstadoPlay(); };
             Loaded += (_, __) =>
             {
-                var w = Window.GetWindow(this); if (w != null) { w.Deactivated -= OnDeactivated; w.Deactivated += OnDeactivated; }
+                SoltarJanela();
+                _janela = Window.GetWindow(this); if (_janela != null) _janela.Deactivated += OnDeactivated;
                 Mesa.Fechou -= EstadoPlay; Mesa.Fechou += EstadoPlay;
                 EstadoPlay();
             };
-            Unloaded += (_, __) => Mesa.Fechou -= EstadoPlay;
+            Unloaded += (_, __) => { Mesa.Fechou -= EstadoPlay; SoltarJanela(); };
             Fill();
         }
 
@@ -363,6 +364,15 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         void OnDeactivated(object s, EventArgs e) => Cancelar();
+
+        Window _janela;
+
+        /// <summary>A janela vive mais que a tela (a do Utilo, principalmente): sem soltar, cada visita ficava presa a ela.</summary>
+        void SoltarJanela()
+        {
+            if (_janela != null) _janela.Deactivated -= OnDeactivated;
+            _janela = null;
+        }
 
         static bool Dentro(DependencyObject d, DependencyObject alvo)
         {

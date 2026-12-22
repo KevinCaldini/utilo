@@ -134,7 +134,9 @@ namespace Utilo
             {
                 _frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
                 ((TextBlock)_maxBtn.Content).Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+                AtualizarVideos();
             };
+            IsVisibleChanged += (_, __) => AtualizarVideos();
             Closing += (_, e) => { if (_disposed) return; e.Cancel = true; HideHub(); };
             PreviewKeyDown += OnKey;
             PreviewMouseDown += (_, e) => CaptureMouseDown(e);
@@ -194,6 +196,18 @@ namespace Utilo
         }
 
         DispatcherTimer _dormir;
+
+        /// <summary>Janela à vista (nem escondida nem minimizada): só assim os vídeos tocam.</summary>
+        internal bool VideosAtivos => IsVisible && WindowState != WindowState.Minimized;
+
+        /// <summary>Pausa os vídeos da tela atual ou continua os que ainda estão nela.</summary>
+        void AtualizarVideos()
+        {
+            bool tocar = VideosAtivos;
+            foreach (var v in new[] { _expandVideo, _cfgVideo })
+                if (tocar) v?.Play(); else v?.Pause();
+            _carrossel?.Ativar(tocar);
+        }
 
         void HideHub()
         {
@@ -397,6 +411,7 @@ namespace Utilo
             var old = _view;
             _view = view;
             _host.Children.Add(view);
+            if (!VideosAtivos) _cfgVideo?.Pause(); // tela montada com a janela minimizada
             if (!animate || old == null)
             {
                 if (old != null) _host.Children.Remove(old);

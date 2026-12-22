@@ -109,6 +109,11 @@ namespace Utilo.Addons.MesaLimpa
             try { var v = m?.GetQuery(q); return v == null ? 0 : Convert.ToInt32(v); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return 0; }
         }
 
+        public void Pausar(bool pausar)
+        {
+            if (pausar) _t?.Stop(); else _t?.Start();
+        }
+
         public void Stop()
         {
             _t?.Stop(); _t = null;
