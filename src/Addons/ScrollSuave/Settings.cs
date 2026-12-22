@@ -19,12 +19,11 @@ namespace Utilo.Addons.ScrollSuave
         /// <summary>Tempo da freada (ms): quanto maior, mais longa a inércia. Vem da sensação escolhida.</summary>
         public double Inercia { get; set; } = 55;
         public bool Lista { get; set; } = true;
+        /// <summary>Antigo "painel lateral": a árvore do Windows só rola em linhas inteiras e ficou com a rolagem dele. Lido e ignorado.</summary>
         public bool Navegacao { get; set; } = true;
         public bool Paineis { get; set; } = true;
         /// <summary>Antigo "Ignorar ao segurar Ctrl": hoje Ctrl + roda sempre fica com o Windows (zoom). Mantido para ler opções antigas.</summary>
         public bool IgnorarCtrl { get; set; } = true;
-        /// <summary>Painel lateral desliza por uma foto por cima da árvore (experimental); desligado, vai linha a linha.</summary>
-        public bool FotoLateral { get; set; } = true;
         /// <summary>Cliques rápidos seguidos andam mais (aceleração).</summary>
         public bool Acelerar { get; set; } = true;
         /// <summary>Intensidade da aceleração (0,5 a 1,5 vezes a da sensação escolhida).</summary>

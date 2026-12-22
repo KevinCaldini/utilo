@@ -312,7 +312,7 @@
       "abre": false,
       "titulo": "Scroll Suave no Explorador",
       "resumo": "A roda do mouse desliza no Explorador, com a mesma sensação das telas do Utilo.",
-      "detalhes": "No Explorador de Arquivos, cada clique da roda deixa de saltar 3 linhas de uma vez: a lista desliza, rápida no começo e freando no fim, como nas telas do Utilo. Vale na lista de arquivos de todas as abas, no painel lateral e nos painéis de detalhes e visualização. Ctrl + roda continua mudando o tamanho dos ícones. Funciona por fora do Explorador, sem alterar nada no Windows.",
+      "detalhes": "No Explorador de Arquivos, cada clique da roda deixa de saltar 3 linhas de uma vez: a lista desliza, rápida no começo e freando no fim, como nas telas do Utilo. Vale na lista de arquivos de todas as abas e nos painéis de detalhes e visualização; acelera quando você gira a roda rápido. Ctrl + roda continua mudando o tamanho dos ícones. Funciona por fora do Explorador, sem alterar nada no Windows.",
       "glyph": "M10,2.5 V17.5 M6.5,6 L10,2.5 L13.5,6 M6.5,14 L10,17.5 L13.5,14",
       "icone": [
         [

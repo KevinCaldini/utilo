@@ -27,7 +27,7 @@ namespace Utilo.Addons.ScrollSuave
     sealed class Motor : IDisposable
     {
         /// <summary>Cópia imutável das opções (a linha do gancho lê sem trava).</summary>
-        public sealed record Opcoes(bool Lista, bool Navegacao, bool Paineis, double Distancia, double Inercia, bool Acelerar, double GanhoMax, bool FotoLateral);
+        public sealed record Opcoes(bool Lista, bool Paineis, double Distancia, double Inercia, bool Acelerar, double GanhoMax);
 
         enum Estado { Sondando, Suave, Nativo }
 
@@ -104,27 +104,7 @@ namespace Utilo.Addons.ScrollSuave
             });
         }
 
-        public void Atualizar(Opcoes op)
-        {
-            var antes = _op;
-            _op = op;
-            // trocou o jeito do painel lateral: as árvores já conhecidas são procuradas de novo na próxima rolagem
-            if (antes != null && antes.FotoLateral != op.FotoLateral) lock (_trava) { _alvos.Clear(); _andando = false; }
-        }
-
-        Foto _foto;
-        /// <summary>A janela de foto do painel lateral, criada só na primeira vez que precisa (linha da animação).</summary>
-        Foto PegarFoto()
-        {
-            if (_fim) return null;
-            if (_foto == null)
-            {
-                try { _foto = new Foto(); }
-                catch (Exception ex) when (ex is InvalidOperationException or ExternalException) { global::Utilo.Addons.Falha.Registrar(ex); return null; }
-                if (!_foto.Ok) Log(null, "janela de foto não abriu: painel lateral fica linha a linha");
-            }
-            return _foto;
-        }
+        public void Atualizar(Opcoes op) => _op = op;
 
         void Log(string chave, string msg)
         {
@@ -169,7 +149,6 @@ namespace Utilo.Addons.ScrollSuave
             bool pega = sup switch
             {
                 Superficie.Lista => op.Lista,
-                Superficie.Navegacao => op.Navegacao,
                 Superficie.Painel => op.Paineis,
                 _ => false,                         // fora do Explorador ou partes em XAML: rolagem do próprio Windows
             };
@@ -235,7 +214,7 @@ namespace Utilo.Addons.ScrollSuave
                     else if (c == "SysTreeView32") arvore = true;
                 }
                 s = xaml ? Superficie.Nativa                   // Início, Galeria e outras partes em XAML: já rolam suave sozinhas
-                  : arvore ? Superficie.Navegacao
+                  : arvore ? Superficie.Navegacao              // painel lateral: fica com a rolagem do Windows (ver CLAUDE.md)
                   : defView ? Superficie.Lista                 // lista de arquivos (DirectUIHWND dentro do SHELLDLL_DefView)
                   : Superficie.Painel;                         // painel de visualização ou de detalhes
             }
@@ -325,9 +304,6 @@ namespace Utilo.Addons.ScrollSuave
             finally
             {
                 if (timer != IntPtr.Zero) CloseHandle(timer);
-                // a janela de foto é usada só nesta linha: some junto com ela
-                try { _foto?.Dispose(); } catch (Exception ex) when (ex is InvalidOperationException or ExternalException) { global::Utilo.Addons.Falha.Registrar(ex); }
-                _foto = null;
             }
         }
 
@@ -343,10 +319,7 @@ namespace Utilo.Addons.ScrollSuave
                 int linhas = Native.LinhasPorClique();
                 try
                 {
-                    // painel de navegação: a árvore do Windows só anda em linhas inteiras, então vai linha a linha
-                    if (a.Sup != Superficie.Navegacao) r = RoladorUia.Achar(item.pt, a.Raiz, out motivo);
-                    else if (_op?.FotoLateral == true) r = (Rolador)RoladorFoto.Criar(a.Hwnd, linhas, PegarFoto, out motivo) ?? RoladorLinhas.Criar(a.Hwnd, linhas, out motivo);
-                    else r = RoladorLinhas.Criar(a.Hwnd, linhas, out motivo);
+                    r = RoladorUia.Achar(item.pt, a.Raiz, out motivo);
                 }
                 catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
                 { motivo = ex.GetType().Name + ": " + ex.Message; }
@@ -424,12 +397,8 @@ namespace Utilo.Addons.ScrollSuave
             return segue;
         }
 
-        /// <summary>
-        /// Constante da freada. Na árvore, cada linha é um degrau de ~24 px: com a freada das listas, as 3 linhas de um
-        /// clique devagar saíam em ~60 ms e pareciam um salto só; lá ela é o dobro, para as linhas virem espaçadas e
-        /// o deslize interno de cada uma emendar no da próxima.
-        /// </summary>
-        double Tau(Alvo a) => Math.Max(10, _op?.Inercia ?? 55) * (a.Sup == Superficie.Navegacao ? 2.0 : 1.0);
+        /// <summary>Constante da freada (ms), a da sensação escolhida.</summary>
+        double Tau(Alvo a) => Math.Max(10, _op?.Inercia ?? 55);
 
         /// <summary>A lista não aceitou: devolve o que faltava como uma rolagem comum e deixa ela com o Windows.</summary>
         bool Desistir(Alvo a, string motivo)
