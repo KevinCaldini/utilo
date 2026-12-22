@@ -10,43 +10,28 @@ namespace Utilo.Addons.Animacoes
     /// <summary>
     /// Animações de minimizar e restaurar. A imagem da janela vira uma malha (Viewport3D com câmera ortográfica, que
     /// a placa de vídeo desenha) e cada animação só move os vértices: papel amassado, pinça de tecido e gênio.
-    /// Tudo em DIPs do palco; restaurar é a mesma animação tocada de trás para frente.
+    /// Tudo em DIPs do palco. O quadro é uma posição de 0 (a janela inteira no lugar) a 1 (dentro do ícone da barra), então
+    /// restaurar é a mesma animação percorrida de volta e a duração é só a velocidade com que a posição anda.
     /// </summary>
     static class Minimizar
     {
         public const string Papel = "papel", Tecido = "tecido", Genio = "genio";
 
-        /// <summary>Só o gênio e o papel têm volta; a pinça de tecido deixa o Windows restaurar do jeito dele.</summary>
-        public static bool TemVolta(string preset) => preset != Tecido;
-
-        public static double Duracao(string preset, bool volta) => preset switch
-        {
-            Papel => CrumpleT + FlightT,
-            Tecido => 0.5,
-            _ => volta ? 0.45 : 0.5,
-        };
-
         /// <summary>
         /// Monta a animação no palco. img: a janela; r: onde ela fica (DIPs); alvo: centro do ícone na barra; icone: tamanho
-        /// do ícone (DIPs). Devolve o quadro: recebe o tempo desde o começo e diz se ainda falta.
+        /// do ícone (DIPs). Devolve o quadro, que recebe a posição de 0 a 1.
         /// </summary>
-        public static Func<double, bool> Montar(Stage st, BitmapSource img, Rect r, Point alvo, double icone, string preset, bool volta, int seed = 7)
+        public static Action<double> Montar(Stage st, BitmapSource img, Rect r, Point alvo, double icone, string preset, int seed = 7)
         {
             var m = new Malha(st.Area, img, preset != Genio, preset == Papel);
             st.Layer.Children.Add(m.View);
-            Func<double, bool> anim = preset switch
+            Action<double> anim = preset switch
             {
                 Papel => Amassar(m, r, alvo, icone, seed),
                 Tecido => Pincar(m, r),
                 _ => GenieFx(m, r, alvo, icone),
             };
-            double T = Duracao(preset, volta);
-            return t =>
-            {
-                double tt = volta ? T - t : t;
-                anim(Math.Clamp(tt, 0, T));
-                return t < T;
-            };
+            return p => anim(Clamp(p));
         }
 
         // ---------------- malha ----------------
@@ -110,16 +95,14 @@ namespace Utilo.Addons.Animacoes
 
         // =========================================================== gênio
 
-        static Func<double, bool> GenieFx(Malha m, Rect r, Point alvo, double icone)
+        static Action<double> GenieFx(Malha m, Rect r, Point alvo, double icone)
         {
             const int rows = 64;
             Grade(m.Mesh, 1, rows);
             bool down = alvo.Y >= r.Y + r.Height / 2;
             double tw = Math.Max(8, icone);
-            double T = Duracao(Genio, false);
-            return t =>
+            return p =>
             {
-                double p = t / T;
                 double bend = EIO(P(p, 0, 0.45));             // primeiro o pé afunila na direção do ícone
                 double slide = EIO(P(p, 0.18, 1));            // depois a janela escorre pelo funil
                 var pos = new Point3DCollection((rows + 1) * 2);
@@ -145,16 +128,15 @@ namespace Utilo.Addons.Animacoes
                 pos.Freeze();
                 m.Mesh.Positions = pos;
                 m.View.Opacity = 1 - P(p, 0.9, 1);
-                return true;
             };
         }
 
         // =========================================================== papel amassado
 
-        const double CrumpleT = 0.13, FlightT = 0.32;
+        const double Amassado = 0.13 / 0.45; // parte do tempo amassando; o resto é o voo da bolinha
         static readonly double[] Steps = { 0, 0.3, 0.52, 0.7, 0.86, 1 };
 
-        static Func<double, bool> Amassar(Malha m, Rect r, Point alvo, double icone, int seed)
+        static Action<double> Amassar(Malha m, Rect r, Point alvo, double icone, int seed)
         {
             const int cols = 6, rows = 5;
             var rnd = new Random(seed);
@@ -175,7 +157,8 @@ namespace Utilo.Addons.Animacoes
                     fin[k] = new Point3D(c.X + Math.Cos(ang) * rad, c.Y + Math.Sin(ang) * rad, (rnd.NextDouble() - 0.5) * rb * 1.6);
                 }
 
-            // quadros desenhados um a um: cada etapa com vincos novos (tremidos), como animação à mão
+            // etapas com vincos novos (tremidos), como animação à mão; entre uma e outra o papel passa sem saltos, para as
+            // durações longas não ficarem aos trancos
             double jit = Math.Min(r.Width, r.Height) * 0.07;
             var keys = new Point3D[Steps.Length][];
             for (int s = 0; s < Steps.Length; s++)
@@ -215,24 +198,22 @@ namespace Utilo.Addons.Animacoes
             double endScale = Math.Max(4, icone * 0.5) / (2 * rb); // chega com metade do tamanho do ícone
             var ctrl = new Point(Lerp(c.X, alvo.X, 0.45), Math.Min(c.Y, alvo.Y) - Math.Min(70, r.Height * 0.12));
             double spin = (alvo.X >= c.X ? 1 : -1) * 220 * Math.PI / 180;
-            int lastStep = -1;
-            return t =>
+            return p =>
             {
-                if (t <= CrumpleT)
+                if (p <= Amassado)
                 {
-                    int s = Math.Min(Steps.Length - 1, (int)(t / (CrumpleT / (Steps.Length - 1))));
-                    if (s == lastStep) return true;
-                    lastStep = s;
+                    double q = p / Amassado * (Steps.Length - 1);
+                    int s = Math.Min(Steps.Length - 2, (int)q);
+                    double f = q - s;
                     var pos = new Point3DCollection(tri.Length);
-                    foreach (var v in tri) { var p = keys[s][v]; pos.Add(W(p.X, p.Y, p.Z)); }
+                    foreach (var v in tri) { var a = keys[s][v]; var b = keys[s + 1][v]; pos.Add(W(Lerp(a.X, b.X, f), Lerp(a.Y, b.Y, f), Lerp(a.Z, b.Z, f))); }
                     pos.Freeze();
                     m.Mesh.Positions = pos;
                     m.View.Opacity = 1;
-                    return true;
+                    return;
                 }
-                lastStep = -1;
                 // a bolinha cai num arco até o ícone, girando e encolhendo
-                double u = P(t, CrumpleT, CrumpleT + FlightT);
+                double u = P(p, Amassado, 1);
                 double ue = u * u * 0.55 + u * 0.45;
                 double iu = 1 - ue;
                 var at = new Point(iu * iu * c.X + 2 * iu * ue * ctrl.X + ue * ue * alvo.X, iu * iu * c.Y + 2 * iu * ue * ctrl.Y + ue * ue * alvo.Y);
@@ -247,13 +228,12 @@ namespace Utilo.Addons.Animacoes
                 p2.Freeze();
                 m.Mesh.Positions = p2;
                 m.View.Opacity = 1 - P(u, 0.86, 1);
-                return true;
             };
         }
 
         // =========================================================== pinça de tecido
 
-        static Func<double, bool> Pincar(Malha m, Rect r)
+        static Action<double> Pincar(Malha m, Rect r)
         {
             const int cols = 22, rows = 16;
             Grade(m.Mesh, cols, rows);
@@ -270,11 +250,10 @@ namespace Utilo.Addons.Animacoes
                     th[k] = Math.Atan2(d[k].Y, d[k].X);
                 }
             const double lead = 0.75, folds = 7;
-            double T = Duracao(Tecido, false);
-            return t =>
+            return x =>
             {
                 // começa com calma e acelera; o meio vai antes e o resto do pano é puxado atrás até sumir no ponto
-                double p = Math.Pow(Clamp(t / T), 1.5);
+                double p = Math.Pow(x, 1.5);
                 var pos = new Point3DCollection(nv);
                 for (int k = 0; k < nv; k++)
                 {
@@ -290,8 +269,7 @@ namespace Utilo.Addons.Animacoes
                 }
                 pos.Freeze();
                 m.Mesh.Positions = pos;
-                m.View.Opacity = 0.94 * (1 - P(p, 0.9, 1));
-                return true;
+                m.View.Opacity = Lerp(1, 0.94, P(p, 0, 0.1)) * (1 - P(p, 0.9, 1)); // cheia nas pontas: não pisca ao trocar com a janela
             };
         }
     }

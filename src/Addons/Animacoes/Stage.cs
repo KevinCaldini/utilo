@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,7 +22,8 @@ namespace Utilo.Addons.Animacoes
         readonly RECT _px;
         readonly Func<Stage, Func<double, bool>> _build;
         Func<double, bool> _frame;
-        readonly Stopwatch _clock = new();
+        TimeSpan _t0, _ultimo = TimeSpan.MinValue;
+        double _prazo = 6, _sair = -1;
         DispatcherTimer _guard;
         bool _done, _first = true;
         Action _shown, _end;
@@ -59,18 +59,41 @@ namespace Utilo.Addons.Animacoes
         }
 
         /// <summary>Toca uma animação no monitor indicado. O construtor monta o desenho e devolve o quadro (t em segundos; falso encerra).</summary>
-        public static void Play(Monitor mon, Func<Stage, Func<double, bool>> build) => Play(mon, build, null, null);
+        public static Stage Play(Monitor mon, Func<Stage, Func<double, bool>> build) => Play(mon, build, null, null);
 
         /// <summary>shown: chamado logo depois do primeiro quadro na tela; end: sempre chamado uma vez quando o palco fecha.</summary>
-        public static void Play(Monitor mon, Func<Stage, Func<double, bool>> build, Action shown, Action end)
+        public static Stage Play(Monitor mon, Func<Stage, Func<double, bool>> build, Action shown, Action end)
         {
-            try { new Stage(mon, build) { _shown = shown, _end = end }.Show(); }
+            try
+            {
+                var st = new Stage(mon, build) { _shown = shown, _end = end };
+                st.Show();
+                return st;
+            }
             catch (Exception ex)
             {
                 Shell.Log("animação: " + ex.Message);
                 try { shown?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 try { end?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                return null;
             }
+        }
+
+        /// <summary>Tempo máximo (segundos, a partir de agora) até o palco fechar sozinho se a animação travar. Quem monta
+        /// uma animação de duração escolhida pelo usuário informa um prazo maior que ela.</summary>
+        public void Prazo(double segundos)
+        {
+            _prazo = segundos;
+            if (_guard == null) return;
+            _guard.Stop();
+            _guard.Interval = TimeSpan.FromSeconds(_prazo);
+            _guard.Start();
+        }
+
+        /// <summary>Some rápido e fecha antes da hora (outra animação vai tomar o lugar desta).</summary>
+        public void Dispensar()
+        {
+            if (!_done && _sair < 0) _sair = Math.Max(0, (_ultimo - _t0).TotalSeconds);
         }
 
         void Prepare()
@@ -110,24 +133,36 @@ namespace Utilo.Addons.Animacoes
             }
             catch (Exception ex) { Shell.Log("animação (montar): " + ex.Message); }
             if (_frame == null) { Close(); return; }
-            _guard = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            _guard = new DispatcherTimer { Interval = TimeSpan.FromSeconds(_prazo) };
             _guard.Tick += (_, __) => Close();
             _guard.Start();
-            _clock.Start();
             _frame(0);
             CompositionTarget.Rendering += OnRender;
         }
 
         void OnRender(object s, EventArgs e)
         {
+            // o relógio é o do próprio quadro que vai para a tela: passos iguais, sem tremer em durações longas. O WPF pode
+            // avisar mais de uma vez pelo mesmo quadro; só o primeiro aviso desenha
+            var agora = ((RenderingEventArgs)e).RenderingTime;
+            if (agora == _ultimo) return;
+            if (_first) _t0 = agora;
+            _ultimo = agora;
+            double t = (agora - _t0).TotalSeconds;
             bool more;
-            try { more = _frame(_clock.Elapsed.TotalSeconds); }
+            try { more = _frame(t); }
             catch (Exception ex) { Shell.Log("animação: " + ex.Message); more = false; }
             if (_first)
             {
                 _first = false;
                 var a = _shown; _shown = null;
                 if (a != null) Dispatcher.BeginInvoke(a, DispatcherPriority.Background);
+            }
+            if (_sair >= 0)
+            {
+                double fora = (t - _sair) / 0.15;
+                Layer.Opacity = Math.Clamp(1 - fora, 0, 1);
+                if (fora >= 1) more = false;
             }
             if (!more) Close();
         }

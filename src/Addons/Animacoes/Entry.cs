@@ -24,7 +24,7 @@ namespace Utilo.Addons.Animacoes
             try { _min = new MinWatch(); } catch (Exception ex) { Shell.Log("minimizar: " + ex.Message); }
             Taskbar.Refresh();
             var c = Settings.Current;
-            Shell.Log($"ativo (lixeira {(c.Trash ? c.TrashPreset : "desligada")}, captura {(c.Shot ? c.ShotPreset : "desligada")}, minimizar {(c.MinRestore ? c.MinPreset : "desligado")})");
+            Shell.Log($"ativo (lixeira {(c.Trash ? c.TrashPreset : "desligada")}, captura {(c.Shot ? c.ShotPreset : "desligada")}, minimizar {(c.MinRestore ? c.MinPreset + "/" + c.MinModo : "desligado")})");
         }
 
         public static void Stop()
