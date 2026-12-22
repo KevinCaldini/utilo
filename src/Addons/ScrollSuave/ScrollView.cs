@@ -118,8 +118,6 @@ namespace Utilo.Addons.ScrollSuave
             onde.Children.Add(SwitchRow("Lista de arquivos e pastas (todas as abas)", c.Lista, on => { c.Lista = on; Mudou(false); }));
             onde.Children.Add(SwitchRow("Painel lateral de navegação", c.Navegacao, on => { c.Navegacao = on; Mudou(false); }));
             onde.Children.Add(SwitchRow("Painel de detalhes e visualização", c.Paineis, on => { c.Paineis = on; Mudou(false); }));
-            onde.Children.Add(Divider());
-            onde.Children.Add(SwitchRow("Ignorar ao segurar Ctrl (zoom dos ícones)", c.IgnorarCtrl, on => { c.IgnorarCtrl = on; Mudou(false); }));
             resto.Children.Add(Card(onde));
 
             resto.Children.Add(Section("Como funciona"));

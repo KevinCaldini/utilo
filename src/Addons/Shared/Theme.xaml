@@ -36,7 +36,7 @@
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
-                                <ContentPresenter Margin="12,9,10,9"/>
+                                <ContentPresenter Margin="12,9,12,9"/>
                             </Grid>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -444,7 +444,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="5" Height="32" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="10,0,9,1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="5" Height="32" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="10,0,10,1">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Width="13" Height="13" Stretch="Uniform" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Margin="0,1,8,0" VerticalAlignment="Center"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
@@ -480,7 +480,7 @@
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
-                                <ContentPresenter Margin="12,9,8,9"/>
+                                <ContentPresenter Margin="12,9,12,9"/>
                             </Grid>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -517,6 +517,24 @@
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/></Trigger>
                             <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- grupo de lista (Hoje, Ontem...) sem o recuo de 5 px à esquerda do modelo padrão do WPF (ItemsPresenter
+             Margin="5,0,0,0"): era o que deixava os cartões das listas agrupadas 5 px mais longe da borda esquerda que da
+             direita. PART_Header mantém a virtualização com grupos funcionando. -->
+        <Style TargetType="GroupItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <StackPanel>
+                            <ContentPresenter x:Name="PART_Header" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"/>
+                            <ItemsPresenter x:Name="ItemsPresenter"/>
+                        </StackPanel>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

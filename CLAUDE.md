@@ -55,6 +55,28 @@ Como fazer:
 - Enquanto a `SmoothWheel` rola, `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
   em cache obrigaria a refazer a imagem inteira a cada quadro).
 
+## Simetria lateral (conferida pixel a pixel, dez/2026)
+
+Distância da borda da janela até a borda do cartão: **12 px dos dois lados**, com ou sem barra de rolagem.
+
+| Camada | Esquerda | Direita |
+|---|---|---|
+| Janela (`PanelWindow`, borda do DWM por dentro) | 0 | 0 |
+| `ScrollViewer` (`OverlayScroll`): conteúdo ocupa a largura toda; a barra (12 px) fica **por cima**, sem reservar coluna | 0 | 0 (barra flutua dentro da margem da direita) |
+| Página / `ItemsPresenter` (`Tokens.Pagina`, `Padding` da `PlainList`) | 12 | 12 |
+| `GroupItem` (lista agrupada) | **0** (estilo implícito no `Theme.xaml`; o padrão do WPF põe 5) | 0 |
+| Cartão `ListRow`/`Row` (margem) | 0 | 0 |
+| **Total até o cartão** | **12** | **12** |
+| Conteúdo dentro do cartão (`ListRow`/`Row` `12,9,12,9`; `Card` `14,11,14,12`) | 12 ou 14 | igual à esquerda |
+
+- Era: listas agrupadas (Histórico do PC, Área de transferência, Notas) 12 + 5 = 17 à esquerda contra 12 à direita (o
+  `GroupItem` padrão do WPF recua os itens 5 px), e o texto dentro das linhas 12 à esquerda contra 8/10 à direita.
+- Nunca use `GroupStyle` com `ContainerStyle` próprio que recue os itens; nunca dê margem/padding lateral diferente dos
+  dois lados numa camada de página, lista ou cartão. A marca azul do selecionado fica **por cima** do cartão
+  (`Margin="-1,0,0,0"`), não reserva coluna.
+- O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
+  glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
+
 ## Painéis da barra de tarefas: tokens visuais únicos
 
 Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Todo painel que sobe da barra usa

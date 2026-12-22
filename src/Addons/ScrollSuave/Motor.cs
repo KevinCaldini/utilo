@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Windows.Automation;
 
 namespace Utilo.Addons.ScrollSuave
 {
@@ -12,40 +13,60 @@ namespace Utilo.Addons.ScrollSuave
     /// <summary>
     /// Rolagem suave no Explorador sem entrar no processo dele: um gancho de baixo nível do mouse (só enquanto a extensão
     /// está ligada) pega a roda girando sobre uma janela do Explorador (CabinetWClass do explorer.exe) e, em vez do salto
-    /// de 3 linhas, entrega a mesma distância em pedacinhos (WM_MOUSEWHEEL com deltas pequenos, como faz um touchpad de
-    /// precisão), rápidos no começo e freando no fim, com a mesma curva das telas do Utilo (SmoothWheel: ~30% do caminho
-    /// já no clique e aproximação exponencial). Nada é instalado no Windows nem no Explorador.
+    /// de 3 linhas, leva a lista até o mesmo lugar deslizando, com a curva das telas do Utilo (SmoothWheel: ~30% do
+    /// caminho já no clique e aproximação exponencial). A lista anda por pixels pela Automação da Interface
+    /// (<see cref="Rolador"/>); nada é instalado no Windows nem no Explorador e nada precisa reiniciar.
     ///
-    /// Duas linhas próprias: a do gancho (responde ao Windows na hora, nunca espera) e a da animação, que dorme num evento
-    /// e só acorda enquanto há rolagem andando (parada: zero quadros, zero processador).
+    /// Nunca engole a roda sem ter um caminho que funciona: a primeira rolagem numa lista nova passa direto para o
+    /// Windows enquanto a linha da animação procura o contêiner que rola; só depois de achado as próximas são suaves.
+    /// Se a lista não aceitar (ou parar de aceitar), volta a rolagem do Windows e o que faltava é entregue de uma vez.
+    ///
+    /// Duas linhas próprias: a do gancho (responde ao Windows na hora, nunca espera nem chama outro programa) e a da
+    /// animação, que dorme num evento e só acorda enquanto há rolagem andando (parada: zero quadros, zero processador).
     /// </summary>
     sealed class Motor : IDisposable
     {
         /// <summary>Cópia imutável das opções (a linha do gancho lê sem trava).</summary>
         public sealed record Opcoes(bool Lista, bool Navegacao, bool Paineis, bool IgnorarCtrl, double Distancia, double Inercia);
 
+        enum Estado { Sondando, Suave, Nativo }
+
+        /// <summary>Uma janela do Explorador debaixo do mouse e o que se sabe dela.</summary>
+        sealed class Alvo
+        {
+            public IntPtr Hwnd, Raiz;
+            public Estado Estado = Estado.Sondando;
+            public Rolador Rolador;
+            public double PxPorClique = 48;
+            public bool Conferido;
+        }
+
         volatile Opcoes _op;
         readonly WorkerThread _linhaGancho;
         readonly Thread _linhaAnima;
         readonly AutoResetEvent _acordar = new(false);
         readonly object _trava = new();
-        readonly Native.HookProc _proc;
+        readonly Native.HookProc _proc;   // guardado no campo: o coletor de lixo nunca solta o gancho
         IntPtr _gancho;
         volatile bool _fim;
 
-        // estado da rolagem (sob _trava)
-        IntPtr _alvo;
-        Native.POINT _pt;
-        int _teclas;
+        // estado (sob _trava)
+        readonly Dictionary<IntPtr, Alvo> _alvos = new();
+        readonly Queue<(Alvo alvo, Native.POINT pt)> _sondar = new();
+        Alvo _atual;
         double _destino, _pos;
-        int _enviado;
-        bool _andando;
+        bool _andando, _novoGiro;
         readonly Stopwatch _relogio = new();
         double _ultimoMs;
 
         // explorer.exe por número de processo (relido a cada minuto: o Explorador pode ter reiniciado)
         readonly Dictionary<uint, bool> _ehExplorer = new();
         long _cacheDesde = Environment.TickCount64;
+
+        // diagnóstico (registro limitado: cada assinatura uma vez, no máximo 40 linhas por sessão do motor)
+        readonly HashSet<string> _visto = new();
+        int _linhasLog;
+        bool _primeiroGiro;
 
         static readonly HashSet<string> Xaml = new(StringComparer.Ordinal)
         {
@@ -63,16 +84,29 @@ namespace Utilo.Addons.ScrollSuave
             _op = op;
             _proc = Gancho;
             _linhaAnima = new Thread(Animar) { IsBackground = true, Name = "Utilo.ScrollSuave.Anima", Priority = ThreadPriority.AboveNormal };
+            _linhaAnima.SetApartmentState(ApartmentState.MTA);   // a Automação da Interface quer MTA fora da linha da tela
             _linhaAnima.Start();
-            _linhaGancho = new WorkerThread("Utilo.ScrollSuave.Gancho");
+            _linhaGancho = new WorkerThread("Utilo.ScrollSuave.Gancho");   // tem fila de mensagens própria (Dispatcher.Run)
             _linhaGancho.Invoke(() =>
             {
                 _gancho = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _proc, Native.GetModuleHandle(null), 0);
-                if (_gancho == IntPtr.Zero) Shell.Log("gancho do mouse falhou: " + Marshal.GetLastWin32Error());
+                if (_gancho == IntPtr.Zero) Shell.Log("gancho do mouse falhou: erro " + Marshal.GetLastWin32Error());
+                else Shell.Log("gancho do mouse instalado (agora, sem reiniciar nada); entrega: Automação da Interface");
             });
         }
 
         public void Atualizar(Opcoes op) => _op = op;
+
+        void Log(string chave, string msg)
+        {
+            lock (_visto)
+            {
+                if (_linhasLog >= 40) return;
+                if (chave != null && !_visto.Add(chave)) return;
+                _linhasLog++;
+            }
+            Shell.Log(msg);
+        }
 
         // ---------------- gancho (responde rápido, nunca espera) ----------------
 
@@ -90,54 +124,94 @@ namespace Utilo.Addons.ScrollSuave
         bool Pegar(IntPtr lParam)
         {
             var info = Marshal.PtrToStructure<Native.MSLLHOOKSTRUCT>(lParam);
-            // rolagem enviada por outro programa (ou por nós mesmos): passa direto, nunca entra em laço
+            // rolagem enviada por outro programa: passa direto, nunca entra em laço
             if ((info.flags & (Native.LLMHF_INJECTED | Native.LLMHF_LOWER_IL_INJECTED)) != 0) return false;
             var op = _op;
             if (op == null) return false;
+            if (!_primeiroGiro) { _primeiroGiro = true; Log(null, "gancho recebeu a primeira rolagem da roda"); }
             // Alt e Shift + roda têm usos próprios (rolagem de lado em vários programas): ficam com o Windows
             if (Native.Apertada(Native.VK_MENU) || Native.Apertada(Native.VK_SHIFT)) return false;
-            bool ctrl = Native.Apertada(Native.VK_CONTROL);
-            if (ctrl && op.IgnorarCtrl) return false; // Ctrl + roda: o zoom dos ícones do Explorador
+            if (Native.Apertada(Native.VK_CONTROL)) return false;   // Ctrl + roda: o zoom dos ícones do Explorador
             // arrastando alguma coisa: não mexe
             if (Native.Apertada(Native.VK_LBUTTON) || Native.Apertada(Native.VK_RBUTTON) || Native.Apertada(Native.VK_MBUTTON)) return false;
 
             var h = Native.WindowFromPoint(info.pt);
-            var sup = Classificar(h);
+            var sup = Classificar(h, out IntPtr raiz);
             bool pega = sup switch
             {
                 Superficie.Lista => op.Lista,
                 Superficie.Navegacao => op.Navegacao,
                 Superficie.Painel => op.Paineis,
-                _ => false,                         // fora do Explorador ou abas novas em XAML: rolagem do próprio Windows
+                _ => false,                         // fora do Explorador ou partes em XAML: rolagem do próprio Windows
             };
             if (!pega) return false;
-            short delta = unchecked((short)(info.mouseData >> 16));
+            short delta = unchecked((short)((info.mouseData >> 16) & 0xFFFF));
             if (delta == 0) return false;
-            Somar(h, info.pt, delta * op.Distancia, ctrl ? 0x0008 /*MK_CONTROL*/ : 0);
-            return true;
+
+            lock (_trava)
+            {
+                if (!_alvos.TryGetValue(h, out var a))
+                {
+                    // lista nova: esta rolagem fica com o Windows; a linha da animação procura o contêiner que rola
+                    if (_alvos.Count > 32) Limpar();
+                    a = new Alvo { Hwnd = h, Raiz = raiz };
+                    _alvos[h] = a;
+                    _sondar.Enqueue((a, info.pt));
+                    _acordar.Set();
+                    return false;
+                }
+                if (a.Estado != Estado.Suave) return false;
+                Somar(a, delta / 120.0 * a.PxPorClique * op.Distancia);
+                return true;
+            }
         }
 
-        Superficie Classificar(IntPtr h)
+        void Limpar()
         {
+            var mortos = new List<IntPtr>();
+            foreach (var kv in _alvos) if (!Native.IsWindow(kv.Key)) mortos.Add(kv.Key);
+            foreach (var k in mortos) _alvos.Remove(k);
+            if (_alvos.Count > 32) _alvos.Clear();
+        }
+
+        Superficie Classificar(IntPtr h, out IntPtr raiz)
+        {
+            raiz = IntPtr.Zero;
             if (h == IntPtr.Zero) return Superficie.Fora;
-            var raiz = Native.GetAncestor(h, Native.GA_ROOT);
-            if (raiz == IntPtr.Zero || Native.Classe(raiz) != "CabinetWClass") return Superficie.Fora;
+            raiz = Native.GetAncestor(h, Native.GA_ROOT);
+            if (raiz == IntPtr.Zero) return Superficie.Fora;
+            string rc = Native.Classe(raiz);
             Native.GetWindowThreadProcessId(raiz, out uint pid);
-            if (!EhExplorer(pid)) return Superficie.Fora;
+            bool explorer = EhExplorer(pid);
             string cls = Native.Classe(h);
-            if (Ignorar.Contains(cls)) return Superficie.Fora;
-            bool defView = false, arvore = cls == "SysTreeView32";
-            int n = 0;
-            for (var p = h; p != IntPtr.Zero && p != raiz && n < 16; p = Native.GetParent(p), n++)
+            if (!explorer || rc != "CabinetWClass")
             {
-                string c = p == h ? cls : Native.Classe(p);
-                if (Xaml.Contains(c)) return Superficie.Nativa;   // Início, Galeria e outras partes em XAML: já rolam suave sozinhas
-                if (c == "SHELLDLL_DefView") defView = true;
-                else if (c == "SysTreeView32") arvore = true;
+                // registra uma vez cada janela do explorer.exe que não é a do Explorador (barra, área de trabalho...)
+                if (explorer) Log("fora|" + rc + "|" + cls, $"fora do escopo: raiz {rc}, sob o mouse {cls}");
+                return Superficie.Fora;
             }
-            if (arvore) return Superficie.Navegacao;
-            if (defView && cls == "DirectUIHWND") return Superficie.Lista;
-            return Superficie.Painel;                             // painel de visualização ou de detalhes
+            Superficie s;
+            string cadeia = cls;
+            if (Ignorar.Contains(cls)) s = Superficie.Fora;
+            else
+            {
+                bool defView = false, arvore = cls == "SysTreeView32", xaml = false;
+                int n = 0;
+                for (var p = h; p != IntPtr.Zero && p != raiz && n < 16; p = Native.GetParent(p), n++)
+                {
+                    string c = p == h ? cls : Native.Classe(p);
+                    if (p != h) cadeia += " < " + c;
+                    if (Xaml.Contains(c)) xaml = true;
+                    if (c == "SHELLDLL_DefView") defView = true;
+                    else if (c == "SysTreeView32") arvore = true;
+                }
+                s = xaml ? Superficie.Nativa                   // Início, Galeria e outras partes em XAML: já rolam suave sozinhas
+                  : arvore ? Superficie.Navegacao
+                  : defView ? Superficie.Lista                 // lista de arquivos (DirectUIHWND dentro do SHELLDLL_DefView)
+                  : Superficie.Painel;                         // painel de visualização ou de detalhes
+            }
+            Log("cls|" + cadeia, $"Explorador: {cadeia} < CabinetWClass -> {s}");
+            return s;
         }
 
         bool EhExplorer(uint pid)
@@ -153,31 +227,26 @@ namespace Utilo.Addons.ScrollSuave
 
         // ---------------- rolagem ----------------
 
-        void Somar(IntPtr alvo, Native.POINT pt, double d, int teclas)
+        /// <summary>Soma um clique ao giro (sob _trava, na linha do gancho: só contas, quem mexe na lista é a animação).</summary>
+        void Somar(Alvo a, double d)
         {
-            lock (_trava)
+            if (a != _atual || !_andando)
             {
-                if (alvo != _alvo || !_andando)
-                {
-                    // outra lista: a anterior termina o que faltava de uma vez e a nova começa do zero
-                    if (_andando) Enviar((int)Math.Round(_destino) - _enviado);
-                    _alvo = alvo; _destino = _pos = 0; _enviado = 0;
-                }
-                _pt = pt; _teclas = teclas;
-                // virou o sentido: para na hora e vai para o outro lado (sem "elástico")
-                double falta = _destino - _pos;
-                if (falta != 0 && Math.Sign(falta) != Math.Sign(d)) _destino = _pos;
-                _destino += d;
-                if (!_andando)
-                {
-                    _andando = true;
-                    _relogio.Restart(); _ultimoMs = 0;
-                    // responde já neste clique: ~30% do caminho, como nas telas do Utilo
-                    _pos += (_destino - _pos) * 0.3;
-                    EnviarAte(_pos);
-                    _acordar.Set();
-                }
+                // outra lista: a anterior para onde está e a nova começa do zero
+                _atual = a; _destino = _pos = 0; _novoGiro = true;
             }
+            // virou o sentido: para na hora e vai para o outro lado (sem "elástico")
+            double falta = _destino - _pos;
+            if (falta != 0 && Math.Sign(falta) != Math.Sign(d)) _destino = _pos;
+            _destino += d;
+            if (!_andando)
+            {
+                _andando = true;
+                _relogio.Restart(); _ultimoMs = 0;
+                // responde já neste clique: ~30% do caminho, como nas telas do Utilo
+                _pos += (_destino - _pos) * 0.3;
+            }
+            _acordar.Set();
         }
 
         void Animar()
@@ -190,56 +259,116 @@ namespace Utilo.Addons.ScrollSuave
                     _acordar.WaitOne();
                     while (!_fim)
                     {
-                        Esperar(timer, 8);
+                        Sondar();
                         bool continua;
                         try { continua = Passo(); }
                         catch (Exception ex) { global::Utilo.Addons.Falha.Registrar(ex); lock (_trava) _andando = false; continua = false; }
                         if (!continua) break;
+                        Esperar(timer, 8);
                     }
                 }
             }
             finally { if (timer != IntPtr.Zero) CloseHandle(timer); }
         }
 
-        bool Passo()
+        /// <summary>Procura o contêiner que rola das listas novas (fora da trava: a Automação pode demorar).</summary>
+        void Sondar()
         {
-            lock (_trava)
+            while (true)
             {
-                if (!_andando) return false;
-                if (!Native.IsWindow(_alvo)) { _andando = false; return false; }   // a janela fechou ou o Explorador reiniciou
-                double agora = _relogio.Elapsed.TotalMilliseconds;
-                double dt = Math.Min(50, Math.Max(1, agora - _ultimoMs));
-                _ultimoMs = agora;
-                double falta = _destino - _pos;
-                if (Math.Abs(falta) < 0.5)
+                (Alvo a, Native.POINT pt) item;
+                lock (_trava) { if (_sondar.Count == 0) return; item = _sondar.Dequeue(); }
+                var a = item.a;
+                Rolador r = null; string motivo;
+                try { r = Rolador.Achar(item.pt, a.Raiz, out motivo); }
+                catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
+                { motivo = ex.GetType().Name + ": " + ex.Message; }
+                double escala = Math.Max(1, Native.GetDpiForWindow(a.Hwnd)) / 96.0;
+                // mesma conta da SmoothWheel: 16 px por linha, nas linhas por clique do Windows, na escala do monitor
+                double px = 16 * Native.LinhasPorClique() * escala;
+                lock (_trava)
                 {
-                    _pos = _destino;
-                    EnviarAte(_pos);
-                    _andando = false;
-                    return false;
+                    a.Rolador = r;
+                    a.PxPorClique = px;
+                    a.Estado = r != null ? Estado.Suave : Estado.Nativo;
                 }
-                _pos += falta * (1 - Math.Exp(-dt / Math.Max(10, _op?.Inercia ?? 55)));
-                EnviarAte(_pos);
-                return true;
+                Log(null, r != null
+                    ? $"lista {Native.Classe(a.Hwnd)} 0x{a.Hwnd.ToInt64():X}: suave por ScrollPattern em {r.Nome} ({px:0} px por clique)"
+                    : $"lista {Native.Classe(a.Hwnd)} 0x{a.Hwnd.ToInt64():X}: fica com a rolagem do Windows ({motivo})");
             }
         }
 
-        void EnviarAte(double pos)
+        bool Passo()
         {
-            int alvo = (int)Math.Round(pos);
-            int d = alvo - _enviado;
-            if (d == 0) return;
-            _enviado = alvo;
-            Enviar(d);
+            Alvo a; double pos; bool novo;
+            lock (_trava)
+            {
+                if (!_andando) return false;
+                a = _atual;
+                if (a == null || !Native.IsWindow(a.Hwnd)) { _andando = false; return false; }   // a janela fechou
+                double agora = _relogio.Elapsed.TotalMilliseconds;
+                double dt = Math.Min(50, Math.Max(1, agora - _ultimoMs));
+                _ultimoMs = agora;
+                if (!_novoGiro)
+                {
+                    double falta = _destino - _pos;
+                    if (Math.Abs(falta) < 0.5) { _pos = _destino; _andando = false; }
+                    else _pos += falta * (1 - Math.Exp(-dt / Math.Max(10, _op?.Inercia ?? 55)));
+                }
+                pos = _pos; novo = _novoGiro; _novoGiro = false;
+            }
+
+            var r = a.Rolador;
+            if (r == null) return Desistir(a, "sem contêiner");
+            try
+            {
+                if (novo && !r.Comecar(out string info))
+                {
+                    // não há o que rolar agora (pasta cabe inteira): termina o giro sem mexer
+                    Log("cabe|" + a.Hwnd, $"lista 0x{a.Hwnd.ToInt64():X}: {info}");
+                    lock (_trava) { _andando = false; }
+                    return false;
+                }
+                bool livre = r.Ir(pos, out double pct);
+                if (!a.Conferido && Math.Abs(pos) >= 1)
+                {
+                    // primeira vez nesta lista: confere se a posição pedida pegou mesmo
+                    double lido = r.Atual();
+                    a.Conferido = true;
+                    if (Math.Abs(lido - pct) > 2) return Desistir(a, $"posição não pegou (pedido {pct:0.##}%, ficou {lido:0.##}%)");
+                    Log(null, $"lista 0x{a.Hwnd.ToInt64():X}: conferido (pedido {pct:0.##}%, ficou {lido:0.##}%)");
+                }
+                if (!livre) lock (_trava) { _destino = _pos; }   // bateu no começo ou no fim: o resto do giro para aqui
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
+            {
+                // a lista foi refeita (outra pasta, troca de exibição): procura de novo na próxima rolagem
+                lock (_trava) { _alvos.Remove(a.Hwnd); }
+                return Desistir(a, ex.GetType().Name);
+            }
+            lock (_trava) return _andando;
         }
 
-        void Enviar(int d)
+        /// <summary>A lista não aceitou: devolve o que faltava como uma rolagem comum e deixa ela com o Windows.</summary>
+        bool Desistir(Alvo a, string motivo)
         {
-            if (d == 0 || _alvo == IntPtr.Zero) return;
-            d = Math.Clamp(d, short.MinValue, short.MaxValue);
-            var w = new IntPtr((long)(((uint)(ushort)(short)d << 16) | (uint)(ushort)_teclas));
-            var l = new IntPtr((long)(((uint)(ushort)(short)_pt.Y << 16) | (uint)(ushort)(short)_pt.X));
-            Native.PostMessage(_alvo, Native.WM_MOUSEWHEEL, w, l);
+            double resto;
+            lock (_trava)
+            {
+                resto = _destino - _pos;
+                _andando = false;
+                if (a.Estado == Estado.Suave && _alvos.ContainsKey(a.Hwnd)) a.Estado = Estado.Nativo;
+            }
+            Log(null, $"lista 0x{a.Hwnd.ToInt64():X}: volta para a rolagem do Windows ({motivo})");
+            int cliques = (int)Math.Round(resto / Math.Max(1, a.PxPorClique) * 120);
+            if (cliques != 0)
+            {
+                var w = new IntPtr((long)((uint)(ushort)(short)Math.Clamp(cliques, short.MinValue, short.MaxValue) << 16));
+                Native.GetCursorPos(out var pt);
+                var l = new IntPtr((long)(((uint)(ushort)(short)pt.Y << 16) | (uint)(ushort)(short)pt.X));
+                Native.PostMessage(a.Hwnd, Native.WM_MOUSEWHEEL, w, l);
+            }
+            return false;
         }
 
         // relógio fino do Windows (8 ms de verdade, sem mexer na resolução do sistema); sem ele, Sleep

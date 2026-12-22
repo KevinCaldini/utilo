@@ -93,7 +93,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <Grid Margin="18,2,16,8">
+            <Grid Margin="18,2,18,8">
                 <TextBlock x:Name="CountText" Text="Seus lembretes" FontSize="12" FontWeight="SemiBold" Foreground="#A8A8A8"/>
                 <TextBlock x:Name="CountNumber" HorizontalAlignment="Right" FontSize="12" Foreground="#7E7E7E"/>
             </Grid>

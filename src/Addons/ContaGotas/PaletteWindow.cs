@@ -633,7 +633,7 @@ namespace Utilo.Addons.ContaGotas
             {
                 Background = K.B("#2C2C2C"), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = K.B("#30FFFFFF"),
                 Child = new ScrollViewer { Content = list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Style = (Style)TryFindResource("OverlayScroll") }, Margin = new Thickness(8),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.35 }
+                // sem DropShadowEffect: em menu suspenso transparente a sombra é desenhada pelo processador e trava (CLAUDE.md)
             };
             ((Border)pop.Child).SetValue(TextElement.FontFamilyProperty, FontFamily);
             pop.IsOpen = true;

@@ -88,7 +88,7 @@
                 </Button>
             </Grid>
 
-            <Grid Grid.Row="1" Margin="18,2,16,8">
+            <Grid Grid.Row="1" Margin="18,2,18,8">
                 <TextBlock x:Name="CountText" Text="Seus atalhos" FontSize="12" FontWeight="SemiBold" Foreground="#A8A8A8"/>
                 <TextBlock x:Name="CountNumber" HorizontalAlignment="Right" FontSize="12" Foreground="#7E7E7E"/>
             </Grid>
@@ -103,7 +103,7 @@
                                         <Grid>
                                             <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
-                                            <ContentPresenter Margin="14,12,12,9"/>
+                                            <ContentPresenter Margin="14,12,14,9"/>
                                         </Grid>
                                     </u:HoverBorder>
                                     <ControlTemplate.Triggers>

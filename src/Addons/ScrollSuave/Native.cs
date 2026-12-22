@@ -33,6 +33,18 @@ namespace Utilo.Addons.ScrollSuave
         [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder name, ref int size);
 
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, out int value, uint ini);
+        public const uint SPI_GETWHEELSCROLLLINES = 0x0068;
+
+        /// <summary>Linhas por clique da roda nas opções do Windows (só leitura, sem aviso a ninguém); "uma tela" vira 3.</summary>
+        public static int LinhasPorClique()
+        {
+            if (!SystemParametersInfo(SPI_GETWHEELSCROLLLINES, 0, out int n, 0) || n <= 0 || n > 100) return 3;
+            return n;
+        }
+
         public static string Classe(IntPtr h)
         {
             var sb = new StringBuilder(64);

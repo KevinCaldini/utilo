@@ -102,7 +102,7 @@
             </Grid.RowDefinitions>
             <TextBox x:Name="Search" Margin="12,0,12,10" Style="{StaticResource SearchBox}" Tag="Pesquisar notas, arquivos e pastas"
                      TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
-            <Grid Grid.Row="1" Margin="12,0,10,6">
+            <Grid Grid.Row="1" Margin="12,0,12,6">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <a:EvenPanel>
                     <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Todas" Tag="all" IsChecked="True" GroupName="kind" Checked="OnKindChecked"/>
