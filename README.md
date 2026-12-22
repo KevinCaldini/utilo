@@ -94,6 +94,8 @@ Depois, na pasta do projeto, troque a parte pública que vai no instalador (só 
 openssl x509 -in ~/certificados/utilo.crt -outform der -out installer/utilo.cer
 ```
 
+Ao trocar de certificado, faça o instalador remover também o anterior (`CERT_ANTIGO` em `installer/utilo.nsi`): senão os PCs que já têm o Utilo continuam confiando nele.
+
 Guarde a senha num gerenciador de senhas. Nunca envie `.pfx`, `.key` ou senha para o Git.
 
 Sem certificado, `./build.sh --teste --sem-assinatura` gera um instalador só para o próprio PC: o Windows recusa o pacote e o Utilo fica apenas em "Mostrar mais opções".
