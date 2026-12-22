@@ -6,6 +6,7 @@
 #include <shlwapi.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include "NoteCommon.h"
 
 // {9FE3A781-A4A3-402E-8C2D-19DFE829D426}
@@ -13,6 +14,11 @@ static const CLSID CLSID_UtiloCommand = {0x9fe3a781, 0xa4a3, 0x402e, {0x8c, 0x2d
 
 // {5DF7C0DE-285B-46F7-B78D-54FA86F3F799}
 static const CLSID CLSID_UtiloNota = {0x5df7c0de, 0x285b, 0x46f7, {0xb7, 0x8d, 0x54, 0xfa, 0x86, 0xf3, 0xf7, 0x99}};
+
+// {9A1B3559-B17E-4603-9798-DF627C275A61}: o item "Utilo" que abre o submenu. Antes o próprio Windows montava esse grupo
+// (dois verbos do mesmo pacote) e desenhava o ícone a partir dos PNGs do pacote, reduzidos por ele: ficava serrilhado e com
+// franjas coloridas. Agora o item é nosso e usa o mesmo ícone do Utilo.exe (todos os tamanhos, 32 bits) do "Quem está usando?".
+static const CLSID CLSID_UtiloRaiz = {0x9a1b3559, 0xb17e, 0x4603, {0x97, 0x98, 0xdf, 0x62, 0x7c, 0x27, 0x5a, 0x61}};
 
 static HMODULE g_module = nullptr;
 static LONG g_objects = 0;
@@ -235,6 +241,80 @@ public:
     }
 };
 
+
+// ---------------- "Utilo" (submenu com os dois itens) ----------------
+
+class SubCommands : public IEnumExplorerCommand
+{
+    LONG _ref = 1;
+    std::vector<IExplorerCommand*> _items;
+    ULONG _pos = 0;
+public:
+    explicit SubCommands(std::vector<IExplorerCommand*> items) : _items(std::move(items)) { InterlockedIncrement(&g_objects); }
+    virtual ~SubCommands() { for (auto* c : _items) c->Release(); InterlockedDecrement(&g_objects); }
+
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        if (!ppv) return E_POINTER;
+        if (riid == IID_IUnknown || riid == __uuidof(IEnumExplorerCommand)) { *ppv = static_cast<IEnumExplorerCommand*>(this); AddRef(); return S_OK; }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    IFACEMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&_ref); }
+    IFACEMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&_ref); if (r == 0) delete this; return r; }
+
+    IFACEMETHODIMP Next(ULONG count, IExplorerCommand** out, ULONG* fetched) override
+    {
+        if (!out) return E_POINTER;
+        ULONG n = 0;
+        while (n < count && _pos < _items.size()) { out[n] = _items[_pos++]; out[n]->AddRef(); n++; }
+        if (fetched) *fetched = n;
+        return n == count ? S_OK : S_FALSE;
+    }
+    IFACEMETHODIMP Skip(ULONG count) override { _pos = (ULONG)std::min<size_t>(_items.size(), _pos + count); return _pos < _items.size() ? S_OK : S_FALSE; }
+    IFACEMETHODIMP Reset() override { _pos = 0; return S_OK; }
+    IFACEMETHODIMP Clone(IEnumExplorerCommand** out) override { if (out) *out = nullptr; return E_NOTIMPL; }
+};
+
+class RootCommand : public IExplorerCommand
+{
+    LONG _ref = 1;
+public:
+    RootCommand() { InterlockedIncrement(&g_objects); }
+    virtual ~RootCommand() { InterlockedDecrement(&g_objects); }
+
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        if (!ppv) return E_POINTER;
+        if (riid == IID_IUnknown || riid == __uuidof(IExplorerCommand)) { *ppv = static_cast<IExplorerCommand*>(this); AddRef(); return S_OK; }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    IFACEMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&_ref); }
+    IFACEMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&_ref); if (r == 0) delete this; return r; }
+
+    IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override { return SHStrDupW(L"Utilo", name); }
+    // o mesmo ícone (recurso do Utilo.exe, índice 0) que já aparece nítido no "Quem está usando?"
+    IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) override { return SHStrDupW((ExePath() + L",0").c_str(), icon); }
+    IFACEMETHODIMP GetToolTip(IShellItemArray*, LPWSTR* tip) override { *tip = nullptr; return E_NOTIMPL; }
+    IFACEMETHODIMP GetCanonicalName(GUID* guid) override { *guid = CLSID_UtiloRaiz; return S_OK; }
+    IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state) override { *state = ECS_ENABLED; return S_OK; }
+    IFACEMETHODIMP GetFlags(EXPCMDFLAGS* flags) override { *flags = ECF_HASSUBCOMMANDS; return S_OK; }
+    IFACEMETHODIMP Invoke(IShellItemArray*, IBindCtx*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP EnumSubCommands(IEnumExplorerCommand** e) override
+    {
+        if (!e) return E_POINTER;
+        *e = nullptr;
+        auto* nota = new (std::nothrow) NoteCommand();
+        auto* quem = new (std::nothrow) UtiloCommand();
+        if (!nota || !quem) { if (nota) nota->Release(); if (quem) quem->Release(); return E_OUTOFMEMORY; }
+        auto* en = new (std::nothrow) SubCommands({nota, quem});
+        if (!en) { nota->Release(); quem->Release(); return E_OUTOFMEMORY; }
+        *e = en;
+        return S_OK;
+    }
+};
+
 template <class T>
 class Factory : public IClassFactory
 {
@@ -272,7 +352,8 @@ extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID riid, void
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
     IClassFactory* f = nullptr;
-    if (clsid == CLSID_UtiloCommand) f = new (std::nothrow) Factory<UtiloCommand>();
+    if (clsid == CLSID_UtiloRaiz) f = new (std::nothrow) Factory<RootCommand>();
+    else if (clsid == CLSID_UtiloCommand) f = new (std::nothrow) Factory<UtiloCommand>();
     else if (clsid == CLSID_UtiloNota) f = new (std::nothrow) Factory<NoteCommand>();
     else return CLASS_E_CLASSNOTAVAILABLE;
     if (!f) return E_OUTOFMEMORY;

@@ -12,31 +12,31 @@ namespace Utilo.Addons.MesaLimpa
     /// Uma caixinha de número compacta (do tamanho de uma linha comum): parada, mostra só o valor. Girando a roda do
     /// mouse em cima dela (sem clicar antes; a lista de fora não rola), o número rola para cima ou para baixo e os
     /// vizinhos (o anterior acima, o próximo abaixo) aparecem por um instante, sumindo de novo ~500 ms depois que a
-    /// roda para. Clicar abre a digitação (Enter confirma, Esc cancela). Dá a volta (59 → 00).
+    /// roda para. Sem digitação: clicar na metade de cima volta um (o vizinho de cima), na de baixo avança um (para touchpad e acessibilidade).
+    /// Os segundos dão a volta (59 → 00); os minutos param nas pontas (0 e 120), sem pular de um extremo ao outro.
     /// </summary>
     sealed class Caixa : Grid
     {
         static readonly Brush Fundo = Congelar(new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)));
         static readonly Brush FundoHover = Congelar(new SolidColorBrush(Color.FromArgb(0x22, 255, 255, 255)));
         static readonly Brush Borda = Congelar(new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)));
-        static readonly Brush Acento = Congelar(new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)));
         static readonly Brush Vizinho = Congelar(new SolidColorBrush(Color.FromRgb(0xB0, 0xB0, 0xB0)));
 
         readonly int _count;
+        readonly bool _volta;
         readonly Border _box;
         readonly TextBlock _txt, _ant, _prox;
         readonly TranslateTransform _rola = new();
         readonly DispatcherTimer _some;
-        TextBox _edit;
         int _value;
 
         public event Action Changed;
 
         static Brush Congelar(Brush b) { b.Freeze(); return b; }
 
-        public Caixa(int count)
+        public Caixa(int count, bool volta)
         {
-            _count = count;
+            _count = count; _volta = volta;
             Width = 40; Height = 28;
             ClipToBounds = false;
             _box = new Border { CornerRadius = new CornerRadius(5), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
@@ -54,8 +54,9 @@ namespace Utilo.Addons.MesaLimpa
             SmoothWheel.SetOwnWheel(this, true);
             _box.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(_box, FundoHover);
             _box.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(_box, Fundo);
-            _box.MouseWheel += (_, e) => { e.Handled = true; if (_edit == null) Passo(e.Delta < 0 ? 1 : -1); };
-            _box.MouseLeftButtonUp += (_, e) => { e.Handled = true; Editar(); };
+            // a roda fica só com a caixa (Handled): a página de fora não rola enquanto o valor é ajustado
+            _box.MouseWheel += (_, e) => { e.Handled = true; Passo(e.Delta < 0 ? 1 : -1); };
+            _box.MouseLeftButtonUp += (_, e) => { e.Handled = true; Passo(e.GetPosition(_box).Y < _box.ActualHeight / 2 ? -1 : 1); };
             Mostrar();
         }
 
@@ -69,19 +70,21 @@ namespace Utilo.Addons.MesaLimpa
         public int Value
         {
             get => _value;
-            set { _value = ((value % _count) + _count) % _count; Mostrar(); }
+            set { _value = _volta ? ((value % _count) + _count) % _count : Math.Clamp(value, 0, _count - 1); Mostrar(); }
         }
 
         void Mostrar()
         {
             _txt.Text = _value.ToString("00");
-            _ant.Text = ((_value - 1 + _count) % _count).ToString("00");
-            _prox.Text = ((_value + 1) % _count).ToString("00");
+            _ant.Text = !_volta && _value == 0 ? "" : ((_value - 1 + _count) % _count).ToString("00");
+            _prox.Text = !_volta && _value == _count - 1 ? "" : ((_value + 1) % _count).ToString("00");
         }
 
         void Passo(int d)
         {
+            int antes = _value;
             Value = _value + d;
+            if (_value == antes) return;   // na ponta (minutos): nada muda
             // o número novo entra rolando do lado de onde veio
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             _rola.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(d * 12, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
@@ -97,52 +100,13 @@ namespace Utilo.Addons.MesaLimpa
             _prox.BeginAnimation(OpacityProperty, anim);
         }
 
-        /// <summary>Digitação do número direto na caixa.</summary>
-        void Editar()
-        {
-            if (_edit != null) return;
-            _edit = new TextBox
-            {
-                Text = _value.ToString("00"), FontSize = 14, FontWeight = FontWeights.SemiBold, MaxLength = 3,
-                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.White, CaretBrush = Acento,
-                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(0),
-            };
-            _edit.PreviewTextInput += (_, e) => e.Handled = !int.TryParse(e.Text, out int _);
-            _edit.KeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Enter) { Fechar(true); e.Handled = true; }
-                else if (e.Key == Key.Escape) { Fechar(false); e.Handled = true; }
-            };
-            _edit.LostKeyboardFocus += (_, __) => Fechar(true);
-            _box.BorderBrush = Acento;
-            ((Grid)_box.Child).Children.Add(_edit);
-            _txt.Visibility = Visibility.Hidden;
-            Window.GetWindow(this)?.Activate();
-            _edit.Focus();
-            _edit.SelectAll();
-        }
-
-        void Fechar(bool salvar)
-        {
-            if (_edit == null) return;
-            var e = _edit;
-            _edit = null;
-            if (salvar && int.TryParse(e.Text, out int v))
-            {
-                v = Math.Clamp(v, 0, _count - 1);
-                if (v != _value) { _value = v; Mostrar(); Changed?.Invoke(); }
-            }
-            ((Grid)_box.Child).Children.Remove(e);
-            _txt.Visibility = Visibility.Visible;
-            _box.BorderBrush = Borda;
-        }
     }
 
     /// <summary>Tempo em minutos (0 a 120) e segundos (0 a 59), compacto: [05] min : [00] seg. Mínimo de 15 s.</summary>
     sealed class TempoPicker : StackPanel
     {
         public const int Minimo = 15;
-        readonly Caixa _m = new(121), _s = new(60);
+        readonly Caixa _m = new(121, false), _s = new(60, true);
         public event Action Changed;
         /// <summary>Aceita 0:00 ("não bloqueia"). Sem isso, o mínimo é 15 s.</summary>
         public bool PermiteZero { get; init; }

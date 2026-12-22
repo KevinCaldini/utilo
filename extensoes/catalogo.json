@@ -306,6 +306,40 @@
       "tamanho": 34361
     },
     {
+      "id": "scrollsuave",
+      "assembly": "Utilo.ScrollSuave.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Scroll Suave no Explorador",
+      "resumo": "A roda do mouse desliza no Explorador, com a mesma sensação das telas do Utilo.",
+      "detalhes": "No Explorador de Arquivos, cada clique da roda deixa de saltar 3 linhas de uma vez: a lista desliza, rápida no começo e freando no fim, como nas telas do Utilo. Vale na lista de arquivos de todas as abas, no painel lateral e nos painéis de detalhes e visualização. Ctrl + roda continua mudando o tamanho dos ícones. Funciona por fora do Explorador, sem alterar nada no Windows.",
+      "glyph": "M10,2.5 V17.5 M6.5,6 L10,2.5 L13.5,6 M6.5,14 L10,17.5 L13.5,14",
+      "icone": [
+        [
+          "M4.5,3.5 H15.5 A2,2 0 0 1 17.5,5.5 V14.5 A2,2 0 0 1 15.5,16.5 H4.5 A2,2 0 0 1 2.5,14.5 V5.5 A2,2 0 0 1 4.5,3.5 Z",
+          "g"
+        ],
+        [
+          "M5.5,6.5 H12 A0.7,0.7 0 0 1 12,7.9 H5.5 A0.7,0.7 0 0 1 5.5,6.5 Z",
+          "w"
+        ],
+        [
+          "M5.5,9.3 H12 A0.7,0.7 0 0 1 12,10.7 H5.5 A0.7,0.7 0 0 1 5.5,9.3 Z",
+          "w"
+        ],
+        [
+          "M5.5,12.1 H10 A0.7,0.7 0 0 1 10,13.5 H5.5 A0.7,0.7 0 0 1 5.5,12.1 Z",
+          "w"
+        ],
+        [
+          "M14.8,6 L16.4,8.2 H13.2 Z M14.8,14 L16.4,11.8 H13.2 Z",
+          "w"
+        ]
+      ],
+      "cor": "#F5B83D",
+      "categoria": "explorador"
+    },
+    {
       "id": "microfone",
       "assembly": "Utilo.Microfone.dll",
       "versao": "1.0.3",

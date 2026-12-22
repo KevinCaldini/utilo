@@ -48,6 +48,12 @@ Como fazer:
     cartão) para o fim da rolagem parar no recorte, com o mesmo espaço das laterais.
 - Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
   `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
+- A barra fina fica **centrada** na faixa de 12 px da direita (mesma folga dos dois lados do cartão). Não ponha
+  margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
+- Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
+  não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
+- Enquanto a `SmoothWheel` rola, `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
+  em cache obrigaria a refazer a imagem inteira a cada quadro).
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 

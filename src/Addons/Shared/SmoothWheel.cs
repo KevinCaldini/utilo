@@ -42,14 +42,22 @@ namespace Utilo.Addons
             DependencyProperty.RegisterAttached("OwnWheel", typeof(bool), typeof(SmoothWheel), new PropertyMetadata(false));
         public static void SetOwnWheel(DependencyObject d, bool v) => d.SetValue(OwnWheelProperty, v);
 
+        /// <summary>Intervalo entre cliques da roda que ainda conta como o mesmo giro (ms).</summary>
+        const double Continuidade = 450;
+
         void OnWheel(object sender, MouseWheelEventArgs e)
         {
             if (e.Handled) return;
             // a rolagem anterior ficou sem quadros (janela escondida, desenho parado): recomeça do zero, sem deixar a lista
             // sem cliques nem a roda presa numa lista antiga
             if (_running && _clock.Elapsed.TotalMilliseconds - _lastMs > 250) Stop();
-            for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-                if ((bool)d.GetValue(OwnWheelProperty)) return;
+            // controle que usa a roda sozinho (seletor de min:seg): só fica com a roda quando a página NÃO está rolando.
+            // No meio de um giro (a página andando ou parou há pouco), o seletor que passa debaixo do mouse não rouba a
+            // roda: antes ele pegava os cliques seguintes, a página travava e o valor do seletor mudava sem querer
+            bool continuando = _running || (DateTime.Now - LastWheel).TotalMilliseconds < Continuidade;
+            if (!continuando)
+                for (var d = e.OriginalSource as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                    if ((bool)d.GetValue(OwnWheelProperty)) return;
             // rolando agora (itens sem hover): a roda continua indo para a mesma lista
             var sv = _running && _semHover != null && _sv != null ? _sv : FindParent<ScrollViewer>(e.OriginalSource as DependencyObject);
             // lista interna que já chegou no fim: a roda passa para a lista de fora
@@ -81,6 +89,7 @@ namespace Utilo.Addons
                 Place(sv, _pos);
                 // enquanto rola, os itens sob o mouse não trocam de destaque: cada troca refaria a imagem da lista
                 // inteira em cache (com o hover animado, a cada quadro). Volta ao parar.
+                Hover.Pausado = true;
                 if (sv.Content is UIElement c) { _semHover = c; c.IsHitTestVisible = false; c.IsVisibleChanged += SoltarAoSumir; }
                 CompositionTarget.Rendering += OnFrame;
             }
@@ -165,6 +174,7 @@ namespace Utilo.Addons
             CompositionTarget.Rendering -= OnFrame;
             if (_semHover != null) { _semHover.IsVisibleChanged -= SoltarAoSumir; _semHover.IsHitTestVisible = true; _semHover = null; }
             SoltarCache();
+            Hover.Pausado = false;
         }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject

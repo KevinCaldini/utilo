@@ -200,7 +200,7 @@
                                     <Thumb>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <u:HoverBorder x:Name="T" CornerRadius="1.5" Background="#80FFFFFF" Width="3" HorizontalAlignment="Right" Margin="0,2,3,2"/>
+                                                <u:HoverBorder x:Name="T" CornerRadius="1.5" Background="#80FFFFFF" Width="3" HorizontalAlignment="Center" Margin="0,2,0,2"/>
                                                 <ControlTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
                                                         <Setter TargetName="T" Property="Width" Value="6"/>

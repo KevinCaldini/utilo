@@ -104,10 +104,10 @@ namespace Utilo.Addons
             var c = Conteudo();
             double l = Lado(c, out bool pad);
             if (l <= 0) return;
-            // lista virtualizada (o painel rola sozinho): a margem do ItemsPresenter fica parada, fora da rolagem;
-            // ela é o próprio respiro, então é igual ao recuo e o recorte começa logo acima dela
-            bool painelRola = c is ItemsPresenter && (Child as ScrollContentPresenter)?.CanContentScroll == true;
-            double fim = painelRola ? l : Math.Max(0, l - Ultimo(c, pad));
+            // uma camada só de respiro: a margem de baixo da página some no lugar do recuo do recorte, descontando a margem
+            // de baixo do último cartão (6). Vale também para lista virtualizada (o painel rola sozinho e a margem do
+            // ItemsPresenter fica parada): no fim, o último cartão para exatamente na borda arredondada do recorte
+            double fim = Math.Max(0, l - Ultimo(c, pad));
             if (pad)
             {
                 var b = (Border)c;
