@@ -3,7 +3,7 @@
     {
       "id": "historico",
       "assembly": "Utilo.Historico.dll",
-      "versao": "1.1.0",
+      "versao": "1.2.0",
       "abre": true,
       "titulo": "Histórico da área de transferência",
       "resumo": "Tudo o que você copia fica guardado, com pesquisa e filtros.",
@@ -38,12 +38,13 @@
       ],
       "cor": "#2B7BE4",
       "categoria": "produtividade",
-      "tamanho": 57836
+      "tamanho": 65009,
+      "sha256": "acbf74c437de40a824c9887f8b6703343c6c0d2855b4dad56d9d67b22e70bbab"
     },
     {
       "id": "historicopc",
       "assembly": "Utilo.HistoricoPC.dll",
-      "versao": "1.1.0",
+      "versao": "1.1.1",
       "abre": true,
       "titulo": "Histórico do PC",
       "resumo": "O que foi criado, baixado, renomeado, movido ou apagado no PC.",
@@ -66,12 +67,13 @@
       ],
       "cor": "#14A39A",
       "categoria": "ferramentas",
-      "tamanho": 78542
+      "tamanho": 83252,
+      "sha256": "8bbefde2fa37abf105f4bfd40bce5ce8827a09490eda1417ad1de4bcaafd8345"
     },
     {
       "id": "prateleira",
       "assembly": "Utilo.Prateleira.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": true,
       "titulo": "Prateleira",
       "resumo": "Guarde arquivos, prints, links e textos para depois.",
@@ -90,12 +92,13 @@
       ],
       "cor": "#2FA8E8",
       "categoria": "produtividade",
-      "tamanho": 58863
+      "tamanho": 63451,
+      "sha256": "46d79987d0bd9d6a6ca66ffe36ee53bd4bdae10d00ed3d3a63d7107266813b9b"
     },
     {
       "id": "atalhos",
       "assembly": "Utilo.Atalhos.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": true,
       "titulo": "Atalhos de texto",
       "resumo": "Digite um código como /mcd e ele vira o texto que você salvou.",
@@ -145,12 +148,13 @@
       ],
       "cor": "#687789",
       "categoria": "produtividade",
-      "tamanho": 55246
+      "tamanho": 58821,
+      "sha256": "4ba57348b41ee42bdd6977d6e5409c7ac7240fe4e4cb8f6bdadc20405a513825"
     },
     {
       "id": "notas",
       "assembly": "Utilo.Notas.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": true,
       "titulo": "Notas em arquivos e pastas",
       "resumo": "Deixe um recado em qualquer arquivo ou pasta.",
@@ -176,12 +180,13 @@
       ],
       "cor": "#F2C230",
       "categoria": "explorador",
-      "tamanho": 60660
+      "tamanho": 64588,
+      "sha256": "b1344689f234ed7a2670709503054f111f44e3fa989eb4becad5bea175fff6fe"
     },
     {
       "id": "cartao",
       "assembly": "Utilo.Cartao.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "titulo": "Cartão do arquivo",
       "resumo": "Tipo, tamanho, autor, nota e de onde veio ao parar o mouse.",
       "detalhes": "Parou o mouse em um arquivo ou pasta, aparece um cartão com o tipo, o tamanho, o autor, a nota com o prazo e de onde ele veio (site, WhatsApp, e-mail ou pendrive).",
@@ -210,12 +215,13 @@
       ],
       "cor": "#13A9C4",
       "categoria": "explorador",
-      "tamanho": 62074
+      "tamanho": 65264,
+      "sha256": "56551bbc9257c35cd201d6a32355c51f42df4ce97b560faf9334f2add1f57e18"
     },
     {
       "id": "espiar",
       "assembly": "Utilo.Espiar.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "titulo": "Espiar com a barra de espaço",
       "resumo": "Prévia de qualquer arquivo apertando Espaço no Explorador.",
       "detalhes": "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia grande, sem abrir o programa. Espaço de novo fecha.",
@@ -241,12 +247,13 @@
       ],
       "cor": "#3D7BF0",
       "categoria": "explorador",
-      "tamanho": 315515
+      "tamanho": 320405,
+      "sha256": "01381856af9642d04d10f25a7b0b17f06a4ac28067c3f930f9ef07005df10c61"
     },
     {
       "id": "colar",
       "assembly": "Utilo.Colar.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "titulo": "Colar print como arquivo",
       "resumo": "Ctrl + V numa pasta cria um .png com a imagem copiada.",
       "detalhes": "Com uma imagem copiada (um print, por exemplo), aperte Ctrl + V numa pasta do Explorador e o Utilo cria um arquivo .png ali.",
@@ -276,12 +283,13 @@
       ],
       "cor": "#2EA44F",
       "categoria": "explorador",
-      "tamanho": 17718
+      "tamanho": 22042,
+      "sha256": "f8c682f7f57f2a646a7921a1eb001f43b0cf144d0d1efb7825264b827f18b7f7"
     },
     {
       "id": "copia",
       "assembly": "Utilo.Copia.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "titulo": "Cópia confiável",
       "resumo": "Copie arquivos com pausa, sem parar nos erros e com conferência.",
       "detalhes": "Copie arquivos e aperte Ctrl + Shift + V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
@@ -303,12 +311,49 @@
       ],
       "cor": "#5B6CEB",
       "categoria": "explorador",
-      "tamanho": 32579
+      "tamanho": 36509,
+      "sha256": "16d11b6f0a918295142f4e5d744a20ba63d29f2bccf5d5395d0270d01dcc73ce"
+    },
+    {
+      "id": "scrollsuave",
+      "assembly": "Utilo.ScrollSuave.dll",
+      "versao": "1.0.0",
+      "abre": false,
+      "titulo": "Scroll Suave no Explorador",
+      "resumo": "A roda do mouse desliza no Explorador, com a mesma sensação das telas do Utilo.",
+      "detalhes": "No Explorador de Arquivos, cada clique da roda deixa de saltar 3 linhas de uma vez: a lista desliza, rápida no começo e freando no fim, como nas telas do Utilo. Vale na lista de arquivos de todas as abas e nos painéis de detalhes e visualização; acelera quando você gira a roda rápido. Ctrl + roda continua mudando o tamanho dos ícones. Funciona por fora do Explorador, sem alterar nada no Windows.",
+      "glyph": "M10,2.5 V17.5 M6.5,6 L10,2.5 L13.5,6 M6.5,14 L10,17.5 L13.5,14",
+      "icone": [
+        [
+          "M4.5,3.5 H15.5 A2,2 0 0 1 17.5,5.5 V14.5 A2,2 0 0 1 15.5,16.5 H4.5 A2,2 0 0 1 2.5,14.5 V5.5 A2,2 0 0 1 4.5,3.5 Z",
+          "g"
+        ],
+        [
+          "M5.5,6.5 H12 A0.7,0.7 0 0 1 12,7.9 H5.5 A0.7,0.7 0 0 1 5.5,6.5 Z",
+          "w"
+        ],
+        [
+          "M5.5,9.3 H12 A0.7,0.7 0 0 1 12,10.7 H5.5 A0.7,0.7 0 0 1 5.5,9.3 Z",
+          "w"
+        ],
+        [
+          "M5.5,12.1 H10 A0.7,0.7 0 0 1 10,13.5 H5.5 A0.7,0.7 0 0 1 5.5,12.1 Z",
+          "w"
+        ],
+        [
+          "M14.8,6 L16.4,8.2 H13.2 Z M14.8,14 L16.4,11.8 H13.2 Z",
+          "w"
+        ]
+      ],
+      "cor": "#F5B83D",
+      "categoria": "explorador",
+      "tamanho": 51419,
+      "sha256": "c39dd6b0780ad6722e410ceed9bb3973dbd4bc64e6114ec0223253dbbf9563ee"
     },
     {
       "id": "microfone",
       "assembly": "Utilo.Microfone.dll",
-      "versao": "1.0.3",
+      "versao": "1.0.4",
       "titulo": "Microfone na barra de tarefas",
       "resumo": "Volume, mudo e troca da entrada de áudio perto do relógio.",
       "detalhes": "Um ícone de microfone perto do relógio com volume, mudo e a lista de entradas de áudio para trocar com um clique.",
@@ -333,12 +378,13 @@
       ],
       "cor": "#8462E8",
       "categoria": "ferramentas",
-      "tamanho": 43894
+      "tamanho": 48274,
+      "sha256": "eb38da4d50948db5407f203721ab19928b65200ad59d68c2bd4bf41fae547f56"
     },
     {
       "id": "contagotas",
       "assembly": "Utilo.ContaGotas.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": true,
       "titulo": "Conta-gotas e paletas",
       "resumo": "Capture cores da tela e organize em pastas com os códigos prontos.",
@@ -365,12 +411,13 @@
       "cor": "#F2792B",
       "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 57897
+      "tamanho": 61534,
+      "sha256": "2acddfd2b72c92e36a977c62c5f62f1cd017610e733ce9c5ba7c4518fd0d3ab7"
     },
     {
       "id": "colagem",
       "assembly": "Utilo.Colagem.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": false,
       "titulo": "Colagem inteligente",
       "resumo": "O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha.",
@@ -404,12 +451,13 @@
       ],
       "cor": "#6BB82E",
       "categoria": "produtividade",
-      "tamanho": 21466
+      "tamanho": 25726,
+      "sha256": "274eea3e342b02d4a391161bd8d45ace4ee27e06576bb38fd56748f41728e39c"
     },
     {
       "id": "pip",
       "assembly": "Utilo.Pip.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": true,
       "titulo": "PiP de qualquer janela",
       "resumo": "Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo.",
@@ -432,12 +480,13 @@
       "cor": "#4A7FC8",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 35087
+      "tamanho": 38856,
+      "sha256": "0446e98322e4dae6661f2651793437b8bcfa487a04c612ad447a1995bdc213c3"
     },
     {
       "id": "caixas",
       "assembly": "Utilo.Caixas.dll",
-      "versao": "1.0.2",
+      "versao": "1.0.3",
       "abre": true,
       "titulo": "Pastas",
       "resumo": "Pastas na grade de ícones da área de trabalho, com atalhos clicáveis direto.",
@@ -495,12 +544,13 @@
       ],
       "cor": "#F5B83D",
       "categoria": "area",
-      "tamanho": 62787
+      "tamanho": 94297,
+      "sha256": "f6035858605cd814e6c3e6e746904fa5ed540db758966c1f3526e11d5fb6c292"
     },
     {
       "id": "temporeverso",
       "assembly": "Utilo.TempoReverso.dll",
-      "versao": "1.1.0",
+      "versao": "1.1.1",
       "abre": true,
       "titulo": "Tempo Reverso",
       "resumo": "Ctrl+Shift+T em qualquer lugar: reabra o que fechou e desfaça o que mudou.",
@@ -524,12 +574,13 @@
       "cor": "#4F6BED",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 61976
+      "tamanho": 70109,
+      "sha256": "41c636f0b412030a0f2dcf6e16a29a6c2c0bb44473e5c76b0184c50673a37777"
     },
     {
       "id": "lembretes",
       "assembly": "Utilo.Lembretes.dll",
-      "versao": "1.0.3",
+      "versao": "1.0.4",
       "abre": true,
       "titulo": "Lembretes",
       "resumo": "Avisa na hora marcada, com notificação do Windows e leitura em voz alta.",
@@ -555,12 +606,13 @@
       ],
       "cor": "#E5484D",
       "categoria": "produtividade",
-      "tamanho": 63590
+      "tamanho": 67502,
+      "sha256": "72cc1045a8ab8380fdd39471931b583aaa412ad96c072219ab1b6e5cde2b3f58"
     },
     {
       "id": "moldura",
       "assembly": "Utilo.Moldura.dll",
-      "versao": "1.0.1",
+      "versao": "1.0.2",
       "abre": true,
       "titulo": "Moldura e Bordas Arredondadas de Tela",
       "resumo": "Moldura fina e cantos arredondados em volta da tela, sem cobrir a barra de tarefas.",
@@ -582,12 +634,13 @@
       ],
       "cor": "#5B6CF0",
       "categoria": "area",
-      "tamanho": 62841
+      "tamanho": 70417,
+      "sha256": "61b5c82a6616dc16d1d359e666cbaee45391bacaae083a59943e0f839f623311"
     },
     {
       "id": "cursores",
       "assembly": "Utilo.Cursores.dll",
-      "versao": "1.0.1",
+      "versao": "1.0.2",
       "abre": true,
       "titulo": "Cursores do Windows 11",
       "resumo": "Cursores modernos sem cauda, em 6 estilos, 3 tamanhos e nas cores que você quiser.",
@@ -605,12 +658,13 @@
       ],
       "cor": "#4CC2FF",
       "categoria": "visual",
-      "tamanho": 99283
+      "tamanho": 103219,
+      "sha256": "a110994f013a5ba570da7f8c6a275059a9bd339174e5eedd1bc9eb2c4d046872"
     },
     {
       "id": "animacoes",
       "assembly": "Utilo.Animacoes.dll",
-      "versao": "1.0.1",
+      "versao": "1.0.2",
       "abre": true,
       "titulo": "Animações",
       "resumo": "Animações rápidas ao mover itens para a lixeira e ao capturar a tela.",
@@ -628,12 +682,13 @@
       ],
       "cor": "#A78BFA",
       "categoria": "visual",
-      "tamanho": 77426
+      "tamanho": 81010,
+      "sha256": "a32e6bf89580cf982ac8213b3c1e90f2b2bf3b22cd02c583fc7663b9f222518a"
     },
     {
       "id": "dispositivos",
       "assembly": "Utilo.Dispositivos.dll",
-      "versao": "1.0.1",
+      "versao": "1.0.2",
       "abre": true,
       "titulo": "Prévia de Dispositivos",
       "resumo": "Veja um site em até 4 celulares, tablets e notebooks flutuando na tela.",
@@ -663,12 +718,13 @@
       ],
       "cor": "#22B8CF",
       "categoria": "ferramentas",
-      "tamanho": 377104
+      "tamanho": 380396,
+      "sha256": "8a39aea5e950e51cc4daf860fd4541821e97c5c6bf47e4e265fd3c04a0bb148d"
     },
     {
       "id": "mesalimpa",
       "assembly": "Utilo.MesaLimpa.dll",
-      "versao": "1.1.0",
+      "versao": "1.2.0",
       "abre": true,
       "titulo": "Tela de Descanso",
       "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio, timer, música e downloads.",
@@ -695,12 +751,13 @@
       ],
       "cor": "#7DD3FC",
       "categoria": "area",
-      "tamanho": 91458
+      "tamanho": 93288,
+      "sha256": "b6f155386cc55cbfc0aa96528c71b03cea4cdfec07c1c9ed53d30c31a1b81bbd"
     },
     {
       "id": "clima",
       "assembly": "Utilo.Clima.dll",
-      "versao": "1.1.0",
+      "versao": "1.1.1",
       "abre": true,
       "titulo": "Clima na Tela",
       "resumo": "Neve, chuva, folhas ou vaga-lumes na tela, acumulando em cima da barra de tarefas.",
@@ -718,7 +775,8 @@
       ],
       "cor": "#60A5FA",
       "categoria": "visual",
-      "tamanho": 745116
+      "tamanho": 752061,
+      "sha256": "87d782cb10faf592e1c580309c195918da845d0148b8124c8d94608e6d5fb7c7"
     }
   ]
 }

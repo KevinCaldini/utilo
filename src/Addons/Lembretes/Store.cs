@@ -150,8 +150,7 @@ namespace Utilo.Addons.Lembretes
 
         public static void Load()
         {
-            try { if (File.Exists(ListPath)) Items = JsonSerializer.Deserialize<List<Reminder>>(File.ReadAllText(ListPath), Json) ?? new(); }
-            catch (Exception ex) { Shell.Log("ler lembretes: " + ex.Message); Items = new(); }
+            Items = Disk.Load<List<Reminder>>(ListPath, Json) ?? new();
         }
 
         public static void Save(bool notify = true)

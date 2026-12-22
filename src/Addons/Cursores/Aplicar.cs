@@ -17,19 +17,12 @@ namespace Utilo.Addons.Cursores
     /// </summary>
     static class Aplicar
     {
-        const string Key = @"Control Panel\Cursors";
-        const string SchemeName = "Utilo";
-        static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "Cursores");
-        static string BackupFile => Path.Combine(Disk.AppData("Cursores"), "originais.json");
+        const string Key = Originais.Key;
+        const string SchemeName = Originais.SchemeName;
+        static string Root => Originais.Root;
+        static string BackupFile => Originais.BackupFile;
         static readonly SemaphoreSlim _gate = new(1, 1);
         static int _seq;
-
-        sealed class Backup
-        {
-            public Dictionary<string, string> Values { get; set; } = new();
-            public string Scheme { get; set; }
-            public int? SchemeSource { get; set; }
-        }
 
         /// <summary>Gera e aplica (fora da tela: leva um instante). Só o pedido mais novo chega ao Windows.</summary>
         public static Task<bool> ApplyAsync(string style, Palette p, double shrink = 1, double outline = 0)
@@ -112,7 +105,7 @@ namespace Utilo.Addons.Cursores
                 if (File.Exists(BackupFile) && Active()) return;
                 using var k = Registry.CurrentUser.OpenSubKey(Key);
                 if (k == null) return;
-                var b = new Backup
+                var b = new Originais.Backup
                 {
                     Scheme = k.GetValue("") as string,
                     SchemeSource = k.GetValue("Scheme Source") is int i ? i : null,
@@ -130,17 +123,7 @@ namespace Utilo.Addons.Cursores
         {
             try
             {
-                Backup b = null;
-                if (File.Exists(BackupFile)) b = JsonSerializer.Deserialize<Backup>(File.ReadAllText(BackupFile));
-                using var k = Registry.CurrentUser.CreateSubKey(Key, true);
-                foreach (var role in Roles.All)
-                {
-                    if (b != null && b.Values.TryGetValue(role, out var v)) k.SetValue(role, v, RegistryValueKind.ExpandString);
-                    else k.SetValue(role, "", RegistryValueKind.ExpandString); // vazio = cursor padrão do Windows
-                }
-                k.SetValue("", b?.Scheme ?? "Windows Default", RegistryValueKind.String);
-                if (b?.SchemeSource is int s) k.SetValue("Scheme Source", s, RegistryValueKind.DWord);
-                else k.SetValue("Scheme Source", 2, RegistryValueKind.DWord);
+                Originais.Restaurar();
                 Reload();
                 Shell.Log("cursores do Windows de volta");
             }
@@ -153,8 +136,7 @@ namespace Utilo.Addons.Cursores
         /// </summary>
         static void Reload() => System.Threading.Tasks.Task.Run(() =>
         {
-            if (!SystemParametersInfo(0x0057 /*SPI_SETCURSORS*/, 0, IntPtr.Zero, 0x01 | 0x02 /*UPDATEINIFILE | SENDCHANGE*/))
-                Shell.Log("recarregar cursores: " + Marshal.GetLastWin32Error());
+            if (!Originais.Recarregar(avisar: true)) Shell.Log("recarregar cursores: " + Marshal.GetLastWin32Error());
         });
 
         /// <summary>Apaga os conjuntos antigos (o Windows pode estar usando o novo).</summary>
@@ -172,8 +154,5 @@ namespace Utilo.Addons.Cursores
         {
             try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
-
-        [DllImport("user32.dll", SetLastError = true)]
-        static extern bool SystemParametersInfo(uint action, uint param, IntPtr pv, uint winIni);
     }
 }

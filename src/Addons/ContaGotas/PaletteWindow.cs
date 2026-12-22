@@ -68,7 +68,7 @@ namespace Utilo.Addons.ContaGotas
             main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
             main.RowDefinitions.Add(new RowDefinition());
             var caps = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            caps.Children.Add(Caption("\uE713", "Opções", (_, __) => Go("config", null, null)));
+            caps.Children.Add(Caption("\uE713", "Opções", (_, __) => Opcoes()));
             _pin = Caption(Topmost ? "\uE77A" : "\uE718", Topmost ? "Soltar do topo" : "Fixar no topo", (_, __) => TogglePin());
             caps.Children.Add(_pin);
             caps.Children.Add(Caption("\uE921", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
@@ -82,7 +82,7 @@ namespace Utilo.Addons.ContaGotas
             Content = root;
 
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
-            Closing += (_, e) => { e.Cancel = true; Hide(); };
+            Closing += (_, e) => { if (_released) return; e.Cancel = true; Hide(); };
             LocationChanged += (_, __) => { if (WindowState == WindowState.Normal && IsVisible) { Store.D.Left = Left; Store.D.Top = Top; } };
             IsVisibleChanged += (_, __) => { if (!IsVisible) Store.Save(false); };
             PreviewKeyDown += (_, e) =>
@@ -90,11 +90,23 @@ namespace Utilo.Addons.ContaGotas
                 if (e.Key == Key.Escape && !(Keyboard.FocusedElement is TextBox)) { if (_back.Count > 0) GoBack(); else Hide(); e.Handled = true; }
                 else if (e.Key == Key.Back && !(Keyboard.FocusedElement is TextBox) && _back.Count > 0) { GoBack(); e.Handled = true; }
             };
-            Store.Changed += () => Dispatcher.BeginInvoke(new Action(() => { BuildRail(); if (IsVisible && _page is "home" or "folder") Rebuild(); }));
+            Store.Changed += OnColors;
             SmoothWheel.Attach(this);
             if (Store.D.Recents.Count > 0) _current = Rgb.Parse(Store.D.Recents[0].Hex);
             BuildRail();
             Go("home", null, null, false);
+        }
+
+        void OnColors() => Dispatcher.BeginInvoke(new Action(() => { BuildRail(); if (IsVisible && _page is "home" or "folder") Rebuild(); }));
+
+        bool _released;
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        /// <summary>A extensão vai parar: solta os eventos e deixa a janela fechar de verdade (e não só se esconder).</summary>
+        public void Soltar()
+        {
+            _released = true;
+            Store.Changed -= OnColors;
         }
 
         Button Caption(string glyph, string tip, RoutedEventHandler click)
@@ -250,7 +262,8 @@ namespace Utilo.Addons.ContaGotas
 
         void Go(string page, string folder, object arg, bool animate = true, bool forward = true, bool push = true)
         {
-            if (push && _page != null && animate) _back.Push((_page, _folder, _arg));
+            // a mesma tela de novo (clique repetido) não entra na pilha de voltar
+            if (push && _page != null && animate && !(_page == page && _folder == folder && Equals(_arg, arg))) _back.Push((_page, _folder, _arg));
             _page = page; _folder = folder; _arg = arg;
             var view = page switch
             {
@@ -261,6 +274,16 @@ namespace Utilo.Addons.ContaGotas
             };
             Swap(view, animate, forward);
             BuildRail();
+        }
+
+        /// <summary>
+        /// Engrenagem: abre as Opções; já dentro delas, a mesma engrenagem volta (como a seta). Nunca empilha outra
+        /// tela de Opções em cima da atual.
+        /// </summary>
+        void Opcoes()
+        {
+            if (_page == "config") { GoBack(); return; }
+            Go("config", null, null);
         }
 
         void GoBack()
@@ -622,7 +645,7 @@ namespace Utilo.Addons.ContaGotas
             {
                 Background = K.B("#2C2C2C"), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = K.B("#30FFFFFF"),
                 Child = new ScrollViewer { Content = list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Style = (Style)TryFindResource("OverlayScroll") }, Margin = new Thickness(8),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.35 }
+                // sem DropShadowEffect: em menu suspenso transparente a sombra é desenhada pelo processador e trava (CLAUDE.md)
             };
             ((Border)pop.Child).SetValue(TextElement.FontFamilyProperty, FontFamily);
             pop.IsOpen = true;

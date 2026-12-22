@@ -19,6 +19,8 @@ namespace Utilo.Addons.Cartao
         readonly Action<string, PanelWindow.POINT, CardWindow.RECT> _found;
         readonly Func<bool> _cardShown;
         DispatcherTimer _timer;
+        // rápido só quando há o que acompanhar; parado há um tempo, acorda bem menos (o cartão espera 600 ms mesmo)
+        static readonly TimeSpan Active = TimeSpan.FromMilliseconds(30), Idle = TimeSpan.FromMilliseconds(100), Asleep = TimeSpan.FromMilliseconds(200);
         PanelWindow.POINT _last;
         DateTime _stillSince;
         bool _done;
@@ -31,14 +33,22 @@ namespace Utilo.Addons.Cartao
             _thread = new WorkerThread("Utilo.Cartao.Mouse");
             _thread.Invoke(() =>
             {
-                _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(25) };
-                _timer.Tick += (s, e) => Tick();
+                _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Active };
+                _timer.Tick += (s, e) => { Tick(); Pace(); };
                 _timer.Start();
             });
         }
 
         PanelWindow.POINT _resolvedAt;
         string _lastPath;
+
+        /// <summary>Intervalo até a próxima olhada no mouse.</summary>
+        void Pace()
+        {
+            // esperando o mouse parar tempo bastante, ou acompanhando com o cartão aberto
+            var next = !_done || _cardShown() ? Active : (DateTime.UtcNow - _stillSince).TotalSeconds < 5 ? Idle : Asleep;
+            if (_timer.Interval != next) _timer.Interval = next;
+        }
 
         void Tick()
         {

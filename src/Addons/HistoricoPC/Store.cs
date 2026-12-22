@@ -27,6 +27,8 @@ namespace Utilo.Addons.HistoricoPC
         /// <summary>Já foi restaurado pelo Utilo.</summary>
         public bool Restored { get; set; }
 
+        internal Activity Copia() => (Activity)MemberwiseClone();
+
         [JsonIgnore] public string Name => System.IO.Path.GetFileName(Path?.TrimEnd('\\') ?? "") is { Length: > 0 } n ? n : Path;
     }
 
@@ -70,8 +72,7 @@ namespace Utilo.Addons.HistoricoPC
         static string FilePath => System.IO.Path.Combine(Store.Root, "config.json");
         public static PcSettings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PcSettings>(File.ReadAllText(FilePath)) ?? new(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            return new PcSettings();
+            return Disk.Load<PcSettings>(FilePath) ?? new();
         }
         public void Save()
         {
@@ -80,7 +81,7 @@ namespace Utilo.Addons.HistoricoPC
         }
     }
 
-    /// <summary>O histórico salvo em %APPDATA%\Utilo\HistoricoPC. Tudo roda na linha da interface.</summary>
+    /// <summary>O histórico salvo em %APPDATA%\Utilo\HistoricoPC. A lista só é mexida na linha da interface; a gravação roda fora dela, com um retrato.</summary>
     public static class Store
     {
         public const int MaxItems = 40000;
@@ -94,15 +95,8 @@ namespace Utilo.Addons.HistoricoPC
         public static void Load()
         {
             Items.Clear();
-            try
-            {
-                if (File.Exists(IndexPath))
-                {
-                    var list = JsonSerializer.Deserialize<List<Activity>>(File.ReadAllText(IndexPath));
-                    if (list != null) Items.AddRange(list.Where(i => i?.Path != null).OrderByDescending(i => i.Time));
-                }
-            }
-            catch (Exception ex) { Shell.Log("ler histórico: " + ex.Message); }
+            var list = Disk.Load<List<Activity>>(IndexPath);
+            if (list != null) Items.AddRange(list.Where(i => i?.Path != null).OrderByDescending(i => i.Time));
             Purge(false);
         }
 
@@ -119,7 +113,8 @@ namespace Utilo.Addons.HistoricoPC
         public static void AddRange(IList<Activity> acts)
         {
             if (acts.Count == 0) return;
-            foreach (var a in acts.OrderBy(a => a.Time)) Items.Insert(0, a);
+            // tudo de uma vez: inserir um por um empurraria a lista inteira a cada linha nova
+            Items.InsertRange(0, acts.OrderBy(a => a.Time).Reverse());
             if (Items.Count > MaxItems) Items.RemoveRange(MaxItems, Items.Count - MaxItems);
             Touch();
         }
@@ -150,23 +145,32 @@ namespace Utilo.Addons.HistoricoPC
                 _save = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
                 _save.Tick += (s, e) => { _save.Stop(); SaveNow(); };
             }
-            _save.Stop();
+            // espera 3 s de calma, mas com atividade sem parar não adia além de ~15 s
+            if (!_save.IsEnabled) _firstPending = Environment.TickCount64;
+            else if (Environment.TickCount64 - _firstPending < MaxSaveDelayMs) _save.Stop();
             _save.Start();
         }
 
+        const int MaxSaveDelayMs = 12000;
+        static long _firstPending;
         static readonly object _writeLock = new();
+        static long _versao;    // só na linha da interface
+        static long _gravada;   // só dentro de _writeLock
 
         public static void SaveNow(bool wait = false)
         {
             _save?.Stop();
-            string json;
-            try { json = JsonSerializer.Serialize(Items); }
-            catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); return; }
+            // retrato na linha da interface: cada linha é copiada, então o que mudar depois não chega pela metade ao arquivo.
+            // O JSON e o disco, que são o caro, ficam na linha de fundo
+            var retrato = Items.ConvertAll(i => i.Copia());
+            long versao = ++_versao;
             void Write()
             {
                 lock (_writeLock)
                 {
-                    try { Disk.WriteAtomic(IndexPath, json); }
+                    // as gravações de fundo podem chegar fora de ordem: um retrato antigo nunca passa por cima de um novo
+                    if (versao < _gravada) return;
+                    try { Disk.WriteAtomic(IndexPath, JsonSerializer.Serialize(retrato)); _gravada = versao; }
                     catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); }
                 }
             }

@@ -11,7 +11,7 @@
     <AssemblyName>Utilo</AssemblyName>
     <ApplicationIcon>Assets\utilo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <Product>Utilo</Product>
     <Company>Utilo</Company>
     <Description>Utilo - descubra quem está usando um arquivo</Description>
@@ -21,12 +21,15 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
     <NoWarn>WPF0001;CA1416;NU1701</NoWarn>
+    <!-- o build.sh passa aqui o catálogo com o SHA-256 dos pacotes que ele acabou de gerar -->
+    <Catalogo Condition="'$(Catalogo)' == ''">..\..\extensoes\catalogo.json</Catalogo>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
-    <EmbeddedResource Include="..\..\extensoes\catalogo.json" LogicalName="catalogo.json" />
+    <EmbeddedResource Include="$(Catalogo)" LogicalName="catalogo.json" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Addons\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Addons\Shared\Recorte.cs" Link="Recorte.cs" />
     <Compile Include="..\Addons\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
     <Compile Include="..\Addons\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
     <Compile Include="..\Addons\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
@@ -35,6 +38,10 @@
     <Compile Include="..\Addons\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Addons\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
     <Compile Include="..\Addons\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
+    <!-- o que o modo "limpar" (Limpar.cs) desfaz na desinstalação: o mesmo código das extensões, sem carregar as DLLs delas -->
+    <Compile Include="..\Addons\Caixas\Restaurar.cs" Link="Limpeza\Restaurar.cs" />
+    <Compile Include="..\Addons\Caixas\MenuNovo.cs" Link="Limpeza\MenuNovo.cs" />
+    <Compile Include="..\Addons\Cursores\Originais.cs" Link="Limpeza\Originais.cs" />
     <EmbeddedResource Include="HubTheme.xaml" LogicalName="HubTheme.xaml.txt" />
   </ItemGroup>
   <ItemGroup>

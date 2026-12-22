@@ -58,12 +58,13 @@ namespace Utilo.Addons.Cartao
             _cts?.Cancel();
             try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador volta a mostrar a dica normal
-            if (!StillEnabled()) Enabled = false;
+            if (Desligamento.PelaPessoa("cartao")) Enabled = false;
             _usb?.Dispose(); _usb = null;
             _hover?.Dispose(); _hover = null;
             _track?.Stop();
             try { _card?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _card = null;
+            _seq++; // uma leitura em andamento não recria o cartão
         }
 
         /// <summary>HKCU\Software\Utilo\Cartao, Ativo = 1: a UtiloNotas.dll manda o item para cá em vez de mostrar a dica de texto.</summary>
@@ -74,17 +75,6 @@ namespace Utilo.Addons.Cartao
                 try { using var k = Registry.CurrentUser.CreateSubKey(FlagKey); k.SetValue("Ativo", value ? 1 : 0, RegistryValueKind.DWord); }
                 catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
-        }
-
-        static bool StillEnabled()
-        {
-            try
-            {
-                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "config.json");
-                using var doc = JsonDocument.Parse(File.ReadAllText(f));
-                return doc.RootElement.TryGetProperty("Enabled", out var en) && en.EnumerateArray().Any(x => x.GetString() == "cartao");
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
         }
 
         static void PipeLoop(CancellationToken token)
@@ -142,13 +132,10 @@ namespace Utilo.Addons.Cartao
         static void Load(string path, PanelWindow.POINT pt, CardWindow.RECT? known)
         {
             int seq = ++_seq;
-            // já lido há pouco (e sem mudar): mostra na hora, sem ir ao disco
-            if (known is CardWindow.RECT kz && Cached(path) is FileFacts hit) { Show(hit, pt, kz); return; }
+            // todo o disco (até conferir se o que já foi lido mudou) fica fora da linha da interface
             Task.Run(() =>
             {
-                FileFacts facts = null;
-                try { facts = FileFacts.Load(path); } catch (Exception ex) { Shell.Log("ler " + path + ": " + ex.Message); }
-                if (facts != null) Remember(path, facts);
+                var facts = Read(path);
                 var zone = known ?? ItemRect(pt);
                 _ui.BeginInvoke(new Action(() =>
                 {
@@ -160,6 +147,16 @@ namespace Utilo.Addons.Cartao
                     Show(facts, pt, zone);
                 }));
             });
+        }
+
+        /// <summary>Lido há pouco (e sem mudar) ou lido agora. Sempre em segundo plano.</summary>
+        static FileFacts Read(string path)
+        {
+            if (Cached(path) is FileFacts hit) return hit;
+            FileFacts facts = null;
+            try { facts = FileFacts.Load(path); } catch (Exception ex) { Shell.Log("ler " + path + ": " + ex.Message); }
+            if (facts != null) Remember(path, facts);
+            return facts;
         }
 
         // ---------------- o que já foi lido (passar de um arquivo para outro e voltar fica instantâneo) ----------------
@@ -221,10 +218,19 @@ namespace Utilo.Addons.Cartao
         static void Refresh(string path)
         {
             if (path == null) return;
-            var f = FileFacts.Load(path);
-            if (f == null) { Close(); return; }
-            Remember(path, f);
-            Show(f, _at, _zone);
+            int seq = ++_seq;
+            Task.Run(() =>
+            {
+                // acabou de mudar (a nota): lê de novo, sem olhar o que estava guardado
+                FileFacts f = null;
+                try { f = FileFacts.Load(path); } catch (Exception ex) { Shell.Log("ler " + path + ": " + ex.Message); }
+                if (f != null) Remember(path, f);
+                _ui.BeginInvoke(new Action(() =>
+                {
+                    if (seq != _seq) return;
+                    if (f == null) Close(); else Show(f, _at, _zone);
+                }));
+            });
         }
 
         static void Close()

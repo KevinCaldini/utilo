@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace Utilo.Addons.Clima
@@ -49,25 +50,32 @@ namespace Utilo.Addons.Clima
         }
 
         /// <summary>
-        /// Onde fica cada camada. desktop: só a de trás, abaixo de todas as janelas ("acima" = a janela logo acima do
-        /// fundo). Senão: a de trás logo abaixo da janela de trabalho; a da frente na faixa "sempre por cima", logo
-        /// abaixo de "topo" (o último painel/menu que precisa ficar por cima).
+        /// O que o desenho lê (chamado com a trava): a janela de trabalho, se está em foco e quais camadas aparecem.
+        /// desktop: só a de trás.
         /// </summary>
-        public void Ordem(bool desktop, IntPtr acima, IntPtr ancora, bool focado, IntPtr teto, IntPtr topo)
+        public void Ordem(bool desktop, IntPtr ancora, bool focado)
         {
             if (!Mostrando) return;
             _foco.SoFundo = desktop;
             _ancora = desktop ? IntPtr.Zero : ancora;
             _foco.Focado = focado;
             Recortar();
-            if (desktop)
-            {
-                _frente.Esconder();
-                _atras.Fundo(acima);
-                return;
-            }
-            _frente.Mostrar();
+            if (desktop) _frente.Esconder();
+            else _frente.Mostrar();
+        }
+
+        /// <summary>
+        /// Onde fica cada camada na pilha de janelas (sem a trava: percorre janelas e o desenho não lê nada daqui).
+        /// desktop: a de trás abaixo de todas as janelas ("acima" = a janela logo acima do fundo). Senão: a de trás logo
+        /// abaixo da janela de trabalho; a da frente na faixa "sempre por cima", logo abaixo de "topo" (o último
+        /// painel/menu que precisa ficar por cima).
+        /// </summary>
+        public void Empilhar(IntPtr acima, IntPtr teto, IntPtr topo, IReadOnlyList<IntPtr> fundos)
+        {
+            if (!Mostrando) return;
+            if (_foco.SoFundo) { _atras.Fundo(acima); return; }
             _frente.Topo(topo);
+            _frente.PorCima(fundos);
             if (_ancora != IntPtr.Zero && Cruza(_ancora)) _atras.Depois(_ancora);
             else _atras.Abaixo(teto);
         }
@@ -383,6 +391,18 @@ namespace Utilo.Addons.Clima
                 finally { _ordenando = false; }
             }
 
+            /// <summary>Janelas de fundo que estejam na frente desta camada descem para logo abaixo dela.</summary>
+            public void PorCima(IReadOnlyList<IntPtr> fundos)
+            {
+                if (!_mostrando || fundos.Count == 0 || !Topmost(Hwnd)) return;
+                foreach (var f in fundos)
+                {
+                    var p = Native.GetWindow(Hwnd, 3 /*GW_HWNDPREV*/);
+                    while (p != IntPtr.Zero && p != f) p = Native.GetWindow(p, 3);
+                    if (p == f) Native.SetWindowPos(f, Hwnd, 0, 0, 0, 0, Z);
+                }
+            }
+
             /// <summary>Só a Área de Trabalho: logo acima do fundo e abaixo de TODAS as outras janelas.</summary>
             public void Fundo(IntPtr acima)
             {
@@ -435,6 +455,7 @@ namespace Utilo.Addons.Clima
         [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetProp(IntPtr h, string name, IntPtr data);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr h, string name);
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();

@@ -165,61 +165,75 @@ namespace Utilo.Addons.Moldura
             b = a[i]; g = a[i + 1]; r = a[i + 2];
         }
 
+        /// <summary>O pedaço da camada (coordenadas da tela) que é o canto c deste monitor.</summary>
+        (int x, int y) Canto(int c, Native.RECT mon, Native.RECT camada) =>
+            (mon.Left + ((c & 1) == 0 ? 0 : mon.Width - _p) - camada.Left, mon.Top + (c < 2 ? 0 : mon.Height - _p) - camada.Top);
+
+        /// <summary>Zera só o que será lido depois (os cantos deste monitor).</summary>
+        public static unsafe void LimparCantos(IntPtr bits, Native.RECT camada, Native.RECT mon)
+        {
+            var ph = new Photo(mon.Width, mon.Height, default);
+            for (int c = 0; c < 4; c++)
+            {
+                var (ox, oy) = ph.Canto(c, mon, camada);
+                int x0 = Math.Max(ox, 0), x1 = Math.Min(ox + ph._p, camada.Width);
+                if (x1 <= x0) continue;
+                for (int sy = Math.Max(oy, 0); sy < Math.Min(oy + ph._p, camada.Height); sy++)
+                    new Span<int>((int*)bits + (long)sy * camada.Width + x0, x1 - x0).Clear();
+            }
+        }
+
         /// <summary>
         /// Papel de parede animado (Wallpaper Engine, Lively e parecidos): eles desenham numa janela atrás dos ícones e o
-        /// arquivo do Windows fica com a imagem antiga. Aqui a camada do papel de parede é fotografada pelo DWM (inclusive
-        /// a parte que está atrás das janelas) e só os 4 cantos do monitor ficam guardados.
+        /// arquivo do Windows fica com a imagem antiga. A camada do papel de parede é fotografada pelo DWM (inclusive a parte
+        /// que está atrás das janelas, ver Captura) e daqui saem só os 4 cantos do monitor. Se nada mudou desde "antes",
+        /// devolve a mesma foto, sem copiar nada. Nulo se a captura veio vazia (fica o arquivo do papel de parede).
         /// </summary>
-        public static Photo FromScreen(Native.RECT mon)
+        public static unsafe Photo DaCamada(IntPtr bits, Native.RECT camada, Native.RECT mon, Photo antes)
         {
             var ph = new Photo(mon.Width, mon.Height, Color.FromRgb(0, 0, 0));
-            if (ph._p <= 0) return null;
-            var layer = LiveLayer();
-            if (layer == IntPtr.Zero) return null;
-            if (!Native.GetWindowRect(layer, out var wr) || wr.Width <= 0 || wr.Height <= 0) return null;
-            IntPtr screen = IntPtr.Zero, mem = IntPtr.Zero, dib = IntPtr.Zero, old = IntPtr.Zero;
-            try
+            int p = ph._p;
+            if (p <= 0) return null;
+            var px = (int*)bits;
+            long hash = 17;
+            for (int c = 0; c < 4; c++)
             {
-                screen = Native.GetDC(IntPtr.Zero);
-                mem = Native.CreateCompatibleDC(screen);
-                var bmi = new Native.BITMAPINFOHEADER { biSize = Marshal.SizeOf<Native.BITMAPINFOHEADER>(), biWidth = wr.Width, biHeight = -wr.Height, biPlanes = 1, biBitCount = 32 };
-                dib = Native.CreateDIBSection(mem, ref bmi, 0, out IntPtr bits, IntPtr.Zero, 0);
-                if (dib == IntPtr.Zero || bits == IntPtr.Zero) return null;
-                old = Native.SelectObject(mem, dib);
-                if (!PrintWindow(layer, mem, 2 /*PW_RENDERFULLCONTENT*/)) return null;
-                int p = ph._p, stride = wr.Width * 4;
-                long hash = 17; bool any = false;
-                for (int c = 0; c < 4; c++)
+                var (ox, oy) = ph.Canto(c, mon, camada);
+                for (int y = 0; y < p; y += 8)
                 {
-                    int ox = mon.Left + ((c & 1) == 0 ? 0 : mon.Width - p) - wr.Left, oy = mon.Top + (c < 2 ? 0 : mon.Height - p) - wr.Top;
-                    var buf = new byte[p * p * 4];
-                    for (int y = 0; y < p; y++)
+                    int sy = oy + y;
+                    if (sy < 0 || sy >= camada.Height) continue;
+                    for (int x = 0; x < p; x += 8)
                     {
-                        int sy = oy + y;
-                        for (int x = 0; x < p; x++)
-                        {
-                            int sx = ox + x, o = (y * p + x) * 4;
-                            if (sx < 0 || sy < 0 || sx >= wr.Width || sy >= wr.Height) { buf[o + 3] = 255; continue; }
-                            int v = Marshal.ReadInt32(bits, sy * stride + sx * 4);
-                            buf[o] = (byte)v; buf[o + 1] = (byte)(v >> 8); buf[o + 2] = (byte)(v >> 16); buf[o + 3] = 255;
-                            if ((v & 0xFFFFFF) != 0) any = true;
-                            if (((x | y) & 7) == 0) hash = hash * 31 + (v & 0xF0F0F0);
-                        }
+                        int sx = ox + x;
+                        if (sx >= 0 && sx < camada.Width) hash = hash * 31 + (px[(long)sy * camada.Width + sx] & 0xF0F0F0);
                     }
-                    ph._corners[c] = buf;
                 }
-                if (!any) return null; // a captura veio vazia: fica com o arquivo do papel de parede
-                ph.Hash = hash; ph.Live = true;
-                return ph;
             }
-            catch (Exception ex) { Shell.Log("papel de parede animado: " + ex.Message); return null; }
-            finally
+            if (antes != null && antes.Live && antes.Hash == hash && antes._monW == mon.Width && antes._monH == mon.Height) return antes;
+            bool any = false;
+            for (int c = 0; c < 4; c++)
             {
-                if (old != IntPtr.Zero) Native.SelectObject(mem, old);
-                if (dib != IntPtr.Zero) Native.DeleteObject(dib);
-                if (mem != IntPtr.Zero) Native.DeleteDC(mem);
-                if (screen != IntPtr.Zero) Native.ReleaseDC(IntPtr.Zero, screen);
+                var (ox, oy) = ph.Canto(c, mon, camada);
+                var buf = new byte[p * p * 4];
+                for (int y = 0; y < p; y++)
+                {
+                    int sy = oy + y;
+                    for (int x = 0; x < p; x++)
+                    {
+                        int sx = ox + x, o = (y * p + x) * 4;
+                        buf[o + 3] = 255;
+                        if (sx < 0 || sy < 0 || sx >= camada.Width || sy >= camada.Height) continue;
+                        int v = px[(long)sy * camada.Width + sx];
+                        buf[o] = (byte)v; buf[o + 1] = (byte)(v >> 8); buf[o + 2] = (byte)(v >> 16);
+                        if ((v & 0xFFFFFF) != 0) any = true;
+                    }
+                }
+                ph._corners[c] = buf;
             }
+            if (!any) return null; // a captura veio vazia: fica com o arquivo do papel de parede
+            ph.Hash = hash; ph.Live = true;
+            return ph;
         }
 
         /// <summary>A janela da camada do papel de parede, só quando um programa desenha dentro dela (papel animado).</summary>
@@ -248,7 +262,6 @@ namespace Utilo.Addons.Moldura
             return IntPtr.Zero;
         }
 
-        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
 
         public static Photo Build(Wallpaper.Info info, int monW, int monH)

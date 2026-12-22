@@ -15,8 +15,10 @@ namespace Utilo.Addons.Moldura
     /// </summary>
     sealed class Piece : NativeWindow
     {
-        bool _acrylic;
+        bool _acrylic, _fundo;
         uint _tint;
+        /// <summary>Marca lida pelo Clima na Tela (outra extensão): esta janela é só fundo, a neve passa por cima dela.</summary>
+        const string MarcaFundo = "Utilo.Fundo";
 
         public Piece(RECT r, IntPtr owner, bool topmost)
         {
@@ -45,8 +47,18 @@ namespace Utilo.Addons.Moldura
 
         public bool Alive => Handle != IntPtr.Zero && IsWindow(Handle);
 
+        /// <summary>Estilo Transparente: a faixa só repõe o papel de parede, então fica atrás dos efeitos do Clima na Tela.</summary>
+        public void Fundo(bool on)
+        {
+            if (on == _fundo || Handle == IntPtr.Zero) return;
+            _fundo = on;
+            if (on) SetProp(Handle, MarcaFundo, new IntPtr(1));
+            else RemoveProp(Handle, MarcaFundo);
+        }
+
         public void Destroy()
         {
+            Fundo(false);
             try { if (Handle != IntPtr.Zero) DestroyHandle(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
 
@@ -120,9 +132,10 @@ namespace Utilo.Addons.Moldura
                         }
                         if (cov > 1) cov = 1;
                         float cr, cg, cb, ta;
-                        if (look.Photo != null && shape.InHole(sx, sy))
+                        if (look.Photo != null && shape.InHole(sx, sy) && (look.Cantos & shape.Canto(sx, sy)) != 0)
                         {
-                            // Transparente, fora da curva mas dentro do retângulo do buraco: o próprio papel de parede
+                            // Transparente, fora da curva mas dentro do retângulo do buraco, com uma janela ali embaixo para
+                            // arredondar: o próprio papel de parede. Sem janela, cai no caso de baixo (alfa 0, nada pintado)
                             look.Photo.Sample(r.Left + x - monitor.Left, r.Top + y - monitor.Top, out cr, out cg, out cb);
                             ta = 1;
                         }
@@ -206,6 +219,9 @@ namespace Utilo.Addons.Moldura
         /// <summary>Dentro do retângulo do buraco (sem contar a curva dos cantos).</summary>
         public bool InHole(double x, double y) => !_empty && Math.Abs(x - _cx) < _hx && Math.Abs(y - _cy) < _hy;
 
+        /// <summary>O canto mais perto do ponto: 1 superior esquerdo, 2 superior direito, 4 inferior esquerdo, 8 inferior direito.</summary>
+        public int Canto(double x, double y) => x < _cx ? (y < _cy ? 1 : 4) : (y < _cy ? 2 : 8);
+
         /// <summary>Distância (px) até a beirada do buraco: negativa dentro dele (sem moldura), positiva na moldura.</summary>
         public double Distance(double x, double y)
         {
@@ -227,6 +243,8 @@ namespace Utilo.Addons.Moldura
         Backdrop _back;
         /// <summary>Transparente: papel de parede nítido para o pedaço de fora da curva (o resto da faixa fica vazio).</summary>
         public Photo Photo;
+        /// <summary>Transparente: quais cantos têm uma janela embaixo e por isso são pintados (bits de Shape.Canto).</summary>
+        public int Cantos;
         public float Alpha = 1;
         public float LineR, LineG, LineB, LineAlpha;
         /// <summary>Usa o acrílico do Windows (o desfoque vem do DWM).</summary>

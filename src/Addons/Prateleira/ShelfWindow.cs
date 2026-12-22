@@ -42,7 +42,9 @@ namespace Utilo.Addons.Prateleira
         readonly Grid _footer = new() { Margin = new Thickness(0, 4, 0, 0) };
         readonly TextBlock _dragAllText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         readonly Button _pin;
-        bool _dragOver, _draggingOut;
+        bool _dragOver, _draggingOut, _stale = true;
+        // pastas já contadas (a contagem roda em segundo plano)
+        readonly Dictionary<string, int> _folders = new(StringComparer.OrdinalIgnoreCase);
         Point _pressAt;
         object _pressItem;
         readonly ResourceDictionary _theme;
@@ -159,8 +161,25 @@ namespace Utilo.Addons.Prateleira
             DragLeave += (s, e) => SetDragOver(false);
             Drop += OnDrop;
             SmoothWheel.Attach(this);
-            Store.Changed += () => Dispatcher.BeginInvoke(new Action(Refresh));
+            Store.Changed += OnStore;
+            // escondida ou minimizada, a lista não é montada; monta quando aparece
+            IsVisibleChanged += (_, __) => ShowList();
+            StateChanged += (_, __) => ShowList();
             Refresh();
+        }
+
+        void OnStore() => Dispatcher.BeginInvoke(new Action(Refresh));
+
+        // eventos estáticos seguram a janela na memória depois que a extensão é desligada
+        public void Soltar() => Store.Changed -= OnStore;
+
+        void ShowList()
+        {
+            if (!IsVisible || WindowState == WindowState.Minimized) { _stale = true; return; }
+            if (!_stale) return;
+            _stale = false;
+            _list.Children.Clear();
+            foreach (var it in Store.Items) _list.Children.Add(Row(it));
         }
 
         public IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
@@ -194,8 +213,8 @@ namespace Utilo.Addons.Prateleira
             UpdatePin();
             var items = Store.Items;
             _count.Text = items.Count == 0 ? "" : items.Count == 1 ? "1 item" : items.Count + " itens";
-            _list.Children.Clear();
-            foreach (var it in items) _list.Children.Add(Row(it));
+            _stale = true;
+            ShowList();
             bool empty = items.Count == 0;
             _scroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
             _footer.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
@@ -218,7 +237,9 @@ namespace Utilo.Addons.Prateleira
             _dropText.Foreground = _dragOver ? Visuals.Brush(Color.FromRgb(0xCF, 0xEF, 0xFF)) : Dim;
         }
 
-        static (string tag, Color color, string name, string sub) Describe(ShelfItem it)
+        static string Count(int n) => n == 1 ? "1 item" : n + " itens";
+
+        (string tag, Color color, string name, string sub) Describe(ShelfItem it)
         {
             switch (it.Kind)
             {
@@ -253,12 +274,7 @@ namespace Utilo.Addons.Prateleira
                     var p = paths.FirstOrDefault() ?? "";
                     var folder = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(p)?.TrimEnd('\\') ?? "");
                     if (string.IsNullOrEmpty(folder)) folder = System.IO.Path.GetDirectoryName(p) ?? "";
-                    if (Directory.Exists(p))
-                    {
-                        int count = 0;
-                        try { count = Directory.EnumerateFileSystemEntries(p).Take(10000).Count(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                        return ("Pasta", Visuals.Yellow, System.IO.Path.GetFileName(p.TrimEnd('\\')), count == 1 ? "1 item" : count + " itens");
-                    }
+                    if (_folders.TryGetValue(p, out var n)) return ("Pasta", Visuals.Yellow, System.IO.Path.GetFileName(p.TrimEnd('\\')), Count(n));
                     return ("Arquivo", Visuals.Blue, System.IO.Path.GetFileName(p), it.Owned ? "Cópia guardada" : folder);
                 }
             }
@@ -291,22 +307,35 @@ namespace Utilo.Addons.Prateleira
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var mark = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Visuals.Brush(Visuals.Blue), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-11, 0, 0, 0), Opacity = 0 };
-            g.Children.Add(mark);
             var icon = Visuals.IconFor(it, 30);
             icon.HorizontalAlignment = HorizontalAlignment.Left;
             icon.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(icon);
             var tx = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            tx.Children.Add(new TextBlock { Text = name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+            var title = new TextBlock { Text = name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+            tx.Children.Add(title);
             var subl = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
-            subl.Children.Add(new TextBlock { Text = tag, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Visuals.Brush(color) });
-            if (!string.IsNullOrEmpty(sub))
-            {
-                subl.Children.Add(new Ellipse { Width = 3, Height = 3, Fill = Visuals.Gray(0x7A), Margin = new Thickness(6, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-                subl.Children.Add(new TextBlock { Text = sub, FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 });
-            }
+            var kind = new TextBlock { Text = tag, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Visuals.Brush(color) };
+            var dot = new Ellipse { Width = 3, Height = 3, Fill = Visuals.Gray(0x7A), Margin = new Thickness(6, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            var detail = new TextBlock { Text = sub, FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 };
+            dot.Visibility = detail.Visibility = string.IsNullOrEmpty(sub) ? Visibility.Collapsed : Visibility.Visible;
+            subl.Children.Add(kind); subl.Children.Add(dot); subl.Children.Add(detail);
             tx.Children.Add(subl);
+
+            // um item só: pode ser uma pasta, e perguntar ao disco (rede, pendrive) não pode travar a tela
+            if (it.Kind == ItemKind.Files && it.Paths.Count == 1)
+            {
+                var path = it.Paths[0];
+                Visuals.InBackground(() => Directory.Exists(path) ? Directory.EnumerateFileSystemEntries(path).Take(10000).Count() : -1, n =>
+                {
+                    if (n < 0) { _folders.Remove(path); return; }
+                    _folders[path] = n;
+                    kind.Text = "Pasta"; kind.Foreground = Visuals.Brush(Visuals.Yellow);
+                    title.Text = System.IO.Path.GetFileName(path.TrimEnd('\\'));
+                    detail.Text = Count(n);
+                    dot.Visibility = detail.Visibility = Visibility.Visible;
+                });
+            }
             Grid.SetColumn(tx, 1);
             g.Children.Add(tx);
 
@@ -324,8 +353,8 @@ namespace Utilo.Addons.Prateleira
             g.Children.Add(acts);
             bd.Child = g;
 
-            bd.MouseEnter += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x18)); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); mark.Opacity = 1; acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
-            bd.MouseLeave += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x0F)); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); mark.Opacity = 0; acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
+            bd.MouseEnter += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x18)); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
+            bd.MouseLeave += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x0F)); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
             bd.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 if (e.OriginalSource is DependencyObject d && PanelWindow.FindParent<Button>(d) != null) { _pressItem = null; return; }

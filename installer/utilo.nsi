@@ -23,6 +23,15 @@ Unicode true
 !define NOTA_INFOTIP "{48B07F02-68C8-4479-A016-D3BBD5A8059A}"
 !define INFOTIP_KEY "shellex\{00021500-0000-0000-C000-000000000046}"
 
+; programas do Windows sempre pelo caminho completo: este instalador roda como administrador, e um "powershell.exe"
+; de outra pasta não pode entrar no lugar. O instalador é 32 bits: no Windows x64, $SYSDIR (System32) abre as cópias
+; de 32 bits em SysWOW64, as mesmas de sempre; a pasta do PowerShell se chama v1.0 em todas as versões.
+!define TASKKILL '"$SYSDIR\taskkill.exe"'
+!define CERTUTIL '"$SYSDIR\certutil.exe"'
+!define POWERSHELL '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command'
+; só os módulos do próprio Windows: os da pasta Documentos do usuário não rodam como administrador
+!define PSMODULOS "$$env:PSModulePath=$$PSHOME+'\Modules';"
+
 Name "${APPNAME}"
 OutFile "${OUTNAME}"
 InstallDir "$PROGRAMFILES64\Utilo"
@@ -98,9 +107,58 @@ FunctionEnd
   WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo\command" "" '"$INSTDIR\Utilo.exe" "%1"'
 !macroend
 
+; Reinicia o Explorador sem administrador: o instalador roda elevado, e um explorer.exe aberto por ele deixaria a área de
+; trabalho inteira (e tudo o que se abre por ela) como administrador. Guarda a identidade do Explorador que está aberto
+; antes de fechá-lo e reabre com ela. Sem essa identidade, não fecha nada.
+!macro ReiniciarExplorer
+  StrCpy $R0 0
+  FindWindow $R1 "Shell_TrayWnd"
+  ${If} $R1 != 0
+    System::Call 'user32::GetWindowThreadProcessId(p R1, *i .R2) i'
+    System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i R2) p .R3'
+    ${If} $R3 != 0
+      System::Call 'advapi32::OpenProcessToken(p R3, i 0x000A, *p .R4) i .R5'
+      ${If} $R5 != 0
+        System::Call 'advapi32::DuplicateTokenEx(p R4, i 0x02000000, p 0, i 2, i 1, *p .R0) i .R5'
+        ${If} $R5 == 0
+          StrCpy $R0 0
+        ${EndIf}
+        System::Call 'kernel32::CloseHandle(p R4)'
+      ${EndIf}
+      System::Call 'kernel32::CloseHandle(p R3)'
+    ${EndIf}
+  ${EndIf}
+  ${If} $R0 == 0
+    MessageBox MB_ICONINFORMATION "Os selos das notas aparecem depois que você sair da conta do Windows e entrar de novo."
+  ${Else}
+    nsExec::Exec '${TASKKILL} /F /IM explorer.exe'
+    Pop $R5
+    Sleep 2500
+    FindWindow $R1 "Shell_TrayWnd"
+    ${If} $R1 == 0
+      ; STARTUPINFOW (68 bytes: o instalador é de 32 bits), PROCESS_INFORMATION e o ambiente da própria pessoa
+      System::Call '*(i 68, p 0, p 0, p 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, &i2 0, &i2 0, p 0, p 0, p 0, p 0) p .R1'
+      System::Call '*(p 0, p 0, i 0, i 0) p .R2'
+      System::Call 'userenv::CreateEnvironmentBlock(*p .R3, p R0, i 0) i'
+      System::Call 'advapi32::CreateProcessWithTokenW(p R0, i 0, w "$WINDIR\explorer.exe", p 0, i 0x400, p R3, w "$WINDIR", p R1, p R2) i .R5'
+      ${If} $R5 == 0
+        MessageBox MB_ICONEXCLAMATION "Não consegui reabrir o Explorador. Aperte Ctrl+Shift+Esc, escolha Executar nova tarefa e digite explorer."
+      ${Else}
+        System::Call '*$R2(p .R4, p .R5)'
+        System::Call 'kernel32::CloseHandle(p R4)'
+        System::Call 'kernel32::CloseHandle(p R5)'
+      ${EndIf}
+      System::Call 'userenv::DestroyEnvironmentBlock(p R3)'
+      System::Free $R1
+      System::Free $R2
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p R0)'
+  ${EndIf}
+!macroend
+
 Section "Utilo" SecMain
   SectionIn RO
-  nsExec::Exec 'taskkill /F /IM Utilo.exe'
+  nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
   Sleep 600
 
   ; .NET 10 Desktop Runtime
@@ -108,12 +166,36 @@ Section "Utilo" SecMain
   FindClose $0
   ${If} $1 == ""
     DetailPrint "Baixando o .NET 10 Desktop Runtime da Microsoft (cerca de 55 MB)..."
-    nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile '$TEMP\utilo-dotnet10.exe'"`
+    ; $PLUGINSDIR: pasta só deste instalador, com nome sorteado e fechada para quem não é administrador
+    InitPluginsDir
+    Delete "$PLUGINSDIR\dotnet10.exe"
+    ; o caminho vai por variável de ambiente: um apóstrofo no nome do usuário quebraria o comando
+    System::Call 'kernel32::SetEnvironmentVariable(t "UTILO_DOTNET", t "$PLUGINSDIR\dotnet10.exe")'
+    nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} $$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile $$env:UTILO_DOTNET"`
     Pop $2
-    ${If} ${FileExists} "$TEMP\utilo-dotnet10.exe"
-      DetailPrint "Instalando o .NET 10 Desktop Runtime..."
-      ExecWait '"$TEMP\utilo-dotnet10.exe" /install /quiet /norestart' $3
-      Delete "$TEMP\utilo-dotnet10.exe"
+    ${If} $2 == "0"
+    ${AndIf} ${FileExists} "$PLUGINSDIR\dotnet10.exe"
+      ; aberto para leitura, o arquivo não pode ser trocado entre a conferência da assinatura e a execução
+      DetailPrint "Conferindo a assinatura da Microsoft..."
+      ClearErrors
+      FileOpen $4 "$PLUGINSDIR\dotnet10.exe" r
+      ${If} ${Errors}
+        StrCpy $2 "aberto por outro programa"
+      ${Else}
+        nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} $$ErrorActionPreference='Stop'; $$s=Get-AuthenticodeSignature -LiteralPath $$env:UTILO_DOTNET; $$n=$$s.SignerCertificate.SubjectName.Format($$true) -split '\r?\n'; if ($$s.Status -ne 'Valid' -or $$n -notcontains 'O=Microsoft Corporation') { exit 2 }; exit 0"`
+        Pop $2
+        ${If} $2 == "0"
+          DetailPrint "Instalando o .NET 10 Desktop Runtime..."
+          ExecWait '"$PLUGINSDIR\dotnet10.exe" /install /quiet /norestart' $3
+        ${EndIf}
+        FileClose $4
+      ${EndIf}
+      Delete "$PLUGINSDIR\dotnet10.exe"
+      ${If} $2 != "0"
+        DetailPrint "O .NET baixado não tem uma assinatura válida da Microsoft ($2). Nada foi instalado."
+        MessageBox MB_ICONSTOP "O .NET 10 Desktop Runtime baixado não tem uma assinatura válida da Microsoft, então ele não foi aberto e a instalação do Utilo parou. Tente de novo em outra rede ou instale o .NET manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)." /SD IDOK
+        Abort "Instalação interrompida: o .NET baixado não é confiável."
+      ${EndIf}
     ${Else}
       MessageBox MB_ICONEXCLAMATION "Não consegui baixar o .NET 10 Desktop Runtime. Verifique a internet ou instale manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)."
     ${EndIf}
@@ -148,6 +230,11 @@ Section "Utilo" SecMain
   File "..\publish\Utilo.msix"
   File "utilo.cer"
   File "utilo.ico"
+  ; logos do pacote do menu novo: num pacote esparso o Windows lê os arquivos do manifesto daqui da pasta de
+  ; instalação, não de dentro do .msix — sem eles o submenu "Utilo" ficava sem ícone
+  SetOutPath "$INSTDIR\Assets"
+  File "..\package\Assets\*.png"
+  SetOutPath "$INSTDIR"
   ; vídeos curtos que mostram cada função (abrem ao clicar no card)
   SetOutPath "$INSTDIR\videos"
   File "videos\*.mp4"
@@ -159,6 +246,9 @@ Section "Utilo" SecMain
   File "..\publish\complementos\*.zip"
   File "..\publish\complementos\catalogo.json"
   SetOutPath "$INSTDIR"
+!else
+  ; sobras de uma versão de teste: o catálogo e os pacotes antigos ganhariam dos publicados e não bateriam com os hashes
+  RMDir /r "$INSTDIR\complementos"
 !endif
   WriteUninstaller "$INSTDIR\Desinstalar Utilo.exe"
 
@@ -190,9 +280,9 @@ Section "Utilo" SecMain
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   ; menu novo do Windows 11: pacote de identidade assinado
-  nsExec::ExecToLog 'certutil -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
+  nsExec::ExecToLog '${CERTUTIL} -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
   Pop $2
-  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage; try { Add-AppxPackage -Path '$INSTDIR\Utilo.msix' -ExternalLocation '$INSTDIR' -ForceUpdateFromAnyVersion -ErrorAction Stop; 'ok' | Out-File -Encoding utf8 '$INSTDIR\menu.log' } catch { $$_ | Out-String | Out-File -Encoding utf8 '$INSTDIR\menu.log'; exit 1 }"`
+  nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage; try { Add-AppxPackage -Path '$INSTDIR\Utilo.msix' -ExternalLocation '$INSTDIR' -ForceUpdateFromAnyVersion -ErrorAction Stop; 'ok' | Out-File -Encoding utf8 '$INSTDIR\menu.log' } catch { $$_ | Out-String | Out-File -Encoding utf8 '$INSTDIR\menu.log'; exit 1 }"`
   Pop $2
   ${If} $2 != 0
     DetailPrint "O item no menu novo do Windows 11 não foi registrado (detalhes em menu.log). Ele continua em Mostrar mais opções."
@@ -202,12 +292,7 @@ Section "Utilo" SecMain
   ${If} $8 == ""
   ${AndIfNot} ${Silent}
     MessageBox MB_YESNO|MB_ICONQUESTION "Para os selos das notas aparecerem nos ícones, o Explorador do Windows precisa reiniciar (as pastas abertas vão fechar). Reiniciar agora?" IDNO skipExplorer
-      nsExec::Exec 'taskkill /F /IM explorer.exe'
-      Sleep 2500
-      FindWindow $3 "Shell_TrayWnd"
-      ${If} $3 == 0
-        Exec '"$WINDIR\explorer.exe"'
-      ${EndIf}
+      !insertmacro ReiniciarExplorer
     skipExplorer:
   ${EndIf}
 
@@ -230,11 +315,65 @@ Section "Utilo" SecMain
   SetRebootFlag false
 SectionEnd
 
+; "Utilo.exe --limpar" devolve os arquivos da pasta oculta .caixas para a Área de Trabalho, os cursores de antes, o menu Novo
+; e as chaves do Utilo no registro da pessoa. Precisa vir antes de apagar qualquer coisa: é o próprio Utilo que faz.
+;
+; De quem é a conta: este desinstalador roda como administrador e o NSIS padrão não sabe abrir um programa de volta como o
+; usuário (Exec, ExecShell e nsExec usam a permissão atual; o truque do explorer.exe de LaunchUtilo não aceita parâmetros).
+; Quem faz isso é o Utilo.exe: elevado, ele pede ao Explorer para abrir a limpeza como a pessoa e espera a resposta. Se o
+; Explorer não responder, limpa com a permissão atual só se a conta for a da sessão do Windows; senão, não mexe em nada.
+; Por isso aqui não há DeleteRegKey HKCU: com a senha de outro administrador, HKCU e $APPDATA são os DELE.
+;
+; $R0 (somados): 0 tudo limpo, 1 ficaram arquivos, 2 cursores ou registro, 4 outra conta, 8 não rodou ou não terminou.
+!macro LimparConta
+  limpar_de_novo:
+  nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
+  Pop $R0
+  Sleep 600
+  StrCpy $R0 8
+  ${If} ${FileExists} "$INSTDIR\Utilo.exe"
+    ; sem o .NET, sai com erro em vez de abrir uma janela e ficar parado
+    System::Call 'kernel32::SetEnvironmentVariable(t "DOTNET_DISABLE_GUI_ERRORS", t "1")'
+    DetailPrint "Devolvendo seus arquivos e cursores..."
+    ; o limite é a última garantia: o Utilo.exe já desiste sozinho em até 100 s
+    nsExec::Exec /TIMEOUT=120000 '"$INSTDIR\Utilo.exe" --limpar'
+    Pop $R0
+    ; "error", "timeout" e códigos de erro do Windows ou do .NET: a limpeza não rodou
+    ${If} $R0 != "0"
+      IntOp $R1 $R0 + 0
+      ${If} $R1 < 1
+      ${OrIf} $R1 > 15
+        StrCpy $R0 8
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+
+  IntOp $R1 $R0 & 8
+  IntOp $R2 $R0 & 1
+  IntOp $R3 $R0 & 2
+  StrCpy $R4 ""
+  ${If} $R1 <> 0
+    StrCpy $R4 "Não consegui desfazer o que o Utilo mudou nesta conta. Se você usa as Pastas do Utilo, os arquivos delas continuam inteiros na pasta oculta .caixas, dentro da Área de Trabalho."
+  ${ElseIf} $R2 <> 0
+    StrCpy $R4 "Alguns arquivos das Pastas do Utilo estão em uso e não voltaram para a Área de Trabalho. Feche os programas que usam esses arquivos e escolha Repetir. Se você ignorar, eles continuam inteiros na pasta .caixas, dentro da Área de Trabalho."
+  ${ElseIf} $R3 <> 0
+    StrCpy $R4 "Não consegui devolver todas as configurações do Windows que o Utilo mudou (cursores ou menu Novo)."
+  ${EndIf}
+  ${If} $R4 != ""
+    MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "$R4$\r$\n$\r$\nAnular mantém o Utilo instalado. Ignorar continua a desinstalação." /SD IDIGNORE IDRETRY limpar_de_novo IDIGNORE limpar_segue
+    Abort "Desinstalação cancelada. O Utilo continua instalado."
+  ${EndIf}
+  limpar_segue:
+!macroend
+
 Section "Uninstall"
-  nsExec::Exec 'taskkill /F /IM Utilo.exe'
-  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage"`
+  !insertmacro LimparConta
+  ; a limpeza que passou do tempo ainda pode estar aberta e prenderia o Utilo.exe
+  nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
   Pop $2
-  nsExec::ExecToLog 'certutil -delstore TrustedPeople Utilo'
+  nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage"`
+  Pop $2
+  nsExec::ExecToLog '${CERTUTIL} -delstore TrustedPeople Utilo'
   Pop $2
   Sleep 600
   DeleteRegKey HKLM "Software\Classes\*\shell\Utilo"
@@ -246,16 +385,12 @@ Section "Uninstall"
   !insertmacro UnNotaSelo "${NOTA_OVERLAY_VERDE}" "3"
   !insertmacro UnNotaSelo "${NOTA_OVERLAY_VERMELHO}" "4"
   !insertmacro UnNotaSelo "${NOTA_OVERLAY_ROXO}" "5"
-  DeleteRegKey HKCU "Software\Classes\*\shell\UtiloNota"
-  DeleteRegKey HKCU "Software\Classes\Directory\shell\UtiloNota"
   DeleteRegKey HKLM "Software\Classes\*\${INFOTIP_KEY}"
   DeleteRegKey HKLM "Software\Classes\Directory\${INFOTIP_KEY}"
   DeleteRegKey HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}"
   DeleteRegKey HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_OVERLAY}"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_INFOTIP}"
-  DeleteRegKey HKCU "Software\Utilo\Notas"
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Utilo"
   SetShellVarContext all
   Delete "$SMPROGRAMS\Utilo.lnk"
   Delete "$INSTDIR\Utilo.exe"
@@ -264,6 +399,7 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll"
   Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old*"
   RMDir /r "$INSTDIR\videos"
+  RMDir /r "$INSTDIR\Assets"
   Delete "$INSTDIR\nota.ico"
   Delete "$INSTDIR\nota-overlay.ico"
   Delete "$INSTDIR\nota-overlay-*.ico"
@@ -276,7 +412,11 @@ Section "Uninstall"
   RMDir /REBOOTOK "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
   DeleteRegKey HKLM "Software\Utilo"
-  SetShellVarContext current
-  RMDir /r "$APPDATA\Utilo"
-  RMDir /r "$LOCALAPPDATA\Utilo"
+  ; só quando tudo voltou e a conta é esta mesma: os cursores em uso ficam em $LOCALAPPDATA\Utilo e a cópia dos de antes em
+  ; $APPDATA\Utilo, e com a senha de outro administrador estas seriam as pastas dele
+  ${If} $R0 == "0"
+    SetShellVarContext current
+    RMDir /r "$APPDATA\Utilo"
+    RMDir /r "$LOCALAPPDATA\Utilo"
+  ${EndIf}
 SectionEnd

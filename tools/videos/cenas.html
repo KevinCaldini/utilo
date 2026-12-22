@@ -866,6 +866,34 @@ SC.clima={dur:9.0,cam:[640,330,1.0],build(){
 }};
 
 let CUR=null;
+
+// ---------------------------------------------------------------- Scroll Suave no Explorador
+SC.scrollsuave={dur:7.0,cam:[640,330,1.0],build(){
+  const tipos=[['XLS','#16a34a','Planilha do Excel','48 KB'],['DOC','#2563eb','Documento do Word','112 KB'],['PDF','#dc2626','Documento PDF','2,4 MB'],['PPT','#ea580c','Apresentação','6,1 MB'],['PNG','#7c3aed','Imagem PNG','880 KB']];
+  const nomes=['Orçamento 2027','Proposta comercial','Contrato assinado','Apresentação do projeto','Captura da tela','Relatório mensal','Ata da reunião','Briefing do cliente','Cronograma','Fotos do evento','Planilha de custos','Manual do usuário','Notas fiscais','Roteiro do vídeo','Logo final','Pesquisa de mercado','Lista de tarefas','Plano de marketing','Recibo','Termo de uso','Mapa do site','Inventário','Escala de férias','Folha de pagamento','Cartaz','Plano de aula','Currículo','Agenda da semana'];
+  const rows=nomes.map((n,i)=>{const t=tipos[i%tipos.length];return `<div style="display:flex;align-items:center;height:32px;padding:0 12px;border-radius:4px;${i===6?'background:rgba(255,255,255,.06);':''}">
+    <span style="width:22px;height:22px;display:inline-block">${DOCF(t[1],t[0],22)}</span><span style="flex:1;margin-left:10px;font-size:12.5px">${n}.${t[0].toLowerCase()}</span>
+    <span style="width:150px;color:#a8a8a8">${String(1+i%27).padStart(2,'0')}/12/2026 10:${String(10+i).slice(-2)}</span><span style="width:150px;color:#a8a8a8">${t[2]}</span><span style="width:70px;text-align:right;color:#a8a8a8">${t[3]}</span></div>`;}).join('');
+  const nav=['Início','Galeria','Área de Trabalho','Downloads','Documentos','Imagens','Músicas','Vídeos','Este Computador'].map((n,i)=>`<div style="height:30px;display:flex;align-items:center;padding:0 12px;border-radius:4px;color:${i===4?'#fff':'#cfcfcf'};${i===4?'background:rgba(255,255,255,.08)':''}">${n}</div>`).join('');
+  $('scene').innerHTML=`<div class="win" style="left:200px;top:96px;width:880px;height:500px">
+   <div class="bar"><div class="crumb">Documentos › Projetos</div><div class="srch">Pesquisar</div></div>
+   <div style="position:absolute;left:0;top:40px;bottom:0;width:180px;padding:10px 6px;border-right:1px solid rgba(255,255,255,.06)">${nav}</div>
+   <div style="position:absolute;left:186px;top:40px;right:0;height:34px;display:flex;align-items:center;padding:0 18px;color:#a8a8a8;border-bottom:1px solid rgba(255,255,255,.06)">
+     <span style="flex:1;margin-left:32px">Nome</span><span style="width:150px">Data de modificação</span><span style="width:150px">Tipo</span><span style="width:70px;text-align:right">Tamanho</span></div>
+   <div style="position:absolute;left:186px;top:76px;right:6px;bottom:6px;overflow:hidden"><div id="lst" style="padding:4px 6px">${rows}</div></div>
+   <div id="sb" style="position:absolute;right:3px;top:80px;width:3px;height:120px;border-radius:2px;background:rgba(255,255,255,.45)"></div></div>`;
+},render(t){
+  // a mesma física do Utilo: cada clique soma 96 px ao destino; 30% já no clique; aproximação exponencial (55 ms)
+  const notas=[[1.0,1],[1.13,1],[1.26,1],[1.39,1],[1.52,1],[3.7,-1],[3.83,-1],[3.96,-1],[4.09,-1],[4.22,-1]];
+  let alvo=0,pos=0,k=0;const dt=1/240;
+  for(let x=0;x<=t;x+=dt){while(k<notas.length&&notas[k][0]<=x){alvo=Math.max(0,alvo+notas[k][1]*96);pos+=(alvo-pos)*.3;k++;}pos+=(alvo-pos)*(1-Math.exp(-dt*1000/55));}
+  $('lst').style.transform=`translateY(${-pos}px)`;
+  const max=28*32+8-418;$('sb').style.transform=`translateY(${pos/max*290}px)`;
+  setCur(700,330,0,P(t,.1,.4));
+  $('key').textContent='Roda do mouse';$('key').style.opacity=Math.max(Math.min(P(t,.8,1.0),1-P(t,2.2,2.4)),Math.min(P(t,3.5,3.7),1-P(t,4.9,5.1)));
+  caps(t,[[0.2,3.4,'A roda do mouse desliza no Explorador'],[3.5,6.9,'Rápida no começo e freando no fim, em todas as abas']]);
+}};
+
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}
 </script></body></html>

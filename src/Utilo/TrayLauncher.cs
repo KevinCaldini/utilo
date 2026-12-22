@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -44,6 +45,27 @@ namespace Utilo
             for (int i = 0; i < rows; i++) r[i] = b + (i < rem ? 1 : 0);
             return r;
         }
+        /// <summary>Extensões que podem aparecer no menu rápido (instaladas, com tela e ligadas), na ordem escolhida.</summary>
+        public static List<Addon> Candidatas(Settings cfg)
+        {
+            var todas = Addon.All.Where(a => a.Installed && a.Opens && !cfg.Paused.Contains(a.Id)).ToList();
+            var ordem = cfg.TrayOrdem ?? new List<string>();
+            // as da lista de ordem primeiro (na ordem dela); as novas depois, na ordem padrão
+            return todas.OrderBy(a => { int i = ordem.IndexOf(a.Id); return i < 0 ? int.MaxValue : i; })
+                        .ThenBy(a => todas.IndexOf(a)).ToList();
+        }
+
+        /// <summary>
+        /// Os atalhos do menu rápido: no modo padrão, todas as extensões ligadas; no modo favoritos, só as escolhidas
+        /// (as outras continuam ligadas e rodando, só não aparecem aqui). Sempre na ordem escolhida.
+        /// </summary>
+        public static List<Addon> Atalhos(Settings cfg)
+        {
+            var c = Candidatas(cfg);
+            if (cfg.TrayModo == "favoritos" && cfg.TrayFavoritos != null) c = c.Where(a => cfg.TrayFavoritos.Contains(a.Id)).ToList();
+            return c;
+        }
+
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         public static DateTime LastClosed;
         readonly App _app;
@@ -60,7 +82,7 @@ namespace Utilo
             ShowInTaskbar = false; Topmost = true; Title = "Utilo"; UseLayoutRounding = true; ShowActivated = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Ui.B("#F2F2F2");
 
-            var apps = Addon.All.Where(a => a.Installed && a.Opens && !App.Config.Paused.Contains(a.Id)).ToList();
+            var apps = Atalhos(App.Config);
             var (cols, rows) = Layout(apps.Count, App.Config.TrayWide, SystemParameters.WorkArea.Width);
             // muitas linhas: no máximo 80% da altura da tela, o resto rola (começando embaixo, na primeira linha)
             int visRows = Math.Max(1, Math.Min(rows, (int)(SystemParameters.WorkArea.Height * 0.8 / Cell)));

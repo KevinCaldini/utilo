@@ -48,13 +48,26 @@ namespace Utilo.Addons.HistoricoPC
             VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
             VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
             List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
-            Store.Changed += () => { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; };
+            Store.Changed += OnActivity;
             PreviewKeyDown += OnKey;
-            TextIndex.CountChanged += () => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (SettingsPage.Visibility == Visibility.Visible) UpdateSmartStatus();
-                else if (_panel.IsVisible && Search.Text.Trim().Length > 1) Refresh();
-            }));
+            TextIndex.CountChanged += OnRead;
+        }
+
+        void OnActivity() { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; }
+
+        void OnRead() => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (SettingsPage.Visibility == Visibility.Visible) UpdateSmartStatus();
+            else if (_panel.IsVisible && Search.Text.Trim().Length > 1) Refresh();
+        }));
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar()
+        {
+            Store.Changed -= OnActivity;
+            TextIndex.CountChanged -= OnRead;
+            _digitando.Stop();
+            _cts?.Cancel();
         }
 
         public void Prepare(Action back)

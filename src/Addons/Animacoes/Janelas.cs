@@ -31,7 +31,9 @@ namespace Utilo.Addons.Animacoes
         const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
         const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
 
-        readonly List<IntPtr> _hooks = new();
+        readonly List<IntPtr> _hooks = new();                // só existem com a opção ligada
+        IntPtr _hookLugar;                                   // LOCATIONCHANGE, preso à linha da janela da frente
+        uint _hookLinha;
         readonly WinEventProc _proc;
         readonly HashSet<IntPtr> _off = new();               // janelas sem a transição do Windows (para devolver depois)
         readonly Dictionary<IntPtr, Lugar> _where = new();   // último lugar conhecido de cada janela (não minimizada)
@@ -45,6 +47,12 @@ namespace Utilo.Addons.Animacoes
         {
             Current = this;
             _proc = OnEvent;
+            Refresh();
+        }
+
+        void Escutar()
+        {
+            if (_hooks.Count > 0) return;
             void Add(uint a, uint b)
             {
                 var h = SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
@@ -54,25 +62,48 @@ namespace Utilo.Addons.Animacoes
             Add(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND);
             Add(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND);
             Add(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY);
-            Add(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE);
-            Refresh();
+        }
+
+        void PararDeEscutar()
+        {
+            foreach (var h in _hooks) UnhookWinEvent(h);
+            _hooks.Clear();
+            SeguirLugar(IntPtr.Zero);
+        }
+
+        /// <summary>
+        /// Os avisos de mudança de lugar são os mais frequentes do Windows (cursor, listas, animações de todos os
+        /// programas): só escuta os da linha que é dona da janela da frente, e só se ela pode ser animada.
+        /// </summary>
+        void SeguirLugar(IntPtr h)
+        {
+            uint pid = 0, linha = 0;
+            if (h != IntPtr.Zero && _off.Contains(h)) linha = GetWindowThreadProcessId(h, out pid);
+            if (linha == _hookLinha) return;
+            if (_hookLugar != IntPtr.Zero) UnhookWinEvent(_hookLugar);
+            _hookLugar = linha == 0 ? IntPtr.Zero
+                : SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, _proc, pid, linha, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            _hookLinha = _hookLugar == IntPtr.Zero ? 0 : linha;
         }
 
         static bool On => Settings.Current.MinRestore;
 
-        /// <summary>A opção mudou: liga na janela da frente ou devolve a transição do Windows a todas.</summary>
+        /// <summary>A opção mudou: liga a escuta na janela da frente ou a solta e devolve a transição do Windows a todas.</summary>
         public void Refresh()
         {
             if (!On)
             {
+                PararDeEscutar();
+                foreach (var h in _hidden.Keys.ToList()) Mostrar(h);
                 foreach (var h in _off.ToList()) Transicao(h, true);
-                _off.Clear();
-                _snaps.Clear();
+                _off.Clear(); _snaps.Clear(); _where.Clear();
                 return;
             }
+            Escutar();
             var fg = GetForegroundWindow();
             _fg = fg;
             if (Elegivel(fg)) { Lembrar(fg); Desligar(fg); }
+            SeguirLugar(fg);
         }
 
         void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
@@ -91,8 +122,10 @@ namespace Utilo.Addons.Animacoes
                     case EVENT_SYSTEM_FOREGROUND:
                         _fg = hwnd;
                         if (On && Elegivel(hwnd)) { Lembrar(hwnd); Desligar(hwnd); }
+                        SeguirLugar(hwnd);
                         break;
                     case EVENT_OBJECT_DESTROY:
+                        if (hwnd == _fg) SeguirLugar(IntPtr.Zero);
                         _off.Remove(hwnd); _where.Remove(hwnd); _snaps.Remove(hwnd); _hidden.Remove(hwnd);
                         break;
                     case EVENT_SYSTEM_MINIMIZESTART:
@@ -331,8 +364,7 @@ namespace Utilo.Addons.Animacoes
 
         public void Dispose()
         {
-            foreach (var h in _hooks) UnhookWinEvent(h);
-            _hooks.Clear();
+            PararDeEscutar();
             foreach (var h in _hidden.Keys.ToList()) Mostrar(h);
             foreach (var h in _off) Transicao(h, true);
             _off.Clear(); _snaps.Clear(); _where.Clear();

@@ -83,11 +83,12 @@ namespace Utilo.Addons.MesaLimpa
             IsVisibleChanged += (_, __) => { if (!IsVisible) Cancelar(); else EstadoPlay(); };
             Loaded += (_, __) =>
             {
-                var w = Window.GetWindow(this); if (w != null) { w.Deactivated -= OnDeactivated; w.Deactivated += OnDeactivated; }
+                SoltarJanela();
+                _janela = Window.GetWindow(this); if (_janela != null) _janela.Deactivated += OnDeactivated;
                 Mesa.Fechou -= EstadoPlay; Mesa.Fechou += EstadoPlay;
                 EstadoPlay();
             };
-            Unloaded += (_, __) => Mesa.Fechou -= EstadoPlay;
+            Unloaded += (_, __) => { Mesa.Fechou -= EstadoPlay; SoltarJanela(); };
             Fill();
         }
 
@@ -228,18 +229,34 @@ namespace Utilo.Addons.MesaLimpa
             var c = Settings.Current;
             _cfg.Children.Clear();
 
+            // "Quando aparece" em quatro cartões curtos, cada um com o seu título pequeno (antes era um cartão só com
+            // tudo empilhado, difícil de ler)
             _cfg.Children.Add(Section("Quando aparece"));
-            var act = new StackPanel();
-            act.Children.Add(Tempo());
-            act.Children.Add(SwitchRow("Quando o PC ficar parado", c.Ocioso, on => { c.Ocioso = on; Save(); }));
-            act.Children.Add(SwitchRow("Não aparecer sobre jogos e tela cheia", c.RespeitarTelaCheia, on => { c.RespeitarTelaCheia = on; Save(); }));
-            act.Children.Add(Divider());
-            act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
-            act.Children.Add(HotkeyRow());
-            act.Children.Add(Divider());
-            act.Children.Add(SwitchRow("Integrar com o bloqueio do Windows", c.Bloqueio, on => { c.Bloqueio = on; Save(); MontarConfig(); }));
-            if (c.Bloqueio) act.Children.Add(BloqueioRows());
-            _cfg.Children.Add(Card(act));
+
+            var auto = Grupo("Ativação automática");
+            auto.Children.Add(SwitchRow("Quando o PC ficar parado", c.Ocioso, on => { c.Ocioso = on; Save(); MontarConfigDepois(); }));
+            var tempo = Tempo();
+            Apagado(tempo, !c.Ocioso);
+            auto.Children.Add(tempo);
+            _cfg.Children.Add(Card(auto));
+
+            var exc = Grupo("Exceções");
+            exc.Children.Add(SwitchRow("Não aparecer sobre jogos e tela cheia", c.RespeitarTelaCheia, on => { c.RespeitarTelaCheia = on; Save(); }));
+            exc.Children.Add(SwitchRow("Ignorar enquanto um vídeo estiver tocando", c.IgnorarVideo, on => { c.IgnorarVideo = on; Save(); MontarConfigDepois(); }));
+            var audio = SwitchRow("Incluir música e áudio (ex.: Spotify, abas minimizadas)", c.IncluirAudio, on => { c.IncluirAudio = on; Save(); });
+            audio.Margin = new Thickness(24, 0, 0, 0);
+            Apagado(audio, !c.IgnorarVideo);
+            exc.Children.Add(audio);
+            _cfg.Children.Add(Card(exc));
+
+            var atalho = Grupo("Atalho manual");
+            atalho.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
+            atalho.Children.Add(HotkeyRow());
+            _cfg.Children.Add(Card(atalho));
+
+            var bloq = Grupo("Bloqueio do Windows");
+            bloq.Children.Add(BloqueioRows());
+            _cfg.Children.Add(Card(bloq));
 
             _cfg.Children.Add(Section("Como sair"));
             _cfg.Children.Add(Card(Segmentos(c.Saida, new[] { ("teclado", "Teclado ou clique na tela"), ("mouse", "Mover o mouse") }, id => { c.Saida = id; Save(); MontarConfig(); }, new Thickness(0))));
@@ -347,6 +364,15 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         void OnDeactivated(object s, EventArgs e) => Cancelar();
+
+        Window _janela;
+
+        /// <summary>A janela vive mais que a tela (a do Utilo, principalmente): sem soltar, cada visita ficava presa a ela.</summary>
+        void SoltarJanela()
+        {
+            if (_janela != null) _janela.Deactivated -= OnDeactivated;
+            _janela = null;
+        }
 
         static bool Dentro(DependencyObject d, DependencyObject alvo)
         {
@@ -507,7 +533,10 @@ namespace Utilo.Addons.MesaLimpa
             return g;
         }
 
-        /// <summary>Com o bloqueio ligado: tempo para bloquear, aviso se for antes da Tela de Descanso e atalho para o Windows.</summary>
+        /// <summary>
+        /// Tempo para bloquear o Windows com a Tela de Descanso aberta (0:00 = não bloqueia), aviso se for antes da Tela
+        /// de Descanso e atalho para as configurações de energia do Windows.
+        /// </summary>
         FrameworkElement BloqueioRows()
         {
             var c = Settings.Current;
@@ -515,20 +544,32 @@ namespace Utilo.Addons.MesaLimpa
             var g = new Grid { MinHeight = 34 };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(new TextBlock { Text = "Tempo para bloquear o Windows", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-            var pk = new TempoPicker { Segundos = c.BloqueioSegundos, VerticalAlignment = VerticalAlignment.Center };
+            var titulo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            titulo.Children.Add(new TextBlock { Text = "Tempo para bloquear o Windows", FontSize = 13 });
+            var nunca = new TextBlock { Text = "Não bloqueia", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(0, 2, 0, 0) };
+            titulo.Children.Add(nunca);
+            g.Children.Add(titulo);
+            var pk = new TempoPicker { PermiteZero = true, Segundos = c.BloqueioSegundos, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(pk, 1); g.Children.Add(pk);
             sp.Children.Add(g);
             var aviso = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 2), Text = "O Windows vai bloquear assim que a Tela de Descanso aparecer." };
-            void Conferir() => aviso.Visibility = c.BloqueioSegundos <= c.OciosoSegundos ? Visibility.Visible : Visibility.Collapsed;
-            pk.Changed += () => { c.BloqueioSegundos = pk.Segundos; Settings.Touch(); Conferir(); };
+            void Conferir()
+            {
+                nunca.Visibility = c.BloqueioSegundos <= 0 ? Visibility.Visible : Visibility.Collapsed;
+                aviso.Visibility = c.BloqueioSegundos > 0 && c.BloqueioSegundos <= c.OciosoSegundos ? Visibility.Visible : Visibility.Collapsed;
+            }
+            pk.Changed += () =>
+            {
+                bool antes = c.BloqueioSegundos > 0;
+                c.BloqueioSegundos = pk.Segundos;
+                Settings.Touch();
+                Conferir();
+                if (antes != c.BloqueioSegundos > 0) Gatilhos.Current?.Aplicar();   // liga/desliga a conferência de 1 s
+            };
             _confereBloqueio = Conferir;
             Conferir();
             sp.Children.Add(aviso);
-            var link = new Button { Content = new TextBlock { Text = "Abrir configurações do Windows", FontSize = 12 }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 2), Cursor = Cursors.Hand };
-            link.SetResourceReference(StyleProperty, "FooterLink");
-            link.Click += (_, __) => Energia.AbrirConfiguracoes();
-            sp.Children.Add(link);
+            sp.Children.Add(Acao("\uE7E8", "Energia e suspensão do Windows", Energia.AbrirConfiguracoes));
             return sp;
         }
 
@@ -586,7 +627,8 @@ namespace Utilo.Addons.MesaLimpa
         {
             var line = new Grid { MinHeight = 34 };
             line.ColumnDefinitions.Add(new ColumnDefinition()); line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.Children.Add(new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            // o texto quebra linha e nunca encosta no interruptor (12 px de folga), em qualquer escala ou largura
+            line.Children.Add(new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 12, 6) });
             var sw = new CheckBox { IsChecked = on, VerticalAlignment = VerticalAlignment.Center };
             sw.SetResourceReference(StyleProperty, "Switch");
             sw.Checked += (_, __) => set(true);
@@ -594,6 +636,54 @@ namespace Utilo.Addons.MesaLimpa
             Grid.SetColumn(sw, 1); line.Children.Add(sw);
             return line;
         }
+
+        /// <summary>Linha de ação secundária: ícone, texto e o ícone de "abre fora" à direita, com o hover animado.</summary>
+        static FrameworkElement Acao(string glyph, string texto, Action click)
+        {
+            var normal = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF));
+            var hover = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var ic = Glyph(glyph, 14, null); ic.Margin = new Thickness(0, 0, 10, 0);
+            g.Children.Add(ic);
+            var t = new TextBlock { Text = texto, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            Grid.SetColumn(t, 1); g.Children.Add(t);
+            var fora = Glyph("\uE8A7", 12, "#A8A8A8");
+            Grid.SetColumn(fora, 2); g.Children.Add(fora);
+            var b = new Border
+            {
+                Child = g, Background = normal, CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 8, 0, 0), Cursor = Cursors.Hand,
+            };
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, hover);
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, normal);
+            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
+            return b;
+        }
+
+        /// <summary>Conteúdo de um cartão com um título pequeno em cima (subgrupo do "Quando aparece").</summary>
+        static StackPanel Grupo(string titulo)
+        {
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock
+            {
+                Text = titulo, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2),
+                Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)),
+            });
+            return sp;
+        }
+
+        /// <summary>Linha que depende de outra opção: desligada, fica esmaecida e sem clique.</summary>
+        static void Apagado(UIElement el, bool apagado)
+        {
+            el.IsEnabled = !apagado;
+            el.Opacity = apagado ? 0.45 : 1;
+        }
+
+        /// <summary>Refaz a tela depois do clique (nunca arranca da tela o interruptor que está disparando o evento).</summary>
+        void MontarConfigDepois() => Dispatcher.BeginInvoke(new Action(MontarConfig), System.Windows.Threading.DispatcherPriority.Background);
 
         static Border Divider() => new() { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 8, 0, 8) };
 

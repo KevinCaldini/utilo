@@ -17,8 +17,10 @@ namespace Utilo.Addons.Caixas
     public static class Entry
     {
         static readonly List<FolderWindow> _open = new();
-        public const string Ext = ".pastautilo";
-        static DispatcherTimer _watch;
+        public const string Ext = NewMenu.Ext;
+        static Vigia _vigia;
+        /// <summary>Vagas com ícone do Windows na última leitura.</summary>
+        static IReadOnlySet<(int c, int r)> _icones = new HashSet<(int, int)>();
         static string _desk;
         static CaixasWindow _win;
 
@@ -26,24 +28,22 @@ namespace Utilo.Addons.Caixas
         {
             Shell.LogName = "caixas";
             Store.Load();
-            NewMenu.Register();
-            _watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-            _watch.Tick += (_, __) => Check();
-            _watch.Start();
-            Check();
+            System.Threading.Tasks.Task.Run(NewMenu.Register);   // registro e disco fora da linha da interface
+            _vigia = new Vigia(Dispatcher.CurrentDispatcher, Chegou, PastaNova); // as pastas aparecem quando a primeira leitura chega
         }
 
         public static void Stop()
         {
-            _watch?.Stop();
+            _vigia?.Dispose(); _vigia = null;
             CloseAll();
+            _desk = null; // ligar de novo abre as pastas outra vez
             try { _win?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _win = null;
             Store.Save();
         }
 
-        public static void Launch() => Window().BringUp();
-        public static void Options() => Window().BringUp();
+        public static void Launch() { _vigia?.Pedir(); Window().BringUp(); } // "Nova caixa" usa as vagas livres de agora
+        public static void Options() => Launch();
 
         internal static CaixasWindow Window()
         {
@@ -53,40 +53,31 @@ namespace Utilo.Addons.Caixas
 
         public static string DesktopPath => _desk;
 
-        /// <summary>A Área de Trabalho mudou (troca de camada)? Mostra as caixas dela.</summary>
-        static void Check()
+        /// <summary>A linha de fundo leu a Área de Trabalho: outra pasta (mostra as caixas dela) ou outra grade (tamanho de ícone, escala).</summary>
+        static void Chegou(Descoberta d)
         {
-            var d = DesktopFolder.Current();
-            if (d != null && string.Equals(d, _desk, StringComparison.OrdinalIgnoreCase))
+            bool grade = d.Grade != DeskGrid.Atual;
+            DeskGrid.Atual = d.Grade;
+            _icones = d.Icones;
+            if (string.Equals(d.Desk, _desk, StringComparison.OrdinalIgnoreCase))
             {
-                FromNewMenu();
-                // a cada ~2 s: a grade mudou (tamanho de ícone, escala)? algum ícone caiu embaixo de uma pasta?
-                if (++_ticks % 7 == 0) Keep();
+                if (grade) foreach (var w in _open) w.Place(false);
                 return;
             }
-            if (d == null) return;
-            _desk = d;
-            DesktopIcons.NotifyDeleted(Path.Combine(d, "~"), d);
+            _desk = d.Desk;
             CloseAll();
-            DeskGrid.Refresh();
-            foreach (var b in Store.For(d)) { Spot(b); OpenBox(b, animate: true); }
+            foreach (var b in Store.For(_desk).ToList()) { Spot(b); OpenBox(b, animate: true); }
             Evict();
             _win?.Rebuild();
         }
 
-        static int _ticks;
-        static (int, int, int, int, int) _gridSig;
-
-        static void Keep()
+        /// <summary>"Pasta do Utilo" no menu Novo: a linha de fundo já apagou o arquivo e diz em que vaga ele estava.</summary>
+        static void PastaNova(string desk, int c, int r)
         {
-            try
-            {
-                DeskGrid.Refresh();
-                var sig = (DeskGrid.Sx, DeskGrid.Sy, DeskGrid.L0, DeskGrid.T0, DeskGrid.Lv.X * 7 + DeskGrid.Lv.Y);
-                if (sig != _gridSig) { _gridSig = sig; foreach (var w in _open) w.Place(false); }
-                Evict();
-            }
-            catch (Exception ex) { Shell.Log("grade: " + ex.Message); }
+            if (!string.Equals(desk, _desk, StringComparison.OrdinalIgnoreCase)) return;
+            int n = Store.For(_desk).Count() + 1;
+            Create("Pasta" + (n > 1 ? " " + n : ""), c, r);
+            Shell.Log("pasta criada pelo menu Novo");
         }
 
         /// <summary>Pastas antigas (posição livre) ganham uma vaga na grade.</summary>
@@ -94,7 +85,7 @@ namespace Utilo.Addons.Caixas
         {
             if (b.Col >= 0 && b.Row >= 0) return;
             double k = Dpi();
-            var (c, r) = DeskGrid.Nearest(b.Left * k, b.Top * k, b.Size);
+            var (c, r) = DeskGrid.Atual.Nearest(b.Left * k, b.Top * k, b.Size);
             (b.Col, b.Row) = FreeSpot(b, c, r, b.Size);
             Store.Save();
         }
@@ -109,7 +100,7 @@ namespace Utilo.Addons.Caixas
         public static (int c, int r) FreeSpot(Box self, int c, int r, int n)
         {
             var taken = new HashSet<(int, int)>(Current.Where(b => b != self && b.Col >= 0).SelectMany(Cells));
-            int cols = DeskGrid.Cols, rows = DeskGrid.Rows;
+            int cols = DeskGrid.Atual.Cols, rows = DeskGrid.Atual.Rows;
             bool Fits(int x, int y)
             {
                 if (x < 0 || y < 0 || x + n > cols || y + n > rows) return false;
@@ -126,95 +117,19 @@ namespace Utilo.Addons.Caixas
             return (Math.Clamp(c, 0, Math.Max(0, cols - n)), Math.Clamp(r, 0, Math.Max(0, rows - n)));
         }
 
-        /// <summary>Ícones da área de trabalho que ficaram embaixo de uma pasta vão para a vaga livre mais perto,
-        /// como o Windows faz com os próprios ícones (não funciona com "Organizar ícones automaticamente" ligado).</summary>
+        /// <summary>As pastas mudaram de lugar ou de tamanho: a linha de fundo afasta os ícones que ficaram embaixo.</summary>
         public static void Evict()
         {
-            try
-            {
-                if (_desk == null) return;
-                var occ = new HashSet<(int, int)>(Current.Where(b => b.Col >= 0).SelectMany(Cells));
-                if (occ.Count == 0) return;
-                var snap = DesktopIcons.Snapshot();
-                var pos = DesktopIcons.Read();
-                if (pos == null || pos.Count == 0 || snap.Count == 0) return;
-                // mesma chave que Read usa para nomes repetidos (#2, #3...)
-                var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                var icons = new List<(string key, (int c, int r) cell)>();
-                foreach (var it in snap)
-                {
-                    seen[it.Name] = seen.TryGetValue(it.Name, out var k) ? k + 1 : 1;
-                    icons.Add((seen[it.Name] == 1 ? it.Name : it.Name + "#" + seen[it.Name], DeskGrid.OfIcon(it.Icon)));
-                }
-                var taken = new HashSet<(int, int)>(icons.Select(i => i.cell));
-                var moves = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
-                int cols = DeskGrid.Cols, rows = DeskGrid.Rows;
-                foreach (var (key, cell) in icons)
-                {
-                    if (key.EndsWith(Ext, StringComparison.OrdinalIgnoreCase) || !occ.Contains(cell) || !pos.TryGetValue(key, out var p)) continue;
-                    (int, int)? best = null;
-                    for (int d = 1; d < cols + rows && best == null; d++)
-                        for (int dx = -d; dx <= d && best == null; dx++)
-                            for (int dy = -d; dy <= d && best == null; dy++)
-                            {
-                                if (Math.Abs(dx) + Math.Abs(dy) != d) continue;
-                                var t = (cell.c + dx, cell.r + dy);
-                                if (t.Item1 < 0 || t.Item2 < 0 || t.Item1 >= cols || t.Item2 >= rows || occ.Contains(t) || taken.Contains(t)) continue;
-                                best = t;
-                            }
-                    if (best is (int bc, int br)) { taken.Add((bc, br)); moves[key] = new[] { p[0] + (bc - cell.c) * DeskGrid.Sx, p[1] + (br - cell.r) * DeskGrid.Sy }; }
-                }
-                if (moves.Count > 0) { DesktopIcons.Apply(moves); Shell.Log("ícones tirados de baixo das pastas: " + moves.Count); }
-            }
-            catch (Exception ex) { Shell.Log("afastar ícones: " + ex.Message); }
+            Ocupar();
+            _vigia?.Pedir();
         }
+
+        static void Ocupar() => _vigia?.Ocupar(Current.Where(b => b.Col >= 0).SelectMany(Cells));
 
         static void CloseAll()
         {
             foreach (var w in _open.ToList()) { try { w.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
             _open.Clear();
-        }
-
-        /// <summary>Novo > Pasta do Utilo criou um arquivo .pastautilo: vira uma pasta onde o arquivo apareceu.
-        /// O arquivo é apagado na hora (cancelando a renomeação que o Windows abre), e o Explorador é avisado para o ícone não ficar para trás.</summary>
-        static void FromNewMenu()
-        {
-            if (_desk == null) return;
-            string[] made;
-            try { made = Directory.GetFiles(_desk, "*" + Ext).Concat(Directory.GetFiles(_desk, "*.gaveteiro")).ToArray(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return; }
-            foreach (var f in made)
-            {
-                if (_handled.Contains(f)) { TryDelete(f); continue; }
-                _handled.Add(f);
-                System.Drawing.Rectangle? at = null;
-                try { at = DesktopIcons.Find(Path.GetFileNameWithoutExtension(f), Path.GetFileName(f)); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                try { DesktopIcons.CancelRename(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                TryDelete(f);
-                DeskGrid.Refresh();
-                (int c, int r) cell;
-                if (at is System.Drawing.Rectangle r) cell = DeskGrid.OfIcon(r);
-                else { var p = System.Windows.Forms.Cursor.Position; cell = DeskGrid.Nearest(p.X - DeskGrid.Sx / 2.0, p.Y - DeskGrid.Sy / 2.0); }
-                int n = Store.For(_desk).Count() + 1;
-                Create("Pasta" + (n > 1 ? " " + n : ""), cell.c, cell.r);
-                Shell.Log("pasta criada pelo menu Novo");
-            }
-            _handled.RemoveWhere(x => !File.Exists(x));
-        }
-
-        static readonly HashSet<string> _handled = new(StringComparer.OrdinalIgnoreCase);
-
-        static void TryDelete(string f)
-        {
-            try
-            {
-                if (File.Exists(f))
-                {
-                    File.SetAttributes(f, FileAttributes.Normal);
-                    File.Delete(f);
-                }
-            }
-            catch (Exception ex) { Shell.Log("apagar " + f + ": " + ex.Message); }
-            DesktopIcons.NotifyDeleted(f, Path.GetDirectoryName(f));
         }
 
         static double Dpi()
@@ -239,22 +154,21 @@ namespace Utilo.Addons.Caixas
         public static Box Create(string name, int? col = null, int? row = null)
         {
             if (_desk == null) return null;
-            DeskGrid.Refresh();
             var b = new Box { Id = Guid.NewGuid().ToString("N").Substring(0, 8), Desktop = _desk, Name = name, Size = 1 };
             if (col == null || row == null)
             {
                 // sem lugar indicado: a primeira vaga vazia (sem ícone nem pasta), começando pelo canto de cima à direita
-                var icons = new HashSet<(int, int)>(DesktopIcons.Snapshot().Where(i => i.Icon.Width > 4).Select(i => DeskGrid.OfIcon(i.Icon)));
                 var folders = new HashSet<(int, int)>(Current.Where(x => x.Col >= 0).SelectMany(Cells));
-                col = DeskGrid.Cols - 1; row = 0;
-                for (int c = DeskGrid.Cols - 1, found = 0; c >= 0 && found == 0; c--)
-                    for (int r = 0; r < DeskGrid.Rows; r++)
-                        if (!icons.Contains((c, r)) && !folders.Contains((c, r))) { col = c; row = r; found = 1; break; }
+                col = DeskGrid.Atual.Cols - 1; row = 0;
+                for (int c = DeskGrid.Atual.Cols - 1, found = 0; c >= 0 && found == 0; c--)
+                    for (int r = 0; r < DeskGrid.Atual.Rows; r++)
+                        if (!_icones.Contains((c, r)) && !folders.Contains((c, r))) { col = c; row = r; found = 1; break; }
             }
             (b.Col, b.Row) = FreeSpot(b, col.Value, row.Value, 1);
             Store.D.Boxes.Add(b);
             Store.Save();
             OpenBox(b, true);
+            Evict();
             return b;
         }
 
@@ -269,13 +183,19 @@ namespace Utilo.Addons.Caixas
                 if (Directory.Exists(folder))
                 {
                     Store.Migrate(b, b.Desktop);
-                    foreach (var p in Store.Items(b, b.Desktop)) Files.MoveInto(p, b.Desktop);
-                    Directory.Delete(folder, true);
+                    if (Restaurar.Esvaziar(folder, b.Desktop).Ficaram.Count > 0)
+                    {
+                        // algum arquivo está em uso: a pasta continua, para ele não ficar escondido sem dono
+                        if (string.Equals(b.Desktop, _desk, StringComparison.OrdinalIgnoreCase)) OpenBox(b, animate: false);
+                        _win?.Rebuild();
+                        return;
+                    }
                 }
             }
             catch (Exception ex) { Shell.Log("excluir caixa: " + ex.Message); }
             Store.D.Boxes.Remove(b);
             Store.Save();
+            Evict();
             _win?.Rebuild();
         }
 
@@ -312,8 +232,7 @@ namespace Utilo.Addons.Caixas
 
         public static void Load()
         {
-            try { if (File.Exists(File_)) D = JsonSerializer.Deserialize<Store>(File.ReadAllText(File_)) ?? new(); }
-            catch (Exception ex) { Shell.Log("ler: " + ex.Message); D = new(); }
+            D = Disk.Load<Store>(File_) ?? new();
         }
 
         public static void Save()
@@ -364,7 +283,7 @@ namespace Utilo.Addons.Caixas
 
         public static string FolderOf(Box b, string desk)
         {
-            var root = Path.Combine(desk, ".caixas");
+            var root = Path.Combine(desk, Restaurar.Oculta);
             if (!Directory.Exists(root))
             {
                 var di = Directory.CreateDirectory(root);
@@ -374,17 +293,8 @@ namespace Utilo.Addons.Caixas
         }
     }
 
-    public static class Files
+    public static partial class Files
     {
-        /// <summary>Move arquivo ou pasta para dentro de uma pasta, sem sobrescrever (ganha " (2)").</summary>
-        public static string MoveInto(string src, string folder)
-        {
-            var name = Path.GetFileName(src.TrimEnd('\\'));
-            var dest = Unique(Path.Combine(folder, name));
-            if (Directory.Exists(src)) Directory.Move(src, dest); else File.Move(src, dest);
-            return dest;
-        }
-
         public static string CopyInto(string src, string folder)
         {
             var dest = Unique(Path.Combine(folder, Path.GetFileName(src.TrimEnd('\\'))));
@@ -397,18 +307,6 @@ namespace Utilo.Addons.Caixas
             Directory.CreateDirectory(b);
             foreach (var f in Directory.GetFiles(a)) File.Copy(f, Path.Combine(b, Path.GetFileName(f)));
             foreach (var d in Directory.GetDirectories(a)) CopyDir(d, Path.Combine(b, Path.GetFileName(d)));
-        }
-
-        static string Unique(string path)
-        {
-            if (!File.Exists(path) && !Directory.Exists(path)) return path;
-            string dir = Path.GetDirectoryName(path), stem = Path.GetFileNameWithoutExtension(path), ext = Path.GetExtension(path);
-            if (Directory.Exists(path)) { stem = Path.GetFileName(path); ext = ""; }
-            for (int i = 2; ; i++)
-            {
-                var p = Path.Combine(dir, $"{stem} ({i}){ext}");
-                if (!File.Exists(p) && !Directory.Exists(p)) return p;
-            }
         }
 
         /// <summary>Manda para a Lixeira (dá para recuperar).</summary>
@@ -447,28 +345,5 @@ namespace Utilo.Addons.Caixas
         }
 
         [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
-    }
-
-    /// <summary>"Pasta do Utilo" no menu Novo do botão direito do Windows (só para o usuário atual, sem pedir administrador).</summary>
-    static class NewMenu
-    {
-        const string ProgId = "Utilo.Pasta";
-
-        public static void Register()
-        {
-            // tira o "Gaveteiro" da versão de teste
-            try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\.gaveteiro", false); Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\Utilo.Gaveteiro", false); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            try
-            {
-                using var ext = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + Entry.Ext);
-                if (ext.GetValue("") as string != ProgId) ext.SetValue("", ProgId);
-                using (var sn = ext.CreateSubKey("ShellNew")) if (sn.GetValue("NullFile") == null) sn.SetValue("NullFile", "");
-                using var pid = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgId);
-                if (pid.GetValue("") as string != "Pasta do Utilo") pid.SetValue("", "Pasta do Utilo");
-                using var icon = pid.CreateSubKey("DefaultIcon");
-                if (icon.GetValue("") == null) icon.SetValue("", @"%SystemRoot%\System32\imageres.dll,-3");
-            }
-            catch (Exception ex) { Shell.Log("menu Novo: " + ex.Message); }
-        }
     }
 }

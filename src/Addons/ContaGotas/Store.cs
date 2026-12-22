@@ -55,18 +55,14 @@ namespace Utilo.Addons.ContaGotas
 
         public static void Load()
         {
-            try { if (File.Exists(FilePath)) D = JsonSerializer.Deserialize<Data>(File.ReadAllText(FilePath), Opts) ?? new Data(); }
-            catch (Exception ex) { Shell.Log("ler cores: " + ex.Message); D = new Data(); }
+            D = Disk.Load<Data>(FilePath, Opts) ?? new Data();
         }
 
         public static void Save(bool notify = true)
         {
             try
             {
-                Directory.CreateDirectory(Dir);
-                var tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(D, Opts));
-                File.Move(tmp, FilePath, true);
+                Disk.WriteAtomic(FilePath, JsonSerializer.Serialize(D, Opts));
             }
             catch (Exception ex) { Shell.Log("salvar cores: " + ex.Message); }
             if (notify) Changed?.Invoke();

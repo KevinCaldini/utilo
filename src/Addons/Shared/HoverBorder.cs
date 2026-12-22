@@ -39,6 +39,13 @@ namespace Utilo.Addons
 
         static IEasingFunction Congelar(CubicEase e) { e.Freeze(); return e; }
 
+        /// <summary>
+        /// Rolagem suave andando (SmoothWheel): o item que perde o mouse troca de cor direto. Uma transição ali animaria
+        /// por 150 ms dentro da imagem em cache da lista, obrigando a placa a refazer a lista inteira a cada quadro (era o
+        /// tranco no começo de cada giro da roda).
+        /// </summary>
+        public static bool Pausado { get; set; }
+
         /// <summary>Anima o pincel (criado na primeira vez) da cor que mostra agora até "para".</summary>
         internal static SolidColorBrush Animar(SolidColorBrush b, Color para, bool animar)
         {
@@ -46,7 +53,7 @@ namespace Utilo.Addons
             var atual = b.Color; // valor animado neste instante
             b.BeginAnimation(SolidColorBrush.ColorProperty, null);
             b.Color = atual;
-            if (!animar || atual == para) { b.Color = para; return b; }
+            if (!animar || Pausado || atual == para) { b.Color = para; return b; }
             b.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(atual, para, Duracao) { EasingFunction = Ease });
             return b;
         }

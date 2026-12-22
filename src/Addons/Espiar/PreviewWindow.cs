@@ -444,16 +444,20 @@ namespace Utilo.Addons.Espiar
                     _web = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 32, 32, 32) };
                     _webHost.Child = _web;
                     var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "WebView2");
-                    var env = await CoreWebView2Environment.CreateAsync(null, data, new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+                    // a prévia só mostra arquivos do PC: nenhum nome de site é resolvido (nem por preconnect/dns-prefetch)
+                    var env = await CoreWebView2Environment.CreateAsync(null, data, new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --host-resolver-rules=\"MAP * ~NOTFOUND\""));
                     _webReady = _web.EnsureCoreWebView2Async(env);
                     await _webReady;
                     var s = _web.CoreWebView2.Settings;
                     s.AreDevToolsEnabled = false;
                     s.IsStatusBarEnabled = false;
                     _web.CoreWebView2.NewWindowRequested += (o, e) => e.Handled = true;
+                    BlockOutside(_web.CoreWebView2);
                 }
                 else await _webReady;
                 if (_path != path || !IsVisible) return;
+                // página baixada não roda JavaScript (o leitor de PDF precisa dele); vale para a próxima navegação
+                _web.CoreWebView2.Settings.IsScriptEnabled = Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
                 _web.CoreWebView2.Navigate(new Uri(path).AbsoluteUri);
             }
             catch (Exception ex)
@@ -464,6 +468,35 @@ namespace Utilo.Addons.Espiar
                 long size = 0; try { size = new FileInfo(path).Length; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 FillInfo(path, false, size);
             }
+        }
+
+        // ---------------- nada sai do PC ----------------
+
+        void BlockOutside(CoreWebView2 core)
+        {
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += (o, e) =>
+            {
+                if (Outside(e.Request.Uri)) e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+            };
+            core.NavigationStarting += (o, e) =>
+            {
+                // a janela principal só abre o próprio arquivo: nada de site nem de protocolo que chama outro programa
+                bool local = e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
+                if (!local || Outside(e.Uri)) e.Cancel = true;
+            };
+            core.FrameNavigationStarting += (o, e) => { if (Outside(e.Uri)) e.Cancel = true; };
+            core.LaunchingExternalUriScheme += (o, e) => e.Cancel = true;
+            core.DownloadStarting += (o, e) => e.Cancel = true;
+        }
+
+        /// <summary>Endereço na rede: site, ou arquivo de outro computador (que não o da prévia).</summary>
+        bool Outside(string address)
+        {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var u)) return false;
+            if (u.Scheme is "http" or "https" or "ws" or "wss" or "ftp") return true;
+            if (!u.IsFile || u.Host.Length == 0) return false;
+            return _path == null || !Uri.TryCreate(_path, UriKind.Absolute, out var mine) || !string.Equals(mine.Host, u.Host, StringComparison.OrdinalIgnoreCase);
         }
 
         void StopWeb()

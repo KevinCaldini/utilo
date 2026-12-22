@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -12,7 +14,8 @@ namespace Utilo.Addons.Clima
     /// Liga o efeito em cada monitor e decide onde aparece conforme o modo de visibilidade (na thread da interface).
     /// O quadro a quadro roda no <see cref="Motor"/>, na thread de desenho dele, só enquanto algum monitor está
     /// mostrando: escondido em todos, nada roda (só a escuta da janela da frente, que é aviso do Windows, e uma
-    /// conferência leve a cada segundo). As telas só mudam com a trava <see cref="Motor.Sync"/>.
+    /// conferência leve a cada segundo). Desligado, nem isso. As telas só mudam com a trava <see cref="Motor.Sync"/>, e
+    /// nenhuma enumeração de janelas acontece com ela.
     /// </summary>
     static class Clima
     {
@@ -25,6 +28,9 @@ namespace Utilo.Addons.Clima
         static string _sig;
         static Dispatcher _disp;
         static bool _agendado;
+        static bool _bloqueado, _telaApagada;   // ninguém vendo: tudo escondido e nada desenhando
+        static HwndSource _energia;             // janela só de mensagens: avisos de tela apagada / acesa
+        static IntPtr _avisoTela;
 
         static void Agendar()
         {
@@ -46,14 +52,6 @@ namespace Utilo.Addons.Clima
             _disp = Dispatcher.CurrentDispatcher;
             // o aviso do Windows só marca e agenda (nada pesado dentro do gancho); vários avisos seguidos viram um só
             _proc = (h, ev, hwnd, o, c, t, tm) => { if (_running && o == 0) Agendar(); };
-            foreach (var (a, b) in new[] { (3u, 3u) /*FOREGROUND*/, (0x16u, 0x17u) /*MINIMIZE*/, (0x0Bu, 0x0Bu) /*MOVESIZEEND*/ })
-            {
-                var h = Native.SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0 /*OUTOFCONTEXT: avisa também quando o próprio Utilo ganha o foco*/);
-                if (h != IntPtr.Zero) _hooks.Add(h);
-            }
-            // painéis e menus do próprio Utilo aparecendo: confere a camada na hora (o efeito fica sempre atrás deles)
-            var hs = Native.SetWinEventHook(0x8002, 0x8002 /*OBJECT_SHOW*/, IntPtr.Zero, _proc, (uint)Environment.ProcessId, 0, 0);
-            if (hs != IntPtr.Zero) _hooks.Add(hs);
             // painéis de outros programas que sobem da bandeja sem pegar o foco (Vitals e afins): só janelas de cima,
             // "sempre por cima", conferidas no próprio aviso (barato) antes de agendar
             _procOutros = (h, ev, hwnd, o, c, t, tm) =>
@@ -62,15 +60,17 @@ namespace Utilo.Addons.Clima
                 if ((Native.GetWindowLongPtr(hwnd, -20).ToInt64() & 0x8 /*TOPMOST*/) == 0) return;
                 Agendar();
             };
-            var ho = Native.SetWinEventHook(0x8002, 0x8003 /*OBJECT_SHOW, OBJECT_HIDE*/, IntPtr.Zero, _procOutros, 0, 0, 2 /*SKIPOWNPROCESS*/);
-            if (ho != IntPtr.Zero) _hooks.Add(ho);
             SystemEvents.DisplaySettingsChanged += OnDisplay;
             SystemEvents.UserPreferenceChanged += OnPref;
             SystemEvents.PowerModeChanged += OnPower;
             SystemEvents.SessionSwitch += OnSession;
+            _energia = new HwndSource(new HwndSourceParameters("UtiloClimaEnergia") { ParentWindow = new IntPtr(-3) /*HWND_MESSAGE*/, WindowStyle = 0 });
+            _energia.AddHook(OnEnergia);
+            var tela = TelaDoConsole;
+            _avisoTela = RegisterPowerSettingNotification(_energia.Handle, ref tela, 0 /*DEVICE_NOTIFY_WINDOW_HANDLE*/);
+            if (_avisoTela == IntPtr.Zero) Shell.Log("aviso de tela apagada: " + Marshal.GetLastWin32Error());
             Motor.Ligar();
             Montar();
-            _check.Start();
         }
 
         public static void Stop()
@@ -78,14 +78,47 @@ namespace Utilo.Addons.Clima
             if (!_running) return;
             _running = false;
             _check?.Stop(); _rebuild?.Stop(); _confirmar?.Stop();
-            foreach (var h in _hooks) Native.UnhookWinEvent(h);
-            _hooks.Clear();
+            Ganchos(false);
             SystemEvents.DisplaySettingsChanged -= OnDisplay;
             SystemEvents.UserPreferenceChanged -= OnPref;
             SystemEvents.PowerModeChanged -= OnPower;
             SystemEvents.SessionSwitch -= OnSession;
+            if (_avisoTela != IntPtr.Zero) { UnregisterPowerSettingNotification(_avisoTela); _avisoTela = IntPtr.Zero; }
+            _energia?.Dispose(); _energia = null;
+            _bloqueado = _telaApagada = false;
             Limpar();
             Motor.Desligar();
+        }
+
+        /// <summary>
+        /// Os avisos de janela do Windows, só enquanto o efeito está ligado. Ligar de novo sem ter soltado não registra
+        /// outra vez. Sempre na thread da interface (é nela que o Windows deixa soltar).
+        /// </summary>
+        static void Ganchos(bool ligar)
+        {
+            if (!ligar)
+            {
+                foreach (var h in _hooks) if (!Native.UnhookWinEvent(h)) Shell.Log("soltar gancho de janela: não deu");
+                _hooks.Clear();
+                return;
+            }
+            if (_hooks.Count > 0) return;
+            void Gancho(uint min, uint max, Native.WinEventProc proc, uint pid, uint flags)
+            {
+                var h = Native.SetWinEventHook(min, max, IntPtr.Zero, proc, pid, 0, flags);
+                if (h != IntPtr.Zero) _hooks.Add(h);
+            }
+            foreach (var (a, b) in new[] { (3u, 3u) /*FOREGROUND*/, (0x16u, 0x17u) /*MINIMIZE*/, (0x0Bu, 0x0Bu) /*MOVESIZEEND*/ })
+                Gancho(a, b, _proc, 0, 0 /*OUTOFCONTEXT: avisa também quando o próprio Utilo ganha o foco*/);
+            // painéis e menus do próprio Utilo aparecendo: confere a camada na hora (o efeito fica sempre atrás deles)
+            Gancho(0x8002, 0x8002 /*OBJECT_SHOW*/, _proc, (uint)Environment.ProcessId, 0);
+            Gancho(0x8002, 0x8003 /*OBJECT_SHOW, OBJECT_HIDE*/, _procOutros, 0, 2 /*SKIPOWNPROCESS*/);
+        }
+
+        /// <summary>A conferência de 1 s só roda com o efeito ligado e alguém vendo a tela.</summary>
+        static void Conferencia()
+        {
+            if (Settings.Current.Ligado && !_bloqueado && !_telaApagada) _check.Start(); else _check.Stop();
         }
 
         static void OnDisplay(object s, EventArgs e) => Refazer();
@@ -96,7 +129,46 @@ namespace Utilo.Addons.Clima
             // tomada / bateria (WM_POWERBROADCAST): só o perfil do modo leve muda
             if (e.Mode == PowerModes.StatusChange) Motor.Perfil.Conferir();
         }
-        static void OnSession(object s, SessionSwitchEventArgs e) { if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect) _disp?.BeginInvoke(new Action(Refazer)); }
+        static void OnSession(object s, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionLock) _disp?.BeginInvoke(new Action(() => Pausar(true, _telaApagada)));
+            else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+                _disp?.BeginInvoke(new Action(() => { Pausar(false, _telaApagada); Refazer(); }));
+        }
+
+        static readonly Guid TelaDoConsole = new("6fe69556-704a-47a0-8f24-c28d936fda47"); // GUID_CONSOLE_DISPLAY_STATE
+
+        static IntPtr OnEnergia(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            // POWERBROADCAST_SETTING: GUID (16 bytes), tamanho (4) e o estado: 0 apagada, 1 acesa, 2 escurecida
+            if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w.ToInt64() == 0x8013 /*PBT_POWERSETTINGCHANGE*/
+                && Marshal.PtrToStructure<Guid>(l) == TelaDoConsole)
+            {
+                bool apagada = Marshal.ReadInt32(l, 20) == 0;
+                // fora do aviso do Windows; uma tela religada também volta a ser conferida pela visibilidade
+                _disp?.BeginInvoke(new Action(() => Pausar(_bloqueado, apagada)));
+            }
+            return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Bloqueado ou com a tela apagada: esconde as camadas (a thread de desenho dorme) e para a conferência de 1 s.
+        /// Na volta, mostra de novo de onde parou.
+        /// </summary>
+        static void Pausar(bool bloqueado, bool apagada)
+        {
+            if (!_running) return;
+            bool antes = _bloqueado || _telaApagada, soTela = _bloqueado == bloqueado;
+            _bloqueado = bloqueado; _telaApagada = apagada;
+            bool agora = bloqueado || apagada;
+            if (antes == agora) return;
+            Conferencia();
+            // no desbloqueio as janelas são montadas de novo (Refazer): não mostra as antigas antes
+            if (agora || soTela) Visibilidade();
+        }
+
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr RegisterPowerSettingNotification(IntPtr h, ref Guid setting, int flags);
+        [DllImport("user32.dll")] static extern bool UnregisterPowerSettingNotification(IntPtr h);
         static void OnPref(object s, UserPreferenceChangedEventArgs e) { if (e.Category is UserPreferenceCategory.Desktop or UserPreferenceCategory.General) Refazer(); }
 
         /// <summary>Monitor, escala ou barra mudou: monta de novo (agrupando avisos seguidos).</summary>
@@ -175,6 +247,8 @@ namespace Utilo.Addons.Clima
             Limpar();
             _sig = Assinatura();
             var c = Settings.Current;
+            Ganchos(c.Ligado);
+            Conferencia();
             if (!c.Ligado) return;
             foreach (var (mon, full, work) in Monitores())
             {
@@ -245,18 +319,36 @@ namespace Utilo.Addons.Clima
         static IntPtr _ancora;          // a janela de trabalho atual (a camada de trás fica logo atrás dela)
         static bool _focadoAntes;
 
+        /// <summary>A foto de como o efeito deve ficar: montada sem a trava e nunca alterada depois.</summary>
+        sealed record Cena(bool Desktop, IntPtr Acima, IntPtr Ancora, IntPtr Teto, IntPtr Topo, IReadOnlyList<IntPtr> Fundos, IReadOnlyList<Vista> Telas);
+        readonly record struct Vista(Tela Tela, bool Mostrar, bool Focado);
+
+        /// <summary>
+        /// Três passos, todos na thread da interface: consultar o Windows e enumerar as janelas sem a trava; publicar a
+        /// foto nas telas de uma vez, com a trava (o desenho vê o estado antigo ou o novo, nunca metade); e só então
+        /// acertar a pilha de janelas, já sem a trava. O desenho nunca espera uma enumeração.
+        /// </summary>
         static void Visibilidade()
         {
             if (!_running || _telas.Count == 0) return;
+            var cena = Coletar();
             // a thread de desenho está no meio de um quadro: tenta de novo logo depois, sem travar a interface
             if (!System.Threading.Monitor.TryEnter(Motor.Sync, 30)) { _confirmar?.Stop(); _confirmar?.Start(); return; }
-            try { VisibilidadeTravada(); }
+            try { Publicar(cena); }
             finally { System.Threading.Monitor.Exit(Motor.Sync); }
+            foreach (var v in cena.Telas) if (v.Mostrar) v.Tela.Empilhar(cena.Acima, cena.Teto, cena.Topo, cena.Fundos);
             Motor.Acordar();
         }
 
-        static void VisibilidadeTravada()
+        /// <summary>Sem a trava. A lista de telas só é mudada por esta mesma thread, então ler aqui é seguro.</summary>
+        static Cena Coletar()
         {
+            var vistas = new List<Vista>(_telas.Count);
+            if (_bloqueado || _telaApagada)
+            {
+                foreach (var t in _telas) vistas.Add(new Vista(t, false, false));
+                return new Cena(false, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, Array.Empty<IntPtr>(), vistas);
+            }
             var c = Settings.Current;
             var fg = Native.GetAncestor(Native.GetForegroundWindow(), 2);
             var tipo = Tipo(fg);
@@ -274,7 +366,8 @@ namespace Utilo.Addons.Clima
             bool desktop = c.Visibilidade == "desktop";
             IntPtr acima = desktop ? AcimaDoFundo() : IntPtr.Zero;
             IntPtr teto = desktop ? IntPtr.Zero : Teto();
-            IntPtr topo = desktop ? IntPtr.Zero : AbaixoDosPaineis();
+            var fundos = new List<IntPtr>();
+            IntPtr topo = desktop ? IntPtr.Zero : AbaixoDosPaineis(fundos);
             foreach (var t in _telas)
             {
                 bool show = c.Visibilidade switch
@@ -286,11 +379,21 @@ namespace Utilo.Addons.Clima
                 };
                 // modo desempenho: pausa com tela cheia (e, se pedido, com janela maximizada) neste monitor
                 if (show && desempenho && (AlgumaTelaCheia(t.Monitor) || (c.DesempenhoMaximizadas && AlgumaMaximizada(t.Monitor)))) show = false;
-                if (!show) { t.Esconder(); continue; }
-                t.Mostrar();
                 // tela cheia / F11 em foco com "todas": o que entra passa pela frente dela
-                bool cheia = c.Visibilidade == "todas" && foco != IntPtr.Zero && TelaCheia(foco, t.Monitor);
-                t.Ordem(desktop, acima, foco, focado && !cheia, teto, topo);
+                bool cheia = show && c.Visibilidade == "todas" && foco != IntPtr.Zero && TelaCheia(foco, t.Monitor);
+                vistas.Add(new Vista(t, show, focado && !cheia));
+            }
+            return new Cena(desktop, acima, foco, teto, topo, fundos, vistas);
+        }
+
+        /// <summary>Com a trava: mostra ou esconde cada tela e entrega ao desenho a janela de trabalho.</summary>
+        static void Publicar(Cena cena)
+        {
+            foreach (var v in cena.Telas)
+            {
+                if (!v.Mostrar) { v.Tela.Esconder(); continue; }
+                v.Tela.Mostrar();
+                v.Tela.Ordem(cena.Desktop, cena.Ancora, v.Focado);
             }
         }
 
@@ -305,7 +408,7 @@ namespace Utilo.Addons.Clima
             IntPtr teto = IntPtr.Zero;
             Native.EnumWindows((h, _) =>
             {
-                if (!Native.IsWindowVisible(h) || Nossa(h)) return true;
+                if (!Native.IsWindowVisible(h) || Nossa(h) || DeFundo(h)) return true;
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
                 long ex = Native.GetWindowLongPtr(h, -20).ToInt64();
                 if ((ex & 0x8) != 0) return true;                 // sempre por cima: já está acima
@@ -323,7 +426,7 @@ namespace Utilo.Addons.Clima
         /// mas logo abaixo do último painel que precisa ficar por cima: barra de tarefas, Iniciar, bandeja, menus,
         /// dicas e todos os painéis e menus do Utilo. Zero: ninguém assim, vai para o alto da faixa.
         /// </summary>
-        static IntPtr AbaixoDosPaineis()
+        static IntPtr AbaixoDosPaineis(List<IntPtr> fundos)
         {
             IntPtr ultimo = IntPtr.Zero;
             Native.EnumWindows((h, _) =>
@@ -332,6 +435,7 @@ namespace Utilo.Addons.Clima
                 long ex = Native.GetWindowLongPtr(h, -20).ToInt64();
                 if ((ex & 0x8) == 0) return false;               // acabou a faixa "sempre por cima"
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;
+                if (DeFundo(h)) { fundos.Add(h); return true; }  // não é painel: a neve passa por cima
                 var cls = Native.ClassOf(h);
                 if (cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "ForegroundStaging" or "MultitaskingViewFrame"
                     || Passageira(h, cls, ex) || Nosso(h) || Flutuante(h, ex)) ultimo = h;
@@ -359,6 +463,12 @@ namespace Utilo.Addons.Clima
             int mw = mi.rcMonitor.Right - mi.rcMonitor.Left, mh = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
             return w < mw * 0.8 && hh < mh * 0.9;                 // não é tela cheia nem a moldura inteira
         }
+
+        /// <summary>
+        /// Janela que só repõe o fundo (a Moldura de tela no estilo Transparente, que pinta o papel de parede nos cantos):
+        /// o efeito fica na frente dela, senão os cantos recortariam a neve.
+        /// </summary>
+        static bool DeFundo(IntPtr h) => Native.GetProp(h, "Utilo.Fundo") != IntPtr.Zero;
 
         static bool Nossa(IntPtr h)
         {
@@ -403,7 +513,7 @@ namespace Utilo.Addons.Clima
             IntPtr ultima = IntPtr.Zero, achada = IntPtr.Zero;
             Native.EnumWindows((h, _) =>
             {
-                if (Nossa(h) || !Native.IsWindowVisible(h)) return true;
+                if (Nossa(h) || DeFundo(h) || !Native.IsWindowVisible(h)) return true;
                 var cls = Native.ClassOf(h);
                 if (cls is "Progman" or "WorkerW") { achada = ultima; return false; }
                 if (Native.DwmGetWindowAttribute(h, 14, out int cloak, 4) == 0 && cloak != 0) return true;

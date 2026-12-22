@@ -29,6 +29,54 @@ Como fazer:
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
+## Barra azul lateral: só no selecionado
+
+- A barrinha azul à esquerda (`Mark` nos estilos `Row`/`ListRow`) marca **só** o item selecionado/ativo (página atual,
+  item escolhido pelo teclado). No hover a linha só clareia o fundo (animado, `HoverBorder`), **sem** barra azul.
+- Em C#, o mesmo: `MouseEnter` muda o fundo com `Hover.Fundo`, nunca mostra a marca; a marca acompanha a seleção.
+
+## Respiro e recorte embaixo das listas (`RecorteArredondado`)
+
+- Toda rolagem de painel/extensão usa o estilo `OverlayScroll` (`Theme.xaml` e `FlyoutWindow.xaml`), que embrulha o
+  `ScrollContentPresenter` em `u:RecorteArredondado` (`src/Addons/Shared/Recorte.cs`).
+  **Nunca** monte um `ScrollViewer` sem um desses estilos nem com modelo próprio.
+- O `RecorteArredondado` faz sozinho, a cada mudança de tamanho:
+  - **área visível arredondada** (`RectangleGeometry` com raio 6, o dos cartões) recuada nas laterais pela margem da
+    página (lida do `Margin` do conteúdo, ou do `Padding` de uma `Border` que embrulha a página) e embaixo pela mesma
+    medida: o cartão que passa da borda some numa curva, nunca num corte reto;
+  - **respiro de baixo igual ao das laterais:** ajusta a margem de baixo da página (descontando a margem do último
+    cartão) para o fim da rolagem parar no recorte, com o mesmo espaço das laterais.
+- Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
+  `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
+- A barra fina fica **centrada** na faixa de 12 px da direita (mesma folga dos dois lados do cartão). Não ponha
+  margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
+- Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
+  não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
+- Enquanto a `SmoothWheel` rola, `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
+  em cache obrigaria a refazer a imagem inteira a cada quadro).
+
+## Simetria lateral (conferida pixel a pixel, dez/2026)
+
+Distância da borda da janela até a borda do cartão: **12 px dos dois lados**, com ou sem barra de rolagem.
+
+| Camada | Esquerda | Direita |
+|---|---|---|
+| Janela (`PanelWindow`, borda do DWM por dentro) | 0 | 0 |
+| `ScrollViewer` (`OverlayScroll`): conteúdo ocupa a largura toda; a barra (12 px) fica **por cima**, sem reservar coluna | 0 | 0 (barra flutua dentro da margem da direita) |
+| Página / `ItemsPresenter` (`Tokens.Pagina`, `Padding` da `PlainList`) | 12 | 12 |
+| `GroupItem` (lista agrupada) | **0** (estilo implícito no `Theme.xaml`; o padrão do WPF põe 5) | 0 |
+| Cartão `ListRow`/`Row` (margem) | 0 | 0 |
+| **Total até o cartão** | **12** | **12** |
+| Conteúdo dentro do cartão (`ListRow`/`Row` `12,9,12,9`; `Card` `14,11,14,12`) | 12 ou 14 | igual à esquerda |
+
+- Era: listas agrupadas (Histórico do PC, Área de transferência, Notas) 12 + 5 = 17 à esquerda contra 12 à direita (o
+  `GroupItem` padrão do WPF recua os itens 5 px), e o texto dentro das linhas 12 à esquerda contra 8/10 à direita.
+- Nunca use `GroupStyle` com `ContainerStyle` próprio que recue os itens; nunca dê margem/padding lateral diferente dos
+  dois lados numa camada de página, lista ou cartão. A marca azul do selecionado fica **por cima** do cartão
+  (`Margin="-1,0,0,0"`), não reserva coluna.
+- O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
+  glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
+
 ## Painéis da barra de tarefas: tokens visuais únicos
 
 Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Todo painel que sobe da barra usa
@@ -90,6 +138,10 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
   descrição; hover animado; tooltips do Utilo; rolagem `SmoothWheel`; vídeo de prévia no padrão da seção de vídeos.
 - Reaproveite os componentes: `FiltroDeData` (datas), gravador de atalho com Esc/clique fora para cancelar
   (`HotkeyKit`), `EvenPanel` para grades equilibradas (até 7 por linha), `PanelWindow`/`RenderKit` para abrir painéis.
+
+- Extensão só de configuração (ex.: Scroll Suave no Explorador): `"abre": false` no catálogo e só `Embed()` na `Entry`
+  (sem `Launch`/`Open`/`Options`). Assim ela não entra no menu rápido da barra, no "Painel da bandeja" nem nos favoritos;
+  as opções aparecem só na tela dela em Meus Apps, e o "Ligada" do Utilo é o liga/desliga.
 
 **Organização**
 - Pasta por extensão; separar interface (`*View`), serviços (estado, arquivos, monitoramento) e interop do Windows
@@ -158,3 +210,28 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   (de preferência abaixo de ~350 KB).
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
 - Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
+
+## Model & Effort Advisory
+
+The default workflow uses **Sonnet + Médio** for routine work. You cannot switch your own model or reasoning effort — NEVER claim, promise, or imply that you changed them. Only the user can switch them manually in the UI.
+
+### When to Warn (BEFORE making edits)
+Pause before editing files and warn me when a task clearly involves ANY of these:
+- Graphics/GPU/compositor/blur pipeline rewrites, or cascading shared-host/rendering bugs (e.g., WPF/Direct2D/Direct3D/Skia/overlay z-order issues)
+- Low-level Windows internals: Win32/P/Invoke, DWM, COM shell extensions (`IExplorerCommand`, sparse package/MSIX), raw volume/disk readers, or lock-screen/Winlogon APIs
+- Hard concurrency issues, UI-thread deadlocks, memory leaks, or silent state corruption
+- Broad refactoring touching roughly 10+ files or altering core architecture/interfaces across the repository
+- A second consecutive failed attempt on the exact same bug or build error
+
+### Exact Alert Format (in Brazilian Portuguese)
+Output only this short warning and wait for confirmation (either that I switched or that I tell you "continuar"):
+> Recomendo trocar manualmente este Thread para Opus + Alto antes de continuar (motivo: <motivo curto>). Se preferir seguir no modelo atual, responda "continuar".
+
+Only mention **Extra/Máximo** or **Ultracode** for rare full-repo audits or massive migrations — never for normal features or bug fixes.
+
+### When NOT to Warn (stay quiet and proceed)
+Do NOT trigger this alert for normal UI tweaks, padding/alignment/spacing, icons, hover transitions, strings/translations, simple toggles/settings, documentation, or straightforward single-file bugs. Do NOT repeat the alert on the same task after I already replied "continuar".
+
+### Reminder After Heavy Tasks
+When a task that triggered the warning is completed and verified, finish your response with one short line:
+> Tarefa complexa concluída: se quiser economizar créditos, já pode voltar este Thread para Sonnet + Médio.

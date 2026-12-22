@@ -77,6 +77,35 @@ namespace Utilo.Addons
             botao.Click += (_, __) => Abrir();
         }
 
+        /// <summary>
+        /// O período escolhido, para guardar nas configurações da tela: "todos", "hoje", "ontem", "anteontem", "7",
+        /// "15", "30" ou "dia:aaaa-mm-dd". Os relativos (hoje, últimos dias) são recalculados a partir de hoje em
+        /// <see cref="Definir"/>, então "Hoje" amanhã é amanhã.
+        /// </summary>
+        public string Preset => _preset == "dia" && De is DateTime d ? "dia:" + d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : _preset;
+
+        /// <summary>Põe o filtro num período guardado (sem avisar). Valor desconhecido: "Todos os dias".</summary>
+        public void Definir(string preset)
+        {
+            var hoje = DateTime.Today;
+            (string id, string nome, DateTime? de, DateTime? ate) v = preset switch
+            {
+                "hoje" => ("hoje", "Hoje", hoje, null),
+                "ontem" => ("ontem", "Ontem", hoje.AddDays(-1), hoje),
+                "anteontem" => ("anteontem", "Anteontem", hoje.AddDays(-2), hoje.AddDays(-1)),
+                "7" => ("7", "Últimos 7 dias", hoje.AddDays(-6), null),
+                "15" => ("15", "Últimos 15 dias", hoje.AddDays(-14), null),
+                "30" => ("30", "Últimos 30 dias", hoje.AddDays(-29), null),
+                _ when preset != null && preset.StartsWith("dia:", StringComparison.Ordinal)
+                       && DateTime.TryParseExact(preset.Substring(4), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+                       => ("dia", Nome(d), d, d.AddDays(1)),
+                _ => ("todos", "Todos os dias", null, null),
+            };
+            _preset = v.id; De = v.de; Ate = v.ate;
+            _texto.Text = v.nome;
+            _botao.Tag = v.de == null ? null : "on";
+        }
+
         /// <summary>Volta para "Todos os dias" (sem avisar).</summary>
         public void Limpar() { De = Ate = null; _preset = "todos"; _texto.Text = "Todos os dias"; _botao.Tag = null; }
 

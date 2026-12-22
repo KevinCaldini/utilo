@@ -23,6 +23,8 @@ namespace Utilo.Addons.TempoReverso
         string _filter = "tudo";
         int _sel;
         readonly List<(Border row, Ev ev)> _rows = new();
+        readonly List<Border> _marcas = new();   // a marca azul à esquerda: só do item selecionado (teclado), nunca do hover
+        int _hover = -1;
         string _expanded;
 
         readonly PanelWindow _panel;
@@ -65,8 +67,13 @@ namespace Utilo.Addons.TempoReverso
             Grid.SetRow(_scroll, 2);
             Body.Children.Add(_scroll);
             PreviewKeyDown += OnKey;
-            History.Changed += () => { if (IsVisible) Fill(); };
+            History.Changed += OnHistory;
         }
+
+        void OnHistory() { if (IsVisible) Fill(); }
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar() => History.Changed -= OnHistory;
 
         void Hide() => _panel.HidePanel();
 
@@ -113,6 +120,8 @@ namespace Utilo.Addons.TempoReverso
         {
             _list.Children.Clear();
             _rows.Clear();
+            _marcas.Clear();
+            _hover = -1;
             var items = Visible().ToList();
             if (items.Count == 0)
             {
@@ -145,11 +154,13 @@ namespace Utilo.Addons.TempoReverso
 
         void Paint()
         {
+            // hover: só o fundo clareia (suave); selecionado: fundo claro e a marca azul à esquerda
             for (int i = 0; i < _rows.Count; i++)
             {
                 var b = _rows[i].row;
-                b.BorderBrush = i == _sel ? U.B("#804CC2FF") : U.B("#17FFFFFF");
-                global::Utilo.Addons.Hover.Fundo(b, i == _sel ? U.B("#1AFFFFFF") : U.B("#0FFFFFFF"));
+                bool sel = i == _sel;
+                global::Utilo.Addons.Hover.Fundo(b, sel || i == _hover ? U.B("#1AFFFFFF") : U.B("#0FFFFFFF"));
+                if (i < _marcas.Count) _marcas[i].Opacity = sel ? 1 : 0;
             }
         }
 
@@ -202,11 +213,17 @@ namespace Utilo.Addons.TempoReverso
                 U.Rise(acts);
             }
             d.Children.Add(text);
-            var card = U.Card(d);
+            var marca = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = U.B("#4CC2FF"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-13, 0, 0, 0), Opacity = 0, IsHitTestVisible = false };
+            _marcas.Add(marca);
+            var corpo = new Grid();
+            corpo.Children.Add(d);
+            corpo.Children.Add(marca);
+            var card = U.Card(corpo);
             card.Padding = new Thickness(12, 10, 12, 10);
             card.Margin = new Thickness(0, 0, 0, 4);
             card.Cursor = Cursors.Hand;
-            card.MouseEnter += (_, __) => { int i = _rows.FindIndex(r => r.ev == e); if (i >= 0 && i != _sel) { _sel = i; Paint(); } };
+            card.MouseEnter += (_, __) => { _hover = _rows.FindIndex(r => r.ev == e); Paint(); };
+            card.MouseLeave += (_, __) => { if (_hover == _rows.FindIndex(r => r.ev == e)) { _hover = -1; Paint(); } };
             card.MouseLeftButtonUp += (_, a) => { if (a.OriginalSource is DependencyObject o && IsButton(o)) return; Act(e); };
             return card;
         }

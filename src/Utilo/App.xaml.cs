@@ -18,10 +18,10 @@ namespace Utilo
     public partial class App : Application
     {
         const string FlyoutMutex = "Local\\Utilo.Flyout.5C1E";
-        const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
+        internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         const string PipeName = "Utilo.Paths.5C1E";
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static bool IsElevated { get; private set; }
         public static string VersionText
@@ -45,12 +45,19 @@ namespace Utilo
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
-            AppDomain.CurrentDomain.UnhandledException += (s, ev) => Log.Write("erro fatal: " + ev.ExceptionObject);
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Fatal("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
-            RenderRecovery.Start();
-            Vigia.Start(Dispatcher);
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();
+
+            // desinstalador: devolve os arquivos, os cursores e o registro desta conta, e sai (sem janela)
+            if (args.Count >= 1 && args[0] == "--limpar")
+            {
+                Shutdown(Limpar.Executar(args.Skip(1).ToArray(), IsElevated));
+                return;
+            }
+            RenderRecovery.Start();
+            Vigia.Start(Dispatcher);
 
             // ajudante com permissão de administrador: encerra um processo e sai
             if (args.Count >= 2 && args[0] == "--kill")
@@ -225,7 +232,7 @@ namespace Utilo
                 Shutdown();
                 return;
             }
-            Log.Write("Utilo " + VersionText + " na bandeja");
+            Log.Write("Utilo " + VersionText + " na bandeja" + (IsElevated ? " (como administrador: extensões em pastas do usuário não são carregadas)" : ""));
             Config = Settings.Load();
             // atalho padrão do menu rápido: Win + U (uma vez; quem já escolheu outro, ou tirou, fica como está)
             if (!Config.MenuHotkeyPadrao)
@@ -280,10 +287,24 @@ namespace Utilo
             Config.Save();
             EnsureStartup();
             _host.Apply(Config);
+            NotifyBlocked();
             var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
             _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
             return failed;
+        }
+
+        bool _blockedNotified;
+
+        /// <summary>Avisa uma vez por sessão que extensões ficaram de fora, em vez de elas só sumirem.</summary>
+        void NotifyBlocked()
+        {
+            if (_blockedNotified) return;
+            var blocked = Addon.All.Where(a => _host.Blocked(a) != null).ToList();
+            if (blocked.Count == 0) return;
+            _blockedNotified = true;
+            var title = blocked.Count == 1 ? blocked[0].Title + ": não carregou" : $"{blocked.Count} extensões não foram carregadas";
+            Balloon(title, IsElevated ? AddonHost.BlockedElevated : AddonHost.BlockedChanged, false);
         }
 
         bool? _light;
@@ -506,7 +527,7 @@ namespace Utilo
             {
                 var click = _balloonClick; _balloonClick = null;
                 if (click != null) { try { click(); } catch (Exception ex) { Log.Write("notificação: " + ex.Message); } }
-                else if (_updateBalloon) InstallUpdate();
+                else if (_updateBalloon) { if (!InstallUpdate() && Updater.Erro != null) Balloon("O Utilo não foi atualizado", Updater.Erro, false); }
                 else ShowHub(null);
             }));
             // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
@@ -653,6 +674,7 @@ namespace Utilo
             try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _tray?.Dispose(); _tray = null; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             base.OnExit(e);
+            Utilo.Addons.RegistroDisco.Descarregar();
         }
     }
 }

@@ -38,8 +38,13 @@ namespace Utilo.Addons.Lembretes
             UntilHost.Content = _until;
             _start.Changed += () => ErrorText.Visibility = Visibility.Collapsed;
             _until.Changed += () => ErrorText.Visibility = Visibility.Collapsed;
-            Store.Changed += () => { if (_page == "list") Refresh(); };
+            Store.Changed += OnReminders;
         }
+
+        void OnReminders() { if (_page == "list") Refresh(); }
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar() => Store.Changed -= OnReminders;
 
         public void Prepare(Action back)
         {

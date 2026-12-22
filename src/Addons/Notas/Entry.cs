@@ -37,7 +37,9 @@ namespace Utilo.Addons.Notas
             _ui = Dispatcher.CurrentDispatcher;
             NoteIndex.Load();
             NoteStream.Enabled = true;
-            ClassicVerb(true);
+            // com o menu novo do Windows 11 registrado (pacote Utilo.MenuDeContexto) o item já aparece nos dois menus;
+            // o verbo clássico só entra como reserva, para não ficar "Adicionar nota" duas vezes em Mostrar mais opções
+            Task.Run(() => ClassicVerb(!MenuNovoRegistrado()));
             _cts = new CancellationTokenSource();
             var token = _cts.Token;
             new Thread(() => PipeLoop(token)) { IsBackground = true, Name = "Utilo.Notas.Pipe" }.Start();
@@ -61,11 +63,12 @@ namespace Utilo.Addons.Notas
             // destrava a espera do pipe
             try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador para de mostrar as notas
-            if (!StillEnabled()) { NoteStream.Enabled = false; ClassicVerb(false); }
+            if (Desligamento.PelaPessoa("notas")) { NoteStream.Enabled = false; ClassicVerb(false); }
             try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _popup?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _alert?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _alert = null; _alerts.Clear();
+            _view?.Soltar();
             _panel = null; _view = null; _popup = null; _popupEditor = null;
         }
 
@@ -90,15 +93,15 @@ namespace Utilo.Addons.Notas
             }
         }
 
-        static bool StillEnabled()
+        /// <summary>O pacote de identidade do menu novo está instalado para esta conta?</summary>
+        static bool MenuNovoRegistrado()
         {
             try
             {
-                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "config.json");
-                using var doc = JsonDocument.Parse(File.ReadAllText(f));
-                return doc.RootElement.TryGetProperty("Enabled", out var en) && en.EnumerateArray().Any(x => x.GetString() == "notas");
+                using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
+                return k != null && k.GetSubKeyNames().Any(n => n.StartsWith("Utilo.MenuDeContexto_", StringComparison.OrdinalIgnoreCase));
             }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
+            catch (System.Security.SecurityException ex) { global::Utilo.Addons.Falha.Registrar(ex); return false; }
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>

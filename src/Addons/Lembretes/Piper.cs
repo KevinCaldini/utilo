@@ -28,6 +28,21 @@ namespace Utilo.Addons.Lembretes
         static readonly SemaphoreSlim Gate = new(1, 1);
         static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
+        static CancellationTokenSource _stop = new();
+
+        /// <summary>A extensão vai parar: encerra a voz que estiver sendo gerada.</summary>
+        public static void Cancel()
+        {
+            var old = Interlocked.Exchange(ref _stop, new CancellationTokenSource());
+            old.Cancel(); // o Kill roda aqui mesmo (registrado em SynthAsync), antes de o Utilo terminar de fechar
+        }
+
+        static void Kill(Process p)
+        {
+            try { if (!p.HasExited) p.Kill(entireProcessTree: true); }
+            catch (Exception ex) { global::Utilo.Addons.Falha.Registrar(ex); }
+        }
+
         static string Dir => Path.Combine(Store.Root, "voz");
         static string Exe => Directory.Exists(Dir) ? Directory.EnumerateFiles(Dir, "piper.exe", SearchOption.AllDirectories).FirstOrDefault() : null;
 
@@ -93,13 +108,31 @@ namespace Utilo.Addons.Lembretes
             };
             foreach (var a in new[] { "--model", Model(Find(id)), "--output_file", wav, "--length_scale", "1.05", "--sentence_silence", "0.3" })
                 psi.ArgumentList.Add(a);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            cts.CancelAfter(TimeSpan.FromSeconds(60));
             using var p = Process.Start(psi);
-            _ = p.StandardError.ReadToEndAsync();
-            await p.StandardInput.WriteLineAsync(text.Replace('\n', ' ').Replace('\r', ' '));
-            p.StandardInput.Close();
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            await p.WaitForExitAsync(cts.Token);
-            return File.Exists(wav) && new FileInfo(wav).Length > 1000 ? wav : null;
+            bool ok = false;
+            try
+            {
+                using var kill = cts.Token.Register(() => Kill(p));
+                _ = p.StandardError.ReadToEndAsync();
+                var line = text.Replace('\n', ' ').Replace('\r', ' ');
+                await p.StandardInput.WriteLineAsync(line.AsMemory(), cts.Token);
+                p.StandardInput.Close();
+                await p.WaitForExitAsync(cts.Token);
+                ok = File.Exists(wav) && new FileInfo(wav).Length > 1000;
+            }
+            finally
+            {
+                // cancelado, demorou demais ou deu erro: não deixa piper.exe órfão nem o áudio pela metade
+                Kill(p);
+                if (!ok)
+                {
+                    try { p.WaitForExit(2000); File.Delete(wav); }
+                    catch (Exception ex) { global::Utilo.Addons.Falha.Registrar(ex); }
+                }
+            }
+            return ok ? wav : null;
         }
     }
 }

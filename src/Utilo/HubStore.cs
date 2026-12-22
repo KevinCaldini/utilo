@@ -22,6 +22,7 @@ namespace Utilo
     {
         readonly Grid _expandLayer = new() { Visibility = Visibility.Collapsed };
         MediaElement _expandVideo;
+        Carousel _carrossel;   // o que está na tela, para pausar com a janela minimizada
         Action _expandClose;
 
         FrameworkElement StoreView()
@@ -379,9 +380,9 @@ namespace Utilo
                 }
                 _stage.SizeChanged += (_, __) => Layout(false);
                 _auto.Tick += (_, __) => { if (!_stage.IsMouseOver) GoTo(_index + 1); };
-                Loaded += (_, __) => { _auto.Start(); Layout(false); };
-                Unloaded += (_, __) => { _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } };
-                IsVisibleChanged += (_, __) => { if (IsVisible) { _auto.Start(); PlayCenter(); } else { _auto.Stop(); foreach (var c in _cards) c.v.Pause(); } };
+                Loaded += (_, __) => { _hub._carrossel = this; if (_hub.VideosAtivos) _auto.Start(); Layout(false); };
+                Unloaded += (_, __) => { if (_hub._carrossel == this) _hub._carrossel = null; _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } };
+                IsVisibleChanged += (_, __) => Ativar(IsVisible && _hub.VideosAtivos);
             }
 
             (Border, ScaleTransform, TranslateTransform, MediaElement, Addon) Build(Addon a, int i)
@@ -441,12 +442,18 @@ namespace Utilo
                 return (card, s, t, v, a);
             }
 
+            public void Ativar(bool ativo)
+            {
+                if (ativo) { _auto.Start(); PlayCenter(); }
+                else { _auto.Stop(); foreach (var c in _cards) c.v.Pause(); }
+            }
+
             void GoTo(int i)
             {
                 if (_items.Count == 0) return;
                 _index = ((i % _items.Count) + _items.Count) % _items.Count;
                 Layout(true);
-                _auto.Stop(); _auto.Start();
+                _auto.Stop(); if (_hub.VideosAtivos) _auto.Start();
             }
 
             // Os cards dos lados derretem na cor do fundo: a faixa de fora fica só fundo, e dali até a beira do card
@@ -540,7 +547,7 @@ namespace Utilo
                 for (int i = 0; i < _cards.Count; i++)
                 {
                     var c = _cards[i];
-                    if (Rel(i) == 0)
+                    if (Rel(i) == 0 && _hub.VideosAtivos)
                     {
                         try { if (c.v.Source == null) c.v.Source = new Uri(c.a.VideoSource); c.v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     }

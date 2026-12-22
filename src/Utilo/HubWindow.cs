@@ -134,7 +134,9 @@ namespace Utilo
             {
                 _frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
                 ((TextBlock)_maxBtn.Content).Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+                AtualizarVideos();
             };
+            IsVisibleChanged += (_, __) => AtualizarVideos();
             Closing += (_, e) => { if (_disposed) return; e.Cancel = true; HideHub(); };
             PreviewKeyDown += OnKey;
             PreviewMouseDown += (_, e) => CaptureMouseDown(e);
@@ -194,6 +196,18 @@ namespace Utilo
         }
 
         DispatcherTimer _dormir;
+
+        /// <summary>Janela à vista (nem escondida nem minimizada): só assim os vídeos tocam.</summary>
+        internal bool VideosAtivos => IsVisible && WindowState != WindowState.Minimized;
+
+        /// <summary>Pausa os vídeos da tela atual ou continua os que ainda estão nela.</summary>
+        void AtualizarVideos()
+        {
+            bool tocar = VideosAtivos;
+            foreach (var v in new[] { _expandVideo, _cfgVideo })
+                if (tocar) v?.Play(); else v?.Pause();
+            _carrossel?.Ativar(tocar);
+        }
 
         void HideHub()
         {
@@ -286,7 +300,7 @@ namespace Utilo
             _navTop.Children.Add(NavPage("\uE8F1", "Meus Apps", "meusapps"));
 
             _navPins.Children.Clear();
-            var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed).ToList();
+            var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed && _app.Host.CanLaunch(a)).ToList();   // só quem tem tela própria (o Scroll Suave vive só em Meus Apps)
             if (pins.Count > 0)
             {
                 _navPins.Children.Add(new Border { Height = 1, Background = Ui.B("#1AFFFFFF"), Margin = new Thickness(16, 10, 16, 8) });
@@ -397,6 +411,7 @@ namespace Utilo
             var old = _view;
             _view = view;
             _host.Children.Add(view);
+            if (!VideosAtivos) _cfgVideo?.Pause(); // tela montada com a janela minimizada
             if (!animate || old == null)
             {
                 if (old != null) _host.Children.Remove(old);
@@ -575,7 +590,7 @@ namespace Utilo
 
         void Launch(Addon a)
         {
-            if (!_app.LaunchAddon(a)) Toast("Não consegui abrir " + a.Title + ".");
+            if (!_app.LaunchAddon(a)) Toast(_app.Host.Blocked(a) ?? "Não consegui abrir " + a.Title + ".");
         }
 
         // aviso rápido no rodapé da janela

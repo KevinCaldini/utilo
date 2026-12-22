@@ -255,7 +255,6 @@ namespace Utilo.Addons.Clima
         Random _rnd;
         BitmapSource[] _img;
         bool _caindo, _sujo, _temMonte, _cheio;
-        double _queda, _vQueda;
         // monte da frente: crista branca, sombra fria azul-acinzentada nos vales e lavanda-ardósia na base (fosco, quase opaco)
         static readonly Color4[] CoresNeve =
         {
@@ -269,7 +268,7 @@ namespace Utilo.Addons.Clima
         static readonly Color4 Brilho = new(1f, 1f, 1f, 235 / 255f);
 
         public Recorte Foco { get; set; } = new();
-        public double Queda => _queda;
+        public double Queda => 0; // o monte derrete no lugar (ver Passo), não escorrega
         public bool MonteSujo => _sujo;
         public int Quantos(int camada) => camada == 0 ? _n0 : _n1;
 
@@ -358,7 +357,7 @@ namespace Utilo.Addons.Clima
 
             // de tempos em tempos, a neve toda se acomoda mais um pouco (planície com ondulações leves)
             _relaxAcc += dt;
-            if (_relaxAcc > 0.5 && _temMonte) { _relaxAcc = 0; Espalhar(0, _w - 1, 3); }
+            if (_relaxAcc > 0.5 && _temMonte && !_caindo) { _relaxAcc = 0; Espalhar(0, _w - 1, 3); }
 
             if (!_caindo && acumula)
             {
@@ -378,13 +377,17 @@ namespace Utilo.Addons.Clima
             }
             if (_caindo)
             {
-                _vQueda += 40 * _s * dt;           // aceleração suave
-                _queda += _vQueda * dt;
-                if (_queda > _limite * 1.4 + 8 * _s)
+                // esvaziando: o monte inteiro derrete e afunda junto (a forma é refeita a cada quadro, sem pular),
+                // começa devagar, acelera e freia no fim; só depois de vazio a neve volta a acumular
+                _derrete = Math.Min(1, _derrete + dt / Derretimento);
+                double e = _derrete * _derrete * (3 - 2 * _derrete); // suave nas duas pontas
+                float k = (float)(1 - e);
+                for (int x = 0; x < _w; x++) _alt[x] = _alt0[x] * k;
+                _sujo = true;
+                if (_derrete >= 1)
                 {
                     Array.Clear(_alt);
-                    _caindo = false; _queda = 0; _vQueda = 0; _temMonte = false; _cheio = false;
-                    _sujo = true;
+                    _caindo = false; _derrete = 0; _temMonte = false; _cheio = false;
                 }
             }
         }
@@ -428,8 +431,15 @@ namespace Utilo.Addons.Clima
         public void Resetar()
         {
             if (_caindo) return;
-            _caindo = true; _queda = 0; _vQueda = 8 * _s;
+            // guarda o monte de agora: o derretimento parte dele até zero (nunca some de um quadro para o outro)
+            if (_alt0 == null || _alt0.Length != _alt.Length) _alt0 = new float[_alt.Length];
+            Array.Copy(_alt, _alt0, _alt.Length);
+            _caindo = true; _derrete = 0;
         }
+
+        const double Derretimento = 1.8; // segundos para o monte cheio derreter até sumir
+        float[] _alt0;
+        double _derrete;
 
         public bool TemMonte => _geo != null || _sujo;
 
@@ -852,7 +862,7 @@ namespace Utilo.Addons.Clima
             if (refazer || (_sujo && _geo == null)) Forma(p.Fabrica);
             if (_geo == null) return;
             float a = (float)Math.Max(4, Settings.Current.ChuvaAltura * _s);
-            p.Preencher(_geo, Motor.Gradiente(2, _h - a, _h, CoresAgua, PosAgua));
+            p.Preencher(_geo, Motor.Gradiente(3, _h - a, _h, CoresAgua, PosAgua));
             p.Contorno(_linha, Motor.Solido(Crista), (float)(1.3 * _s));
         }
 

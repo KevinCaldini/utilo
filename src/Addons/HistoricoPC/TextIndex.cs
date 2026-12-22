@@ -55,6 +55,7 @@ namespace Utilo.Addons.HistoricoPC
                 _map = new Dictionary<string, Entry_>(_map, StringComparer.OrdinalIgnoreCase);
             }
             _running = true;
+            _startFailures = 0;
             _lastScan = DateTime.MinValue;
             _thread = new Thread(Loop) { IsBackground = true, Name = "Utilo.LeitorDeTexto", Priority = ThreadPriority.BelowNormal };
             _thread.Start();
@@ -253,7 +254,7 @@ while(($line=$in.ReadLine()) -ne $null){
   $res=Await ($engine.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
   $t=($res.Lines|%{$_.Text}) -join ' '
   $out.WriteLine('OK'+[char]9+($t -replace '[\r\n\t]',' '))
- }catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha);
+ }catch{
   $out.WriteLine('ERR'+[char]9+($_.Exception.Message -replace '[\r\n\t]',' '))
  }finally{ if($stream -ne $null){$stream.Dispose()} }
  $out.Flush()
@@ -262,10 +263,14 @@ while(($line=$in.ReadLine()) -ne $null){
 
         static DateTime _lastUse;
 
+        /// <summary>Depois de tantas falhas seguidas ao abrir, o leitor desiste (até ser ligado de novo ou o Utilo reabrir).</summary>
+        const int MaxStartFailures = 3;
+        static volatile int _startFailures;
+
         static string Ocr(string path, out bool failed)
         {
             failed = true;
-            if (NoEngine) return null;
+            if (NoEngine || _startFailures >= MaxStartFailures) return null;
             if (!EnsureReader()) return null;
             _lastUse = DateTime.Now;
             try
@@ -302,12 +307,22 @@ while(($line=$in.ReadLine()) -ne $null){
                 _ps.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Shell.Log("leitor (erro): " + e.Data); };
                 _ps.BeginErrorReadLine();
                 var t = _ps.StandardOutput.ReadLineAsync();
-                if (!t.Wait(TimeSpan.FromSeconds(45))) { Shell.Log("leitor não abriu"); KillReader(); return false; }
+                if (!t.Wait(TimeSpan.FromSeconds(45))) { Shell.Log("leitor não abriu"); return StartFailed(); }
                 if (t.Result == "NOENGINE") { NoEngine = true; Shell.Log("o Windows não tem leitor de texto para o idioma do PC"); KillReader(); CountChanged?.Invoke(); return false; }
-                if (t.Result != "READY") { Shell.Log("leitor: " + t.Result); KillReader(); return false; }
+                if (t.Result != "READY") { Shell.Log("leitor não abriu: " + (t.Result ?? "o processo fechou")); return StartFailed(); }
+                _startFailures = 0;
                 return true;
             }
-            catch (Exception ex) { Shell.Log("abrir leitor: " + ex.Message); KillReader(); return false; }
+            catch (Exception ex) { Shell.Log("abrir leitor: " + ex.Message); return StartFailed(); }
+        }
+
+        static bool StartFailed()
+        {
+            KillReader();
+            // Stop() no meio da abertura também derruba o processo: não conta como falha do leitor
+            if (_running && ++_startFailures == MaxStartFailures)
+                Shell.Log($"leitor de texto desligado: não abriu {MaxStartFailures} vezes seguidas");
+            return false;
         }
 
         static void KillReaderLater()
