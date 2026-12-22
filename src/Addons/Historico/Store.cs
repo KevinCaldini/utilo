@@ -25,6 +25,9 @@ namespace Utilo.Addons.Historico
         public int ImageH { get; set; }
         public string Hash { get; set; }
 
+        /// <summary>Cópia para gravar. A lista Files não muda depois de criada, então pode ser a mesma.</summary>
+        internal ClipItem Copia() => (ClipItem)MemberwiseClone();
+
         [JsonIgnore] public string ImagePath => Path.Combine(Store.ImagesDir, Id + ".png");
         [JsonIgnore] public string HtmlPath => Path.Combine(Store.DataDir, Id + ".html");
         [JsonIgnore] public string RtfPath => Path.Combine(Store.DataDir, Id + ".rtf");
@@ -166,18 +169,23 @@ namespace Utilo.Addons.Historico
         }
 
         static readonly object _writeLock = new();
+        static long _versao;    // só na linha da interface
+        static long _gravada;   // só dentro de _writeLock
 
         public static void SaveNow(bool wait = false)
         {
             _save?.Stop();
-            string json;
-            try { json = JsonSerializer.Serialize(Items); }
-            catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); return; }
+            // retrato na linha da interface: cada linha é copiada, então o que mudar depois não chega pela metade ao arquivo.
+            // O JSON e o disco, que são o caro, ficam na linha de fundo
+            var retrato = Items.ConvertAll(i => i.Copia());
+            long versao = ++_versao;
             void Write()
             {
                 lock (_writeLock)
                 {
-                    try { Disk.WriteAtomic(IndexPath, json); }
+                    // as gravações de fundo podem chegar fora de ordem: um retrato antigo nunca passa por cima de um novo
+                    if (versao < _gravada) return;
+                    try { Disk.WriteAtomic(IndexPath, JsonSerializer.Serialize(retrato)); _gravada = versao; }
                     catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); }
                 }
             }

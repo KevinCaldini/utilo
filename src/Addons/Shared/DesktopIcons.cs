@@ -9,6 +9,7 @@ namespace Utilo.Addons
     /// <summary>
     /// Os ícones da Área de Trabalho (a lista SysListView32 dentro do Explorer). Usado pelas Camadas e pelas Pastas.
     /// Guarda e devolve a posição de cada ícone por camada: o Windows rearruma os ícones quando a pasta troca.
+    /// Tudo aqui conversa com o Explorer e pode esperar por ele: chame sempre de uma linha de fundo, nunca da interface.
     /// </summary>
     public static class DesktopIcons
     {
@@ -35,10 +36,22 @@ namespace Utilo.Addons
             return IntPtr.Zero;
         }
 
+        /// <summary>O Explorer não respondeu a tempo.</summary>
+        sealed class SemResposta : Exception { public SemResposta() : base("o Explorer não respondeu") { } }
+
+        const uint EsperaMs = 500;
+
+        /// <summary>SendMessage com limite: volta na hora se o Explorer estiver travado e desiste depois de meio segundo.</summary>
+        static IntPtr Enviar(IntPtr h, int msg, IntPtr w, IntPtr l)
+        {
+            if (SendMessageTimeout(h, msg, w, l, 0x0002 /*SMTO_ABORTIFHUNG*/, EsperaMs, out var r) == IntPtr.Zero) throw new SemResposta();
+            return r;
+        }
+
         /// <summary>Onde está (em pixels da tela) o ícone com este nome, ou nulo.</summary>
         public static System.Drawing.Rectangle? Find(params string[] names)
         {
-            foreach (var it in Snapshot())
+            foreach (var it in Snapshot() ?? new())
                 foreach (var n in names)
                     if (string.Equals(it.Name, n, StringComparison.OrdinalIgnoreCase))
                         return it.Icon.Width >= 8 ? it.Icon : it.Label;
@@ -50,7 +63,9 @@ namespace Utilo.Addons
         {
             var lv = ListView();
             if (lv == IntPtr.Zero) return (0, 0);
-            long v = (long)SendMessage(lv, 0x1033 /*LVM_GETITEMSPACING*/, IntPtr.Zero, IntPtr.Zero);
+            long v;
+            try { v = (long)Enviar(lv, 0x1033 /*LVM_GETITEMSPACING*/, IntPtr.Zero, IntPtr.Zero); }
+            catch (SemResposta) { return (0, 0); }
             return ((int)(v & 0xFFFF), (int)((v >> 16) & 0xFFFF));
         }
 
@@ -73,9 +88,13 @@ namespace Utilo.Addons
         {
             var lv = ListView();
             if (lv == IntPtr.Zero) return false;
-            if (SendMessage(lv, 0x1018 /*LVM_GETEDITCONTROL*/, IntPtr.Zero, IntPtr.Zero) == IntPtr.Zero) return false;
-            SendMessage(lv, 0x10B3 /*LVM_CANCELEDITLABEL*/, IntPtr.Zero, IntPtr.Zero);
-            return true;
+            try
+            {
+                if (Enviar(lv, 0x1018 /*LVM_GETEDITCONTROL*/, IntPtr.Zero, IntPtr.Zero) == IntPtr.Zero) return false;
+                Enviar(lv, 0x10B3 /*LVM_CANCELEDITLABEL*/, IntPtr.Zero, IntPtr.Zero);
+                return true;
+            }
+            catch (SemResposta) { return false; }
         }
 
         /// <summary>Avisa o Explorador que o arquivo sumiu, para o ícone não ficar "fantasma" na Área de Trabalho.</summary>
@@ -97,45 +116,18 @@ namespace Utilo.Addons
 
         [DllImport("shell32.dll")] static extern void SHChangeNotify(int ev, uint flags, IntPtr a, IntPtr b);
 
-        public static int Count(IntPtr lv) => lv == IntPtr.Zero ? -1 : (int)SendMessage(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
+        /// <summary>Quantos ícones há, ou -1 se não deu para saber.</summary>
+        public static int Count(IntPtr lv)
+        {
+            if (lv == IntPtr.Zero) return -1;
+            try { return (int)Enviar(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero); }
+            catch (SemResposta) { return -1; }
+        }
 
         public static void Show(bool on)
         {
             var lv = ListView();
             if (lv != IntPtr.Zero) ShowWindow(lv, on ? 8 /*SW_SHOWNA*/ : 0);
-        }
-
-        /// <summary>Nome de cada ícone e a posição dele (nomes repetidos ganham #2, #3...).</summary>
-        public static Dictionary<string, int[]> Read()
-        {
-            if (!Environment.Is64BitProcess) return null;
-            var lv = ListView();
-            int n = Count(lv);
-            if (n <= 0) return n == 0 ? new() : null;
-            var map = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
-            WithRemote(lv, (hp, mem) =>
-            {
-                var buf = new byte[520];
-                for (int i = 0; i < n; i++)
-                {
-                    SendMessage(lv, LVM_GETITEMPOSITION, new IntPtr(i), mem);
-                    var pt = new byte[8];
-                    ReadProcessMemory(hp, mem, pt, 8, out _);
-                    // LVITEMW (64 bits): mask, iItem, iSubItem, ..., pszText em +24, cchTextMax em +32
-                    var item = new byte[88];
-                    BitConverter.GetBytes(1).CopyTo(item, 0); // LVIF_TEXT
-                    BitConverter.GetBytes((long)(mem + 512)).CopyTo(item, 24);
-                    BitConverter.GetBytes(260).CopyTo(item, 32);
-                    WriteProcessMemory(hp, mem + 16, item, item.Length, out _);
-                    int len = (int)SendMessage(lv, LVM_GETITEMTEXTW, new IntPtr(i), mem + 16);
-                    ReadProcessMemory(hp, mem + 512, buf, buf.Length, out _);
-                    var name = Encoding.Unicode.GetString(buf, 0, Math.Clamp(len, 0, 259) * 2);
-                    var key = name; int k = 2;
-                    while (map.ContainsKey(key)) key = name + "#" + k++;
-                    map[key] = new[] { BitConverter.ToInt32(pt, 0), BitConverter.ToInt32(pt, 4) };
-                }
-            });
-            return map;
         }
 
         /// <summary>Põe cada ícone de volta onde estava. Ícones novos ficam onde o Windows colocou.</summary>
@@ -160,7 +152,7 @@ namespace Utilo.Addons
                     BitConverter.GetBytes(p[0]).CopyTo(pt, 0);
                     BitConverter.GetBytes(p[1]).CopyTo(pt, 4);
                     WriteProcessMemory(hp, mem, pt, 8, out _);
-                    SendMessage(lv, LVM_SETITEMPOSITION32, new IntPtr(i), mem);
+                    Enviar(lv, LVM_SETITEMPOSITION32, new IntPtr(i), mem);
                 }
             });
         }
@@ -170,36 +162,45 @@ namespace Utilo.Addons
             public string Name;
             /// <summary>Retângulos do ícone e do nome, em pixels da tela.</summary>
             public System.Drawing.Rectangle Icon, Label;
+            /// <summary>Posição dentro da lista (a mesma medida que Apply usa).</summary>
+            public int X, Y;
         }
 
-        /// <summary>Cada ícone como está na tela agora: nome, onde fica o desenho e onde fica o nome.</summary>
+        /// <summary>Cada ícone como está na tela agora: nome, onde fica o desenho e onde fica o nome. Nulo se não deu para ler.</summary>
         public static List<Item> Snapshot()
         {
             var list = new List<Item>();
-            if (!Environment.Is64BitProcess) return list;
+            if (!Environment.Is64BitProcess) return null;
             var lv = ListView();
             int n = Count(lv);
-            if (n <= 0) return list;
+            if (n <= 0) return n == 0 ? list : null;
             var names = Names(lv, n);
-            if (names == null) return list;
+            if (names == null) return null;
             var origin = new POINT();
             ClientToScreen(lv, ref origin);
-            WithRemote(lv, (hp, mem) =>
+            bool ok = WithRemote(lv, (hp, mem) =>
             {
                 System.Drawing.Rectangle Rect(int i, int code)
                 {
                     var r = new byte[16];
                     BitConverter.GetBytes(code).CopyTo(r, 0);
                     WriteProcessMemory(hp, mem, r, 16, out _);
-                    SendMessage(lv, LVM_GETITEMRECT, new IntPtr(i), mem);
+                    Enviar(lv, LVM_GETITEMRECT, new IntPtr(i), mem);
                     ReadProcessMemory(hp, mem, r, 16, out _);
                     int l = BitConverter.ToInt32(r, 0), t = BitConverter.ToInt32(r, 4), rr = BitConverter.ToInt32(r, 8), b = BitConverter.ToInt32(r, 12);
                     return new System.Drawing.Rectangle(l + origin.X, t + origin.Y, rr - l, b - t);
                 }
+                var pt = new byte[8];
                 for (int i = 0; i < n; i++)
-                    list.Add(new Item { Name = names[i], Icon = Rect(i, 1 /*LVIR_ICON*/), Label = Rect(i, 2 /*LVIR_LABEL*/) });
+                {
+                    var it = new Item { Name = names[i], Icon = Rect(i, 1 /*LVIR_ICON*/), Label = Rect(i, 2 /*LVIR_LABEL*/) };
+                    Enviar(lv, LVM_GETITEMPOSITION, new IntPtr(i), mem);
+                    ReadProcessMemory(hp, mem, pt, 8, out _);
+                    it.X = BitConverter.ToInt32(pt, 0); it.Y = BitConverter.ToInt32(pt, 4);
+                    list.Add(it);
+                }
             });
-            return list;
+            return ok ? list : null;
         }
 
         static string[] Names(IntPtr lv, int n)
@@ -215,7 +216,7 @@ namespace Utilo.Addons
                     BitConverter.GetBytes((long)(mem + 512)).CopyTo(item, 24);
                     BitConverter.GetBytes(260).CopyTo(item, 32);
                     WriteProcessMemory(hp, mem + 16, item, item.Length, out _);
-                    int len = (int)SendMessage(lv, LVM_GETITEMTEXTW, new IntPtr(i), mem + 16);
+                    int len = (int)Enviar(lv, LVM_GETITEMTEXTW, new IntPtr(i), mem + 16);
                     ReadProcessMemory(hp, mem + 512, buf, buf.Length, out _);
                     r[i] = Encoding.Unicode.GetString(buf, 0, Math.Clamp(len, 0, 259) * 2);
                 }
@@ -253,16 +254,20 @@ namespace Utilo.Addons
             var hp = OpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400, false, pid);
             if (hp == IntPtr.Zero) return false;
             var mem = VirtualAllocEx(hp, IntPtr.Zero, new IntPtr(4096), 0x3000, 0x04);
+            bool pendente = false;
             try
             {
                 if (mem == IntPtr.Zero) return false;
                 work(hp, mem);
                 return true;
             }
+            // a mensagem que passou do tempo ainda pode ser atendida mais tarde, escrevendo neste espaço dentro do Explorer:
+            // soltar agora derrubaria o Explorer. Ficam 4 KB para trás, só nesse caso
+            catch (SemResposta ex) { pendente = true; global::Utilo.Addons.Falha.Registrar(ex); return false; }
             catch (Exception ex) { Shell.Log("ícones: " + ex.Message); return false; }
             finally
             {
-                if (mem != IntPtr.Zero) VirtualFreeEx(hp, mem, IntPtr.Zero, 0x8000);
+                if (mem != IntPtr.Zero && !pendente) VirtualFreeEx(hp, mem, IntPtr.Zero, 0x8000);
                 CloseHandle(hp);
             }
         }
@@ -270,7 +275,8 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
-        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+        static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);

@@ -21,55 +21,63 @@ namespace Utilo.Addons.Caixas
     /// <summary>
     /// A grade de ícones da Área de Trabalho: tamanho de cada vaga e onde ela começa, em pixels da tela.
     /// Lida da própria lista de ícones do Windows, então acompanha o tamanho de ícone e a escala escolhidos.
+    /// Imutável: a linha de fundo (Vigia) monta uma nova e a interface troca a que está usando.
     /// </summary>
-    public static class DeskGrid
+    /// <param name="L0">Onde fica, dentro da lista, a borda esquerda da 1ª vaga.</param>
+    /// <param name="T0">Onde fica, dentro da lista, o topo do 1º ícone.</param>
+    public sealed record Grade(int Sx = 76, int Sy = 96, int L0 = 0, int T0 = 0, System.Drawing.Rectangle Lv = default, int WorkBottom = 0, double Dpi = 1)
     {
-        /// <summary>Tamanho da vaga; L0/T0: onde fica, dentro da lista, a borda esquerda da 1ª vaga e o topo do 1º ícone.</summary>
-        public static int Sx = 76, Sy = 96, L0, T0;
-        public static System.Drawing.Rectangle Lv;
-        static int _workBottom;
-        public static double Dpi = 1;
         /// <summary>Distância (pixels) entre o topo da janela da pasta e o topo do desenho dela.</summary>
-        public static int TopPad => (int)Math.Round((FolderWindow.Inset + 2) * Dpi);
+        public int TopPad => (int)Math.Round((FolderWindow.Inset + 2) * Dpi);
 
-        public static void Refresh()
+        /// <summary>Lê a grade de agora (conversa com o Explorer: só na linha de fundo). icones nulo: não deu para ler, vale o alinhamento de antes.</summary>
+        internal static Grade Ler(Grade antes, List<DesktopIcons.Item> icones)
         {
+            var g = antes;
             try
             {
-                try { using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); Dpi = g.DpiX / 96.0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                try { using var gr = System.Drawing.Graphics.FromHwnd(IntPtr.Zero); g = g with { Dpi = gr.DpiX / 96.0 }; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 var (sx, sy) = DesktopIcons.Spacing();
                 var lv = DesktopIcons.Client();
-                if (sx >= 24 && sy >= 24) { Sx = sx; Sy = sy; }
-                if (lv.Width > 0) Lv = lv;
-                else if (Lv.Width == 0) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; Lv = new System.Drawing.Rectangle(b.X, b.Y, b.Width, b.Height); }
-                _workBottom = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea.Bottom;
-                var icons = DesktopIcons.Snapshot().Where(i => i.Icon.Width > 4).ToList();
-                if (icons.Count > 0)
+                if (sx >= 24 && sy >= 24) g = g with { Sx = sx, Sy = sy };
+                if (lv.Width > 0) g = g with { Lv = lv };
+                else if (g.Lv.Width == 0) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; g = g with { Lv = new System.Drawing.Rectangle(b.X, b.Y, b.Width, b.Height) }; }
+                g = g with { WorkBottom = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea.Bottom };
+                var icons = icones?.Where(i => i.Icon.Width > 4).ToList();
+                if (icons?.Count > 0)
                 {
                     // o centro do ícone é o centro da vaga; o topo do ícone é a referência da linha
-                    int cx = icons.Select(i => (((i.Icon.Left + i.Icon.Width / 2 - Lv.X) % Sx) + Sx) % Sx).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
-                    int ty = icons.Select(i => (((i.Icon.Top - Lv.Y) % Sy) + Sy) % Sy).GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
-                    L0 = cx - Sx / 2; if (L0 < -Sx / 2) L0 += Sx;
-                    T0 = ty; if (T0 > Sy / 2) T0 -= Sy;
+                    int cx = icons.Select(i => (((i.Icon.Left + i.Icon.Width / 2 - g.Lv.X) % g.Sx) + g.Sx) % g.Sx).GroupBy(v => v).OrderByDescending(x => x.Count()).First().Key;
+                    int ty = icons.Select(i => (((i.Icon.Top - g.Lv.Y) % g.Sy) + g.Sy) % g.Sy).GroupBy(v => v).OrderByDescending(x => x.Count()).First().Key;
+                    int l0 = cx - g.Sx / 2; if (l0 < -g.Sx / 2) l0 += g.Sx;
+                    int t0 = ty; if (t0 > g.Sy / 2) t0 -= g.Sy;
+                    g = g with { L0 = l0, T0 = t0 };
                 }
-                else { L0 = 0; T0 = TopPad; }
+                else if (icons != null || antes.WorkBottom == 0) g = g with { L0 = 0, T0 = g.TopPad };
             }
             catch (Exception ex) { Shell.Log("grade: " + ex.Message); }
+            return g;
         }
 
-        public static int Cols => Math.Max(1, (Lv.Width - Math.Max(0, L0)) / Sx);
-        public static int Rows => Math.Max(1, (_workBottom - Lv.Y - Math.Max(0, T0 - TopPad)) / Sy);
+        public int Cols => Math.Max(1, (Lv.Width - Math.Max(0, L0)) / Sx);
+        public int Rows => Math.Max(1, (WorkBottom - Lv.Y - Math.Max(0, T0 - TopPad)) / Sy);
 
         /// <summary>Retângulo (pixels da tela) da janela de uma pasta n×n na coluna c e linha r.</summary>
-        public static System.Drawing.Rectangle Rect(int c, int r, int n) => new(Lv.X + L0 + c * Sx, Lv.Y + T0 - TopPad + r * Sy, n * Sx, n * Sy);
+        public System.Drawing.Rectangle Rect(int c, int r, int n) => new(Lv.X + L0 + c * Sx, Lv.Y + T0 - TopPad + r * Sy, n * Sx, n * Sy);
 
         /// <summary>A vaga mais perto do canto de cima à esquerda de uma janela de pasta.</summary>
-        public static (int c, int r) Nearest(double x, double y, int n = 1) =>
+        public (int c, int r) Nearest(double x, double y, int n = 1) =>
             (Math.Clamp((int)Math.Round((x - Lv.X - L0) / Sx), 0, Math.Max(0, Cols - n)), Math.Clamp((int)Math.Round((y + TopPad - Lv.Y - T0) / Sy), 0, Math.Max(0, Rows - n)));
 
         /// <summary>Vaga de um ícone da área de trabalho pelo retângulo da imagem dele (pixels da tela).</summary>
-        public static (int c, int r) OfIcon(System.Drawing.Rectangle icon) =>
+        public (int c, int r) OfIcon(System.Drawing.Rectangle icon) =>
             ((int)Math.Floor((icon.Left + icon.Width / 2.0 - Lv.X - L0) / Sx), (int)Math.Round((icon.Top - Lv.Y - T0) / (double)Sy));
+    }
+
+    /// <summary>A grade em uso pela interface.</summary>
+    static class DeskGrid
+    {
+        public static Grade Atual = new();
     }
 
     /// <summary>
@@ -161,11 +169,12 @@ namespace Utilo.Addons.Caixas
                 _fsw = new FileSystemWatcher(_folder) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
                 FileSystemEventHandler h = (_, __) => Dispatcher.BeginInvoke(new Action(() => { _reload.Stop(); _reload.Start(); }));
                 _fsw.Created += h; _fsw.Deleted += h; _fsw.Renamed += (s, e) => h(s, e);
+                _fsw.Error += (s, _) => h(s, null); // avisos demais de uma vez: algum se perdeu, então lê a pasta de novo
                 _fsw.EnableRaisingEvents = true;
             }
             catch (Exception ex) { Shell.Log("vigiar: " + ex.Message); }
             _reload.Tick += (_, __) => { _reload.Stop(); Reload(); };
-            Closed += (_, __) => { try { _fsw?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } try { _fly?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
+            Closed += (_, __) => { _reload.Stop(); try { _fsw?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } try { _fly?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
             _items = Store.Items(Box, _desk);
         }
 
@@ -198,7 +207,7 @@ namespace Utilo.Addons.Caixas
         public void Place(bool animate)
         {
             if (_hwnd == IntPtr.Zero) return;
-            var r = DeskGrid.Rect(Box.Col, Box.Row, N);
+            var r = DeskGrid.Atual.Rect(Box.Col, Box.Row, N);
             Width = r.Width / _k; Height = r.Height / _k;
             if (animate && IsVisible) Glide(r.X, r.Y);
             else SetWindowPos(_hwnd, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x0014);
@@ -406,7 +415,7 @@ namespace Utilo.Addons.Caixas
                 _moving = false;
                 _root.Opacity = 1;
                 GetWindowRect(_hwnd, out var r);
-                var (c, row) = DeskGrid.Nearest(r.L, r.T, N);
+                var (c, row) = DeskGrid.Atual.Nearest(r.L, r.T, N);
                 (c, row) = Entry.FreeSpot(Box, c, row, N);
                 Box.Col = c; Box.Row = row;
                 Entry.Changed(Box);
@@ -528,7 +537,7 @@ namespace Utilo.Addons.Caixas
         public void Resize(int n)
         {
             CloseFlyout();
-            var (c, r) = Entry.FreeSpot(Box, Math.Min(Box.Col, DeskGrid.Cols - n), Math.Min(Box.Row, DeskGrid.Rows - n), n);
+            var (c, r) = Entry.FreeSpot(Box, Math.Min(Box.Col, DeskGrid.Atual.Cols - n), Math.Min(Box.Row, DeskGrid.Atual.Rows - n), n);
             Box.Size = n; Box.Col = c; Box.Row = r;
             Entry.Changed(Box);
             Place(false);

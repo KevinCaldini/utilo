@@ -26,6 +26,7 @@ namespace Utilo.Addons.MesaLimpa
         public static void Stop()
         {
             Settings.Flush();
+            Mesa.Cancelar();
             try { Mesa.Esconder(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _gat?.Dispose(); _gat = null;
             try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }

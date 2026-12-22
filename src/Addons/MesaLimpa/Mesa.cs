@@ -116,6 +116,8 @@ namespace Utilo.Addons.MesaLimpa
 
         static readonly List<Tela> _telas = new();
         static readonly List<IMesaWidget> _ativos = new();
+        /// <summary>Os quadros do GIF de fundo, um conjunto só para todos os monitores; existem só com a tela aberta.</summary>
+        static GifQuadros _gif;
         static bool _closing, _preview;
         static Point _mouse0;
         static DateTime _shownAt;
@@ -153,7 +155,25 @@ namespace Utilo.Addons.MesaLimpa
             Mostrar(idleSince ?? DateTime.Now, preview);
         }
 
-        static bool _abrindo;
+        static bool _abrindo, _desistir;
+
+        /// <summary>A extensão está sendo desligada: para de montar o GIF e não abre mais o que estava sendo preparado.</summary>
+        public static void Cancelar()
+        {
+            _desistir = _abrindo;
+            if (!Visivel) SoltarGif();
+        }
+
+        static void SoltarGif() { _gif?.Dispose(); _gif = null; }
+
+        /// <summary>Começa a montar o GIF fora da tela e espera só o primeiro quadro (até 3 s, para um arquivo lento não prender a abertura).</summary>
+        static async System.Threading.Tasks.Task PrepararGif(Config c)
+        {
+            SoltarGif();
+            int maior = System.Windows.Forms.Screen.AllScreens.Max(s => s.Bounds.Width);
+            var gif = _gif = new GifQuadros(c.Gif, Math.Min(1920, maior));
+            await System.Threading.Tasks.Task.WhenAny(gif.Primeiro, System.Threading.Tasks.Task.Delay(3000));
+        }
 
         /// <summary>
         /// Prepara o fundo numa linha separada (foto, arquivo, desfoque) e só então cria as janelas, invisíveis;
@@ -162,7 +182,7 @@ namespace Utilo.Addons.MesaLimpa
         public static async void Mostrar(DateTime idleSince, bool preview)
         {
             if (Visivel || _abrindo) return;
-            _abrindo = true;
+            _abrindo = true; _desistir = false;
             try
             {
                 _closing = false; _preview = preview;
@@ -171,7 +191,12 @@ namespace Utilo.Addons.MesaLimpa
                 Fundos.Pronto fundos;
                 try { fundos = await Fundos.Preparar(c); }
                 catch (Exception ex) { Shell.Log("fundo: " + ex.Message); fundos = new Fundos.Pronto(); }
-                if (Visivel) return;
+                if (Visivel || _desistir) return;
+                if (c.Fundo == "gif" && fundos.PorTela.Count == 0)
+                {
+                    await PrepararGif(c);
+                    if (Visivel || _desistir) return;
+                }
 
                 foreach (var s in System.Windows.Forms.Screen.AllScreens)
                 {
@@ -211,7 +236,7 @@ namespace Utilo.Addons.MesaLimpa
                 main.Win.Activate();
                 Shell.Log(preview ? "prévia" : "mostrando");
             }
-            finally { _abrindo = false; }
+            finally { _abrindo = false; if (!Visivel) SoltarGif(); }
         }
 
         public static void Esconder()
@@ -247,6 +272,7 @@ namespace Utilo.Addons.MesaLimpa
                 try { Alfa.Esquecer(t.Win); t.Win.Content = null; t.Win.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
             _telas.Clear();
+            SoltarGif();
             _closing = false;
             _travada = false;
             Fechou?.Invoke();
@@ -272,7 +298,7 @@ namespace Utilo.Addons.MesaLimpa
             RenderOptions.SetBitmapScalingMode(bg, BitmapScalingMode.HighQuality);
             GifPlayer gif = null;
             if (pronto != null) bg.Source = pronto;
-            else if (c.Fundo == "gif") gif = GifPlayer.Play(c.Gif, bg, Math.Min(1920, b.Width));
+            else if (_gif != null) gif = GifPlayer.Play(_gif, bg);
             // vidro: desfoque forte e um véu branco quase transparente (as cores do fundo continuam aparecendo)
             if (c.Vidro && gif != null) bg.Effect = new BlurEffect { Radius = 48, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
             if (c.Vidro) { bg.Margin = new Thickness(-60); RenderOptions.SetBitmapScalingMode(bg, BitmapScalingMode.Linear); }

@@ -193,7 +193,12 @@ namespace Utilo.Addons.HistoricoPC
             // programa salvando: o original vira .tmp e um temporário ganha o nome do original
             var savedOver = new HashSet<string>(batch.Where(r => r.Kind == RawKind.Renamed && !InBin(r.Path) && IsTempName(r.Path)).Select(r => r.Old), StringComparer.OrdinalIgnoreCase);
 
+            // pastas com alguma coisa apagada dentro (todas as de cima de cada item apagado)
+            var comApagados = PastasDeCima(deleted);
+
             var outList = new List<Activity>();
+            // linhas que saem no fim, de uma vez só (tirar uma a uma da lista custa a lista inteira por item)
+            var descartadas = new HashSet<Activity>(ReferenceEqualityComparer.Instance);
             var pendingCreated = new Dictionary<string, Activity>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var r in batch)
@@ -214,8 +219,8 @@ namespace Utilo.Addons.HistoricoPC
                     case RawKind.Deleted:
                     {
                         if (transient.Contains(r.Path)) break;
-                        if (deleted.Any(d => r.Path.Length > d.Length && r.Path.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase))) break; // a pasta de cima também foi apagada
-                        bool dir = deleted.Any(d => d.StartsWith(r.Path + "\\", StringComparison.OrdinalIgnoreCase)) || _newDirs.Remove(r.Path) || !Path.HasExtension(r.Path);
+                        if (AlgumaDeCima(r.Path, deleted)) break; // a pasta de cima também foi apagada
+                        bool dir = comApagados.Contains(r.Path) || _newDirs.Remove(r.Path) || !Path.HasExtension(r.Path);
                         outList.Add(New(ActKind.Apagou, r.Path, r.At, dir));
                         break;
                     }
@@ -227,7 +232,7 @@ namespace Utilo.Addons.HistoricoPC
                             bool dir = Directory.Exists(r.Path);
                             var a = New(ActKind.Apagou, r.Old, r.At, dir);
                             a.BinPath = r.Path;
-                            if (pendingCreated.Remove(r.Old, out var c)) outList.Remove(c);
+                            if (pendingCreated.Remove(r.Old, out var c)) descartadas.Add(c);
                             outList.Add(a);
                             break;
                         }
@@ -240,7 +245,7 @@ namespace Utilo.Addons.HistoricoPC
                         }
                         if (DownloadExt.IsMatch(r.Old) && !IsTempName(r.Path))
                         {
-                            if (pendingCreated.Remove(r.Path, out var ph)) outList.Remove(ph); // o Firefox cria o arquivo vazio antes
+                            if (pendingCreated.Remove(r.Path, out var ph)) descartadas.Add(ph); // o Firefox cria o arquivo vazio antes
                             var a = New(ActKind.Baixou, r.Path, r.At, false);
                             pendingCreated[r.Path] = a;
                             outList.Add(a);
@@ -248,13 +253,13 @@ namespace Utilo.Addons.HistoricoPC
                         }
                         if (IsTempName(r.Old) || IsTempName(r.Path))
                         {
-                            if (pendingCreated.Remove(r.Old, out var t)) outList.Remove(t);
+                            if (pendingCreated.Remove(r.Old, out var t)) descartadas.Add(t);
                             break;
                         }
                         if (savedOver.Contains(r.Path))
                         {
                             // um temporário com nome estranho (o Excel faz assim) virou o arquivo de sempre
-                            if (pendingCreated.Remove(r.Old, out var t)) outList.Remove(t);
+                            if (pendingCreated.Remove(r.Old, out var t)) descartadas.Add(t);
                             break;
                         }
                         bool isDir = Directory.Exists(r.Path);
@@ -275,7 +280,28 @@ namespace Utilo.Addons.HistoricoPC
                     }
                 }
             }
+            if (descartadas.Count > 0) outList.RemoveAll(descartadas.Contains);
             return outList;
+        }
+
+        /// <summary>Todas as pastas acima dos caminhos dados. Para de subir quando a pasta já está no conjunto.</summary>
+        static HashSet<string> PastasDeCima(IEnumerable<string> caminhos)
+        {
+            var r = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in caminhos)
+                for (int i = p.LastIndexOf('\\'); i > 0; i = p.LastIndexOf('\\', i - 1))
+                    if (!r.Add(p.Substring(0, i))) break;
+            return r;
+        }
+
+        /// <summary>Alguma pasta acima deste caminho está no conjunto? (sobe o caminho, sem percorrer o conjunto)</summary>
+        static bool AlgumaDeCima(string p, HashSet<string> pastas)
+        {
+            if (pastas.Count == 0) return false;
+            var busca = pastas.GetAlternateLookup<ReadOnlySpan<char>>();
+            for (int i = p.LastIndexOf('\\'); i > 0; i = p.LastIndexOf('\\', i - 1))
+                if (busca.Contains(p.AsSpan(0, i))) return true;
+            return false;
         }
 
         bool UnderNewDir(string p)
@@ -331,6 +357,7 @@ namespace Utilo.Addons.HistoricoPC
                     else if (a.Kind == ActKind.Renomeou || a.Kind == ActKind.Moveu) TextIndex.Moved(a.OldPath, a.Path);
                 }
             var add = new List<Activity>();
+            Dictionary<string, List<Activity>> criados = null; // só montado se algo foi apagado sem ir para a Lixeira
             foreach (var a in acts)
             {
                 if (a.Kind == ActKind.Renomeou)
@@ -338,36 +365,82 @@ namespace Utilo.Addons.HistoricoPC
                     // acabou de criar e deu nome (a "Nova pasta" que virou "Projetos"): atualiza a linha
                     var made = Recent(now, TimeSpan.FromMinutes(5)).FirstOrDefault(i => (i.Kind == ActKind.Criou || i.Kind == ActKind.Baixou)
                         && string.Equals(i.Path, a.OldPath, StringComparison.OrdinalIgnoreCase));
-                    if (made != null) { made.Path = a.Path; continue; }
+                    if (made != null) { made.Path = a.Path; if (criados != null) Indexar(criados, made); continue; }
                 }
                 if (a.Kind == ActKind.Baixou)
                 {
                     // o navegador criou o arquivo vazio antes de terminar de baixar: fica só "baixou"
                     Store.Items.RemoveAll(i => i.Kind == ActKind.Criou && now - i.Time < TimeSpan.FromHours(2)
                         && string.Equals(i.Path, a.Path, StringComparison.OrdinalIgnoreCase));
+                    if (criados != null && criados.TryGetValue(Path.GetFileName(a.Path) ?? "", out var mesmos))
+                        mesmos.RemoveAll(i => string.Equals(i.Path, a.Path, StringComparison.OrdinalIgnoreCase));
                 }
-                if (a.Kind == ActKind.Apagou)
+                if (a.Kind == ActKind.Apagou && a.BinPath == null)
                 {
-                    if (a.BinPath == null)
+                    // apagou daqui logo depois de aparecer em outro disco com o mesmo nome: foi movido
+                    if (criados == null)
                     {
-                        // apagou daqui logo depois de aparecer em outro disco com o mesmo nome: foi movido
-                        var name = Path.GetFileName(a.Path);
-                        var copy = Recent(now, TimeSpan.FromMinutes(3)).FirstOrDefault(i => i.Kind == ActKind.Criou && i.OldPath == null
-                            && string.Equals(Path.GetFileName(i.Path), name, StringComparison.OrdinalIgnoreCase)
-                            && !string.Equals(Path.GetPathRoot(i.Path), Path.GetPathRoot(a.Path), StringComparison.OrdinalIgnoreCase)
-                            && (File.Exists(i.Path) || Directory.Exists(i.Path)));
-                        if (copy != null) { copy.Kind = ActKind.Moveu; copy.OldPath = a.Path; continue; }
+                        criados = new(StringComparer.OrdinalIgnoreCase);
+                        foreach (var i in Recent(now, TimeSpan.FromMinutes(3))) if (i.Kind == ActKind.Criou && i.OldPath == null) Indexar(criados, i);
                     }
-                    // a pasta foi apagada: as linhas dos arquivos de dentro, de agora há pouco, saem
-                    var inside = a.Path + "\\";
-                    int n = Store.Items.RemoveAll(i => i.Kind == ActKind.Apagou && now - i.Time < TimeSpan.FromMinutes(2)
-                        && i.Path.StartsWith(inside, StringComparison.OrdinalIgnoreCase));
-                    if (n > 0) a.IsDir = true;
-                    add.RemoveAll(i => i.Kind == ActKind.Apagou && i.Path.StartsWith(inside, StringComparison.OrdinalIgnoreCase));
+                    var name = Path.GetFileName(a.Path) ?? "";
+                    var copy = criados.TryGetValue(name, out var iguais) ? iguais.FirstOrDefault(i => i.Kind == ActKind.Criou && i.OldPath == null
+                        && string.Equals(Path.GetFileName(i.Path), name, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(Path.GetPathRoot(i.Path), Path.GetPathRoot(a.Path), StringComparison.OrdinalIgnoreCase)
+                        && (File.Exists(i.Path) || Directory.Exists(i.Path))) : null;
+                    if (copy != null) { copy.Kind = ActKind.Moveu; copy.OldPath = a.Path; iguais.Remove(copy); continue; }
                 }
                 add.Add(a);
             }
+            TirarDeDentro(add, now);
             if (add.Count > 0) Store.AddRange(add); else Store.Touch();
+        }
+
+        static void Indexar(Dictionary<string, List<Activity>> porNome, Activity a)
+        {
+            var nome = Path.GetFileName(a.Path) ?? "";
+            if (!porNome.TryGetValue(nome, out var l)) porNome[nome] = l = new();
+            l.Add(a);
+        }
+
+        /// <summary>
+        /// Pastas apagadas neste lote: as linhas dos arquivos de dentro, de agora há pouco, saem do histórico e do próprio
+        /// lote. Uma passada só em cada lista, subindo as pastas de cada linha num conjunto, por mais itens que o lote tenha.
+        /// </summary>
+        static void TirarDeDentro(List<Activity> add, DateTime now)
+        {
+            // caminho apagado -> última posição dele no lote (uma pasta só leva o que foi apagado antes dela)
+            var apagados = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < add.Count; i++) if (add[i].Kind == ActKind.Apagou) apagados[add[i].Path] = i;
+            if (apagados.Count == 0) return;
+            var busca = apagados.GetAlternateLookup<ReadOnlySpan<char>>();
+
+            var comLinhas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Store.Items.RemoveAll(i =>
+            {
+                if (i.Kind != ActKind.Apagou || now - i.Time >= TimeSpan.FromMinutes(2)) return false;
+                bool dentro = false;
+                for (int c = i.Path.LastIndexOf('\\'); c > 0; c = i.Path.LastIndexOf('\\', c - 1))
+                    if (busca.ContainsKey(i.Path.AsSpan(0, c))) { dentro = true; comLinhas.Add(i.Path.Substring(0, c)); }
+                return dentro;
+            });
+
+            var fica = new List<Activity>(add.Count);
+            for (int i = 0; i < add.Count; i++)
+            {
+                var a = add[i];
+                bool dentro = false;
+                if (a.Kind == ActKind.Apagou)
+                {
+                    if (comLinhas.Contains(a.Path)) a.IsDir = true; // tinha arquivos dentro: era uma pasta
+                    for (int c = a.Path.LastIndexOf('\\'); c > 0 && !dentro; c = a.Path.LastIndexOf('\\', c - 1))
+                        dentro = busca.TryGetValue(a.Path.AsSpan(0, c), out int pos) && pos > i;
+                }
+                if (!dentro) fica.Add(a);
+            }
+            if (fica.Count == add.Count) return;
+            add.Clear();
+            add.AddRange(fica);
         }
 
         static IEnumerable<Activity> Recent(DateTime now, TimeSpan span) => Store.Items.TakeWhile(i => now - i.Time < span);
