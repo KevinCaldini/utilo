@@ -38,7 +38,7 @@
       ],
       "cor": "#2B7BE4",
       "categoria": "produtividade",
-      "tamanho": 60797
+      "tamanho": 60851
     },
     {
       "id": "historicopc",
@@ -66,7 +66,7 @@
       ],
       "cor": "#14A39A",
       "categoria": "ferramentas",
-      "tamanho": 80703
+      "tamanho": 80772
     },
     {
       "id": "prateleira",
@@ -90,7 +90,7 @@
       ],
       "cor": "#2FA8E8",
       "categoria": "produtividade",
-      "tamanho": 60506
+      "tamanho": 60566
     },
     {
       "id": "atalhos",
@@ -145,7 +145,7 @@
       ],
       "cor": "#687789",
       "categoria": "produtividade",
-      "tamanho": 57235
+      "tamanho": 57296
     },
     {
       "id": "notas",
@@ -176,7 +176,7 @@
       ],
       "cor": "#F2C230",
       "categoria": "explorador",
-      "tamanho": 62660
+      "tamanho": 62715
     },
     {
       "id": "cartao",
@@ -210,7 +210,7 @@
       ],
       "cor": "#13A9C4",
       "categoria": "explorador",
-      "tamanho": 63763
+      "tamanho": 63816
     },
     {
       "id": "espiar",
@@ -241,7 +241,7 @@
       ],
       "cor": "#3D7BF0",
       "categoria": "explorador",
-      "tamanho": 317422
+      "tamanho": 317417
     },
     {
       "id": "colar",
@@ -276,7 +276,7 @@
       ],
       "cor": "#2EA44F",
       "categoria": "explorador",
-      "tamanho": 19760
+      "tamanho": 19752
     },
     {
       "id": "copia",
@@ -303,7 +303,7 @@
       ],
       "cor": "#5B6CEB",
       "categoria": "explorador",
-      "tamanho": 34450
+      "tamanho": 34445
     },
     {
       "id": "scrollsuave",
@@ -338,7 +338,7 @@
       ],
       "cor": "#F5B83D",
       "categoria": "explorador",
-      "tamanho": 46770
+      "tamanho": 49977
     },
     {
       "id": "microfone",
@@ -368,7 +368,7 @@
       ],
       "cor": "#8462E8",
       "categoria": "ferramentas",
-      "tamanho": 45616
+      "tamanho": 45607
     },
     {
       "id": "contagotas",
@@ -400,7 +400,7 @@
       "cor": "#F2792B",
       "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 59676
+      "tamanho": 59706
     },
     {
       "id": "colagem",
@@ -439,7 +439,7 @@
       ],
       "cor": "#6BB82E",
       "categoria": "produtividade",
-      "tamanho": 23487
+      "tamanho": 23483
     },
     {
       "id": "pip",
@@ -467,7 +467,7 @@
       "cor": "#4A7FC8",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 37081
+      "tamanho": 37136
     },
     {
       "id": "caixas",
@@ -530,7 +530,7 @@
       ],
       "cor": "#F5B83D",
       "categoria": "area",
-      "tamanho": 85183
+      "tamanho": 85225
     },
     {
       "id": "temporeverso",
@@ -559,7 +559,7 @@
       "cor": "#4F6BED",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 63887
+      "tamanho": 63952
     },
     {
       "id": "lembretes",
@@ -590,7 +590,7 @@
       ],
       "cor": "#E5484D",
       "categoria": "produtividade",
-      "tamanho": 65408
+      "tamanho": 65467
     },
     {
       "id": "moldura",
@@ -617,7 +617,7 @@
       ],
       "cor": "#5B6CF0",
       "categoria": "area",
-      "tamanho": 64835
+      "tamanho": 64903
     },
     {
       "id": "cursores",
@@ -640,7 +640,7 @@
       ],
       "cor": "#4CC2FF",
       "categoria": "visual",
-      "tamanho": 100864
+      "tamanho": 100932
     },
     {
       "id": "animacoes",
@@ -663,7 +663,7 @@
       ],
       "cor": "#A78BFA",
       "categoria": "visual",
-      "tamanho": 79154
+      "tamanho": 79234
     },
     {
       "id": "dispositivos",
@@ -698,7 +698,7 @@
       ],
       "cor": "#22B8CF",
       "categoria": "ferramentas",
-      "tamanho": 378652
+      "tamanho": 378941
     },
     {
       "id": "mesalimpa",
@@ -730,7 +730,7 @@
       ],
       "cor": "#7DD3FC",
       "categoria": "area",
-      "tamanho": 89601
+      "tamanho": 89657
     },
     {
       "id": "clima",
@@ -753,7 +753,7 @@
       ],
       "cor": "#60A5FA",
       "categoria": "visual",
-      "tamanho": 746832
+      "tamanho": 746891
     }
   ]
 }
