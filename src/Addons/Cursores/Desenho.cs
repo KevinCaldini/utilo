@@ -61,18 +61,6 @@ namespace Utilo.Addons.Cursores
         public static Color Shade(Color c, double t) => Luma(c) > 0.35 ? Darker(c, t) : Lighter(c, t);
     }
 
-    /// <summary>Os estados do cursor no Windows (nomes das chaves em HKCU\Control Panel\Cursors).</summary>
-    public static class Roles
-    {
-        public static readonly string[] All =
-        {
-            "Arrow", "Help", "AppStarting", "Wait", "Crosshair", "IBeam", "NWPen", "No",
-            "SizeNS", "SizeWE", "SizeNWSE", "SizeNESW", "SizeAll", "UpArrow", "Hand", "Pin", "Person",
-        };
-
-        public static bool Animated(string role) => role is "Wait" or "AppStarting";
-    }
-
     /// <summary>
     /// Desenha os cursores a partir das formas vetoriais de Formas.cs (grade de 32 unidades), com as cores do tema
     /// ou da pessoa. Cada estado é uma lista de camadas: corpo (preenchimento + borda), tons recortados no corpo,

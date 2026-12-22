@@ -487,6 +487,7 @@ namespace Utilo.Addons
 
         static void Drenar()
         {
+            if (_fila.IsEmpty) return; // sem isso, fechar recriaria a pasta de logs que o desinstalador acabou de apagar
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "logs");
             Directory.CreateDirectory(dir);
             if (!_limpou)

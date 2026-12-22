@@ -18,10 +18,10 @@ namespace Utilo
     public partial class App : Application
     {
         const string FlyoutMutex = "Local\\Utilo.Flyout.5C1E";
-        const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
+        internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         const string PipeName = "Utilo.Paths.5C1E";
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static bool IsElevated { get; private set; }
         public static string VersionText
@@ -47,10 +47,17 @@ namespace Utilo
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Write("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
-            RenderRecovery.Start();
-            Vigia.Start(Dispatcher);
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();
+
+            // desinstalador: devolve os arquivos, os cursores e o registro desta conta, e sai (sem janela)
+            if (args.Count >= 1 && args[0] == "--limpar")
+            {
+                Shutdown(Limpar.Executar(args.Skip(1).ToArray(), IsElevated));
+                return;
+            }
+            RenderRecovery.Start();
+            Vigia.Start(Dispatcher);
 
             // ajudante com permissão de administrador: encerra um processo e sai
             if (args.Count >= 2 && args[0] == "--kill")

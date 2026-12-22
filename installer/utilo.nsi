@@ -271,8 +271,62 @@ Section "Utilo" SecMain
   SetRebootFlag false
 SectionEnd
 
-Section "Uninstall"
+; "Utilo.exe --limpar" devolve os arquivos da pasta oculta .caixas para a Área de Trabalho, os cursores de antes, o menu Novo
+; e as chaves do Utilo no registro da pessoa. Precisa vir antes de apagar qualquer coisa: é o próprio Utilo que faz.
+;
+; De quem é a conta: este desinstalador roda como administrador e o NSIS padrão não sabe abrir um programa de volta como o
+; usuário (Exec, ExecShell e nsExec usam a permissão atual; o truque do explorer.exe de LaunchUtilo não aceita parâmetros).
+; Quem faz isso é o Utilo.exe: elevado, ele pede ao Explorer para abrir a limpeza como a pessoa e espera a resposta. Se o
+; Explorer não responder, limpa com a permissão atual só se a conta for a da sessão do Windows; senão, não mexe em nada.
+; Por isso aqui não há DeleteRegKey HKCU: com a senha de outro administrador, HKCU e $APPDATA são os DELE.
+;
+; $R0 (somados): 0 tudo limpo, 1 ficaram arquivos, 2 cursores ou registro, 4 outra conta, 8 não rodou ou não terminou.
+!macro LimparConta
+  limpar_de_novo:
   nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
+  Pop $R0
+  Sleep 600
+  StrCpy $R0 8
+  ${If} ${FileExists} "$INSTDIR\Utilo.exe"
+    ; sem o .NET, sai com erro em vez de abrir uma janela e ficar parado
+    System::Call 'kernel32::SetEnvironmentVariable(t "DOTNET_DISABLE_GUI_ERRORS", t "1")'
+    DetailPrint "Devolvendo seus arquivos e cursores..."
+    ; o limite é a última garantia: o Utilo.exe já desiste sozinho em até 100 s
+    nsExec::Exec /TIMEOUT=120000 '"$INSTDIR\Utilo.exe" --limpar'
+    Pop $R0
+    ; "error", "timeout" e códigos de erro do Windows ou do .NET: a limpeza não rodou
+    ${If} $R0 != "0"
+      IntOp $R1 $R0 + 0
+      ${If} $R1 < 1
+      ${OrIf} $R1 > 15
+        StrCpy $R0 8
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+
+  IntOp $R1 $R0 & 8
+  IntOp $R2 $R0 & 1
+  IntOp $R3 $R0 & 2
+  StrCpy $R4 ""
+  ${If} $R1 <> 0
+    StrCpy $R4 "Não consegui desfazer o que o Utilo mudou nesta conta. Se você usa as Pastas do Utilo, os arquivos delas continuam inteiros na pasta oculta .caixas, dentro da Área de Trabalho."
+  ${ElseIf} $R2 <> 0
+    StrCpy $R4 "Alguns arquivos das Pastas do Utilo estão em uso e não voltaram para a Área de Trabalho. Feche os programas que usam esses arquivos e escolha Repetir. Se você ignorar, eles continuam inteiros na pasta .caixas, dentro da Área de Trabalho."
+  ${ElseIf} $R3 <> 0
+    StrCpy $R4 "Não consegui devolver todas as configurações do Windows que o Utilo mudou (cursores ou menu Novo)."
+  ${EndIf}
+  ${If} $R4 != ""
+    MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "$R4$\r$\n$\r$\nAnular mantém o Utilo instalado. Ignorar continua a desinstalação." /SD IDIGNORE IDRETRY limpar_de_novo IDIGNORE limpar_segue
+    Abort "Desinstalação cancelada. O Utilo continua instalado."
+  ${EndIf}
+  limpar_segue:
+!macroend
+
+Section "Uninstall"
+  !insertmacro LimparConta
+  ; a limpeza que passou do tempo ainda pode estar aberta e prenderia o Utilo.exe
+  nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
+  Pop $2
   nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage"`
   Pop $2
   nsExec::ExecToLog '${CERTUTIL} -delstore TrustedPeople Utilo'
@@ -287,16 +341,12 @@ Section "Uninstall"
   !insertmacro UnNotaSelo "${NOTA_OVERLAY_VERDE}" "3"
   !insertmacro UnNotaSelo "${NOTA_OVERLAY_VERMELHO}" "4"
   !insertmacro UnNotaSelo "${NOTA_OVERLAY_ROXO}" "5"
-  DeleteRegKey HKCU "Software\Classes\*\shell\UtiloNota"
-  DeleteRegKey HKCU "Software\Classes\Directory\shell\UtiloNota"
   DeleteRegKey HKLM "Software\Classes\*\${INFOTIP_KEY}"
   DeleteRegKey HKLM "Software\Classes\Directory\${INFOTIP_KEY}"
   DeleteRegKey HKLM "Software\Classes\CLSID\${NOTA_OVERLAY}"
   DeleteRegKey HKLM "Software\Classes\CLSID\${NOTA_INFOTIP}"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_OVERLAY}"
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_INFOTIP}"
-  DeleteRegKey HKCU "Software\Utilo\Notas"
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Utilo"
   SetShellVarContext all
   Delete "$SMPROGRAMS\Utilo.lnk"
   Delete "$INSTDIR\Utilo.exe"
@@ -318,7 +368,11 @@ Section "Uninstall"
   RMDir /REBOOTOK "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
   DeleteRegKey HKLM "Software\Utilo"
-  SetShellVarContext current
-  RMDir /r "$APPDATA\Utilo"
-  RMDir /r "$LOCALAPPDATA\Utilo"
+  ; só quando tudo voltou e a conta é esta mesma: os cursores em uso ficam em $LOCALAPPDATA\Utilo e a cópia dos de antes em
+  ; $APPDATA\Utilo, e com a senha de outro administrador estas seriam as pastas dele
+  ${If} $R0 == "0"
+    SetShellVarContext current
+    RMDir /r "$APPDATA\Utilo"
+    RMDir /r "$LOCALAPPDATA\Utilo"
+  ${EndIf}
 SectionEnd
