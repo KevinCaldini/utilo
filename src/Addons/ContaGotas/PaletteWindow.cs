@@ -82,7 +82,7 @@ namespace Utilo.Addons.ContaGotas
             Content = root;
 
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
-            Closing += (_, e) => { e.Cancel = true; Hide(); };
+            Closing += (_, e) => { if (_released) return; e.Cancel = true; Hide(); };
             LocationChanged += (_, __) => { if (WindowState == WindowState.Normal && IsVisible) { Store.D.Left = Left; Store.D.Top = Top; } };
             IsVisibleChanged += (_, __) => { if (!IsVisible) Store.Save(false); };
             PreviewKeyDown += (_, e) =>
@@ -90,11 +90,23 @@ namespace Utilo.Addons.ContaGotas
                 if (e.Key == Key.Escape && !(Keyboard.FocusedElement is TextBox)) { if (_back.Count > 0) GoBack(); else Hide(); e.Handled = true; }
                 else if (e.Key == Key.Back && !(Keyboard.FocusedElement is TextBox) && _back.Count > 0) { GoBack(); e.Handled = true; }
             };
-            Store.Changed += () => Dispatcher.BeginInvoke(new Action(() => { BuildRail(); if (IsVisible && _page is "home" or "folder") Rebuild(); }));
+            Store.Changed += OnColors;
             SmoothWheel.Attach(this);
             if (Store.D.Recents.Count > 0) _current = Rgb.Parse(Store.D.Recents[0].Hex);
             BuildRail();
             Go("home", null, null, false);
+        }
+
+        void OnColors() => Dispatcher.BeginInvoke(new Action(() => { BuildRail(); if (IsVisible && _page is "home" or "folder") Rebuild(); }));
+
+        bool _released;
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        /// <summary>A extensão vai parar: solta os eventos e deixa a janela fechar de verdade (e não só se esconder).</summary>
+        public void Soltar()
+        {
+            _released = true;
+            Store.Changed -= OnColors;
         }
 
         Button Caption(string glyph, string tip, RoutedEventHandler click)

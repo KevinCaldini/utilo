@@ -28,25 +28,49 @@ namespace Utilo.Addons.TempoReverso
         readonly Dictionary<IntPtr, Info> _known = new();
         readonly List<IntPtr> _hooks = new();
         Native.WinEventProc _proc;
-        DispatcherTimer _refresh;
+        DispatcherTimer _refresh, _later;
+        // o Windows avisa a cada troca de título (um terminal ou uma aba carregando, várias por segundo): os avisos são
+        // juntados por janela e tratados de uma vez, numa linha própria, longe da linha da interface
+        readonly HashSet<IntPtr> _pending = new();
+        WorkerThread _thread;
+        Dispatcher _ui;
         readonly uint _self = (uint)Environment.ProcessId;
 
         public void Start()
+        {
+            _ui = Dispatcher.CurrentDispatcher;
+            _thread = new WorkerThread("Utilo.TempoReverso.Janelas");
+            _thread.Dispatcher.BeginInvoke(new Action(Listen));
+        }
+
+        void Listen()
         {
             _proc = OnEvent;
             foreach (var (a, b) in new[] { (0x8001u, 0x8002u), (0x0003u, 0x0003u), (0x800Cu, 0x800Cu), (0x000Bu, 0x000Bu) })
                 _hooks.Add(Native.SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0));
             EnumAll();
-            _refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _later = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
+            _later.Tick += (_, __) => Flush();
+            _refresh = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) };
             _refresh.Tick += (_, __) => { foreach (var h in _known.Keys.ToList()) Update(h, false); };
             _refresh.Start();
         }
 
         public void Stop()
         {
-            _refresh?.Stop();
-            foreach (var h in _hooks) if (h != IntPtr.Zero) Native.UnhookWinEvent(h);
-            _hooks.Clear();
+            try
+            {
+                // os ganchos só podem ser soltos pela linha que os criou
+                _thread?.Invoke(() =>
+                {
+                    _refresh?.Stop(); _later?.Stop(); _pending.Clear();
+                    foreach (var h in _hooks) if (h != IntPtr.Zero) Native.UnhookWinEvent(h);
+                    _hooks.Clear();
+                });
+            }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _thread?.Dispose();
+            _thread = null;
         }
 
         void EnumAll()
@@ -58,9 +82,20 @@ namespace Utilo.Addons.TempoReverso
         void OnEvent(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint thread, uint time)
         {
             if (obj != 0 || child != 0 || h == IntPtr.Zero) return;
-            if (ev == 0x8001) { Closed(h); return; }
-            if (_known.ContainsKey(h)) { Update(h, false); return; }
-            if (Candidate(h)) Update(h, true);
+            if (ev == 0x8001) { _pending.Remove(h); Closed(h); return; }
+            _pending.Add(h);
+            if (!_later.IsEnabled) _later.Start(); // conta do primeiro aviso: título que muda sem parar não adia para sempre
+        }
+
+        void Flush()
+        {
+            _later.Stop();
+            foreach (var h in _pending.ToList())
+            {
+                if (_known.ContainsKey(h)) Update(h, false);
+                else if (Candidate(h)) Update(h, true);
+            }
+            _pending.Clear();
         }
 
         bool Candidate(IntPtr h)
@@ -106,11 +141,12 @@ namespace Utilo.Addons.TempoReverso
             if (!_known.TryGetValue(h, out var i)) return;
             _known.Remove(h);
             if ((DateTime.Now - i.Seen).TotalSeconds < 2 || string.IsNullOrWhiteSpace(i.Title)) return;
-            History.Add(new Ev
+            var ev = new Ev
             {
                 Kind = "janela", Title = i.Title, App = i.App, Exe = i.Exe, Args = i.Args, Aumid = i.Aumid,
                 L = i.Rect.L, T = i.Rect.T, W = i.Rect.R - i.Rect.L, H = i.Rect.B - i.Rect.T, Maximized = i.Max
-            });
+            };
+            _ui.BeginInvoke(new Action(() => History.Add(ev)));
         }
 
         /// <summary>Reabre o programa e devolve a janela nova ao lugar onde a antiga estava.</summary>

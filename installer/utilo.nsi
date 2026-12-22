@@ -107,6 +107,55 @@ FunctionEnd
   WriteRegStr HKLM "Software\Classes\${ROOT}\shell\Utilo\command" "" '"$INSTDIR\Utilo.exe" "%1"'
 !macroend
 
+; Reinicia o Explorador sem administrador: o instalador roda elevado, e um explorer.exe aberto por ele deixaria a área de
+; trabalho inteira (e tudo o que se abre por ela) como administrador. Guarda a identidade do Explorador que está aberto
+; antes de fechá-lo e reabre com ela. Sem essa identidade, não fecha nada.
+!macro ReiniciarExplorer
+  StrCpy $R0 0
+  FindWindow $R1 "Shell_TrayWnd"
+  ${If} $R1 != 0
+    System::Call 'user32::GetWindowThreadProcessId(p R1, *i .R2) i'
+    System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i R2) p .R3'
+    ${If} $R3 != 0
+      System::Call 'advapi32::OpenProcessToken(p R3, i 0x000A, *p .R4) i .R5'
+      ${If} $R5 != 0
+        System::Call 'advapi32::DuplicateTokenEx(p R4, i 0x02000000, p 0, i 2, i 1, *p .R0) i .R5'
+        ${If} $R5 == 0
+          StrCpy $R0 0
+        ${EndIf}
+        System::Call 'kernel32::CloseHandle(p R4)'
+      ${EndIf}
+      System::Call 'kernel32::CloseHandle(p R3)'
+    ${EndIf}
+  ${EndIf}
+  ${If} $R0 == 0
+    MessageBox MB_ICONINFORMATION "Os selos das notas aparecem depois que você sair da conta do Windows e entrar de novo."
+  ${Else}
+    nsExec::Exec '${TASKKILL} /F /IM explorer.exe'
+    Pop $R5
+    Sleep 2500
+    FindWindow $R1 "Shell_TrayWnd"
+    ${If} $R1 == 0
+      ; STARTUPINFOW (68 bytes: o instalador é de 32 bits), PROCESS_INFORMATION e o ambiente da própria pessoa
+      System::Call '*(i 68, p 0, p 0, p 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, &i2 0, &i2 0, p 0, p 0, p 0, p 0) p .R1'
+      System::Call '*(p 0, p 0, i 0, i 0) p .R2'
+      System::Call 'userenv::CreateEnvironmentBlock(*p .R3, p R0, i 0) i'
+      System::Call 'advapi32::CreateProcessWithTokenW(p R0, i 0, w "$WINDIR\explorer.exe", p 0, i 0x400, p R3, w "$WINDIR", p R1, p R2) i .R5'
+      ${If} $R5 == 0
+        MessageBox MB_ICONEXCLAMATION "Não consegui reabrir o Explorador. Aperte Ctrl+Shift+Esc, escolha Executar nova tarefa e digite explorer."
+      ${Else}
+        System::Call '*$R2(p .R4, p .R5)'
+        System::Call 'kernel32::CloseHandle(p R4)'
+        System::Call 'kernel32::CloseHandle(p R5)'
+      ${EndIf}
+      System::Call 'userenv::DestroyEnvironmentBlock(p R3)'
+      System::Free $R1
+      System::Free $R2
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p R0)'
+  ${EndIf}
+!macroend
+
 Section "Utilo" SecMain
   SectionIn RO
   nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
@@ -243,12 +292,7 @@ Section "Utilo" SecMain
   ${If} $8 == ""
   ${AndIfNot} ${Silent}
     MessageBox MB_YESNO|MB_ICONQUESTION "Para os selos das notas aparecerem nos ícones, o Explorador do Windows precisa reiniciar (as pastas abertas vão fechar). Reiniciar agora?" IDNO skipExplorer
-      nsExec::Exec '${TASKKILL} /F /IM explorer.exe'
-      Sleep 2500
-      FindWindow $3 "Shell_TrayWnd"
-      ${If} $3 == 0
-        Exec '"$WINDIR\explorer.exe"'
-      ${EndIf}
+      !insertmacro ReiniciarExplorer
     skipExplorer:
   ${EndIf}
 

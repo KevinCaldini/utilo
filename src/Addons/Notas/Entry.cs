@@ -68,6 +68,7 @@ namespace Utilo.Addons.Notas
             try { _popup?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _alert?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _alert = null; _alerts.Clear();
+            _view?.Soltar();
             _panel = null; _view = null; _popup = null; _popupEditor = null;
         }
 

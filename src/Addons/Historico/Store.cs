@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Threading;
@@ -17,10 +19,28 @@ namespace Utilo.Addons.Historico
         public ClipKind Kind { get; set; }
         public DateTime Time { get; set; }
         public bool Pinned { get; set; }
-        public string Text { get; set; }
+        // o texto e os caminhos copiados vão cifrados para o disco (Segredo); o resto do programa usa Text e Files
+        Segredo _text;
+        List<Segredo> _files;
+        List<string> _filesClaro;
+        [JsonIgnore] public string Text { get => _text?.Claro; set => _text = Segredo.DeClaro(value); }
+        [JsonPropertyName("Text")] public string TextGravado { get => _text?.Gravado; set => _text = Segredo.DeGravado(value); }
         public bool HasHtml { get; set; }
         public bool HasRtf { get; set; }
-        public List<string> Files { get; set; }
+        [JsonIgnore]
+        public List<string> Files
+        {
+            get => _filesClaro ??= _files?.Select(f => f?.Claro).ToList();
+            set { _filesClaro = value; _files = value?.Select(Segredo.DeClaro).ToList(); }
+        }
+        [JsonPropertyName("Files")]
+        public List<string> FilesGravado
+        {
+            get => _files?.Select(f => f?.Gravado).ToList();
+            set { _files = value?.Select(Segredo.DeGravado).ToList(); _filesClaro = null; }
+        }
+        /// <summary>Veio do arquivo em texto puro (gravado por uma versão anterior).</summary>
+        internal bool Aberto => _text?.Aberto == true || _files?.Any(f => f?.Aberto == true) == true;
         public int ImageW { get; set; }
         public int ImageH { get; set; }
         public string Hash { get; set; }
@@ -77,6 +97,55 @@ namespace Utilo.Addons.Historico
             Directory.CreateDirectory(ImagesDir);
             Directory.CreateDirectory(DataDir);
             Purge(false);
+            Migrar();
+        }
+
+        /// <summary>Histórico gravado antes da cifra: cifra o índice agora e os arquivos ao lado em segundo plano.</summary>
+        static void Migrar()
+        {
+            var abertos = Items.Where(i => i.Aberto).ToList();
+            // a marca antiga era o SHA-1 do texto: de um código de 6 dígitos ela entrega o próprio código
+            foreach (var i in abertos.Where(i => i.Kind != ClipKind.Image && i.Text != null))
+                i.Hash = Marca(i.Kind == ClipKind.Files ? "f:" + i.Text.ToLowerInvariant() : "t:" + i.Text);
+            // duas gravações: a segunda tira o texto puro também da cópia .bak
+            if (abertos.Count > 0) SaveNow(vezes: 2);
+            string images = ImagesDir, data = DataDir;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    foreach (var f in Directory.EnumerateFiles(images, "*.png").Concat(Directory.EnumerateFiles(data, "*.html")).Concat(Directory.EnumerateFiles(data, "*.rtf")).ToList())
+                        Cofre.Selar(f);
+                }
+                catch (Exception ex) { Falha.Registrar(ex); }
+            });
+        }
+
+        static byte[] _chave;
+        static readonly object _chaveLock = new();
+
+        /// <summary>
+        /// Marca para reconhecer o mesmo texto copiado de novo. Leva uma chave só desta conta: sem ela não dá para
+        /// descobrir o texto testando todas as possibilidades.
+        /// </summary>
+        public static string Marca(string s)
+        {
+            lock (_chaveLock)
+            {
+                if (_chave == null)
+                {
+                    var f = Path.Combine(Root, "chave.bin");
+                    try { if (File.Exists(f)) _chave = Cofre.Ler(f); }
+                    catch (Exception ex) { Falha.Registrar(ex); }
+                    if (_chave?.Length != 32)
+                    {
+                        // perder a chave não perde nada: só deixa de juntar um item antigo com a cópia nova dele
+                        _chave = RandomNumberGenerator.GetBytes(32);
+                        try { Cofre.Gravar(f, _chave); } catch (Exception ex) { Falha.Registrar(ex); }
+                    }
+                }
+                return Convert.ToHexString(HMACSHA256.HashData(_chave, Encoding.UTF8.GetBytes(s)));
+            }
         }
 
         /// <summary>Tira o que passou do prazo escolhido (os fixados ficam sempre).</summary>
@@ -172,7 +241,7 @@ namespace Utilo.Addons.Historico
         static long _versao;    // só na linha da interface
         static long _gravada;   // só dentro de _writeLock
 
-        public static void SaveNow(bool wait = false)
+        public static void SaveNow(bool wait = false, int vezes = 1)
         {
             _save?.Stop();
             // retrato na linha da interface: cada linha é copiada, então o que mudar depois não chega pela metade ao arquivo.
@@ -185,7 +254,12 @@ namespace Utilo.Addons.Historico
                 {
                     // as gravações de fundo podem chegar fora de ordem: um retrato antigo nunca passa por cima de um novo
                     if (versao < _gravada) return;
-                    try { Disk.WriteAtomic(IndexPath, JsonSerializer.Serialize(retrato)); _gravada = versao; }
+                    try
+                    {
+                        var json = JsonSerializer.Serialize(retrato);
+                        for (int i = 0; i < vezes; i++) Disk.WriteAtomic(IndexPath, json);
+                        _gravada = versao;
+                    }
                     catch (Exception ex) { Shell.Log("salvar histórico: " + ex.Message); }
                 }
             }

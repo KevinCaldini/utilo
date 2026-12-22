@@ -41,10 +41,15 @@ namespace Utilo.Addons.Dispositivos
         public PainelView(PanelWindow panel)
         {
             _panel = panel;
-            Gerente.Mudou += () => { if (IsVisible) Atualizar(); };
+            Gerente.Mudou += OnDevices;
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !(Keyboard.FocusedElement is TextBox)) { e.Handled = true; GoBack(); } };
             Construir();
         }
+
+        void OnDevices() { if (IsVisible) Atualizar(); }
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar() => Gerente.Mudou -= OnDevices;
 
         public void Prepare(Action back)
         {

@@ -85,6 +85,7 @@ namespace Utilo
 
         static readonly ConditionalWeakTable<FrameworkElement, object> Swapped = new();
         static readonly ConditionalWeakTable<FrameworkElement, object> Skip = new();
+        static readonly ConditionalWeakTable<Window, FrameworkElement> Found = new(); // o HeadIcon já trocado de cada janela
 
         /// <summary>
         /// O ícone do cabeçalho das janelas das extensões (o elemento chamado "HeadIcon") vira o ícone colorido da
@@ -95,6 +96,8 @@ namespace Utilo
         {
             try
             {
+                // já trocado e ainda na janela: nada a procurar (isto roda a cada mudança de layout). Tela refeita solta o antigo
+                if (Found.TryGetValue(w, out var done) && Window.GetWindow(done) == w) return;
                 var asm = w.GetType().Assembly.GetName().Name + ".dll";
                 var addon = Addon.All.FirstOrDefault(a => string.Equals(a.Assembly, asm, StringComparison.OrdinalIgnoreCase));
                 if (addon == null || addon.Icon == null || addon.Icon.Count == 0) return;
@@ -103,7 +106,9 @@ namespace Utilo
                 while (stack.Count > 0)
                 {
                     var d = stack.Pop();
-                    if (d is FrameworkElement fe && fe.Name == "HeadIcon" && !Swapped.TryGetValue(fe, out _) && VisualTreeHelper.GetParent(fe) is Panel host)
+                    if (d is not FrameworkElement { Name: "HeadIcon" } fe) { }
+                    else if (Swapped.TryGetValue(fe, out _)) { Found.AddOrUpdate(w, fe); return; }
+                    else if (VisualTreeHelper.GetParent(fe) is Panel host)
                     {
                         Swapped.Add(fe, null);
                         double size = Math.Max(16, Math.Max(double.IsNaN(fe.Width) ? 0 : fe.Width, double.IsNaN(fe.Height) ? 0 : fe.Height));
@@ -126,7 +131,8 @@ namespace Utilo
                         }
                         else host.Children.Add(icon);
                         fe.Opacity = 0;
-                        continue;
+                        Found.AddOrUpdate(w, fe);
+                        return; // um por janela
                     }
                     int n = 0;
                     try { n = d is Visual ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }

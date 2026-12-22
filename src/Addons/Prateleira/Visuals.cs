@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -7,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using Path = System.Windows.Shapes.Path;
 
 namespace Utilo.Addons.Prateleira
@@ -60,8 +62,74 @@ namespace Utilo.Addons.Prateleira
         static readonly string[] ImageExt = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".heic" };
         public static bool IsImage(string path) => Array.IndexOf(ImageExt, System.IO.Path.GetExtension(path ?? "").ToLowerInvariant()) >= 0;
 
-        /// <summary>Miniatura de uma imagem (sem travar o arquivo).</summary>
+        // ---------------- leitura do disco em segundo plano ----------------
+
+        static WorkerThread _loader; // STA: os ícones do Windows passam por extensões do Explorador
+        static readonly Dictionary<string, ImageSource> _images = new(StringComparer.OrdinalIgnoreCase); // só na linha da interface
+
+        /// <summary>Lê fora da linha da interface (disco lento ou pasta de rede não travam os painéis) e entrega nela.</summary>
+        public static void InBackground<T>(Func<T> read, Action<T> apply)
+        {
+            var ui = Dispatcher.CurrentDispatcher;
+            _loader ??= new WorkerThread("Utilo.Prateleira.Disco");
+            _loader.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    var value = read();
+                    ui.BeginInvoke(new Action(() => apply(value)));
+                }
+                catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            }));
+        }
+
+        // o que já foi lido aparece na hora (sem piscar a cada atualização) e é conferido de novo em seguida
+        static void LoadImage(string key, Func<ImageSource> read, Action<ImageSource> apply)
+        {
+            if (_images.TryGetValue(key, out var known)) apply(known);
+            InBackground(read, img =>
+            {
+                if (img == null) return;
+                if (_images.Count > 100) _images.Clear();
+                _images[key] = img;
+                apply(img);
+            });
+        }
+
+        public static void Shutdown()
+        {
+            _loader?.Dispose();
+            _loader = null;
+            _images.Clear();
+        }
+
+        /// <summary>Miniatura de uma imagem (sem travar o arquivo); se não der para abrir, o ícone do Windows.</summary>
         public static FrameworkElement Thumb(string path, double w = 34, double h = 28)
+        {
+            var box = new Border
+            {
+                Width = w, Height = h, CornerRadius = new CornerRadius(4), BorderBrush = Gray(0xFF, 0x40), BorderThickness = new Thickness(1),
+                Background = Gray(0xFF, 0x0F)
+            };
+            var key = "t:" + path;
+            if (_images.TryGetValue(key, out var known)) box.Background = new ImageBrush(known) { Stretch = Stretch.UniformToFill };
+            InBackground(() => ReadThumb(path), img =>
+            {
+                if (img == null)
+                {
+                    box.BorderThickness = new Thickness(0);
+                    box.Background = null;
+                    box.Child = FileIcon(path, 28);
+                    return;
+                }
+                if (_images.Count > 100) _images.Clear();
+                _images[key] = img;
+                box.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
+            });
+            return box;
+        }
+
+        static ImageSource ReadThumb(string path)
         {
             try
             {
@@ -73,19 +141,22 @@ namespace Utilo.Addons.Prateleira
                 bi.UriSource = new Uri(path);
                 bi.EndInit();
                 bi.Freeze();
-                return new Border
-                {
-                    Width = w, Height = h, CornerRadius = new CornerRadius(4), BorderBrush = Gray(0xFF, 0x40), BorderThickness = new Thickness(1),
-                    Background = new ImageBrush(bi) { Stretch = Stretch.UniformToFill }
-                };
+                return bi;
             }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return FileIcon(path, 28); }
+            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return null; }
         }
 
         /// <summary>Ícone do Windows para o arquivo ou pasta.</summary>
         public static FrameworkElement FileIcon(string path, double size = 28)
         {
             var img = new Image { Width = size, Height = size, Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            LoadImage("i:" + path, () => ReadIcon(path), src => img.Source = src);
+            return img;
+        }
+
+        static ImageSource ReadIcon(string path)
+        {
             try
             {
                 var info = new SHFILEINFO();
@@ -97,12 +168,11 @@ namespace Utilo.Addons.Prateleira
                     var src = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                     src.Freeze();
                     DestroyIcon(info.hIcon);
-                    img.Source = src;
+                    return src;
                 }
             }
             catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            return img;
+            return null;
         }
 
         /// <summary>Pilha de até três ícones, um sobre o outro, levemente tortos.</summary>

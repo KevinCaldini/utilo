@@ -45,7 +45,7 @@ namespace Utilo
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
-            AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Write("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Fatal("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
             IsElevated = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             var args = e.Args.ToList();

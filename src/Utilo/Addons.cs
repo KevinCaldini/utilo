@@ -770,5 +770,7 @@ namespace Utilo
     public static class Log
     {
         public static void Write(string msg) => Utilo.Addons.RegistroDisco.Escrever("utilo:" + Environment.ProcessId, msg);
+        /// <summary>Entra no registro mesmo com o limite por minuto estourado.</summary>
+        public static void Fatal(string msg) => Utilo.Addons.RegistroDisco.Escrever("utilo:" + Environment.ProcessId, msg, true);
     }
 }

@@ -40,7 +40,9 @@ namespace Utilo.Addons.Lembretes
             _timer?.Stop();
             _timer = null;
             SystemEvents.PowerModeChanged -= OnPower;
+            Piper.Cancel();
             try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _view?.Soltar();
             _panel = null; _view = null;
         }
 

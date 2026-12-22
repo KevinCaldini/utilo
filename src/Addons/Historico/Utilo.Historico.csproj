@@ -27,6 +27,7 @@
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\FiltroDeData.cs" Link="FiltroDeData.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
+    <Compile Include="..\Shared\Cofre.cs" Link="Cofre.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>
 </Project>

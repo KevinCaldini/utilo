@@ -144,20 +144,20 @@ namespace Utilo.Addons.Historico
                     item.Kind = ClipKind.Files;
                     item.Files = files.ToList();
                     item.Text = string.Join("\n", files);
-                    item.Hash = Hash("f:" + item.Text.ToLowerInvariant());
+                    item.Hash = Store.Marca("f:" + item.Text.ToLowerInvariant());
                 }
                 else if (d.GetData(WF.DataFormats.UnicodeText) is string text && text.Trim().Length > 0)
                 {
                     if (text.Length > MaxText) text = text.Substring(0, MaxText);
                     item.Text = text;
                     item.Kind = Url.IsMatch(text.Trim()) ? ClipKind.Link : ClipKind.Text;
-                    item.Hash = Hash("t:" + text);
+                    item.Hash = Store.Marca("t:" + text);
                     try
                     {
                         if (d.GetData(WF.DataFormats.Html) is string html && html.Length < 4_000_000)
-                        { Directory.CreateDirectory(Store.DataDir); File.WriteAllText(item.HtmlPath, html, Encoding.UTF8); item.HasHtml = true; }
+                        { Directory.CreateDirectory(Store.DataDir); Cofre.Gravar(item.HtmlPath, Encoding.UTF8.GetBytes(html)); item.HasHtml = true; }
                         if (d.GetData(WF.DataFormats.Rtf) is string rtf && rtf.Length < 4_000_000)
-                        { Directory.CreateDirectory(Store.DataDir); File.WriteAllText(item.RtfPath, rtf, Encoding.UTF8); item.HasRtf = true; }
+                        { Directory.CreateDirectory(Store.DataDir); Cofre.Gravar(item.RtfPath, Encoding.UTF8.GetBytes(rtf)); item.HasRtf = true; }
                     }
                     catch (Exception ex) { Shell.Log("formatação: " + ex.Message); }
                 }
@@ -169,7 +169,7 @@ namespace Utilo.Addons.Historico
                     item.ImageW = w; item.ImageH = h;
                     item.Hash = Hash(png);
                     Directory.CreateDirectory(Store.ImagesDir);
-                    File.WriteAllBytes(item.ImagePath, png);
+                    Cofre.Gravar(item.ImagePath, png);
                 }
                 _ui.BeginInvoke(new Action(() => Store.Add(item)));
             }
@@ -218,7 +218,6 @@ namespace Utilo.Addons.Historico
             catch (Exception ex) { Shell.Log("imagem copiada: " + ex.Message); return null; }
         }
 
-        static string Hash(string s) => Hash(Encoding.UTF8.GetBytes(s));
         static string Hash(byte[] b) => Convert.ToHexString(SHA1.HashData(b));
 
         delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);

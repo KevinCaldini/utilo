@@ -84,9 +84,11 @@ namespace Utilo.Addons.Prateleira
             SavePosition();
             var w = _win; var hw = _handle; var pn = _panel;
             _win = null; _handle = null; _panel = null; _view = null;
+            w?.Soltar();
             try { w?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { hw?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { pn?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            Visuals.Shutdown();
             _state = State.Hidden;
         }
 

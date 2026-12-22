@@ -34,6 +34,8 @@ namespace Utilo.Addons.Dispositivos
 
         public static void Stop()
         {
+            Tema.Mudou -= OnTema;
+            _view?.Soltar();
             Gerente.Stop();
             Tema.Stop();
             Settings.Flush();

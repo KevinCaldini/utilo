@@ -35,6 +35,7 @@ namespace Utilo.Addons.Historico
             _watcher = null;
             Store.SaveNow(true);
             try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _view?.Soltar();
             _panel = null; _view = null;
         }
 

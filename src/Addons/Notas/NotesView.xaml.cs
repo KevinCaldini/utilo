@@ -44,12 +44,27 @@ namespace Utilo.Addons.Notas
                 ColorFilters.Children.Add(t);
             }
             UpdateColorButton();
-            NoteIndex.Changed += () => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true;
-            }));
+            // lista virtualizada também com grupos (só os cartões visíveis existem), como no histórico da área de transferência
+            VirtualizingPanel.SetIsVirtualizing(List, true);
+            VirtualizingPanel.SetIsVirtualizingWhenGrouping(List, true);
+            VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
+            VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
+            List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
+            NoteIndex.Changed += OnNotes;
             Editor.Done += saved => ShowList(true);
             PreviewKeyDown += OnKey;
+        }
+
+        void OnNotes() => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true;
+        }));
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar()
+        {
+            NoteIndex.Changed -= OnNotes;
+            _searchDelay?.Stop();
         }
 
         public void Prepare(Action back)
@@ -57,6 +72,7 @@ namespace Utilo.Addons.Notas
             _back = back;
             ShowList(false);
             Search.Text = "";
+            _searchDelay?.Stop();
             Refresh();
             List.SelectedIndex = -1;
             Dispatcher.BeginInvoke(new Action(() => { Search.Focus(); Keyboard.Focus(Search); }), DispatcherPriority.Input);
@@ -139,7 +155,19 @@ namespace Utilo.Addons.Notas
             EmptyText.Text = all.Count == 0 ? "Nenhuma nota ainda" : "Nada encontrado";
         }
 
-        void OnSearchChanged(object sender, TextChangedEventArgs e) => Refresh();
+        // pesquisa: espera a pessoa parar de digitar um instante (cada Refresh refaz a lista inteira)
+        DispatcherTimer _searchDelay;
+
+        void OnSearchChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_searchDelay == null)
+            {
+                _searchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+                _searchDelay.Tick += (_, __) => { _searchDelay.Stop(); Refresh(); };
+            }
+            _searchDelay.Stop();
+            _searchDelay.Start();
+        }
 
         void OnKindChecked(object sender, RoutedEventArgs e)
         {
@@ -224,6 +252,8 @@ namespace Utilo.Addons.Notas
 
         void OnSearchKey(object sender, KeyEventArgs e)
         {
+            // Enter ou seta logo depois de digitar: a lista já tem de ser a da pesquisa
+            if (_searchDelay?.IsEnabled == true && e.Key is Key.Enter or Key.Up or Key.Down) { _searchDelay.Stop(); Refresh(); }
             var items = List.Items;
             if (e.Key == Key.Down || e.Key == Key.Up)
             {

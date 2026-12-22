@@ -437,12 +437,31 @@ namespace Utilo.Addons
 
     static class RegistroDisco
     {
+        const int PorMinuto = 300;                  // linhas de cada DLL; um erro em laço não enche o disco
+        const long MaxBytes = 5 * 1024 * 1024;      // por arquivo; o dia guarda o atual e o anterior (.1.log)
+        const int MaxFila = 2000;                   // disco sem responder: a memória não cresce sem parar
+
         static readonly System.Collections.Concurrent.ConcurrentQueue<string> _fila = new();
         static int _gravando;
-        static bool _limpou;
-        static readonly object _disco = new();
+        static DateTime _limpouEm;
+        static readonly object _conta = new();
+        static long _minuto;
+        static int _noMinuto, _descartadas;
+        // uma trava só para o processo inteiro: cada DLL tem a sua fila, mas o arquivo é o mesmo
+        static readonly object _disco = TravaDoProcesso();
         // cada DLL tem a sua própria fila: todas se inscrevem aqui para Descarregar() esvaziar o processo inteiro
         const string Todas = "Utilo.Descarregar";
+
+        static object TravaDoProcesso()
+        {
+            const string chave = "Utilo.Log.Trava";
+            lock (AppDomain.CurrentDomain)
+            {
+                var o = AppDomain.CurrentDomain.GetData(chave);
+                if (o == null) AppDomain.CurrentDomain.SetData(chave, o = new object());
+                return o;
+            }
+        }
 
         static RegistroDisco()
         {
@@ -466,9 +485,21 @@ namespace Utilo.Addons
             finally { System.Threading.Monitor.Exit(_disco); }
         }
 
-        public static void Escrever(string quem, string msg)
+        /// <param name="sempre">Erro fatal: entra mesmo com o limite por minuto estourado.</param>
+        public static void Escrever(string quem, string msg, bool sempre = false)
         {
-            _fila.Enqueue($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{quem}] {msg}");
+            var agora = DateTime.Now;
+            lock (_conta)
+            {
+                long minuto = agora.Ticks / TimeSpan.TicksPerMinute;
+                if (minuto != _minuto)
+                {
+                    if (_descartadas > 0) _fila.Enqueue($"{agora:yyyy-MM-dd HH:mm:ss.fff} [{quem}] {_descartadas} linhas descartadas pelo limite por minuto");
+                    _minuto = minuto; _noMinuto = 0; _descartadas = 0;
+                }
+                if (!sempre && (++_noMinuto > PorMinuto || _fila.Count >= MaxFila)) { _descartadas++; return; }
+            }
+            _fila.Enqueue($"{agora:yyyy-MM-dd HH:mm:ss.fff} [{quem}] {msg}");
             if (System.Threading.Interlocked.CompareExchange(ref _gravando, 1, 0) == 0)
                 System.Threading.Tasks.Task.Run(Gravar);
         }
@@ -490,26 +521,33 @@ namespace Utilo.Addons
             if (_fila.IsEmpty) return; // sem isso, fechar recriaria a pasta de logs que o desinstalador acabou de apagar
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "logs");
             Directory.CreateDirectory(dir);
-            if (!_limpou)
+            if (_limpouEm != DateTime.Today)
             {
-                _limpou = true;
+                // uma vez por dia, não só quando o Utilo abre (ele fica semanas ligado)
+                _limpouEm = DateTime.Today;
                 foreach (var f in Directory.GetFiles(dir, "utilo-*.log"))
-                    try { if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f); } catch (IOException) { }
+                    try { if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
             }
             var sb = new System.Text.StringBuilder();
             while (_fila.TryDequeue(out var l)) sb.AppendLine(l);
             if (sb.Length == 0) return;
             var path = Path.Combine(dir, $"utilo-{DateTime.Now:yyyyMMdd}.log");
-            for (int i = 0; i < 3; i++)
+            var b = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+            for (int i = 0; i < 10; i++)
             {
                 try
                 {
-                    using var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                    var b = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+                    var atual = new FileInfo(path);
+                    if (atual.Exists && atual.Length + b.Length > MaxBytes)
+                        File.Move(path, Path.ChangeExtension(path, ".1.log"), true);
+                    // sem dividir a escrita: dois que gravassem juntos escreveriam um por cima do outro
+                    using var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read | FileShare.Delete);
                     fs.Write(b, 0, b.Length);
                     break;
                 }
-                catch (IOException) { System.Threading.Thread.Sleep(30); }
+                catch (IOException) { System.Threading.Thread.Sleep(30); } // outro processo do Utilo está gravando
             }
         }
     }

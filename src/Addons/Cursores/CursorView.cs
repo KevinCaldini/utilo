@@ -62,9 +62,14 @@ namespace Utilo.Addons.Cursores
             root.Children.Add(_scroll);
             Content = root;
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !(e.OriginalSource is TextBox)) { e.Handled = true; GoBack(); } };
-            Entry.BusyChanged += () => Dispatcher.BeginInvoke(new Action(() =>
-                _busy.BeginAnimation(OpacityProperty, new DoubleAnimation(Entry.Busy ? 1 : 0, TimeSpan.FromMilliseconds(150)))));
+            Entry.BusyChanged += OnBusy;
         }
+
+        void OnBusy() => Dispatcher.BeginInvoke(new Action(() =>
+            _busy.BeginAnimation(OpacityProperty, new DoubleAnimation(Entry.Busy ? 1 : 0, TimeSpan.FromMilliseconds(150)))));
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar() => Entry.BusyChanged -= OnBusy;
 
         public void Prepare(Action back)
         {

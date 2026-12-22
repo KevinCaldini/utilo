@@ -54,8 +54,18 @@ namespace Utilo.Addons.Historico
             VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
             List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
             _panel = panel;
-            Store.Changed += () => { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; };
+            Store.Changed += OnHistory;
             PreviewKeyDown += OnKey;
+        }
+
+        void OnHistory() { if (_panel.IsVisible && ListPage.Visibility == Visibility.Visible) Refresh(); else _dirty = true; }
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar()
+        {
+            Store.Changed -= OnHistory;
+            _searchDelay?.Stop();
+            _gen++; // uma pesquisa em andamento não volta para a tela
         }
 
         /// <summary>Antes de abrir: de onde veio (card do Utilo ou Windows + V).</summary>
@@ -314,13 +324,14 @@ namespace Utilo.Addons.Historico
                 {
                     case ClipKind.Text:
                     case ClipKind.Link:
+                        if (string.IsNullOrEmpty(item.Text)) return null; // cifrado por outra conta: não troca o que está copiado
                         d.SetData(WF.DataFormats.UnicodeText, false, item.Text);
-                        if (item.HasHtml && File.Exists(item.HtmlPath)) d.SetData(WF.DataFormats.Html, false, File.ReadAllText(item.HtmlPath, Encoding.UTF8));
-                        if (item.HasRtf && File.Exists(item.RtfPath)) d.SetData(WF.DataFormats.Rtf, false, File.ReadAllText(item.RtfPath, Encoding.UTF8));
+                        if (item.HasHtml && File.Exists(item.HtmlPath)) d.SetData(WF.DataFormats.Html, false, Cofre.LerTexto(item.HtmlPath));
+                        if (item.HasRtf && File.Exists(item.RtfPath)) d.SetData(WF.DataFormats.Rtf, false, Cofre.LerTexto(item.RtfPath));
                         break;
                     case ClipKind.Image:
                         if (!File.Exists(item.ImagePath)) return null;
-                        var bytes = File.ReadAllBytes(item.ImagePath);
+                        var bytes = Cofre.Ler(item.ImagePath);
                         d.SetData("PNG", false, new MemoryStream(bytes));
                         d.SetImage(new System.Drawing.Bitmap(new MemoryStream(bytes)));
                         break;
@@ -414,7 +425,10 @@ namespace Utilo.Addons.Historico
         /// <summary>Reaproveitado numa lista nova: os textos que dependem de fixado/dia/hora são lidos de novo.</summary>
         public void Atualizar() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 
+        // miniaturas decodificadas (cada uma pode passar de 500 KB): guarda só as últimas, saindo a mais antiga
+        const int MaxThumbs = 80;
         static readonly Dictionary<string, ImageSource> _thumbs = new();
+        static readonly Queue<string> _thumbOrder = new();
         static readonly SolidColorBrush Accent = Frozen(0x4CC2FF), Green = Frozen(0x6CCB5F), Yellow = Frozen(0xFFC83D), Lilac = Frozen(0xB59CFF), Text = Frozen(0xF2F2F2);
         static SolidColorBrush Frozen(uint c) { var b = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)); b.Freeze(); return b; }
 
@@ -503,37 +517,49 @@ namespace Utilo.Addons.Historico
             {
                 var p = ThumbPath;
                 if (p == null) return null;
-                lock (_thumbs) if (_thumbs.TryGetValue(p, out var img)) return img;
-                if (!_loading)
+                lock (_thumbs)
                 {
+                    if (_thumbs.TryGetValue(p, out var img)) return img;
+                    if (_loading) return null;
                     _loading = true;
-                    Task.Run(() =>
-                    {
-                        ImageSource img = null;
-                        try
-                        {
-                            if (File.Exists(p))
-                            {
-                                int w = 0;
-                                try { w = BitmapFrame.Create(new Uri(p), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).PixelWidth; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                                var bi = new BitmapImage();
-                                bi.BeginInit();
-                                bi.CacheOption = BitmapCacheOption.OnLoad;
-                                bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-                                if (w == 0 || w > 520) bi.DecodePixelWidth = 520;
-                                bi.UriSource = new Uri(p);
-                                bi.EndInit();
-                                bi.Freeze();
-                                img = bi;
-                            }
-                        }
-                        catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                        lock (_thumbs) { if (_thumbs.Count > 400) _thumbs.Clear(); _thumbs[p] = img; }
-                        Application.Current?.Dispatcher.BeginInvoke(new Action(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumb)))));
-                    });
                 }
+                bool ours = Item.Kind == ClipKind.Image; // imagem copiada fica cifrada; arquivo da pessoa é lido como está
+                Task.Run(() =>
+                {
+                    ImageSource img = null;
+                    try
+                    {
+                        if (File.Exists(p)) img = Load(p, ours);
+                    }
+                    catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                    lock (_thumbs)
+                    {
+                        if (!_thumbs.ContainsKey(p)) _thumbOrder.Enqueue(p);
+                        _thumbs[p] = img;
+                        while (_thumbOrder.Count > MaxThumbs) _thumbs.Remove(_thumbOrder.Dequeue());
+                        _loading = false; // se ela sair do cache, o cartão carrega de novo
+                    }
+                    Application.Current?.Dispatcher.BeginInvoke(new Action(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumb)))));
+                });
                 return null;
             }
+        }
+
+        static BitmapSource Load(string path, bool ours)
+        {
+            using var data = ours ? new MemoryStream(Cofre.Ler(path)) : (Stream)File.OpenRead(path);
+            int w = 0;
+            try { w = BitmapFrame.Create(data, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).PixelWidth; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            data.Position = 0;
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            if (w == 0 || w > 520) bi.DecodePixelWidth = 520;
+            bi.StreamSource = data;
+            bi.EndInit();
+            bi.Freeze();
+            return bi;
         }
 
         public string PinTip => Item.Pinned ? "Desafixar" : "Fixar";

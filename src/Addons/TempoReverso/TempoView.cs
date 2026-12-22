@@ -67,8 +67,13 @@ namespace Utilo.Addons.TempoReverso
             Grid.SetRow(_scroll, 2);
             Body.Children.Add(_scroll);
             PreviewKeyDown += OnKey;
-            History.Changed += () => { if (IsVisible) Fill(); };
+            History.Changed += OnHistory;
         }
+
+        void OnHistory() { if (IsVisible) Fill(); }
+
+        // eventos estáticos seguram a tela na memória depois que a extensão é desligada
+        public void Soltar() => History.Changed -= OnHistory;
 
         void Hide() => _panel.HidePanel();
 

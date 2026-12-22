@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows.Threading;
 
 namespace Utilo.Addons.TempoReverso
@@ -45,6 +46,7 @@ namespace Utilo.Addons.TempoReverso
             _keys?.Dispose(); _hook = null; _keys = null;
             _windows?.Stop(); _folders?.Stop(); _notes?.Stop(); _files?.Stop();
             try { _panel?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _view?.Soltar();
             _panel = null; _view = null;
             History.Save();
         }
@@ -89,11 +91,18 @@ namespace Utilo.Addons.TempoReverso
         /// <summary>janela, pasta, notificacao, renomeado, movido, excluido.</summary>
         public string Kind { get; set; }
         public DateTime Time { get; set; } = DateTime.Now;
-        public string Title { get; set; }
-        public string Body { get; set; }
+        // o que pode ter senha, código de 2 fatores ou conteúdo de mensagem vai cifrado para o disco (Segredo)
+        Segredo _title, _body, _args;
+        [JsonIgnore] public string Title { get => _title?.Claro; set => _title = Segredo.DeClaro(value); }
+        [JsonPropertyName("Title")] public string TitleGravado { get => _title?.Gravado; set => _title = Segredo.DeGravado(value); }
+        [JsonIgnore] public string Body { get => _body?.Claro; set => _body = Segredo.DeClaro(value); }
+        [JsonPropertyName("Body")] public string BodyGravado { get => _body?.Gravado; set => _body = Segredo.DeGravado(value); }
         public string App { get; set; }
         public string Exe { get; set; }
-        public string Args { get; set; }
+        [JsonIgnore] public string Args { get => _args?.Claro; set => _args = Segredo.DeClaro(value); }
+        [JsonPropertyName("Args")] public string ArgsGravado { get => _args?.Gravado; set => _args = Segredo.DeGravado(value); }
+        /// <summary>Veio do arquivo em texto puro (gravado por uma versão anterior).</summary>
+        internal bool Aberto => _title?.Aberto == true || _body?.Aberto == true || _args?.Aberto == true;
         public string Aumid { get; set; }
         public string Path { get; set; }
         public string OldPath { get; set; }
@@ -118,6 +127,8 @@ namespace Utilo.Addons.TempoReverso
         {
             Items = Disk.Load<List<Ev>>(File_) ?? new();
             Items.RemoveAll(e => e.Time < DateTime.Now.AddDays(-3));
+            // gravado antes da cifra: cifra já, duas vezes para tirar o texto puro também da cópia .bak
+            if (Items.Any(e => e.Aberto)) { Save(); Save(); }
         }
 
         public static void Save()
