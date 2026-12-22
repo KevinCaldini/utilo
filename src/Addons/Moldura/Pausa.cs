@@ -16,12 +16,14 @@ namespace Utilo.Addons.Moldura
         /// <summary>Ninguém está vendo a tela.</summary>
         public static bool Escuro => _bloqueado || _telaApagada;
         public static bool Economia { get; private set; }
+        /// <summary>O PC está indo dormir (até o aviso de que acordou).</summary>
+        public static bool Dormindo { get; private set; }
         public static bool Ativa => Escuro || Economia;
 
         public static void Ligar(IntPtr janela)
         {
             _janela = janela;
-            _bloqueado = _telaApagada = false;
+            _bloqueado = _telaApagada = Dormindo = false;
             Economia = NaBateria();
             _sessao = WTSRegisterSessionNotification(janela, 0 /*NOTIFY_FOR_THIS_SESSION*/);
             if (!_sessao) Shell.Log("aviso de bloqueio: " + Marshal.GetLastWin32Error());
@@ -36,7 +38,7 @@ namespace Utilo.Addons.Moldura
             if (_avisoTela != IntPtr.Zero) { UnregisterPowerSettingNotification(_avisoTela); _avisoTela = IntPtr.Zero; }
             if (_sessao) { WTSUnRegisterSessionNotification(_janela); _sessao = false; }
             _janela = IntPtr.Zero;
-            _bloqueado = _telaApagada = Economia = false;
+            _bloqueado = _telaApagada = Economia = Dormindo = false;
         }
 
         /// <summary>Olha uma mensagem da janela escondida. Devolve se o estado mudou.</summary>
@@ -52,6 +54,8 @@ namespace Utilo.Addons.Moldura
             else if (msg == 0x0218 /*WM_POWERBROADCAST*/)
             {
                 int ev = (int)(long)w;
+                if (ev == 0x04 /*PBT_APMSUSPEND*/) Dormindo = true;
+                else if (ev is 0x07 /*PBT_APMRESUMESUSPEND*/ or 0x12 /*PBT_APMRESUMEAUTOMATIC*/) Dormindo = false;
                 if (ev == 0x8013 /*PBT_POWERSETTINGCHANGE*/ && l != IntPtr.Zero)
                 {
                     // POWERBROADCAST_SETTING: Guid (16), DataLength (4), Data (0 = apagada, 1 = acesa, 2 = esmaecida)

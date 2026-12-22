@@ -48,8 +48,8 @@ namespace Utilo.Addons.Animacoes
                 {
                     Id = "minimizar", Nome = "Minimizar e restaurar", Ligar = "Animar ao minimizar e restaurar",
                     Ligado = () => c.MinRestore, Definir = on => { c.MinRestore = on; Settings.Touch(); MinWatch.Current?.Refresh(); },
-                    Atual = () => c.MinPreset, Escolher = id => { c.MinPreset = id; Settings.Touch(); },
-                    Presets = new[] { new Preset(Minimizar.Papel, "Papel amassado", PaperIcon), new Preset(Minimizar.Tecido, "Pinça de tecido", PinchIcon), new Preset(Minimizar.Genio, "Gênio", GenieIcon) },
+                    Atual = () => c.MinPreset, Escolher = id => { c.MinPreset = id; Settings.Touch(); if (_duracao != null) Refazer(_duracao, DuracaoMinimizar); },
+                    Presets = new[] { new Preset(Minimizar.Papel, "Papel amassado", PaperIcon), new Preset(Minimizar.Tecido, "Pinça de tecido", PinchIcon), new Preset(Minimizar.Genio, "Gênio", GenieIcon), new Preset(Minimizar.Beelzebub, "Beelzebub", StarIcon) },
                     Testar = Previa.Tocar, Mais = MaisMinimizar,
                 },
                 new Gatilho
@@ -83,6 +83,7 @@ namespace Utilo.Addons.Animacoes
         readonly DispatcherTimer _relogio = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
         readonly System.Diagnostics.Stopwatch _tempo = System.Diagnostics.Stopwatch.StartNew();
         Gatilho _aberto;
+        StackPanel _duracao; // as durações na tela de minimizar (mudam com a animação escolhida)
         Action _backAct;
 
         public AnimView(PanelWindow panel)
@@ -290,7 +291,7 @@ namespace Utilo.Addons.Animacoes
         void MaisMinimizar(StackPanel sub)
         {
             var c = Settings.Current;
-            var duracao = new StackPanel();
+            var duracao = _duracao = new StackPanel();
             sub.Children.Add(Section("Quando animar"));
             var modos = Options("modo", c.MinModo, id =>
             {
@@ -317,22 +318,22 @@ namespace Utilo.Addons.Animacoes
             sp.Children.Clear();
             void Linha(string texto, double valor, Action<double> set) =>
                 sp.Children.Add(Deslizante.Linha(texto, Config.MinMin, Config.MinMax, 0.1, valor, v => { set(v); Settings.Touch(); }, sp.Children.Count == 0 ? 0 : 8));
-            void Abrir(double v) { c.MinAbrir = v; if (c.MinIgual) c.MinFechar = v; }
-            void Fechar(double v) { c.MinFechar = v; if (c.MinIgual) c.MinAbrir = v; }
+            void Abrir(double v) { c.DurAbrir = v; if (c.MinIgual) c.DurFechar = v; }
+            void Fechar(double v) { c.DurFechar = v; if (c.MinIgual) c.DurAbrir = v; }
 
             if (c.AnimaAbrir && c.AnimaFechar)
             {
                 sp.Children.Add(SwitchRow("Mesma duração para abrir e fechar", c.MinIgual, on =>
                 {
                     c.MinIgual = on;
-                    if (on) c.MinFechar = c.MinAbrir;
+                    if (on) { c.MinFechar = c.MinAbrir; c.BeelFechar = c.BeelAbrir; }
                     Settings.Touch();
                     Refazer(sp, DuracaoMinimizar);
                 }));
-                if (c.MinIgual) { Linha("Duração", c.MinAbrir, Abrir); return; }
+                if (c.MinIgual) { Linha("Duração", c.DurAbrir, Abrir); return; }
             }
-            if (c.AnimaAbrir) Linha("Duração ao abrir", c.MinAbrir, Abrir);
-            if (c.AnimaFechar) Linha("Duração ao fechar", c.MinFechar, Fechar);
+            if (c.AnimaAbrir) Linha("Duração ao abrir", c.DurAbrir, Abrir);
+            if (c.AnimaFechar) Linha("Duração ao fechar", c.DurFechar, Fechar);
         }
 
         /// <summary>Refaz um pedaço da página depois do clique (nunca arranca da tela o controle que está avisando).</summary>
@@ -458,6 +459,14 @@ namespace Utilo.Addons.Animacoes
             var g = new Grid { Width = 20, Height = 20 };
             g.Children.Add(new Path { Data = Geometry.Parse("M2.5,2.5 H17.5 V6.5 C17.5,11 12.2,12 11.4,17.5 H8.6 C7.8,12 2.5,11 2.5,6.5 Z"), Fill = Hex("#A78BFA") });
             g.Children.Add(new Rectangle { Width = 8, Height = 1.6, RadiusX = 0.8, RadiusY = 0.8, Fill = Hex("#A78BFA"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0.6) });
+            return g;
+        }
+
+        static FrameworkElement StarIcon()
+        {
+            var g = new Grid { Width = 20, Height = 20 };
+            g.Children.Add(new Ellipse { Width = 18, Height = 18, Fill = Hex("#6D28D9"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            g.Children.Add(new Path { Data = Geometry.Parse("M10,2.6 Q10.6,9.4 17.4,10 Q10.6,10.6 10,17.4 Q9.4,10.6 2.6,10 Q9.4,9.4 10,2.6 Z"), Fill = Hex("#FFE4F5") });
             return g;
         }
 

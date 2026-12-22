@@ -15,9 +15,8 @@ namespace Utilo.Addons.Animacoes
             var cfg = Settings.Current;
             string preset = cfg.MinPreset;
             bool fecha = cfg.AnimaFechar, abre = cfg.AnimaAbrir;
-            double abrir = cfg.MinAbrir, fechar = cfg.MinFechar;
+            double abrir = cfg.DurAbrir, fechar = cfg.DurFechar;
             var mon = MonitorAt(Native.Cursor());
-            Taskbar.Refresh();
             Stage.Play(mon, st =>
             {
                 var work = st.Dip(mon.Work);
@@ -27,7 +26,7 @@ namespace Utilo.Addons.Animacoes
                 var parada = new System.Windows.Controls.Image { Source = img, Width = w, Height = h, Opacity = 0 };
                 System.Windows.Controls.Canvas.SetLeft(parada, r.X); System.Windows.Controls.Canvas.SetTop(parada, r.Y);
                 st.Layer.Children.Add(parada);
-                var quadro = Minimizar.Montar(st, img, r, st.Dip(Taskbar.Target(mon)), 24, preset);
+                var quadro = Minimizar.Montar(st, img, r, st.Dip(Taskbar.Perto(mon, mon.Full)), 24, preset);
                 var malha = st.Layer.Children[st.Layer.Children.Count - 1];
                 malha.Visibility = Visibility.Hidden;
                 // parada na tela, minimiza, pausa, restaura, parada de novo (só as partes do modo escolhido)

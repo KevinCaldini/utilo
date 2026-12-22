@@ -25,7 +25,7 @@ namespace Utilo.Addons.Animacoes
         public string ShotPreset { get; set; } = "iniciar";
         /// <summary>Animação ao minimizar e restaurar janelas.</summary>
         public bool MinRestore { get; set; }
-        /// <summary>"papel" (papel amassado), "tecido" (pinça de tecido) ou "genio".</summary>
+        /// <summary>"papel" (papel amassado), "tecido" (pinça de tecido), "beelzebub" ou "genio".</summary>
         public string MinPreset { get; set; } = "genio";
         /// <summary>Quando a nossa animação toca: "abrir" (Fade In), "fechar" (Fade Out) ou "ambos" (Fade In Out).
         /// No outro sentido fica a animação do Windows.</summary>
@@ -35,6 +35,22 @@ namespace Utilo.Addons.Animacoes
         /// <summary>Duração ao abrir/restaurar e ao fechar/minimizar (segundos).</summary>
         public double MinAbrir { get; set; } = 0.5;
         public double MinFechar { get; set; } = 0.5;
+
+        /// <summary>O Beelzebub tem três tempos (o portal abre, engole e fecha) e guarda as durações dele, mais longas.</summary>
+        public double BeelAbrir { get; set; } = 1.2;
+        public double BeelFechar { get; set; } = 1.2;
+
+        /// <summary>As durações da animação escolhida agora.</summary>
+        [JsonIgnore] public double DurAbrir
+        {
+            get => MinPreset == "beelzebub" ? BeelAbrir : MinAbrir;
+            set { if (MinPreset == "beelzebub") BeelAbrir = value; else MinAbrir = value; }
+        }
+        [JsonIgnore] public double DurFechar
+        {
+            get => MinPreset == "beelzebub" ? BeelFechar : MinFechar;
+            set { if (MinPreset == "beelzebub") BeelFechar = value; else MinFechar = value; }
+        }
 
         [JsonIgnore] public bool AnimaAbrir => MinModo != "fechar";
         [JsonIgnore] public bool AnimaFechar => MinModo != "abrir";
@@ -55,11 +71,13 @@ namespace Utilo.Addons.Animacoes
         {
             if (TrashPreset is not "buraconegro") TrashPreset = "gravidade";
             if (ShotPreset is not "flash") ShotPreset = "iniciar";
-            if (MinPreset is not ("papel" or "tecido")) MinPreset = "genio";
+            if (MinPreset is not ("papel" or "tecido" or "beelzebub")) MinPreset = "genio";
             if (MinModo is not ("abrir" or "fechar")) MinModo = "ambos";
             TrashDur = Math.Clamp(TrashDur, TrashMin, TrashMax);
             MinAbrir = Math.Clamp(MinAbrir, MinMin, MinMax);
             MinFechar = Math.Clamp(MinFechar, MinMin, MinMax);
+            BeelAbrir = Math.Clamp(BeelAbrir, MinMin, MinMax);
+            BeelFechar = Math.Clamp(BeelFechar, MinMin, MinMax);
         }
     }
 

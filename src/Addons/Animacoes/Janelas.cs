@@ -40,7 +40,7 @@ namespace Utilo.Addons.Animacoes
         readonly HashSet<IntPtr> _off = new();               // janelas sem a transição do Windows (para devolver depois)
         readonly Dictionary<IntPtr, Lugar> _where = new();   // último lugar conhecido de cada janela (não minimizada)
         readonly Dictionary<IntPtr, BitmapSource> _snaps = new(); // imagem das janelas minimizadas (para a volta)
-        readonly Dictionary<IntPtr, int> _hidden = new();    // janelas que escondemos durante a volta (estilo original)
+        readonly Dictionary<IntPtr, Veu> _hidden = new();    // janelas que escondemos durante a volta
         IntPtr _fg;
         DateTime _lastMin = DateTime.MinValue;
         readonly Dictionary<IntPtr, Voo> _voos = new();      // animações na tela (ou se preparando), uma por janela
@@ -134,6 +134,7 @@ namespace Utilo.Addons.Animacoes
                     case EVENT_OBJECT_DESTROY:
                         if (hwnd == _fg) SeguirLugar(IntPtr.Zero);
                         _off.Remove(hwnd); _where.Remove(hwnd); _snaps.Remove(hwnd); _hidden.Remove(hwnd); _espera.Remove(hwnd);
+                        BotaoDaBarra.Esquecer(hwnd);
                         if (_voos.Remove(hwnd, out var orfao)) { orfao.Cancelado = true; orfao.Palco?.Close(); }
                         break;
                     case EVENT_SYSTEM_MINIMIZESTART:
@@ -184,6 +185,12 @@ namespace Utilo.Addons.Animacoes
             if (nossa) { if (!_off.Contains(h) && Transicao(h, false)) _off.Add(h); }
             else if (_off.Remove(h)) Transicao(h, true);
             if (h == _fg) SeguirLugar(h);
+            // já deixa o lugar do botão guardado: na hora de animar a barra pode demorar a responder
+            if (_where.TryGetValue(h, out var pl))
+            {
+                var mon = MonitorAt(new POINT((pl.Frame.L + pl.Frame.R) / 2, (pl.Frame.T + pl.Frame.B) / 2));
+                if (BotaoDaBarra.Ultimo(h, mon) == null) _ = BotaoDaBarra.Procurar(h, mon);
+            }
         }
 
         /// <summary>
@@ -229,7 +236,7 @@ namespace Utilo.Addons.Animacoes
                 voo.Img = host?.Imagem;
                 if (voo.Img == null) { host?.Dispose(); Terminou(voo); return; }
                 if (cfg.AnimaAbrir) Guardar(h, voo.Img);
-                var ir = await Esperar(icon, 180);
+                var ir = await Esperar(icon, 180) ?? BotaoDaBarra.Ultimo(h, mon);
                 if (voo.Cancelado) { host.Dispose(); return; }
                 Tocar(voo, mon, pl.Frame, ir, host.Dispose);
             }
@@ -239,7 +246,7 @@ namespace Utilo.Addons.Animacoes
         static bool TelaCheia(Lugar pl, Monitor mon) =>
             pl.Frame.L <= mon.Full.L && pl.Frame.T <= mon.Full.T && pl.Frame.R >= mon.Full.R && pl.Frame.B >= mon.Full.B && !pl.Max;
 
-        /// <summary>O botão da barra, se a busca acabar a tempo; sem ele a animação usa a beira da barra.</summary>
+        /// <summary>O botão da barra, se a busca acabar a tempo; sem ele vale o último lugar conhecido.</summary>
         static async Task<RECT?> Esperar(Task<RECT?> icon, int ms)
         {
             var done = await Task.WhenAny(icon, Task.Delay(ms));
@@ -281,30 +288,42 @@ namespace Utilo.Addons.Animacoes
                     if (foto != null && !Captura.EmBranco(foto)) voo.Img = foto;
                 }
                 if (voo.Img == null) { Terminou(voo); return; }
-                var ir = await Esperar(icon, 120);
+                var ir = await Esperar(icon, 120) ?? BotaoDaBarra.Ultimo(h, mon);
                 if (voo.Cancelado) return;
                 Tocar(voo, mon, fr, ir, null);
             }
             catch (Exception ex) { Shell.Log("restaurar: " + ex.Message); Terminou(voo); }
         }
 
+        /// <summary>Como a janela era antes de escondê-la. Nosso: não era em camadas, e volta a não ser.</summary>
+        readonly record struct Veu(bool Nosso, uint Cor, byte Alfa, uint Modo);
+
         /// <summary>A janela some da vista sem deixar de valer: com 1 de 255 de opacidade ela não aparece, mas já recebe
         /// cliques e teclado, então ninguém espera a animação acabar para usar a janela.</summary>
         bool Esconder(IntPtr h)
         {
             long ex = GetWindowLongPtr(h, -20).ToInt64();
-            if ((ex & 0x80000 /*WS_EX_LAYERED*/) != 0) return false; // já é em camadas: não mexemos na transparência dela
+            if ((ex & 0x80000 /*WS_EX_LAYERED*/) != 0)
+            {
+                // já é em camadas (o Claude e outros feitos em Electron são): guarda a opacidade dela para devolver igual
+                if (_hidden.ContainsKey(h)) return true;
+                if (!GetLayeredWindowAttributes(h, out uint cor, out byte alfa, out uint modo)) { Shell.Log("restaurar: janela em camadas sem opacidade própria"); return false; }
+                if (!SetLayeredWindowAttributes(h, cor, 1, modo | 2)) return false;
+                _hidden[h] = new Veu(false, cor, (modo & 2) != 0 && alfa > 1 ? alfa : (byte)255, modo);
+                return true;
+            }
             SetWindowLongPtr(h, -20, new IntPtr(ex | 0x80000));
             if (!SetLayeredWindowAttributes(h, 0, 1, 2 /*LWA_ALPHA*/)) { SetWindowLongPtr(h, -20, new IntPtr(ex)); return false; }
-            _hidden[h] = 1;
+            _hidden[h] = new Veu(true, 0, 255, 2);
             return true;
         }
 
         void Mostrar(IntPtr h)
         {
-            if (!_hidden.Remove(h)) return;
+            if (!_hidden.Remove(h, out var veu)) return;
             try
             {
+                if (!veu.Nosso) { SetLayeredWindowAttributes(h, veu.Cor, veu.Alfa, veu.Modo == 0 ? 2 : veu.Modo); return; }
                 SetLayeredWindowAttributes(h, 0, 255, 2);
                 long ex = GetWindowLongPtr(h, -20).ToInt64();
                 SetWindowLongPtr(h, -20, new IntPtr(ex & ~0x80000L));
@@ -334,7 +353,7 @@ namespace Utilo.Addons.Animacoes
         {
             var cfg = Settings.Current;
             string preset = cfg.MinPreset;
-            double abrir = cfg.MinAbrir, fechar = cfg.MinFechar;
+            double abrir = cfg.DurAbrir, fechar = cfg.DurFechar;
             Stage.Play(mon, st =>
             {
                 if (voo.Cancelado) return null; // desistiu antes de o palco abrir
@@ -347,7 +366,7 @@ namespace Utilo.Addons.Animacoes
                     alvo = st.Dip(new POINT((ir.L + ir.R) / 2, (ir.T + ir.B) / 2));
                     iconDip = Math.Max(16, Math.Min(ir.W, ir.H) * 0.55 / st.Scale);
                 }
-                else { alvo = st.Dip(Taskbar.Target(mon)); iconDip = 24; }
+                else { alvo = st.Dip(Taskbar.Perto(mon, frame)); iconDip = 24; } // sem o botão: a barra bem embaixo da janela
                 var quadro = Minimizar.Montar(st, voo.Img, r, alvo, iconDip, preset, (int)(frame.L * 31 + frame.T));
                 double antes = 0, chegou = -1;
                 return t =>
@@ -390,7 +409,7 @@ namespace Utilo.Addons.Animacoes
                 if (Settings.Current.AnimaAbrir) Guardar(voo.H, voo.Img);
             }
             voo.Volta = volta;
-            voo.Palco.Prazo(Settings.Current.MinAbrir + Settings.Current.MinFechar + 4);
+            voo.Palco.Prazo(2 * Config.MinMax + 4);
         }
 
         /// <summary>Fim da animação, inteira ou não: a janela aparece e a transição do Windows fica certa para a próxima vez.</summary>
@@ -428,6 +447,7 @@ namespace Utilo.Addons.Animacoes
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+        [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
         [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr rgn, uint flags);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT value, int size);

@@ -9,13 +9,13 @@ namespace Utilo.Addons.Animacoes
 {
     /// <summary>
     /// Animações de minimizar e restaurar. A imagem da janela vira uma malha (Viewport3D com câmera ortográfica, que
-    /// a placa de vídeo desenha) e cada animação só move os vértices: papel amassado, pinça de tecido e gênio.
+    /// a placa de vídeo desenha) e cada animação só move os vértices: papel amassado, pinça de tecido, gênio e Beelzebub.
     /// Tudo em DIPs do palco. O quadro é uma posição de 0 (a janela inteira no lugar) a 1 (dentro do ícone da barra), então
     /// restaurar é a mesma animação percorrida de volta e a duração é só a velocidade com que a posição anda.
     /// </summary>
-    static class Minimizar
+    static partial class Minimizar
     {
-        public const string Papel = "papel", Tecido = "tecido", Genio = "genio";
+        public const string Papel = "papel", Tecido = "tecido", Genio = "genio", Beelzebub = "beelzebub";
 
         /// <summary>
         /// Monta a animação no palco. img: a janela; r: onde ela fica (DIPs); alvo: centro do ícone na barra; icone: tamanho
@@ -23,12 +23,15 @@ namespace Utilo.Addons.Animacoes
         /// </summary>
         public static Action<double> Montar(Stage st, BitmapSource img, Rect r, Point alvo, double icone, string preset, int seed = 7)
         {
-            var m = new Malha(st.Area, img, preset != Genio, preset == Papel);
-            st.Layer.Children.Add(m.View);
+            var m = new Malha(st.Area, img, preset is Papel or Tecido, preset == Papel);
+            var palco = new Canvas { Width = st.Area.Width, Height = st.Area.Height }; // tudo da animação num elemento só
+            palco.Children.Add(m.View);
+            st.Layer.Children.Add(palco);
             Action<double> anim = preset switch
             {
                 Papel => Amassar(m, r, alvo, icone, seed),
                 Tecido => Pincar(m, r),
+                Beelzebub => Sugar(m, palco, r),
                 _ => GenieFx(m, r, alvo, icone),
             };
             return p => anim(Clamp(p));
@@ -97,15 +100,16 @@ namespace Utilo.Addons.Animacoes
 
         static Action<double> GenieFx(Malha m, Rect r, Point alvo, double icone)
         {
-            const int rows = 64;
-            Grade(m.Mesh, 1, rows);
+            // colunas no meio também: num funil tão fechado, uma coluna só entortaria a imagem na diagonal de cada faixa
+            const int cols = 8, rows = 110;
+            Grade(m.Mesh, cols, rows);
             bool down = alvo.Y >= r.Y + r.Height / 2;
-            double tw = Math.Max(8, icone);
+            double tw = Math.Max(4, icone * 0.22); // a ponta: um fio no meio do ícone
             return p =>
             {
                 double bend = EIO(P(p, 0, 0.45));             // primeiro o pé afunila na direção do ícone
                 double slide = EIO(P(p, 0.18, 1));            // depois a janela escorre pelo funil
-                var pos = new Point3DCollection((rows + 1) * 2);
+                var pos = new Point3DCollection((rows + 1) * (cols + 1));
                 for (int j = 0; j <= rows; j++)
                 {
                     double v = j / (double)rows, y, f;
@@ -113,23 +117,27 @@ namespace Utilo.Addons.Animacoes
                     {
                         double span = Math.Max(1, alvo.Y - r.Top);
                         y = Math.Min(alvo.Y, r.Top + v * r.Height + slide * span);
-                        f = Smooth((y - r.Top) / span);
+                        f = Funil((y - r.Top) / span);
                     }
                     else
                     {
                         double span = Math.Max(1, r.Bottom - alvo.Y);
                         y = Math.Max(alvo.Y, r.Bottom - (1 - v) * r.Height - slide * span);
-                        f = Smooth((r.Bottom - y) / span);
+                        f = Funil((r.Bottom - y) / span);
                     }
                     double k = bend * f;
-                    pos.Add(W(Lerp(r.Left, alvo.X - tw / 2, k), y));
-                    pos.Add(W(Lerp(r.Right, alvo.X + tw / 2, k), y));
+                    double esq = Lerp(r.Left, alvo.X - tw / 2, k), dir = Lerp(r.Right, alvo.X + tw / 2, k);
+                    for (int i = 0; i <= cols; i++) pos.Add(W(Lerp(esq, dir, i / (double)cols), y));
                 }
                 pos.Freeze();
                 m.Mesh.Positions = pos;
                 m.View.Opacity = 1 - P(p, 0.9, 1);
             };
         }
+
+        /// <summary>Quanto o funil já fechou (0 em cima, 1 no ícone): parte suave da borda de cima e aperta forte no resto, então a
+        /// metade de baixo é um pescoço fino, e não uma rampa.</summary>
+        static double Funil(double x) => 1 - Math.Pow(1 - Smooth(x), 2.4);
 
         // =========================================================== papel amassado
 
