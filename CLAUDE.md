@@ -139,6 +139,10 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 - Reaproveite os componentes: `FiltroDeData` (datas), gravador de atalho com Esc/clique fora para cancelar
   (`HotkeyKit`), `EvenPanel` para grades equilibradas (até 7 por linha), `PanelWindow`/`RenderKit` para abrir painéis.
 
+- Extensão só de configuração (ex.: Scroll Suave no Explorador): `"abre": false` no catálogo e só `Embed()` na `Entry`
+  (sem `Launch`/`Open`/`Options`). Assim ela não entra no menu rápido da barra, no "Painel da bandeja" nem nos favoritos;
+  as opções aparecem só na tela dela em Meus Apps, e o "Ligada" do Utilo é o liga/desliga.
+
 **Organização**
 - Pasta por extensão; separar interface (`*View`), serviços (estado, arquivos, monitoramento) e interop do Windows
   (`Native`). Arquivo passando de ~600 linhas: divida. Código comum vai para `src/Addons/Shared` e é linkado.

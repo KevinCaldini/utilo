@@ -21,7 +21,19 @@ namespace Utilo.Addons.ScrollSuave
         public bool Lista { get; set; } = true;
         public bool Navegacao { get; set; } = true;
         public bool Paineis { get; set; } = true;
+        /// <summary>Antigo "Ignorar ao segurar Ctrl": hoje Ctrl + roda sempre fica com o Windows (zoom). Mantido para ler opções antigas.</summary>
         public bool IgnorarCtrl { get; set; } = true;
+        /// <summary>Cliques rápidos seguidos andam mais (aceleração).</summary>
+        public bool Acelerar { get; set; } = true;
+        /// <summary>Intensidade da aceleração (0,5 a 1,5 vezes a da sensação escolhida).</summary>
+        public double Intensidade { get; set; } = 1.0;
+
+        /// <summary>Ganho máximo da aceleração: o da sensação (Sutil 2,5×, Padrão 3×, Muito suave 3,5×) pela intensidade, até 4×.</summary>
+        public double GanhoMax()
+        {
+            double baseMax = Sensacao switch { "sutil" => 2.5, "suave" => 3.5, _ => 3.0 };
+            return Math.Clamp(1 + (baseMax - 1) * Intensidade, 1, 4);
+        }
 
         public static double InerciaDe(string sensacao) => sensacao switch { "sutil" => 38, "suave" => 95, _ => 55 };
 
@@ -30,7 +42,16 @@ namespace Utilo.Addons.ScrollSuave
             if (Sensacao is not ("sutil" or "suave")) Sensacao = "padrao";
             Distancia = double.IsFinite(Distancia) ? Math.Clamp(Distancia, 0.5, 2.0) : 1.0;
             Inercia = double.IsFinite(Inercia) ? Math.Clamp(Inercia, 25, 160) : 55;
+            Intensidade = double.IsFinite(Intensidade) ? Math.Clamp(Intensidade, 0.5, 1.5) : 1.0;
             if (Versao < 1) Versao = 1;
+            if (Versao < 2)
+            {
+                // v2: as opções foram para dentro do Utilo (Meus Apps) e o "Ligada" de lá é o interruptor geral;
+                // o "Ativar" próprio da extensão saiu, então ela fica ligada aqui (pausar é pelo Utilo)
+                Ligado = true;
+                Acelerar = true;
+                Versao = 2;
+            }
         }
     }
 

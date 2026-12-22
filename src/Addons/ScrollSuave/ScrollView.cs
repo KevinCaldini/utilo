@@ -9,67 +9,23 @@ using System.Windows.Media;
 namespace Utilo.Addons.ScrollSuave
 {
     /// <summary>
-    /// Opções do Scroll Suave no Explorador: ligar, a sensação (Sutil, Padrão Utilo, Muito suave), a distância e a
-    /// inércia, onde vale (lista de arquivos, painel de navegação, painéis de detalhes e visualização) e o Ctrl + roda.
+    /// Opções do Scroll Suave no Explorador, dentro da tela da extensão no Utilo (Meus Apps): a sensação (Sutil, Padrão
+    /// Utilo, Muito suave), a distância, a inércia, a aceleração e onde vale. O liga/desliga é o "Ligada" do próprio Utilo,
+    /// logo acima; a rolagem, o cabeçalho e o deslize vêm da tela do Utilo.
     /// </summary>
     sealed class ScrollView : UserControl
     {
-        static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         const string Asm = "Utilo.ScrollSuave";
 
-        readonly PanelWindow _panel;
-        readonly StackPanel _page = new() { Margin = new Thickness(12, 0, 12, 24) };
-        readonly ScrollViewer _scroll;
-        readonly Button _back;
-        readonly FrameworkElement _headIcon;
-        Action _backAct;
+        readonly StackPanel _page = new();
 
-        public ScrollView(PanelWindow panel)
+        public ScrollView()
         {
-            _panel = panel;
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/{Asm};component/Theme.xaml") });
             Resources["Slider"] = EstiloSlider();
-            var root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition());
-
-            var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.ColumnDefinitions.Add(new ColumnDefinition());
-            _headIcon = Glyph("\uE8CB", 17, "#4CC2FF");
-            head.Children.Add(_headIcon);
-            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
-            _back.SetResourceReference(StyleProperty, "IconButton");
-            _back.Click += (_, __) => GoBack();
-            head.Children.Add(_back);
-            var title = new TextBlock { Text = "Scroll Suave no Explorador", Margin = new Thickness(12, 0, 8, 1) };
-            title.SetResourceReference(StyleProperty, "PageTitle");
-            Grid.SetColumn(title, 1);
-            head.Children.Add(title);
-            root.Children.Add(head);
-
-            _scroll = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
-            Grid.SetRow(_scroll, 1);
-            root.Children.Add(_scroll);
-            Content = root;
-            PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; GoBack(); } };
-        }
-
-        public void Prepare(Action back)
-        {
-            _backAct = back;
-            _back.Visibility = back != null ? Visibility.Visible : Visibility.Collapsed;
-            _headIcon.Visibility = back != null ? Visibility.Collapsed : Visibility.Visible;
+            Content = _page;
             Fill();
-            _scroll.ScrollToTop();
-        }
-
-        void GoBack()
-        {
-            if (_backAct == null) { _panel.HidePanel(); return; }
-            _backAct();
-            _panel.HideNow();
+            Unloaded += (_, __) => Settings.Flush();
         }
 
         /// <summary>Gravou e passou ao motor. refazer: a página muda (com o clique terminado, nunca no meio dele).</summary>
@@ -77,7 +33,7 @@ namespace Utilo.Addons.ScrollSuave
         {
             Settings.Touch();
             Entry.Aplicar();
-            if (refazer) Dispatcher.BeginInvoke(new Action(() => { double y = _scroll.VerticalOffset; Fill(); _scroll.ScrollToVerticalOffset(y); }), System.Windows.Threading.DispatcherPriority.Background);
+            if (refazer) Dispatcher.BeginInvoke(new Action(Fill), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         void Fill()
@@ -85,18 +41,7 @@ namespace Utilo.Addons.ScrollSuave
             var c = Settings.Current;
             _page.Children.Clear();
 
-            var top = new StackPanel();
-            top.Children.Add(SwitchRow("Ativar scroll suave no Explorador", c.Ligado, on => { c.Ligado = on; Mudou(true); }));
-            top.Children.Add(new TextBlock
-            {
-                Text = "Funciona por fora do Explorador: nenhum arquivo do Windows é alterado e nada é instalado nele.",
-                FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 12, 2), Foreground = Hex("#A8A8A8"),
-            });
-            _page.Children.Add(Card(top));
-
-            var resto = new StackPanel { IsEnabled = c.Ligado, Opacity = c.Ligado ? 1 : 0.45 };
-
-            resto.Children.Add(Section("Sensação"));
+            _page.Children.Add(Section("Sensação"));
             var sens = new StackPanel();
             sens.Children.Add(Segmentos(c.Sensacao, new[] { ("sutil", "Sutil"), ("padrao", "Padrão Utilo"), ("suave", "Muito suave") }, id =>
             {
@@ -106,33 +51,39 @@ namespace Utilo.Addons.ScrollSuave
             }));
             sens.Children.Add(SliderRow("Distância por rolagem", 0.5, 2.0, 0.1, c.Distancia, v => $"{v:0.0}×", v => { c.Distancia = v; Mudou(false); }));
             sens.Children.Add(SliderRow("Suavidade / inércia", 25, 160, 5, c.Inercia, v => $"{v:0} ms", v => { c.Inercia = v; Mudou(false); }));
-            sens.Children.Add(new TextBlock
-            {
-                Text = "As mudanças valem na hora: role uma pasta do Explorador para sentir.",
-                FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 12, 0), Foreground = Hex("#A8A8A8"),
-            });
-            resto.Children.Add(Card(sens));
+            _page.Children.Add(Card(sens));
 
-            resto.Children.Add(Section("Onde vale"));
+            _page.Children.Add(Section("Aceleração"));
+            var acel = new StackPanel();
+            acel.Children.Add(SwitchRow("Acelerar ao rolar rápido", c.Acelerar, on => { c.Acelerar = on; Mudou(true); }));
+            var intens = SliderRow("Intensidade da aceleração", 0.5, 1.5, 0.1, c.Intensidade, v => $"até {Math.Clamp(1 + (BaseMax(c.Sensacao) - 1) * v, 1, 4):0.0}×",
+                v => { c.Intensidade = v; Mudou(false); });
+            intens.IsEnabled = c.Acelerar;
+            intens.Opacity = c.Acelerar ? 1 : 0.45;
+            acel.Children.Add(intens);
+            _page.Children.Add(Card(acel));
+
+            _page.Children.Add(Section("Onde vale"));
             var onde = new StackPanel();
             onde.Children.Add(SwitchRow("Lista de arquivos e pastas (todas as abas)", c.Lista, on => { c.Lista = on; Mudou(false); }));
             onde.Children.Add(SwitchRow("Painel lateral de navegação", c.Navegacao, on => { c.Navegacao = on; Mudou(false); }));
             onde.Children.Add(SwitchRow("Painel de detalhes e visualização", c.Paineis, on => { c.Paineis = on; Mudou(false); }));
-            resto.Children.Add(Card(onde));
+            _page.Children.Add(Card(onde));
 
-            resto.Children.Add(Section("Como funciona"));
+            _page.Children.Add(Section("Como funciona"));
             var como = new StackPanel();
             foreach (var t in new[]
             {
-                "Vale só nas janelas do Explorador de Arquivos: área de trabalho, barra de tarefas, Iniciar, menus e outros programas continuam com a rolagem do Windows.",
+                "Funciona por fora do Explorador: nada é instalado nele nem alterado no Windows.",
+                "O painel lateral é uma árvore clássica do Windows, que só rola em linhas inteiras: lá a rolagem desliza linha a linha.",
                 "Ctrl + roda continua mudando o tamanho dos ícones; Shift e Alt + roda ficam com o Windows.",
                 "As partes novas do Explorador (Início e Galeria) já rolam suave sozinhas e continuam como estão.",
             })
                 como.Children.Add(new TextBlock { Text = "•  " + t, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 12, 4), Foreground = Hex("#D0D0D0") });
-            resto.Children.Add(Card(como));
-
-            _page.Children.Add(resto);
+            _page.Children.Add(Card(como));
         }
+
+        static double BaseMax(string sensacao) => sensacao switch { "sutil" => 2.5, "suave" => 3.5, _ => 3.0 };
 
         // ---------------- peças ----------------
 
@@ -191,15 +142,6 @@ namespace Utilo.Addons.ScrollSuave
         {
             var t = new TextBlock { Text = text, Margin = new Thickness(6, 8, 0, 6) };
             t.SetResourceReference(StyleProperty, "Section");
-            return t;
-        }
-
-        static Border Divider() => new() { Height = 1, Background = Hex("#14FFFFFF"), Margin = new Thickness(0, 6, 0, 6) };
-
-        static TextBlock Glyph(string g, double size, string color)
-        {
-            var t = new TextBlock { Text = g, FontFamily = IconFont, FontSize = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-            if (color != null) t.Foreground = Hex(color);
             return t;
         }
 

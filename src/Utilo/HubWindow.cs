@@ -286,7 +286,7 @@ namespace Utilo
             _navTop.Children.Add(NavPage("\uE8F1", "Meus Apps", "meusapps"));
 
             _navPins.Children.Clear();
-            var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed).ToList();
+            var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed && _app.Host.CanLaunch(a)).ToList();   // só quem tem tela própria (o Scroll Suave vive só em Meus Apps)
             if (pins.Count > 0)
             {
                 _navPins.Children.Add(new Border { Height = 1, Background = Ui.B("#1AFFFFFF"), Margin = new Thickness(16, 10, 16, 8) });

@@ -13,19 +13,33 @@ namespace Utilo.Addons.ScrollSuave
     ///
     /// Tudo aqui roda na linha da animação (MTA), nunca na do gancho nem na da interface.
     /// </summary>
-    sealed class Rolador
+    /// <summary>Quem leva uma lista do Explorador até uma posição (em pixels desde o começo do giro).</summary>
+    abstract class Rolador
+    {
+        public string Nome { get; protected set; } = "";
+        /// <summary>Pixels por clique próprios do controle (a árvore anda em linhas inteiras); 0 = conta padrão.</summary>
+        public double PxPorClique { get; protected set; }
+        /// <summary>Precisa conferir na primeira vez se a posição pedida pegou.</summary>
+        public virtual bool Conferir => false;
+        public virtual bool Pendente => false;
+        public abstract bool Comecar(out string info);
+        public abstract bool Ir(double px, out double pct);
+        public virtual double Atual() => double.NaN;
+    }
+
+    sealed class RoladorUia : Rolador
     {
         readonly AutomationElement _el;
         readonly ScrollPattern _sp;
-        public string Nome { get; }
-
         // medidas lidas no começo de cada giro
         double _base, _faixaPx, _ultimo = double.NaN;
 
-        Rolador(AutomationElement el, ScrollPattern sp, string nome) { _el = el; _sp = sp; Nome = nome; }
+        RoladorUia(AutomationElement el, ScrollPattern sp, string nome) { _el = el; _sp = sp; Nome = nome; }
+
+        public override bool Conferir => true;
 
         /// <summary>Acha o contêiner que rola debaixo do ponto (sobe a árvore a partir do item sob o mouse).</summary>
-        public static Rolador Achar(Native.POINT pt, IntPtr raiz, out string motivo)
+        public static RoladorUia Achar(Native.POINT pt, IntPtr raiz, out string motivo)
         {
             motivo = "";
             AutomationElement el;
@@ -42,7 +56,7 @@ namespace Utilo.Addons.ScrollSuave
                         // contêiner que rola na vertical (ou que hoje cabe inteiro, mas é o da lista)
                         var c = sp.Current;
                         if (c.VerticallyScrollable || c.VerticalViewSize >= 100)
-                            return new Rolador(el, sp, el.Current.ControlType.ProgrammaticName.Replace("ControlType.", "") + " '" + el.Current.Name + "'");
+                            return new RoladorUia(el, sp, el.Current.ControlType.ProgrammaticName.Replace("ControlType.", "") + " '" + el.Current.Name + "'");
                     }
                     if (el.Current.NativeWindowHandle == raiz.ToInt32()) break;
                     el = walker.GetParent(el);
@@ -55,7 +69,7 @@ namespace Utilo.Addons.ScrollSuave
         }
 
         /// <summary>Começo de um giro: lê a posição atual e o tamanho do caminho rolável em pixels. Falso: não rola agora.</summary>
-        public bool Comecar(out string info)
+        public override bool Comecar(out string info)
         {
             info = "";
             var c = _sp.Current;
@@ -75,7 +89,7 @@ namespace Utilo.Addons.ScrollSuave
         /// Leva a lista para <paramref name="px"/> pixels a partir do começo do giro (positivo = para cima, como a roda).
         /// Devolve falso quando bateu no começo ou no fim (o resto do giro não tem para onde ir).
         /// </summary>
-        public bool Ir(double px, out double pct)
+        public override bool Ir(double px, out double pct)
         {
             pct = Math.Clamp(_base - px / _faixaPx * 100.0, 0, 100);
             bool livre = pct > 0 && pct < 100;
@@ -86,6 +100,6 @@ namespace Utilo.Addons.ScrollSuave
             return livre;
         }
 
-        public double Atual() => _sp.Current.VerticalScrollPercent;
+        public override double Atual() => _sp.Current.VerticalScrollPercent;
     }
 }

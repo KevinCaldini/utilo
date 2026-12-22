@@ -27,7 +27,7 @@ namespace Utilo.Addons.ScrollSuave
     sealed class Motor : IDisposable
     {
         /// <summary>Cópia imutável das opções (a linha do gancho lê sem trava).</summary>
-        public sealed record Opcoes(bool Lista, bool Navegacao, bool Paineis, bool IgnorarCtrl, double Distancia, double Inercia);
+        public sealed record Opcoes(bool Lista, bool Navegacao, bool Paineis, double Distancia, double Inercia, bool Acelerar, double GanhoMax);
 
         enum Estado { Sondando, Suave, Nativo }
 
@@ -35,6 +35,7 @@ namespace Utilo.Addons.ScrollSuave
         sealed class Alvo
         {
             public IntPtr Hwnd, Raiz;
+            public Superficie Sup;
             public Estado Estado = Estado.Sondando;
             public Rolador Rolador;
             public double PxPorClique = 48;
@@ -58,6 +59,14 @@ namespace Utilo.Addons.ScrollSuave
         bool _andando, _novoGiro;
         readonly Stopwatch _relogio = new();
         double _ultimoMs;
+
+        // aceleração (sob _trava): tempo e sentido do último clique e o ganho atual (1 = distância normal)
+        long _ultimoClique;
+        int _ultimoSentido;
+        double _ganho = 1;
+
+        /// <summary>Intervalo entre cliques: acima disto o ganho volta a 1 (pausa); abaixo de Rapido, ganho máximo.</summary>
+        const double Lento = 200, Rapido = 35, Pausa = 280;
 
         // explorer.exe por número de processo (relido a cada minuto: o Explorador pode ter reiniciado)
         readonly Dictionary<uint, bool> _ehExplorer = new();
@@ -154,14 +163,14 @@ namespace Utilo.Addons.ScrollSuave
                 {
                     // lista nova: esta rolagem fica com o Windows; a linha da animação procura o contêiner que rola
                     if (_alvos.Count > 32) Limpar();
-                    a = new Alvo { Hwnd = h, Raiz = raiz };
+                    a = new Alvo { Hwnd = h, Raiz = raiz, Sup = sup };
                     _alvos[h] = a;
                     _sondar.Enqueue((a, info.pt));
                     _acordar.Set();
                     return false;
                 }
                 if (a.Estado != Estado.Suave) return false;
-                Somar(a, delta / 120.0 * a.PxPorClique * op.Distancia);
+                Somar(a, delta / 120.0 * a.PxPorClique * op.Distancia, op);
                 return true;
             }
         }
@@ -227,9 +236,32 @@ namespace Utilo.Addons.ScrollSuave
 
         // ---------------- rolagem ----------------
 
-        /// <summary>Soma um clique ao giro (sob _trava, na linha do gancho: só contas, quem mexe na lista é a animação).</summary>
-        void Somar(Alvo a, double d)
+        /// <summary>
+        /// Soma um clique ao giro (sob _trava, na linha do gancho: só contas, quem mexe na lista é a animação).
+        ///
+        /// Aceleração: cliques seguidos no mesmo sentido e na mesma lista aumentam a distância de cada clique.
+        ///   intervalo ≥ 200 ms → 1×; 200 → 35 ms → sobe numa curva suave (smoothstep) até o máximo da sensação
+        ///   (Sutil 2,5×, Padrão 3×, Muito suave 3,5×, vezes a intensidade; nunca acima de 4×). O ganho vai até esse
+        ///   alvo pela metade a cada clique, então precisa de uma sequência rápida para subir (sem saltos), e desce do
+        ///   mesmo jeito quando o giro desacelera. Volta a 1× na hora ao virar o sentido, trocar de lista ou pausar
+        ///   mais de 280 ms. O que falta andar nunca passa de 12 cliques normais (um giro frenético não dispara).
+        /// </summary>
+        void Somar(Alvo a, double d, Opcoes op)
         {
+            long agora = Stopwatch.GetTimestamp();
+            double gap = _ultimoClique == 0 ? double.MaxValue : (agora - _ultimoClique) * 1000.0 / Stopwatch.Frequency;
+            int sentido = Math.Sign(d);
+            bool seguido = a == _atual && sentido == _ultimoSentido && gap < Pausa;
+            _ultimoClique = agora; _ultimoSentido = sentido;
+            if (!seguido || !op.Acelerar) _ganho = 1;
+            else
+            {
+                double t = Math.Clamp((Lento - gap) / (Lento - Rapido), 0, 1);
+                double alvo = 1 + (op.GanhoMax - 1) * t * t * (3 - 2 * t);
+                _ganho += (alvo - _ganho) * 0.5;
+            }
+            d *= _ganho;
+
             if (a != _atual || !_andando)
             {
                 // outra lista: a anterior para onde está e a nova começa do zero
@@ -239,6 +271,8 @@ namespace Utilo.Addons.ScrollSuave
             double falta = _destino - _pos;
             if (falta != 0 && Math.Sign(falta) != Math.Sign(d)) _destino = _pos;
             _destino += d;
+            double teto = Math.Abs(a.PxPorClique * op.Distancia) * 12;
+            if (Math.Abs(_destino - _pos) > teto) _destino = _pos + Math.Sign(_destino - _pos) * teto;
             if (!_andando)
             {
                 _andando = true;
@@ -280,17 +314,24 @@ namespace Utilo.Addons.ScrollSuave
                 lock (_trava) { if (_sondar.Count == 0) return; item = _sondar.Dequeue(); }
                 var a = item.a;
                 Rolador r = null; string motivo;
-                try { r = Rolador.Achar(item.pt, a.Raiz, out motivo); }
+                int linhas = Native.LinhasPorClique();
+                try
+                {
+                    // painel de navegação: a árvore do Windows só anda em linhas inteiras, então vai linha a linha
+                    r = a.Sup == Superficie.Navegacao ? RoladorLinhas.Criar(a.Hwnd, linhas, out motivo)
+                                                      : RoladorUia.Achar(item.pt, a.Raiz, out motivo);
+                }
                 catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
                 { motivo = ex.GetType().Name + ": " + ex.Message; }
                 double escala = Math.Max(1, Native.GetDpiForWindow(a.Hwnd)) / 96.0;
                 // mesma conta da SmoothWheel: 16 px por linha, nas linhas por clique do Windows, na escala do monitor
-                double px = 16 * Native.LinhasPorClique() * escala;
+                double px = r != null && r.PxPorClique > 0 ? r.PxPorClique : 16 * linhas * escala;
                 lock (_trava)
                 {
                     a.Rolador = r;
                     a.PxPorClique = px;
                     a.Estado = r != null ? Estado.Suave : Estado.Nativo;
+                    a.Conferido = r != null && !r.Conferir;
                 }
                 Log(null, r != null
                     ? $"lista {Native.Classe(a.Hwnd)} 0x{a.Hwnd.ToInt64():X}: suave por ScrollPattern em {r.Nome} ({px:0} px por clique)"
@@ -312,7 +353,7 @@ namespace Utilo.Addons.ScrollSuave
                 if (!_novoGiro)
                 {
                     double falta = _destino - _pos;
-                    if (Math.Abs(falta) < 0.5) { _pos = _destino; _andando = false; }
+                    if (Math.Abs(falta) < 0.5) { _pos = _destino; _andando = a.Rolador?.Pendente == true; }
                     else _pos += falta * (1 - Math.Exp(-dt / Math.Max(10, _op?.Inercia ?? 55)));
                 }
                 pos = _pos; novo = _novoGiro; _novoGiro = false;
