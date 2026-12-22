@@ -27,7 +27,7 @@ namespace Utilo.Addons.ScrollSuave
     sealed class Motor : IDisposable
     {
         /// <summary>Cópia imutável das opções (a linha do gancho lê sem trava).</summary>
-        public sealed record Opcoes(bool Lista, bool Navegacao, bool Paineis, double Distancia, double Inercia, bool Acelerar, double GanhoMax);
+        public sealed record Opcoes(bool Lista, bool Navegacao, bool Paineis, double Distancia, double Inercia, bool Acelerar, double GanhoMax, bool FotoLateral);
 
         enum Estado { Sondando, Suave, Nativo }
 
@@ -104,7 +104,27 @@ namespace Utilo.Addons.ScrollSuave
             });
         }
 
-        public void Atualizar(Opcoes op) => _op = op;
+        public void Atualizar(Opcoes op)
+        {
+            var antes = _op;
+            _op = op;
+            // trocou o jeito do painel lateral: as árvores já conhecidas são procuradas de novo na próxima rolagem
+            if (antes != null && antes.FotoLateral != op.FotoLateral) lock (_trava) { _alvos.Clear(); _andando = false; }
+        }
+
+        Foto _foto;
+        /// <summary>A janela de foto do painel lateral, criada só na primeira vez que precisa (linha da animação).</summary>
+        Foto PegarFoto()
+        {
+            if (_fim) return null;
+            if (_foto == null)
+            {
+                try { _foto = new Foto(); }
+                catch (Exception ex) when (ex is InvalidOperationException or ExternalException) { global::Utilo.Addons.Falha.Registrar(ex); return null; }
+                if (!_foto.Ok) Log(null, "janela de foto não abriu: painel lateral fica linha a linha");
+            }
+            return _foto;
+        }
 
         void Log(string chave, string msg)
         {
@@ -302,7 +322,13 @@ namespace Utilo.Addons.ScrollSuave
                     }
                 }
             }
-            finally { if (timer != IntPtr.Zero) CloseHandle(timer); }
+            finally
+            {
+                if (timer != IntPtr.Zero) CloseHandle(timer);
+                // a janela de foto é usada só nesta linha: some junto com ela
+                try { _foto?.Dispose(); } catch (Exception ex) when (ex is InvalidOperationException or ExternalException) { global::Utilo.Addons.Falha.Registrar(ex); }
+                _foto = null;
+            }
         }
 
         /// <summary>Procura o contêiner que rola das listas novas (fora da trava: a Automação pode demorar).</summary>
@@ -318,8 +344,9 @@ namespace Utilo.Addons.ScrollSuave
                 try
                 {
                     // painel de navegação: a árvore do Windows só anda em linhas inteiras, então vai linha a linha
-                    r = a.Sup == Superficie.Navegacao ? RoladorLinhas.Criar(a.Hwnd, linhas, out motivo)
-                                                      : RoladorUia.Achar(item.pt, a.Raiz, out motivo);
+                    if (a.Sup != Superficie.Navegacao) r = RoladorUia.Achar(item.pt, a.Raiz, out motivo);
+                    else if (_op?.FotoLateral == true) r = (Rolador)RoladorFoto.Criar(a.Hwnd, linhas, PegarFoto, out motivo) ?? RoladorLinhas.Criar(a.Hwnd, linhas, out motivo);
+                    else r = RoladorLinhas.Criar(a.Hwnd, linhas, out motivo);
                 }
                 catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
                 { motivo = ex.GetType().Name + ": " + ex.Message; }
@@ -364,7 +391,8 @@ namespace Utilo.Addons.ScrollSuave
             if (r == null) return Desistir(a, "sem contêiner");
             try
             {
-                if (novo && !r.Comecar(out string info))
+                string info = "";
+                if (novo && !r.Comecar(out info))
                 {
                     // não há o que rolar agora (pasta cabe inteira): termina o giro sem mexer
                     Log("cabe|" + a.Hwnd, $"lista 0x{a.Hwnd.ToInt64():X}: {info}");
@@ -372,6 +400,7 @@ namespace Utilo.Addons.ScrollSuave
                     r.Fim();
                     return false;
                 }
+                if (novo && info.Length > 0) Log("info|" + info, $"lista 0x{a.Hwnd.ToInt64():X}: {info}");
                 bool livre = r.Ir(pos, out double pct);
                 if (!a.Conferido && Math.Abs(pos) >= 1)
                 {

@@ -66,7 +66,12 @@ namespace Utilo.Addons.ScrollSuave
             _page.Children.Add(Section("Onde vale"));
             var onde = new StackPanel();
             onde.Children.Add(SwitchRow("Lista de arquivos e pastas (todas as abas)", c.Lista, on => { c.Lista = on; Mudou(false); }));
-            onde.Children.Add(SwitchRow("Painel lateral de navegação", c.Navegacao, on => { c.Navegacao = on; Mudou(false); }));
+            onde.Children.Add(SwitchRow("Painel lateral de navegação", c.Navegacao, on => { c.Navegacao = on; Mudou(true); }));
+            var foto = SwitchRow("Deslize por foto no painel lateral (experimental)", c.FotoLateral, on => { c.FotoLateral = on; Mudou(false); });
+            foto.Margin = new Thickness(24, 0, 0, 0);
+            foto.IsEnabled = c.Navegacao;
+            foto.Opacity = c.Navegacao ? 1 : 0.45;
+            onde.Children.Add(foto);
             onde.Children.Add(SwitchRow("Painel de detalhes e visualização", c.Paineis, on => { c.Paineis = on; Mudou(false); }));
             _page.Children.Add(Card(onde));
 
@@ -75,7 +80,7 @@ namespace Utilo.Addons.ScrollSuave
             foreach (var t in new[]
             {
                 "Funciona por fora do Explorador: nada é instalado nele nem alterado no Windows.",
-                "O painel lateral é uma árvore clássica do Windows, que só rola em linhas inteiras: lá a rolagem desliza linha a linha.",
+                "O painel lateral é uma árvore clássica do Windows, que só rola em linhas inteiras: o deslize por foto mostra uma imagem dela deslizando enquanto a árvore de verdade já pula para o lugar.",
                 "Ctrl + roda continua mudando o tamanho dos ícones; Shift e Alt + roda ficam com o Windows.",
                 "As partes novas do Explorador (Início e Galeria) já rolam suave sozinhas e continuam como estão.",
             })

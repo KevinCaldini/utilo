@@ -38,7 +38,7 @@ namespace Utilo.Addons.ScrollSuave
         {
             var c = Settings.Current;
             if (!c.Ligado) { Desligar(); return; }
-            var op = new Motor.Opcoes(c.Lista, c.Navegacao, c.Paineis, c.Distancia, c.Inercia, c.Acelerar, c.GanhoMax());
+            var op = new Motor.Opcoes(c.Lista, c.Navegacao, c.Paineis, c.Distancia, c.Inercia, c.Acelerar, c.GanhoMax(), c.FotoLateral);
             if (_motor == null) _motor = new Motor(op);
             else _motor.Atualizar(op);
         }
