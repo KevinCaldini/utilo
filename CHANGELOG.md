@@ -1,5 +1,8 @@
 # Notas de atualização do Utilo
 
+## 1.6.1
+- Certificado novo para o item do Utilo no menu do botão direito do Windows 11. Ao atualizar, o Windows deixa de confiar no certificado antigo.
+
 ## 1.6.0
 - Nova extensão "Scroll Suave no Explorador": a lista de arquivos desliza com a roda do mouse, rápida no começo e freando no fim, e acelera quando você gira rápido.
 - Atalhos do menu rápido da barra agora podem ser escolhidos e reordenados ("Padrão do Utilo" ou "Personalizado").

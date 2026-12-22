@@ -27,6 +27,8 @@ Unicode true
 ; de outra pasta não pode entrar no lugar. O instalador é 32 bits: no Windows x64, $SYSDIR (System32) abre as cópias
 ; de 32 bits em SysWOW64, as mesmas de sempre; a pasta do PowerShell se chama v1.0 em todas as versões.
 !define TASKKILL '"$SYSDIR\taskkill.exe"'
+; impressão digital (SHA-1) do certificado aposentado em dezembro de 2026
+!define CERT_ANTIGO "47641434f633f79af248c0ec3eb2aafe4e76e8d1"
 !define CERTUTIL '"$SYSDIR\certutil.exe"'
 !define POWERSHELL '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command'
 ; só os módulos do próprio Windows: os da pasta Documentos do usuário não rodam como administrador
@@ -279,6 +281,9 @@ Section "Utilo" SecMain
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved" "${NOTA_INFOTIP}" "Utilo - nota na dica"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
+  ; o certificado usado até a 1.6.0 tinha uma senha pública: o Windows deixa de confiar nele
+  nsExec::ExecToLog '${CERTUTIL} -delstore TrustedPeople ${CERT_ANTIGO}'
+  Pop $2
   ; menu novo do Windows 11: pacote de identidade assinado
   nsExec::ExecToLog '${CERTUTIL} -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
   Pop $2
