@@ -291,8 +291,6 @@ namespace Utilo.Addons.Prateleira
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var mark = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Visuals.Brush(Visuals.Blue), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-11, 0, 0, 0), Opacity = 0 };
-            g.Children.Add(mark);
             var icon = Visuals.IconFor(it, 30);
             icon.HorizontalAlignment = HorizontalAlignment.Left;
             icon.VerticalAlignment = VerticalAlignment.Center;
@@ -324,8 +322,8 @@ namespace Utilo.Addons.Prateleira
             g.Children.Add(acts);
             bd.Child = g;
 
-            bd.MouseEnter += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x18)); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); mark.Opacity = 1; acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
-            bd.MouseLeave += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x0F)); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); mark.Opacity = 0; acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
+            bd.MouseEnter += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x18)); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
+            bd.MouseLeave += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x0F)); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
             bd.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 if (e.OriginalSource is DependencyObject d && PanelWindow.FindParent<Button>(d) != null) { _pressItem = null; return; }

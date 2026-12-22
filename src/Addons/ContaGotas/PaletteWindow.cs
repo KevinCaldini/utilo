@@ -68,7 +68,7 @@ namespace Utilo.Addons.ContaGotas
             main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
             main.RowDefinitions.Add(new RowDefinition());
             var caps = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            caps.Children.Add(Caption("\uE713", "Opções", (_, __) => Go("config", null, null)));
+            caps.Children.Add(Caption("\uE713", "Opções", (_, __) => Opcoes()));
             _pin = Caption(Topmost ? "\uE77A" : "\uE718", Topmost ? "Soltar do topo" : "Fixar no topo", (_, __) => TogglePin());
             caps.Children.Add(_pin);
             caps.Children.Add(Caption("\uE921", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
@@ -250,7 +250,8 @@ namespace Utilo.Addons.ContaGotas
 
         void Go(string page, string folder, object arg, bool animate = true, bool forward = true, bool push = true)
         {
-            if (push && _page != null && animate) _back.Push((_page, _folder, _arg));
+            // a mesma tela de novo (clique repetido) não entra na pilha de voltar
+            if (push && _page != null && animate && !(_page == page && _folder == folder && Equals(_arg, arg))) _back.Push((_page, _folder, _arg));
             _page = page; _folder = folder; _arg = arg;
             var view = page switch
             {
@@ -261,6 +262,16 @@ namespace Utilo.Addons.ContaGotas
             };
             Swap(view, animate, forward);
             BuildRail();
+        }
+
+        /// <summary>
+        /// Engrenagem: abre as Opções; já dentro delas, a mesma engrenagem volta (como a seta). Nunca empilha outra
+        /// tela de Opções em cima da atual.
+        /// </summary>
+        void Opcoes()
+        {
+            if (_page == "config") { GoBack(); return; }
+            Go("config", null, null);
         }
 
         void GoBack()

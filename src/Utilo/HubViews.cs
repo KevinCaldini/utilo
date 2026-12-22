@@ -597,6 +597,7 @@ namespace Utilo
                 right.Children.Add(InfoVideo("painel-bandeja.mp4"));
                 right.Children.Add(seg);
                 sp.Children.Add(Ui.SettingRow("Painel da bandeja", null, right, "\uE8A9"));
+                AtalhosDaBandeja(sp);
             }
             sp.Children.Add(Ui.SettingRow("Abrir menu rápido por atalho", null, Ui.Switch(App.Config.MenuHotkey, on =>
             {
@@ -621,6 +622,82 @@ namespace Utilo
             exit.Margin = new Thickness(0, 18, 0, 0);
             sp.Children.Add(exit);
             return Page("Configurações", sp);
+        }
+
+        /// <summary>
+        /// Quais extensões aparecem no menu rápido da barra e em que ordem. Padrão do Utilo: todas as ligadas.
+        /// Personalizado: só as marcadas (as outras continuam ligadas e rodando, só somem do menu), na ordem escolhida.
+        /// </summary>
+        void AtalhosDaBandeja(StackPanel sp)
+        {
+            var cfg = App.Config;
+            var lista = new StackPanel();
+            var seg = Ui.Segmented(new[] { "Padrão do Utilo (recomendado)", "Personalizado" }, cfg.TrayModo == "favoritos" ? 1 : 0, i =>
+            {
+                cfg.TrayModo = i == 1 ? "favoritos" : "padrao";
+                // primeira vez no personalizado: começa com tudo marcado (nada some sem a pessoa tirar)
+                if (i == 1 && cfg.TrayFavoritos == null) cfg.TrayFavoritos = TrayLauncher.Candidatas(cfg).Select(a => a.Id).ToList();
+                cfg.Save();
+                Montar();
+            });
+            sp.Children.Add(Ui.SettingRow("Atalhos do menu rápido", null, seg, "\uE734"));
+            sp.Children.Add(lista);
+
+            void Montar()
+            {
+                lista.Children.Clear();
+                if (cfg.TrayModo != "favoritos") return;
+                var apps = TrayLauncher.Candidatas(cfg);
+                var linhas = new StackPanel();
+                for (int i = 0; i < apps.Count; i++)
+                {
+                    var a = apps[i];
+                    int idx = i;
+                    var g = new Grid { Margin = new Thickness(0, i == 0 ? 0 : 2, 0, 0), MinHeight = 36 };
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    g.ColumnDefinitions.Add(new ColumnDefinition());
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    var ic = Ui.AppIcon(a, 24);
+                    ic.VerticalAlignment = VerticalAlignment.Center;
+                    ic.Margin = new Thickness(0, 0, 12, 0);
+                    g.Children.Add(ic);
+                    var nome = new TextBlock { Text = a.Title, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                    Grid.SetColumn(nome, 1); g.Children.Add(nome);
+                    var setas = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 12, 0) };
+                    var sobe = Ui.IconButton("\uE70E", "Mover para cima", (_, __) => Mover(apps, idx, -1), 12);
+                    var desce = Ui.IconButton("\uE70D", "Mover para baixo", (_, __) => Mover(apps, idx, 1), 12);
+                    sobe.IsEnabled = idx > 0; desce.IsEnabled = idx < apps.Count - 1;
+                    sobe.Opacity = sobe.IsEnabled ? 1 : 0.35; desce.Opacity = desce.IsEnabled ? 1 : 0.35;
+                    setas.Children.Add(sobe); setas.Children.Add(desce);
+                    Grid.SetColumn(setas, 2); g.Children.Add(setas);
+                    var sw = Ui.Switch(cfg.TrayFavoritos?.Contains(a.Id) != false, on =>
+                    {
+                        cfg.TrayFavoritos ??= apps.Select(x => x.Id).ToList();
+                        cfg.TrayFavoritos.Remove(a.Id);
+                        if (on) cfg.TrayFavoritos.Add(a.Id);
+                        cfg.Save();
+                    });
+                    sw.ToolTip = "Mostrar no menu rápido";
+                    sw.VerticalAlignment = VerticalAlignment.Center;
+                    Grid.SetColumn(sw, 3); g.Children.Add(sw);
+                    linhas.Children.Add(g);
+                }
+                lista.Children.Add(Ui.Card(linhas, false, new Thickness(16, 10, 16, 10)));
+            }
+
+            void Mover(List<Addon> apps, int i, int d)
+            {
+                int j = i + d;
+                if (j < 0 || j >= apps.Count) return;
+                var ids = apps.Select(a => a.Id).ToList();
+                (ids[i], ids[j]) = (ids[j], ids[i]);
+                cfg.TrayOrdem = ids;
+                cfg.Save();
+                Montar();
+            }
+
+            Montar();
         }
 
         async Task CheckUpdates()

@@ -302,10 +302,8 @@ namespace Utilo.Addons.Caixas
         {
             var img = new Image { Source = ShellImage.Get(path, (int)Math.Ceiling(cell * _k)), Stretch = Stretch.Uniform, Width = cell * 0.66, Height = cell * 0.66, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = img, Background = bg, CornerRadius = new CornerRadius(cell * 0.2), Margin = new Thickness(2), Tag = path, ToolTip = Store.Display(path), Cursor = Cursors.Hand };
-            b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x24, 255, 255, 255);
-            b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
+            var b = new Border { Child = img, Background = Brushes.Transparent, CornerRadius = new CornerRadius(cell * 0.2), Margin = new Thickness(2), Tag = path, ToolTip = Store.Display(path), Cursor = Cursors.Hand };
+            Realce(b);
             b.MouseRightButtonUp += (_, e) => { e.Handled = true; ItemMenu(b, path); };
             return b;
         }
@@ -326,8 +324,24 @@ namespace Utilo.Addons.Caixas
                 g.Children.Add(img);
             }
             if (from > 0)
-                return new Border { Child = g, Background = new SolidColorBrush(Color.FromArgb(0x1C, 255, 255, 255)), CornerRadius = new CornerRadius(size * 0.22), Tag = "mais", Cursor = Cursors.Hand, ToolTip = "Abrir a pasta" };
+            {
+                // o 4º quadro (o resto dos itens) tem a mesma superfície limpa dos outros três: sem caixa cinza por baixo,
+                // só o mesmo realce suave sob o mouse
+                var b = new Border { Child = g, Background = Brushes.Transparent, CornerRadius = new CornerRadius(size * 0.22), Tag = "mais", Cursor = Cursors.Hand, ToolTip = "Abrir a pasta" };
+                Realce(b);
+                return b;
+            }
             return g;
+        }
+
+        static readonly SolidColorBrush RealceCor = Congelado(Color.FromArgb(0x24, 255, 255, 255));
+        static readonly SolidColorBrush Nada = Congelado(Color.FromArgb(0, 255, 255, 255));
+        static SolidColorBrush Congelado(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+        static void Realce(Border b)
+        {
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, RealceCor);
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Nada);
         }
 
         // ---------------- clique, arrastar e soltar ----------------

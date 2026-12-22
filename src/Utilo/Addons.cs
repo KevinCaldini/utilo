@@ -23,6 +23,12 @@ namespace Utilo
         public List<string> Paused { get; set; } = new();
         /// <summary>Painel da bandeja na largura máxima da tela (em vez de se ajustar sozinho).</summary>
         public bool TrayWide { get; set; }
+        /// <summary>Atalhos do menu rápido da barra: "padrao" (todas as extensões ligadas) ou "favoritos" (só as escolhidas).</summary>
+        public string TrayModo { get; set; } = "padrao";
+        /// <summary>Modo "favoritos": as extensões que aparecem no menu rápido (as outras continuam rodando, só não aparecem).</summary>
+        public List<string> TrayFavoritos { get; set; }
+        /// <summary>Ordem dos atalhos no menu rápido (ids); as que não estão aqui vêm depois, na ordem padrão.</summary>
+        public List<string> TrayOrdem { get; set; } = new();
         /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
         public List<string> Pinned { get; set; } = new();
         /// <summary>Categorias abertas em Meus Apps.</summary>

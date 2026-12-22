@@ -38,6 +38,8 @@ namespace Utilo.Addons.Historico
         public bool ReplaceWinV { get; set; } = true;
         /// <summary>Altura do painel (a mesma da tela do Utilo da última vez).</summary>
         public double PanelHeight { get; set; } = 0;
+        /// <summary>Período do filtro de datas (FiltroDeData.Preset). Primeira vez: "hoje"; depois, o último escolhido.</summary>
+        public string Periodo { get; set; } = "hoje";
 
         static string FilePath => Path.Combine(Store.Root, "config.json");
         public static HistSettings Load()
