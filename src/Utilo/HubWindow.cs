@@ -590,7 +590,7 @@ namespace Utilo
 
         void Launch(Addon a)
         {
-            if (!_app.LaunchAddon(a)) Toast("Não consegui abrir " + a.Title + ".");
+            if (!_app.LaunchAddon(a)) Toast(_app.Host.Blocked(a) ?? "Não consegui abrir " + a.Title + ".");
         }
 
         // aviso rápido no rodapé da janela

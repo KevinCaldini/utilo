@@ -38,7 +38,8 @@
       ],
       "cor": "#2B7BE4",
       "categoria": "produtividade",
-      "tamanho": 60856
+      "tamanho": 57836,
+      "sha256": "1ec08189aa124d7a148476d9ba1a1c75a103808c3cbc90df96d6269149c3237c"
     },
     {
       "id": "historicopc",
@@ -66,7 +67,8 @@
       ],
       "cor": "#14A39A",
       "categoria": "ferramentas",
-      "tamanho": 80777
+      "tamanho": 78542,
+      "sha256": "26cd40041ccbaa79d08fc48cba5fec2aba8537bd3d1da115c5edb9ee8f39923e"
     },
     {
       "id": "prateleira",
@@ -90,7 +92,8 @@
       ],
       "cor": "#2FA8E8",
       "categoria": "produtividade",
-      "tamanho": 60568
+      "tamanho": 58863,
+      "sha256": "62cc8f7ef3d977e5ff2edc39806ac676e0ce73a15f009fc5a45fe1b8241c4588"
     },
     {
       "id": "atalhos",
@@ -145,7 +148,8 @@
       ],
       "cor": "#687789",
       "categoria": "produtividade",
-      "tamanho": 57300
+      "tamanho": 55246,
+      "sha256": "2799a1053090f32e1983c7953912bec8caab153b3c8568f5fbee576b9caf4382"
     },
     {
       "id": "notas",
@@ -176,7 +180,8 @@
       ],
       "cor": "#F2C230",
       "categoria": "explorador",
-      "tamanho": 62718
+      "tamanho": 60660,
+      "sha256": "f53d50bdc7cc78bf16f19e3cb8c497818fe1329ab46b8a9023b73cd353eee1e5"
     },
     {
       "id": "cartao",
@@ -210,7 +215,8 @@
       ],
       "cor": "#13A9C4",
       "categoria": "explorador",
-      "tamanho": 63821
+      "tamanho": 62074,
+      "sha256": "c57b90d72fe868d470866d40f0f999068847eb8cb2c262b1809b9b727ad29c28"
     },
     {
       "id": "espiar",
@@ -241,7 +247,8 @@
       ],
       "cor": "#3D7BF0",
       "categoria": "explorador",
-      "tamanho": 317416
+      "tamanho": 315515,
+      "sha256": "72b52455f2bb35f1cf263f0befc8cd7dbc5b9ce84513324e1e3f26dd14f4654e"
     },
     {
       "id": "colar",
@@ -276,7 +283,8 @@
       ],
       "cor": "#2EA44F",
       "categoria": "explorador",
-      "tamanho": 19757
+      "tamanho": 17718,
+      "sha256": "7fd6e7262ff7a4dcbfb8b9fa15e7b9fe0b451efbbaebe29a49427f373a83bbae"
     },
     {
       "id": "copia",
@@ -303,7 +311,8 @@
       ],
       "cor": "#5B6CEB",
       "categoria": "explorador",
-      "tamanho": 34448
+      "tamanho": 32579,
+      "sha256": "f96a072c7b1bc724fb7e1583260974e7259d92c884ca2f97e3349e8046cd52ae"
     },
     {
       "id": "scrollsuave",
@@ -368,7 +377,8 @@
       ],
       "cor": "#8462E8",
       "categoria": "ferramentas",
-      "tamanho": 45608
+      "tamanho": 43894,
+      "sha256": "36c4dab296c9b2d65323ebe6e5e7bb2a2329eb08e27431703e0b01bdf96c55c8"
     },
     {
       "id": "contagotas",
@@ -400,7 +410,8 @@
       "cor": "#F2792B",
       "categoria": "ferramentas",
       "destaque": true,
-      "tamanho": 59711
+      "tamanho": 57897,
+      "sha256": "90850e0ba2fd2b54694d08ad7a1fedfe61e1680436939c0d320cb6bc7fab34c9"
     },
     {
       "id": "colagem",
@@ -439,7 +450,8 @@
       ],
       "cor": "#6BB82E",
       "categoria": "produtividade",
-      "tamanho": 23485
+      "tamanho": 21466,
+      "sha256": "decc6b371ce5e92790d7ccaf3fb47dfdedb4b3e2e529e424fd14c0ad3cc9e676"
     },
     {
       "id": "pip",
@@ -467,7 +479,8 @@
       "cor": "#4A7FC8",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 37140
+      "tamanho": 35087,
+      "sha256": "e0cfcda0ab1a891d5a7d636b599e9ae50bac595c4570cf6c20a5aafd66db3eab"
     },
     {
       "id": "caixas",
@@ -530,7 +543,8 @@
       ],
       "cor": "#F5B83D",
       "categoria": "area",
-      "tamanho": 85228
+      "tamanho": 62787,
+      "sha256": "9ccdf30f0c56ccda62600db3dafab98dc5436e0740ec65102c53f0ff30044320"
     },
     {
       "id": "temporeverso",
@@ -559,7 +573,8 @@
       "cor": "#4F6BED",
       "categoria": "produtividade",
       "destaque": true,
-      "tamanho": 63955
+      "tamanho": 61976,
+      "sha256": "da49e79a815700650a67764608edcf781563037c2cdfa5e9eb40a897ac7c3b6d"
     },
     {
       "id": "lembretes",
@@ -590,7 +605,8 @@
       ],
       "cor": "#E5484D",
       "categoria": "produtividade",
-      "tamanho": 65472
+      "tamanho": 63590,
+      "sha256": "b3d50c2bffd1eb00140a4cad8f4e332ce3c5ab98816f64af354fa60860d87bce"
     },
     {
       "id": "moldura",
@@ -617,7 +633,8 @@
       ],
       "cor": "#5B6CF0",
       "categoria": "area",
-      "tamanho": 64911
+      "tamanho": 62841,
+      "sha256": "5ed39b8b4bf5e3f23a9eb0e736b5a661c4a459af0e065b9ddc83c5fdaa89ce9d"
     },
     {
       "id": "cursores",
@@ -640,7 +657,8 @@
       ],
       "cor": "#4CC2FF",
       "categoria": "visual",
-      "tamanho": 100935
+      "tamanho": 99283,
+      "sha256": "5aa2124bdf7949f30dd2632b2921c43fc0a865ab3adc6317eb343f56ca9623bd"
     },
     {
       "id": "animacoes",
@@ -663,7 +681,8 @@
       ],
       "cor": "#A78BFA",
       "categoria": "visual",
-      "tamanho": 79217
+      "tamanho": 77426,
+      "sha256": "7d8a731cc6e4e10009032a91c1a47748c1b96364adabc17bf217e10b1b792165"
     },
     {
       "id": "dispositivos",
@@ -698,7 +717,8 @@
       ],
       "cor": "#22B8CF",
       "categoria": "ferramentas",
-      "tamanho": 378948
+      "tamanho": 377104,
+      "sha256": "fd742e16c1142ea1a194ade8d218d95d09bed1e7496aab1503de41fde10e93a6"
     },
     {
       "id": "mesalimpa",
@@ -730,7 +750,8 @@
       ],
       "cor": "#7DD3FC",
       "categoria": "area",
-      "tamanho": 89660
+      "tamanho": 91458,
+      "sha256": "0bb441e97fe89cc39d0f3d0ce66dc83bd27d33e416768b0ac5d6d28823421702"
     },
     {
       "id": "clima",
@@ -753,7 +774,8 @@
       ],
       "cor": "#60A5FA",
       "categoria": "visual",
-      "tamanho": 746895
+      "tamanho": 745116,
+      "sha256": "4750a513371ef2d9a7a9168ce2ef2f3cfcd6e4411d602eb1eb5b78ceb4cd6493"
     }
   ]
 }

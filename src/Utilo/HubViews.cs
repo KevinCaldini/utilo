@@ -354,7 +354,7 @@ namespace Utilo
                 sp.Children.Add(Ui.Section("Configurações da extensão"));
                 var more = Ui.SettingRow("Abrir as configurações", null, Ui.Icon("\uE8A7", 13, "#A8A8A8"), "\uE713");
                 more.Cursor = Cursors.Hand;
-                more.MouseLeftButtonUp += (_, __) => { if (!_app.Host.OpenOptions(a)) Toast("Não consegui abrir as opções de " + a.Title + "."); };
+                more.MouseLeftButtonUp += (_, __) => { if (!_app.Host.OpenOptions(a)) Toast(_app.Host.Blocked(a) ?? "Não consegui abrir as opções de " + a.Title + "."); };
                 sp.Children.Add(more);
             }
 
@@ -551,7 +551,7 @@ namespace Utilo
             Grid.SetColumn(info, 1); g.Children.Add(info);
             Button btn;
             if (Updater.Ready != null)
-                btn = Ui.Button("Atualizar agora", "\uE896", "accent", (_, __) => { if (!_app.InstallUpdate()) { _updateStatus = "A atualização foi cancelada."; Refresh(); } });
+                btn = Ui.Button("Atualizar agora", "\uE896", "accent", (_, __) => { if (!_app.InstallUpdate()) { _updateStatus = Updater.Erro ?? "A atualização foi cancelada."; Refresh(); } });
             else
             {
                 btn = Ui.Button(_checking ? "Procurando..." : "Procurar atualizações", "\uE895");
@@ -717,7 +717,7 @@ namespace Utilo
                     case Updater.Result.Found:
                         _updateStatus = $"Versão {info.Version} encontrada. Baixando...";
                         Refresh();
-                        _updateStatus = await Updater.DownloadAsync(info) ? null : "Não consegui baixar a versão nova. Tente de novo mais tarde.";
+                        _updateStatus = await Updater.DownloadAsync(info) ? null : Updater.Erro;
                         break;
                     case Updater.Result.UpToDate: _updateStatus = (ext == 0 ? "Tudo em dia." : "O Utilo está em dia.") + extText; break;
                     case Updater.Result.NoReleases: _updateStatus = "Ainda não tem nenhuma versão publicada." + extText; break;

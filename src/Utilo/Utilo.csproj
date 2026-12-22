@@ -21,10 +21,12 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
     <NoWarn>WPF0001;CA1416;NU1701</NoWarn>
+    <!-- o build.sh passa aqui o catálogo com o SHA-256 dos pacotes que ele acabou de gerar -->
+    <Catalogo Condition="'$(Catalogo)' == ''">..\..\extensoes\catalogo.json</Catalogo>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
-    <EmbeddedResource Include="..\..\extensoes\catalogo.json" LogicalName="catalogo.json" />
+    <EmbeddedResource Include="$(Catalogo)" LogicalName="catalogo.json" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Addons\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Addons\Shared\Recorte.cs" Link="Recorte.cs" />

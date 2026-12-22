@@ -273,14 +273,25 @@ namespace Utilo
         /// <summary>
         /// Baixa e instala. Primeiro a cópia do instalador de teste; senão o GitHub (versão da extensão e, se não achar,
         /// o arquivo do último lançamento). staged: a DLL está em uso, então fica em uma pasta ao lado até o Utilo reabrir.
+        /// Venha de onde vier, o pacote só é aberto se o SHA-256 for o do catálogo; sem hash no catálogo, não instala.
         /// </summary>
         public async Task<string> InstallAsync(bool staged = false)
         {
+            if (Integridade.Normalizar(Sha256) == null)
+            {
+                Log.Write("instalar " + Id + ": o catálogo não traz o SHA-256 da versão " + Version);
+                return "Não dá para conferir esta extensão (falta o código SHA-256 dela no catálogo), então ela não foi instalada.";
+            }
             var tmp = Path.Combine(Path.GetTempPath(), "utilo-" + Id + "-" + Guid.NewGuid().ToString("N") + ".zip");
+            FileStream pacote = null; // aberto e travado desde a conferência até o fim da extração
             try
             {
-                bool ok = false;
-                if (File.Exists(LocalZip)) { File.Copy(LocalZip, tmp, true); ok = true; }
+                bool mismatch = false;
+                if (File.Exists(LocalZip))
+                {
+                    pacote = Integridade.AbrirConferido(LocalZip, Sha256);
+                    if (pacote == null) { mismatch = true; Log.Write("pacote " + LocalZip + ": arquivo diferente do esperado"); }
+                }
                 else
                 {
                     var urls = new List<string>();
@@ -296,20 +307,17 @@ namespace Utilo
                             using var resp = await http.GetAsync(u);
                             if (!resp.IsSuccessStatusCode) { Log.Write($"download {u}: HTTP {(int)resp.StatusCode}"); continue; }
                             await using (var fs = File.Create(tmp)) await resp.Content.CopyToAsync(fs);
-                            if (!string.IsNullOrEmpty(Sha256) && u != urls[^1])
-                            {
-                                using var sha = System.Security.Cryptography.SHA256.Create();
-                                await using var rs = File.OpenRead(tmp);
-                                var got = Convert.ToHexString(await sha.ComputeHashAsync(rs));
-                                if (!got.Equals(Sha256, StringComparison.OrdinalIgnoreCase)) { Log.Write("download " + u + ": arquivo diferente do esperado"); continue; }
-                            }
-                            ok = true;
-                            break;
+                            pacote = Integridade.AbrirConferido(tmp, Sha256);
+                            if (pacote != null) break;
+                            mismatch = true;
+                            Log.Write("download " + u + ": arquivo diferente do esperado");
                         }
                         catch (Exception ex) { Log.Write("download " + u + ": " + ex.Message); }
                     }
                 }
-                if (!ok) return "Não consegui baixar. Verifique a internet e tente de novo.";
+                if (pacote == null)
+                    return mismatch ? "O arquivo não é igual ao publicado no catálogo, então não foi instalado. Procure atualizações e tente de novo."
+                                    : "Não consegui baixar. Verifique a internet e tente de novo.";
 
                 var target = staged ? StagingDir : Dir;
                 var stamp = WantedStamp();
@@ -317,7 +325,8 @@ namespace Utilo
                 {
                     if (Directory.Exists(target)) { try { Directory.Delete(target, true); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
                     Directory.CreateDirectory(target);
-                    ZipFile.ExtractToDirectory(tmp, target, true);
+                    ZipFile.ExtractToDirectory(pacote, target, true);
+                    Integridade.GravarLista(target);
                     File.WriteAllText(Path.Combine(target, ".versao"), stamp);
                 });
                 if (!File.Exists(Path.Combine(target, Assembly))) return "O download veio incompleto. Tente de novo.";
@@ -329,7 +338,7 @@ namespace Utilo
                 Log.Write("instalar " + Id + ": " + ex);
                 return "Não consegui instalar: " + ex.Message;
             }
-            finally { try { File.Delete(tmp); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
+            finally { pacote?.Dispose(); try { File.Delete(tmp); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }
         }
 
         /// <summary>
@@ -521,6 +530,33 @@ namespace Utilo
         public bool IsLoaded(string id) => _loaded.ContainsKey(id);
         public bool IsRunning(string id) => _running.ContainsKey(id);
 
+        public const string BlockedElevated = "O Utilo está aberto como administrador. Por segurança, as extensões só rodam sem essa permissão: saia do Utilo e abra de novo normalmente.";
+        public const string BlockedChanged = "Os arquivos foram alterados ou estão corrompidos. Remova a extensão e instale de novo.";
+        readonly Dictionary<string, string> _blocked = new();
+
+        /// <summary>Por que o Utilo se recusou a carregar a extensão (null: não recusou).</summary>
+        public string Blocked(Addon a) => _blocked.TryGetValue(a.Id, out var why) ? why : null;
+
+        /// <summary>
+        /// Como administrador, nada de DLL de pasta onde o usuário grava: qualquer programa sem permissão poderia trocá-la
+        /// e ganhar a do Utilo. Fora isso, só recusa a DLL que mudou desde a instalação.
+        /// </summary>
+        bool Allowed(Addon a)
+        {
+            string why = null;
+            if (App.IsElevated && !Integridade.PastaProtegida(a.DllPath)) why = BlockedElevated;
+            else
+            {
+                var same = Integridade.ListaConfere(a.Dir, a.Assembly);
+                if (same == false) why = BlockedChanged;
+                else if (same == null) Log.Write("extensão " + a.Id + ": instalada antes de existir a lista de hashes, carregada sem conferir");
+            }
+            if (why == null) { _blocked.Remove(a.Id); return true; }
+            if (Blocked(a) != why) Log.Write("extensão " + a.Id + " não carregada (" + a.DllPath + "): " + why);
+            _blocked[a.Id] = why;
+            return false;
+        }
+
         public void Apply(Settings st)
         {
             foreach (var a in Addon.All)
@@ -537,6 +573,7 @@ namespace Utilo
             {
                 if (!_loaded.TryGetValue(a.Id, out var t))
                 {
+                    if (!Allowed(a)) return;
                     var asm = System.Reflection.Assembly.LoadFrom(a.DllPath);
                     t = asm.GetTypes().FirstOrDefault(x => x.Name == "Entry" && x.GetMethod("Start") != null);
                     if (t == null) { Log.Write("extensão sem Entry: " + a.Id); return; }

@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -15,7 +14,7 @@ namespace Utilo
         public Version Version;
         public string Notes;       // texto da versão nova (vem do GitHub)
         public string Url;         // instalador
-        public string Sha256;      // conferência do arquivo, quando o GitHub informa
+        public string Sha256;      // conferência do arquivo (sem ele a versão não é instalada)
         public string Page;        // página da versão no GitHub
         public string LocalFile;   // instalador já baixado
     }
@@ -41,6 +40,12 @@ namespace Utilo
 
         public static UpdateInfo Ready { get; private set; }   // versão nova já baixada
         public static event Action<UpdateInfo> UpdateReady;
+
+        /// <summary>Por que a última tentativa falhou, para mostrar na tela. null: a pessoa clicou em "Não" no aviso do Windows.</summary>
+        public static string Erro { get; private set; }
+
+        // o instalador conferido fica travado até o Utilo fechar (ver Install)
+        static FileStream _trava;
 
         static readonly HttpClient Http = MakeClient();
         static HttpClient MakeClient()
@@ -95,6 +100,13 @@ namespace Utilo
         public static async Task<bool> DownloadAsync(UpdateInfo info)
         {
             if (Ready != null && Ready.Version == info.Version) return true;
+            Erro = null;
+            if (Integridade.Normalizar(info.Sha256) == null)
+            {
+                Log.Write($"atualização {info.Version}: o GitHub não informou o SHA-256, não baixei");
+                Erro = "Não dá para conferir a versão nova (falta o código SHA-256 dela no GitHub), então ela não foi baixada.";
+                return false;
+            }
             try
             {
                 var dir = Path.Combine(Path.GetTempPath(), "Utilo-atualizacao");
@@ -107,16 +119,14 @@ namespace Utilo
                     using var fs = File.Create(tmp);
                     await resp.Content.CopyToAsync(fs);
                 }
-                if (info.Sha256 != null)
+                bool confere;
+                using (var fs = Integridade.AbrirConferido(tmp, info.Sha256)) confere = fs != null;
+                if (!confere)
                 {
-                    using var fs = File.OpenRead(tmp);
-                    var hash = Convert.ToHexString(SHA256.HashData(fs));
-                    if (!hash.Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Log.Write("atualização: arquivo baixado não confere, descartado");
-                        File.Delete(tmp);
-                        return false;
-                    }
+                    Log.Write("atualização: arquivo baixado não confere, descartado");
+                    Erro = "O arquivo baixado não é igual ao publicado, então foi descartado. Tente de novo mais tarde.";
+                    File.Delete(tmp);
+                    return false;
                 }
                 if (File.Exists(file)) File.Delete(file);
                 File.Move(tmp, file);
@@ -129,29 +139,57 @@ namespace Utilo
             catch (Exception ex)
             {
                 Log.Write("atualização: falha ao baixar (" + ex.Message + ")");
+                Erro = "Não consegui baixar a versão nova. Tente de novo mais tarde.";
                 return false;
             }
         }
 
-        /// <summary>Roda o instalador em modo silencioso. Ele fecha o Utilo, instala e abre de novo.</summary>
+        /// <summary>
+        /// Roda o instalador em modo silencioso. Ele fecha o Utilo, instala e abre de novo.
+        /// O arquivo fica na pasta temporária, onde qualquer programa do usuário grava: ele é travado, conferido de novo e
+        /// só então executado como administrador, ainda travado, para ninguém trocá-lo entre a conferência e a execução.
+        /// O instalador não tem assinatura digital hoje; quando tiver, a assinatura (WinVerifyTrust) entra aqui, com o
+        /// arquivo travado, além do SHA-256.
+        /// </summary>
         public static bool Install()
         {
             var info = Ready;
-            if (info?.LocalFile == null || !File.Exists(info.LocalFile)) return false;
+            Erro = null;
+            if (info?.LocalFile == null) { Erro = "Não tem nenhuma atualização pronta. Procure atualizações de novo."; return false; }
+            FileStream trava = null;
             try
             {
+                trava = File.Exists(info.LocalFile) ? Integridade.AbrirConferido(info.LocalFile, info.Sha256) : null;
+                if (trava == null)
+                {
+                    Log.Write($"atualização {info.Version}: o instalador sumiu ou não confere com o SHA-256, não executei");
+                    Erro = "O instalador da atualização sumiu ou foi alterado depois de baixado, então não foi aberto. Procure atualizações para baixar de novo.";
+                    Ready = null;
+                    File.Delete(info.LocalFile);
+                    return false;
+                }
                 var psi = new ProcessStartInfo(info.LocalFile, "/S /UPDATE") { UseShellExecute = true };
                 if (!App.IsElevated) psi.Verb = "runas";
                 Process.Start(psi);
                 Log.Write($"atualização {info.Version}: instalador iniciado");
+                // continua travado até o Utilo fechar: o instalador ainda vai ler o próprio arquivo
+                _trava = trava;
+                trava = null;
                 return true;
             }
-            catch (Exception ex)
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
                 // a pessoa clicou em "Não" no aviso do Windows
                 Log.Write("atualização: instalador não iniciado (" + ex.Message + ")");
                 return false;
             }
+            catch (Exception ex)
+            {
+                Log.Write("atualização: instalador não iniciado (" + ex.Message + ")");
+                Erro = "Não consegui abrir o instalador da atualização: " + ex.Message;
+                return false;
+            }
+            finally { trava?.Dispose(); }
         }
 
         /// <summary>Procura e baixa sozinho, sem incomodar. Avisa só quando a versão nova estiver pronta.</summary>

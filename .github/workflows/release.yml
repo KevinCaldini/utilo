@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # o Utilo só instala o pacote com o SHA-256 do catálogo: se não baterem, nada é publicado
+      - name: Conferir o catálogo
+        run: python3 tools/catalogo.py --conferir lancamento/extensoes
       - name: Extensões
         env:
           GH_TOKEN: ${{ github.token }}

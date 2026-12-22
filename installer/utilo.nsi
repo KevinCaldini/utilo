@@ -23,6 +23,15 @@ Unicode true
 !define NOTA_INFOTIP "{48B07F02-68C8-4479-A016-D3BBD5A8059A}"
 !define INFOTIP_KEY "shellex\{00021500-0000-0000-C000-000000000046}"
 
+; programas do Windows sempre pelo caminho completo: este instalador roda como administrador, e um "powershell.exe"
+; de outra pasta não pode entrar no lugar. O instalador é 32 bits: no Windows x64, $SYSDIR (System32) abre as cópias
+; de 32 bits em SysWOW64, as mesmas de sempre; a pasta do PowerShell se chama v1.0 em todas as versões.
+!define TASKKILL '"$SYSDIR\taskkill.exe"'
+!define CERTUTIL '"$SYSDIR\certutil.exe"'
+!define POWERSHELL '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command'
+; só os módulos do próprio Windows: os da pasta Documentos do usuário não rodam como administrador
+!define PSMODULOS "$$env:PSModulePath=$$PSHOME+'\Modules';"
+
 Name "${APPNAME}"
 OutFile "${OUTNAME}"
 InstallDir "$PROGRAMFILES64\Utilo"
@@ -100,7 +109,7 @@ FunctionEnd
 
 Section "Utilo" SecMain
   SectionIn RO
-  nsExec::Exec 'taskkill /F /IM Utilo.exe'
+  nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
   Sleep 600
 
   ; .NET 10 Desktop Runtime
@@ -108,12 +117,36 @@ Section "Utilo" SecMain
   FindClose $0
   ${If} $1 == ""
     DetailPrint "Baixando o .NET 10 Desktop Runtime da Microsoft (cerca de 55 MB)..."
-    nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile '$TEMP\utilo-dotnet10.exe'"`
+    ; $PLUGINSDIR: pasta só deste instalador, com nome sorteado e fechada para quem não é administrador
+    InitPluginsDir
+    Delete "$PLUGINSDIR\dotnet10.exe"
+    ; o caminho vai por variável de ambiente: um apóstrofo no nome do usuário quebraria o comando
+    System::Call 'kernel32::SetEnvironmentVariable(t "UTILO_DOTNET", t "$PLUGINSDIR\dotnet10.exe")'
+    nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} $$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile $$env:UTILO_DOTNET"`
     Pop $2
-    ${If} ${FileExists} "$TEMP\utilo-dotnet10.exe"
-      DetailPrint "Instalando o .NET 10 Desktop Runtime..."
-      ExecWait '"$TEMP\utilo-dotnet10.exe" /install /quiet /norestart' $3
-      Delete "$TEMP\utilo-dotnet10.exe"
+    ${If} $2 == "0"
+    ${AndIf} ${FileExists} "$PLUGINSDIR\dotnet10.exe"
+      ; aberto para leitura, o arquivo não pode ser trocado entre a conferência da assinatura e a execução
+      DetailPrint "Conferindo a assinatura da Microsoft..."
+      ClearErrors
+      FileOpen $4 "$PLUGINSDIR\dotnet10.exe" r
+      ${If} ${Errors}
+        StrCpy $2 "aberto por outro programa"
+      ${Else}
+        nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} $$ErrorActionPreference='Stop'; $$s=Get-AuthenticodeSignature -LiteralPath $$env:UTILO_DOTNET; $$n=$$s.SignerCertificate.SubjectName.Format($$true) -split '\r?\n'; if ($$s.Status -ne 'Valid' -or $$n -notcontains 'O=Microsoft Corporation') { exit 2 }; exit 0"`
+        Pop $2
+        ${If} $2 == "0"
+          DetailPrint "Instalando o .NET 10 Desktop Runtime..."
+          ExecWait '"$PLUGINSDIR\dotnet10.exe" /install /quiet /norestart' $3
+        ${EndIf}
+        FileClose $4
+      ${EndIf}
+      Delete "$PLUGINSDIR\dotnet10.exe"
+      ${If} $2 != "0"
+        DetailPrint "O .NET baixado não tem uma assinatura válida da Microsoft ($2). Nada foi instalado."
+        MessageBox MB_ICONSTOP "O .NET 10 Desktop Runtime baixado não tem uma assinatura válida da Microsoft, então ele não foi aberto e a instalação do Utilo parou. Tente de novo em outra rede ou instale o .NET manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)." /SD IDOK
+        Abort "Instalação interrompida: o .NET baixado não é confiável."
+      ${EndIf}
     ${Else}
       MessageBox MB_ICONEXCLAMATION "Não consegui baixar o .NET 10 Desktop Runtime. Verifique a internet ou instale manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)."
     ${EndIf}
@@ -164,6 +197,9 @@ Section "Utilo" SecMain
   File "..\publish\complementos\*.zip"
   File "..\publish\complementos\catalogo.json"
   SetOutPath "$INSTDIR"
+!else
+  ; sobras de uma versão de teste: o catálogo e os pacotes antigos ganhariam dos publicados e não bateriam com os hashes
+  RMDir /r "$INSTDIR\complementos"
 !endif
   WriteUninstaller "$INSTDIR\Desinstalar Utilo.exe"
 
@@ -195,9 +231,9 @@ Section "Utilo" SecMain
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   ; menu novo do Windows 11: pacote de identidade assinado
-  nsExec::ExecToLog 'certutil -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
+  nsExec::ExecToLog '${CERTUTIL} -f -addstore TrustedPeople "$INSTDIR\utilo.cer"'
   Pop $2
-  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage; try { Add-AppxPackage -Path '$INSTDIR\Utilo.msix' -ExternalLocation '$INSTDIR' -ForceUpdateFromAnyVersion -ErrorAction Stop; 'ok' | Out-File -Encoding utf8 '$INSTDIR\menu.log' } catch { $$_ | Out-String | Out-File -Encoding utf8 '$INSTDIR\menu.log'; exit 1 }"`
+  nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage; try { Add-AppxPackage -Path '$INSTDIR\Utilo.msix' -ExternalLocation '$INSTDIR' -ForceUpdateFromAnyVersion -ErrorAction Stop; 'ok' | Out-File -Encoding utf8 '$INSTDIR\menu.log' } catch { $$_ | Out-String | Out-File -Encoding utf8 '$INSTDIR\menu.log'; exit 1 }"`
   Pop $2
   ${If} $2 != 0
     DetailPrint "O item no menu novo do Windows 11 não foi registrado (detalhes em menu.log). Ele continua em Mostrar mais opções."
@@ -207,7 +243,7 @@ Section "Utilo" SecMain
   ${If} $8 == ""
   ${AndIfNot} ${Silent}
     MessageBox MB_YESNO|MB_ICONQUESTION "Para os selos das notas aparecerem nos ícones, o Explorador do Windows precisa reiniciar (as pastas abertas vão fechar). Reiniciar agora?" IDNO skipExplorer
-      nsExec::Exec 'taskkill /F /IM explorer.exe'
+      nsExec::Exec '${TASKKILL} /F /IM explorer.exe'
       Sleep 2500
       FindWindow $3 "Shell_TrayWnd"
       ${If} $3 == 0
@@ -236,10 +272,10 @@ Section "Utilo" SecMain
 SectionEnd
 
 Section "Uninstall"
-  nsExec::Exec 'taskkill /F /IM Utilo.exe'
-  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage"`
+  nsExec::Exec '${TASKKILL} /F /IM Utilo.exe'
+  nsExec::ExecToLog `${POWERSHELL} "${PSMODULOS} Get-AppxPackage -Name '${PKGNAME}' | Remove-AppxPackage"`
   Pop $2
-  nsExec::ExecToLog 'certutil -delstore TrustedPeople Utilo'
+  nsExec::ExecToLog '${CERTUTIL} -delstore TrustedPeople Utilo'
   Pop $2
   Sleep 600
   DeleteRegKey HKLM "Software\Classes\*\shell\Utilo"
