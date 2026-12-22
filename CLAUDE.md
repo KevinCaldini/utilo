@@ -29,6 +29,20 @@ Como fazer:
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
+## Barra azul lateral: só no selecionado
+
+- A barrinha azul à esquerda (`Mark` nos estilos `Row`/`ListRow`) marca **só** o item selecionado/ativo (página atual,
+  item escolhido pelo teclado). No hover a linha só clareia o fundo (animado, `HoverBorder`), **sem** barra azul.
+- Em C#, o mesmo: `MouseEnter` muda o fundo com `Hover.Fundo`, nunca mostra a marca; a marca acompanha a seleção.
+
+## Respiro e recorte embaixo das listas
+
+- O respiro interno embaixo de toda lista/página com rolagem é igual ao das laterais (o último card nunca encosta na
+  borda de baixo). `PlainList` já põe `Margin="0,0,0,6"` no `ScrollViewer`; páginas usam a margem `12,0,12,24`.
+- O conteúdo que rola some por baixo de uma borda **arredondada** embaixo, acompanhando os cantos da janela:
+  `OverlayScroll` embrulha o `ScrollContentPresenter` em `u:RecorteArredondado` (`src/Addons/Shared/Recorte.cs`, raio 8).
+  Rolagem nova que não use `OverlayScroll` embrulha o conteúdo do mesmo jeito; nunca corte reto em quina viva.
+
 ## Painéis da barra de tarefas: tokens visuais únicos
 
 Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Todo painel que sobe da barra usa

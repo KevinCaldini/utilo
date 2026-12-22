@@ -28,17 +28,22 @@ def collect(root):
     return files
 
 
-def local_header(name, data):
+def local_header(name, data, stored, method):
     n = name.encode("utf-8")
     crc = zlib.crc32(data) & 0xFFFFFFFF
-    hdr = struct.pack("<IHHHHHIIIHH", 0x04034B50, 45, 0, 0, DOS_TIME, DOS_DATE, crc, len(data), len(data), len(n), 0) + n
+    hdr = struct.pack("<IHHHHHIIIHH", 0x04034B50, 45, 0, method, DOS_TIME, DOS_DATE, crc, len(stored), len(data), len(n), 0) + n
     return hdr, crc
 
 
-def central_entry(name, data, crc, offset):
+def central_entry(name, data, stored, method, crc, offset):
     n = name.encode("utf-8")
-    return struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 45, 45, 0, 0, DOS_TIME, DOS_DATE, crc,
-                       len(data), len(data), len(n), 0, 0, 0, 0, 0, offset) + n
+    return struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 45, 45, 0, method, DOS_TIME, DOS_DATE, crc,
+                       len(stored), len(data), len(n), 0, 0, 0, 0, 0, offset) + n
+
+
+def deflate(data):
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return c.compress(data) + c.flush()
 
 
 def blockmap(entries):
@@ -78,12 +83,17 @@ def main(src, dst):
     entries = []
     names = []
 
-    def add(name, data):
-        hdr, crc = local_header(name, data)
+    def add(name, data, comprimir=False):
+        # o [Content_Types].xml vai comprimido: o osslsigncode o reescreve (para pôr o AppxSignature.p7x) sempre
+        # comprimido, mas mantinha o método "sem compressão" de um original guardado assim, e o Windows recusava o
+        # pacote como corrompido (0x80073CF0 / 0x80070570) — era o "Adicionar nota" fora do menu novo do Windows 11
+        method = 8 if comprimir else 0
+        stored = deflate(data) if comprimir else data
+        hdr, crc = local_header(name, data, stored, method)
         offset = len(body)
         body.extend(hdr)
-        body.extend(data)
-        central.extend(central_entry(name, data, crc, offset))
+        body.extend(stored)
+        central.extend(central_entry(name, data, stored, method, crc, offset))
         names.append(name)
         return len(hdr)
 
@@ -91,7 +101,7 @@ def main(src, dst):
         lfh = add(name, data)
         entries.append((name, data, lfh))
     add("AppxBlockMap.xml", blockmap(entries))
-    add("[Content_Types].xml", content_types([n for n, _ in files]))
+    add("[Content_Types].xml", content_types([n for n, _ in files]), comprimir=True)
 
     cd_offset = len(body)
     count = len(names)

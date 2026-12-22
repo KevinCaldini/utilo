@@ -28,5 +28,6 @@
     <Compile Include="..\Shared\ShellImage.cs" Link="ShellImage.cs" />
     <Compile Include="..\Shared\DesktopIcons.cs" Link="DesktopIcons.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\..\..\installer\pasta-utilo.ico" Link="pasta-utilo.ico" LogicalName="Utilo.Caixas.pasta-utilo.ico" />
   </ItemGroup>
 </Project>

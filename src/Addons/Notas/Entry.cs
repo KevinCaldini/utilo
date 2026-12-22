@@ -37,7 +37,9 @@ namespace Utilo.Addons.Notas
             _ui = Dispatcher.CurrentDispatcher;
             NoteIndex.Load();
             NoteStream.Enabled = true;
-            ClassicVerb(true);
+            // com o menu novo do Windows 11 registrado (pacote Utilo.MenuDeContexto) o item já aparece nos dois menus;
+            // o verbo clássico só entra como reserva, para não ficar "Adicionar nota" duas vezes em Mostrar mais opções
+            Task.Run(() => ClassicVerb(!MenuNovoRegistrado()));
             _cts = new CancellationTokenSource();
             var token = _cts.Token;
             new Thread(() => PipeLoop(token)) { IsBackground = true, Name = "Utilo.Notas.Pipe" }.Start();
@@ -88,6 +90,17 @@ namespace Utilo.Addons.Notas
                 }
                 catch (Exception ex) { Shell.Log("menu clássico: " + ex.Message); }
             }
+        }
+
+        /// <summary>O pacote de identidade do menu novo está instalado para esta conta?</summary>
+        static bool MenuNovoRegistrado()
+        {
+            try
+            {
+                using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
+                return k != null && k.GetSubKeyNames().Any(n => n.StartsWith("Utilo.MenuDeContexto_", StringComparison.OrdinalIgnoreCase));
+            }
+            catch (System.Security.SecurityException ex) { global::Utilo.Addons.Falha.Registrar(ex); return false; }
         }
 
         static bool StillEnabled()
