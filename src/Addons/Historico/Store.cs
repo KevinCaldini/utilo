@@ -44,8 +44,7 @@ namespace Utilo.Addons.Historico
         static string FilePath => Path.Combine(Store.Root, "config.json");
         public static HistSettings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<HistSettings>(File.ReadAllText(FilePath)) ?? new(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            return new HistSettings();
+            return Disk.Load<HistSettings>(FilePath) ?? new();
         }
         public void Save()
         {
@@ -70,15 +69,8 @@ namespace Utilo.Addons.Historico
         public static void Load()
         {
             Items.Clear();
-            try
-            {
-                if (File.Exists(IndexPath))
-                {
-                    var list = JsonSerializer.Deserialize<List<ClipItem>>(File.ReadAllText(IndexPath));
-                    if (list != null) Items.AddRange(list.Where(i => i != null && i.Id != null));
-                }
-            }
-            catch (Exception ex) { Shell.Log("ler histórico: " + ex.Message); }
+            var list = Disk.Load<List<ClipItem>>(IndexPath);
+            if (list != null) Items.AddRange(list.Where(i => i != null && i.Id != null));
             Directory.CreateDirectory(ImagesDir);
             Directory.CreateDirectory(DataDir);
             Purge(false);

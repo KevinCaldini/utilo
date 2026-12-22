@@ -70,8 +70,7 @@ namespace Utilo.Addons.HistoricoPC
         static string FilePath => System.IO.Path.Combine(Store.Root, "config.json");
         public static PcSettings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PcSettings>(File.ReadAllText(FilePath)) ?? new(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            return new PcSettings();
+            return Disk.Load<PcSettings>(FilePath) ?? new();
         }
         public void Save()
         {
@@ -94,15 +93,8 @@ namespace Utilo.Addons.HistoricoPC
         public static void Load()
         {
             Items.Clear();
-            try
-            {
-                if (File.Exists(IndexPath))
-                {
-                    var list = JsonSerializer.Deserialize<List<Activity>>(File.ReadAllText(IndexPath));
-                    if (list != null) Items.AddRange(list.Where(i => i?.Path != null).OrderByDescending(i => i.Time));
-                }
-            }
-            catch (Exception ex) { Shell.Log("ler histórico: " + ex.Message); }
+            var list = Disk.Load<List<Activity>>(IndexPath);
+            if (list != null) Items.AddRange(list.Where(i => i?.Path != null).OrderByDescending(i => i.Time));
             Purge(false);
         }
 
@@ -150,10 +142,14 @@ namespace Utilo.Addons.HistoricoPC
                 _save = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
                 _save.Tick += (s, e) => { _save.Stop(); SaveNow(); };
             }
-            _save.Stop();
+            // espera 3 s de calma, mas com atividade sem parar não adia além de ~15 s
+            if (!_save.IsEnabled) _firstPending = Environment.TickCount64;
+            else if (Environment.TickCount64 - _firstPending < MaxSaveDelayMs) _save.Stop();
             _save.Start();
         }
 
+        const int MaxSaveDelayMs = 12000;
+        static long _firstPending;
         static readonly object _writeLock = new();
 
         public static void SaveNow(bool wait = false)

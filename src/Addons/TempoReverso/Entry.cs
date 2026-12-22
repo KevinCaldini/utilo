@@ -116,8 +116,7 @@ namespace Utilo.Addons.TempoReverso
 
         public static void Load()
         {
-            try { if (File.Exists(File_)) Items = JsonSerializer.Deserialize<List<Ev>>(File.ReadAllText(File_)) ?? new(); }
-            catch (Exception ex) { Shell.Log("ler: " + ex.Message); Items = new(); }
+            Items = Disk.Load<List<Ev>>(File_) ?? new();
             Items.RemoveAll(e => e.Time < DateTime.Now.AddDays(-3));
         }
 

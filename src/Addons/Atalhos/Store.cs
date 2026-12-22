@@ -65,12 +65,9 @@ namespace Utilo.Addons.Atalhos
 
         public static void Load()
         {
-            try { if (File.Exists(ListPath)) Items = JsonSerializer.Deserialize<List<Snippet>>(File.ReadAllText(ListPath)) ?? new(); }
-            catch (Exception ex) { Shell.Log("ler atalhos: " + ex.Message); Items = new(); }
-            try { if (File.Exists(ConfigPath)) Settings = JsonSerializer.Deserialize<SnipSettings>(File.ReadAllText(ConfigPath)) ?? new(); }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); Settings = new(); }
-            try { if (File.Exists(DraftsPath)) Drafts = JsonSerializer.Deserialize<List<Draft>>(File.ReadAllText(DraftsPath)) ?? new(); }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); Drafts = new(); }
+            Items = Disk.Load<List<Snippet>>(ListPath) ?? new();
+            Settings = Disk.Load<SnipSettings>(ConfigPath) ?? new();
+            Drafts = Disk.Load<List<Draft>>(DraftsPath) ?? new();
             Directory.CreateDirectory(ImagesDir);
             PurgeDrafts();
         }

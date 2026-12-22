@@ -312,8 +312,7 @@ namespace Utilo.Addons.Caixas
 
         public static void Load()
         {
-            try { if (File.Exists(File_)) D = JsonSerializer.Deserialize<Store>(File.ReadAllText(File_)) ?? new(); }
-            catch (Exception ex) { Shell.Log("ler: " + ex.Message); D = new(); }
+            D = Disk.Load<Store>(File_) ?? new();
         }
 
         public static void Save()

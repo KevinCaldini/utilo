@@ -29,7 +29,7 @@ namespace Utilo.Addons.Notas
     /// <summary>Lista das notas, em %LOCALAPPDATA%\Utilo\notas.json.</summary>
     public static class NoteIndex
     {
-        static readonly object _lock = new();
+        static readonly object _lock = new(), _writeLock = new();
         static List<NoteEntry> _items = new();
         public static event Action Changed;
 
@@ -39,24 +39,21 @@ namespace Utilo.Addons.Notas
 
         public static void Load()
         {
-            try
-            {
-                if (File.Exists(FilePath))
-                    lock (_lock) _items = JsonSerializer.Deserialize<List<NoteEntry>>(File.ReadAllText(FilePath)) ?? new();
-            }
-            catch (Exception ex) { Shell.Log("ler notas: " + ex.Message); }
+            var list = Disk.Load<List<NoteEntry>>(FilePath);
+            lock (_lock) _items = list ?? new();
         }
 
         static void Save()
         {
             try
             {
-                List<NoteEntry> copy;
-                lock (_lock) copy = _items.ToList();
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath));
-                var tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(copy, new JsonSerializerOptions { WriteIndented = true }));
-                File.Move(tmp, FilePath, true);
+                // a conferência das notas roda em segundo plano: uma gravação por vez, sempre com a lista mais nova
+                lock (_writeLock)
+                {
+                    List<NoteEntry> copy;
+                    lock (_lock) copy = _items.ToList();
+                    Disk.WriteAtomic(FilePath, JsonSerializer.Serialize(copy, new JsonSerializerOptions { WriteIndented = true }));
+                }
             }
             catch (Exception ex) { Shell.Log("salvar notas: " + ex.Message); }
         }

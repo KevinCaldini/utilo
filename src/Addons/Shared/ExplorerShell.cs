@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -310,11 +311,160 @@ namespace Utilo.Addons
         }
     }
 
+    /// <summary>Gravação segura em disco: escreve num arquivo temporário e troca no fim (nunca fica pela metade).</summary>
+    public static class Disk
+    {
+        // arquivos ilegíveis que não deu para renomear: ninguém grava por cima deles
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _protegidos = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Grava em .tmp, garante no disco e troca de uma vez, guardando a versão anterior em .bak.</summary>
+        public static void WriteAtomic(string path, string text)
+        {
+            if (_protegidos.ContainsKey(path)) throw new IOException("arquivo ilegível preservado, nada foi gravado por cima: " + path);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var tmp = path + ".tmp";
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var bytes = new UTF8Encoding(false).GetBytes(text);
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true); // sem isso uma queda de energia deixa o arquivo novo vazio
+            }
+            if (File.Exists(path))
+            {
+                try { File.Replace(tmp, path, path + ".bak", true); return; }
+                catch (IOException) { } // disco/antivírus segurando o .bak: troca sem ele
+                catch (UnauthorizedAccessException) { }
+            }
+            File.Move(tmp, path, true);
+        }
+
+        /// <summary>
+        /// Lê as opções: o arquivo, ou a cópia .bak se ele estiver faltando, vazio ou não passar em "valido"
+        /// (gravação interrompida). Nulo se nenhum servir.
+        /// </summary>
+        public static string ReadWithBackup(string path, Func<string, bool> valido = null) => ReadWithBackup(path, valido, out _);
+
+        static string ReadWithBackup(string path, Func<string, bool> valido, out string origem)
+        {
+            origem = null;
+            foreach (var p in new[] { path, path + ".bak" })
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    try
+                    {
+                        if (!File.Exists(p)) break;
+                        var t = File.ReadAllText(p);
+                        if (string.IsNullOrWhiteSpace(t) || (valido != null && !valido(t))) break;
+                        origem = p;
+                        return t;
+                    }
+                    // antivírus ou sincronização segurando o arquivo por um instante: tenta de novo
+                    catch (IOException) { System.Threading.Thread.Sleep(60); }
+                    catch (UnauthorizedAccessException) { System.Threading.Thread.Sleep(60); }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Lê um JSON de dados com a cópia .bak de reserva. Nulo na primeira vez (não há arquivo) ou se nada servir.
+        /// Arquivo que existe e não dá para ler é renomeado para ".corrompido" antes de qualquer gravação nova.
+        /// </summary>
+        public static T Load<T>(string path, System.Text.Json.JsonSerializerOptions options = null) where T : class
+        {
+            _protegidos.TryRemove(path, out _);
+            T value = null;
+            bool Valido(string t)
+            {
+                try { value = System.Text.Json.JsonSerializer.Deserialize<T>(t, options); return value != null; }
+                catch (Exception ex) { Falha.Registrar(ex); return false; }
+            }
+            ReadWithBackup(path, Valido, out var origem);
+            if (origem == path) return value;
+            Quarentena(path, path);
+            if (origem == null) Quarentena(path + ".bak", path);
+            return value;
+        }
+
+        static void Quarentena(string arquivo, string dono)
+        {
+            if (!File.Exists(arquivo)) return;
+            var destino = $"{arquivo}.{DateTime.Now:yyyyMMdd-HHmmss-fff}.corrompido";
+            try
+            {
+                File.Move(arquivo, destino);
+                RegistroDisco.Escrever("disco", $"arquivo ilegível guardado como {destino}");
+            }
+            catch (Exception ex)
+            {
+                _protegidos[dono] = 0;
+                RegistroDisco.Escrever("disco", $"arquivo ilegível e preso ({ex.Message}): {arquivo} não será gravado por cima");
+            }
+        }
+
+        public static string AppData(string sub)
+        {
+            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", sub);
+            Directory.CreateDirectory(d);
+            return d;
+        }
+    }
+
+    /// <summary>Por que o "Stop" da extensão foi chamado: a pessoa a desligou, ou o Utilo está só fechando.</summary>
+    static class Desligamento
+    {
+        public const string Chave = "Utilo.Desligamento";
+
+        public static bool PelaPessoa(string id)
+        {
+            switch (AppDomain.CurrentDomain.GetData(Chave) as string)
+            {
+                case "pessoa": return true;
+                case "fechando": return false;
+            }
+            // Utilo antigo (não diz o motivo): vale a lista de pausadas do config.json
+            try
+            {
+                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "config.json");
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f));
+                return doc.RootElement.TryGetProperty("Paused", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Array
+                    && p.EnumerateArray().Any(x => x.GetString() == id);
+            }
+            catch (Exception ex) { Falha.Registrar(ex); return false; }
+        }
+    }
+
     static class RegistroDisco
     {
         static readonly System.Collections.Concurrent.ConcurrentQueue<string> _fila = new();
         static int _gravando;
         static bool _limpou;
+        static readonly object _disco = new();
+        // cada DLL tem a sua própria fila: todas se inscrevem aqui para Descarregar() esvaziar o processo inteiro
+        const string Todas = "Utilo.Descarregar";
+
+        static RegistroDisco()
+        {
+            lock (AppDomain.CurrentDomain)
+                AppDomain.CurrentDomain.SetData(Todas, Delegate.Combine(AppDomain.CurrentDomain.GetData(Todas) as Action, (Action)DescarregarEsta));
+        }
+
+        /// <summary>Grava agora, na linha que chamou, o que ainda está na fila (erro fatal ou Utilo fechando).</summary>
+        public static void Descarregar()
+        {
+            try { (AppDomain.CurrentDomain.GetData(Todas) as Action)?.Invoke(); }
+            catch (Exception) { /* o registro nunca derruba o Utilo */ }
+        }
+
+        static void DescarregarEsta()
+        {
+            // espera a gravação de fundo terminar, sem travar o fechamento se o disco não responder
+            if (!System.Threading.Monitor.TryEnter(_disco, 2000)) return;
+            try { Drenar(); }
+            catch (Exception) { /* idem */ }
+            finally { System.Threading.Monitor.Exit(_disco); }
+        }
 
         public static void Escrever(string quem, string msg)
         {
@@ -325,38 +475,40 @@ namespace Utilo.Addons
 
         static void Gravar()
         {
-            try
-            {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "logs");
-                Directory.CreateDirectory(dir);
-                if (!_limpou)
-                {
-                    _limpou = true;
-                    foreach (var f in Directory.GetFiles(dir, "utilo-*.log"))
-                        try { if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f); } catch (IOException) { }
-                }
-                var sb = new System.Text.StringBuilder();
-                while (_fila.TryDequeue(out var l)) sb.AppendLine(l);
-                if (sb.Length == 0) return;
-                var path = Path.Combine(dir, $"utilo-{DateTime.Now:yyyyMMdd}.log");
-                for (int i = 0; i < 3; i++)
-                {
-                    try
-                    {
-                        using var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                        var b = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
-                        fs.Write(b, 0, b.Length);
-                        break;
-                    }
-                    catch (IOException) { System.Threading.Thread.Sleep(30); }
-                }
-            }
+            try { lock (_disco) Drenar(); }
             catch { /* o registro nunca derruba o Utilo */ }
             finally
             {
                 System.Threading.Interlocked.Exchange(ref _gravando, 0);
                 if (!_fila.IsEmpty && System.Threading.Interlocked.CompareExchange(ref _gravando, 1, 0) == 0)
                     System.Threading.Tasks.Task.Run(Gravar);
+            }
+        }
+
+        static void Drenar()
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "logs");
+            Directory.CreateDirectory(dir);
+            if (!_limpou)
+            {
+                _limpou = true;
+                foreach (var f in Directory.GetFiles(dir, "utilo-*.log"))
+                    try { if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f); } catch (IOException) { }
+            }
+            var sb = new System.Text.StringBuilder();
+            while (_fila.TryDequeue(out var l)) sb.AppendLine(l);
+            if (sb.Length == 0) return;
+            var path = Path.Combine(dir, $"utilo-{DateTime.Now:yyyyMMdd}.log");
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    using var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    var b = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+                    fs.Write(b, 0, b.Length);
+                    break;
+                }
+                catch (IOException) { System.Threading.Thread.Sleep(30); }
             }
         }
     }

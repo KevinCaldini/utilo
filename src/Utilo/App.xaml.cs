@@ -45,7 +45,7 @@ namespace Utilo
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
-            AppDomain.CurrentDomain.UnhandledException += (s, ev) => Log.Write("erro fatal: " + ev.ExceptionObject);
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Write("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
             RenderRecovery.Start();
             Vigia.Start(Dispatcher);
@@ -653,6 +653,7 @@ namespace Utilo
             try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _tray?.Dispose(); _tray = null; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             base.OnExit(e);
+            Utilo.Addons.RegistroDisco.Descarregar();
         }
     }
 }

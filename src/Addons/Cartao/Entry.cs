@@ -58,7 +58,7 @@ namespace Utilo.Addons.Cartao
             _cts?.Cancel();
             try { using var c = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); c.Connect(200); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             // desligado pela pessoa (e não só fechando o Utilo): o Explorador volta a mostrar a dica normal
-            if (!StillEnabled()) Enabled = false;
+            if (Desligamento.PelaPessoa("cartao")) Enabled = false;
             _usb?.Dispose(); _usb = null;
             _hover?.Dispose(); _hover = null;
             _track?.Stop();
@@ -74,17 +74,6 @@ namespace Utilo.Addons.Cartao
                 try { using var k = Registry.CurrentUser.CreateSubKey(FlagKey); k.SetValue("Ativo", value ? 1 : 0, RegistryValueKind.DWord); }
                 catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             }
-        }
-
-        static bool StillEnabled()
-        {
-            try
-            {
-                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Utilo", "config.json");
-                using var doc = JsonDocument.Parse(File.ReadAllText(f));
-                return doc.RootElement.TryGetProperty("Enabled", out var en) && en.EnumerateArray().Any(x => x.GetString() == "cartao");
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return true; }
         }
 
         static void PipeLoop(CancellationToken token)

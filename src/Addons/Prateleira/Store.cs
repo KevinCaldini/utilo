@@ -42,9 +42,8 @@ namespace Utilo.Addons.Prateleira
 
         public static ShelfSettings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<ShelfSettings>(File.ReadAllText(FilePath)) ?? new ShelfSettings(); }
-            catch (Exception ex) { Shell.Log("config: " + ex.Message); }
-            return new ShelfSettings();
+            var o = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
+            return Disk.Load<ShelfSettings>(FilePath, o) ?? new ShelfSettings();
         }
 
         public void Save()
@@ -70,12 +69,7 @@ namespace Utilo.Addons.Prateleira
         public static void Load()
         {
             Items.Clear();
-            try
-            {
-                if (File.Exists(ListPath))
-                    Items.AddRange(JsonSerializer.Deserialize<List<ShelfItem>>(File.ReadAllText(ListPath)) ?? new());
-            }
-            catch (Exception ex) { Shell.Log("itens: " + ex.Message); }
+            Items.AddRange(Disk.Load<List<ShelfItem>>(ListPath) ?? new());
             // o que não existe mais no disco sai da lista
             Items.RemoveAll(i => i.HasFiles && !i.Paths.Any(p => File.Exists(p) || Directory.Exists(p)));
         }

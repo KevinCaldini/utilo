@@ -64,19 +64,14 @@ namespace Utilo
 
         public static Settings Load()
         {
-            try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings(); }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            return new Settings();
+            return global::Utilo.Addons.Disk.Load<Settings>(FilePath) ?? new Settings();
         }
 
         public void Save()
         {
             try
             {
-                Directory.CreateDirectory(Folder);
-                var tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-                File.Move(tmp, FilePath, true);
+                global::Utilo.Addons.Disk.WriteAtomic(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
             }
             catch (Exception ex) { Log.Write("config: " + ex.Message); }
         }
@@ -532,7 +527,7 @@ namespace Utilo
             {
                 bool want = a.Installed && !st.Paused.Contains(a.Id);
                 if (want && !_running.ContainsKey(a.Id)) Start(a);
-                else if (!want && _running.TryGetValue(a.Id, out var t)) { Call(t, "Stop", a); _running.Remove(a.Id); }
+                else if (!want) Stop(a);
             }
         }
 
@@ -649,13 +644,20 @@ namespace Utilo
             return new System.Drawing.Rectangle(wa.Right - gap - w, wa.Bottom - gap - h, w, h);
         }
 
+        /// <summary>Desliga porque a pessoa pausou ou removeu a extensão (ela desfaz o que deixou no Windows).</summary>
         public void Stop(Addon a)
         {
-            if (_running.TryGetValue(a.Id, out var t)) { Call(t, "Stop", a); _running.Remove(a.Id); }
+            if (!_running.TryGetValue(a.Id, out var t)) return;
+            AppDomain.CurrentDomain.SetData(Utilo.Addons.Desligamento.Chave, "pessoa");
+            try { Call(t, "Stop", a); }
+            finally { AppDomain.CurrentDomain.SetData(Utilo.Addons.Desligamento.Chave, null); }
+            _running.Remove(a.Id);
         }
 
+        /// <summary>O Utilo está fechando: as extensões continuam ligadas e mantêm a integração com o Windows.</summary>
         public void StopAll()
         {
+            AppDomain.CurrentDomain.SetData(Utilo.Addons.Desligamento.Chave, "fechando");
             foreach (var a in Addon.All)
                 if (_running.TryGetValue(a.Id, out var t)) Call(t, "Stop", a);
             _running.Clear();
