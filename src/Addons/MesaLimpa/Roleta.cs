@@ -144,6 +144,9 @@ namespace Utilo.Addons.MesaLimpa
         public const int Minimo = 15;
         readonly Caixa _m = new(121), _s = new(60);
         public event Action Changed;
+        /// <summary>Aceita 0:00 ("não bloqueia"). Sem isso, o mínimo é 15 s.</summary>
+        public bool PermiteZero { get; init; }
+        int _antes;
 
         public TempoPicker()
         {
@@ -165,15 +168,23 @@ namespace Utilo.Addons.MesaLimpa
         void Mudou()
         {
             // 0 min com menos de 15 s: sobe para 15 s (a Tela de Descanso nunca aparece na hora)
-            if (_m.Value == 0 && _s.Value < Minimo) _s.Value = Minimo;
+            if (_m.Value == 0 && _s.Value < Minimo && !(PermiteZero && _s.Value == 0))
+                // com o zero permitido, descer de 15 s vai direto a 0 (desligado); subir de 0 vai a 15 s
+                _s.Value = PermiteZero && _antes >= Minimo ? 0 : Minimo;
+            _antes = _m.Value * 60 + _s.Value;
             Changed?.Invoke();
         }
 
         /// <summary>Total em segundos.</summary>
         public int Segundos
         {
-            get => Math.Max(Minimo, _m.Value * 60 + _s.Value);
-            set { value = Math.Clamp(value, Minimo, 120 * 60 + 59); _m.Value = value / 60; _s.Value = value % 60; }
+            get { int t = _m.Value * 60 + _s.Value; return PermiteZero && t == 0 ? 0 : Math.Max(Minimo, t); }
+            set
+            {
+                value = PermiteZero && value <= 0 ? 0 : Math.Clamp(value, Minimo, 120 * 60 + 59);
+                _antes = value;
+                _m.Value = value / 60; _s.Value = value % 60;
+            }
         }
     }
 }

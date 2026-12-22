@@ -243,8 +243,7 @@ namespace Utilo.Addons.MesaLimpa
             act.Children.Add(SwitchRow("Atalho de teclado", c.AtalhoLigado, on => { c.AtalhoLigado = on; Save(); ShowWarn(); }));
             act.Children.Add(HotkeyRow());
             act.Children.Add(Divider());
-            act.Children.Add(SwitchRow("Integrar com o bloqueio do Windows", c.Bloqueio, on => { c.Bloqueio = on; Save(); MontarConfig(); }));
-            if (c.Bloqueio) act.Children.Add(BloqueioRows());
+            act.Children.Add(BloqueioRows());
             _cfg.Children.Add(Card(act));
 
             _cfg.Children.Add(Section("Como sair"));
@@ -513,7 +512,10 @@ namespace Utilo.Addons.MesaLimpa
             return g;
         }
 
-        /// <summary>Com o bloqueio ligado: tempo para bloquear, aviso se for antes da Tela de Descanso e atalho para o Windows.</summary>
+        /// <summary>
+        /// Tempo para bloquear o Windows com a Tela de Descanso aberta (0:00 = não bloqueia), aviso se for antes da Tela
+        /// de Descanso e atalho para as configurações de energia do Windows.
+        /// </summary>
         FrameworkElement BloqueioRows()
         {
             var c = Settings.Current;
@@ -521,13 +523,28 @@ namespace Utilo.Addons.MesaLimpa
             var g = new Grid { MinHeight = 34 };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(new TextBlock { Text = "Tempo para bloquear o Windows", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-            var pk = new TempoPicker { Segundos = c.BloqueioSegundos, VerticalAlignment = VerticalAlignment.Center };
+            var titulo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            titulo.Children.Add(new TextBlock { Text = "Tempo para bloquear o Windows", FontSize = 13 });
+            var nunca = new TextBlock { Text = "Não bloqueia", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(0, 2, 0, 0) };
+            titulo.Children.Add(nunca);
+            g.Children.Add(titulo);
+            var pk = new TempoPicker { PermiteZero = true, Segundos = c.BloqueioSegundos, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(pk, 1); g.Children.Add(pk);
             sp.Children.Add(g);
             var aviso = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 2), Text = "O Windows vai bloquear assim que a Tela de Descanso aparecer." };
-            void Conferir() => aviso.Visibility = c.BloqueioSegundos <= c.OciosoSegundos ? Visibility.Visible : Visibility.Collapsed;
-            pk.Changed += () => { c.BloqueioSegundos = pk.Segundos; Settings.Touch(); Conferir(); };
+            void Conferir()
+            {
+                nunca.Visibility = c.BloqueioSegundos <= 0 ? Visibility.Visible : Visibility.Collapsed;
+                aviso.Visibility = c.BloqueioSegundos > 0 && c.BloqueioSegundos <= c.OciosoSegundos ? Visibility.Visible : Visibility.Collapsed;
+            }
+            pk.Changed += () =>
+            {
+                bool antes = c.BloqueioSegundos > 0;
+                c.BloqueioSegundos = pk.Segundos;
+                Settings.Touch();
+                Conferir();
+                if (antes != c.BloqueioSegundos > 0) Gatilhos.Current?.Aplicar();   // liga/desliga a conferência de 1 s
+            };
             _confereBloqueio = Conferir;
             Conferir();
             sp.Children.Add(aviso);

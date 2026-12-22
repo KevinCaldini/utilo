@@ -63,10 +63,12 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         /// <summary>O bloqueio de verdade do Windows (a tela de senha é a do próprio Windows).</summary>
-        public static void Bloquear()
+        public static bool Bloquear()
         {
             Liberar();
-            if (!LockWorkStation()) Shell.Log("bloquear o Windows: " + Marshal.GetLastWin32Error());
+            if (LockWorkStation()) return true;
+            Shell.Log("bloquear o Windows: " + Marshal.GetLastWin32Error());
+            return false;
         }
 
         public static void AbrirConfiguracoes()

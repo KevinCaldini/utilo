@@ -37,7 +37,7 @@ namespace Utilo.Addons.MesaLimpa
             Protetor.Desfazer(Settings.Current);
             _idle = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
             _idle.Tick += (_, __) => Checar();
-            Mesa.Fechou += () => { _armedAfter = LastInput(); Energia.Liberar(); };
+            Mesa.Fechou += () => { _armedAfter = LastInput(); _bloqueada = false; Energia.Liberar(); };
             Aplicar();
         }
 
@@ -48,8 +48,8 @@ namespace Utilo.Addons.MesaLimpa
             if (c.Ocioso) _armedAfter = LastInput();
             // a conferência de 1 s roda com o "PC parado" ou com o bloqueio ligado (o bloqueio vale também quando a
             // tela foi aberta pelo atalho)
-            if (c.Ocioso || c.Bloqueio) { if (!_idle.IsEnabled) _idle.Start(); } else _idle.Stop();
-            if (!c.Bloqueio) Energia.Liberar();
+            if (c.Ocioso || c.BloqueioSegundos > 0) { if (!_idle.IsEnabled) _idle.Start(); } else _idle.Stop();
+            if (c.BloqueioSegundos <= 0) Energia.Liberar();
             if (!c.IgnorarVideo) _rep?.Esquecer();
             if (_registered) { NativeM.UnregisterHotKey(_src.Handle, HotId); _registered = false; }
             Teclado.RemoverDe(_src.Handle);
@@ -90,7 +90,7 @@ namespace Utilo.Addons.MesaLimpa
             uint last = LastInput();
             uint idleMs = unchecked((uint)Environment.TickCount - last);
             if (Mesa.Visivel) { Bloqueio(c, idleMs); return; }
-            if (!c.Ocioso) return;
+            if (!c.Ocioso || _bloqueada) return;       // com o Windows bloqueado ela não abre sozinha
             if (last != _armedAfter && _armedAfter != 0 && last < _armedAfter) _armedAfter = last;
             if (last == _armedAfter && _armedAfter != 0) return; // ainda o mesmo descanso de quando ela sumiu
             uint alvo = (uint)c.OciosoSegundos * 1000u;
@@ -119,29 +119,38 @@ namespace Utilo.Addons.MesaLimpa
         }
 
         /// <summary>
-        /// Com a Tela de Descanso aberta e o bloqueio ligado: o PC não dorme nem apaga a tela antes da hora; no tempo de
-        /// bloquear, fecha a Tela de Descanso e chama o bloqueio de verdade do Windows (a tela de senha é a do Windows).
-        /// Desligado: só a tela visual, sem mexer em energia nem bloqueio.
+        /// Com a Tela de Descanso aberta e um "Tempo para bloquear o Windows" escolhido (0 = não bloqueia): o PC não dorme
+        /// nem apaga a tela antes da hora; no tempo, chama o bloqueio de verdade do Windows. A Tela de Descanso continua
+        /// aberta por trás da tela de senha (o Timer segue contando) e só sai quando a pessoa sair.
         /// </summary>
         void Bloqueio(Config c, uint idleMs)
         {
-            if (!c.Bloqueio || Mesa.Previa) { Energia.Liberar(); return; }
+            if (c.BloqueioSegundos <= 0 || Mesa.Previa) { Energia.Liberar(); return; }
+            if (_bloqueada) return;                      // já bloqueado: nada de bloquear de novo nem segurar a tela
             uint alvo = (uint)c.BloqueioSegundos * 1000u;
             if (Efetivo(c, idleMs, alvo) >= alvo)
             {
                 Shell.Log("bloqueando o Windows depois de " + idleMs / 1000 + " s parado");
-                Mesa.FecharJa();
-                Energia.Bloquear();
+                _bloqueada = true;                       // até o aviso do Windows chegar
+                Mesa.SessaoBloqueada();                  // a Tela de Descanso fica aberta por trás da tela de senha
+                // solta a tela acesa (ES_CONTINUOUS) antes de bloquear; se o Windows recusar, nada fica preso
+                if (!Energia.Bloquear()) { _bloqueada = false; Mesa.SessaoDesbloqueada(); }
                 return;
             }
             Energia.ManterAcordado(tela: true);
         }
 
-        /// <summary>Bloqueou: solta tudo. Desbloqueou: a contagem do tempo parado recomeça daqui (não abre na hora).</summary>
+        bool _bloqueada;
+
+        /// <summary>
+        /// Bloqueou: solta a tela acesa; a Tela de Descanso, se aberta, fica (sem fechar nem zerar o Timer).
+        /// Desbloqueou: a contagem do tempo parado recomeça daqui e a Tela de Descanso volta para a frente com uma guarda
+        /// curta contra o Enter da senha.
+        /// </summary>
         void Sessao(int evento)
         {
-            if (evento == 7 /*WTS_SESSION_LOCK*/) { Energia.Liberar(); if (Mesa.Visivel) Mesa.FecharJa(); }
-            else if (evento == 8 /*WTS_SESSION_UNLOCK*/) { _armedAfter = LastInput(); Entry.Reciclar(); }
+            if (evento == 7 /*WTS_SESSION_LOCK*/) { _bloqueada = true; Energia.Liberar(); Mesa.SessaoBloqueada(); }
+            else if (evento == 8 /*WTS_SESSION_UNLOCK*/) { _bloqueada = false; _armedAfter = LastInput(); Entry.Reciclar(); Mesa.SessaoDesbloqueada(); }
         }
 
         static uint LastInput()

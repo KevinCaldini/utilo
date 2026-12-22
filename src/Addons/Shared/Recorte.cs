@@ -6,45 +6,158 @@ using System.Windows.Media;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// Área de rolagem com o recorte de baixo arredondado: os cartões que passam da borda de baixo somem atrás de cantos
-    /// suaves (raio dos cartões), nunca cortados num retângulo reto. Usado no modelo da rolagem fina (OverlayScroll).
+    /// Janela de rolagem com respiro embaixo e recorte arredondado (usado no modelo da rolagem fina, OverlayScroll, e
+    /// portanto em toda tela com rolagem). Antes o recorte arredondava só os cantos da área inteira, que fica rente às
+    /// bordas da janela: os cartões, recuados 12 px pela margem da página, nunca chegavam nesses cantos e eram cortados
+    /// retos embaixo — o efeito não aparecia em nenhum painel.
+    ///
+    /// Agora a área visível é um retângulo arredondado que acompanha o conteúdo de verdade:
+    /// - nas laterais, recua a mesma margem que a página do conteúdo usa (lida do <c>Margin</c>/<c>Padding</c> dele);
+    /// - embaixo, recua essa mesma medida (respiro igual ao das laterais);
+    /// - os cantos têm o raio dos cartões (Tokens.Raio, 6), então o cartão que passa da borda some numa curva,
+    ///   e o último cartão, no fim da rolagem, para exatamente no recorte, com o mesmo respiro das laterais.
+    /// O recorte é refeito a cada mudança de tamanho (nada fixo) e a margem de baixo do conteúdo é ajustada sozinha para o
+    /// fim da rolagem cair no recorte, sem que cada tela precise lembrar disso.
     /// </summary>
     public sealed class RecorteArredondado : Decorator
     {
         public static readonly DependencyProperty RaioProperty =
             DependencyProperty.Register(nameof(Raio), typeof(double), typeof(RecorteArredondado),
-                new FrameworkPropertyMetadata(8.0, FrameworkPropertyMetadataOptions.AffectsArrange));
+                new FrameworkPropertyMetadata(6.0 /* Tokens.Raio */, FrameworkPropertyMetadataOptions.AffectsArrange));
 
-        /// <summary>Raio dos dois cantos de baixo (os de cima ficam retos: o conteúdo entra por baixo do cabeçalho).</summary>
+        /// <summary>Raio dos cantos da área visível (o dos cartões).</summary>
         public double Raio { get => (double)GetValue(RaioProperty); set => SetValue(RaioProperty, value); }
 
-        Size _ultimo;
+        Size _tam;
+        Thickness _recuo = new(-1);
+        Geometry _forma;
+
+        FrameworkElement _visto;
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            var c = Conteudo();
+            if (c != _visto)
+            {
+                // os itens da página podem chegar depois (listas, páginas montadas aos poucos): reconfere quando ela muda de tamanho
+                if (_visto != null) _visto.SizeChanged -= Mudou;
+                _visto = c;
+                if (c != null) c.SizeChanged += Mudou;
+            }
+            Ajustar();
+            return base.MeasureOverride(constraint);
+        }
+
+        void Mudou(object sender, SizeChangedEventArgs e)
+        {
+            if (e.HeightChanged) Dispatcher.BeginInvoke(new Action(() => { Ajustar(); InvalidateArrange(); }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
 
         protected override Size ArrangeOverride(Size arrangeSize)
         {
             var s = base.ArrangeOverride(arrangeSize);
-            if (s != _ultimo)
+            var r = Recuo();
+            if (s != _tam || r != _recuo || _forma == null)
             {
-                _ultimo = s;
-                Clip = Forma(s.Width, s.Height, Raio);
+                _tam = s; _recuo = r;
+                _forma = Forma(new Rect(r.Left, r.Top, s.Width - r.Left - r.Right, s.Height - r.Top - r.Bottom), Raio);
+                Clip = _forma;
             }
             return s;
         }
 
-        static Geometry Forma(double w, double h, double r)
+        /// <summary>O que rola: o conteúdo do ScrollContentPresenter (a página, a lista).</summary>
+        FrameworkElement Conteudo()
         {
-            if (w <= 0 || h <= 0) return null;
-            r = Math.Max(0, Math.Min(r, Math.Min(w, h) / 2));
-            var g = new StreamGeometry();
-            using (var c = g.Open())
+            var c = (Child as ContentPresenter)?.Content as FrameworkElement;
+            // página embrulhada num UserControl sem margem (ex.: editor das Notas): a margem que vale é a de dentro
+            while (c is UserControl uc && uc.Margin.Left <= 0 && uc.Padding.Left <= 0 && uc.Content is FrameworkElement dentro) c = dentro;
+            return c;
+        }
+
+        /// <summary>Margem lateral da página (Margin + Padding de uma Border que embrulha a página).</summary>
+        static double Lado(FrameworkElement c, out bool porPadding)
+        {
+            porPadding = false;
+            if (c == null) return 0;
+            if (c.Margin.Left > 0) return c.Margin.Left;
+            if (c is Border b && b.Padding.Left > 0) { porPadding = true; return b.Padding.Left; }
+            return 0;
+        }
+
+        /// <summary>Recuo da área visível: laterais e embaixo iguais à margem da página; em cima, nenhum.</summary>
+        Thickness Recuo()
+        {
+            var c = Conteudo();
+            double l = Lado(c, out bool pad);
+            if (l <= 0) return new Thickness(0);
+            double r = pad ? ((Border)c).Padding.Right : c.Margin.Right;
+            return new Thickness(l, 0, Math.Max(0, r), l);
+        }
+
+        /// <summary>
+        /// Faz o fim da rolagem cair no recorte: a margem de baixo da página vira (recuo − margem de baixo do último item),
+        /// assim o último cartão termina exatamente onde a área visível termina, com o mesmo respiro das laterais.
+        /// </summary>
+        void Ajustar()
+        {
+            var c = Conteudo();
+            double l = Lado(c, out bool pad);
+            if (l <= 0) return;
+            // lista virtualizada (o painel rola sozinho): a margem do ItemsPresenter fica parada, fora da rolagem;
+            // ela é o próprio respiro, então é igual ao recuo e o recorte começa logo acima dela
+            bool painelRola = c is ItemsPresenter && (Child as ScrollContentPresenter)?.CanContentScroll == true;
+            double fim = painelRola ? l : Math.Max(0, l - Ultimo(c, pad));
+            if (pad)
             {
-                c.BeginFigure(new Point(0, 0), true, true);
-                c.LineTo(new Point(w, 0), false, false);
-                c.LineTo(new Point(w, h - r), false, false);
-                c.ArcTo(new Point(w - r, h), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
-                c.LineTo(new Point(r, h), false, false);
-                c.ArcTo(new Point(0, h - r), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
+                var b = (Border)c;
+                if (Math.Abs(b.Padding.Bottom - fim) > 0.5) b.Padding = new Thickness(b.Padding.Left, b.Padding.Top, b.Padding.Right, fim);
             }
+            else if (Math.Abs(c.Margin.Bottom - fim) > 0.5)
+                c.Margin = new Thickness(c.Margin.Left, c.Margin.Top, c.Margin.Right, fim);
+        }
+
+        /// <summary>
+        /// Quanto espaço vazio sobra embaixo do último item que aparece (margens e preenchimentos transparentes), descendo
+        /// pela árvore até uma borda que desenha algo (o cartão). Os cartões têm 6 embaixo.
+        /// </summary>
+        static double Ultimo(FrameworkElement c, bool semPaddingProprio)
+        {
+            double t = Sobra(c, 0);
+            // a Border que embrulha a página tem o Padding de baixo justamente como a margem que está sendo ajustada
+            if (semPaddingProprio && c is Border b) t -= b.Padding.Bottom;
+            return Math.Max(0, t);
+        }
+
+        static bool Desenha(Brush b) => b != null && !(b is SolidColorBrush s && s.Color.A == 0);
+
+        /// <summary>Sobra de baixo dentro de <paramref name="el"/> (sem contar a margem do próprio el).</summary>
+        static double Sobra(DependencyObject el, int nivel)
+        {
+            if (nivel > 10) return 0;
+            if (el is Border b && (Desenha(b.Background) || (Desenha(b.BorderBrush) && b.BorderThickness.Bottom > 0))) return 0;
+            if (el is Panel pn && Desenha(pn.Background)) return 0;
+            double pad = el is Border bb ? bb.Padding.Bottom : el is Control k && !(el is ScrollViewer) ? k.Padding.Bottom : 0;
+            int n = VisualTreeHelper.GetChildrenCount(el);
+            if (n == 0) return 0;
+            double melhor = double.MaxValue;
+            bool pilha = el is StackPanel sp && sp.Orientation == Orientation.Vertical
+                         || el is VirtualizingStackPanel vp && vp.Orientation == Orientation.Vertical;
+            for (int i = n - 1; i >= 0; i--)
+            {
+                if (VisualTreeHelper.GetChild(el, i) is not FrameworkElement f || f.Visibility == Visibility.Collapsed) continue;
+                double v = f.Margin.Bottom + Sobra(f, nivel + 1);
+                if (pilha) { melhor = v; break; }          // numa pilha, o último é o de baixo
+                melhor = Math.Min(melhor, v);              // sobrepostos (Grid): vale o que chega mais embaixo
+            }
+            return pad + (melhor == double.MaxValue ? 0 : melhor);
+        }
+
+        static Geometry Forma(Rect r, double raio)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return null;
+            raio = Math.Max(0, Math.Min(raio, Math.Min(r.Width, r.Height) / 2));
+            var g = new RectangleGeometry(r, raio, raio);
             g.Freeze();
             return g;
         }

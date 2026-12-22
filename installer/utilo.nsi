@@ -148,6 +148,11 @@ Section "Utilo" SecMain
   File "..\publish\Utilo.msix"
   File "utilo.cer"
   File "utilo.ico"
+  ; logos do pacote do menu novo: num pacote esparso o Windows lê os arquivos do manifesto daqui da pasta de
+  ; instalação, não de dentro do .msix — sem eles o submenu "Utilo" ficava sem ícone
+  SetOutPath "$INSTDIR\Assets"
+  File "..\package\Assets\*.png"
+  SetOutPath "$INSTDIR"
   ; vídeos curtos que mostram cada função (abrem ao clicar no card)
   SetOutPath "$INSTDIR\videos"
   File "videos\*.mp4"
@@ -264,6 +269,7 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll"
   Delete /REBOOTOK "$INSTDIR\UtiloNotas.dll.old*"
   RMDir /r "$INSTDIR\videos"
+  RMDir /r "$INSTDIR\Assets"
   Delete "$INSTDIR\nota.ico"
   Delete "$INSTDIR\nota-overlay.ico"
   Delete "$INSTDIR\nota-overlay-*.ico"

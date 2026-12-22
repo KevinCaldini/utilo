@@ -35,13 +35,19 @@ Como fazer:
   item escolhido pelo teclado). No hover a linha só clareia o fundo (animado, `HoverBorder`), **sem** barra azul.
 - Em C#, o mesmo: `MouseEnter` muda o fundo com `Hover.Fundo`, nunca mostra a marca; a marca acompanha a seleção.
 
-## Respiro e recorte embaixo das listas
+## Respiro e recorte embaixo das listas (`RecorteArredondado`)
 
-- O respiro interno embaixo de toda lista/página com rolagem é igual ao das laterais (o último card nunca encosta na
-  borda de baixo). `PlainList` já põe `Margin="0,0,0,6"` no `ScrollViewer`; páginas usam a margem `12,0,12,24`.
-- O conteúdo que rola some por baixo de uma borda **arredondada** embaixo, acompanhando os cantos da janela:
-  `OverlayScroll` embrulha o `ScrollContentPresenter` em `u:RecorteArredondado` (`src/Addons/Shared/Recorte.cs`, raio 8).
-  Rolagem nova que não use `OverlayScroll` embrulha o conteúdo do mesmo jeito; nunca corte reto em quina viva.
+- Toda rolagem de painel/extensão usa o estilo `OverlayScroll` (`Theme.xaml` e `FlyoutWindow.xaml`), que embrulha o
+  `ScrollContentPresenter` em `u:RecorteArredondado` (`src/Addons/Shared/Recorte.cs`).
+  **Nunca** monte um `ScrollViewer` sem um desses estilos nem com modelo próprio.
+- O `RecorteArredondado` faz sozinho, a cada mudança de tamanho:
+  - **área visível arredondada** (`RectangleGeometry` com raio 6, o dos cartões) recuada nas laterais pela margem da
+    página (lida do `Margin` do conteúdo, ou do `Padding` de uma `Border` que embrulha a página) e embaixo pela mesma
+    medida: o cartão que passa da borda some numa curva, nunca num corte reto;
+  - **respiro de baixo igual ao das laterais:** ajusta a margem de baixo da página (descontando a margem do último
+    cartão) para o fim da rolagem parar no recorte, com o mesmo espaço das laterais.
+- Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
+  `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 

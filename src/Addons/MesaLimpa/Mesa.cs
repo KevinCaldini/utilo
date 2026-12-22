@@ -119,6 +119,13 @@ namespace Utilo.Addons.MesaLimpa
         static bool _closing, _preview;
         static Point _mouse0;
         static DateTime _shownAt;
+        /// <summary>Windows bloqueado com a Tela de Descanso aberta: ela fica, só não sai por nada até voltar.</summary>
+        static bool _travada;
+        /// <summary>Logo depois do desbloqueio: o Enter da senha, cliques e o pulo do mouse não contam como saída.</summary>
+        static DateTime _guardaAte;
+        /// <summary>Refazendo a superfície de desenho (1 px ida e volta): o gancho deixa o tamanho mudar.</summary>
+        static bool _refazendo;
+        const int GuardaMs = 700;
         public static bool Visivel => _telas.Count > 0;
         /// <summary>Aberta como prévia (das configurações): nunca bloqueia o Windows.</summary>
         public static bool Previa => _preview;
@@ -225,6 +232,7 @@ namespace Utilo.Addons.MesaLimpa
             }
             _telas.Clear();
             _closing = false;
+            _travada = false;
             Fechou?.Invoke();
             // a Moldura de Tela (se ligada) volta para a frente
             try { (AppDomain.CurrentDomain.GetData("Utilo.Moldura.Reafirmar") as Action)?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
@@ -282,7 +290,7 @@ namespace Utilo.Addons.MesaLimpa
                         Marshal.StructureToPtr(ss, l, false);
                         handled = true;
                     }
-                    else if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/)
+                    else if (msg == 0x0046 /*WM_WINDOWPOSCHANGING*/ && !_refazendo)
                     {
                         var wp = Marshal.PtrToStructure<NativeM.WINDOWPOS>(l);
                         wp.x = b.Left; wp.y = b.Top; wp.cx = b.Width; wp.cy = b.Height; wp.flags &= ~0x3u;
@@ -305,7 +313,9 @@ namespace Utilo.Addons.MesaLimpa
                 var k = e.Key == Key.System ? e.SystemKey : e.Key;
                 if (k == Key.Escape) { Sair(); return; }
                 if (e.IsRepeat) return;
-                bool modificador = k is Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
+                // a tecla Windows nunca sai: é o começo do Win + L (bloquear com a Tela de Descanso aberta, que continua)
+                if (k is Key.LWin or Key.RWin) return;
+                bool modificador = k is Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift;
                 if (modificador && (DateTime.UtcNow - _shownAt).TotalMilliseconds < 1200) return;
                 Sair();
             };
@@ -316,7 +326,22 @@ namespace Utilo.Addons.MesaLimpa
                 NativeM.GetCursorPos(out var p);
                 if (Math.Abs(p.X - _mouse0.X) > 12 || Math.Abs(p.Y - _mouse0.Y) > 12) Sair();
             };
-            win.Deactivated += (_, __) => { if (win.Tag is true && !_closing && (DateTime.UtcNow - _shownAt).TotalMilliseconds > 600 && !_telas.Any(t => t.Win.IsActive)) Sair(); };
+            // perdeu o foco para outro programa: sai. Perder o foco porque o Windows bloqueou (a tela de senha toma a
+            // entrada antes do aviso de bloqueio chegar) não conta: confere um instante depois se a área de trabalho
+            // de entrada ainda é a normal
+            win.Deactivated += (_, __) =>
+            {
+                if (win.Tag is not true || _closing || _travada || DateTime.UtcNow < _guardaAte || (DateTime.UtcNow - _shownAt).TotalMilliseconds <= 600) return;
+                var confere = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+                confere.Tick += (_, __) =>
+                {
+                    confere.Stop();
+                    if (_closing || _travada || DateTime.UtcNow < _guardaAte || _telas.Any(t => t.Win.IsActive)) return;
+                    if (EntradaForaDaAreaNormal()) { SessaoBloqueada(); return; }
+                    Sair();
+                };
+                confere.Start();
+            };
             return new Tela { Win = win, Content = root, Gif = gif };
         }
 
@@ -324,7 +349,74 @@ namespace Utilo.Addons.MesaLimpa
         static void Sair()
         {
             if ((DateTime.UtcNow - _shownAt).TotalMilliseconds < 450) return;
+            if (_travada)
+            {
+                // o aviso de desbloqueio não chegou mas a entrada já voltou à área normal: considera desbloqueado
+                if (!EntradaForaDaAreaNormal()) SessaoDesbloqueada();
+                return;
+            }
+            if (DateTime.UtcNow < _guardaAte) return;
             Esconder();
+        }
+
+        /// <summary>
+        /// O Windows bloqueou (pelo tempo de bloquear, pelo próprio Windows ou Win + L): a Tela de Descanso continua
+        /// aberta por trás da tela de senha, com o Timer contando; nada fecha nem recomeça.
+        /// </summary>
+        /// <summary>A entrada está numa área de trabalho que não é a normal (tela de senha, UAC)?</summary>
+        static bool EntradaForaDaAreaNormal()
+        {
+            var d = NativeM.OpenInputDesktop(0, false, 0x0001 /*DESKTOP_READOBJECTS*/);
+            if (d == IntPtr.Zero) return true;   // a área segura do Windows não deixa abrir
+            try
+            {
+                var nome = new StringBuilder(64);
+                return NativeM.GetUserObjectInformation(d, 2 /*UOI_NAME*/, nome, nome.Capacity * 2, out _)
+                       && !string.Equals(nome.ToString(), "Default", StringComparison.OrdinalIgnoreCase);
+            }
+            finally { NativeM.CloseDesktop(d); }
+        }
+
+        public static void SessaoBloqueada()
+        {
+            if (!Visivel) return;
+            _travada = true;
+            Shell.Log("bloqueado com a Tela de Descanso aberta: ela continua");
+        }
+
+        /// <summary>
+        /// Desbloqueou: a Tela de Descanso continua na tela até a pessoa sair do jeito escolhido. A superfície de desenho
+        /// é refeita (a troca de área de trabalho pode tê-la perdido), a janela volta para cima de tudo sem roubar o foco
+        /// e, passada a guarda, ganha o teclado e a posição do mouse é lida de novo.
+        /// </summary>
+        public static void SessaoDesbloqueada()
+        {
+            if (!Visivel) { _travada = false; return; }
+            _travada = false;
+            _guardaAte = DateTime.UtcNow.AddMilliseconds(GuardaMs);
+            foreach (var t in _telas)
+            {
+                var h = new WindowInteropHelper(t.Win).Handle;
+                if (h == IntPtr.Zero) continue;
+                _refazendo = true;
+                try { RenderKit.RefazerSuperficie(h); }
+                finally { _refazendo = false; }
+                var b = System.Windows.Forms.Screen.FromHandle(h).Bounds;
+                // de volta por cima de tudo, visível, sem ativar (SWP_NOACTIVATE | SWP_SHOWWINDOW)
+                NativeM.SetWindowPos(h, new IntPtr(-1), b.Left, b.Top, b.Width, b.Height, 0x0010 | 0x0040);
+            }
+            var guarda = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(GuardaMs + 20) };
+            guarda.Tick += (_, __) =>
+            {
+                guarda.Stop();
+                if (!Visivel || _closing) return;
+                NativeM.GetCursorPos(out var cp);
+                _mouse0 = new Point(cp.X, cp.Y);   // o mouse de onde a senha foi digitada não conta como "mexeu"
+                var main = _telas.FirstOrDefault(t => t.Win.Tag is true) ?? _telas[0];
+                main.Win.Activate();                // o teclado volta para ela (sair pelo teclado)
+            };
+            guarda.Start();
+            Shell.Log("desbloqueado: a Tela de Descanso continua até sair");
         }
 
         /// <summary>Margem fixa da tela, nos 4 lados (px lógicos).</summary>
@@ -409,5 +501,8 @@ namespace Utilo.Addons.MesaLimpa
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
+        [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+        [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetUserObjectInformation(IntPtr h, int index, StringBuilder info, int length, out int needed);
     }
 }

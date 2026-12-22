@@ -158,10 +158,12 @@ namespace Utilo.Addons.MesaLimpa
             // o arco anda suave entre um segundo e o outro (não salta)
             double atual = 0;
             var anim = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
-            DateTime inicio = idleSince;
+            // conta pelo relógio UTC a partir do início: o tempo com o Windows bloqueado entra inteiro (nada zera no
+            // bloqueio/desbloqueio) e a troca de horário de verão não pula
+            DateTime inicio = DateTime.UtcNow - (DateTime.Now - idleSince);
             void Desenhar()
             {
-                var el = DateTime.Now - inicio;
+                var el = DateTime.UtcNow - inicio;
                 if (el < TimeSpan.Zero) el = TimeSpan.Zero;
                 double alvo = (el.TotalSeconds % 60) / 60.0;
                 // na virada do minuto fecha a volta e recomeça do zero
@@ -170,7 +172,7 @@ namespace Utilo.Addons.MesaLimpa
             }
             void Tick()
             {
-                var el = DateTime.Now - inicio;
+                var el = DateTime.UtcNow - inicio;
                 if (el < TimeSpan.Zero) el = TimeSpan.Zero;
                 unidade.Text = el.Seconds.ToString();
                 escrito.Text = Duracao.Escrever(el);
