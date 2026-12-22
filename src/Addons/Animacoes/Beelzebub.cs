@@ -9,8 +9,8 @@ namespace Utilo.Addons.Animacoes
 {
     /// <summary>
     /// Beelzebub: um portal roxo com uma estrela de 4 pontas nasce no centro da janela, abre até 50 DIPs de raio e puxa a
-    /// janela para dentro: ela torce a partir do meio, o contorno vai de retângulo a círculo e o disco gira para dentro do
-    /// portal, que depois fecha num ponto.
+    /// janela para dentro com uma torção leve, que começa no meio e chega às bordas por último. Da metade em diante os 4 cantos viram
+    /// braços curvos de um cata-vento, que se enrolam para dentro da estrela; depois o portal fecha num ponto.
     /// O redemoinho e a estrela são imagens calculadas uma vez só; a cada quadro a placa de vídeo só gira e escala as
     /// imagens e desenha a malha da janela.
     /// </summary>
@@ -18,30 +18,35 @@ namespace Utilo.Addons.Animacoes
     {
         const double PortalRaio = 50;      // DIPs: acompanha a escala da tela
         const double PortalFolga = 1.6;    // a imagem vai além do raio, para caber a aura
-        const double TorcaoBorda = 1.5;    // radianos: quanto o contorno gira até o fim
-        const double TorcaoMeio = 2.6;     // radianos a mais no centro; mais que isso dobra a malha em janelas muito compridas
+        const double Torcao = 1.15;        // radianos (uns 65 graus) no total: a janela ainda se reconhece enquanto gira
+
+        const double Bracos = 0.45;        // daqui em diante a janela vira 4 braços; antes disso só torce
+        const double Curva = 2.8;          // radianos que cada braço curva da ponta até o miolo
+        const double Vao = 0.26;           // distância do centro ao fundo do vão entre dois braços (a ponta fica em 1)
 
         static Action<double> Sugar(Malha m, Canvas palco, Rect r)
         {
-            const int cols = 72, rows = 48; // malha fina: no contorno redondo os trechos retos não aparecem
+            const int cols = 72, rows = 48; // malha fina: as pontas dos braços são estreitas e bem curvas
             Grade(m.Mesh, cols, rows);
             var c = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
-            double a = r.Width / 2, b = r.Height / 2, disco = Math.Min(a, b);
+            double rmax = Math.Sqrt(r.Width * r.Width + r.Height * r.Height) / 2;
             int nv = (cols + 1) * (rows + 1);
-            var d = new Vector[nv]; var dist = new double[nv]; var anel = new double[nv]; var difer = new double[nv];
+            double a = r.Width / 2, b = r.Height / 2, alcance = Math.Min(rmax, Math.Min(a, b) * 1.3);
+            var d = new Vector[nv]; var rho = new double[nv];
+            var dir = new double[nv]; var vira = new double[nv]; var braco = new double[nv];
             for (int j = 0; j <= rows; j++)
                 for (int i = 0; i <= cols; i++)
                 {
                     int k = j * (cols + 1) + i;
                     d[k] = new Point(r.X + r.Width * i / cols, r.Y + r.Height * j / rows) - c;
-                    dist[k] = d[k].Length;
-                    if (dist[k] < 1e-6) { difer[k] = 1; continue; } // o ponto do centro não sai do lugar
-                    // anel: 0 no centro e 1 em todo o contorno, cantos inclusive. Perto do centro os anéis são elipses e
-                    // só junto da borda viram retângulos, para as diagonais não ficarem marcadas
-                    double caixa = Math.Max(Math.Abs(d[k].X) / a, Math.Abs(d[k].Y) / b);
-                    double elipse = Math.Sqrt(d[k].X * d[k].X / (a * a) + d[k].Y * d[k].Y / (b * b));
-                    anel[k] = dist[k] / Lerp(dist[k] / elipse, dist[k] / caixa, caixa * caixa * caixa);
-                    difer[k] = Math.Pow(Math.Max(0, 1 - anel[k]), 1.4);
+                    rho[k] = d[k].Length / rmax;
+                    dir[k] = Math.Atan2(d[k].Y, d[k].X);
+                    // nos braços os cantos ficam a 90 graus um do outro, seja qual for o formato da janela
+                    double x = d[k].X / a, y = d[k].Y / b, reto = Math.Atan2(y, x);
+                    vira[k] = reto - dir[k];
+                    // quatro lóbulos: 1 na direção dos cantos (em ponta) e Vao no meio dos lados; |cos 2t| = raiz((1 + cos 4t) / 2)
+                    double lobulo = Math.Pow(1 - Math.Sqrt((1 + Math.Cos(4 * reto)) / 2), 1.15);
+                    braco[k] = alcance * Math.Max(Math.Abs(x), Math.Abs(y)) * Lerp(Vao, 1, lobulo);
                 }
 
             double raio = Math.Min(PortalRaio, Math.Min(r.Width, r.Height) * 0.4), lado = raio * PortalFolga * 2;
@@ -61,23 +66,26 @@ namespace Utilo.Addons.Animacoes
             var brilho = Camada(Estrela.Value, new ScaleTransform(0, 0, lado / 2, lado / 2));
             palco.Children.Add(portal);
 
+            const double lead = 0.9;
             return p =>
             {
-                double redondo = Smooth(P(p, 0.16, 0.58)); // o contorno já é um círculo pouco depois da metade
-                double borda = TorcaoBorda * Smooth(P(p, 0.25, 0.95)), meio = TorcaoMeio * Smooth(P(p, 0.14, 0.9));
+                double q = P(p, 0.14, 0.88);
+                double forma = Smooth(P(p, Bracos, 0.76)), some = 1 - Smooth(P(p, 0.5, 0.96));
+                double curva = Curva * Smooth(P(p, Bracos, 0.85)), giroTodo = 0.6 * Smooth(P(p, Bracos, 1));
+                double canto = Torcao * Smooth(Clamp(q * (1 + lead) - lead)), ponta = Math.Max(1e-6, Lerp(rmax, alcance * some, forma));
                 var pos = new Point3DCollection(nv);
                 for (int k = 0; k < nv; k++)
                 {
-                    if (dist[k] < 1e-6) { pos.Add(W(c.X, c.Y)); continue; }
-                    // o meio é engolido antes; a borda só começa a encolher quando já está quase redonda
-                    double fica = 1 - Smooth(P(p, 0.14 + 0.36 * anel[k], 0.84 + 0.08 * anel[k]));
-                    double raioK = Lerp(dist[k], disco * anel[k], redondo) * fica / dist[k], ang = borda + meio * difer[k];
-                    double cs = Math.Cos(ang) * raioK, sn = Math.Sin(ang) * raioK;
-                    pos.Add(W(c.X + d[k].X * cs - d[k].Y * sn, c.Y + d[k].X * sn + d[k].Y * cs));
+                    // o meio vai antes: encolhe e torce primeiro, e as bordas são puxadas atrás dele
+                    double pe = Smooth(Clamp(q * (1 + lead) - lead * rho[k]));
+                    double dist = Lerp(rho[k] * rmax * (1 - pe), braco[k] * some, forma);
+                    // a curva depende só da distância já encolhida: as pontas ficam para trás e a malha não dobra
+                    double ang = dir[k] + vira[k] * forma + Lerp(Torcao * pe, canto, forma) + giroTodo + curva * (1 - Clamp(dist / ponta));
+                    pos.Add(W(c.X + dist * Math.Cos(ang), c.Y + dist * Math.Sin(ang)));
                 }
                 pos.Freeze();
                 m.Mesh.Positions = pos;
-                m.View.Opacity = 1 - P(p, 0.9, 0.92);
+                m.View.Opacity = 1 - P(p, 0.9, 0.93);
 
                 double nasce = 1 - Math.Pow(1 - P(p, 0, 0.2), 3), fecha = 1 - Smooth(P(p, 0.87, 1));
                 double gole = 1 + 0.08 * Math.Sin(Math.PI * P(p, 0.68, 0.92)); // incha de leve ao engolir as bordas
