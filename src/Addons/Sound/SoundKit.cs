@@ -86,6 +86,11 @@ namespace Utilo.Addons.Sound
         static StackPanel Explicar(string titulo, string texto, string[] passos)
         {
             var p = new StackPanel { MaxWidth = 292, Margin = new Thickness(4, 2, 4, 3) };
+            // a dica herda a letra e a cor do controle dela, não do modelo: num ícone ou num botão ligado sairia maior, apagada ou
+            // preta. Aqui elas são sempre as mesmas
+            Cores.Pintar(p, System.Windows.Documents.TextElement.ForegroundProperty, Tokens.Texto);
+            System.Windows.Documents.TextElement.SetFontFamily(p, new FontFamily("Segoe UI Variable Text, Segoe UI"));
+            System.Windows.Documents.TextElement.SetFontSize(p, 12);
             p.Children.Add(new TextBlock { Text = titulo, FontSize = 13, FontWeight = FontWeights.SemiBold });
             p.Children.Add(new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, LineHeight = 17, Opacity = 0.86, Margin = new Thickness(0, 4, 0, 0) });
             for (int i = 0; i < passos.Length; i++)

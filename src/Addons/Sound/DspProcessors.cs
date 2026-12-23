@@ -268,7 +268,8 @@ namespace Utilo.Addons.Sound
     /// </summary>
     public sealed class Limitador
     {
-        const float Teto = 0.944f;
+        /// <summary>−0,5 dB: o teto de quem não passa pelo ajuste de um cartão de saída.</summary>
+        public const float TetoPadrao = 0.944f;
         readonly int _canais, _atraso;
         readonly float[] _linha;       // áudio atrasado
         readonly float[] _pedido;      // ganho pedido por cada quadro ainda dentro da janela
@@ -289,7 +290,7 @@ namespace Utilo.Addons.Sound
         public int Atraso => _atraso;
 
         /// <summary>Devolve a maior redução do bloco, de 0 a 1.</summary>
-        public float Processar(float[] b, int quadros)
+        public float Processar(float[] b, int quadros, float teto = TetoPadrao)
         {
             float maior = 0, passo = 6f / _atraso;
             for (int q = 0; q < quadros; q++)
@@ -303,7 +304,7 @@ namespace Utilo.Addons.Sound
                     float x = MathF.Abs(v);
                     if (x > pico) pico = x;
                 }
-                float pede = pico > Teto ? Teto / pico : 1f;
+                float pede = pico > teto ? teto / pico : 1f;
                 float saindo = _pedido[_pos];
                 _pedido[_pos] = pede;
                 // menor ganho pedido na janela: só procura de novo quando o que mandava saiu dela

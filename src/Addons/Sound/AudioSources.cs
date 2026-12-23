@@ -160,9 +160,12 @@ namespace Utilo.Addons.Sound
         const long Folga = 800000;    // 80 ms, em unidades de 100 ns
 
         /// <summary>
-        /// Abre no modo compartilhado com o menor atraso estável (~5 ms por bloco, IAudioClient3) e, se o aparelho não
-        /// aceitar, no modo comum. Devolve o tamanho do bloco em quadros. "Folgado" é para saída Bluetooth: o rádio já atrasa
-        /// mais de 100 ms, então 5 ms a menos não se percebem, e o som fica com reserva para os soluços dele.
+        /// Abre sempre no modo compartilhado (nunca no exclusivo). Saída comum: com o menor atraso estável (~5 ms por bloco,
+        /// IAudioClient3), se o aparelho aceitar. "Folgado" é o modo de todo programa, com blocos de 10 ms e reserva:
+        /// - microfone: pedir blocos curtos muda o bloco do aparelho para TODOS os programas que o usam, e muda de volta quando o
+        ///   Utilo o solta. Uma gravação em outro programa falhava bem nessa hora;
+        /// - saída Bluetooth: o rádio já atrasa mais de 100 ms, então 5 ms a menos não se percebem, e o som ganha reserva.
+        /// Devolve o tamanho do bloco em quadros.
         /// </summary>
         public static AudioClient Abrir(MMDevice d, EventWaitHandle ev, out WaveFormat f, out int periodo, bool folgado = false)
         {
@@ -212,7 +215,7 @@ namespace Utilo.Addons.Sound
         {
             using var en = new MMDeviceEnumerator();
             using var d = en.GetDevice(_id);
-            Cli = Cliente.Abrir(d, Evento, out F, out _);
+            Cli = Cliente.Abrir(d, Evento, out F, out _, folgado: true);
         }
 
         protected override void Abrir()

@@ -19,13 +19,13 @@ namespace Utilo.Addons.Sound
     /// </summary>
     public sealed class Canal
     {
-        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10;
+        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10, TetoMin = -24, TetoMax = 0, TetoNormal = -0.5;
 
         public int Numero { get; set; }
         public TipoCanal Tipo { get; set; }
         public bool Favorito { get; set; }
 
-        /// <summary>Aparelho escolhido; nulo: o padrão do Windows. O nome fica guardado para quando ele estiver desligado.</summary>
+        /// <summary>Aparelho escolhido; nulo: nenhum. O nome fica guardado para quando ele estiver desligado.</summary>
         public string AparelhoId { get; set; }
         public string AparelhoNome { get; set; }
 
@@ -61,6 +61,8 @@ namespace Utilo.Addons.Sound
         // saída
         public bool Eq { get; set; }
         public ModoSaida Modo { get; set; }
+        /// <summary>O volume que o limitador não deixa passar, em dB.</summary>
+        public double Teto { get; set; } = TetoNormal;
         public List<string> Monitora { get; set; } = new();
 
         /// <summary>Tocando agora (arquivo). Não é guardado: o Utilo nunca abre tocando sozinho.</summary>
@@ -136,6 +138,7 @@ namespace Utilo.Addons.Sound
             Ganho = Gate = Comp = Graves = Medios = Agudos = 0;
             Mono = Solo = Mudo = UtiloSound = Eq = false;
             Modo = ModoSaida.Normal;
+            Teto = TetoNormal;
         }
 
         internal void Conferir(int versao)
@@ -146,6 +149,7 @@ namespace Utilo.Addons.Sound
             Ganho = F(Ganho, GanhoMin, GanhoMax);
             Gate = F(Gate, 0, GateMax); Comp = F(Comp, 0, CompMax);
             Graves = F(Graves, -EqMax, EqMax); Medios = F(Medios, -EqMax, EqMax); Agudos = F(Agudos, -EqMax, EqMax);
+            Teto = double.IsFinite(Teto) ? Math.Clamp(Teto, TetoMin, TetoMax) : TetoNormal;
             if (Taxa != 44100) Taxa = 48000;
             if (!Enum.IsDefined(Modo)) Modo = ModoSaida.Normal;
             if (!Enum.IsDefined(Fonte)) Fonte = FonteVirtual.Nenhuma;
@@ -187,6 +191,22 @@ namespace Utilo.Addons.Sound
             var novo = new Canal { Tipo = t, Numero = n };
             Canais.Add(novo);
             return novo;
+        }
+
+        /// <summary>
+        /// Troca "Padrão do Windows" (configurações antigas e os cartões de fábrica) pelo aparelho que ele é agora. Se o padrão
+        /// for o cabo virtual, vale o primeiro aparelho de verdade; sem nenhum ligado, espera aparecer.
+        /// </summary>
+        public bool FixarPadrao(Catalogo cat)
+        {
+            bool mudou = false;
+            foreach (var c in Canais.Where(c => c.AparelhoId == Catalogo.Padrao))
+            {
+                if (cat.Resolver(Catalogo.Padrao, null, c.Tipo != TipoCanal.Saida) is not { } a) continue;
+                c.AparelhoId = a.Id; c.AparelhoNome = a.Nome;
+                mudou = true;
+            }
+            return mudou;
         }
 
         /// <summary>Apaga o cartão e tudo o que apontava para ele. O primeiro de cada tipo não sai.</summary>

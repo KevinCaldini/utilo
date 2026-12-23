@@ -25,7 +25,10 @@ namespace Utilo.Addons.Sound
     /// <summary>Fotografia dos aparelhos num instante (imutável: qualquer linha pode ler).</summary>
     public sealed class Catalogo
     {
-        /// <summary>No lugar do id: segue o aparelho padrão do Windows, mesmo quando ele muda.</summary>
+        /// <summary>
+        /// No lugar do id: ainda não escolhido. As versões antigas ofereciam "Padrão do Windows"; hoje vira o aparelho de verdade
+        /// na primeira leitura (<see cref="Mesa.FixarPadrao"/>).
+        /// </summary>
         public const string Padrao = "padrao";
 
         public static readonly Catalogo Vazio = new(Array.Empty<Aparelho>());
@@ -36,9 +39,12 @@ namespace Utilo.Addons.Sound
         public IEnumerable<Aparelho> Saidas => Todos.Where(a => !a.Captura);
         public bool TemCabo => Cabos.Count > 0;
 
+        static readonly System.Text.RegularExpressions.Regex De16 = new(@"\b16\s*ch", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         public Catalogo(IReadOnlyList<Aparelho> todos)
         {
-            Todos = todos;
+            // os cabos novos têm uma entrada extra, "CABLE In 16ch": a comum vem sempre antes, e é ela que faz par com a outra ponta
+            Todos = todos = todos.OrderBy(a => a.Cabo != null && De16.IsMatch(a.Nome)).ToList();
             Cabos = todos.Where(a => a.Cabo != null).GroupBy(a => a.Cabo)
                 .Select(g => new Cabo(g.Key, g.FirstOrDefault(a => !a.Captura), g.FirstOrDefault(a => a.Captura)))
                 .Where(c => c.Entrada != null)
@@ -50,10 +56,13 @@ namespace Utilo.Addons.Sound
         {
             if (id == null) return null;
             if (id == Padrao)
-                return Todos.FirstOrDefault(a => a.Captura == captura && a.Padrao);
+                return PadraoDoWindows(captura) is { Cabo: null } p ? p : Todos.FirstOrDefault(a => a.Captura == captura && a.Cabo == null);
             return Todos.FirstOrDefault(a => a.Id == id)
                 ?? (nome == null ? null : Todos.FirstOrDefault(a => a.Captura == captura && a.Nome == nome));
         }
+
+        /// <summary>O aparelho padrão do Windows agora, seja qual for (pode ser uma ponta do cabo).</summary>
+        public Aparelho PadraoDoWindows(bool captura) => Todos.FirstOrDefault(a => a.Captura == captura && a.Padrao);
 
         public Cabo ResolverCabo(string nome) => Cabos.FirstOrDefault(c => c.Nome == nome) ?? Cabos.FirstOrDefault();
 
@@ -81,8 +90,7 @@ namespace Utilo.Addons.Sound
                     }
                     catch (Exception ex) { Falha.Registrar(ex); }   // saiu no meio da leitura
             }
-            // os cabos novos têm uma entrada extra de 16 canais; a comum vem antes
-            return new Catalogo(r.OrderBy(a => a.Nome.Contains("16", StringComparison.Ordinal) && a.Cabo != null).ToList());
+            return new Catalogo(r);
         }
 
         static readonly PropertyKey Barramento = new(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 24);   // PKEY_Device_EnumeratorName
@@ -181,6 +189,46 @@ namespace Utilo.Addons.Sound
             catch (System.IO.IOException ex) { Falha.Registrar(ex); return null; }
         }
 
+        /// <summary>O processo mais alto da árvore ainda com o mesmo executável (os navegadores tocam por um processo filho).</summary>
+        static uint Raiz(Dictionary<uint, Native.Processo> procs, uint pid)
+        {
+            for (int i = 0; i < 32 && procs.TryGetValue(pid, out var p) && p.Pai != pid && procs.TryGetValue(p.Pai, out var pai)
+                 && pai.Exe.Equals(p.Exe, StringComparison.OrdinalIgnoreCase); i++) pid = p.Pai;
+            return pid;
+        }
+
+        /// <summary>
+        /// Os processos a capturar para ter tudo o que os programas tocam nestas saídas, sem repetir nada: ficam de fora os que
+        /// tocam direto em "alvo" (já se ouvem lá), os de "menos", o Utilo e quem o abriu. Quem já estava em "antes" fica até
+        /// fechar: muitos programas largam o som nas pausas, e o começo do próximo se perderia.
+        /// </summary>
+        public static HashSet<uint> ProgramasEm(MMDeviceEnumerator en, ICollection<string> saidas, string alvo, ICollection<string> menos, IEnumerable<uint> antes) =>
+            EscolherProgramas(Native.Processos(), (uint)Environment.ProcessId, Sessoes(en), saidas, alvo, menos, antes);
+
+        internal static HashSet<uint> EscolherProgramas(Dictionary<uint, Native.Processo> procs, uint eu, IEnumerable<(uint Pid, string Aparelho, bool Tocando)> sessoes,
+            ICollection<string> saidas, string alvo, ICollection<string> menos, IEnumerable<uint> antes)
+        {
+            IEnumerable<uint> Acima(uint pid)
+            {
+                for (int i = 0; i < 64 && procs.TryGetValue(pid, out var p) && p.Pai != pid && procs.ContainsKey(p.Pai); i++) yield return pid = p.Pai;
+            }
+            // a captura traz a árvore inteira do processo: a de quem abriu o Utilo (o Explorer) traria o próprio Utilo
+            var fora = Acima(eu).Append(eu).ToHashSet();
+            var r = antes.Where(procs.ContainsKey).ToHashSet();
+            foreach (var (pid, onde, toca) in sessoes)
+            {
+                if (pid == 0 || !procs.ContainsKey(pid)) continue;
+                uint raiz = Raiz(procs, pid);
+                if (onde == alvo && toca) fora.Add(raiz);
+                else if (saidas.Contains(onde)) r.Add(raiz);
+            }
+            bool Menos(uint pid) => menos.Contains(procs[pid].Exe);
+            r.RemoveWhere(p => fora.Contains(p) || Menos(p) || Acima(p).Any(Menos));
+            var todos = r.ToHashSet();
+            r.RemoveWhere(p => Acima(p).Any(todos.Contains));      // já vem na árvore de outro
+            return r;
+        }
+
         /// <summary>
         /// O processo a capturar para um executável: o mais alto da árvore (os navegadores tocam por um processo filho),
         /// de preferência um que já tenha som aberto. 0: o programa não está aberto.
@@ -188,21 +236,14 @@ namespace Utilo.Addons.Sound
         public static uint RaizDoPrograma(MMDeviceEnumerator en, string exe, out HashSet<string> tocaEm)
         {
             var procs = Native.Processos();
-            var com = new List<uint>();
             tocaEm = new HashSet<string>();
-            uint Raiz(uint pid)
-            {
-                for (int i = 0; i < 32 && procs.TryGetValue(pid, out var p) && p.Pai != pid && procs.TryGetValue(p.Pai, out var pai)
-                     && pai.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase); i++) pid = p.Pai;
-                return pid;
-            }
             var deles = new List<(uint raiz, string onde, bool toca)>();
             foreach (var s in Sessoes(en))
                 if (procs.TryGetValue(s.Pid, out var p) && p.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))
-                    deles.Add((Raiz(s.Pid), s.Aparelho, s.Tocando));
+                    deles.Add((Raiz(procs, s.Pid), s.Aparelho, s.Tocando));
             uint raiz = deles.OrderByDescending(d => d.toca).Select(d => d.raiz).FirstOrDefault();
             if (raiz == 0)
-                raiz = procs.Values.Where(p => p.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)).Select(p => Raiz(p.Pid)).FirstOrDefault();
+                raiz = procs.Values.Where(p => p.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)).Select(p => Raiz(procs, p.Pid)).FirstOrDefault();
             // pausado, vale onde ele tem som aberto; tocando, só onde toca (a sessão antiga continua lá depois de trocar de saída)
             bool algum = deles.Any(d => d.raiz == raiz && d.toca);
             foreach (var d in deles) if (d.raiz == raiz && (d.toca || !algum)) tocaEm.Add(d.onde);

@@ -99,8 +99,35 @@
         </Setter>
     </Style>
 
-    <!-- "Adicionar novo": um cartão vazio na grade, depois do último. O contorno quase invisível tem o tamanho dos outros
-         cartões; a área com o ícone e o texto fica 24 px para dentro dos quatro lados -->
+    <!-- número que muda com a roda do mouse (Limitador): a mesma superfície do botão Gravador -->
+    <Style x:Key="CaixaDeRoda" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="SizeNS"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="MinWidth" Value="68"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,8,0"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ValorDoLimitador" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="#E6E6E6"/>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="atencao"><Setter Property="Foreground" Value="#F2C661"/></Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- "Adicionar novo": um lugar vazio na grade, depois do último cartão. Por fora, uma área invisível do tamanho de um cartão
+         (sem fundo: não recebe o mouse); a caixa à vista fica 48 px para dentro dos quatro lados -->
     <Style x:Key="CartaoNovo" TargetType="Button">
         <Setter Property="Foreground" Value="#C8C8C8"/>
         <Setter Property="Focusable" Value="False"/>
@@ -108,8 +135,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border CornerRadius="8" Background="Transparent" BorderBrush="#0AFFFFFF" BorderThickness="1" Padding="24">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#07FFFFFF">
+                    <Border Padding="48">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0AFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </u:HoverBorder>
                     </Border>

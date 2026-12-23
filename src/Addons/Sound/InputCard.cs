@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -28,7 +29,7 @@ namespace Utilo.Addons.Sound
         protected override string Nome()
         {
             var a = Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, true);
-            return Nomes.Curto(a?.Nome ?? C.AparelhoNome) ?? (C.AparelhoId == null ? null : "Microfone padrão");
+            return Nomes.Curto(a?.Nome ?? C.AparelhoNome) ;
         }
 
         protected override (string, bool) Situacao() => C.Medidor.Situacao switch
@@ -46,8 +47,7 @@ namespace Utilo.Addons.Sound
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>
         {
             var cat = Motor.Catalogo;
-            var padrao = cat.Resolver(Catalogo.Padrao, null, true);
-            s.Item("Padrão do Windows", C.AparelhoId == Catalogo.Padrao, () => Usar(Catalogo.Padrao, null), Nomes.Curto(padrao?.Nome) ?? "Nenhum microfone ligado");
+            if (!cat.Microfones.Any()) s.Nota("Nenhum microfone ligado.");
             foreach (var a in cat.Microfones) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome), a.Bluetooth ? "Bluetooth: em uso, o fone perde qualidade" : null);
             s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
         });

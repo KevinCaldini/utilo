@@ -16,7 +16,7 @@
     { ti: 'As três áreas', tx: 'Dispositivo de Entrada é o seu microfone. Entrada Virtual são programas e músicas. Dispositivo de Saída é onde você ouve.', z: .92, c: [430, 279],
       focoEm: t => t < 3.4 ? [12, 48, 415, 272] : t < 6.4 ? [433, 48, 415, 272] : [12, 326, 836, 220] },
     { ti: 'Escolha o microfone', tx: 'Clique no nome do card e escolha o aparelho na lista.', foco: [12, 48, 415, 272], z: 1.42, m: [[0, 330, 330], [1.3, 110, 68], [2.6, 110, 68], [3.4, 120, 147], [9, 120, 147]], q: [1.7, 4.1],
-      por: t => lista(20, 84, 262, 112, abre(t, 1.75, 4.2), linha(24, 90, 254, 'Padrão do Windows', { sob: t > 2.6 && t < 3.1 }) + linha(24, 122, 254, 'HyperX Quadcast', { sob: t > 3.1, certo: true }) + linha(24, 154, 254, 'Webcam C920')) },
+      por: t => lista(20, 84, 262, 112, abre(t, 1.75, 4.2), linha(24, 90, 254, 'Nenhum', { sob: t > 2.6 && t < 3.1 }) + linha(24, 122, 254, 'HyperX Quadcast', { sob: t > 3.1, certo: true }) + linha(24, 154, 254, 'Webcam C920')) },
     { ti: 'Volume', tx: 'Gire a roda do mouse sobre o dial, arraste em volta dele ou clique e digite o valor. Dois cliques voltam ao zero.', foco: [12, 48, 415, 272], z: 1.5, c: [170, 190], m: [[0, 120, 147], [1, 116, 235], [20, 116, 235]], q: [7.3, 7.5],
       e: (t, s) => { s.ganho = Math.round(t < 7.5 ? 18 * ease(t, 1.6, 3.4) - 26 * ease(t, 4.2, 6.2) : -8 * (1 - EO(P(t, 7.5, 7.7)))); s.sobGanho = t > .8; } },
     { ti: 'Noise Gate e Comp', tx: 'O Noise Gate corta o ruído de fundo quando você não está falando. O Comp deixa o volume da voz constante.', foco: [201, 120, 94, 190], z: 1.7, c: [215, 200], m: [[0, 116, 235], [1, 262, 192], [4.2, 262, 192], [4.9, 262, 288], [20, 262, 288]],
@@ -67,7 +67,7 @@
     const fav = D.tx(62, 66, 'Favoritos', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.entrada(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, estrela: true })}</g><g transform="translate(56,334) scale(${k})">${D.saida(0, 0, s)}</g>`;
     const novo = sobNovo ? '#4CC2FF' : '#E6E6E6';
     const ev = D.tx(62, 66, 'Entrada Virtual', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.virtual(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, id: 'EV2', nome: 'Firefox', setaX: 108, estrela, lixo: true, mus: 0, ligaV: 0, grav: 0, med: 0, agu: 0 })}
-      <rect x=".5" y="278.500" width="414" height="271" rx="8" fill="none" stroke="#ffffff0a"/><rect x="25" y="303" width="365" height="222" rx="6" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .03}"/>${D.risco(D.G.nota, 197, 388, novo, 1.3)}${D.tx(207, 434, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
+      <rect x="37.500" y="315.500" width="340" height="164" rx="6" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .04}" stroke="#ffffff" stroke-opacity=".07"/>${D.risco(D.G.nota, 197, 372, novo, 1.3)}${D.tx(207, 418, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
     return `<clipPath id="cp"><rect x="50" y="42" width="810" height="516"/></clipPath><g transform="translate(${(1 - v) * 860},0)"><rect y="42" width="860" height="516" fill="#1B2030"/>${icones}<g clip-path="url(#cp)">${aba < 1 ? cards(-aba * 810, fav) : ''}${aba > 0 ? cards((1 - aba) * 810, ev) : ''}</g></g>`;
   }
 

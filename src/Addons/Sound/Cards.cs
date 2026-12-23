@@ -292,7 +292,7 @@ namespace Utilo.Addons.Sound
                 _b.IsChecked = c.UtiloSound;
                 Cores.Pintar(_info, TextBlock.ForegroundProperty, c.UtiloSound ? Color.FromRgb(0, 0, 0) : Tokens.TextoFraco);
                 var cabo = cat.ResolverCabo(c.CaboId);
-                _info.ToolTip = GuiaDoCabo.Texto(cabo);
+                GuiaDoCabo.Dica(_info, c, cabo);
                 _qual.Visibility = c.UtiloSound && cat.Cabos.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
                 _qual.Content = new TextBlock { Text = cabo?.Nome ?? "", TextTrimming = TextTrimming.CharacterEllipsis };
             }
@@ -342,11 +342,22 @@ namespace Utilo.Addons.Sound
             return i > 0 ? a.Nome[..i] : a.Nome;
         }
 
-        public static string Texto(Cabo c) => c == null
-            ? "Jogos, Discord e chamadas recebem a mixagem por um microfone virtual (VB-CABLE).\nAtive em \"Ativar microfone virtual\"."
-            : $"Jogos, Discord e chamadas recebem a mixagem:\nneles, escolha o microfone \"{Ponta(c.Saida, "CABLE Output")}\"."
-              + (Renomeado(c.Saida) ? "\nÉ o CABLE Output do VB-CABLE, com o nome do Utilo Sound." : "\nClique para ver as duas pontas e os nomes.")
-              + $"\nNa saída padrão do Windows, deixe o seu fone: com \"{Ponta(c.Entrada, "CABLE Input")}\",\no som do PC só chega a ele se passar por um Dispositivo de Saída (S1).";
+        /// <summary>A dica do "i" de um cartão, no mesmo modelo da do Solo e do Mudo. Só é refeita quando o texto muda (pode estar aberta).</summary>
+        public static void Dica(FrameworkElement i, Canal canal, Cabo c)
+        {
+            string mic = $"\"{Ponta(c?.Saida, "CABLE Output")}\"", som = $"\"{Ponta(c?.Entrada, "CABLE Input")}\"";
+            bool saida = canal.Tipo == TipoCanal.Saida;
+            string texto = saida ? "O microfone virtual liga o Utilo Sound aos outros programas, nos dois sentidos."
+                : $"Manda o som de {canal.Id} para o microfone virtual, que jogos, Discord e chamadas escutam.";
+            string discord = $"No Discord ou no jogo, escolha o microfone {mic}.";
+            var passos = c == null ? new[] { "Clique em \"Ativar microfone virtual\", no alto da tela.", saida ? "Volte aqui para ver como usar." : "Ligue o Utilo Sound neste card." }
+                : new[] { saida ? "Ligue o Utilo Sound no card do microfone ou da música." : "Ligue o Utilo Sound neste card.", discord,
+                          $"Para ouvir o PC por aqui, escolha {som} como saída do Windows e o seu fone no S1 (Dispositivo de Saída). Sem ele no S1, o som não chega ao fone." };
+            string chave = texto + string.Concat(passos);
+            if (Equals(i.Tag, chave)) return;
+            i.Tag = chave;
+            Kit.Dica(i, "Utilo Sound", texto, passos);
+        }
 
         /// <summary>O cabo está no Windows com os nomes de fábrica, ou com os nossos invertidos por uma versão antiga: troca, uma vez por sessão, sem perguntar nada.</summary>
         public static void Conferir()
@@ -385,7 +396,7 @@ namespace Utilo.Addons.Sound
             s.Par(NomesDoCabo.Microfone, "CABLE Output");
             s.Par(NomesDoCabo.Reproducao, "CABLE Input");
             s.Nota($"No Discord e nos jogos, em Dispositivo de entrada, escolha \"{Ponta(c?.Saida, "CABLE Output")}\".");
-            s.Nota($"Não use \"{Ponta(c?.Entrada, "CABLE Input")}\" como saída padrão do Windows: o som do PC iria para o cabo e pararia de chegar ao seu fone, a não ser que um Dispositivo de Saída (S1) o mande de volta.");
+            s.Nota($"Com \"{Ponta(c?.Entrada, "CABLE Input")}\" como saída do Windows, o som do PC só chega ao fone pelo Dispositivo de Saída (S1). Quem ouve o microfone virtual também recebe esse som.");
             if (c == null) return;
             if (temOriginais)
             {

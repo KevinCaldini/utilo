@@ -433,7 +433,7 @@ namespace Utilo.Addons
             try
             {
                 int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int cantos = Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref cantos, 4);
+                int cantos = _mica ? Tokens.CantosGrandes : Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref cantos, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);
@@ -446,7 +446,8 @@ namespace Utilo.Addons
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
             // a sombra vem do arredondamento (Tokens.Cantos): o pequeno, dos menus do sistema, some antes de chegar à barra
-            // de tarefas; o grande desenha uma sombra de ~70 px que escurecia a barra. O estilo da janela não muda isso.
+            // de tarefas; o grande (só na janela com Mica) desenha uma de ~70 px, que passa por trás da barra porque o painel fica
+            // abaixo dela. O estilo da janela não muda isso.
             int style = GetWindowLong(h, -16);
             style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
             // solta: com menu do sistema e minimizar (o clique no botão da barra minimiza e restaura) e sem WS_POPUP, que

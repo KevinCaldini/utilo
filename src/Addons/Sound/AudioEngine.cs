@@ -12,7 +12,7 @@ namespace Utilo.Addons.Sound
     /// fecha só o necessário para chegar lá. Dormente de verdade: sem painel aberto e sem nenhuma rota tocando, não existe
     /// linha, aparelho aberto nem aviso do Windows registrado.
     /// </summary>
-    public static class Motor
+    public static partial class Motor
     {
         /// <summary>O que cada cartão pede, sem nenhuma ligação com os objetos da interface.</summary>
         sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa,
@@ -66,13 +66,13 @@ namespace Utilo.Addons.Sound
                             mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos), c.Medidor);
                 }).ToArray(),
                 m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(),
-                    new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo), c.Medidor)).ToArray(),
+                    new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo, Db.Linear(c.Teto)), c.Medidor)).ToArray(),
                 m.Gravar.ToArray(), Visivel);
             Acordar();
             if (Visivel) MedidorFisico.Ligar(); else MedidorFisico.Desligar();
         }
 
-        /// <summary>O aparelho físico de cada cartão de saída agora (o "Padrão do Windows" já resolvido). Qualquer linha pode chamar.</summary>
+        /// <summary>O aparelho físico de cada cartão de saída agora Qualquer linha pode chamar.</summary>
         internal static List<(string Aparelho, Medidor Medidor)> SaidasFisicas()
         {
             var cat = _catalogo;
@@ -87,7 +87,7 @@ namespace Utilo.Addons.Sound
         static bool Precisa(Plano p)
         {
             if (p == null) return false;
-            if (p.Visivel || _gravarEm != null) return true;
+            if (p.Visivel || _gravarEm != null || WindowsNoCabo(p)) return true;
             bool Tem(string id) => p.Fontes.Any(f => f.Id == id && TemOrigem(f));
             return p.Fontes.Any(f => f.UtiloSound && TemOrigem(f)) || p.Saidas.Any(s => s.AparelhoId != null && s.Monitora.Any(Tem));
         }
@@ -99,7 +99,7 @@ namespace Utilo.Addons.Sound
         {
             lock (_trava)
             {
-                if (_controle == null && Precisa(_plano) && !_parar)
+                if (_controle == null && _plano != null && (_conferir || Precisa(_plano)) && !_parar)
                 {
                     _controle = new Thread(Controle) { IsBackground = true, Name = "Utilo Sound controle" };
                     _controle.SetApartmentState(ApartmentState.MTA);
@@ -109,7 +109,7 @@ namespace Utilo.Addons.Sound
             _sinal.Set();
         }
 
-        public static void Ligar() => _parar = false;
+        public static void Ligar() { _parar = false; Vigiar(); }
 
         /// <summary>Solta tudo (a extensão parou). Uma gravação em andamento é fechada direito.</summary>
         public static void Parar()
@@ -118,6 +118,7 @@ namespace Utilo.Addons.Sound
             Thread t;
             lock (_trava) { _parar = true; t = _controle; }
             _sinal.Set();
+            PararVigia();
             if (t != null && !t.Join(8000)) Shell.Log("som: o controle não parou a tempo");
             _gravarEm = null; _plano = null;
         }
@@ -171,9 +172,9 @@ namespace Utilo.Addons.Sound
                     var p = _plano;
                     if (_reler)
                     {
-                        _reler = false;
+                        _reler = _conferir = false;
                         var novo = Sound.Catalogo.Ler(en);
-                        _castigo.Clear();                 // algo mudou: vale tentar já
+                        _castigo.Clear(); _capturaRecusada = false;    // algo mudou: vale tentar já
                         if (!CatalogoLido || !novo.Igual(_catalogo)) { _catalogo = novo; Avisar(); }
                     }
                     try { Conciliar(en, p); } catch (Exception ex) { Falha.Registrar(ex); }
@@ -183,9 +184,9 @@ namespace Utilo.Addons.Sound
                     else if (Environment.TickCount64 - ocioso > 4000)
                     {
                         // ninguém precisa de nada há 4 s: a linha termina (a próxima mudança a recria)
-                        lock (_trava) if (!Precisa(_plano)) { _controle = null; return; }
+                        lock (_trava) if (!_conferir && !Precisa(_plano)) { _controle = null; return; }
                     }
-                    _sinal.WaitOne(ocioso != 0 ? 1000 : p is { Visivel: true } || Faltando ? 1500 : 3000);
+                    _sinal.WaitOne(ocioso != 0 ? 1000 : _porPrograma ? 700 : p is { Visivel: true } || Faltando ? 1500 : 3000);
                     // junta as mudanças que chegam em rajada (aparelho entrando, dial girando)
                     if (_reler) Thread.Sleep(120);
                 }
@@ -236,9 +237,16 @@ namespace Utilo.Addons.Sound
             // 1. de onde vem cada fonte agora (chave do aparelho, processo ou arquivo)
             var origem = new Dictionary<string, Origem>();
             foreach (var f in fontes.Where(f => f.Fonte != FonteVirtual.Sistema || f.Tipo != TipoCanal.Virtual)) origem[f.Id] = Descobrir(en, cat, f, p);
-            var padrao = cat.Resolver(Sound.Catalogo.Padrao, null, false);
+            var padrao = cat.PadraoDoWindows(false);
             bool tocaNoPadrao = TocaNoPadrao(cat, padrao, fontes, saidas, origem);
             foreach (var f in fontes.Where(f => !origem.ContainsKey(f.Id))) origem[f.Id] = OuvirTudo(f, padrao, tocaNoPadrao);
+            // o Windows tocando no cabo: esse som vai para o primeiro cartão de saída
+            var travessia = p == null ? null : Atravessar(en, cat, fontes, saidas, origem);
+            if (travessia != null)
+            {
+                fontes = fontes.Concat(travessia.Fontes.Select(x => x.Fonte)).ToArray();
+                foreach (var (f, o) in travessia.Fontes) origem[f.Id] = o;
+            }
 
             // 2. destinos querendo som e as ligações de cada um
             var rotas = new Dictionary<string, List<(string Fonte, int Ordem)>>();
@@ -257,6 +265,7 @@ namespace Utilo.Addons.Sound
                     if (o.TocaEm != null && o.TocaEm.Contains(a.Id)) { repetido.Add(s.Monitora[i]); continue; }  // já se ouve ali: dobraria o som
                     lista.Add((s.Monitora[i], i));
                 }
+                if (travessia?.Saida == s.Id) foreach (var (f, _) in travessia.Fontes) lista.Add((f.Id, s.Monitora.Length));
                 if (lista.Count == 0) { Situar(s.Medidor, Situacao.Parado); continue; }
                 string k = "saida|" + s.Id + "|" + a.Id;
                 rotas[k] = lista; ajuste[k] = s.Ajuste;
@@ -264,9 +273,8 @@ namespace Utilo.Addons.Sound
             }
             foreach (var f in fontes)
             {
-                if (!f.UtiloSound || origem[f.Id].Chave == null) continue;
-                var c = cat.ResolverCabo(f.Cabo);
-                if (c == null || c.Nome == origem[f.Id].Cabo) continue;
+                var c = f.UtiloSound ? cat.ResolverCabo(f.Cabo) : null;
+                if (!VaiAoCabo(f, origem[f.Id], c)) continue;
                 string k = "cabo|" + c.Entrada.Id;
                 if (!rotas.TryGetValue(k, out var l)) { rotas[k] = l = new(); ajuste[k] = AjusteSaida.Neutro; cria[k] = () => new DestinoAparelho(c.Entrada.Id) { Chave = k }; }
                 l.Add((f.Id, l.Count));
@@ -452,6 +460,7 @@ namespace Utilo.Addons.Sound
         {
             Tirar(k, fo);
             Punir(k);
+            if (fo is FonteCaptura and not FonteSistema && fo.Chave == IdDaTravessia && fo.Motivo == Situacao.Erro) _capturaRecusada = true;
             Situar(fo.Medidor, fo.Motivo);
             // arquivo não tenta de novo sozinho: acabou, sumiu ou está ilegível
             if (fo is FonteArquivo) { var id = fo.Chave; _tela?.BeginInvoke(() => Terminou?.Invoke(id)); }

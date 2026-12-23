@@ -10,9 +10,9 @@ using NAudio.Wave;
 
 namespace Utilo.Addons.Sound
 {
-    public sealed record AjusteSaida(float Ganho, bool Mono, bool Eq, double Graves, double Medios, double Agudos, ModoSaida Modo)
+    public sealed record AjusteSaida(float Ganho, bool Mono, bool Eq, double Graves, double Medios, double Agudos, ModoSaida Modo, float Teto)
     {
-        public static readonly AjusteSaida Neutro = new(1, false, false, 0, 0, 0, ModoSaida.Normal);
+        public static readonly AjusteSaida Neutro = new(1, false, false, 0, 0, 0, ModoSaida.Normal, Limitador.TetoPadrao);
     }
 
     /// <summary>Quem recebe som: soma as ligações, aplica o ajuste final e o limitador.</summary>
@@ -58,7 +58,7 @@ namespace Utilo.Addons.Sound
             if (a.Mono) Juntar(saida, quadros, nc);
             _eq.Processar(saida, quadros, a.Eq ? a.Graves : 0, a.Eq ? a.Medios : 0, a.Eq ? a.Agudos : 0);
             _ganho.Aplicar(saida, quadros, nc, a.Ganho, Taxa);
-            float red = _lim.Processar(saida, quadros);
+            float red = _lim.Processar(saida, quadros, a.Teto);
             if (Medidor != null) { Medidor.Limite(red); Niveis.Medir(saida, quadros, nc, Medidor); }
         }
 

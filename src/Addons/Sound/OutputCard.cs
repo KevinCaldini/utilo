@@ -13,10 +13,11 @@ namespace Utilo.Addons.Sound
         readonly RotaryDial _ganho;
         readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mudo, _eq, _mono;
-        const double Barra = 30, VaoDasBarras = 6;
+        const double Barra = 30, VaoDasBarras = 6, VaoDoSelo = 8;
         readonly BarrasDeNivel _barras = new(true) { Vao = VaoDasBarras };
         readonly TextBlock _estado = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        readonly TextBlock _pico = new() { FontSize = 12 }, _limite = new() { FontSize = 12, MinWidth = 44 };
+        readonly TextBlock _pico = new() { Text = Kit.SemSom, FontSize = 12, MinWidth = 58, VerticalAlignment = VerticalAlignment.Center };
+        readonly CaixaDoLimitador _teto = new();
         readonly Button _modo, _monitorar;
         readonly Grid _bandas;
         TextBlock _info;
@@ -44,15 +45,18 @@ namespace Utilo.Addons.Sound
             _mono = Mono(s => C.Mono = s);
 
             // o estado, as duas barras deitadas e os números numa caixa só, que ocupa o meio do cartão
-            var numeros = Kit.Colunas("*", "Auto");
-            numeros.Children.Add(Rotulado("Pico", _pico)); numeros.Children.Add(Kit.Em(Rotulado("Limitador", _limite), 1));
+            // os dois números juntos, a partir do começo das barras
+            var numeros = Kit.Fila(Rotulado("Pico", _pico), Rotulado("Limitador", _teto));
+            ((FrameworkElement)numeros.Children[1]).Margin = new Thickness(14, 0, 0, 0);
+            numeros.Margin = new Thickness(Barra + VaoDoSelo, 0, 0, 0); numeros.HorizontalAlignment = HorizontalAlignment.Left;
+            _teto.Mudou += x => { C.Teto = x; Mudou(); };
             // cada barra com o selo do lado dela; em janela baixa, são elas que cedem altura
             var barras = Kit.Colunas("Auto", "*");
             barras.MaxHeight = 2 * Barra + VaoDasBarras; barras.Margin = new Thickness(0, 10, 0, 10);
             foreach (var h in new[] { new GridLength(1, GridUnitType.Star), new GridLength(VaoDasBarras), new GridLength(1, GridUnitType.Star) }) barras.RowDefinitions.Add(new RowDefinition { Height = h });
             barras.Children.Add(Selo("L", "Lado esquerdo do fone")); barras.Children.Add(Kit.Em(Selo("R", "Lado direito do fone"), 0, 2));
             Grid.SetRowSpan(_barras, 3); barras.Children.Add(Kit.Em(_barras, 1));
-            var dentro = new Grid { MaxHeight = 2 * Barra + VaoDasBarras + 20 + 36 };
+            var dentro = new Grid { MaxHeight = 2 * Barra + VaoDasBarras + 20 + 44 };
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) dentro.RowDefinitions.Add(new RowDefinition { Height = h });
             dentro.Children.Add(_estado); dentro.Children.Add(Kit.Em(barras, 0, 1)); dentro.Children.Add(Kit.Em(numeros, 0, 2));
             var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(20, 0, 20, 0), MaxHeight = 168, Child = dentro };
@@ -121,23 +125,23 @@ namespace Utilo.Addons.Sound
         {
             var b = new Border
             {
-                Width = Barra, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0), ToolTip = dica,
+                Width = Barra, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, VaoDoSelo, 0), ToolTip = dica,
                 Child = new TextBlock { Text = letra, FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             Cores.Pintar(b, BackgroundProperty, Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)); Cores.Pintar(b, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
             return b;
         }
 
-        static StackPanel Rotulado(string nome, TextBlock valor)
+        static StackPanel Rotulado(string nome, UIElement valor)
         {
-            var r = Kit.Texto(nome, "Rotulo"); r.Margin = new Thickness(0, 0, 8, 0);
+            var r = Kit.Texto(nome, "Rotulo"); r.Margin = new Thickness(0, 0, 8, 0); r.VerticalAlignment = VerticalAlignment.Center;
             return Kit.Fila(r, valor);
         }
 
         protected override string Nome()
         {
             var a = Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, false);
-            return Nomes.Curto(a?.Nome ?? C.AparelhoNome) ?? (C.AparelhoId == null ? null : "Saída padrão");
+            return Nomes.Curto(a?.Nome ?? C.AparelhoNome) ;
         }
 
         Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, false);
@@ -151,7 +155,7 @@ namespace Utilo.Addons.Sound
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 320, s =>
         {
             var cat = Motor.Catalogo;
-            s.Item("Padrão do Windows", C.AparelhoId == Catalogo.Padrao, () => Usar(Catalogo.Padrao, null), Nomes.Curto(cat.Resolver(Catalogo.Padrao, null, false)?.Nome) ?? "Nenhuma saída ligada");
+            if (!cat.Saidas.Any()) s.Nota("Nenhuma saída ligada.");
             foreach (var a in cat.Saidas.OrderBy(a => a.Cabo != null)) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome), GuiaDoCabo.Nosso(a));
             s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
         });
@@ -163,9 +167,9 @@ namespace Utilo.Addons.Sound
             base.Atualizar();
             _ganho.Valor = C.Ganho; _graves.Valor = C.Graves; _medios.Valor = C.Medios; _agudos.Valor = C.Agudos;
             _mudo.IsChecked = C.Mudo; _eq.IsChecked = C.Eq; _mono.IsChecked = C.Mono;
-            _bandas.Opacity = C.Eq ? 1 : 0.5;
+            _bandas.Opacity = C.Eq ? 1 : 0.5; _teto.Valor = C.Teto;
             _modo.Content = Escolha("Modo", Modos.First(m => m.Modo == C.Modo).Nome);
-            _info.ToolTip = GuiaDoCabo.Texto(Motor.Catalogo.ResolverCabo(null));
+            GuiaDoCabo.Dica(_info, C, Motor.Catalogo.ResolverCabo(null));
             var n = C.Monitora.Count;
             _monitorar.Content = Escolha("Monitorar", n == 0 ? "Nada" : string.Join(", ", C.Monitora));
             Estado();
@@ -197,9 +201,8 @@ namespace Utilo.Addons.Sound
             if ((_desde += dt) < 0.25) return;
             _desde = 0;
             string t = _maior <= 0.001f ? Kit.SemSom : Kit.Decibeis(Db.De(_maior), "0.0");
-            string r = _reduz <= 0.01f ? Kit.SemSom : Kit.Decibeis(Db.De(1 - _reduz), "0.0");
             if (_pico.Text != t) _pico.Text = t;
-            if (_limite.Text != r) _limite.Text = r;
+            _teto.Agindo = _reduz > 0.01f;
             if (_windowsToca != _doWindows > 0.001f) { _windowsToca = !_windowsToca; Estado(); }
             _maior = _reduz = _doWindows = 0;
         }

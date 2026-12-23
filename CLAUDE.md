@@ -91,7 +91,9 @@ tooltip, aviso, espiadinha e popup solto na tela.
   e opacidade .16 (escuro) / .08 (claro).
 - O painel preso à barra fica **abaixo dela** na ordem das janelas (`PanelWindow.BringToFront` já faz isso): o que sobrar de
   sombra embaixo fica atrás da barra.
-- Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture), que não são popups.
+- Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture), que não são popups, e o
+  **Utilo Sound**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece
+  4 px (quase sem sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -106,7 +108,7 @@ ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mant�
 desenha o X do Windows por cima), desliga o título que o Windows escreve em preto por trás do cabeçalho
 (`SetWindowThemeAttribute`, `WTNCA_NODRAWCAPTION`) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 75 % da altura
 da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo). Só nela, o cartão tem
-raio 8 e padding 16. A borda e os cantos da janela são os do Windows (`Tokens.Cantos`): uma borda própria por dentro, com
+raio 8 e padding 16. A borda e os cantos da janela são os do Windows (`Tokens.CantosGrandes`, 8 px): uma borda própria por dentro, com
 raio maior que o do recorte do DWM, deixa um canto quadrado sobrando atrás do arredondado.
 Cores: o Sound cuida do próprio tema (`Cores.cs`). A tela é escrita nas cores escuras e pintada por recurso
 (`Cores.Pintar`), cada cor com o seu par claro; trocar o tema troca os recursos, inclusive nas páginas fora da tela. A
@@ -125,6 +127,15 @@ o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função 
 O ícone (i) abre `installer/videos/sound-tutorial.mp4` dentro da janela. Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
 "Todo o áudio do computador" nunca volta para a saída padrão, e o microfone Bluetooth só abre quando o som dele vai para
 algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
+As listas de aparelho não têm "Padrão do Windows", só "Nenhum" e os aparelhos de verdade (`Mesa.FixarPadrao` converte quem tinha
+o padrão salvo). A saída "Alto-falantes" de um microfone USB é a saída de fone dele: não esconda.
+**Travessia do cabo** (`CableBridge.cs`): com o cabo como saída padrão do Windows, o motor leva o som ao primeiro Dispositivo de
+Saída com aparelho de verdade, também com o painel fechado. Nunca para uma ponta do cabo, e nunca ouvindo a CABLE Output enquanto
+o próprio Utilo toca no cabo (a voz voltaria ao fone): nesse caso ouve programa por programa. Com a mesa parada fica só o aviso
+do Windows de troca da saída padrão registrado (`Vigiar`), sem linha nem timer.
+Microfone sempre em modo compartilhado e com o bloco comum de 10 ms: pedir blocos curtos (`IAudioClient3`) muda o ritmo do
+aparelho para todos os programas que gravam dele. O Utilo Sound nunca troca o microfone padrão do Windows nem o mudo dele.
+O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Dica`/`Kit.Explicar`, que fixam as duas.
 
 | Token | Valor |
 |---|---|

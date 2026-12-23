@@ -22,6 +22,8 @@ namespace Utilo.Addons
         /// pequeno traz a sombra quase nula dos menus (acaba em ~12 px, antes da barra de tarefas); o grande (2), uma de ~70 px.
         /// </summary>
         public const int Cantos = 3;
+        /// <summary>DWMWCP_ROUND (8 px, com a sombra de janela do Windows): só na janela grande do Utilo Sound, a pedido do Kevin.</summary>
+        public const int CantosGrandes = 2;
         public const double Largura = 460;
         public const double Distancia = 12;     // da borda da área de trabalho
 

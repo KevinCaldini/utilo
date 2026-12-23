@@ -13,6 +13,7 @@ namespace Utilo.Addons.Sound
         {
             Shell.LogName = "sound";
             Store.Load();
+            Motor.Mudou += FixarPadrao;
             Motor.Ligar();
             // o que estava indo para o microfone virtual ou sendo monitorado continua valendo depois de reiniciar o PC
             Motor.Visivel = false;
@@ -23,8 +24,17 @@ namespace Utilo.Addons.Sound
         {
             _janela?.Encerrar();
             _janela = null;
+            Motor.Mudou -= FixarPadrao;
             Motor.Parar();
             Store.Flush();
+        }
+
+        /// <summary>Assim que o Windows diz quais aparelhos existem, os "Padrão do Windows" guardados viram o aparelho de verdade.</summary>
+        static void FixarPadrao()
+        {
+            if (!Store.Mesa.FixarPadrao(Motor.Catalogo)) return;
+            Motor.Aplicar(Store.Mesa);
+            Store.Touch();
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho).</summary>

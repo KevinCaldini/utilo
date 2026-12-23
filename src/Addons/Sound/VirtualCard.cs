@@ -136,7 +136,7 @@ namespace Utilo.Addons.Sound
         void Montar(Suspensa s, System.Collections.Generic.List<Programa> programas)
         {
             s.Item(TudoNome, C.Fonte == FonteVirtual.Sistema, () => Usar(() => C.Fonte = FonteVirtual.Sistema),
-                "O que toca em " + (Nomes.Curto(Motor.Catalogo.Resolver(Catalogo.Padrao, null, false)?.Nome) ?? "nenhuma saída"), Kit.Glifo(Icone.Computador, 15));
+                "O que toca em " + (Nomes.Curto(Motor.Catalogo.PadraoDoWindows(false)?.Nome) ?? "nenhuma saída"), Kit.Glifo(Icone.Computador, 15));
             s.Titulo("Programas com som", programas == null ? null : Recarregar(s));
             if (programas == null) s.Nota("Procurando…");
             else if (programas.Count == 0) s.Nota("Nenhum programa com som aberto agora.");
