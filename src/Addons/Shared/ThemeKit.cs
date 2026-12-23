@@ -44,6 +44,7 @@ namespace Utilo.Addons
         public static Color ToLight(Color c)
         {
             byte a = c.A;
+            if (a == 0) return c;   // transparente continua transparente (virava um véu quase invisível em volta dos botões)
             // azul de acento (escuro → claro do Windows 11)
             switch ((c.R << 16) | (c.G << 8) | c.B)
             {

@@ -1,0 +1,408 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using NAudio.CoreAudioApi;
+
+namespace Utilo.Addons.Sound
+{
+    /// <summary>
+    /// O maestro: recebe da interface uma fotografia do que se quer (<see cref="Plano"/>) e, numa linha própria, abre e
+    /// fecha só o necessário para chegar lá. Dormente de verdade: sem painel aberto e sem nenhuma rota tocando, não existe
+    /// linha, aparelho aberto nem aviso do Windows registrado.
+    /// </summary>
+    public static class Motor
+    {
+        /// <summary>O que cada cartão pede, sem nenhuma ligação com os objetos da interface.</summary>
+        sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa,
+                                  string Arquivo, bool Tocando, bool Repetir, int Taxa, bool UtiloSound, string Cabo, AjusteFonte Ajuste, Medidor Medidor);
+        sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, AjusteSaida Ajuste, Medidor Medidor);
+        sealed record Plano(PedidoFonte[] Fontes, PedidoSaida[] Saidas, string[] Gravar, bool Visivel);
+
+        const string ChaveGravacao = "gravacao";
+        static readonly AutoResetEvent _sinal = new(false);
+        static readonly object _trava = new();
+        static Thread _controle;
+        static volatile Plano _plano;
+        static volatile bool _parar, _reler;
+        static volatile Catalogo _catalogo = Sound.Catalogo.Vazio;
+        static volatile string _gravarEm;             // arquivo pedido (nulo: não gravar)
+        static volatile bool _gravacaoPausada;
+        static volatile DestinoGravacao _gravacao;
+
+        public static Catalogo Catalogo => _catalogo;
+        public static bool Visivel { get; set; }
+
+        /// <summary>Aparelhos ou situação de algum cartão mudaram. Chega na linha da interface.</summary>
+        public static event Action Mudou;
+        /// <summary>O arquivo do cartão (id) chegou ao fim.</summary>
+        public static event Action<string> Terminou;
+        /// <summary>A gravação parou sozinha (disco cheio, limite de tamanho).</summary>
+        public static event Action<string, string> GravacaoParou;
+
+        static System.Windows.Threading.Dispatcher _tela;
+        static bool _avisado;
+
+        // ---------------- lado da interface ----------------
+
+        /// <summary>Leva o estado atual da mesa ao motor. Barato: pode ser chamado a cada passo de um dial.</summary>
+        public static void Aplicar(Mesa m)
+        {
+            _tela ??= System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            var fontes = m.Canais.Where(c => c.Tipo != TipoCanal.Saida).ToList();
+            bool solo = fontes.Any(c => c.Solo);
+            _plano = new Plano(
+                fontes.Select(c =>
+                {
+                    bool mic = c.Tipo == TipoCanal.Entrada, cala = c.Mudo || (solo && !c.Solo);
+                    return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.Arquivo, c.Tocando, c.Repetir, c.Taxa,
+                        c.UtiloSound, c.CaboId,
+                        new AjusteFonte(cala ? 0 : Db.Linear(c.Ganho), c.Mono, mic ? c.Gate : 0, mic ? c.Comp : 0,
+                            mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos, mic ? c.TeclaFalar : 0, c.TeclaFalarMods), c.Medidor);
+                }).ToArray(),
+                m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(),
+                    new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo), c.Medidor)).ToArray(),
+                m.Gravar.ToArray(), Visivel);
+            Acordar();
+        }
+
+        /// <summary>Algo na mesa precisa do motor mesmo com o painel fechado?</summary>
+        static bool Precisa(Plano p)
+        {
+            if (p == null) return false;
+            if (p.Visivel || _gravarEm != null) return true;
+            bool Tem(string id) => p.Fontes.Any(f => f.Id == id && TemOrigem(f));
+            return p.Fontes.Any(f => f.UtiloSound && TemOrigem(f)) || p.Saidas.Any(s => s.AparelhoId != null && s.Monitora.Any(Tem));
+        }
+
+        static bool TemOrigem(PedidoFonte f) => f.Tipo == TipoCanal.Entrada || f.Fonte == FonteVirtual.Cabo ? f.AparelhoId != null
+            : f.Fonte == FonteVirtual.Programa ? f.Programa != null : f.Fonte == FonteVirtual.Arquivo && f.Arquivo != null && f.Tocando;
+
+        static void Acordar()
+        {
+            lock (_trava)
+            {
+                if (_controle == null && Precisa(_plano) && !_parar)
+                {
+                    _controle = new Thread(Controle) { IsBackground = true, Name = "Utilo Sound controle" };
+                    _controle.SetApartmentState(ApartmentState.MTA);
+                    _controle.Start();
+                }
+            }
+            _sinal.Set();
+        }
+
+        public static void Ligar() => _parar = false;
+
+        /// <summary>Solta tudo (a extensão parou). Uma gravação em andamento é fechada direito.</summary>
+        public static void Parar()
+        {
+            Thread t;
+            lock (_trava) { _parar = true; t = _controle; }
+            _sinal.Set();
+            if (t != null && !t.Join(8000)) Shell.Log("som: o controle não parou a tempo");
+            _gravarEm = null; _plano = null;
+        }
+
+        // ---------------- gravação ----------------
+
+        public static bool Gravando => _gravarEm != null;
+        public static double SegundosGravados => _gravacao?.Segundos ?? 0;
+        public static readonly Medidor NivelGravacao = new();
+        public static void Gravar(string arquivo) { _gravacaoPausada = false; NivelGravacao.Zerar(); _gravarEm = arquivo; Acordar(); }
+        public static void PausarGravacao(bool sim) { _gravacaoPausada = sim; if (_gravacao is { } g) g.Pausado = sim; }
+        public static bool GravacaoPausada => _gravacaoPausada;
+
+        /// <summary>Termina a gravação; "pronto" chega na linha da interface com o arquivo fechado.</summary>
+        public static void PararGravacao(Action pronto) { _aoFechar = pronto; _gravarEm = null; _sinal.Set(); }
+        static volatile Action _aoFechar;
+
+        // ---------------- linha de controle ----------------
+
+        static readonly Dictionary<string, Fonte> _fontes = new();
+        static readonly Dictionary<string, Destino> _destinos = new();
+        /// <summary>Quem falhou há pouco: quando tentar de novo e quanto esperar da próxima vez.</summary>
+        static readonly Dictionary<string, (long Quando, int Espera)> _castigo = new();
+        static readonly Dictionary<string, (uint Pid, HashSet<string> Onde, long Lido)> _programas = new();
+
+        static readonly object _execucao = new();
+
+        static void Controle()
+        {
+            // uma linha de controle por vez: a que está saindo termina de soltar tudo antes da próxima começar
+            lock (_execucao) Comandar();
+        }
+
+        static void Comandar()
+        {
+            MMDeviceEnumerator en = null;
+            MMDeviceNotificationClient avisos = null;
+            try
+            {
+                en = new MMDeviceEnumerator();
+                avisos = en.CreateNotificationClient(false);
+                void Reler() { _reler = true; _sinal.Set(); }
+                avisos.DeviceStateChanged += (_, __) => Reler();
+                avisos.DeviceAdded += (_, __) => Reler();
+                avisos.DeviceRemoved += (_, __) => Reler();
+                avisos.DefaultDeviceChanged += (_, __) => Reler();
+                _reler = true;
+                long ocioso = 0;
+                while (!_parar)
+                {
+                    var p = _plano;
+                    if (_reler)
+                    {
+                        _reler = false;
+                        var novo = Sound.Catalogo.Ler(en);
+                        _castigo.Clear();                 // algo mudou: vale tentar já
+                        if (!novo.Igual(_catalogo)) { _catalogo = novo; Avisar(); }
+                    }
+                    try { Conciliar(en, p); } catch (Exception ex) { Falha.Registrar(ex); }
+
+                    if (Precisa(p) || _gravacao != null || _aoFechar != null) ocioso = 0;
+                    else if (ocioso == 0) ocioso = Environment.TickCount64;
+                    else if (Environment.TickCount64 - ocioso > 4000)
+                    {
+                        // ninguém precisa de nada há 4 s: a linha termina (a próxima mudança a recria)
+                        lock (_trava) if (!Precisa(_plano)) { _controle = null; return; }
+                    }
+                    _sinal.WaitOne(ocioso != 0 ? 1000 : p is { Visivel: true } || Faltando ? 1500 : 3000);
+                    // junta as mudanças que chegam em rajada (aparelho entrando, dial girando)
+                    if (_reler) Thread.Sleep(120);
+                }
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+            finally
+            {
+                try { Conciliar(en, null); } catch (Exception ex) { Falha.Registrar(ex); }
+                avisos?.Dispose();
+                en?.Dispose();
+                _castigo.Clear(); _programas.Clear();
+                lock (_trava) if (_controle == Thread.CurrentThread) _controle = null;
+            }
+        }
+
+        static bool Faltando => _castigo.Count > 0;
+
+        static void Avisar()
+        {
+            if (_avisado) return;
+            _avisado = true;
+            _tela?.BeginInvoke(() => { _avisado = false; Mudou?.Invoke(); }, System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        static void Situar(Medidor m, Situacao s, string detalhe = null)
+        {
+            if (m == null || (m.Situacao == s && m.Detalhe == detalhe)) return;
+            m.Mudar(s, detalhe);
+            if (s != Situacao.Ativo) m.Zerar();
+            Avisar();
+        }
+
+        /// <summary>Compara o que se quer com o que está aberto e acerta a diferença.</summary>
+        static void Conciliar(MMDeviceEnumerator en, Plano p)
+        {
+            var cat = _catalogo;
+            var saidas = p?.Saidas ?? Array.Empty<PedidoSaida>();
+            var fontes = p?.Fontes ?? Array.Empty<PedidoFonte>();
+
+            // 1. de onde vem cada fonte agora (chave do aparelho, processo ou arquivo)
+            var origem = new Dictionary<string, Origem>();
+            foreach (var f in fontes) origem[f.Id] = Descobrir(en, cat, f, p);
+
+            // 2. destinos querendo som e as ligações de cada um
+            var rotas = new Dictionary<string, List<(string Fonte, int Ordem)>>();
+            var cria = new Dictionary<string, Func<Destino>>();
+            var ajuste = new Dictionary<string, AjusteSaida>();
+            var repetido = new HashSet<string>();
+            foreach (var s in saidas)
+            {
+                var a = cat.Resolver(s.AparelhoId, s.AparelhoNome, false);
+                if (a == null) { Situar(s.Medidor, s.AparelhoId == null ? Situacao.SemFonte : Situacao.Desconectado); continue; }
+                var lista = new List<(string, int)>();
+                for (int i = 0; i < s.Monitora.Length; i++)
+                {
+                    if (!origem.TryGetValue(s.Monitora[i], out var o) || o.Chave == null) continue;
+                    if (a.Cabo != null && a.Cabo == o.Cabo) continue;                    // o cabo ouviria a si mesmo
+                    if (o.TocaEm != null && o.TocaEm.Contains(a.Id)) { repetido.Add(s.Monitora[i]); continue; }  // já se ouve ali: dobraria o som
+                    lista.Add((s.Monitora[i], i));
+                }
+                if (lista.Count == 0) { Situar(s.Medidor, Situacao.Parado); continue; }
+                string k = "saida|" + s.Id + "|" + a.Id;
+                rotas[k] = lista; ajuste[k] = s.Ajuste;
+                cria[k] = () => new DestinoAparelho(a.Id) { Chave = k, Medidor = s.Medidor };
+            }
+            foreach (var f in fontes)
+            {
+                if (!f.UtiloSound || origem[f.Id].Chave == null) continue;
+                var c = cat.ResolverCabo(f.Cabo);
+                if (c == null || c.Nome == origem[f.Id].Cabo) continue;
+                string k = "cabo|" + c.Entrada.Id;
+                if (!rotas.TryGetValue(k, out var l)) { rotas[k] = l = new(); ajuste[k] = AjusteSaida.Neutro; cria[k] = () => new DestinoAparelho(c.Entrada.Id) { Chave = k }; }
+                l.Add((f.Id, l.Count));
+            }
+            string gravar = _parar ? null : _gravarEm;
+            if (gravar != null && p != null)
+            {
+                var l = new List<(string, int)>();
+                foreach (var id in p.Gravar) if (origem.TryGetValue(id, out var o) && o.Chave != null) l.Add((id, l.Count));
+                string k = ChaveGravacao + "|" + gravar;
+                rotas[k] = l; ajuste[k] = AjusteSaida.Neutro;
+                cria[k] = () => _gravacao = new DestinoGravacao(gravar) { Chave = k, Medidor = NivelGravacao, Pausado = _gravacaoPausada };
+            }
+
+            // 3. fontes necessárias: com o painel aberto, todas (os medidores vivem); senão, só as que chegam a algum lugar
+            var usadas = rotas.Values.SelectMany(l => l).Select(r => r.Fonte).ToHashSet();
+            var quer = new Dictionary<string, PedidoFonte>();
+            foreach (var f in fontes)
+                if (origem[f.Id].Chave != null && (p.Visivel || usadas.Contains(f.Id))) quer[f.Id + "|" + origem[f.Id].Chave] = f;
+
+            foreach (var (k, fo) in _fontes.ToList())
+                if (!quer.ContainsKey(k)) Tirar(k, fo);
+                else if (fo.Morreu) Enterrar(k, fo);
+            foreach (var (k, de) in _destinos.ToList())
+                if (!rotas.ContainsKey(k) || de.Morreu) Tirar(k, de);
+
+            foreach (var (k, f) in quer)
+            {
+                if (_fontes.TryGetValue(k, out var viva))
+                {
+                    viva.Ajuste = f.Ajuste;
+                    if (viva is FonteArquivo fa) fa.Repetir = f.Repetir;
+                    if (viva.Taxa > 0) { _castigo.Remove(k); Situar(f.Medidor, Situacao.Ativo, repetido.Contains(f.Id) ? "repetido" : null); }
+                    continue;
+                }
+                if (DeCastigo(k)) continue;
+                var nova = origem[f.Id].Criar();
+                nova.Ajuste = f.Ajuste; nova.Avisar = () => _sinal.Set();
+                _fontes[k] = nova;
+                nova.Iniciar(f.Id);
+            }
+            foreach (var (k, fazer) in cria)
+            {
+                if (_destinos.TryGetValue(k, out var vivo)) { vivo.Ajuste = ajuste[k]; if (vivo.Taxa > 0) { _castigo.Remove(k); Situar(vivo.Medidor, Situacao.Ativo); } continue; }
+                if (DeCastigo(k)) continue;
+                var novo = fazer();
+                novo.Ajuste = ajuste[k]; novo.Avisar = () => _sinal.Set();
+                _destinos[k] = novo;
+                novo.Iniciar(k.Split('|')[0]);
+            }
+
+            // 4. ligações
+            foreach (var (k, de) in _destinos)
+            {
+                if (de.Taxa == 0) continue;
+                var tem = _elosDe.TryGetValue(k, out var e) ? e : _elosDe[k] = new();
+                var certas = new HashSet<Fonte>();
+                foreach (var (id, ordem) in rotas[k])
+                {
+                    if (!quer.ContainsKey(id + "|" + origem[id].Chave) || !_fontes.TryGetValue(id + "|" + origem[id].Chave, out var fo) || fo.Taxa == 0) continue;
+                    certas.Add(fo);
+                    if (tem.TryGetValue(fo, out var ja) && ja.Ordem == ordem) continue;
+                    ja?.Fechar();
+                    var elo = de is DestinoGravacao ? new Elo(fo.Taxa, de.Taxa, ordem, 0.08) : new Elo(fo.Taxa, de.Taxa, ordem);
+                    tem[fo] = elo;
+                    // primeiro quem lê, depois quem escreve
+                    de.Elos = de.Elos.Where(x => !x.Morto).Append(elo).ToArray();
+                    fo.Elos = fo.Elos.Where(x => x != ja).Append(elo).ToArray();
+                }
+                foreach (var (fo, elo) in tem.ToList())
+                    if (!certas.Contains(fo)) { elo.Fechar(); tem.Remove(fo); fo.Elos = fo.Elos.Where(x => x != elo).ToArray(); }
+                if (de.Elos.Any(x => x.Morto)) de.Elos = de.Elos.Where(x => !x.Morto).ToArray();
+            }
+
+            foreach (var k in _castigo.Keys.Where(k => !quer.ContainsKey(k) && !cria.ContainsKey(k)).ToList()) _castigo.Remove(k);
+            if (gravar == null && _aoFechar is { } pronto) { _aoFechar = null; _tela?.BeginInvoke(pronto); }
+        }
+
+        static readonly Dictionary<string, Dictionary<Fonte, Elo>> _elosDe = new();
+
+        /// <summary>De onde a fonte vem agora. Chave nula: não dá para abrir (a situação já foi avisada).</summary>
+        sealed record Origem(string Chave, Func<Fonte> Criar = null, string Cabo = null, HashSet<string> TocaEm = null);
+        static readonly Origem Nenhuma = new(null);
+
+        static Origem Descobrir(MMDeviceEnumerator en, Catalogo cat, PedidoFonte f, Plano p)
+        {
+            var m = f.Medidor;
+            if (f.Tipo == TipoCanal.Entrada || f.Fonte == FonteVirtual.Cabo)
+            {
+                var a = cat.Resolver(f.AparelhoId, f.AparelhoNome, true);
+                if (a == null) { Situar(m, f.AparelhoId == null ? Situacao.SemFonte : Situacao.Desconectado); return Nenhuma; }
+                return new Origem("mic|" + a.Id, () => new FonteCaptura(a.Id) { Chave = f.Id, Medidor = m }, a.Cabo);
+            }
+            if (f.Fonte == FonteVirtual.Programa && f.Programa != null)
+            {
+                bool alguemOuve = p.Visivel || f.UtiloSound || _gravarEm != null || p.Saidas.Any(s => s.Monitora.Contains(f.Id));
+                if (!alguemOuve) return Nenhuma;
+                long agora = Environment.TickCount64;
+                if (!_programas.TryGetValue(f.Programa, out var pr) || agora - pr.Lido > 1400)
+                {
+                    uint pid = Sound.Catalogo.RaizDoPrograma(en, f.Programa, out var onde);
+                    // enquanto o processo de antes existir, fica nele (não pula entre janelas do mesmo programa)
+                    _programas[f.Programa] = pr = (pid, onde, agora);
+                }
+                if (pr.Pid == 0) { Situar(m, Situacao.Aguardando); return Nenhuma; }
+                uint alvo = pr.Pid;
+                return new Origem("prog|" + alvo + "|" + f.Taxa, () => new FontePrograma(alvo, f.Taxa) { Chave = f.Id, Medidor = m }, null, pr.Onde);
+            }
+            if (f.Fonte == FonteVirtual.Arquivo && f.Arquivo != null)
+            {
+                // arquivo que falhou continua mostrando o motivo até a pessoa tocar de novo ou trocar
+                if (!f.Tocando) { if (m.Situacao is not (Situacao.Erro or Situacao.SemFonte)) Situar(m, Situacao.Parado); return Nenhuma; }
+                return new Origem("arq|" + f.Taxa + "|" + f.Arquivo, () => new FonteArquivo(f.Arquivo, f.Taxa, f.Repetir, m.Posicao) { Chave = f.Id, Medidor = m });
+            }
+            Situar(m, Situacao.SemFonte);
+            return Nenhuma;
+        }
+
+        static bool DeCastigo(string k) => _castigo.TryGetValue(k, out var c) && Environment.TickCount64 < c.Quando;
+
+        static void Punir(string k)
+        {
+            int espera = _castigo.TryGetValue(k, out var c) ? Math.Min(15000, c.Espera * 2) : 1000;
+            _castigo[k] = (Environment.TickCount64 + espera, espera);
+        }
+
+        static void Tirar(string k, Fonte fo)
+        {
+            fo.Elos = Array.Empty<Elo>();
+            foreach (var t in _elosDe.Values) if (t.Remove(fo, out var elo)) elo.Fechar();
+            _fontes.Remove(k);
+            fo.Encerrar();
+            fo.Medidor.Zerar();
+        }
+
+        /// <summary>A fonte morreu sozinha: fim do arquivo, aparelho desplugado ou erro.</summary>
+        static void Enterrar(string k, Fonte fo)
+        {
+            Tirar(k, fo);
+            Punir(k);
+            Situar(fo.Medidor, fo.Motivo);
+            // arquivo não tenta de novo sozinho: acabou, sumiu ou está ilegível
+            if (fo is FonteArquivo) { var id = fo.Chave; _tela?.BeginInvoke(() => Terminou?.Invoke(id)); }
+        }
+
+        static void Tirar(string k, Destino de)
+        {
+            if (_elosDe.Remove(k, out var t))
+                foreach (var (fo, elo) in t) fo.Elos = fo.Elos.Where(x => x != elo).ToArray();
+            _destinos.Remove(k);
+            bool morto = de.Morreu;
+            if (morto) { Punir(k); Situar(de.Medidor, de.Motivo); }
+            de.Encerrar();
+            de.Medidor?.Zerar();
+            if (de is DestinoGravacao g)
+            {
+                _gravacao = null;
+                if (morto && _gravarEm != null)
+                {
+                    _gravarEm = null;
+                    string erro = g.Lotou ? "lotou" : g.Erro ?? "erro";
+                    _tela?.BeginInvoke(() => GravacaoParou?.Invoke(g.Arquivo, erro));
+                }
+            }
+        }
+    }
+}

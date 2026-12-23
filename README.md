@@ -40,6 +40,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Colar print como arquivo | Ctrl + V numa pasta cria um .png com a imagem copiada. Atalho: Ctrl + V. |
 | Cópia confiável | Copie arquivos com pausa, sem parar nos erros e com conferência. Atalho: Ctrl + Shift + V. |
 | Microfone na barra de tarefas | Volume, mudo e troca da entrada de áudio perto do relógio. |
+| Utilo Sound | Mesa de som: microfones, programas e arquivos de áudio saindo onde você quiser, com gravador. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |

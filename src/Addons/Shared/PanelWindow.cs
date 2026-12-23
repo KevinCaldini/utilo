@@ -36,13 +36,24 @@ namespace Utilo.Addons
         public bool IsOpen => IsVisible && !_closing;
         public event Action Hidden;
 
-        public PanelWindow()
+        /// <summary>Sobe no meio da barra de tarefas em vez de no canto do relógio (painéis largos).</summary>
+        public bool Centralizado { get; set; }
+        /// <summary>Preso pela pessoa (alfinete): perder o foco não fecha.</summary>
+        public bool Fixo { get; set; }
+        readonly bool _solta;
+
+        public PanelWindow() : this(false) { }
+
+        /// <param name="solta">Janela solta, com botão na barra de tarefas (minimiza e restaura): não desce ao perder o foco
+        /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
+        public PanelWindow(bool solta)
         {
+            _solta = solta;
             WindowStyle = WindowStyle.SingleBorderWindow;
             AllowsTransparency = false;
             Background = Brushes.Transparent;
-            ShowInTaskbar = false;
-            Topmost = true;
+            ShowInTaskbar = solta;
+            Topmost = !solta;
             ResizeMode = ResizeMode.NoResize;
             Width = Tokens.Largura;
             UseLayoutRounding = true;
@@ -61,7 +72,7 @@ namespace Utilo.Addons
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
-                SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+                if (!solta) SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
                 // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
                 RenderKit.AplicarModo(this);
@@ -130,6 +141,37 @@ namespace Utilo.Addons
         }
 
         /// <summary>
+        /// Janela solta: aparece em (x, y) (pixels da tela; nulo ou fora dos monitores: no meio da área de trabalho) com a
+        /// altura pedida.
+        /// </summary>
+        public void ShowSolta(double? x, double? y, double height)
+        {
+            _closing = false;
+            if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; BringToFront(); return; }
+            GetCursorPos(out _anchor);
+            Height = height;
+            if (x is double px && y is double py)
+            {
+                // o monitor pode ter saído desde a última vez: precisa sobrar um pedaço do cabeçalho para arrastar
+                var alvo = new POINT { X = (int)px + 80, Y = (int)py + 20 };
+                var tela = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(alvo.X, alvo.Y)).WorkingArea;
+                if (tela.Contains(alvo.X, alvo.Y)) _anchor = alvo; else x = null;
+            }
+            bool novo = Abrir();
+            UpdateLayout();
+            double sc = Scale(_anchor);
+            var wa = WorkArea();
+            int tx = x is double ax ? (int)ax : wa.Left + (int)((wa.Width - ActualWidth * sc) / 2);
+            int ty = y is double ay && x != null ? (int)ay : wa.Top + (int)((wa.Height - ActualHeight * sc) / 2);
+            SetWindowPos(Handle, Topmost ? new IntPtr(-1) : IntPtr.Zero, tx, ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            void Entrar() { Activate(); BringToFront(); _host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160))); }
+            if (novo) Revelar(Entrar); else Entrar();
+        }
+
+        /// <summary>Canto da janela agora, em pixels da tela (nulo: escondida ou minimizada).</summary>
+        public (int X, int Y)? Canto => IsVisible && WindowState == WindowState.Normal && GetWindowRect(Handle, out var r) ? (r.Left, r.Top) : null;
+
+        /// <summary>
         /// Abre escondida (cloak) se ainda não estava na tela: o conteúdo volta ao estado inteiro (Preparar) e a janela
         /// só aparece em <see cref="Revelar"/>, com um quadro de verdade desenhado. Devolve se acabou de abrir.
         /// </summary>
@@ -191,6 +233,8 @@ namespace Utilo.Addons
         public void HidePanel()
         {
             if (!IsVisible || _closing) return;
+            // ainda escondida, esperando o primeiro quadro: some direto (a entrada, chegando depois, prenderia o painel aberto)
+            if (_cancelarRevelar != null) { HideNow(); return; }
             _closing = true;
             double sc = Scale(_anchor);
             int px = (int)Math.Round((ActualHeight + Gap) * sc);
@@ -225,7 +269,7 @@ namespace Utilo.Addons
                 _guard.Tick += (s, e) =>
                 {
                     if (!IsVisible) { _guard.Stop(); return; }
-                    if (_closing || _animating || Hold > 0 || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
+                    if (_closing || _animating || Fixo || Hold > 0 || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
                     var fg = GetForegroundWindow();
                     if (fg != Handle && !OwnsWindow(fg)) HidePanel();
                 };
@@ -242,7 +286,7 @@ namespace Utilo.Addons
 
         void OnDeactivated()
         {
-            if (Hold > 0 || _closing) return;
+            if (_solta || Fixo || Hold > 0 || _closing) return;
             if ((DateTime.Now - _shownAt).TotalMilliseconds < 350)
             {
                 Dispatcher.BeginInvoke(new Action(() => { if (!_closing && IsVisible) { Activate(); SetForegroundWindow(Handle); } }), DispatcherPriority.Input);
@@ -251,7 +295,7 @@ namespace Utilo.Addons
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 var fg = GetForegroundWindow();
-                if (Hold > 0 || _closing || !IsVisible || fg == Handle || OwnsWindow(fg)) return;
+                if (Fixo || Hold > 0 || _closing || !IsVisible || fg == Handle || OwnsWindow(fg)) return;
                 HidePanel();
             }), DispatcherPriority.Background);
         }
@@ -302,10 +346,10 @@ namespace Utilo.Addons
             var b = screen.Bounds;
             double sc = Scale(_anchor);
             int w = (int)Math.Round(ActualWidth * sc), hgt = (int)Math.Round(ActualHeight * sc), gap = (int)Math.Round(Gap * sc);
-            int x = wa.Right - gap - w;
+            int x = Centralizado ? wa.Left + (wa.Width - w) / 2 : wa.Right - gap - w;
             char edge = TaskbarEdge(screen);
             int y = edge == 'T' ? wa.Top + gap : wa.Bottom - gap - hgt;
-            if (edge == 'L') x = wa.Left + gap;
+            if (edge == 'L' && !Centralizado) x = wa.Left + gap;
             if (y < wa.Top) y = wa.Top;
             _tx = x; _ty = y;
         }
@@ -393,7 +437,9 @@ namespace Utilo.Addons
             // e não a sombra grande e escura de janela ativa
             int style = GetWindowLong(h, -16);
             style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
-            style |= unchecked((int)0x80000000);
+            // solta: com menu do sistema e minimizar (o clique no botão da barra minimiza e restaura) e sem WS_POPUP, que
+            // estoura uma conta do WindowChrome do WPF ao minimizar
+            style |= _solta ? 0x00080000 | 0x00020000 : unchecked((int)0x80000000);
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             _acrilico = ok;
@@ -403,7 +449,15 @@ namespace Utilo.Addons
         bool _acrilico;
 
         // pelo processador o WPF não desenha transparência sobre o acrílico: aí o fundo é o sólido (com o conteúdo por cima)
-        void Fundo() => _surface.Background = Tokens.Pincel(_acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? Tokens.Superficie : Tokens.SuperficieSolida);
+        // só mexe quando muda: no tema claro o Utilo já converteu esta cor, e pintar de novo a cada abertura a escureceria
+        Color? _corFundo;
+        void Fundo()
+        {
+            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? Tokens.Superficie : Tokens.SuperficieSolida;
+            if (_corFundo == c) return;
+            _corFundo = c;
+            _surface.Background = Tokens.Pincel(c);
+        }
 
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }

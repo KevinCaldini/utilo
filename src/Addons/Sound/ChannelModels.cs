@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+
+namespace Utilo.Addons.Sound
+{
+    public enum TipoCanal { Entrada, Virtual, Saida }
+    public enum FonteVirtual { Nenhuma, Programa, Arquivo, Cabo }
+    public enum ModoSaida { Normal, MixDown, StereoRepeat, UpMix, InverterLR, Composite }
+
+    /// <summary>
+    /// Um cartão do mixer (E1, EV1, S1...). Só a linha da interface lê e muda; o motor recebe uma cópia imutável
+    /// (<see cref="Retrato"/>), nunca este objeto.
+    /// </summary>
+    public sealed class Canal
+    {
+        public const double GanhoMin = -60, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10;
+
+        public int Numero { get; set; }
+        public TipoCanal Tipo { get; set; }
+        public bool Favorito { get; set; }
+
+        /// <summary>Aparelho escolhido; nulo: o padrão do Windows. O nome fica guardado para quando ele estiver desligado.</summary>
+        public string AparelhoId { get; set; }
+        public string AparelhoNome { get; set; }
+
+        public double Ganho { get; set; }
+        public bool Mono { get; set; }
+        public bool Solo { get; set; }
+        public bool Mudo { get; set; }
+
+        // microfone
+        public double Gate { get; set; }
+        public double Comp { get; set; }
+        /// <summary>Apertar para falar: código da tecla (0: desligado).</summary>
+        public int TeclaFalar { get; set; }
+        public int TeclaFalarMods { get; set; }
+
+        // microfone e entrada virtual: manda para o microfone virtual (VB-CABLE)
+        public bool UtiloSound { get; set; }
+        /// <summary>Cabo escolhido quando há mais de um (nulo: o primeiro).</summary>
+        public string CaboId { get; set; }
+
+        // equalizador (entrada virtual e saída)
+        public double Graves { get; set; }
+        public double Medios { get; set; }
+        public double Agudos { get; set; }
+
+        // entrada virtual
+        public FonteVirtual Fonte { get; set; }
+        public string Programa { get; set; }        // nome do executável, sem .exe
+        public string ProgramaNome { get; set; }
+        public string Arquivo { get; set; }
+        public bool Repetir { get; set; } = true;
+        public int Taxa { get; set; } = 48000;
+
+        // saída
+        public bool Eq { get; set; }
+        public ModoSaida Modo { get; set; }
+        public List<string> Monitora { get; set; } = new();
+
+        /// <summary>Tocando agora (arquivo). Não é guardado: o Utilo nunca abre tocando sozinho.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public bool Tocando { get; set; }
+        /// <summary>Níveis e situação, escritos pelo motor. Dura enquanto o cartão existir.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public Medidor Medidor { get; } = new();
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string Id => (Tipo switch { TipoCanal.Entrada => "E", TipoCanal.Virtual => "EV", _ => "S" }) + Numero;
+
+        /// <summary>Há algo escolhido para entrar por este cartão?</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool TemFonte => Tipo switch
+        {
+            TipoCanal.Entrada => AparelhoId != null,
+            TipoCanal.Virtual => Fonte switch { FonteVirtual.Programa => Programa != null, FonteVirtual.Arquivo => Arquivo != null, FonteVirtual.Cabo => AparelhoId != null, _ => false },
+            _ => false,
+        };
+
+        /// <summary>O primeiro cartão de cada tipo é permanente.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public bool Permanente => Numero == 1;
+
+        /// <summary>Volta dial, equalizador, Noise Gate, Comp e botões ao padrão (aparelho, arquivo e rotas ficam).</summary>
+        public void Redefinir()
+        {
+            Ganho = Gate = Comp = Graves = Medios = Agudos = 0;
+            Mono = Solo = Mudo = UtiloSound = Eq = false;
+            Modo = ModoSaida.Normal;
+        }
+
+        internal void Conferir()
+        {
+            static double F(double v, double min, double max) => double.IsFinite(v) ? Math.Clamp(v, min, max) : 0;
+            Ganho = F(Ganho, GanhoMin, GanhoMax);
+            Gate = F(Gate, 0, GateMax); Comp = F(Comp, 0, CompMax);
+            Graves = F(Graves, -EqMax, EqMax); Medios = F(Medios, -EqMax, EqMax); Agudos = F(Agudos, -EqMax, EqMax);
+            if (Taxa != 44100) Taxa = 48000;
+            if (!Enum.IsDefined(Modo)) Modo = ModoSaida.Normal;
+            if (!Enum.IsDefined(Fonte)) Fonte = FonteVirtual.Nenhuma;
+            Monitora ??= new();
+        }
+    }
+
+    /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
+    public sealed class Mesa
+    {
+        public const int VersaoAtual = 1, Limite = 16;
+
+        public int Versao { get; set; } = VersaoAtual;
+        public List<Canal> Canais { get; set; } = new();
+        public bool Fixado { get; set; }
+        public bool Solta { get; set; }
+        public double? X { get; set; }
+        public double? Y { get; set; }
+        /// <summary>O que o Gravador grava (ids dos cartões) e o formato ("wav" ou "mp3").</summary>
+        public List<string> Gravar { get; set; } = new() { "E1", "EV1" };
+        public string FormatoGravacao { get; set; } = "wav";
+
+        public IEnumerable<Canal> De(TipoCanal t) => Canais.Where(c => c.Tipo == t).OrderBy(c => c.Numero);
+        public Canal Achar(string id) => Canais.FirstOrDefault(c => c.Id == id);
+
+        public Canal Adicionar(TipoCanal t)
+        {
+            var usados = Canais.Where(c => c.Tipo == t).Select(c => c.Numero).ToHashSet();
+            if (usados.Count >= Limite) return null;
+            int n = 1;
+            while (usados.Contains(n)) n++;
+            var novo = new Canal { Tipo = t, Numero = n };
+            Canais.Add(novo);
+            return novo;
+        }
+
+        /// <summary>Apaga o cartão e tudo o que apontava para ele. O primeiro de cada tipo não sai.</summary>
+        public bool Apagar(Canal c)
+        {
+            if (c.Permanente || !Canais.Remove(c)) return false;
+            foreach (var s in Canais) s.Monitora.Remove(c.Id);
+            Gravar.Remove(c.Id);
+            return true;
+        }
+
+        /// <summary>Deixa a configuração lida em ordem: valores nos limites, os três permanentes presentes, sem repetidos.</summary>
+        internal void Conferir()
+        {
+            Canais ??= new(); Gravar ??= new();
+            Canais = Canais.Where(c => c != null && c.Numero is >= 1 and <= Limite && Enum.IsDefined(c.Tipo))
+                           .GroupBy(c => c.Id).Select(g => g.First()).ToList();
+            foreach (var t in new[] { TipoCanal.Entrada, TipoCanal.Virtual, TipoCanal.Saida })
+                if (!Canais.Any(c => c.Tipo == t && c.Numero == 1))
+                {
+                    var c = new Canal { Tipo = t, Numero = 1, Favorito = true };
+                    if (t != TipoCanal.Virtual) c.AparelhoId = Catalogo.Padrao;
+                    // o microfone não entra no Monitorar sozinho: nas caixas daria microfonia
+                    if (t == TipoCanal.Saida) c.Monitora.Add("EV1");
+                    Canais.Add(c);
+                }
+            var ids = Canais.Where(c => c.Tipo != TipoCanal.Saida).Select(c => c.Id).ToHashSet();
+            foreach (var c in Canais) { c.Conferir(); c.Monitora = c.Monitora.Where(ids.Contains).Distinct().ToList(); }
+            Gravar = Gravar.Where(ids.Contains).Distinct().ToList();
+            if (FormatoGravacao != "mp3") FormatoGravacao = "wav";
+            if (X is double x && !double.IsFinite(x)) X = null;
+            if (Y is double y && !double.IsFinite(y)) Y = null;
+            Versao = VersaoAtual;
+        }
+    }
+
+    /// <summary>
+    /// Lê e grava a <see cref="Mesa"/>. Cada mudança só marca que há o que gravar; o disco é tocado uma vez, numa tarefa
+    /// de fundo, 700 ms depois da última (girar um dial não grava a cada passo).
+    /// </summary>
+    public static class Store
+    {
+        static readonly object _disco = new();
+        static DispatcherTimer _espera;
+        static bool _pendente;
+        static long _pedido, _gravado;
+
+        public static Mesa Mesa { get; private set; } = new();
+        static string Arquivo => Path.Combine(Disk.AppData("Sound"), "config.json");
+
+        public static void Load()
+        {
+            Mesa = Disk.Load<Mesa>(Arquivo) ?? new Mesa();
+            Mesa.Conferir();
+        }
+
+        public static void Touch()
+        {
+            _pendente = true;
+            if (_espera == null)
+            {
+                _espera = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
+                _espera.Tick += (_, __) => { _espera.Stop(); Gravar(false); };
+            }
+            _espera.Stop();
+            _espera.Start();
+        }
+
+        /// <summary>Grava já o que falta (a extensão vai parar).</summary>
+        public static void Flush()
+        {
+            _espera?.Stop();
+            _espera = null;
+            Gravar(true);
+        }
+
+        static void Gravar(bool agora)
+        {
+            if (!_pendente) return;
+            _pendente = false;
+            string texto = JsonSerializer.Serialize(Mesa, new JsonSerializerOptions { WriteIndented = true });
+            long n = ++_pedido;
+            void Escrever()
+            {
+                lock (_disco)
+                {
+                    if (n <= _gravado) return; // uma gravação mais nova já passou na frente
+                    try { Disk.WriteAtomic(Arquivo, texto); _gravado = n; }
+                    catch (Exception ex) { Falha.Registrar(ex); }
+                }
+            }
+            if (agora) Escrever(); else Task.Run(Escrever);
+        }
+    }
+}
