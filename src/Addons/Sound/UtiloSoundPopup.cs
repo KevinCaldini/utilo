@@ -19,8 +19,17 @@ namespace Utilo.Addons.Sound
         {
             public SoundWindow(bool solta) : base(solta, mica: true)
             {
-                Title = "Utilo Sound"; Centralizado = true;
+                Title = NaBarraDeTarefas.Nome; Centralizado = true;
+                _barra = new NaBarraDeTarefas(this);
                 Resources[Cores.Marca] = new Action(Tema);
+            }
+
+            readonly NaBarraDeTarefas _barra;
+
+            protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+            {
+                base.OnClosing(e);
+                if (!e.Cancel) _barra.Dispose();
             }
 
             void Tema() { Cores.Conferir(); Retemar(); }

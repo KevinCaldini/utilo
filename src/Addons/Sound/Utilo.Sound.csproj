@@ -31,6 +31,7 @@
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
     <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
     <EmbeddedResource Include="SoundTheme.xaml" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-sound.ico" LogicalName="utilo-sound.ico" />
   </ItemGroup>
   <ItemGroup>
     <!-- WASAPI (captura, por programa, saída) e Media Foundation (mp3, wav, flac, m4a): só código gerenciado -->

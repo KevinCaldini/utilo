@@ -13,10 +13,10 @@ namespace Utilo.Addons.Sound
         readonly RotaryDial _ganho;
         readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mudo, _eq, _mono;
-        const double Barra = 30, VaoDasBarras = 6, VaoDoSelo = 8;
+        const double Barra = 30, VaoDasBarras = 6, VaoDoSelo = 8, Vao = 10;
         readonly BarrasDeNivel _barras = new(true) { Vao = VaoDasBarras };
         readonly TextBlock _estado = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        readonly TextBlock _pico = new() { Text = Kit.SemSom, FontSize = 12, MinWidth = 58, VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBlock _pico = Kit.Fixos(new TextBlock { Text = Kit.SemSom, FontSize = 12, Width = 64, VerticalAlignment = VerticalAlignment.Center });
         readonly CaixaDoLimitador _teto = new();
         readonly Button _modo, _monitorar;
         readonly Grid _bandas;
@@ -45,21 +45,26 @@ namespace Utilo.Addons.Sound
             _mono = Mono(s => C.Mono = s);
 
             // o estado, as duas barras deitadas e os números numa caixa só, que ocupa o meio do cartão
-            // os dois números juntos, a partir do começo das barras
-            var numeros = Kit.Fila(Rotulado("Pico", _pico), Rotulado("Limitador", _teto));
-            ((FrameworkElement)numeros.Children[1]).Margin = new Thickness(14, 0, 0, 0);
-            numeros.Margin = new Thickness(Barra + VaoDoSelo, 0, 0, 0); numeros.HorizontalAlignment = HorizontalAlignment.Left;
+            // o rodapé: o Pico na linha dos selos L e R, o Limitador na ponta das barras. As larguras são fixas, então nada anda
+            // quando o número muda
+            var numeros = Kit.Colunas("Auto", "*", "Auto");
+            numeros.Margin = new Thickness(0, Vao, 0, 0);
+            numeros.Children.Add(Rotulado("Pico", _pico)); numeros.Children.Add(Kit.Em(Rotulado("Limitador", _teto), 2));
+            var rodape = new StackPanel(); rodape.Children.Add(Kit.Divisor()); rodape.Children.Add(numeros);
             _teto.Mudou += x => { C.Teto = x; Mudou(); };
             // cada barra com o selo do lado dela; em janela baixa, são elas que cedem altura
             var barras = Kit.Colunas("Auto", "*");
-            barras.MaxHeight = 2 * Barra + VaoDasBarras; barras.Margin = new Thickness(0, 10, 0, 10);
+            barras.MaxHeight = 2 * Barra + VaoDasBarras; barras.Margin = new Thickness(0, Vao, 0, Vao);
             foreach (var h in new[] { new GridLength(1, GridUnitType.Star), new GridLength(VaoDasBarras), new GridLength(1, GridUnitType.Star) }) barras.RowDefinitions.Add(new RowDefinition { Height = h });
             barras.Children.Add(Selo("L", "Lado esquerdo do fone")); barras.Children.Add(Kit.Em(Selo("R", "Lado direito do fone"), 0, 2));
             Grid.SetRowSpan(_barras, 3); barras.Children.Add(Kit.Em(_barras, 1));
-            var dentro = new Grid { MaxHeight = 2 * Barra + VaoDasBarras + 20 + 44 };
+            // a soma exata das três linhas: em janela alta a caixa para aqui, com a mesma folga em volta de tudo
+            _estado.Height = 17;
+            const double Alto = 17 + Vao + 2 * Barra + VaoDasBarras + Vao + 1 + Vao + 24;
+            var dentro = new Grid { MaxHeight = Alto };
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) dentro.RowDefinitions.Add(new RowDefinition { Height = h });
-            dentro.Children.Add(_estado); dentro.Children.Add(Kit.Em(barras, 0, 1)); dentro.Children.Add(Kit.Em(numeros, 0, 2));
-            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(20, 0, 20, 0), MaxHeight = 168, Child = dentro };
+            dentro.Children.Add(_estado); dentro.Children.Add(Kit.Em(barras, 0, 1)); dentro.Children.Add(Kit.Em(rodape, 0, 2));
+            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 14), Margin = new Thickness(20, 0, 20, 0), MaxHeight = Alto + 26, Child = dentro };
             Cores.Pintar(nivel, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(nivel, BorderBrushProperty, Tokens.CartaoBorda);
 
             // três círculos iguais, encostados na direita como o dial de ganho na esquerda
@@ -134,8 +139,10 @@ namespace Utilo.Addons.Sound
 
         static StackPanel Rotulado(string nome, UIElement valor)
         {
-            var r = Kit.Texto(nome, "Rotulo"); r.Margin = new Thickness(0, 0, 8, 0); r.VerticalAlignment = VerticalAlignment.Center;
-            return Kit.Fila(r, valor);
+            var r = Kit.Texto(nome, "Rotulo"); r.FontSize = 12; r.Margin = new Thickness(0, 0, 8, 0); r.VerticalAlignment = VerticalAlignment.Center;
+            // a mesma altura nos dois, a da caixinha: os quatro textos ficam na mesma linha, sem meio pixel de diferença
+            var f = Kit.Fila(r, valor); f.Height = 24;
+            return f;
         }
 
         protected override string Nome()

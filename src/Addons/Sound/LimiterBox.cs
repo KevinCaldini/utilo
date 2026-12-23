@@ -23,9 +23,9 @@ namespace Utilo.Addons.Sound
             Kit.Estilo(this, "CaixaDeRoda");
             Content = _t;
             SmoothWheel.SetOwnWheel(this, true);
-            Kit.Dica(this, "Limitador", "O volume máximo do que o Utilo Sound toca nesta saída. Nada passa dele, nem um grito no microfone.",
-                "Com o mouse em cima do número, gire a roda para subir ou descer.", "Perto de 0 dB, ele só evita que o som distorça.",
-                "Desça, por exemplo até −12 dB, para proteger os ouvidos.");
+            Kit.Dica(this, "Limitador", "O volume máximo do que o Utilo Sound toca nesta saída, de −24 a +20 dB.",
+                "Com o mouse em cima do número, gire a roda para subir ou descer.", "Até 0 dB, nada passa dele, nem um grito no microfone.",
+                "Acima de 0 dB, ele deixa o som passar mais alto, e pode distorcer.");
         }
 
         public double Valor

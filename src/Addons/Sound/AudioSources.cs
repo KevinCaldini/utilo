@@ -144,9 +144,10 @@ namespace Utilo.Addons.Sound
             for (int i = 0; i < n; i++)
             {
                 float v = b[i];
+                if (t == Tipo.Real32) { ((float*)p)[i] = v; continue; }
+                v = v > 1 ? 1 : v < -1 ? -1 : v;      // um limitador acima de 0 dB deixa passar de 1, e o inteiro daria a volta
                 switch (t)
                 {
-                    case Tipo.Real32: ((float*)p)[i] = v; break;
                     case Tipo.Int16: ((short*)p)[i] = (short)(v * 32767f); break;
                     case Tipo.Int24: { int x = (int)(v * 8388607f); p[i * 3] = (byte)x; p[i * 3 + 1] = (byte)(x >> 8); p[i * 3 + 2] = (byte)(x >> 16); break; }
                     default: ((int*)p)[i] = (int)(v * 2147483520f); break;

@@ -124,7 +124,8 @@ dois, e `NomesDoCabo` ainda reconhece e conserta esse caso. É só o nome do apa
 é documentada. O driver nunca é alterado e a pessoa pode voltar aos nomes.
 Dicas: o WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela; `Kit.FecharDicas(raiz)` fecha na hora em que
 o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função na raiz.
-O ícone (i) abre `installer/videos/sound-tutorial.mp4` dentro da janela. Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
+O botão **Tutorial**, ao lado de Modo avançado, abre `installer/videos/sound-tutorial.mp4` dentro da janela; os botões com texto do
+cabeçalho têm a mesma altura (`AlturaDoCabecalho`, no `SoundTheme.xaml`). Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
 "Todo o áudio do computador" nunca volta para a saída padrão, e o microfone Bluetooth só abre quando o som dele vai para
 algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
 As listas de aparelho não têm "Padrão do Windows", só "Nenhum" e os aparelhos de verdade (`Mesa.FixarPadrao` converte quem tinha
@@ -136,6 +137,13 @@ do Windows de troca da saída padrão registrado (`Vigiar`), sem linha nem timer
 Microfone sempre em modo compartilhado e com o bloco comum de 10 ms: pedir blocos curtos (`IAudioClient3`) muda o ritmo do
 aparelho para todos os programas que gravam dele. O Utilo Sound nunca troca o microfone padrão do Windows nem o mudo dele.
 O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Dica`/`Kit.Explicar`, que fixam as duas.
+**Limitador** de −24 a +20 dB: acima de 0 o som passa de 1,0 em ponto flutuante, então quem converte para inteiro tem de cortar antes
+(`Formato.ParaAparelho`), senão a amostra dá a volta. Cabo e Gravador ficam sempre com o teto comum (−0,5 dB).
+**Barra de tarefas** (`TaskbarIdentity.cs`): o Sound tem identidade própria (`Utilo.Sound`), com ícone, nome e comando de reabertura na
+janela; o atalho fixado chama `Utilo.exe --open-utilo-sound`, que passa o pedido ao Utilo aberto ou abre o Utilo já na mesa. O ícone
+sai do desenho do catálogo (`node tools/icones/extensao.js sound src/Addons/Sound/Assets/utilo-sound.ico`; mudou lá, gere de novo)
+e é copiado para `%LocalAppData%\Utilo\assets\utilo-sound.ico`, porque o Explorador só lê arquivo de verdade. Não mande `WM_SETICON`
+nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WPF estoura uma conta.
 
 | Token | Valor |
 |---|---|
@@ -274,7 +282,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, pensado para repetir em loop (termina num estado parecido com o do começo). Arquivo compacto
   (de preferência abaixo de ~350 KB).
-- Exceção: `sound-tutorial.mp4` (tutorial aberto pelo (i) do Utilo Sound) tem 1280x720, música calma e sem narração, texto na tela
+- Exceção: `sound-tutorial.mp4` (tutorial aberto pelo botão Tutorial do Utilo Sound) tem 1280x720, música calma e sem narração, texto na tela
   no tempo de uma leitura calma e a tela flutuando de leve. Cena em `tools/videos/tutorial-sound.js`, música em `tutorial-sound.py`.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
 - Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).

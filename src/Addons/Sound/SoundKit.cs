@@ -26,10 +26,26 @@ namespace Utilo.Addons.Sound
                 Data = Geometry.Parse("M0.8,2 C5,2 4.2,6 8,6 M0.8,10 C5,10 4.2,6 8,6 M8,6 L13.2,6"), StrokeThickness = 1.4, Width = 14, Height = 12,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
             };
-            // a cor do texto do botão, também quando ele está ligado
-            p.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding { RelativeSource = System.Windows.Data.RelativeSource.Self, Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty) });
+            CorDoTexto(p, System.Windows.Shapes.Shape.StrokeProperty);
             return p;
         }
+
+        /// <summary>Tocar dentro de um círculo, no traço dos ícones do Windows (botão Tutorial).</summary>
+        public static FrameworkElement TocarNoCirculo()
+        {
+            var aro = new System.Windows.Shapes.Ellipse { Width = 15, Height = 15, StrokeThickness = 1.2 };
+            var seta = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M6,4.7 L10.6,7.5 L6,10.3 Z"), StrokeThickness = 1, StrokeLineJoin = PenLineJoin.Round, Width = 15, Height = 15,
+            };
+            CorDoTexto(aro, System.Windows.Shapes.Shape.StrokeProperty);
+            CorDoTexto(seta, System.Windows.Shapes.Shape.StrokeProperty); CorDoTexto(seta, System.Windows.Shapes.Shape.FillProperty);
+            return new Grid { Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center, Children = { aro, seta } };
+        }
+
+        /// <summary>A cor do texto do botão em que o desenho está, também quando ele está ligado ou o tema troca.</summary>
+        static void CorDoTexto(System.Windows.Shapes.Shape s, DependencyProperty p) =>
+            s.SetBinding(p, new System.Windows.Data.Binding { RelativeSource = System.Windows.Data.RelativeSource.Self, Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty) });
         public static readonly FontFamily Fonte = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     }
 
@@ -129,6 +145,9 @@ namespace Utilo.Addons.Sound
             var x = new TextBlock { Text = t };
             return estilo == null ? x : Estilo(x, estilo);
         }
+
+        /// <summary>Algarismos todos da mesma largura, para um número que muda não empurrar nada.</summary>
+        public static TextBlock Fixos(TextBlock t) { System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular); return t; }
 
         /// <summary>Texto de botão centralizado na altura (as pílulas esticadas deixam o texto em cima).</summary>
         public static TextBlock Meio(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };

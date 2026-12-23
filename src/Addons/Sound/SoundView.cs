@@ -73,17 +73,19 @@ namespace Utilo.Addons.Sound
             _gravador = Kit.Chave("Chave", Kit.Fila(ponto,
                 new TextBlock { Text = "Gravador", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null, sim => _gaveta.Mostrar(sim));
             ((FrameworkElement)_gravador.Content).Height = 30;    // o texto na mesma altura do de "Modo avançado"
-            _gravador.Height = 32; _gravador.Margin = new Thickness(0, 0, 8, 0);
+            _gravador.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _gravador.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
-            var ajuda = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Info, 15), "Como usar o Utilo Sound", () => Ajudar(true));
-            ajuda.Margin = new Thickness(4, 0, 0, 0);
+            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
+            var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do Utilo Sound", () => Ajudar(true));
+            ((FrameworkElement)ajuda.Content).Height = 30;       // idem ao Gravador: o texto na mesma altura do de "Modo avançado"
+            ajuda.Margin = new Thickness(8, 0, 0, 0);
             var esquerda = Kit.Fila(_avancado, ajuda);
             esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(12, 0, 0, 0);
             var direita = Kit.Fila(_gravador, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
                 Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
-            foreach (UIElement x in direita.Children.Cast<UIElement>().Append(ajuda)) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
+            foreach (UIElement x in direita.Children) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
             cab.Children.Add(meio); cab.Children.Add(esquerda); cab.Children.Add(direita);
             // duas camadas, como lá: o fundo de cartão e, por cima, o véu do cabeçalho com a linha fina embaixo. Os cantos quem
             // arredonda é a janela

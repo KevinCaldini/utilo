@@ -52,7 +52,7 @@
         ${D.tx(626, 258, 'Gravações', 12, '#A8A8A8', 'start', 600)}${item(268, 'Gravação 22-12-2026 21h10')}${item(314, 'Gravação 21-12-2026 19h42')}</g></g>`; } },
     { ti: 'Modo avançado', tx: 'Mostra as abas com mais cards. A estrela põe um card nos Favoritos, e Adicionar novo cria outro dentro de cada categoria.', foco: [0, 42, W, 516], z: .92, c: [430, 279], m: [[0, 735, 162], [1.2, 160, 22], [2, 160, 22], [3.2, 26, 156], [3.8, 26, 156], [5, 792, 116], [5.8, 792, 116], [6.8, 330, 478], [20, 330, 478]], q: [1.5, 3.5, 5.4],
       e: (t, s) => { s.av = EO(P(t, 1.5, 1.65)); s.sobAv = t > 1 && t < 2.3; s.liga = s.ligaV = 1; }, avancado: t => [t > 1.55 ? EO(P(t, 1.55, 1.8)) : 0, t > 3.5 ? EO(P(t, 3.5, 3.75)) : 0, t > 5.4, t > 6.6] },
-    { ti: 'Pronto!', tx: 'Para rever este vídeo, clique no i, ao lado de Modo avançado. Passe o mouse sobre um botão para ver o que ele faz.', foco: [191, 4, 34, 34], z: 1.5, c: [250, 150], m: [[0, 420, 300], [1.4, 208, 22], [20, 208, 22]], e: (t, s) => { s.sobI = t > 1.2; s.liga = s.ligaV = 1; } },
+    { ti: 'Pronto!', tx: 'Para rever este vídeo, clique em Tutorial, ao lado de Modo avançado. Passe o mouse sobre um botão para ver o que ele faz.', foco: [192, 4, 88, 34], z: 1.5, c: [270, 150], m: [[0, 420, 300], [1.4, 240, 24], [20, 240, 24]], e: (t, s) => { s.sobI = t > 1.2; s.liga = s.ligaV = 1; } },
   ];
   // leitura calma: 15 letras por segundo e uma folga para olhar a tela
   let soma = 0;

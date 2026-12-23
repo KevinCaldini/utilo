@@ -13,6 +13,7 @@ namespace Utilo.Addons.Sound
         {
             Shell.LogName = "sound";
             Store.Load();
+            NaBarraDeTarefas.Guardar();
             Motor.Mudou += FixarPadrao;
             Motor.Ligar();
             // o que estava indo para o microfone virtual ou sendo monitorado continua valendo depois de reiniciar o PC

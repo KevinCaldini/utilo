@@ -19,7 +19,7 @@ namespace Utilo.Addons.Sound
     /// </summary>
     public sealed class Canal
     {
-        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10, TetoMin = -24, TetoMax = 0, TetoNormal = -0.5;
+        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10, TetoMin = -24, TetoMax = 20, TetoNormal = -0.5;
 
         public int Numero { get; set; }
         public TipoCanal Tipo { get; set; }
@@ -61,7 +61,7 @@ namespace Utilo.Addons.Sound
         // saída
         public bool Eq { get; set; }
         public ModoSaida Modo { get; set; }
-        /// <summary>O volume que o limitador não deixa passar, em dB.</summary>
+        /// <summary>O volume que o limitador não deixa passar, em dB. Acima de 0, quem segura o som é o próprio Windows.</summary>
         public double Teto { get; set; } = TetoNormal;
         public List<string> Monitora { get; set; } = new();
 

@@ -289,10 +289,14 @@ namespace Utilo.Addons.Sound
 
         public int Atraso => _atraso;
 
-        /// <summary>Devolve a maior redução do bloco, de 0 a 1.</summary>
+        /// <summary>
+        /// Devolve a maior redução do bloco, de 0 a 1. Com o teto acima de 1 (0 dB), o som passa inteiro até ele: o Windows mistura em
+        /// ponto flutuante e segura o que sobra na saída do aparelho.
+        /// </summary>
         public float Processar(float[] b, int quadros, float teto = TetoPadrao)
         {
-            float maior = 0, passo = 6f / _atraso;
+            if (!(teto > 0) || !float.IsFinite(teto)) teto = TetoPadrao;
+            float maior = 0, passo = 6f / _atraso, cerca = MathF.Max(0.999f, teto);
             for (int q = 0; q < quadros; q++)
             {
                 int k = q * _canais;
@@ -322,7 +326,7 @@ namespace Utilo.Addons.Sound
                 {
                     float v = _linha[l + c] * _suave;
                     _linha[l + c] = b[k + c];
-                    b[k + c] = v > 0.999f ? 0.999f : v < -0.999f ? -0.999f : v;
+                    b[k + c] = v > cerca ? cerca : v < -cerca ? -cerca : v;
                 }
                 if (++_pos == _atraso) _pos = 0;
                 if (1 - _suave > maior) maior = 1 - _suave;
