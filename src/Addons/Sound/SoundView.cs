@@ -50,7 +50,7 @@ namespace Utilo.Addons.Sound
         readonly Pagina[] _paginas = new Pagina[4];
         int _aba;
 
-        public bool Avancado { get; private set; }
+        public bool Avancado => Store.Mesa.Avancado;
 
         public SoundView(IJanela j)
         {
@@ -119,8 +119,10 @@ namespace Utilo.Addons.Sound
             Children.Add(Kit.Em(corpo, 0, 2));
 
             Kit.FecharDicas(this);
-            _simples = Pagina.Simples(this);
-            _palco.Trocar(_simples, 0);
+            // abre no modo em que a pessoa deixou: é ele que diz quais cartões funcionam, também com o painel fechado
+            _avancado.IsChecked = Avancado;
+            Arrumar();
+            _palco.Trocar(Avancado ? PaginaDe(_aba) : Simples(), 0);
 
             _quadros.Tick += (_, __) => { try { Quadro(); } catch (Exception ex) { Falha.Registrar(ex); } };
             IsVisibleChanged += (_, __) => Visivel(IsVisible);
@@ -301,10 +303,14 @@ namespace Utilo.Addons.Sound
         void Alternar(bool avancado)
         {
             if (Avancado == avancado) return;
-            Avancado = avancado;
+            var m = Store.Mesa;
+            m.Avancado = avancado;
             Suspensa.Fechar();
-            _palco.Margin = new Thickness(avancado ? Lateral : 0, 0, 0, 0);
-            _lateral.Visibility = avancado ? Visibility.Visible : Visibility.Collapsed;
+            // os cartões que se apagam param de verdade (o motor deixa de recebê-los) e voltam como estavam; só o que tocava não
+            // recomeça sozinho: o arquivo fica pausado no ponto em que parou
+            if (avancado) m.SoltarRepetidas(); else foreach (var c in m.Canais.Where(c => !m.Ativo(c))) c.Tocando = false;
+            Mudou();
+            Arrumar();
             if (avancado)
             {
                 var t = new TranslateTransform(-Lateral, 0);
@@ -312,9 +318,17 @@ namespace Utilo.Addons.Sound
                 t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-Lateral, 0, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
                 _palco.Trocar(PaginaDe(_aba), 1);
             }
-            else _palco.Trocar(_simples, -1);
+            else _palco.Trocar(Simples(), -1);
             Sincronizar(null);
         }
+
+        void Arrumar()
+        {
+            _palco.Margin = new Thickness(Avancado ? Lateral : 0, 0, 0, 0);
+            _lateral.Visibility = Avancado ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        Pagina Simples() => _simples ??= Pagina.Simples(this);
 
         void Ir(int aba)
         {

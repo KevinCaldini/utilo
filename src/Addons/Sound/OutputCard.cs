@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -90,7 +91,7 @@ namespace Utilo.Addons.Sound
                 foreach (var (tipo, titulo) in new[] { (TipoCanal.Entrada, Pagina.Rotulo(TipoCanal.Entrada).Nome), (TipoCanal.Virtual, Pagina.Rotulo(TipoCanal.Virtual).Nome) })
                 {
                     // só o que está em uso (mais o que já estiver marcado, para dar para desmarcar)
-                    var ativos = Store.Mesa.De(tipo).Where(f => f.TemFonte || C.Monitora.Contains(f.Id)).ToList();
+                    var ativos = Store.Mesa.Ativos(tipo).Where(f => f.TemFonte || C.Monitora.Contains(f.Id)).ToList();
                     if (ativos.Count == 0) continue;
                     algum = true;
                     s.Titulo(titulo);
@@ -189,22 +190,30 @@ namespace Utilo.Addons.Sound
         }
 
         (string, bool)? NoBluetooth() => C.Medidor.Situacao != Sound.Situacao.Ativo ? null
-            : Bluetooth.Avisar(Aparelho, C.Medidor.Taxa, Store.Mesa.De(TipoCanal.Entrada).Where(e => C.Monitora.Contains(e.Id) || Aparelho?.Bluetooth == true)
+            : Bluetooth.Avisar(Aparelho, C.Medidor.Taxa, Store.Mesa.Ativos(TipoCanal.Entrada).Where(e => C.Monitora.Contains(e.Id) || Aparelho?.Bluetooth == true)
                 .Select(e => (Motor.Catalogo.Resolver(e.AparelhoId, e.AparelhoNome, true), e.Medidor.Taxa, e.Id)));
 
         protected override object Explicacao() => NoBluetooth() is (_, true) ? Bluetooth.Porque
             : Aparelho is { Cabo: not null, HiFi: false } ? "Este aparelho é o próprio cabo virtual: o que estiver marcado no Monitorar\nsai no microfone virtual, mesmo com o botão Utilo Sound desligado." : null;
 
-        protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 320, s =>
-        {
-            var cat = Motor.Catalogo;
-            var saidas = cat.Saidas.Where(a => !a.Interno).OrderBy(a => a.Cabo != null).ToList();
-            if (saidas.Count == 0) s.Nota("Nenhuma saída ligada.");
-            foreach (var a in saidas) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome));
-            s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
-        });
+        protected override void EscolherOrigem(FrameworkElement alvo) => _lista = Suspensa.Abrir(alvo, 320, Listar);
 
-        void Usar(string id, string nome) { C.AparelhoId = id; C.AparelhoNome = nome; Mudou(); V.Sincronizar(null); }
+        Suspensa _lista;
+        string _listado;
+
+        /// <summary>As saídas livres e a deste cartão: um aparelho só fica num cartão por vez. Para trocar de cartão, o dono volta para "Nenhum".</summary>
+        List<Aparelho> Livres() => Motor.Catalogo.Saidas.Where(a => !a.Interno && Store.Mesa.DonoDaSaida(a.Id, C, Motor.Catalogo) == null).OrderBy(a => a.Cabo != null).ToList();
+        static string Resumo(List<Aparelho> livres) => string.Join("|", livres.Select(a => a.Id + a.Nome));
+
+        void Listar(Suspensa s)
+        {
+            var livres = Livres(); _listado = Resumo(livres);
+            if (livres.Count == 0) s.Nota(Motor.Catalogo.Saidas.Any(a => !a.Interno) ? "Todas as saídas já estão em outros cards." : "Nenhuma saída ligada.");
+            foreach (var a in livres) s.Item(a.Nome, Aparelho?.Id == a.Id, () => Usar(a.Id, a.Nome));
+            s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
+        }
+
+        void Usar(string id, string nome) { if (Store.Mesa.PorSaida(C, id, nome, Motor.Catalogo)) Mudou(); V.Sincronizar(null); }
 
         public override void Atualizar()
         {
@@ -214,7 +223,10 @@ namespace Utilo.Addons.Sound
             _bandas.Opacity = C.Eq ? 1 : 0.5; _teto.Valor = C.Teto;
             _modo.Content = Escolha("Modo", Modos.First(m => m.Modo == C.Modo).Nome);
             GuiaDoCabo.Dica(_info, C, Motor.Catalogo.ResolverCabo(null));
-            var ouve = C.OuvirHiFi ? C.Monitora.Prepend("Saída do PC") : C.OuvirPc ? C.Monitora.Prepend("Áudio do PC") : C.Monitora;
+            // um aparelho entrou, saiu ou mudou de cartão com a lista aberta
+            if (_lista is { Aberta: true } l && _listado != Resumo(Livres())) { l.Limpar(); Listar(l); }
+            var daMesa = C.Monitora.Where(id => Store.Mesa.Achar(id) is { } f && Store.Mesa.Ativo(f));
+            var ouve = C.OuvirHiFi ? daMesa.Prepend("Saída do PC") : C.OuvirPc ? daMesa.Prepend("Áudio do PC") : daMesa;
             _monitorar.Content = Escolha("Monitorar", ouve.Any() ? string.Join(", ", ouve) : "Nada");
             Estado();
         }

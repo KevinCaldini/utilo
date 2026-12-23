@@ -19,7 +19,7 @@ namespace Utilo.Addons.Sound
     /// </summary>
     public sealed class Medidor
     {
-        volatile float _picoE, _picoD, _rms, _gate, _comp, _limite;
+        volatile float _picoE, _picoD, _rms, _gate, _comp, _ruido, _limite;
         volatile int _situacao;
         volatile string _detalhe;
 
@@ -34,7 +34,7 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>Quanto o efeito está agindo agora, de 0 a 1.</summary>
-        internal void Efeitos(float gate, float comp) { _gate = gate; _comp = comp; }
+        internal void Efeitos(float gate, float comp, float ruido) { _gate = gate; _comp = comp; _ruido = ruido; }
         internal void Limite(float reducao) { if (reducao > _limite) _limite = reducao; }
         internal void Mudar(Situacao s, string detalhe = null) { _detalhe = detalhe; _situacao = (int)s; }
 
@@ -54,7 +54,7 @@ namespace Utilo.Addons.Sound
         public int Taxa { get => _taxa; internal set => _taxa = value; }
         volatile int _taxa;
 
-        internal void Zerar() { _picoE = _picoD = _rms = _gate = _comp = _limite = 0; }
+        internal void Zerar() { _picoE = _picoD = _rms = _gate = _comp = _ruido = _limite = 0; }
 
         // o que o aparelho está tocando de verdade, venha do Utilo ou de qualquer programa (só cartões de saída, só com a
         // tela aberta): escrito pelo MedidorFisico, separado do pico do motor para um não apagar o outro
@@ -64,13 +64,13 @@ namespace Utilo.Addons.Sound
         public Leitura Ler()
         {
             float fe = _fisicoE, fd = _fisicoD;
-            var l = new Leitura { PicoE = Math.Max(_picoE, fe), PicoD = Math.Max(_picoD, fd), Rms = _rms, Gate = _gate, Comp = _comp, Limite = _limite, Fisico = Math.Max(fe, fd) };
+            var l = new Leitura { PicoE = Math.Max(_picoE, fe), PicoD = Math.Max(_picoD, fd), Rms = _rms, Gate = _gate, Comp = _comp, Ruido = _ruido, Limite = _limite, Fisico = Math.Max(fe, fd) };
             _picoE = 0; _picoD = 0; _rms = 0; _limite = 0;
             return l;
         }
     }
 
-    public struct Leitura { public float PicoE, PicoD, Rms, Gate, Comp, Limite, Fisico; }
+    public struct Leitura { public float PicoE, PicoD, Rms, Gate, Comp, Ruido, Limite, Fisico; }
 
     /// <summary>Ganho que vai ao valor novo aos poucos (~10 ms), sem estalo ao girar o dial ou apertar Mudo.</summary>
     public struct GanhoSuave

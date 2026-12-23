@@ -54,7 +54,7 @@ namespace Utilo.Addons.Sound
             {
                 foreach (var t in new[] { TipoCanal.Entrada, TipoCanal.Virtual })
                 {
-                    var ativos = Store.Mesa.De(t).Where(f => f.TemFonte || Store.Mesa.Gravar.Contains(f.Id)).ToList();
+                    var ativos = Store.Mesa.Ativos(t).Where(f => f.TemFonte || Store.Mesa.Gravar.Contains(f.Id)).ToList();
                     if (ativos.Count > 0) s.Titulo(Pagina.Rotulo(t).Nome);
                     foreach (var f in ativos) s.Marcar(f.Id, _v.NomeDe(f), Store.Mesa.Gravar.Contains(f.Id), sim =>
                     {
@@ -111,9 +111,12 @@ namespace Utilo.Addons.Sound
             _pausar.Visibility = _parar.Visibility = g ? Visibility.Visible : Visibility.Collapsed;
             ((TextBlock)_pausar.Content).Text = Motor.GravacaoPausada ? "Continuar" : "Pausar";
             _wav.IsEnabled = _mp3.IsEnabled = !g;
-            var f = Store.Mesa.Gravar;
+            var f = Escolhidos();
             _fontes.Content = new TextBlock { Text = f.Count == 0 ? "Escolher o que gravar" : string.Join(", ", f.OrderBy(x => x.StartsWith("EV")).ThenBy(x => x.Length).ThenBy(x => x)), TextTrimming = TextTrimming.CharacterEllipsis };
         }
+
+        /// <summary>O que está marcado e funciona agora (no Modo Simples, só E1 e EV1).</summary>
+        static List<string> Escolhidos() => Store.Mesa.Gravar.Where(id => Store.Mesa.Achar(id) is { } c && Store.Mesa.Ativo(c)).ToList();
 
         void Avisar(string t) { _aviso.Text = t ?? ""; _aviso.Visibility = t == null ? Visibility.Collapsed : Visibility.Visible; }
 
@@ -121,7 +124,7 @@ namespace Utilo.Addons.Sound
 
         void Gravar()
         {
-            if (Store.Mesa.Gravar.Count == 0) { Avisar("Escolha o que gravar."); return; }
+            if (Escolhidos().Count == 0) { Avisar("Escolha o que gravar."); return; }
             Avisar(null);
             _tempo.Text = "0:00";
             string nome = "Gravação " + DateTime.Now.ToString("dd-MM-yyyy HH'h'mm'min'ss");

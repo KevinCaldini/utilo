@@ -42,7 +42,7 @@ namespace Utilo.Addons.Sound
         {
             GuiaDoCabo.Conferir();
             AcertarTaxas(Motor.Catalogo);
-            if (!(Store.Mesa.FixarPadrao(Motor.Catalogo) | Store.Mesa.LigarHiFi(Motor.Catalogo))) return;
+            if (!(Store.Mesa.FixarPadrao(Motor.Catalogo) | Store.Mesa.SoltarRepetidas() | Store.Mesa.LigarHiFi(Motor.Catalogo))) return;
             Motor.Aplicar(Store.Mesa);
             Store.Touch();
         }

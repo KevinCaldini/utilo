@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// Dial pequeno (Noise Gate, Comp, Graves, Médios, Agudos): um círculo fechado e cheio, com o nome e o valor dentro.
+    /// Dial pequeno (Noise Gate, Comp, Supressor, Graves, Médios, Agudos): um círculo fechado e cheio, com o nome e o valor dentro.
     /// Como no dial grande, o valor corre pela borda a partir do topo, para a direita ou, se for negativo, para a esquerda,
     /// e fecha a volta no máximo; em zero sobra só o círculo.
     /// </summary>
@@ -36,7 +36,7 @@ namespace Utilo.Addons.Sound
             return Math.Round(v / Passo) * Passo;
         }
 
-        /// <summary>Quanto o efeito está agindo agora (0 a 1): o Noise Gate fechando, o Comp segurando.</summary>
+        /// <summary>Quanto o efeito está agindo agora (0 a 1): o Noise Gate fechando, o Comp segurando, o Supressor tirando ruído.</summary>
         public void Alimentar(double nivel) => _alvo = double.IsFinite(nivel) ? Math.Clamp(nivel, 0, 1) : 0;
 
         public override void Quadro(double dt)

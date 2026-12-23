@@ -192,7 +192,7 @@ namespace Utilo.Addons.Sound
         protected ToggleButton Solo(Action<bool> mudou) => Kit.Dica(Alternar("Solo", Kit.Glifo(Icone.Solo), mudou), "Solo",
             $"É o contrário do Mudo: por um tempo, só {C.Id} toca e os outros canais se calam.",
             C.Tipo == TipoCanal.Entrada ? $"Ligue o Solo para ouvir só {C.Id}, sem calar os outros um por um." : $"Ligue o Solo para ouvir só {C.Id}, sem calar os microfones um por um.",
-            C.Tipo == TipoCanal.Entrada ? "Ajuste o Noise Gate, o Comp ou o volume com calma." : "Ajuste o volume e o equalizador com calma.",
+            C.Tipo == TipoCanal.Entrada ? "Ajuste o Noise Gate, o Comp, o Supressor ou o volume com calma." : "Ajuste o volume e o equalizador com calma.",
             "Desligue: todos os outros voltam como estavam.");
 
         protected ToggleButton Mudo(string oque, Action<bool> mudou) => Kit.Dica(Alternar("Mudo", Kit.Glifo(Icone.Mudo), mudou), "Mudo",
@@ -206,7 +206,16 @@ namespace Utilo.Addons.Sound
 
         protected CirculoDial Compressor(Action<double> mudou) => Kit.Dica(Circulo("Comp", 0, Canal.CompMax, mudou), "Comp (compressor)",
             "Deixa o volume da voz constante: segura gritos e picos e levanta a fala mais baixa.",
-            "Comece com 3 ou 4.", "Fale baixo e depois alto: quem ouve deve notar pouca diferença.", "Se o ruído de fundo subir junto, diminua ou use o Noise Gate.");
+            "Comece com 3 ou 4.", "Fale baixo e depois alto: quem ouve deve notar pouca diferença.", "Se o ruído de fundo subir junto, diminua ou use o Supressor.");
+
+        protected CirculoDial SupressorDeRuido(Action<double> mudou)
+        {
+            var d = new CirculoDial("Supressor", 0, Canal.SupressorMax) { Passo = 5, Texto = v => Math.Round(v) + "%" };
+            d.Mudou += v => { mudou(v); Mudou(); };
+            return Kit.Dica(d, "Supressor de ruído",
+                "Usa inteligência artificial no processador para tirar chiado, ventoinha e barulho de fundo também enquanto você fala. O Noise Gate só silencia as pausas.",
+                "Comece entre 40% e 80%: a voz fica natural, sem cortar palavras.", "Em 0% ele fica desligado e não usa o processador.");
+        }
 
         protected CirculoDial Graves(Action<double> mudou) => Kit.Dica(Circulo("Graves", -Canal.EqMax, Canal.EqMax, mudou), "Graves",
             "Aumenta ou diminui os sons baixos: o corpo e o calor da voz, o grave da música.",

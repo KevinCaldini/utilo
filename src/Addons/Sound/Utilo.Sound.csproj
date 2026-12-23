@@ -42,4 +42,12 @@
     <!-- ogg/vorbis, que o Windows não lê sozinho -->
     <PackageReference Include="NVorbis" Version="0.10.5" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- supressor de ruído (RNNoise, BSD de 3 cláusulas): a DLL sai de terceiros/rnnoise/construir.sh e vai no pacote com a licença -->
+    <None Include="..\..\..\terceiros\rnnoise\rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\..\terceiros\rnnoise\LICENCA.txt" Link="rnnoise-LICENCA.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="ConferirSupressor" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('..\..\..\terceiros\rnnoise\rnnoise.dll')" Text="Falta a rnnoise.dll: rode terceiros/rnnoise/construir.sh (o build.sh já faz isso)." />
+  </Target>
 </Project>

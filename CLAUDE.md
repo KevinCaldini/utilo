@@ -181,6 +181,16 @@ sempre do processo de cima com `INCLUDE_TARGET_PROCESS_TREE`. A procura (1,4 s) 
 O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Dica`/`Kit.Explicar`, que fixam as duas.
 **Limitador** de −24 a +20 dB: acima de 0 o som passa de 1,0 em ponto flutuante, então quem converte para inteiro tem de cortar antes
 (`Formato.ParaAparelho`), senão a amostra dá a volta. Cabo e Gravador ficam sempre com o teto comum (−0,5 dB).
+**Um aparelho por saída** (`Mesa.PorSaida`, `DonoDaSaida`, `SoltarRepetidas`): cada Dispositivo de Saída só vê na lista os aparelhos livres
+e o seu. Escolha sempre por `PorSaida`, nunca gravando `AparelhoId` direto. Cartão desligado pelo Modo Simples não prende aparelho: se a S1
+escolher o dele, ele vai para "Nenhum". Repetida em configuração antiga fica com o cartão de número menor.
+**Modo avançado desligado** (`Mesa.Avancado`, `Mesa.Ativo`): só E1, EV1 e S1 funcionam. Os outros nem entram no plano do `Motor`: sem
+aparelho aberto, sem cabo, sem Solo, sem captura do HI-FI ou do PC por causa deles. Nada é apagado, e tudo volta ao ligar (a música fica
+pausada). Regra nova que olhe os cartões usa `Mesa.Ativos`, não `De`, a não ser que cuide do que está guardado.
+**Supressor** (`NoiseSuppressor.cs`): RNNoise 0.2 oficial, no processador (`terceiros/rnnoise`: fonte original, licença BSD e
+`construir.sh`, que o `build.sh` chama; a `rnnoise.dll` não vai para o Git e sai no pacote da extensão junto da licença). Ordem do microfone: Mono,
+Supressor, Noise Gate, Comp, ganho. O modelo pede 480 quadros a 48000 Hz e atrasa 960: o som original é atrasado igual antes da mistura, senão a
+voz fica oca. Outras taxas passam por `Racional`. Em 0 % nada é processado. O modelo nasce na linha de controle (`Fonte.Ajustar`), nunca na de áudio.
 **Barra de tarefas** (`TaskbarIdentity.cs`): o Sound tem identidade própria (`Utilo.Sound`), com ícone, nome e comando de reabertura na
 janela; o atalho fixado chama `Utilo.exe --open-utilo-sound`, que passa o pedido ao Utilo aberto ou abre o Utilo já na mesa. O ícone
 sai do desenho do catálogo (`node tools/icones/extensao.js sound src/Addons/Sound/Assets/utilo-sound.ico`; mudou lá, gere de novo)

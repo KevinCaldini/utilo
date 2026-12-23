@@ -19,9 +19,9 @@
       por: t => lista(20, 84, 262, 112, abre(t, 1.75, 4.2), linha(24, 90, 254, 'Nenhum', { sob: t > 2.6 && t < 3.1 }) + linha(24, 122, 254, 'HyperX Quadcast', { sob: t > 3.1, certo: true }) + linha(24, 154, 254, 'Webcam C920')) },
     { ti: 'Volume', tx: 'Gire a roda do mouse sobre o dial, arraste em volta dele ou clique e digite o valor. Dois cliques voltam ao zero.', foco: [12, 48, 415, 272], z: 1.5, c: [170, 190], m: [[0, 120, 147], [1, 116, 235], [20, 116, 235]], q: [7.3, 7.5],
       e: (t, s) => { s.ganho = Math.round(t < 7.5 ? 18 * ease(t, 1.6, 3.4) - 26 * ease(t, 4.2, 6.2) : -8 * (1 - EO(P(t, 7.5, 7.7)))); s.sobGanho = t > .8; } },
-    { ti: 'Noise Gate e Comp', tx: 'O Noise Gate corta o ruído de fundo quando você não está falando. O Comp deixa o volume da voz constante.', foco: [201, 120, 94, 190], z: 1.7, c: [215, 200], m: [[0, 116, 235], [1, 262, 192], [4.2, 262, 192], [4.9, 262, 288], [20, 262, 288]],
-      e: (t, s) => { s.gate = Math.round(6 * ease(t, 1.4, 3) * 2) / 2; s.comp = Math.round(4 * ease(t, 5.2, 6.6) * 2) / 2; s.sobGate = t > .9 && t < 4.5; s.sobComp = t > 4.7; const cala = clamp(Math.sin(t * 1.9) * 3); s.voz *= 1 - .92 * cala; s.gateFx = cala * (s.gate > 1 ? .9 : 0); s.compFx = D.vida(t).compFx * (1 - cala) * s.comp / 4; } },
-    { ti: 'Mono, Solo e Mudo', tx: 'Mono: a voz toca igual nos dois ouvidos. Solo: só este canal toca. Mudo: corta o som do canal.', foco: [296, 118, 123, 120], z: 1.7, c: [270, 185], m: [[0, 262, 288], [.9, 330, 142], [2.6, 330, 142], [3, 330, 180], [4.8, 330, 180], [5.2, 330, 218], [20, 330, 218]], q: [1.2, 3.2, 4.6, 5.5, 7.4],
+    { ti: 'Noise Gate, Comp e Supressor', tx: 'O Noise Gate corta o ruído nas pausas. O Comp deixa o volume da voz constante. O Supressor usa IA para tirar chiado e ventoinha até enquanto você fala.', foco: [193, 118, 88, 194], z: 1.7, c: [215, 205], m: [[0, 116, 235], [1, 236, 168], [4.2, 236, 168], [4.8, 254, 230], [7.8, 254, 230], [8.4, 236, 292], [20, 236, 292]],
+      e: (t, s) => { s.gate = Math.round(6 * ease(t, 1.4, 3) * 2) / 2; s.comp = Math.round(4 * ease(t, 5.2, 6.6) * 2) / 2; s.sup = Math.round(12 * ease(t, 8.7, 10.6)) * 5; s.sobGate = t > .9 && t < 4.5; s.sobComp = t > 4.5 && t < 8; s.sobSup = t > 8; const cala = clamp(Math.sin(t * 1.9) * 3); s.voz *= 1 - .92 * cala; s.gateFx = cala * (s.gate > 1 ? .9 : 0); s.compFx = D.vida(t).compFx * (1 - cala) * s.comp / 4; s.supFx = s.sup / 100 * (.35 + .4 * cala); } },
+    { ti: 'Mono, Solo e Mudo', tx: 'Mono: a voz toca igual nos dois ouvidos. Solo: só este canal toca. Mudo: corta o som do canal.', foco: [296, 118, 123, 120], z: 1.7, c: [270, 185], m: [[0, 236, 292], [.9, 330, 142], [2.6, 330, 142], [3, 330, 180], [4.8, 330, 180], [5.2, 330, 218], [20, 330, 218]], q: [1.2, 3.2, 4.6, 5.5, 7.4],
       e: (t, s) => { s.gate = 6; s.mono = EO(P(t, 1.2, 1.35)); s.solo = abre(t, 3.2, 4.6); s.mudo = abre(t, 5.5, 7.4); s.voz *= 1 - s.mudo; s.mus *= 1 - s.solo; } },
     { ti: 'Entrada Virtual', tx: 'Traga o som de um programa, de todo o computador ou de músicas. A seta em círculo atualiza a lista, e Selecionar programa aceita até um que esteja fechado.', foco: [433, 48, 415, 284], z: 1.42, m: [[0, 330, 218], [1.3, 520, 68], [2.4, 520, 68], [3.2, 691, 141], [5, 691, 141], [6, 540, 164], [20, 540, 164]], q: [1.7, 3.6, 7.2],
       e: (t, s) => { s.nome = t < 7.2 ? 'Escolher' : 'Spotify'; s.setaX = t < 7.2 ? 114 : 110; s.mus *= P(t, 7.2, 8); },
@@ -95,7 +95,7 @@
     const c = CAP[n], ant = CAP[n - 1], t = T - c.ini, vai = ant ? E(P(t, 0, TROCA)) : 1;
     const s = { ...D.vida(T), eq: 1, gate: 3, comp: 4, monitora: 'E1, EV1' };
     // cada capítulo parte de como o anterior deixou a tela
-    if (n > 1) { s.gate = n > 4 ? 6 : 0; s.comp = n > 4 ? 4 : 0; s.grav = n > 8 ? 4 : 0; s.med = n > 8 ? 3 : 0; s.agu = n > 8 ? -2.5 : 0; s.compFx *= s.comp / 4; }
+    if (n > 1) { s.gate = n > 4 ? 6 : 0; s.comp = n > 4 ? 4 : 0; s.sup = n > 4 ? 60 : 0; s.grav = n > 8 ? 4 : 0; s.med = n > 8 ? 3 : 0; s.agu = n > 8 ? -2.5 : 0; s.compFx *= s.comp / 4; }
     if (n > 5) s.mono = 1;
     if (n > 10) s.monitora = 'PC, EV1';
     c.e?.(t, s);

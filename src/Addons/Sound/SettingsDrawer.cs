@@ -87,7 +87,7 @@ namespace Utilo.Addons.Sound
             return b;
         }
 
-        static bool TemFone() => Store.Mesa.De(TipoCanal.Saida).Any(s => Motor.Catalogo.Resolver(s.AparelhoId, s.AparelhoNome, false) is { Cabo: null });
+        static bool TemFone() => Store.Mesa.Ativos(TipoCanal.Saida).Any(s => Motor.Catalogo.Resolver(s.AparelhoId, s.AparelhoNome, false) is { Cabo: null });
 
         async void Fazer(Func<Task<PadroesDoWindows.Resultado>> oque, string pronto)
         {

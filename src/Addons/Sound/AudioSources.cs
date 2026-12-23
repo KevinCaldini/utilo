@@ -7,7 +7,7 @@ using NAudio.Wave;
 namespace Utilo.Addons.Sound
 {
     /// <summary>O que a fonte aplica no som agora. Imutável: a interface troca o objeto inteiro de uma vez.</summary>
-    public sealed record AjusteFonte(float Ganho, bool Mono, double Gate, double Comp, double Graves, double Medios, double Agudos);
+    public sealed record AjusteFonte(float Ganho, bool Mono, double Gate, double Comp, double Graves, double Medios, double Agudos, double Supressor = 0);
 
     /// <summary>Base de quem roda numa linha própria de áudio: abre, trabalha até pedirem para parar e avisa quando morre.</summary>
     public abstract class LinhaDeAudio
@@ -83,6 +83,7 @@ namespace Utilo.Addons.Sound
         volatile AjusteFonte _ajuste;
         volatile Elo[] _elos = Array.Empty<Elo>();
         NoiseGate _gate; Compressor _comp; Eq3 _eq; GanhoSuave _ganho;
+        volatile Supressor _supressor;
 
         public Medidor Medidor { get; init; }
         public AjusteFonte Ajuste { get => _ajuste; set => _ajuste = value; }
@@ -91,21 +92,40 @@ namespace Utilo.Addons.Sound
         protected void Preparar(int taxa)
         {
             _gate = new NoiseGate(taxa); _comp = new Compressor(taxa); _eq = new Eq3(2, taxa);
+            // microfone que abre com o supressor já ligado: pronto antes do primeiro bloco
+            if (_ajuste.Supressor > 0) _supressor = Supressor.Criar(taxa, true);
             Pronta(taxa);
         }
 
-        /// <summary>Efeitos, medidor e entrega de um bloco estéreo já em <see cref="Bloco"/>.</summary>
+        /// <summary>
+        /// Os ajustes novos, da linha de controle. O supressor nasce aqui, na primeira vez que é ligado: a linha de áudio nunca carrega
+        /// nem aloca nada.
+        /// </summary>
+        internal void Ajustar(AjusteFonte a)
+        {
+            if (a.Supressor > 0 && _supressor == null && Taxa > 0 && !_semSupressor) _semSupressor = (_supressor = Supressor.Criar(Taxa, false)) == null;
+            _ajuste = a;
+        }
+        bool _semSupressor;
+
+        protected override void Fechar() => _supressor?.Dispose();
+
+        /// <summary>
+        /// Efeitos, medidor e entrega de um bloco estéreo já em <see cref="Bloco"/>. A ordem importa: o supressor vem antes do Noise
+        /// Gate, que assim decide só pela voz, e do Comp, que não levanta o chiado.
+        /// </summary>
         protected void Entregar(int quadros)
         {
             var a = _ajuste;
             var b = Bloco;
             if (a.Mono)
                 for (int i = 0, n = quadros * 2; i < n; i += 2) b[i] = b[i + 1] = (b[i] + b[i + 1]) * 0.5f;
+            float ruido = _supressor?.Processar(b, quadros, (float)(a.Supressor / 100)) ?? 0;
             float gate = _gate.Processar(b, quadros, a.Gate);
             float comp = _comp.Processar(b, quadros, a.Comp);
             _eq.Processar(b, quadros, a.Graves, a.Medios, a.Agudos);
             _ganho.Aplicar(b, quadros, 2, a.Ganho, Taxa);
-            Medidor.Efeitos(gate, comp);
+            Medidor.Efeitos(gate, comp, ruido);
             Niveis.Medir(b, quadros, 2, Medidor);
             foreach (var e in _elos) e.Escrever(b, quadros);
         }
@@ -265,6 +285,7 @@ namespace Utilo.Addons.Sound
             _cap?.Dispose();
             Cli?.Dispose();
             Evento.Dispose();
+            base.Fechar();
         }
     }
 

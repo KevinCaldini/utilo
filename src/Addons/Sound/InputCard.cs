@@ -6,11 +6,11 @@ using System.Windows.Controls.Primitives;
 
 namespace Utilo.Addons.Sound
 {
-    /// <summary>Dispositivo de Entrada (E1, E2...): microfone com ganho, Noise Gate, Comp e envio ao Utilo Sound.</summary>
+    /// <summary>Dispositivo de Entrada (E1, E2...): microfone com ganho, Noise Gate, Comp, Supressor e envio ao Utilo Sound.</summary>
     sealed class CartaoEntrada : Cartao
     {
         readonly RotaryDial _ganho;
-        readonly CirculoDial _gate, _comp;
+        readonly CirculoDial _gate, _comp, _supressor;
         readonly ToggleButton _mono, _solo, _mudo;
         readonly BotaoUtiloSound _som;
 
@@ -19,11 +19,12 @@ namespace Utilo.Addons.Sound
             _ganho = DialGanho();
             _gate = NoiseGate(x => C.Gate = x);
             _comp = Compressor(x => C.Comp = x);
+            _supressor = SupressorDeRuido(x => C.Supressor = Math.Round(x));
             _mono = Mono(s => C.Mono = s);
             _solo = Solo(s => C.Solo = s);
             _mudo = Mudo("deste microfone", s => C.Mudo = s);
             _som = new BotaoUtiloSound(this);
-            Montar(ComBotoes(new GrupoDeDials(_ganho) { Reserva = LarguraDosDials, Embaixo = true }.Com(_gate, 0.47, -0.265).Com(_comp, 0.47, 0.265), new[] { _mono, _solo, _mudo }, _som));
+            Montar(ComBotoes(new GrupoDeDials(_ganho) { Reserva = LarguraDosDials, Embaixo = true }.Com(_gate, 0.31, -0.345).Com(_comp, 0.31, 0).Com(_supressor, 0.31, 0.345), new[] { _mono, _solo, _mudo }, _som));
         }
 
         protected override string Nome()
@@ -37,6 +38,7 @@ namespace Utilo.Addons.Sound
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.Erro => ("O Windows não liberou este microfone", true),
             _ when AvisoDoCabo(C) is { } aviso => (aviso, true),
+            _ when C.Supressor > 0 && Supressor.Falhou => ("O Supressor não funciona neste PC", true),
             _ when NoMesmoCabo => ("Voz dobrada: o Windows usa o mesmo cabo", true),
             Sound.Situacao.Parado when C.Medidor.Detalhe == "reservado" => ("Bluetooth: abre quando for usado", false),
             Sound.Situacao.Ativo when Bluetooth.NoModoDeChamada(Aparelho, C.Medidor.Taxa) => ("Bluetooth: o fone passa para som de chamada", true),
@@ -79,7 +81,7 @@ namespace Utilo.Addons.Sound
         public override void Atualizar()
         {
             base.Atualizar();
-            _ganho.Valor = C.Ganho; _gate.Valor = C.Gate; _comp.Valor = C.Comp;
+            _ganho.Valor = C.Ganho; _gate.Valor = C.Gate; _comp.Valor = C.Comp; _supressor.Valor = C.Supressor;
             _mono.IsChecked = C.Mono; _solo.IsChecked = C.Solo; _mudo.IsChecked = C.Mudo;
             _som.Atualizar();
         }
@@ -87,8 +89,8 @@ namespace Utilo.Addons.Sound
         public override void Quadro(double dt)
         {
             var l = C.Medidor.Ler();
-            _ganho.Alimentar(Math.Max(l.PicoE, l.PicoD)); _gate.Alimentar(l.Gate); _comp.Alimentar(l.Comp);
-            _ganho.Quadro(dt); _gate.Quadro(dt); _comp.Quadro(dt);
+            _ganho.Alimentar(Math.Max(l.PicoE, l.PicoD)); _gate.Alimentar(l.Gate); _comp.Alimentar(l.Comp); _supressor.Alimentar(l.Ruido);
+            _ganho.Quadro(dt); _gate.Quadro(dt); _comp.Quadro(dt); _supressor.Quadro(dt);
         }
     }
 }

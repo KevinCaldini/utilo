@@ -19,7 +19,7 @@ namespace Utilo.Addons.Sound
     /// </summary>
     public sealed class Canal
     {
-        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10, TetoMin = -24, TetoMax = 20, TetoNormal = -0.5;
+        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10, SupressorMax = 100, TetoMin = -24, TetoMax = 20, TetoNormal = -0.5;
 
         public int Numero { get; set; }
         public TipoCanal Tipo { get; set; }
@@ -37,6 +37,8 @@ namespace Utilo.Addons.Sound
         // microfone
         public double Gate { get; set; }
         public double Comp { get; set; }
+        /// <summary>Supressor de ruído, em % do efeito (0: desligado).</summary>
+        public double Supressor { get; set; }
 
         // microfone e entrada virtual: manda para o microfone virtual (VB-CABLE)
         public bool UtiloSound { get; set; }
@@ -138,10 +140,10 @@ namespace Utilo.Addons.Sound
         /// <summary>O primeiro cartão de cada tipo é permanente.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public bool Permanente => Numero == 1;
 
-        /// <summary>Volta dial, equalizador, Noise Gate, Comp e botões ao padrão (aparelho, arquivo e rotas ficam).</summary>
+        /// <summary>Volta dial, equalizador, Noise Gate, Comp, Supressor e botões ao padrão (aparelho, arquivo e rotas ficam).</summary>
         public void Redefinir()
         {
-            Ganho = Gate = Comp = Graves = Medios = Agudos = 0;
+            Ganho = Gate = Comp = Supressor = Graves = Medios = Agudos = 0;
             Mono = Solo = Mudo = UtiloSound = Eq = false;
             Modo = ModoSaida.Normal;
             Teto = TetoNormal;
@@ -153,7 +155,7 @@ namespace Utilo.Addons.Sound
             // até a versão 1 o dial ia a -60, que era silêncio: agora o mínimo é -40 dB de verdade, e o silêncio é o Mudo
             if (versao < 2 && Ganho <= -60) Mudo = true;
             Ganho = F(Ganho, GanhoMin, GanhoMax);
-            Gate = F(Gate, 0, GateMax); Comp = F(Comp, 0, CompMax);
+            Gate = F(Gate, 0, GateMax); Comp = F(Comp, 0, CompMax); Supressor = F(Supressor, 0, SupressorMax);
             Graves = F(Graves, -EqMax, EqMax); Medios = F(Medios, -EqMax, EqMax); Agudos = F(Agudos, -EqMax, EqMax);
             Teto = double.IsFinite(Teto) ? Math.Clamp(Teto, TetoMin, TetoMax) : TetoNormal;
             if (Taxa != 44100) Taxa = 48000;
@@ -193,6 +195,8 @@ namespace Utilo.Addons.Sound
         public List<Canal> Canais { get; set; } = new();
         public bool Fixado { get; set; }
         public bool Solta { get; set; }
+        /// <summary>Modo avançado ligado. Desligado, só os cartões permanentes funcionam (<see cref="Ativo"/>).</summary>
+        public bool Avancado { get; set; }
         public double? X { get; set; }
         public double? Y { get; set; }
         /// <summary>A pessoa fechou o convite do microfone virtual.</summary>
@@ -225,6 +229,50 @@ namespace Utilo.Addons.Sound
         public IEnumerable<Canal> De(TipoCanal t) => Canais.Where(c => c.Tipo == t).OrderBy(c => c.Numero);
         public Canal Achar(string id) => Canais.FirstOrDefault(c => c.Id == id);
 
+        /// <summary>
+        /// Este cartão funciona agora? Fora do Modo avançado, só E1, EV1 e S1: os outros ficam guardados como estão, mas não abrem
+        /// aparelho, não tocam, não vão ao cabo e o Solo deles não cala ninguém.
+        /// </summary>
+        public bool Ativo(Canal c) => Avancado || c.Permanente;
+        public IEnumerable<Canal> Ativos(TipoCanal t) => De(t).Where(Ativo);
+
+        // ---------------- um aparelho de saída por cartão ----------------
+
+        /// <summary>O cartão em uso que está com este aparelho de saída, fora o próprio (nulo: livre). Cartão desligado não prende nada.</summary>
+        public Canal DonoDaSaida(string id, Canal menos, Catalogo cat) => Ativos(TipoCanal.Saida).FirstOrDefault(s => s != menos && Tem(s, id, cat));
+        static bool Tem(Canal s, string id, Catalogo cat) => s.AparelhoId != null && (s.AparelhoId == id || cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id == id);
+
+        /// <summary>
+        /// Escolhe o aparelho desta saída (nulo: nenhum). Falso: outro cartão em uso já está com ele. Um cartão desligado pelo Modo
+        /// Simples perde o aparelho para este, senão os dois voltariam com o mesmo.
+        /// </summary>
+        public bool PorSaida(Canal c, string id, string nome, Catalogo cat)
+        {
+            if (id != null)
+            {
+                if (DonoDaSaida(id, c, cat) != null) return false;
+                foreach (var s in De(TipoCanal.Saida).Where(s => s != c && Tem(s, id, cat))) Largar(s, c);
+            }
+            c.AparelhoId = id; c.AparelhoNome = id == null ? null : nome;
+            return true;
+        }
+
+        /// <summary>O mesmo aparelho em duas saídas (configurações antigas): fica no cartão de número menor, e os outros vão para "Nenhum".</summary>
+        public bool SoltarRepetidas()
+        {
+            var donos = new Dictionary<string, Canal>();
+            bool mudou = false;
+            foreach (var s in De(TipoCanal.Saida).Where(s => s.AparelhoId != null && s.AparelhoId != Catalogo.Padrao))
+                if (!donos.TryAdd(s.AparelhoId, s)) { Largar(s, donos[s.AparelhoId]); mudou = true; }
+            return mudou;
+        }
+
+        static void Largar(Canal s, Canal dono)
+        {
+            Shell.Log($"saídas: {s.Id} ficou sem aparelho, porque {dono.Id} usa o mesmo");
+            s.AparelhoId = s.AparelhoNome = null;
+        }
+
         public Canal Adicionar(TipoCanal t)
         {
             var usados = Canais.Where(c => c.Tipo == t).Select(c => c.Numero).ToHashSet();
@@ -255,8 +303,8 @@ namespace Utilo.Addons.Sound
         /// <summary>Esta saída está vazia: escolhida, mas sem nada marcado em Monitorar.</summary>
         static bool Vazia(Canal s) => !s.OuvirHiFi && !s.OuvirPc && s.Monitora.Count == 0;
 
-        /// <summary>Alguma saída com aparelho de verdade ouve o PC?</summary>
-        public bool AlguemOuveOPc(Catalogo cat) => Reais(cat).Any(s => s.OuvirHiFi || s.OuvirPc || s.Monitora.Any(id => Achar(id) is { Fonte: FonteVirtual.Sistema, Tipo: TipoCanal.Virtual }));
+        /// <summary>Alguma saída em uso com aparelho de verdade ouve o PC?</summary>
+        public bool AlguemOuveOPc(Catalogo cat) => Reais(cat).Any(s => Ativo(s) && (s.OuvirHiFi || s.OuvirPc || s.Monitora.Any(id => Achar(id) is { Fonte: FonteVirtual.Sistema, Tipo: TipoCanal.Virtual } f && Ativo(f))));
         List<Canal> Reais(Catalogo cat) => De(TipoCanal.Saida).Where(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false) is { Cabo: null }).ToList();
 
         /// <summary>
@@ -269,10 +317,10 @@ namespace Utilo.Addons.Sound
             if (cat.PadraoDoWindows(false) == null || cat.AlgoNoHiFi == WindowsNoHiFi) return false;    // sem padrão: ainda não se sabe
             if (!cat.AlgoNoHiFi) { WindowsNoHiFi = false; return true; }
             var saidas = Reais(cat);
-            if (saidas.Count == 0) return false;
+            if (saidas.FirstOrDefault(Ativo) is not { } primeira) return false;
             bool ninguem = !AlguemOuveOPc(cat);
             foreach (var s in saidas.Where(Vazia)) s.OuvirHiFi = true;
-            if (ninguem) saidas[0].OuvirHiFi = true;
+            if (ninguem) primeira.OuvirHiFi = true;
             return WindowsNoHiFi = true;
         }
 
@@ -335,6 +383,7 @@ namespace Utilo.Addons.Sound
         {
             Mesa = Disk.Load<Mesa>(Arquivo) ?? new Mesa();
             Mesa.Conferir();
+            if (Mesa.SoltarRepetidas()) Touch();
         }
 
         public static void Touch()

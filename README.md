@@ -104,3 +104,5 @@ Sem certificado, `./build.sh --teste --sem-assinatura` gera um instalador só pa
 ## Licença
 
 [MIT](LICENSE)
+
+O supressor de ruído do Utilo Sound é o [RNNoise](https://github.com/xiph/rnnoise), da Xiph.Org e autores, com licença BSD de 3 cláusulas ([texto](terceiros/rnnoise/LICENCA.txt)). O código original está em `terceiros/rnnoise`.

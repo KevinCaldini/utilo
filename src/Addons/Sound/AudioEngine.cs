@@ -18,7 +18,7 @@ namespace Utilo.Addons.Sound
         sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa, string Caminho,
                                   string Arquivo, int Vez, bool Tocando, bool Repetir, int Taxa, bool UtiloSound, string Cabo, AjusteFonte Ajuste, Medidor Medidor);
         sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, bool OuvirPc, bool OuvirHiFi, AjusteSaida Ajuste, Medidor Medidor);
-        sealed record Plano(PedidoFonte[] Fontes, PedidoSaida[] Saidas, string[] Gravar, bool Visivel);
+        sealed record Plano(PedidoFonte[] Fontes, PedidoSaida[] Saidas, string[] Gravar, bool Visivel, Medidor[] Desligados);
 
         const string ChaveGravacao = "gravacao";
         static readonly AutoResetEvent _sinal = new(false);
@@ -54,7 +54,8 @@ namespace Utilo.Addons.Sound
         public static void Aplicar(Mesa m)
         {
             _tela ??= System.Windows.Threading.Dispatcher.CurrentDispatcher;
-            var fontes = m.Canais.Where(c => c.Tipo != TipoCanal.Saida).ToList();
+            // cartão desligado pelo Modo Simples nem chega ao motor: sem aparelho aberto, sem cabo e sem Solo
+            var fontes = m.Canais.Where(c => c.Tipo != TipoCanal.Saida && m.Ativo(c)).ToList();
             bool solo = fontes.Any(c => c.Solo);
             _plano = new Plano(
                 fontes.Select(c =>
@@ -63,11 +64,11 @@ namespace Utilo.Addons.Sound
                     return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.ProgramaCaminho, c.Arquivo, c.Vez, c.Tocando, c.Repetir && c.Lista.Count < 2, c.Taxa,
                         c.UtiloSound, c.CaboId,
                         new AjusteFonte(cala ? 0 : Db.Linear(c.Ganho), c.Mono, mic ? c.Gate : 0, mic ? c.Comp : 0,
-                            mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos), c.Medidor);
+                            mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos, mic ? c.Supressor : 0), c.Medidor);
                 }).ToArray(),
-                m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(), c.OuvirPc, c.OuvirHiFi,
+                m.Ativos(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(), c.OuvirPc, c.OuvirHiFi,
                     new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo, Db.Linear(c.Teto)), c.Medidor)).ToArray(),
-                m.Gravar.ToArray(), Visivel);
+                m.Gravar.ToArray(), Visivel, m.Canais.Where(c => !m.Ativo(c)).Select(c => c.Medidor).ToArray());
             // "Utilo Sound" desligado cala na hora, sem esperar a linha de controle (que pode estar esperando um aparelho fechar)
             Calar(_plano);
             Acordar();
@@ -246,7 +247,8 @@ namespace Utilo.Addons.Sound
         static void Conciliar(MMDeviceEnumerator en, Plano p)
         {
             var cat = _catalogo;
-            var saidas = p?.Saidas ?? Array.Empty<PedidoSaida>();
+            var saidas = SemRepetir(cat, p?.Saidas ?? Array.Empty<PedidoSaida>());
+            foreach (var m in p?.Desligados ?? Array.Empty<Medidor>()) Situar(m, Situacao.Parado);
             var fontes = p?.Fontes ?? Array.Empty<PedidoFonte>();
 
             // 1. de onde vem cada fonte agora (chave do aparelho, processo ou arquivo)
@@ -350,7 +352,7 @@ namespace Utilo.Addons.Sound
             {
                 if (_fontes.TryGetValue(k, out var viva))
                 {
-                    viva.Ajuste = f.Ajuste;
+                    viva.Ajustar(f.Ajuste);
                     if (viva is FonteArquivo fa) fa.Repetir = f.Repetir;
                     if (viva.Taxa > 0) { _castigo.Remove(k); Aberto(f.Medidor, viva.Taxa, repetido.Contains(f.Id) ? "repetido" : null); }
                     continue;
@@ -402,6 +404,18 @@ namespace Utilo.Addons.Sound
         }
 
         static readonly Dictionary<string, Dictionary<Fonte, Elo>> _elosDe = new();
+
+        /// <summary>
+        /// Dois cartões nunca tocam no mesmo aparelho. A escolha já impede; aqui é o caso do aparelho achado pelo nome (o id mudou, ou
+        /// há dois iguais e um saiu): vale quem tem o id dele, depois o primeiro. O outro fica como desconectado.
+        /// </summary>
+        static PedidoSaida[] SemRepetir(Catalogo cat, PedidoSaida[] saidas)
+        {
+            var donos = new HashSet<string>();
+            string Fica(PedidoSaida s) => cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id;
+            var certas = saidas.Where(s => s.AparelhoId != null && Fica(s) == s.AparelhoId && donos.Add(s.AparelhoId)).ToHashSet();
+            return saidas.Select(s => certas.Contains(s) || Fica(s) is not { } a || donos.Add(a) ? s : s with { AparelhoId = "em outro cartão", AparelhoNome = null }).ToArray();
+        }
 
         /// <summary>De onde a fonte vem agora. Chave nula: não dá para abrir (a situação já foi avisada).</summary>
         sealed record Origem(string Chave, Func<Fonte> Criar = null, string Cabo = null, HashSet<string> TocaEm = null)
