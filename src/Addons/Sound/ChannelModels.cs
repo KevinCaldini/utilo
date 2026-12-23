@@ -52,6 +52,8 @@ namespace Utilo.Addons.Sound
         public FonteVirtual Fonte { get; set; }
         public string Programa { get; set; }        // nome do executável, sem .exe
         public string ProgramaNome { get; set; }
+        /// <summary>O .exe inteiro: o programa continua escolhido com ele fechado. Nulo nas escolhas antigas, que só guardavam o nome.</summary>
+        public string ProgramaCaminho { get; set; }
         public string Arquivo { get; set; }
         /// <summary>A lista do mini-player; <see cref="Arquivo"/> é a faixa da vez.</summary>
         public List<string> Lista { get; set; } = new();
@@ -64,6 +66,8 @@ namespace Utilo.Addons.Sound
         /// <summary>O volume que o limitador não deixa passar, em dB. Acima de 0, quem segura o som é o próprio Windows.</summary>
         public double Teto { get; set; } = TetoNormal;
         public List<string> Monitora { get; set; } = new();
+        /// <summary>Toca aqui também tudo o que o Windows toca na saída padrão dele.</summary>
+        public bool OuvirPc { get; set; }
 
         /// <summary>Tocando agora (arquivo). Não é guardado: o Utilo nunca abre tocando sozinho.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public bool Tocando { get; set; }
@@ -160,6 +164,20 @@ namespace Utilo.Addons.Sound
         }
     }
 
+    /// <summary>Um programa já usado numa Entrada Virtual: dá para voltar a ele mesmo fechado.</summary>
+    public sealed record ProgramaGuardado(string Nome, string Exe, string Caminho);
+
+    /// <summary>Os aparelhos padrão do Windows antes de o Utilo Sound trocar (ids e nomes; nulo: não foi trocado).</summary>
+    public sealed class PadraoAnterior
+    {
+        public sealed record Item(string Id, string Nome);
+        public Item Chamada { get; set; }
+        public Item SaidaGeral { get; set; }
+        public Item SaidaMidia { get; set; }
+        internal PadraoAnterior Copia() => (PadraoAnterior)MemberwiseClone();
+        [System.Text.Json.Serialization.JsonIgnore] public bool Vazio => Chamada == null && SaidaGeral == null && SaidaMidia == null;
+    }
+
     /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
     public sealed class Mesa
     {
@@ -176,8 +194,21 @@ namespace Utilo.Addons.Sound
         /// <summary>O que o Gravador grava (ids dos cartões) e o formato ("wav" ou "mp3").</summary>
         public List<string> Gravar { get; set; } = new() { "E1", "EV1" };
         public string FormatoGravacao { get; set; } = "wav";
+        /// <summary>Os últimos programas escolhidos nas Entradas Virtuais, do mais novo para o mais antigo.</summary>
+        public List<ProgramaGuardado> Programas { get; set; } = new();
+        public PadraoAnterior Antes { get; set; } = new();
+        const int MaxProgramas = 8;
 
-        internal Mesa Copia() { var m = (Mesa)MemberwiseClone(); m.Canais = Canais.Select(c => c.Copia()).ToList(); m.Gravar = new(Gravar); return m; }
+        public void Lembrar(ProgramaGuardado p)
+        {
+            if (p.Caminho == null) return;
+            Programas.RemoveAll(x => x.Caminho.Equals(p.Caminho, StringComparison.OrdinalIgnoreCase) && x.Nome == p.Nome);
+            Programas.Insert(0, p);
+            if (Programas.Count > MaxProgramas) Programas.RemoveRange(MaxProgramas, Programas.Count - MaxProgramas);
+        }
+
+        internal Mesa Copia() { var m = (Mesa)MemberwiseClone(); m.Canais = Canais.Select(c => c.Copia()).ToList(); m.Gravar = new(Gravar); m.Programas = new(Programas);
+            m.Antes = Antes.Copia(); return m; }
 
         public IEnumerable<Canal> De(TipoCanal t) => Canais.Where(c => c.Tipo == t).OrderBy(c => c.Numero);
         public Canal Achar(string id) => Canais.FirstOrDefault(c => c.Id == id);
@@ -236,6 +267,8 @@ namespace Utilo.Addons.Sound
             var ids = Canais.Where(c => c.Tipo != TipoCanal.Saida).Select(c => c.Id).ToHashSet();
             foreach (var c in Canais) { c.Conferir(Versao); c.Monitora = c.Monitora.Where(ids.Contains).Distinct().ToList(); }
             Gravar = Gravar.Where(ids.Contains).Distinct().ToList();
+            Programas = (Programas ?? new()).Where(p => p?.Caminho != null && p.Exe != null && p.Nome != null).Take(MaxProgramas).ToList();
+            Antes ??= new();
             if (FormatoGravacao != "mp3") FormatoGravacao = "wav";
             if (X is double x && !double.IsFinite(x)) X = null;
             if (Y is double y && !double.IsFinite(y)) Y = null;

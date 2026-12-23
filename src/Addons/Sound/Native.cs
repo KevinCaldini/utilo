@@ -74,6 +74,53 @@ namespace Utilo.Addons.Sound
             finally { CloseHandle(h); }
         }
 
+        /// <summary>
+        /// "pai" abriu mesmo "pid"? O Windows guarda só o número do pai, e depois que ele fecha o número pode ir para outro
+        /// programa: o de verdade nasceu antes do filho. Sem dar para saber, acredita no número.
+        /// </summary>
+        public static bool Filho(uint pid, uint pai) => Nasceu(pid) is not { } f || Nasceu(pai) is not { } p || p <= f;
+
+        static long? Nasceu(uint pid)
+        {
+            var h = OpenProcess(0x1000, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try { return GetProcessTimes(h, out long quando, out _, out _, out _) ? quando : null; }
+            finally { CloseHandle(h); }
+        }
+
+        // ---------------- janelas ----------------
+
+        /// <summary>Uma janela que a pessoa vê na barra de tarefas. "App" é o identificador dela lá (nulo: o do próprio programa).</summary>
+        public readonly record struct Janela(uint Pid, string Titulo, string App);
+
+        public static List<Janela> Janelas()
+        {
+            var r = new List<Janela>();
+            var sb = new StringBuilder(256);
+            string Classe(IntPtr h) { sb.Clear(); GetClassNameW(h, sb, sb.Capacity); return sb.ToString(); }
+            EnumWindows((h, _) =>
+            {
+                long estilo = GetWindowLongPtrW(h, -20 /*GWL_EXSTYLE*/);
+                bool naBarra = (estilo & 0x40000 /*APPWINDOW*/) != 0 || (estilo & 0x80 /*TOOLWINDOW*/) == 0 && GetWindow(h, 4 /*GW_OWNER*/) == IntPtr.Zero;
+                if (!IsWindowVisible(h) || !naBarra) return true;
+                sb.Clear(); GetWindowTextW(h, sb, sb.Capacity);
+                string titulo = sb.ToString().Trim();
+                if (titulo.Length == 0) return true;
+                GetWindowThreadProcessId(h, out uint pid);
+                if (Classe(h) is "ApplicationFrameWindow" or "Windows.UI.Core.CoreWindow")
+                {
+                    // app da Loja: a moldura é do Windows, e a janela de dentro é a do programa. Suspenso em segundo plano, fica escondida
+                    if (DwmGetWindowAttribute(h, 14 /*CLOAKED*/, out int oculta, 4) == 0 && oculta != 0) return true;
+                    uint moldura = pid;
+                    EnumChildWindows(h, (f, _) => { GetWindowThreadProcessId(f, out uint d); if (d == moldura) return true; pid = d; return false; }, IntPtr.Zero);
+                    if (pid == moldura) return true;
+                }
+                r.Add(new Janela(pid, titulo, NaBarraDeTarefas.IdDe(h)));
+                return true;
+            }, IntPtr.Zero);
+            return r;
+        }
+
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct PROCESSENTRY32W
         {
@@ -92,5 +139,17 @@ namespace Utilo.Addons.Sound
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint acesso, bool herda, uint pid);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, StringBuilder nome, ref int n);
+        [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long criado, out long saiu, out long nucleo, out long usuario);
+
+        delegate bool CadaJanela(IntPtr h, IntPtr p);
+        [DllImport("user32.dll")] static extern bool EnumWindows(CadaJanela f, IntPtr p);
+        [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr pai, CadaJanela f, IntPtr p);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint qual);
+        [DllImport("user32.dll")] static extern long GetWindowLongPtrW(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int o, out int v, int n);
     }
 }

@@ -7,15 +7,13 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using NAudio.Wave;
 
 namespace Utilo.Addons.Sound
 {
     /// <summary>Gravador: gaveta que entra pela direita. Escolhe o que gravar, WAV ou MP3, e lista as últimas gravações.</summary>
-    sealed class RecorderDrawer : Border
+    sealed class RecorderDrawer : Gaveta
     {
-        const double Largo = 316;
         readonly SoundView _v;
         readonly TextBlock _tempo = new() { Text = "0:00", FontSize = 34, FontWeight = FontWeights.SemiBold, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"), HorizontalAlignment = HorizontalAlignment.Center };
         readonly TextBlock _aviso;
@@ -23,28 +21,18 @@ namespace Utilo.Addons.Sound
         readonly Button _gravar, _pausar, _parar, _fontes;
         readonly RadioButton _wav, _mp3;
         readonly StackPanel _lista = new();
-        readonly TranslateTransform _t = new(Largo, 0);
-        bool _aberta, _fechando;
+        bool _fechando;
         int _pedido;
 
-        public event Action Fechou;
         static string Pasta => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Utilo Sound");
 
         public RecorderDrawer(SoundView v)
         {
             _v = v;
-            Width = Largo; HorizontalAlignment = HorizontalAlignment.Right; Visibility = Visibility.Collapsed;
-            Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
-            BorderThickness = new Thickness(1, 1, 0, 0); CornerRadius = new CornerRadius(8, 0, 0, 0);
-            RenderTransform = _t;
-
             var g = new Grid();
             for (int i = 0; i < 3; i++) g.RowDefinitions.Add(new RowDefinition { Height = i == 2 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
 
-            var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(16, 10, 10, 4);
-            topo.Children.Add(new TextBlock { Text = "Gravador", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            topo.Children.Add(Kit.Em(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 11), "Fechar", () => { Mostrar(false); Fechou?.Invoke(); }), 1));
-            g.Children.Add(topo);
+            g.Children.Add(Topo("Gravador"));
 
             var p = new StackPanel { Margin = new Thickness(12, 0, 12, 0) };
             var cartao = Kit.Estilo(new Border(), "Card");
@@ -95,7 +83,7 @@ namespace Utilo.Addons.Sound
             g.Children.Add(Kit.Em(p, 0, 1));
 
             _lista.Margin = new Thickness(12, 0, 12, 0);
-            g.Children.Add(Kit.Em(Kit.Estilo(new ScrollViewer { Content = _lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false }, "OverlayScroll"), 0, 2));
+            g.Children.Add(Kit.Em(Rolagem(_lista), 0, 2));
             Child = g;
             Motor.GravacaoParou += ParouSozinha;
             Atualizar();
@@ -103,20 +91,11 @@ namespace Utilo.Addons.Sound
 
         public void Soltar() => Motor.GravacaoParou -= ParouSozinha;
 
-        public void Mostrar(bool sim)
-        {
-            if (sim == _aberta) return;
-            _aberta = sim;
-            Suspensa.Fechar();
-            if (sim) { Visibility = Visibility.Visible; Atualizar(); Listar(); }
-            var a = new DoubleAnimation(sim ? 0 : Largo, TimeSpan.FromMilliseconds(sim ? Tokens.Abrir : Tokens.Fechar)) { EasingFunction = new CubicEase { EasingMode = sim ? EasingMode.EaseOut : EasingMode.EaseIn } };
-            if (!sim) a.Completed += (_, __) => { if (!_aberta) Visibility = Visibility.Collapsed; };
-            _t.BeginAnimation(TranslateTransform.XProperty, a);
-        }
+        protected override void Abrindo() { Atualizar(); Listar(); }
 
         public void Quadro(double dt)
         {
-            if (!_aberta) return;
+            if (!Aberta) return;
             var l = Motor.NivelGravacao.Ler();
             bool g = Motor.Gravando && !Motor.GravacaoPausada;
             _nivel.Quadro(dt, g ? Kit.Altura(l.PicoE) : 0, g ? Kit.Altura(l.PicoD) : 0);
@@ -125,7 +104,7 @@ namespace Utilo.Addons.Sound
             if (_tempo.Text != t) _tempo.Text = t;
         }
 
-        public void Atualizar()
+        public override void Atualizar()
         {
             bool g = Motor.Gravando;
             _gravar.Visibility = g || _fechando ? Visibility.Collapsed : Visibility.Visible;

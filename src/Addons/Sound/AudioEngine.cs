@@ -15,9 +15,9 @@ namespace Utilo.Addons.Sound
     public static partial class Motor
     {
         /// <summary>O que cada cartão pede, sem nenhuma ligação com os objetos da interface.</summary>
-        sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa,
+        sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa, string Caminho,
                                   string Arquivo, int Vez, bool Tocando, bool Repetir, int Taxa, bool UtiloSound, string Cabo, AjusteFonte Ajuste, Medidor Medidor);
-        sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, AjusteSaida Ajuste, Medidor Medidor);
+        sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, bool OuvirPc, AjusteSaida Ajuste, Medidor Medidor);
         sealed record Plano(PedidoFonte[] Fontes, PedidoSaida[] Saidas, string[] Gravar, bool Visivel);
 
         const string ChaveGravacao = "gravacao";
@@ -60,16 +60,23 @@ namespace Utilo.Addons.Sound
                 fontes.Select(c =>
                 {
                     bool mic = c.Tipo == TipoCanal.Entrada, cala = c.Mudo || (solo && !c.Solo);
-                    return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.Arquivo, c.Vez, c.Tocando, c.Repetir && c.Lista.Count < 2, c.Taxa,
+                    return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.ProgramaCaminho, c.Arquivo, c.Vez, c.Tocando, c.Repetir && c.Lista.Count < 2, c.Taxa,
                         c.UtiloSound, c.CaboId,
                         new AjusteFonte(cala ? 0 : Db.Linear(c.Ganho), c.Mono, mic ? c.Gate : 0, mic ? c.Comp : 0,
                             mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos), c.Medidor);
                 }).ToArray(),
-                m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(),
+                m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(), c.OuvirPc,
                     new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo, Db.Linear(c.Teto)), c.Medidor)).ToArray(),
                 m.Gravar.ToArray(), Visivel);
+            // "Utilo Sound" desligado cala na hora, sem esperar a linha de controle (que pode estar esperando um aparelho fechar)
+            Calar(_plano);
             Acordar();
             if (Visivel) MedidorFisico.Ligar(); else MedidorFisico.Desligar();
+        }
+
+        static void Calar(Plano p)
+        {
+            foreach (var (id, elo) in _noCabo) if (p == null || !p.Fontes.Any(f => f.Id == id && f.UtiloSound)) elo.Fechar();
         }
 
         /// <summary>O aparelho físico de cada cartão de saída agora Qualquer linha pode chamar.</summary>
@@ -89,7 +96,7 @@ namespace Utilo.Addons.Sound
             if (p == null) return false;
             if (p.Visivel || _gravarEm != null || WindowsNoCabo(p)) return true;
             bool Tem(string id) => p.Fontes.Any(f => f.Id == id && TemOrigem(f));
-            return p.Fontes.Any(f => f.UtiloSound && TemOrigem(f)) || p.Saidas.Any(s => s.AparelhoId != null && s.Monitora.Any(Tem));
+            return p.Fontes.Any(f => f.UtiloSound && TemOrigem(f)) || p.Saidas.Any(s => s.AparelhoId != null && (s.Monitora.Any(Tem) || QuerOPc(_catalogo, s)));
         }
 
         static bool TemOrigem(PedidoFonte f) => f.Tipo == TipoCanal.Entrada || f.Fonte == FonteVirtual.Cabo ? f.AparelhoId != null
@@ -142,7 +149,9 @@ namespace Utilo.Addons.Sound
         static readonly Dictionary<string, Destino> _destinos = new();
         /// <summary>Quem falhou há pouco: quando tentar de novo e quanto esperar da próxima vez.</summary>
         static readonly Dictionary<string, (long Quando, int Espera)> _castigo = new();
-        static readonly Dictionary<string, (uint Pid, HashSet<string> Onde, long Lido)> _programas = new();
+        static readonly Dictionary<string, (uint Pid, HashSet<string> Onde, long Lido)> _programas = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>As ligações de cada canal com o cabo agora (a lista é trocada inteira: a linha da interface também lê).</summary>
+        static volatile (string Id, Elo Elo)[] _noCabo = Array.Empty<(string, Elo)>();
 
         static readonly object _execucao = new();
 
@@ -186,7 +195,7 @@ namespace Utilo.Addons.Sound
                         // ninguém precisa de nada há 4 s: a linha termina (a próxima mudança a recria)
                         lock (_trava) if (!_conferir && !Precisa(_plano)) { _controle = null; return; }
                     }
-                    _sinal.WaitOne(ocioso != 0 ? 1000 : _porPrograma ? 700 : p is { Visivel: true } || Faltando ? 1500 : 3000);
+                    _sinal.WaitOne(ocioso != 0 ? 1000 : _porPrograma || _escoando ? 700 : p is { Visivel: true } || Faltando || _programas.Count > 0 ? 1500 : 3000);
                     // junta as mudanças que chegam em rajada (aparelho entrando, dial girando)
                     if (_reler) Thread.Sleep(120);
                 }
@@ -197,7 +206,7 @@ namespace Utilo.Addons.Sound
                 try { Conciliar(en, null); } catch (Exception ex) { Falha.Registrar(ex); }
                 avisos?.Dispose();
                 en?.Dispose();
-                _castigo.Clear(); _programas.Clear();
+                _castigo.Clear(); _programas.Clear(); _noCabo = Array.Empty<(string, Elo)>();
                 lock (_trava) if (_controle == Thread.CurrentThread) _controle = null;
             }
         }
@@ -240,6 +249,16 @@ namespace Utilo.Addons.Sound
             var padrao = cat.PadraoDoWindows(false);
             bool tocaNoPadrao = TocaNoPadrao(cat, padrao, fontes, saidas, origem);
             foreach (var f in fontes.Where(f => !origem.ContainsKey(f.Id))) origem[f.Id] = OuvirTudo(f, padrao, tocaNoPadrao);
+            foreach (var k in _programas.Keys.Where(k => !fontes.Any(f => f.Fonte == FonteVirtual.Programa && k == (f.Caminho ?? f.Programa))).ToList()) _programas.Remove(k);
+            // "Todo o áudio do PC" marcado numa saída: uma escuta só, dividida por todas as que marcaram
+            var ouvemPc = saidas.Where(s => LevaOPc(cat, s, padrao, origem)).Select(s => s.Id).ToHashSet();
+            if (ouvemPc.Count > 0)
+            {
+                var pc = Pedido(IdDoPc, FonteVirtual.Sistema, 1, MedidorDoPc);
+                origem[pc.Id] = OuvirTudo(pc, padrao, tocaNoPadrao);
+                fontes = fontes.Append(pc).ToArray();
+            }
+            else Situar(MedidorDoPc, Situacao.Parado);
             // o Windows tocando no cabo: esse som vai para o primeiro cartão de saída
             var travessia = p == null ? null : Atravessar(en, cat, fontes, saidas, origem);
             if (travessia != null)
@@ -263,9 +282,11 @@ namespace Utilo.Addons.Sound
                     if (!origem.TryGetValue(s.Monitora[i], out var o) || o.Chave == null) continue;
                     if (a.Cabo != null && a.Cabo == o.Cabo) continue;                    // o cabo ouviria a si mesmo
                     if (o.TocaEm != null && o.TocaEm.Contains(a.Id)) { repetido.Add(s.Monitora[i]); continue; }  // já se ouve ali: dobraria o som
+                    if (ouvemPc.Contains(s.Id) && o.TocaEm?.Contains(padrao.Id) == true) { repetido.Add(s.Monitora[i]); continue; }   // já vem no áudio do PC
                     lista.Add((s.Monitora[i], i));
                 }
-                if (travessia?.Saida == s.Id) foreach (var (f, _) in travessia.Fontes) lista.Add((f.Id, s.Monitora.Length));
+                if (ouvemPc.Contains(s.Id)) lista.Add((IdDoPc, s.Monitora.Length));
+                if (travessia != null && travessia.Saidas.TryGetValue(s.Id, out var dela)) foreach (var id in dela) lista.Add((id, s.Monitora.Length));
                 if (lista.Count == 0) { Situar(s.Medidor, Situacao.Parado); continue; }
                 string k = "saida|" + s.Id + "|" + a.Id;
                 rotas[k] = lista; ajuste[k] = s.Ajuste;
@@ -341,7 +362,7 @@ namespace Utilo.Addons.Sound
                 {
                     if (!quer.ContainsKey(id + "|" + origem[id].Chave) || !_fontes.TryGetValue(id + "|" + origem[id].Chave, out var fo) || fo.Taxa == 0) continue;
                     certas.Add(fo);
-                    if (tem.TryGetValue(fo, out var ja) && ja.Ordem == ordem) continue;
+                    if (tem.TryGetValue(fo, out var ja) && ja.Ordem == ordem && !ja.Fechando) continue;
                     ja?.Fechar();
                     var elo = de is DestinoGravacao ? new Elo(fo.Taxa, de.Taxa, ordem, 0.08) : new Elo(fo.Taxa, de.Taxa, ordem);
                     tem[fo] = elo;
@@ -353,6 +374,9 @@ namespace Utilo.Addons.Sound
                     if (!certas.Contains(fo)) { elo.Fechar(); tem.Remove(fo); fo.Elos = fo.Elos.Where(x => x != elo).ToArray(); }
                 if (de.Elos.Any(x => x.Morto)) de.Elos = de.Elos.Where(x => !x.Morto).ToArray();
             }
+
+            _noCabo = _elosDe.Where(x => x.Key.StartsWith("cabo|", StringComparison.Ordinal)).SelectMany(x => x.Value).Select(x => (x.Key.Chave, x.Value)).ToArray();
+            Calar(_plano);      // desligaram enquanto esta volta corria
 
             foreach (var k in _castigo.Keys.Where(k => !quer.ContainsKey(k) && !cria.ContainsKey(k)).ToList()) _castigo.Remove(k);
             if (gravar == null && _aoFechar is { } pronto) { _aoFechar = null; _tela?.BeginInvoke(pronto); }
@@ -395,6 +419,23 @@ namespace Utilo.Addons.Sound
                 padrao.Cabo, new HashSet<string> { padrao.Id });
         }
 
+        // ---------------- "Todo o áudio do PC" direto numa saída ----------------
+
+        const string IdDoPc = "pc";
+        /// <summary>O nível e a situação da escuta do PC, uma só para todas as saídas.</summary>
+        public static readonly Medidor MedidorDoPc = new();
+
+        /// <summary>
+        /// Marcado, e com onde tocar? Nunca na própria saída padrão do Windows (o som já está lá: voltaria nela, em eco). Com o cabo
+        /// como saída padrão, quem leva o som é a travessia, que não deixa a voz do microfone entrar.
+        /// </summary>
+        static bool QuerOPc(Catalogo cat, PedidoSaida s) => s.OuvirPc && (!CatalogoLido || cat.PadraoDoWindows(false) is not { } p || cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id != p.Id);
+
+        static bool LevaOPc(Catalogo cat, PedidoSaida s, Aparelho padrao, Dictionary<string, Origem> origem) =>
+            padrao is { Cabo: null } && QuerOPc(cat, s) && cat.Resolver(s.AparelhoId, s.AparelhoNome, false) != null
+            // um cartão "Todo o áudio do computador" já leva o mesmo som a esta saída, com os ajustes dele
+            && !s.Monitora.Any(id => origem.TryGetValue(id, out var o) && o.Chave?.StartsWith("tudo|", StringComparison.Ordinal) == true);
+
         static Origem Descobrir(MMDeviceEnumerator en, Catalogo cat, PedidoFonte f, Plano p)
         {
             var m = f.Medidor;
@@ -409,13 +450,14 @@ namespace Utilo.Addons.Sound
                 bool alguemOuve = p.Visivel || f.UtiloSound || _gravarEm != null || p.Saidas.Any(s => s.Monitora.Contains(f.Id));
                 if (!alguemOuve) return Nenhuma;
                 long agora = Environment.TickCount64;
-                if (!_programas.TryGetValue(f.Programa, out var pr) || agora - pr.Lido > 1400)
+                string qual = f.Caminho ?? f.Programa;
+                if (!_programas.TryGetValue(qual, out var pr) || agora - pr.Lido > 1400)
                 {
-                    uint pid = Sound.Catalogo.RaizDoPrograma(en, f.Programa, out var onde);
-                    // enquanto o processo de antes existir, fica nele (não pula entre janelas do mesmo programa)
-                    _programas[f.Programa] = pr = (pid, onde, agora);
+                    uint pid = Sound.Catalogo.RaizDoPrograma(en, f.Programa, f.Caminho, pr.Pid, out var onde);
+                    _programas[qual] = pr = (pid, onde, agora);
                 }
                 if (pr.Pid == 0) { Situar(m, Situacao.Aguardando); return Nenhuma; }
+                if (pr.Pid == Sound.Catalogo.ComOUtilo) { Situar(m, Situacao.Erro, "utilo"); return Nenhuma; }
                 uint alvo = pr.Pid;
                 return new Origem("prog|" + alvo + "|" + f.Taxa, () => new FontePrograma(alvo, f.Taxa) { Chave = f.Id, Medidor = m }, null, pr.Onde);
             }

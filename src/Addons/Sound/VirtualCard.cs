@@ -1,14 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 
 namespace Utilo.Addons.Sound
 {
@@ -110,7 +109,17 @@ namespace Utilo.Addons.Sound
         /// </summary>
         async Task Procurar(Suspensa s, int minimo)
         {
-            var programas = Task.Run(() => { try { return Catalogo.Programas(); } catch (Exception ex) { Falha.Registrar(ex); return new(); } });
+            var usados = Store.Mesa.Programas.Select(p => p.Caminho).ToArray();
+            var programas = Task.Run(() =>
+            {
+                try
+                {
+                    var r = Catalogo.Programas();
+                    foreach (var c in r.Select(p => p.Caminho).Concat(usados)) IconesDePrograma.Ler(c);
+                    return r;
+                }
+                catch (Exception ex) { Falha.Registrar(ex); return new(); }
+            });
             await Task.WhenAll(programas, Task.Delay(minimo));
             if (!s.Aberta) return;
             s.Limpar();
@@ -133,18 +142,24 @@ namespace Utilo.Addons.Sound
             return b;
         }
 
-        void Montar(Suspensa s, System.Collections.Generic.List<Programa> programas)
+        void Montar(Suspensa s, List<Programa> programas)
         {
             s.Item(TudoNome, C.Fonte == FonteVirtual.Sistema, () => Usar(() => C.Fonte = FonteVirtual.Sistema),
                 "O que toca em " + (Nomes.Curto(Motor.Catalogo.PadraoDoWindows(false)?.Nome) ?? "nenhuma saída"), Kit.Glifo(Icone.Computador, 15));
             s.Titulo("Programas com som", programas == null ? null : Recarregar(s));
             if (programas == null) s.Nota("Procurando…");
-            else if (programas.Count == 0) s.Nota("Nenhum programa com som aberto agora.");
-            else foreach (var p in programas)
-                s.Item(p.Nome, C.Fonte == FonteVirtual.Programa && string.Equals(C.Programa, p.Exe, StringComparison.OrdinalIgnoreCase), () => Usar(() =>
-                {
-                    C.Fonte = FonteVirtual.Programa; C.Programa = p.Exe; C.ProgramaNome = p.Nome;
-                }), null, IconeDe(p.Caminho));
+            else
+            {
+                var comSom = programas.Where(p => p.ComSom).ToList(); var outros = programas.Where(p => !p.ComSom).ToList();
+                if (comSom.Count == 0) s.Nota("Nenhum programa com som aberto agora.");
+                foreach (var p in comSom) Linha(s, p);
+                s.Item("Selecionar programa (.exe)...", false, () => _ = EscolherPrograma(), "Mesmo fechado: o som entra quando ele abrir", Kit.Glifo(Icone.Abrir, 15));
+                if (outros.Count > 0) s.Titulo("Outros programas abertos");
+                foreach (var p in outros) Linha(s, p);
+                var antes = Store.Mesa.Programas.Where(g => !programas.Any(p => p.Nome == g.Nome && p.Caminho != null && Catalogo.Combina(g.Caminho, p.Caminho))).ToList();
+                if (antes.Count > 0) s.Titulo("Usados antes");
+                foreach (var g in antes) s.Item(g.Nome, EhEste(g.Exe, g.Nome, g.Caminho), () => Usar(g), null, IconesDePrograma.Desenho(g.Caminho));
+            }
             if (Motor.Catalogo.Cabos.Any(c => c.Saida != null))
             {
                 s.Titulo("Cabos virtuais");
@@ -170,22 +185,40 @@ namespace Utilo.Addons.Sound
             Mudou(); V.Sincronizar(null);
         }
 
-        static FrameworkElement IconeDe(string caminho)
+        // ---------------- programa ----------------
+
+        void Linha(Suspensa s, Programa p) => s.Item(p.Nome, EhEste(p.Exe, p.Nome, p.Caminho), () => Usar(new ProgramaGuardado(p.Nome, p.Exe, p.Caminho)),
+            p.Navegador == null ? null : $"Roda no {p.Navegador}: entra o som do navegador inteiro", IconesDePrograma.Desenho(p.Caminho));
+
+        /// <summary>É o programa escolhido neste cartão? As escolhas antigas só têm o nome do executável.</summary>
+        bool EhEste(string exe, string nome, string caminho) => C.Fonte == FonteVirtual.Programa && string.Equals(C.Programa, exe, StringComparison.OrdinalIgnoreCase)
+            && (C.ProgramaCaminho == null || caminho == null || Catalogo.Combina(C.ProgramaCaminho, caminho) && C.ProgramaNome == nome);
+
+        void Usar(ProgramaGuardado p)
         {
-            try
-            {
-                if (caminho != null && System.Drawing.Icon.ExtractAssociatedIcon(caminho) is { } i)
-                    using (i)
-                    {
-                        var img = Imaging.CreateBitmapSourceFromHIcon(i.Handle, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(32, 32));
-                        img.Freeze();
-                        var x = new Image { Source = img, Width = 16, Height = 16 };
-                        RenderOptions.SetBitmapScalingMode(x, BitmapScalingMode.HighQuality);
-                        return x;
-                    }
-            }
-            catch (Exception ex) when (ex is IOException or ArgumentException or System.Runtime.InteropServices.ExternalException) { Falha.Registrar(ex); }
-            return Kit.Glifo(Icone.Programas, 15);
+            Store.Mesa.Lembrar(p);
+            Usar(() => { C.Fonte = FonteVirtual.Programa; C.Programa = p.Exe; C.ProgramaNome = p.Nome; C.ProgramaCaminho = p.Caminho; });
+            if (p.Caminho != null) Task.Run(() => IconesDePrograma.Ler(p.Caminho, true));
+        }
+
+        /// <summary>Escolhe pelo arquivo, .exe ou atalho: serve para programa fechado e para o que o Windows ainda não viu tocar.</summary>
+        async Task EscolherPrograma()
+        {
+            var f = EscolhaDePrograma.Janela(C.Id);
+            if (V.Dialogo(f) != true) return;
+            if (await EscolhaDePrograma.Ler(f.FileName) is { } p) Usar(p);
+            else Recado("Este atalho não leva a um .exe. Abra o programa e escolha na lista");
+        }
+
+        string _iconeDe;
+        /// <summary>O ícone do programa ao lado do nome: lido uma vez, fora da linha da interface.</summary>
+        void AcertarIcone()
+        {
+            string quer = C.Fonte == FonteVirtual.Programa ? C.ProgramaCaminho : null;
+            if (quer == _iconeDe) return;
+            _iconeDe = quer;
+            if (IconesDePrograma.Lido(quer)) { MostrarIcone(quer == null ? null : IconesDePrograma.Desenho(quer)); return; }
+            Task.Run(() => IconesDePrograma.Ler(quer)).ContinueWith(_ => Dispatcher.BeginInvoke(() => { if (_iconeDe == quer) MostrarIcone(IconesDePrograma.Desenho(quer)); }));
         }
 
         // ---------------- estado ----------------
@@ -204,16 +237,21 @@ namespace Utilo.Addons.Sound
         protected override (string, bool) Situacao() => C.Medidor.Situacao switch
         {
             Sound.Situacao.Ativo when C.Medidor.Detalhe == "repetido" => ("Já toca neste aparelho de saída, sem repetir", false),
-            Sound.Situacao.Aguardando => ("Esperando o programa abrir", false),
+            Sound.Situacao.Aguardando => ("Este programa não está aberto", true),
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.SemFonte when C.Fonte == FonteVirtual.Arquivo => ("Arquivo não encontrado", true),
+            Sound.Situacao.Erro when C.Medidor.Detalhe == "utilo" => ("O som do Utilo viria junto, em eco", true),
             Sound.Situacao.Erro => (C.Fonte == FonteVirtual.Arquivo ? "Não deu para ler este arquivo" : "O Windows não liberou este som", true),
             _ => (null, false),
         };
 
+        protected override object Explicacao() => C.Medidor.Situacao == Sound.Situacao.Aguardando
+            ? "Assim que você abrir este programa, o Utilo Sound começará a capturar o áudio dele automaticamente." : null;
+
         public override void Atualizar()
         {
             base.Atualizar();
+            AcertarIcone();
             _ganho.Valor = C.Ganho; _graves.Valor = C.Graves; _medios.Valor = C.Medios; _agudos.Valor = C.Agudos;
             _mono.IsChecked = C.Mono; _solo.IsChecked = C.Solo; _mudo.IsChecked = C.Mudo;
             _repetir.IsChecked = C.Repetir;

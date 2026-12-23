@@ -36,13 +36,22 @@ namespace Utilo.Addons.Sound
         {
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.Erro => ("O Windows não liberou este microfone", true),
+            _ when NoMesmoCabo => ("Voz dobrada: o Windows usa o mesmo cabo", true),
             Sound.Situacao.Parado when C.Medidor.Detalhe == "reservado" => ("Bluetooth: abre quando for usado", false),
             Sound.Situacao.Ativo when Bluetooth.NoModoDeChamada(Aparelho, C.Medidor.Taxa) => ("Bluetooth: o fone passa para som de chamada", true),
             _ => (null, false),
         };
 
         Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, true);
-        protected override string Explicacao() => Aparelho is { Bluetooth: true } ? Bluetooth.Porque : null;
+        protected override object Explicacao() => NoMesmoCabo ? _dobrada ??= Kit.Dica("A sua voz pode sair dobrada",
+                "O cabo virtual gratuito é um só. Com ele também como saída de som do Windows, a sua voz entra no som do PC: gravações de tela e chamadas podem ouvi-la duas vezes.",
+                "No Windows, deixe a saída de som no seu fone ou caixa. Dá para voltar em Configurações, no alto da mesa.",
+                $"No Dispositivo de Saída, abra Monitorar e marque \"{CartaoSaida.PcNome}\" para ouvir o PC em outro aparelho.")
+            : Aparelho is { Bluetooth: true } ? Bluetooth.Porque : null;
+        ToolTip _dobrada;
+
+        /// <summary>O microfone vai para o mesmo cabo em que o Windows toca tudo: quem grava o som do PC grava a voz junto.</summary>
+        bool NoMesmoCabo => C.UtiloSound && C.AparelhoId != null && Motor.Catalogo.PadraoDoWindows(false)?.Cabo is { } dele && Motor.Catalogo.ResolverCabo(C.CaboId)?.Nome == dele;
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>
         {

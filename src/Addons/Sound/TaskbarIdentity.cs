@@ -84,11 +84,28 @@ namespace Utilo.Addons.Sound
         /// <summary>Texto nulo: tira a propriedade (VT_EMPTY). O Windows pede isso antes de a janela ser destruída.</summary>
         static void Gravar(IPropertyStore loja, uint pid, string texto)
         {
-            var k = new PROPERTYKEY { Conjunto = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Pid = pid };
+            var k = new PROPERTYKEY { Conjunto = Identidade, Pid = pid };
             var v = new PROPVARIANT { Tipo = (ushort)(texto == null ? 0 : 31 /*VT_LPWSTR*/), P = Marshal.StringToCoTaskMemUni(texto) };
             try { Marshal.ThrowExceptionForHR(loja.SetValue(ref k, ref v)); }
             finally { Marshal.FreeCoTaskMem(v.P); }
         }
+
+        /// <summary>O identificador que uma janela de qualquer programa deu a si mesma na barra de tarefas (nulo: nenhum).</summary>
+        public static string IdDe(IntPtr h)
+        {
+            var iid = typeof(IPropertyStore).GUID;
+            if (SHGetPropertyStoreForWindow(h, ref iid, out var loja) != 0 || loja == null) return null;
+            try
+            {
+                var k = new PROPERTYKEY { Conjunto = Identidade, Pid = 5 };
+                if (loja.GetValue(ref k, out var v) != 0) return null;
+                try { return v.Tipo == 31 /*VT_LPWSTR*/ ? Marshal.PtrToStringUni(v.P) : null; }
+                finally { PropVariantClear(ref v); }
+            }
+            finally { Marshal.ReleaseComObject(loja); }
+        }
+
+        static readonly Guid Identidade = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
 
         // ---------------- ícones ----------------
 
@@ -156,6 +173,7 @@ namespace Utilo.Addons.Sound
         [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort Tipo, R1, R2, R3; public IntPtr P, P2; }
 
         [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore loja);
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
         [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int i, uint dpi);
         [DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);

@@ -131,11 +131,24 @@ algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
 As listas de aparelho não têm "Padrão do Windows", só "Nenhum" e os aparelhos de verdade (`Mesa.FixarPadrao` converte quem tinha
 o padrão salvo). A saída "Alto-falantes" de um microfone USB é a saída de fone dele: não esconda.
 **Travessia do cabo** (`CableBridge.cs`): com o cabo como saída padrão do Windows, o motor leva o som ao primeiro Dispositivo de
-Saída com aparelho de verdade, também com o painel fechado. Nunca para uma ponta do cabo, e nunca ouvindo a CABLE Output enquanto
+Saída com aparelho de verdade e aos que marcaram "Todo o áudio do PC", também com o painel fechado. Nunca para uma ponta do cabo, e nunca ouvindo a CABLE Output enquanto
 o próprio Utilo toca no cabo (a voz voltaria ao fone): nesse caso ouve programa por programa. Com a mesa parada fica só o aviso
 do Windows de troca da saída padrão registrado (`Vigiar`), sem linha nem timer.
 Microfone sempre em modo compartilhado e com o bloco comum de 10 ms: pedir blocos curtos (`IAudioClient3`) muda o ritmo do
-aparelho para todos os programas que gravam dele. O Utilo Sound nunca troca o microfone padrão do Windows nem o mudo dele.
+aparelho para todos os programas que gravam dele. O Utilo Sound nunca mexe no mudo do microfone nem troca um padrão do Windows por
+conta própria: só pelo clique nos botões da gaveta Configurações.
+**Vazamento zero no cabo**: `Motor.Calar` fecha as ligações com o cabo na própria linha da interface, no clique que desliga o botão
+Utilo Sound, sem esperar a linha de controle; ligação que está fechando (`Elo.Fechando`) nunca é reaproveitada. Depois que o Utilo
+para de tocar no cabo, a travessia ainda ouve programa por programa por 600 ms: o fim da voz fica guardado no cabo e voltaria no S1.
+**Todo o áudio do PC** (`Canal.OuvirPc`, primeiro item do Monitorar): uma escuta só para todas as saídas, aberta apenas enquanto alguma
+estiver marcada, nunca na própria saída padrão (`QuerOPc`), e sem somar o programa que já vem nela. Com o cabo como padrão, quem leva
+o som é a travessia, que deixa a voz de fora.
+**Gavetas**: Gravador e Configurações herdam de `Gaveta` (`Drawer.cs`) e abrem só por `SoundView.Abrir`, que fecha a outra.
+**Padrões do Windows** (`WindowsDefaults.cs`, `AparelhoPadrao` em Shared): só `Ponta()` escolhe o aparelho e ela nunca devolve a
+"CABLE In 16ch". Guarda o padrão de antes (nunca o cabo), troca e confere lendo de novo; a interface não é documentada e pode falhar.
+**Programa da Entrada Virtual** (`ProgramCatalog.cs`): guardado pelo caminho inteiro (`ProgramaCaminho`), continua escolhido quando fecha.
+Quem toca costuma ser um processo ajudante (WebView2, Electron): `Catalogo.Dono` sobe até o programa que a pessoa conhece, e a captura é
+sempre do processo de cima com `INCLUDE_TARGET_PROCESS_TREE`. A procura (1,4 s) só roda com um cartão desses em uso.
 O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Dica`/`Kit.Explicar`, que fixam as duas.
 **Limitador** de −24 a +20 dB: acima de 0 o som passa de 1,0 em ponto flutuante, então quem converte para inteiro tem de cortar antes
 (`Formato.ParaAparelho`), senão a amostra dá a volta. Cabo e Gravador ficam sempre com o teto comum (−0,5 dB).

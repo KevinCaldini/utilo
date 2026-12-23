@@ -66,10 +66,11 @@ namespace Utilo.Addons.Sound
         /// </summary>
         public static T Dica<T>(T el, string titulo, string texto, params string[] passos) where T : FrameworkElement
         {
-            el.ToolTip = new ToolTip { Content = Explicar(titulo, texto, passos) };
+            el.ToolTip = Dica(titulo, texto, passos);
             ToolTipService.SetShowDuration(el, 120000);
             return el;
         }
+        public static ToolTip Dica(string titulo, string texto, params string[] passos) => new() { Content = Explicar(titulo, texto, passos) };
 
         // O WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela (para dar para passar o mouse na dica). As
         // daqui são grandes e cobrem os controles vizinhos: ficavam presas na tela até um clique fora.
@@ -275,13 +276,18 @@ namespace Utilo.Addons.Sound
             _itens.Children.Add(b);
         }
 
-        /// <summary>Linha de marcar vários: não fecha a lista.</summary>
-        public void Marcar(string id, string nome, bool marcado, Action<bool> mudou)
+        /// <summary>
+        /// Linha de marcar vários: não fecha a lista. "Id" nulo: só o nome. Sem "pode", fica apagada, com o porquê em "sub".
+        /// </summary>
+        public void Marcar(string id, string nome, bool marcado, Action<bool> mudou, string sub = null, bool pode = true)
         {
             var g = Kit.Colunas("Auto", "*");
-            g.Children.Add(new TextBlock { Text = id, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 7, 0) });
-            g.Children.Add(Kit.Em(new TextBlock { Text = nome, TextTrimming = TextTrimming.CharacterEllipsis }, 1));
-            var c = Kit.Estilo(new CheckBox { Content = g, IsChecked = marcado, ToolTip = nome }, "LinhaMarcar");
+            if (id != null) g.Children.Add(new TextBlock { Text = id, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 7, 0) });
+            var t = new StackPanel();
+            t.Children.Add(new TextBlock { Text = nome, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = pode ? 1 : 0.5 });
+            if (sub != null) t.Children.Add(Fraco(new TextBlock { Text = sub, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) }));
+            g.Children.Add(Kit.Em(t, 1));
+            var c = Kit.Estilo(new CheckBox { Content = g, IsChecked = marcado, IsEnabled = pode, ToolTip = nome }, "LinhaMarcar");
             c.Click += (_, __) => mudou(c.IsChecked == true);
             _itens.Children.Add(c);
         }

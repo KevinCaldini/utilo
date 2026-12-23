@@ -78,6 +78,9 @@ namespace Utilo.Addons.Sound
             }, true));
             _monitorar = Kit.Botao("Caixa", "", null, () => Suspensa.Abrir(_monitorar, 270, s =>
             {
+                s.Marcar(null, PcNome, C.OuvirPc, sim => { C.OuvirPc = sim; Mudou(); V.Sincronizar(null); },
+                    JaTocaOPc ? JaToca : C.AparelhoId == null ? "Escolha antes o aparelho deste card" : "Tudo o que toca em " + (Nomes.Curto(Motor.Catalogo.PadraoDoWindows(false)?.Nome) ?? "nenhuma saída"),
+                    C.OuvirPc || !JaTocaOPc && C.AparelhoId != null);
                 bool algum = false;
                 foreach (var (tipo, titulo) in new[] { (TipoCanal.Entrada, Pagina.Rotulo(TipoCanal.Entrada).Nome), (TipoCanal.Virtual, Pagina.Rotulo(TipoCanal.Virtual).Nome) })
                 {
@@ -98,7 +101,8 @@ namespace Utilo.Addons.Sound
                 if (!algum) s.Nota("Nenhuma entrada em uso.");
             }, true));
             Kit.Dica(_monitorar, "Monitorar", "Escolha quais microfones ou entradas virtuais você quer ouvir neste fone ou caixa.",
-                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
+                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping.",
+                $"Marque \"{PcNome}\" para ouvir aqui também o que o Windows toca em outro aparelho.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
             // a barra de baixo: cinco botões da mesma largura, alinhados entre si
             var barra = Kit.Colunas("*", "6", "*", "6", "*", "6", "*", "6", "*");
             barra.Margin = new Thickness(0, 12, 0, 0);
@@ -115,6 +119,13 @@ namespace Utilo.Addons.Sound
         }
 
         protected override UIElement[] Extras() => new UIElement[] { _info = Info(V) };
+
+        /// <summary>O som do PC direto do Windows, sem cabo virtual nem cartão de Entrada Virtual.</summary>
+        internal const string PcNome = "Todo o áudio do PC (WASAPI)";
+        const string JaToca = "Já está tocando como saída padrão do Windows";
+
+        /// <summary>Este aparelho é a saída padrão do Windows: o som do PC já sai nele, e tocá-lo de novo daria eco.</summary>
+        bool JaTocaOPc => Aparelho is { } a && Motor.Catalogo.PadraoDoWindows(false)?.Id == a.Id;
 
         /// <summary>"Modo  Normal": o nome apagado e a escolha na mesma linha.</summary>
         static TextBlock Escolha(string nome, string valor)
@@ -153,11 +164,22 @@ namespace Utilo.Addons.Sound
 
         Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, false);
 
-        protected override (string, bool) Situacao() => C.Medidor.Situacao != Sound.Situacao.Ativo ? (null, false)
-            : Bluetooth.Avisar(Aparelho, C.Medidor.Taxa, Store.Mesa.De(TipoCanal.Entrada).Where(e => C.Monitora.Contains(e.Id) || Aparelho?.Bluetooth == true)
-                .Select(e => (Motor.Catalogo.Resolver(e.AparelhoId, e.AparelhoNome, true), e.Medidor.Taxa, e.Id))) ?? (null, false);
+        protected override (string, bool) Situacao()
+        {
+            var bt = NoBluetooth();
+            if (bt is (_, true)) return bt.Value;
+            if (Aparelho?.Cabo != null && (C.Monitora.Count > 0 || C.OuvirPc)) return ("Vai para quem ouve o microfone virtual", true);
+            if (C.OuvirPc && JaTocaOPc) return (JaToca, false);
+            if (C.OuvirPc && Motor.MedidorDoPc.Situacao == Sound.Situacao.Erro) return ("O Windows não liberou o áudio do PC", true);
+            return bt ?? (null, false);
+        }
 
-        protected override string Explicacao() => Situacao() is (_, true) ? Bluetooth.Porque : null;
+        (string, bool)? NoBluetooth() => C.Medidor.Situacao != Sound.Situacao.Ativo ? null
+            : Bluetooth.Avisar(Aparelho, C.Medidor.Taxa, Store.Mesa.De(TipoCanal.Entrada).Where(e => C.Monitora.Contains(e.Id) || Aparelho?.Bluetooth == true)
+                .Select(e => (Motor.Catalogo.Resolver(e.AparelhoId, e.AparelhoNome, true), e.Medidor.Taxa, e.Id)));
+
+        protected override object Explicacao() => NoBluetooth() is (_, true) ? Bluetooth.Porque
+            : Aparelho?.Cabo != null ? "Este aparelho é o próprio cabo virtual: o que estiver marcado no Monitorar\nsai no microfone virtual, mesmo com o botão Utilo Sound desligado." : null;
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 320, s =>
         {
@@ -177,8 +199,8 @@ namespace Utilo.Addons.Sound
             _bandas.Opacity = C.Eq ? 1 : 0.5; _teto.Valor = C.Teto;
             _modo.Content = Escolha("Modo", Modos.First(m => m.Modo == C.Modo).Nome);
             GuiaDoCabo.Dica(_info, C, Motor.Catalogo.ResolverCabo(null));
-            var n = C.Monitora.Count;
-            _monitorar.Content = Escolha("Monitorar", n == 0 ? "Nada" : string.Join(", ", C.Monitora));
+            var ouve = C.OuvirPc ? C.Monitora.Prepend("Áudio do PC") : C.Monitora;
+            _monitorar.Content = Escolha("Monitorar", ouve.Any() ? string.Join(", ", ouve) : "Nada");
             Estado();
         }
 

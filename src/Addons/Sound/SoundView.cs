@@ -39,8 +39,9 @@ namespace Utilo.Addons.Sound
         readonly StackPanel _lateral = new() { Width = Lateral, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0) };
         readonly List<RadioButton> _abas = new();
         readonly CheckBox _avancado;
-        readonly ToggleButton _soltar, _fixar, _gravador;
+        readonly ToggleButton _soltar, _fixar, _gravador, _configurar;
         readonly RecorderDrawer _gaveta;
+        readonly GavetaDeConfiguracoes _configuracoes;
         readonly FaixaDoCabo _cabo;
         readonly DispatcherTimer _quadros = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
         readonly Stopwatch _relogio = Stopwatch.StartNew();
@@ -71,9 +72,12 @@ namespace Utilo.Addons.Sound
             var meio = Kit.Fila(icone, titulo); meio.HorizontalAlignment = HorizontalAlignment.Center; meio.IsHitTestVisible = false;
             var ponto = Cores.Pintar(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }, System.Windows.Shapes.Shape.FillProperty, Color.FromRgb(0xE8, 0x48, 0x3F));
             _gravador = Kit.Chave("Chave", Kit.Fila(ponto,
-                new TextBlock { Text = "Gravador", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null, sim => _gaveta.Mostrar(sim));
+                new TextBlock { Text = "Gravador", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null, sim => Abrir(sim ? _gaveta : null));
             ((FrameworkElement)_gravador.Content).Height = 30;    // o texto na mesma altura do de "Modo avançado"
             _gravador.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _gravador.Margin = new Thickness(0, 0, 8, 0);
+            // a mesma superfície e a mesma altura do Gravador, num quadrado
+            _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => Abrir(sim ? _configuracoes : null));
+            _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); _configurar.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
             var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
@@ -82,7 +86,7 @@ namespace Utilo.Addons.Sound
             ajuda.Margin = new Thickness(8, 0, 0, 0);
             var esquerda = Kit.Fila(_avancado, ajuda);
             esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(12, 0, 0, 0);
-            var direita = Kit.Fila(_gravador, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
+            var direita = Kit.Fila(_gravador, _configurar, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
                 Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
             foreach (UIElement x in direita.Children) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
@@ -107,8 +111,8 @@ namespace Utilo.Addons.Sound
             var corpo = new Grid { ClipToBounds = true };
             corpo.Children.Add(_palco); corpo.Children.Add(_lateral);
             _gaveta = new RecorderDrawer(this);
-            _gaveta.Fechou += () => _gravador.IsChecked = false;
-            corpo.Children.Add(_gaveta);
+            _configuracoes = new GavetaDeConfiguracoes();
+            foreach (var g in new Gaveta[] { _gaveta, _configuracoes }) { g.Fechou += () => Abrir(null); corpo.Children.Add(g); }
             _cabo = new FaixaDoCabo(this);
             Children.Add(Kit.Em(_cabo, 0, 1));
             Children.Add(Kit.Em(corpo, 0, 2));
@@ -199,6 +203,13 @@ namespace Utilo.Addons.Sound
             finally { w.Hold--; w.Activate(); }
         }
 
+        /// <summary>Uma gaveta por vez: abrir uma fecha a outra (nulo: fecha as duas). Os botões acendem junto.</summary>
+        void Abrir(Gaveta qual)
+        {
+            _gaveta.Mostrar(qual == _gaveta); _configuracoes.Mostrar(qual == _configuracoes);
+            _gravador.IsChecked = qual == _gaveta; _configurar.IsChecked = qual == _configuracoes;
+        }
+
         // ---------------- ajuda ----------------
 
         Tutorial _tutorial;
@@ -231,6 +242,7 @@ namespace Utilo.Addons.Sound
         {
             foreach (var c in Visiveis().ToList()) if (c != menos) c.Atualizar();
             _gaveta.Atualizar();
+            _configuracoes.Atualizar();
             _cabo.Atualizar();
             GuiaDoCabo.Conferir();
         }

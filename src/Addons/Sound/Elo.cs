@@ -42,11 +42,13 @@ namespace Utilo.Addons.Sound
 
         /// <summary>Pede para o som sumir suavemente em vez de cortar no meio.</summary>
         public void Fechar() => _fechar = true;
+        public bool Fechando => _fechar;
 
         // ---------------- lado da fonte ----------------
 
         public void Escrever(float[] b, int quadros)
         {
+            if (_fechar) return;
             if (quadros > _pacote) _pacote = quadros;
             long w = _escrito;
             int livre = Quadros - (int)(w - Volatile.Read(ref _lido)) - _n.Metade - 1;

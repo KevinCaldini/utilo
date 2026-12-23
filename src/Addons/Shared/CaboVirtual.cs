@@ -234,21 +234,11 @@ namespace Utilo.Addons
 
         // ---------------- aparelho padrão: o cabo novo não pode ficar com o som do Windows ----------------
 
-        static readonly (int Fluxo, int Papel)[] Escolhas = { (0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2) }; // saída e microfone; geral, mídia, chamadas
+        static readonly (int Fluxo, int Papel)[] Escolhas =
+            { (AparelhoPadrao.Saida, AparelhoPadrao.Geral), (AparelhoPadrao.Saida, AparelhoPadrao.Midia), (AparelhoPadrao.Saida, AparelhoPadrao.Chamadas),
+              (AparelhoPadrao.Microfone, AparelhoPadrao.Geral), (AparelhoPadrao.Microfone, AparelhoPadrao.Midia), (AparelhoPadrao.Microfone, AparelhoPadrao.Chamadas) };
 
-        static string[] Padroes()
-        {
-            var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            try { return Escolhas.Select(e => Padrao(en, e.Fluxo, e.Papel)).ToArray(); }
-            finally { Marshal.ReleaseComObject(en); }
-        }
-
-        static string Padrao(IMMDeviceEnumerator en, int fluxo, int papel)
-        {
-            if (en.GetDefaultAudioEndpoint(fluxo, papel, out var d) != 0 || d == null) return null;
-            try { return d.GetId(out var id) == 0 ? id : null; }
-            finally { Marshal.ReleaseComObject(d); }
-        }
+        static string[] Padroes() => Escolhas.Select(e => AparelhoPadrao.Ler(e.Fluxo, e.Papel)).ToArray();
 
         /// <summary>
         /// Ao entrar, o cabo costuma virar o aparelho padrão do Windows, e o som do PC sumiria das caixas. Por alguns segundos
@@ -261,11 +251,7 @@ namespace Utilo.Addons
                 var agora = Padroes();
                 for (int i = 0; i < Escolhas.Length; i++)
                     if (antes[i] != null && agora[i] != null && agora[i] != antes[i] && EhCabo(NomeDaPlaca(agora[i], Escolhas[i].Fluxo)))
-                    {
-                        var pol = (IPolicyConfig)new PolicyConfigClient();
-                        try { pol.SetDefaultEndpoint(antes[i], Escolhas[i].Papel); }
-                        finally { Marshal.ReleaseComObject(pol); }
-                    }
+                        AparelhoPadrao.Trocar(antes[i], Escolhas[i].Papel);
                 await Task.Delay(400, fim).ConfigureAwait(false);
             }
         }
@@ -289,31 +275,5 @@ namespace Utilo.Addons
             public IntPtr pFile; public uint dwStateAction; public IntPtr hWVTStateData, pwszURLReference; public uint dwProvFlags, dwUIContext; public IntPtr pSignatureSettings;
         }
         [DllImport("wintrust.dll", ExactSpelling = true)] static extern int WinVerifyTrust(IntPtr janela, ref Guid acao, ref WINTRUST_DATA dados);
-
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
-        [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyConfigClient { }
-
-        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IMMDeviceEnumerator
-        {
-            void EnumAudioEndpoints();
-            [PreserveSig] int GetDefaultAudioEndpoint(int fluxo, int papel, out IMMDevice aparelho);
-        }
-
-        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IMMDevice
-        {
-            void Activate();
-            void OpenPropertyStore();
-            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-        }
-
-        // a interface que o próprio painel de Som do Windows usa (só SetDefaultEndpoint é chamado)
-        [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IPolicyConfig
-        {
-            void M1(); void M2(); void M3(); void M4(); void M5(); void M6(); void M7(); void M8(); void M9(); void M10();
-            [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int papel);
-        }
     }
 }

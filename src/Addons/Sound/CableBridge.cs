@@ -10,7 +10,7 @@ namespace Utilo.Addons.Sound
     /// <summary>
     /// A travessia do cabo: quando a saída padrão do Windows é o VB-CABLE ("Utilo Sound - Saída"), o som do computador entra no
     /// cabo e não toca em lugar nenhum. O motor o leva sozinho ao primeiro Dispositivo de Saída (S1) com um aparelho de
-    /// verdade, com o volume, o equalizador e o limitador dele, também com o painel fechado.
+    /// verdade, e aos que marcaram "Todo o áudio do PC", com o volume, o equalizador e o limitador dele, também com o painel fechado.
     ///
     /// Dois caminhos, para nunca haver eco nem som dobrado:
     /// - o Utilo não toca nada no cabo: ouve a outra ponta dele (CABLE Output), que é exatamente o que entrou;
@@ -20,12 +20,14 @@ namespace Utilo.Addons.Sound
     public static partial class Motor
     {
         const string IdDaTravessia = "travessia";
-        sealed record Travessia(string Saida, List<(PedidoFonte Fonte, Origem Origem)> Fontes);
+        /// <summary>As fontes da travessia e quais delas vão a cada cartão de saída.</summary>
+        sealed record Travessia(List<(PedidoFonte Fonte, Origem Origem)> Fontes, Dictionary<string, List<string>> Saidas);
 
         static readonly Dictionary<string, Medidor> _medidoresDaTravessia = new();
-        static HashSet<uint> _programasNoCabo = new();
-        static long _programasLidos;
-        static bool _porPrograma, _capturaRecusada;
+        /// <summary>Por cartão de saída: os programas que tocam no cabo e ainda não se ouvem nele.</summary>
+        static readonly Dictionary<string, HashSet<uint>> _programasNoCabo = new();
+        static long _programasLidos, _utiloNoCaboAte;
+        static bool _porPrograma, _capturaRecusada, _escoando;
         static VolumeDoCabo _volumeDoCabo;
 
         /// <summary>O Windows está tocando no cabo e há uma saída escolhida (mesmo desligada agora: ela pode voltar).</summary>
@@ -37,6 +39,7 @@ namespace Utilo.Addons.Sound
 
         static Travessia Atravessar(MMDeviceEnumerator en, Catalogo cat, PedidoFonte[] fontes, PedidoSaida[] saidas, Dictionary<string, Origem> origem)
         {
+            _escoando = false;
             var r = Preparar();
             _porPrograma = r != null && r.Fontes.All(f => f.Origem.Chave != null && f.Fonte.Fonte == FonteVirtual.Programa);
             if (!_porPrograma) { _volumeDoCabo?.Dispose(); _volumeDoCabo = null; _programasNoCabo.Clear(); _programasLidos = 0; }
@@ -47,45 +50,53 @@ namespace Utilo.Addons.Sound
                 var padrao = cat.PadraoDoWindows(false);
                 if (padrao?.Cabo == null) return null;
                 var aparelhos = saidas.Select(s => (Saida: s, Aparelho: cat.Resolver(s.AparelhoId, s.AparelhoNome, false))).ToList();
-                // nunca para uma ponta do próprio cabo (nem de outro): o som daria a volta
-                var (alvo, fone) = aparelhos.FirstOrDefault(x => x.Aparelho != null && x.Aparelho.Cabo == null);
-                if (alvo == null) return null;
                 bool Vivo(string id) => origem.TryGetValue(id, out var o) && o.Chave != null;
-                // a pessoa já leva este som a uma saída por um cartão ("Todo o áudio do computador" ou o próprio cabo)
-                if (aparelhos.Any(x => x.Aparelho != null && x.Aparelho.Cabo == null && x.Saida.Monitora.Any(id => Vivo(id) && origem[id].Cabo == padrao.Cabo))) return null;
+                bool JaLeva(PedidoSaida s) => s.Monitora.Any(id => Vivo(id) && origem[id].Cabo == padrao.Cabo);
+                // nunca para uma ponta do próprio cabo (nem de outro): o som daria a volta
+                var reais = aparelhos.Where(x => x.Aparelho != null && x.Aparelho.Cabo == null).ToList();
+                // a primeira saída recebe sozinha, a não ser que a pessoa já leve este som a alguma por um cartão ("Todo o áudio do
+                // computador" ou o próprio cabo). As que marcaram "Todo o áudio do PC" recebem sempre
+                bool sozinha = !reais.Any(x => JaLeva(x.Saida));
+                var alvos = reais.Where((x, i) => (i == 0 && sozinha) || (x.Saida.OuvirPc && !JaLeva(x.Saida))).ToList();
+                if (alvos.Count == 0) return null;
 
                 var cabo = cat.ResolverCabo(padrao.Cabo);
                 var pontas = cat.Saidas.Where(a => a.Cabo == padrao.Cabo).Select(a => a.Id).ToHashSet();    // a comum e a de 16 canais
                 // programas que o alvo já toca por um cartão, com o volume de lá
-                var proprios = fontes.Where(f => alvo.Monitora.Contains(f.Id) && f.Programa != null && Vivo(f.Id) && origem[f.Id].TocaEm?.Overlaps(pontas) == true)
+                HashSet<string> Proprios(PedidoSaida s) => fontes.Where(f => s.Monitora.Contains(f.Id) && f.Programa != null && Vivo(f.Id) && origem[f.Id].TocaEm?.Overlaps(pontas) == true)
                     .Select(f => f.Programa).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 bool utiloNoCabo = fontes.Any(f => VaiAoCabo(f, origem[f.Id], cat.ResolverCabo(f.Cabo)) && cat.ResolverCabo(f.Cabo).Nome == padrao.Cabo)
                     || aparelhos.Any(x => x.Aparelho?.Cabo == padrao.Cabo && x.Saida.Monitora.Any(Vivo));
+                // o cabo guarda um pedacinho do som: logo depois de o Utilo parar de tocar nele, a outra ponta ainda traria o fim da voz
+                long agora = Environment.TickCount64;
+                if (utiloNoCabo) _utiloNoCaboAte = agora + 600;
+                else if (agora < _utiloNoCaboAte) utiloNoCabo = _escoando = true;
 
-                if (!utiloNoCabo && proprios.Count == 0)
+                if (!utiloNoCabo && alvos.All(x => Proprios(x.Saida).Count == 0))
                 {
                     var m = MedidorDe(IdDaTravessia);
                     // sem a permissão de microfone do Windows a outra ponta não abre: ouve a saída pelo lado de quem toca
                     var o = cabo?.Saida is { } ponta && !_capturaRecusada
                         ? new Origem("cabo|" + ponta.Id, () => new FonteCaptura(ponta.Id) { Chave = IdDaTravessia, Medidor = m }, padrao.Cabo)
                         : new Origem("volta|" + padrao.Id, () => new FonteSistema(padrao.Id, 48000) { Chave = IdDaTravessia, Medidor = m }, padrao.Cabo);
-                    return new Travessia(alvo.Id, new() { (Pedido(IdDaTravessia, FonteVirtual.Cabo, 1, m), o) });
+                    return new Travessia(new() { (Pedido(IdDaTravessia, FonteVirtual.Cabo, 1, m), o) }, alvos.ToDictionary(x => x.Saida.Id, _ => new List<string> { IdDaTravessia }));
                 }
 
-                long agora = Environment.TickCount64;
-                if (_programasLidos == 0 || agora - _programasLidos > 600)
+                if (_programasLidos == 0 || agora - _programasLidos > 600 || alvos.Any(x => !_programasNoCabo.ContainsKey(x.Saida.Id)))
                 {
-                    _programasNoCabo = Sound.Catalogo.ProgramasEm(en, pontas, fone.Id, proprios, _programasNoCabo);
+                    foreach (var (s, fone) in alvos)
+                        _programasNoCabo[s.Id] = Sound.Catalogo.ProgramasEm(en, pontas, fone.Id, Proprios(s), _programasNoCabo.TryGetValue(s.Id, out var antes) ? antes : new());
                     _programasLidos = agora;
                 }
                 if (_volumeDoCabo?.Aparelho != padrao.Id) { _volumeDoCabo?.Dispose(); _volumeDoCabo = new VolumeDoCabo(padrao.Id, () => _sinal.Set()); }
                 float ganho = _volumeDoCabo.Ler();
-                return new Travessia(alvo.Id, _programasNoCabo.OrderBy(x => x).Select(pid =>
+                static string Id(uint pid) => IdDaTravessia + pid;
+                return new Travessia(alvos.SelectMany(x => _programasNoCabo[x.Saida.Id]).Distinct().OrderBy(x => x).Select(pid =>
                 {
-                    string id = IdDaTravessia + pid;
+                    string id = Id(pid);
                     var m = MedidorDe(id);
                     return (Pedido(id, FonteVirtual.Programa, ganho, m), new Origem("prog|" + pid, () => new FontePrograma(pid, 48000) { Chave = id, Medidor = m }));
-                }).ToList());
+                }).ToList(), alvos.ToDictionary(x => x.Saida.Id, x => _programasNoCabo[x.Saida.Id].OrderBy(p => p).Select(Id).ToList()));
             }
         }
 
@@ -97,7 +108,7 @@ namespace Utilo.Addons.Sound
         }
 
         static PedidoFonte Pedido(string id, FonteVirtual fonte, float ganho, Medidor m) =>
-            new(id, TipoCanal.Virtual, null, null, fonte, null, null, 0, false, false, 48000, false, null, new AjusteFonte(ganho, false, 0, 0, 0, 0, 0), m);
+            new(id, TipoCanal.Virtual, null, null, fonte, null, null, null, 0, false, false, 48000, false, null, new AjusteFonte(ganho, false, 0, 0, 0, 0, 0), m);
 
         /// <summary>
         /// O volume do Windows com o cabo como saída padrão. Ouvindo programa por programa, o som vem de antes dele: sem isto as

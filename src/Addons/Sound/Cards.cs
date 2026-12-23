@@ -21,6 +21,7 @@ namespace Utilo.Addons.Sound
         public readonly Canal C;
         readonly TextBlock _nome = new() { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly TextBlock _aviso;
+        readonly ContentPresenter _icone = new() { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
         readonly Button _botaoNome;
         readonly ToggleButton _estrela;
         readonly StackPanel _acoes;
@@ -34,12 +35,13 @@ namespace Utilo.Addons.Sound
             // trocou de página ou fechou a janela com a pergunta aberta: vale como Cancelar
             IsVisibleChanged += (_, __) => { if (!IsVisible) Perguntar(false); };
 
-            var linha = Kit.Colunas("Auto", "*", "Auto");
+            var linha = Kit.Colunas("Auto", "Auto", "*", "Auto");
+            linha.HorizontalAlignment = HorizontalAlignment.Left;     // a seta fica junto do nome, também com um aviso mais largo embaixo
             linha.Children.Add(new TextBlock { Text = c.Id + "  •  ", FontSize = 13, FontWeight = FontWeights.SemiBold });
-            linha.Children.Add(Kit.Em(_nome, 1));
+            linha.Children.Add(Kit.Em(_icone, 1)); linha.Children.Add(Kit.Em(_nome, 2));
             var seta = Kit.Glifo(Icone.Baixo, 8); seta.Margin = new Thickness(7, 2, 0, 0);
-            linha.Children.Add(Kit.Em(seta, 2));
-            _aviso = Kit.Texto("", "Aviso"); _aviso.Visibility = Visibility.Collapsed;
+            linha.Children.Add(Kit.Em(seta, 3));
+            _aviso = Kit.Texto("", "Aviso"); _aviso.Visibility = Visibility.Collapsed; ToolTipService.SetShowDuration(_aviso, 120000);
             var pilha = new StackPanel(); pilha.Children.Add(linha); pilha.Children.Add(_aviso);
             _botaoNome = Kit.Botao("Nome", pilha, null, () => EscolherOrigem(_botaoNome));
             _botaoNome.Margin = new Thickness(-7, 0, 6, 0);
@@ -114,7 +116,13 @@ namespace Utilo.Addons.Sound
         protected abstract string Nome();
         protected abstract (string Texto, bool Atencao) Situacao();
         /// <summary>O porquê da situação, na dica dela (nulo: ela já diz tudo).</summary>
-        protected virtual string Explicacao() => null;
+        protected virtual object Explicacao() => null;
+        /// <summary>O ícone antes do nome (nulo: nenhum).</summary>
+        protected void MostrarIcone(FrameworkElement i)
+        {
+            if (i != null) i.Margin = new Thickness(0, 0, 7, 0);
+            _icone.Content = i; _icone.Visibility = i == null ? Visibility.Collapsed : Visibility.Visible;
+        }
         /// <summary>Um passo dos medidores (~30 por segundo, só na tela).</summary>
         public abstract void Quadro(double dt);
 
