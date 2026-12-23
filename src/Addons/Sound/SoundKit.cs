@@ -232,7 +232,7 @@ namespace Utilo.Addons.Sound
         /// <summary>Linha de leitura, em duas colunas: o nome na tela e o que ele é no Windows.</summary>
         public void Par(string de, string para)
         {
-            var g = Kit.Colunas("160", "*"); g.Margin = new Thickness(10, 3, 10, 3);
+            var g = Kit.Colunas("148", "*"); g.Margin = new Thickness(10, 3, 10, 3);
             g.Children.Add(new TextBlock { Text = de, FontWeight = FontWeights.SemiBold });
             g.Children.Add(Kit.Em(Fraco(new TextBlock { Text = para }), 1));
             _itens.Children.Add(g);

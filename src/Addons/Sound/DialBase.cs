@@ -33,9 +33,13 @@ namespace Utilo.Addons.Sound
 
         protected bool Sujo = true;
 
-        // o que é desenhado à mão não acompanha os recursos sozinho: esta propriedade segue o tema e manda redesenhar
-        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(bool), typeof(DialBase),
-            new PropertyMetadata(false, (d, _) => { var x = (DialBase)d; x.Refazer(); x.Sujo = true; x.Desenhar(); }));
+        // o que é desenhado à mão não acompanha os recursos sozinho: esta propriedade segue o tema e manda redesenhar.
+        // O padrão é nulo de propósito. Fora da janela (página guardada) o recurso não existe e vale o padrão; quando ele era
+        // "falso", igual ao do escuro, a página que saía no claro e voltava no escuro não via mudança nenhuma e ficava com o
+        // texto preto
+        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(object), typeof(DialBase),
+            new PropertyMetadata(null, (d, e) => { if (e.NewValue != null) ((DialBase)d).Repintar(); }));
+        bool _claro;
 
         /// <summary>A pessoa mudou o valor.</summary>
         public event Action<double> Mudou;
@@ -59,7 +63,7 @@ namespace Utilo.Addons.Sound
             InputMethod.SetIsInputMethodEnabled(this, false);
             SmoothWheel.SetOwnWheel(this, true);
             SetResourceReference(TemaProperty, Cores.TemaDaVez);
-            SizeChanged += (_, __) => { Refazer(); Sujo = true; Desenhar(); };
+            SizeChanged += (_, __) => Repintar();
             Loaded += (_, __) => { if (Sujo) Desenhar(); };
             IsVisibleChanged += (_, __) => { if (!IsVisible) Adormecer(); };
         }
@@ -309,7 +313,10 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>Um passo do líquido (~30 por segundo, só com o cartão na tela).</summary>
-        public virtual void Quadro(double dt) { }
+        public virtual void Quadro(double dt) { if (_claro != Cores.Claro) Repintar(); }
+
+        /// <summary>Tudo de novo, no tamanho e no tema de agora.</summary>
+        void Repintar() { _claro = Cores.Claro; Refazer(); Sujo = true; Desenhar(); }
 
         /// <summary>O que só muda com o tamanho ou o tema.</summary>
         protected abstract void Refazer();

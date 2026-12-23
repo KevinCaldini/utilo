@@ -31,7 +31,7 @@
       e: (t, s) => { s.nome = 'Minha música.mp3'; s.setaX = 180; const x = curPath(t, CAP[7].m)[0]; const mouse = clamp((x - 732) / 94); s.toca = { dur: 214, em: t < 3.2 ? .09 + t * .004 : t < 4 ? mouse : t < 6.4 ? mouse : mouse + (t - 6.4) * .004, sob: t > 1.1 }; } },
     { ti: 'Graves, Médios e Agudos', tx: 'Graves dão corpo, médios dão clareza e agudos dão brilho. Aumente ou diminua até soar bem para você.', foco: [614, 118, 88, 194], z: 1.7, c: [610, 205], m: [[0, 805, 243], [1, 660, 168], [3, 660, 168], [3.4, 677, 230], [5.2, 677, 230], [5.6, 660, 292], [20, 660, 292]],
       e: (t, s) => { const q = v => Math.round(v * 2) / 2; s.grav = q(4 * ease(t, 1.2, 2.6)); s.med = q(3 * ease(t, 3.5, 4.8)); s.agu = q(-2.5 * ease(t, 5.8, 7)); s.sobGrav = t > .9 && t < 3.2; s.sobMed = t > 3.2 && t < 5.4; s.sobAgu = t > 5.4; } },
-    { ti: 'Dispositivo de Saída', tx: 'Seu fone ou suas caixas. As barras mostram o volume que está saindo agora, e o EQ liga os ajustes de graves, médios e agudos.', foco: [12, 326, 836, 220], z: 1.18, m: [[0, 660, 292], [1.2, 320, 440], [4.4, 320, 440], [5.4, 266, 520], [20, 266, 520]], q: [5.8, 7.2],
+    { ti: 'Dispositivo de Saída', tx: 'Seu fone ou suas caixas. As barras L e R mostram o volume do lado esquerdo e do direito, e o EQ liga os ajustes de graves, médios e agudos.', foco: [12, 326, 836, 220], z: 1.18, m: [[0, 660, 292], [1.2, 320, 440], [4.4, 320, 440], [5.4, 266, 520], [20, 266, 520]], q: [5.8, 7.2],
       e: (t, s) => { s.eq = 1 - abre(t, 5.8, 7.2); } },
     { ti: 'Monitorar', tx: 'Marque os canais que você quer ouvir nesta saída. Exemplo: só o EV1, para ouvir a música sem a sua própria voz.', foco: [672, 400, 174, 140], z: 1.6, c: [650, 430], m: [[0, 266, 520], [1.2, 750, 519], [2.4, 750, 519], [3.2, 704, 447], [20, 704, 447]], q: [1.6, 3.8],
       e: (t, s) => { s.monitora = t < 3.8 ? 'E1, EV1' : 'EV1'; s.sobMon = t > 1.1 && t < 2.6; },
@@ -39,7 +39,7 @@
     { ti: 'Mandar para jogos e chamadas', tx: 'Ligue o botão Utilo Sound nos cards que os outros devem ouvir: o microfone, a música ou os dois.', foco: [296, 262, 123, 48], z: 1.3, c: [430, 200], m: [[0, 704, 447], [1.2, 350, 288], [2.6, 350, 288], [4, 770, 288], [20, 770, 288]], q: [1.7, 4.5],
       focoEm: t => t < 3.2 ? [296, 262, 123, 48] : [717, 262, 123, 48],
       e: (t, s) => { s.liga = EO(P(t, 1.7, 1.85)); s.ligaV = EO(P(t, 4.5, 4.65)); s.sobUs = t > 1 && t < 3; s.sobUsV = t > 3.8; } },
-    { ti: 'No Discord', tx: 'Nas configurações de voz, em dispositivo de entrada, escolha Utilo Sound - Saída. Se não aparecer, procure CABLE Output: é o mesmo.', fora: true, m: [[0, 640, 520], [1.4, 560, 262], [2.6, 560, 262], [3.4, 560, 338], [20, 560, 338]], q: [1.9, 4.2] },
+    { ti: 'No Discord', tx: 'Nas configurações de voz, em dispositivo de entrada, escolha Utilo Sound - Entrada. Se não aparecer, procure CABLE Output: é o mesmo.', fora: true, m: [[0, 640, 520], [1.4, 560, 262], [2.6, 560, 262], [3.4, 560, 338], [20, 560, 338]], q: [1.9, 4.2] },
     { ti: 'Gravador', tx: 'Escolha os canais e o formato, WAV ou MP3, e clique em Gravar. As gravações prontas ficam na lista embaixo.', foco: [612, 44, 246, 512], z: 1.12, c: [560, 279], m: [[0, 560, 300], [1.2, 702, 21], [2, 702, 21], [3, 830, 214], [4, 830, 214], [4.8, 735, 162], [20, 735, 162]], q: [1.5, 3.4, 5.3],
       e: (t, s) => { s.sobGrava = t > 1 && t < 2.3; s.liga = s.ligaV = 1; },
       por: (t, s) => { const v = EO(P(t, 1.55, 1.85)); if (v <= 0) return ''; const mp3 = t > 3.4, g = Math.max(0, t - 5.3), nivel = g > 0 ? s.voz : 0;
@@ -67,7 +67,7 @@
     const fav = D.tx(62, 66, 'Favoritos', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.entrada(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, estrela: true })}</g><g transform="translate(56,334) scale(${k})">${D.saida(0, 0, s)}</g>`;
     const novo = sobNovo ? '#4CC2FF' : '#E6E6E6';
     const ev = D.tx(62, 66, 'Entrada Virtual', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.virtual(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, id: 'EV2', nome: 'Firefox', setaX: 108, estrela, lixo: true, mus: 0, ligaV: 0, grav: 0, med: 0, agu: 0 })}
-      <rect x=".5" y="278.500" width="414" height="271" rx="8" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .03}" stroke="#ffffff0a"/>${D.risco(D.G.nota, 197, 388, novo, 1.3)}${D.tx(207, 434, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
+      <rect x=".5" y="278.500" width="414" height="271" rx="8" fill="none" stroke="#ffffff0a"/><rect x="25" y="303" width="365" height="222" rx="6" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .03}"/>${D.risco(D.G.nota, 197, 388, novo, 1.3)}${D.tx(207, 434, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
     return `<clipPath id="cp"><rect x="50" y="42" width="810" height="516"/></clipPath><g transform="translate(${(1 - v) * 860},0)"><rect y="42" width="860" height="516" fill="#1B2030"/>${icones}<g clip-path="url(#cp)">${aba < 1 ? cards(-aba * 810, fav) : ''}${aba > 0 ? cards((1 - aba) * 810, ev) : ''}</g></g>`;
   }
 
@@ -113,10 +113,10 @@
       const td = $('td'), v = fora; td.style.opacity = v; td.style.transform = `translate(${c.fora ? (1 - v) * 700 : (1 - v) * 1250}px,${flutua}px)`;
       const u = c.fora ? t : 99, o = abre(u, 1.95, 4.25), pronto = u > 4.2;
       $('dsvg').innerHTML = `${D.tx(28, 46, 'Voz e vídeo', 18, '#F2F2F2', 'start', 600)}<path d="M28,64 H572" stroke="#ffffff14"/>${D.tx(28, 98, 'DISPOSITIVO DE ENTRADA', 11.5, '#B5BAC1', 'start', 600)}
-        <rect x="28.500" y="110.500" width="543" height="42" rx="5" fill="#1E1F22" stroke="${o > 0 ? '#4CC2FF' : '#ffffff14'}"/>${D.tx(42, 136.500, pronto ? 'Utilo Sound - Saída (VB-Audio Virtual Cable)' : 'Default (HyperX Quadcast)', 14, '#F2F2F2')}${D.seta(546, 130)}
+        <rect x="28.500" y="110.500" width="543" height="42" rx="5" fill="#1E1F22" stroke="${o > 0 ? '#4CC2FF' : '#ffffff14'}"/>${D.tx(42, 136.500, pronto ? 'Utilo Sound - Entrada (VB-Audio Virtual Cable)' : 'Default (HyperX Quadcast)', 14, '#F2F2F2')}${D.seta(546, 130)}
         ${D.tx(28, 192, 'VOLUME DE ENTRADA', 11.5, '#B5BAC1', 'start', 600)}<rect x="28" y="212" width="544" height="5" rx="2.500" fill="#4E5058"/><rect x="28" y="212" width="544" height="5" rx="2.500" fill="#4CC2FF"/><circle cx="564" cy="214.500" r="8" fill="#F2F2F2"/>
         ${D.tx(28, 262, 'TESTE DE MICROFONE', 11.5, '#B5BAC1', 'start', 600)}${[...Array(46).keys()].map(i => `<rect x="${28 + i * 11.8}" y="278" width="6" height="24" rx="2" fill="${pronto && i / 46 < s.voz ? '#3CCB7F' : '#4E5058'}"/>`).join('')}
-        ${lista(28, 158, 544, 116, o, '').replace(/#2C2C2C/, '#1E1F22').replace('</g>', '') + (o > 0 ? D.tx(42, 184, 'Default (HyperX Quadcast)', 14) + (u > 2.9 ? '<rect x="32" y="198" width="536" height="36" rx="4" fill="#ffffff18"/>' : '') + D.tx(42, 221, 'Utilo Sound - Saída (VB-Audio Virtual Cable)', 14, '#FFFFFF', 'start', 600) + D.tx(42, 257, 'Webcam C920', 14) + '</g>' : '')}`;
+        ${lista(28, 158, 544, 116, o, '').replace(/#2C2C2C/, '#1E1F22').replace('</g>', '') + (o > 0 ? D.tx(42, 184, 'Default (HyperX Quadcast)', 14) + (u > 2.9 ? '<rect x="32" y="198" width="536" height="36" rx="4" fill="#ffffff18"/>' : '') + D.tx(42, 221, 'Utilo Sound - Entrada (VB-Audio Virtual Cable)', 14, '#FFFFFF', 'start', 600) + D.tx(42, 257, 'Webcam C920', 14) + '</g>' : '')}`;
     } else $('td').style.opacity = 0;
     // o mouse segue a janela (no capítulo do Discord, as medidas são da tela)
     const some = Math.min(c.m ? P(t, .2, .5) : 0, sai);

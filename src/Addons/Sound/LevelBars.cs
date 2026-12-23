@@ -14,8 +14,8 @@ namespace Utilo.Addons.Sound
         /// <summary>O espaço entre as duas barras.</summary>
         public double Vao { get; init; } = 4;
 
-        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(bool), typeof(BarrasDeNivel),
-            new PropertyMetadata(false, (d, _) => ((BarrasDeNivel)d).Desenhar()));
+        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(object), typeof(BarrasDeNivel),
+            new PropertyMetadata(null, (d, e) => { if (e.NewValue != null) ((BarrasDeNivel)d).Desenhar(); }));   // nulo: veja DialBase
 
         public BarrasDeNivel(bool deitada)
         {

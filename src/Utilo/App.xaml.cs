@@ -56,7 +56,7 @@ namespace Utilo
                 Shutdown(Limpar.Executar(args.Skip(1).ToArray(), IsElevated));
                 return;
             }
-            // ajudante dos nomes do microfone virtual ("CABLE Output" vira "Utilo Sound - Saída"): troca e sai (sem janela)
+            // ajudante dos nomes do microfone virtual ("CABLE Output" vira "Utilo Sound - Entrada"): troca e sai (sem janela)
             if (args.Count >= 1 && args[0] == Utilo.Addons.NomesDoCabo.Argumento)
             {
                 Shutdown(Utilo.Addons.NomesDoCabo.Executar(args.Count > 1 ? args[1] : ""));

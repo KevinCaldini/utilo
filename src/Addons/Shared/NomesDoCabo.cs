@@ -9,8 +9,9 @@ using Microsoft.Win32;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// O nome com que o VB-CABLE aparece no Windows, no Discord e nos jogos: "CABLE Input" vira "Utilo Sound - Entrada" e
-    /// "CABLE Output", "Utilo Sound - Saída". É o mesmo campo que "Renomear" muda nas Configurações de Som: só o nome que o
+    /// O nome com que o VB-CABLE aparece no Windows, no Discord e nos jogos: "CABLE Output", o microfone que se escolhe no
+    /// Discord, vira "Utilo Sound - Entrada", e "CABLE Input", que aparece entre as saídas do Windows, "Utilo Sound - Saída".
+    /// A VB-Audio dá os nomes do ponto de vista do cabo; os nossos são do ponto de vista de quem escolhe. É o mesmo campo que "Renomear" muda nas Configurações de Som: só o nome que o
     /// Windows guarda para o aparelho. O driver da VB-Audio e a assinatura dele não são tocados, e o nome da VB-Audio
     /// continua à vista entre parênteses, posto pelo próprio Windows.
     ///
@@ -20,14 +21,22 @@ namespace Utilo.Addons
     /// </summary>
     public static class NomesDoCabo
     {
-        public const string Entrada = "Utilo Sound - Entrada", Saida = "Utilo Sound - Saída";
+        /// <summary>O microfone virtual (captura): o que se escolhe como dispositivo de entrada no Discord e nos jogos.</summary>
+        public const string Microfone = "Utilo Sound - Entrada";
+        /// <summary>A ponta de reprodução: a que aparece entre as saídas do Windows e recebe a mixagem.</summary>
+        public const string Reproducao = "Utilo Sound - Saída";
         public const string Argumento = "--nomes-do-cabo";
 
         /// <summary>Automatico: dá os nomes do Utilo, a não ser que a pessoa já tenha pedido os originais de volta.</summary>
         public enum Pedido { Automatico, Utilo, Originais }
         public enum Resultado { Trocado = 0, NadaAFazer = 1, Falhou = 2, SemPermissao = 5 }
 
-        static readonly (int Fluxo, string Original, string Novo)[] Pontas = { (0, "CABLE Input", Entrada), (1, "CABLE Output", Saida) };
+        // Fluxo: 0 = reprodução, 1 = captura. "Trocado" é o nome que as primeiras versões davam, com as pontas invertidas
+        static readonly (int Fluxo, string Original, string Novo, string Trocado)[] Pontas =
+            { (0, "CABLE Input", Reproducao, Microfone), (1, "CABLE Output", Microfone, Reproducao) };
+
+        /// <summary>Esta ponta está com o nome da outra, posto por uma versão antiga?</summary>
+        public static bool Invertido(string nome, bool captura) => nome != null && nome.StartsWith(Pontas[captura ? 1 : 0].Trocado, StringComparison.Ordinal);
 
         // ---------------- quem pede (o Utilo aberto, o desinstalador) ----------------
 
@@ -79,9 +88,9 @@ namespace Utilo.Addons
             var r = Resultado.NadaAFazer;
             try
             {
-                foreach (var (fluxo, original, novo) in Pontas)
+                foreach (var (fluxo, original, novo, trocado) in Pontas)
                 {
-                    string de = nossos ? original : novo, para = nossos ? novo : original;
+                    string de = nossos ? original : novo, para = nossos ? novo : original;   // "trocado" vale nos dois sentidos
                     if (en.EnumAudioEndpoints(fluxo, 1 /*DEVICE_STATE_ACTIVE*/, out var lista) < 0) continue;
                     try
                     {
@@ -92,8 +101,9 @@ namespace Utilo.Addons
                             try
                             {
                                 // só o cabo comum da VB-Audio e só com o nome esperado: um nome que a pessoa deu fica como está
-                                if (Ler(d, Nome) != de || Ler(d, Placa) is not { } placa || !placa.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase)) continue;
-                                var deu = Renomear(d, de, para);
+                                var atual = Ler(d, Nome);
+                                if (atual != de && atual != trocado || Ler(d, Placa) is not { } placa || !placa.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase)) continue;
+                                var deu = Renomear(d, atual, para);
                                 if (deu > r || r == Resultado.NadaAFazer) r = deu;
                             }
                             finally { Marshal.ReleaseComObject(d); }

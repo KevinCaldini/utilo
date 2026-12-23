@@ -325,13 +325,14 @@ namespace Utilo.Addons.Sound
         public static string Nosso(Aparelho a)
         {
             var c = Principal();
-            string n = a == null || c == null ? null : a.Id == c.Entrada?.Id ? NomesDoCabo.Entrada : a.Id == c.Saida?.Id ? NomesDoCabo.Saida : null;
+            string n = a == null || c == null ? null : a.Id == c.Entrada?.Id ? NomesDoCabo.Reproducao : a.Id == c.Saida?.Id ? NomesDoCabo.Microfone : null;
             return n == null ? null : Renomeado(a) ? (a.Captura ? "CABLE Output, do VB-CABLE" : "CABLE Input, do VB-CABLE") : n;
         }
 
         static Cabo Principal() => Motor.Catalogo.Cabos.FirstOrDefault(c => c.Nome == "CABLE");
         static bool Renomeado(Aparelho a) => a != null && a.Nome.StartsWith("Utilo Sound", StringComparison.OrdinalIgnoreCase);
         static bool DeFabrica(Aparelho a) => a != null && (a.Nome.StartsWith("CABLE Input", StringComparison.Ordinal) || a.Nome.StartsWith("CABLE Output", StringComparison.Ordinal));
+        static bool Invertido(Cabo c) => NomesDoCabo.Invertido(c?.Entrada?.Nome, false) || NomesDoCabo.Invertido(c?.Saida?.Nome, true);
 
         /// <summary>"CABLE Output (VB-Audio Virtual Cable)" sem o que está entre parênteses.</summary>
         public static string Ponta(Aparelho a, string padrao)
@@ -344,12 +345,13 @@ namespace Utilo.Addons.Sound
         public static string Texto(Cabo c) => c == null
             ? "Jogos, Discord e chamadas recebem a mixagem por um microfone virtual (VB-CABLE).\nAtive em \"Ativar microfone virtual\"."
             : $"Jogos, Discord e chamadas recebem a mixagem:\nneles, escolha o microfone \"{Ponta(c.Saida, "CABLE Output")}\"."
-              + (Renomeado(c.Saida) ? "\nÉ o CABLE Output do VB-CABLE, com o nome do Utilo Sound." : "\nClique para ver as duas pontas e os nomes.");
+              + (Renomeado(c.Saida) ? "\nÉ o CABLE Output do VB-CABLE, com o nome do Utilo Sound." : "\nClique para ver as duas pontas e os nomes.")
+              + $"\nNa saída padrão do Windows, deixe o seu fone: com \"{Ponta(c.Entrada, "CABLE Input")}\",\no som do PC só chega a ele se passar por um Dispositivo de Saída (S1).";
 
-        /// <summary>O cabo está no Windows com os nomes de fábrica: troca, uma vez por sessão, sem perguntar nada.</summary>
+        /// <summary>O cabo está no Windows com os nomes de fábrica, ou com os nossos invertidos por uma versão antiga: troca, uma vez por sessão, sem perguntar nada.</summary>
         public static void Conferir()
         {
-            if (_tentou || Principal() is not { } c || !(DeFabrica(c.Entrada) || DeFabrica(c.Saida))) return;
+            if (_tentou || Principal() is not { } c || !(DeFabrica(c.Entrada) || DeFabrica(c.Saida) || Invertido(c))) return;
             _ = Trocar(NomesDoCabo.Pedido.Automatico, null);
         }
 
@@ -378,11 +380,12 @@ namespace Utilo.Addons.Sound
         public static void Abrir(FrameworkElement alvo, SoundView v) => Suspensa.Abrir(alvo, 320, s =>
         {
             var c = Principal();
-            bool temNossos = Renomeado(c?.Entrada) || Renomeado(c?.Saida), temOriginais = DeFabrica(c?.Entrada) || DeFabrica(c?.Saida);
+            bool temNossos = Renomeado(c?.Entrada) || Renomeado(c?.Saida), temOriginais = DeFabrica(c?.Entrada) || DeFabrica(c?.Saida) || Invertido(c);
             s.Titulo("No Windows e no Discord");
-            s.Par(NomesDoCabo.Entrada, "CABLE Input");
-            s.Par(NomesDoCabo.Saida, "CABLE Output");
-            s.Nota($"No Discord, em Dispositivo de entrada, escolha \"{Ponta(c?.Saida, "CABLE Output")}\": é por ele que a mixagem sai.");
+            s.Par(NomesDoCabo.Microfone, "CABLE Output");
+            s.Par(NomesDoCabo.Reproducao, "CABLE Input");
+            s.Nota($"No Discord e nos jogos, em Dispositivo de entrada, escolha \"{Ponta(c?.Saida, "CABLE Output")}\".");
+            s.Nota($"Não use \"{Ponta(c?.Entrada, "CABLE Input")}\" como saída padrão do Windows: o som do PC iria para o cabo e pararia de chegar ao seu fone, a não ser que um Dispositivo de Saída (S1) o mande de volta.");
             if (c == null) return;
             if (temOriginais)
             {
@@ -391,8 +394,8 @@ namespace Utilo.Addons.Sound
                 if (_negado)
                 {
                     s.Nota("O Windows não deixou trocar. Dá para renomear em Som: abra o aparelho, clique em Renomear e cole o nome.");
-                    s.Item("Copiar o nome da Entrada", false, () => Copiar(NomesDoCabo.Entrada), null, Kit.Glifo(Icone.Copiar, 14));
-                    s.Item("Copiar o nome da Saída", false, () => Copiar(NomesDoCabo.Saida), null, Kit.Glifo(Icone.Copiar, 14));
+                    s.Item("Copiar o nome da Entrada", false, () => Copiar(NomesDoCabo.Microfone), null, Kit.Glifo(Icone.Copiar, 14));
+                    s.Item("Copiar o nome da Saída", false, () => Copiar(NomesDoCabo.Reproducao), null, Kit.Glifo(Icone.Copiar, 14));
                     s.Item("Abrir Som no Windows", false, () => Externo.Abrir("ms-settings:sound"), null, Kit.Glifo(Icone.Ajustes, 14));
                 }
             }

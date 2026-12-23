@@ -112,9 +112,14 @@ Cores: o Sound cuida do próprio tema (`Cores.cs`). A tela é escrita nas cores 
 (`Cores.Pintar`), cada cor com o seu par claro; trocar o tema troca os recursos, inclusive nas páginas fora da tela. A
 janela se apresenta ao Utilo com o recurso `Utilo.TemaProprio` (uma `Action` chamada quando o tema muda), e o conversor
 geral (`AddonTheme`) não mexe nela. Não use `ThemeKit.Map` nem pincel fixo no Sound.
-O VB-CABLE aparece no Windows como **Utilo Sound - Entrada** (CABLE Input) e **Utilo Sound - Saída** (CABLE Output): só o
-nome do aparelho, trocado por `NomesDoCabo` (`src/Addons/Shared`) sempre em outro processo (`Utilo.exe --nomes-do-cabo`),
-porque sem administrador a interface usada não é documentada. O driver nunca é alterado e a pessoa pode voltar aos nomes.
+Controle que se desenha sozinho (`OnRender`, `Cores.Da`): a propriedade presa em `TemaDaVez` é `object` com padrão **nulo**,
+nunca `bool`. Página guardada fora da janela perde o recurso e volta ao padrão; com `false` (= escuro) ela se pintava de
+claro, e na volta ao escuro o valor "não mudava": o texto dos dials ficava preto. Confira também `Cores.Claro` ao desenhar.
+O VB-CABLE aparece no Windows como **Utilo Sound - Saída** na aba Reprodução (CABLE Input) e **Utilo Sound - Entrada** na aba
+Gravação (CABLE Output, o microfone que se escolhe no Discord e nos jogos). Nunca o contrário: versões de teste trocavam os
+dois, e `NomesDoCabo` ainda reconhece e conserta esse caso. É só o nome do aparelho, trocado por `NomesDoCabo`
+(`src/Addons/Shared`) sempre em outro processo (`Utilo.exe --nomes-do-cabo`), porque sem administrador a interface usada não
+é documentada. O driver nunca é alterado e a pessoa pode voltar aos nomes.
 Dicas: o WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela; `Kit.FecharDicas(raiz)` fecha na hora em que
 o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função na raiz.
 O ícone (i) abre `installer/videos/sound-tutorial.mp4` dentro da janela. Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.

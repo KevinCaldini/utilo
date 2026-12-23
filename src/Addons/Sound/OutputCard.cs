@@ -13,7 +13,8 @@ namespace Utilo.Addons.Sound
         readonly RotaryDial _ganho;
         readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mudo, _eq, _mono;
-        readonly BarrasDeNivel _barras = new(true) { Height = 36, Vao = 6, Margin = new Thickness(0, 11, 0, 11) };
+        const double Barra = 30, VaoDasBarras = 6;
+        readonly BarrasDeNivel _barras = new(true) { Vao = VaoDasBarras };
         readonly TextBlock _estado = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly TextBlock _pico = new() { FontSize = 12 }, _limite = new() { FontSize = 12, MinWidth = 44 };
         readonly Button _modo, _monitorar;
@@ -45,9 +46,16 @@ namespace Utilo.Addons.Sound
             // o estado, as duas barras deitadas e os números numa caixa só, que ocupa o meio do cartão
             var numeros = Kit.Colunas("*", "Auto");
             numeros.Children.Add(Rotulado("Pico", _pico)); numeros.Children.Add(Kit.Em(Rotulado("Limitador", _limite), 1));
-            var dentro = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            dentro.Children.Add(_estado); dentro.Children.Add(_barras); dentro.Children.Add(numeros);
-            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(20, 0, 20, 0), MaxHeight = 168, Child = dentro };
+            // cada barra com o selo do lado dela; em janela baixa, são elas que cedem altura
+            var barras = Kit.Colunas("Auto", "*");
+            barras.MaxHeight = 2 * Barra + VaoDasBarras; barras.Margin = new Thickness(0, 10, 0, 10);
+            foreach (var h in new[] { new GridLength(1, GridUnitType.Star), new GridLength(VaoDasBarras), new GridLength(1, GridUnitType.Star) }) barras.RowDefinitions.Add(new RowDefinition { Height = h });
+            barras.Children.Add(Selo("L", "Lado esquerdo do fone")); barras.Children.Add(Kit.Em(Selo("R", "Lado direito do fone"), 0, 2));
+            Grid.SetRowSpan(_barras, 3); barras.Children.Add(Kit.Em(_barras, 1));
+            var dentro = new Grid { MaxHeight = 2 * Barra + VaoDasBarras + 20 + 36 };
+            foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) dentro.RowDefinitions.Add(new RowDefinition { Height = h });
+            dentro.Children.Add(_estado); dentro.Children.Add(Kit.Em(barras, 0, 1)); dentro.Children.Add(Kit.Em(numeros, 0, 2));
+            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(20, 0, 20, 0), MaxHeight = 168, Child = dentro };
             Cores.Pintar(nivel, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(nivel, BorderBrushProperty, Tokens.CartaoBorda);
 
             // três círculos iguais, encostados na direita como o dial de ganho na esquerda
@@ -106,6 +114,18 @@ namespace Utilo.Addons.Sound
             t.Inlines.Add(Cores.Pintar(new System.Windows.Documents.Run(nome + "   "), Tokens.TextoFraco));
             t.Inlines.Add(new System.Windows.Documents.Run(valor));
             return t;
+        }
+
+        /// <summary>O quadradinho ao lado da barra, no tom dos botões.</summary>
+        static Border Selo(string letra, string dica)
+        {
+            var b = new Border
+            {
+                Width = Barra, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0), ToolTip = dica,
+                Child = new TextBlock { Text = letra, FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            Cores.Pintar(b, BackgroundProperty, Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)); Cores.Pintar(b, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            return b;
         }
 
         static StackPanel Rotulado(string nome, TextBlock valor)
