@@ -165,7 +165,16 @@ namespace Utilo.Addons
             int tx = x is double ax ? (int)ax : wa.Left + (int)((wa.Width - ActualWidth * sc) / 2);
             int ty = y is double ay && x != null ? (int)ay : wa.Top + (int)((wa.Height - ActualHeight * sc) / 2);
             SetWindowPos(Handle, Topmost ? new IntPtr(-1) : IntPtr.Zero, tx, ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-            void Entrar() { Activate(); BringToFront(); _host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160))); }
+            // a janela aparece já com a tela inteira desenhada, 10 px mais baixa, e sobe para o lugar. Um esmaecer aqui começava
+            // depois do primeiro quadro: a tela piscava (inteira, vazia e inteira de novo)
+            var sobe = new TranslateTransform(0, novo ? 10 : 0);
+            _host.RenderTransform = sobe;
+            void Entrar()
+            {
+                Activate();
+                BringToFront();
+                if (novo) sobe.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
             if (novo) Revelar(Entrar); else Entrar();
         }
 
@@ -213,7 +222,7 @@ namespace Utilo.Addons
         {
             _host.BeginAnimation(OpacityProperty, null);
             _host.Opacity = 1;
-            if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = 0; }
+            if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.BeginAnimation(TranslateTransform.YProperty, null); t.X = t.Y = 0; }
             _host.Visibility = Visibility.Visible;
             _host.IsHitTestVisible = true;
             if (Body is UIElement b) { b.BeginAnimation(OpacityProperty, null); b.Opacity = 1; b.Visibility = Visibility.Visible; b.IsHitTestVisible = true; }
