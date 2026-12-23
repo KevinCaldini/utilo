@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,14 +10,15 @@ namespace Utilo.Addons.Sound
     /// <summary>Configurações: os aparelhos padrão do Windows, vistos e trocados sem sair da mesa, e o estado do HI-FI Cable.</summary>
     sealed class GavetaDeConfiguracoes : Gaveta
     {
-        readonly TextBlock _mic = Valor(), _som = Valor(), _micPapel = Fraco(), _somPapel = Fraco(), _notaSom, _taxas, _aviso;
-        readonly Button _porMic, _porSom, _voltar, _instalar;
-        readonly StackPanel _acertar = new();
+        readonly TextBlock _mic = Valor(), _som = Valor(), _micPapel = Fraco(), _somPapel = Fraco(), _notaSom, _taxas, _aviso, _avisoDaTaxa;
+        readonly Button _porMic, _porSom, _voltar, _instalar, _por48, _painel;
+        readonly SoundView _v;
         CaboVirtual.Estado _hifi = CaboVirtual.Estado.Instalado;
         bool _ocupada;
 
-        public GavetaDeConfiguracoes()
+        public GavetaDeConfiguracoes(SoundView v)
         {
+            _v = v;
             var p = new StackPanel { Margin = new Thickness(12, 0, 12, 0) };
             p.Children.Add(Secao("Dispositivos padrão do Windows"));
 
@@ -32,10 +34,11 @@ namespace Utilo.Addons.Sound
 
             // o HI-FI Cable não converte taxas: as duas pontas têm de estar iguais
             _taxas = Nota("");
-            _acertar.Children.Add(Aviso("As duas precisam da mesma taxa, por exemplo 48000 Hz. Diferentes, o som sai na velocidade errada ou falhando.\nNo painel de Som, abra as Propriedades de cada uma e troque o Formato padrão na aba Avançado."));
-            _acertar.Children.Add(Acao("Abrir o painel de Som", () => Externo.Abrir("control.exe", "mmsys.cpl")));
-            var outra = Acao("Abrir configurações de som do Windows", SomDoWindows); outra.Margin = new Thickness(0); _acertar.Children.Add(outra);
-            _cartaoDasTaxas = new StackPanel(); _cartaoDasTaxas.Children.Add(Secao("HI-FI Cable")); _cartaoDasTaxas.Children.Add(Cartao(_taxas, _acertar));
+            _por48 = Acao($"Definir {TaxaDoHiFi.Taxa} Hz (entrada e saída)", Por48); _por48.Margin = new Thickness(0);
+            // só quando o Windows recusa: o que trocar à mão, e onde
+            _avisoDaTaxa = Aviso(); _avisoDaTaxa.Margin = new Thickness(2, 10, 2, 8); _avisoDaTaxa.Tag = "atencao";
+            _painel = Acao("Abrir o painel de Som", () => Externo.Abrir("control.exe", "mmsys.cpl")); _painel.Margin = new Thickness(0); _painel.Visibility = Visibility.Collapsed;
+            _cartaoDasTaxas = new StackPanel(); _cartaoDasTaxas.Children.Add(Secao("HI-FI Cable")); _cartaoDasTaxas.Children.Add(Cartao(_taxas, _por48, _avisoDaTaxa, _painel));
             p.Children.Add(_cartaoDasTaxas);
 
             var g = new Grid();
@@ -94,6 +97,12 @@ namespace Utilo.Addons.Sound
             try { r = await oque(); }
             catch (Exception ex) { Falha.Registrar(ex); }
             _ocupada = false;
+            // pediu a saída agora: as saídas da mesa que estão em "Nada" passam a ouvir o PC, mesmo que o HI-FI Cable já fosse o padrão de algo
+            if (r == PadroesDoWindows.Resultado.Pronto && oque == PadroesDoWindows.Saida)
+            {
+                Store.Mesa.WindowsNoHiFi = false;
+                if (Store.Mesa.LigarHiFi(Motor.Catalogo)) { Motor.Aplicar(Store.Mesa); Store.Touch(); _v.Sincronizar(null); }
+            }
             Avisar(r switch
             {
                 PadroesDoWindows.Resultado.Pronto => pronto,
@@ -105,13 +114,46 @@ namespace Utilo.Addons.Sound
             Atualizar();
         }
 
+        /// <summary>
+        /// Põe as duas pontas do HI-FI Cable em 48000 Hz. Primeiro sem administrador; só se o Windows negar, este clique (e nunca a
+        /// abertura do Utilo) pede a confirmação dele. A captura do som do PC é refeita sozinha na taxa nova.
+        /// </summary>
+        async void Por48()
+        {
+            if (_ocupada) return;
+            _ocupada = true; RecusaDaTaxa(false); Atualizar();
+            var r = TaxaDoHiFi.Resultado.Falhou;
+            try
+            {
+                r = await Task.Run(() => TaxaDoHiFi.Pedir(false, CancellationToken.None));
+                if (r is TaxaDoHiFi.Resultado.SemPermissao)
+                {
+                    _v.Segurar(true);
+                    try { r = await Task.Run(() => TaxaDoHiFi.Pedir(true, CancellationToken.None)); }
+                    finally { _v.Segurar(false); }
+                }
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+            _ocupada = false;
+            Motor.Reler();      // as taxas de verdade, lidas do Windows
+            RecusaDaTaxa(r is not (TaxaDoHiFi.Resultado.Pronto or TaxaDoHiFi.Resultado.JaEstava));
+            Atualizar();
+        }
+
+        void RecusaDaTaxa(bool sim)
+        {
+            var h = Motor.Catalogo.HiFi;
+            _avisoDaTaxa.Text = $"O Windows não deixou trocar por aqui. No painel de Som, abra as Propriedades de \"{GuiaDoCabo.Ponta(h?.Entrada, NomesDoCabo.Reproducao)}\", em Reprodução, e de \"{GuiaDoCabo.Ponta(h?.Saida, NomesDoCabo.Retorno)}\" (VB-Audio Hi-Fi Cable), em Gravação, e escolha {TaxaDoHiFi.Taxa} Hz na aba Avançado.";
+            _avisoDaTaxa.Visibility = _painel.Visibility = sim ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         void Avisar(string t, bool atencao = false)
         {
             _aviso.Text = t ?? ""; _aviso.Tag = atencao ? "atencao" : null;
             _aviso.Visibility = t == null ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        protected override void Abrindo() { Avisar(null); Atualizar(); }
+        protected override void Abrindo() { Avisar(null); RecusaDaTaxa(false); Atualizar(); }
 
         public override void Atualizar()
         {
@@ -128,9 +170,10 @@ namespace Utilo.Addons.Sound
 
             int entra = cat.HiFi?.Entrada.Taxa ?? 0, sai = cat.HiFi?.Saida?.Taxa ?? 0;
             _cartaoDasTaxas.Visibility = entra > 0 && sai > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _taxas.Text = entra == sai ? $"Entrada e saída na mesma taxa: {entra} Hz." : $"Taxas diferentes: \"{GuiaDoCabo.Ponta(cat.HiFi?.Entrada, "")}\" em {entra} Hz e \"{GuiaDoCabo.Ponta(cat.HiFi?.Saida, "")}\" em {sai} Hz.";
-            _taxas.Margin = new Thickness(2, 0, 2, entra == sai ? 0 : 8);
-            _acertar.Visibility = cat.TaxasDiferentes ? Visibility.Visible : Visibility.Collapsed;
+            _taxas.Text = entra == sai ? $"Entrada e saída na mesma taxa: {entra} Hz." : $"Taxas diferentes: \"{GuiaDoCabo.Ponta(cat.HiFi?.Entrada, "")}\" em {entra} Hz e \"{GuiaDoCabo.Ponta(cat.HiFi?.Saida, "")}\" em {sai} Hz. O som sai na velocidade errada ou falhando.";
+            _taxas.Margin = new Thickness(2, 0, 2, 10);
+            _por48.IsEnabled = !_ocupada && !cat.HiFiEm48;
+            if (cat.HiFiEm48) RecusaDaTaxa(false);
         }
 
         /// <summary>O aparelho padrão e em que papéis ele está: o Windows guarda o geral e o de comunicação separados.</summary>

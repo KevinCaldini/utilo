@@ -237,6 +237,7 @@ namespace Utilo.Addons.Sound
         protected override (string, bool) Situacao() => C.Medidor.Situacao switch
         {
             Sound.Situacao.Ativo when C.Medidor.Detalhe == "repetido" => ("Já toca neste aparelho de saída, sem repetir", false),
+            Sound.Situacao.Ativo when CartaoEntrada.AvisoDoCabo(C) is { } aviso => (aviso, true),
             Sound.Situacao.Aguardando => ("Este programa não está aberto", true),
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.SemFonte when C.Fonte == FonteVirtual.Arquivo => ("Arquivo não encontrado", true),

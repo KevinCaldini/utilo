@@ -23,9 +23,11 @@ namespace Utilo.Addons.Sound
         public bool Interno => HiFi || De16Canais || Cabo == Catalogo.NomeDoVbCable && !Captura;
         /// <summary>A taxa em que o Windows trabalha com ele. Só é lida nas pontas do HI-FI Cable (0: não lida).</summary>
         public int Taxa { get; init; }
-        /// <summary>A entrada extra dos cabos novos, "CABLE In 16ch": existe para outros usos e não é a que faz par com a CABLE Output.</summary>
-        public bool De16Canais => Cabo != null && DezesseisCanais.IsMatch(Nome);
-        static readonly System.Text.RegularExpressions.Regex DezesseisCanais = new(@"\b16\s*ch", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        /// <summary>
+        /// A entrada extra dos cabos novos, "CABLE In 16ch": existe para outros usos e não é a que faz par com a CABLE Output. Sai do
+        /// tipo da ponta no driver, não do nome (<see cref="NomesDoCabo.Eh16"/>).
+        /// </summary>
+        public bool De16Canais { get; init; }
     }
 
     /// <summary>Um cabo virtual completo: o que o Utilo toca na Entrada sai como microfone na Saída.</summary>
@@ -64,14 +66,19 @@ namespace Utilo.Addons.Sound
                 .OrderBy(c => c.Nome.Length).ThenBy(c => c.Nome, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        /// <summary>Acha o aparelho escolhido (por id; se o id mudou, pelo nome guardado).</summary>
+        /// <summary>
+        /// Acha o aparelho escolhido: por id; se o id mudou, pelo nome guardado. Uma ponta de cabo nunca é procurada pelo nome, que
+        /// muda e se repete ("Utilo Sound - Não usar" são dois): vale a placa entre parênteses, posta pelo driver.
+        /// </summary>
         public Aparelho Resolver(string id, string nome, bool captura)
         {
             if (id == null) return null;
             if (id == Padrao)
                 return PadraoDoWindows(captura) is { Cabo: null } p ? p : Todos.FirstOrDefault(a => a.Captura == captura && a.Cabo == null);
-            return Todos.FirstOrDefault(a => a.Id == id)
-                ?? (nome == null ? null : Todos.FirstOrDefault(a => a.Captura == captura && a.Nome == nome));
+            if (Todos.FirstOrDefault(a => a.Id == id) is { } dele) return dele;
+            if (nome == null) return null;
+            return NomeDoCabo(nome, null) is { } cabo ? Todos.FirstOrDefault(a => a.Captura == captura && a.Cabo == cabo && !a.De16Canais)
+                : Todos.FirstOrDefault(a => a.Captura == captura && a.Cabo == null && a.Nome == nome);
         }
 
         /// <summary>O aparelho padrão do Windows agora, seja qual for (pode ser uma ponta do cabo).</summary>
@@ -82,7 +89,11 @@ namespace Utilo.Addons.Sound
 
         /// <summary>O Windows toca no HI-FI Cable agora?</summary>
         public bool WindowsNoHiFi => PadraoDoWindows(false)?.HiFi == true;
+        /// <summary>Algum som do Windows vai para o HI-FI Cable: o geral ou só o das chamadas.</summary>
+        public bool AlgoNoHiFi => WindowsNoHiFi || PadraoDeChamadas(false)?.HiFi == true;
 
+        /// <summary>As duas pontas do HI-FI Cable estão em 48000 Hz (falso também quando a taxa não foi lida).</summary>
+        public bool HiFiEm48 => HiFi is { Entrada.Taxa: TaxaDoHiFi.Taxa, Saida.Taxa: TaxaDoHiFi.Taxa };
         /// <summary>
         /// As taxas das duas pontas do HI-FI Cable são diferentes? Ele não converte (não tem SRC, como o VB-CABLE tem): com
         /// taxas diferentes o som sai na velocidade errada ou falhando.
@@ -112,9 +123,11 @@ namespace Utilo.Addons.Sound
                         string id = d.ID, nome = d.FriendlyName;
                         string placa = "";
                         try { placa = d.DeviceFriendlyName ?? ""; } catch (Exception ex) { Falha.Registrar(ex); }
-                        var (bt, equipamento) = Ligacao(d);
                         string cabo = NomeDoCabo(nome, placa);
-                        r.Add(new Aparelho(id, nome, fluxo == DataFlow.Capture, id == padrao, cabo) { Bluetooth = bt, Equipamento = equipamento, PadraoDeChamada = id == chamada, Taxa = cabo == NomeHiFi ? TaxaDe(d) : 0 });
+                        bool extra = cabo == NomeDoVbCable && fluxo == DataFlow.Render && NomesDoCabo.Eh16(id, Motor.Texto(d, SomDoWindows.Nome) ?? nome, Motor.Texto(d, SomDoWindows.Tipo));
+                        var (bt, equipamento) = Ligacao(d);
+                        r.Add(new Aparelho(id, nome, fluxo == DataFlow.Capture, id == padrao, cabo) { Bluetooth = bt, Equipamento = equipamento, PadraoDeChamada = id == chamada, Taxa = cabo == NomeHiFi ? TaxaDe(d) : 0,
+                            De16Canais = extra });
                     }
                     catch (Exception ex) { Falha.Registrar(ex); }   // saiu no meio da leitura
             }

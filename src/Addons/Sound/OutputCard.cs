@@ -179,9 +179,12 @@ namespace Utilo.Addons.Sound
             if (Aparelho?.Cabo != null && (C.Monitora.Count > 0 || C.OuvirPc)) return ("Vai para quem ouve o microfone virtual", true);
             bool ouveHiFi = C.OuvirHiFi || C.OuvirPc && Motor.Catalogo.WindowsNoHiFi;
             if (ouveHiFi && Motor.Catalogo.TaxasDiferentes) return ("HI-FI Cable com taxas diferentes: veja Configurações", true);
-            if (ouveHiFi && Motor.MedidorDoHiFi.Situacao == Sound.Situacao.Erro) return ("O Windows não liberou o HI-FI Cable", true);
+            if (ouveHiFi && Motor.MedidorDoHiFi.Situacao is Sound.Situacao.Erro or Sound.Situacao.Desconectado) return ("O Windows não liberou o HI-FI Cable", true);
+            if (ouveHiFi && Motor.SaidaDoPcMuda) return ("O volume do Windows está mudo", true);
             if (C.OuvirPc && JaTocaOPc) return (JaToca, false);
             if (C.OuvirPc && Motor.MedidorDoPc.Situacao == Sound.Situacao.Erro) return ("O Windows não liberou o áudio do PC", true);
+            // o som do PC entra no cabo e não sai em lugar nenhum: o silêncio tem de dizer por quê
+            if (!ouveHiFi && Aparelho != null && Motor.Catalogo.AlgoNoHiFi && !Store.Mesa.AlguemOuveOPc(Motor.Catalogo)) return ("Para ouvir o PC, marque a Saída do PC em Monitorar", true);
             return bt ?? (null, false);
         }
 

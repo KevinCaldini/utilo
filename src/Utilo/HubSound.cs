@@ -113,6 +113,8 @@ namespace Utilo
                 }), CancellationToken.None));
                 // os nomes "Utilo Sound" entram já, sem esperar a mesa abrir
                 if (r == Resultado.Instalado) await NomesDoCabo.Pedir(NomesDoCabo.Pedido.Automatico, false, CancellationToken.None);
+                // e as duas pontas do HI-FI Cable na mesma taxa, se o Windows deixar sem pedir nada
+                if (r == Resultado.Instalado && qual == Driver.HiFi) await TaxaDoHiFi.Pedir(false, CancellationToken.None);
             }
             catch (Exception ex) { Falha.Registrar(ex); }
             finally { _instalando = null; }

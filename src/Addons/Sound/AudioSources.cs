@@ -24,6 +24,8 @@ namespace Utilo.Addons.Sound
         volatile bool _morreu;
         /// <summary>Por que morreu sozinha.</summary>
         public Situacao Motivo { get; protected set; } = Situacao.Erro;
+        /// <summary>O cartão e o aparelho, para o registro.</summary>
+        protected virtual string Quem => Chave;
 
         public void Iniciar(string nome)
         {
@@ -48,11 +50,12 @@ namespace Utilo.Addons.Sound
                 prio = Native.PrioridadeDeAudio();
                 Laco();
             }
-            catch (AudioDeviceDisconnectedException) { Motivo = Situacao.Desconectado; }
             catch (Exception ex)
             {
-                // desplugar no meio de uma chamada chega com vários códigos diferentes; o próximo exame decide o que fazer
-                Falha.Registrar(ex);
+                // desplugar no meio de uma chamada chega com vários códigos diferentes; o próximo exame decide o que fazer. Sempre com
+                // registro, uma linha por minuto para cada rota: um aparelho que cai e volta em laço ficava mudo sem ninguém saber
+                if (ex is AudioDeviceDisconnectedException) Motivo = Situacao.Desconectado;
+                Falha.Registrar(ex, "linha de áudio " + Quem, _taxa > 0 ? "caiu tocando" : "não abriu", 0);
             }
             finally
             {
@@ -211,6 +214,7 @@ namespace Utilo.Addons.Sound
         readonly string _id;
 
         public FonteCaptura(string idAparelho) { _id = idAparelho; }
+        protected override string Quem => Chave + " " + _id;
 
         protected virtual void AbrirCliente()
         {

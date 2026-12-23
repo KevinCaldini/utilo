@@ -365,11 +365,11 @@ namespace Utilo.Addons.Sound
             Kit.Dica(i, "Utilo Sound", texto, passos);
         }
 
-        /// <summary>Um cabo está no Windows com o nome de fábrica ou de uma versão antiga, ou a CABLE In 16ch está à vista: acerta, uma vez por aparelho, sem perguntar nada.</summary>
+        /// <summary>Um cabo está no Windows com o nome de fábrica ou de uma versão antiga, ou a CABLE In 16ch está ativa sem o aviso no nome: acerta, uma vez por aparelho, sem perguntar nada.</summary>
         public static void Conferir()
         {
             var falta = Pontas().Where(Falta).Select(a => a.Id).ToList();
-            if (Motor.Catalogo.Todos.FirstOrDefault(a => a.De16Canais && a.Cabo == Catalogo.NomeDoVbCable) is { } extra && !NomesDoCabo.Escondeu16()) falta.Add(extra.Id);
+            if (Motor.Catalogo.Todos.FirstOrDefault(a => a.De16Canais) is { } extra && NomesDoCabo.Falta16(Ponta(extra, null))) falta.Add(extra.Id);
             string chave = string.Join("|", falta);
             if (falta.Count == 0 || _trocando || chave == _tentado) return;
             _tentado = chave;

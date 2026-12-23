@@ -185,9 +185,10 @@ namespace Utilo.Addons.Sound
                         _reler = _conferir = false;
                         var novo = Sound.Catalogo.Ler(en);
                         _castigo.Clear(); _capturaRecusada = false;    // algo mudou: vale tentar já
-                        if (!CatalogoLido || !novo.Igual(_catalogo)) { _catalogo = novo; Avisar(); }
+                        if (!CatalogoLido || !novo.Igual(_catalogo)) { _catalogo = novo; Avisar(); Diagnosticar(en, novo); }
                     }
                     try { Conciliar(en, p); } catch (Exception ex) { Falha.Registrar(ex); }
+                    try { ConferirSaude(en, _catalogo, p); } catch (Exception ex) { Falha.Registrar(ex); }
 
                     if (Precisa(p) || _gravacao != null || _aoFechar != null) ocioso = 0;
                     else if (ocioso == 0) ocioso = Environment.TickCount64;
@@ -205,6 +206,7 @@ namespace Utilo.Addons.Sound
             finally
             {
                 try { Conciliar(en, null); } catch (Exception ex) { Falha.Registrar(ex); }
+                try { ConferirSaude(en, _catalogo, null); } catch (Exception ex) { Falha.Registrar(ex); }
                 avisos?.Dispose();
                 en?.Dispose();
                 _castigo.Clear(); _programas.Clear(); _noCabo = Array.Empty<(string, Elo)>();
@@ -268,7 +270,8 @@ namespace Utilo.Addons.Sound
             if (ouvemHiFi.Count > 0)
             {
                 string ponta = cat.HiFi.Saida.Id;
-                origem[IdDoHiFi] = new Origem("hifi|" + ponta, () => new FonteCaptura(ponta) { Chave = IdDoHiFi, Medidor = MedidorDoHiFi }, Sound.Catalogo.NomeHiFi, new HashSet<string> { cat.HiFi.Entrada.Id });
+                // a taxa faz parte da chave: trocada nas propriedades (ou pelo botão de 48000 Hz), a captura é refeita na nova
+                origem[IdDoHiFi] = new Origem("hifi|" + ponta + "|" + cat.HiFi.Saida.Taxa, () => new FonteCaptura(ponta) { Chave = IdDoHiFi, Medidor = MedidorDoHiFi }, Sound.Catalogo.NomeHiFi, new HashSet<string> { cat.HiFi.Entrada.Id });
                 fontes = fontes.Append(Pedido(IdDoHiFi, FonteVirtual.Cabo, 1, MedidorDoHiFi)).ToArray();
             }
             else Situar(MedidorDoHiFi, Situacao.Parado);
@@ -312,9 +315,10 @@ namespace Utilo.Addons.Sound
                 var c = f.UtiloSound ? cat.ResolverCabo(f.Cabo) : null;
                 if (!VaiAoCabo(f, origem[f.Id], c)) continue;
                 string k = "cabo|" + c.Entrada.Id;
-                if (!rotas.TryGetValue(k, out var l)) { rotas[k] = l = new(); ajuste[k] = AjusteSaida.Neutro; cria[k] = () => new DestinoAparelho(c.Entrada.Id) { Chave = k }; }
+                if (!rotas.TryGetValue(k, out var l)) { rotas[k] = l = new(); ajuste[k] = AjusteSaida.Neutro; cria[k] = () => new DestinoAparelho(c.Entrada.Id) { Chave = k, Medidor = MedidorDoCabo(c.Nome), Ponte = true }; }
                 l.Add((f.Id, l.Count));
             }
+            foreach (var c in cat.Cabos) if (!rotas.ContainsKey("cabo|" + c.Entrada.Id)) Situar(MedidorDoCabo(c.Nome), Situacao.Parado);
             string gravar = _parar ? null : _gravarEm;
             if (gravar != null && p != null)
             {
@@ -418,7 +422,7 @@ namespace Utilo.Addons.Sound
         {
             if (padrao == null) return false;
             bool Vivo(string id) => origem.TryGetValue(id, out var o) && o.Chave != null;
-            return saidas.Any(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id == padrao.Id && s.Monitora.Any(Vivo))
+            return saidas.Any(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id == padrao.Id && (s.Monitora.Any(Vivo) || QuerOHiFi(cat, s)))
                 || fontes.Any(f => f.UtiloSound && Vivo(f.Id) && cat.ResolverCabo(f.Cabo)?.Entrada.Id == padrao.Id);
         }
 

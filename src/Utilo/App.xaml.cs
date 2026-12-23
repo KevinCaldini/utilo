@@ -64,6 +64,12 @@ namespace Utilo
                 Shutdown(Utilo.Addons.NomesDoCabo.Executar(args.Count > 1 ? args[1] : ""));
                 return;
             }
+            // ajudante que põe as duas pontas do HI-FI Cable em 48000 Hz: troca e sai (sem janela)
+            if (args.Count >= 1 && args[0] == Utilo.Addons.TaxaDoHiFi.Argumento)
+            {
+                Shutdown(Utilo.Addons.TaxaDoHiFi.Executar());
+                return;
+            }
             RenderRecovery.Start();
             Vigia.Start(Dispatcher);
 

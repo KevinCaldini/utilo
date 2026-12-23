@@ -29,6 +29,8 @@
     <Compile Include="..\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
     <Compile Include="..\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />
     <Compile Include="..\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
+    <Compile Include="..\Shared\WindowsAudio.cs" Link="WindowsAudio.cs" />
+    <Compile Include="..\Shared\TaxaDoHiFi.cs" Link="TaxaDoHiFi.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
     <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
     <EmbeddedResource Include="SoundTheme.xaml" LogicalName="SoundTheme.xaml.txt" />

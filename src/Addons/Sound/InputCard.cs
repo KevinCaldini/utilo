@@ -36,11 +36,21 @@ namespace Utilo.Addons.Sound
         {
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.Erro => ("O Windows não liberou este microfone", true),
+            _ when AvisoDoCabo(C) is { } aviso => (aviso, true),
             _ when NoMesmoCabo => ("Voz dobrada: o Windows usa o mesmo cabo", true),
             Sound.Situacao.Parado when C.Medidor.Detalhe == "reservado" => ("Bluetooth: abre quando for usado", false),
             Sound.Situacao.Ativo when Bluetooth.NoModoDeChamada(Aparelho, C.Medidor.Taxa) => ("Bluetooth: o fone passa para som de chamada", true),
             _ => (null, false),
         };
+
+        /// <summary>Por que a voz não está chegando ao microfone virtual (nulo: está, ou o Utilo Sound está desligado neste cartão).</summary>
+        internal static string AvisoDoCabo(Canal c)
+        {
+            if (!c.UtiloSound || !c.TemFonte || Motor.Catalogo.ResolverCabo(c.CaboId) is not { } cabo) return null;
+            if (Motor.MedidorDoCabo(cabo.Nome).Situacao is Sound.Situacao.Erro or Sound.Situacao.Desconectado) return "O Windows não liberou o microfone virtual";
+            if (cabo.Saida == null) return "O microfone virtual está desativado no Windows";
+            return Motor.MicrofoneVirtualMudo ? "O microfone virtual está mudo no Windows" : Motor.VozRetida ? "O Windows está calando o Utilo: veja o misturador de volume" : null;
+        }
 
         Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, true);
         protected override object Explicacao() => NoMesmoCabo ? _dobrada ??= Kit.Dica("A sua voz pode sair dobrada",

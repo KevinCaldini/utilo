@@ -187,7 +187,7 @@ namespace Utilo.Addons.Sound
     /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
     public sealed class Mesa
     {
-        public const int VersaoAtual = 2, Limite = 16;
+        public const int VersaoAtual = 3, Limite = 16;
 
         public int Versao { get; set; } = VersaoAtual;
         public List<Canal> Canais { get; set; } = new();
@@ -201,6 +201,8 @@ namespace Utilo.Addons.Sound
         public bool SemHiFi { get; set; }
         /// <summary>O Windows já tocava no HI-FI Cable na última vez (veja <see cref="LigarHiFi"/>).</summary>
         public bool WindowsNoHiFi { get; set; }
+        /// <summary>As taxas deste HI-FI Cable já foram acertadas sozinhas uma vez: depois disso, valem as que a pessoa escolher.</summary>
+        public bool HiFiAcertado { get; set; }
         /// <summary>O que o Gravador grava (ids dos cartões) e o formato ("wav" ou "mp3").</summary>
         public List<string> Gravar { get; set; } = new() { "E1", "EV1" };
         public string FormatoGravacao { get; set; } = "wav";
@@ -250,18 +252,27 @@ namespace Utilo.Addons.Sound
             return mudou;
         }
 
+        /// <summary>Esta saída está vazia: escolhida, mas sem nada marcado em Monitorar.</summary>
+        static bool Vazia(Canal s) => !s.OuvirHiFi && !s.OuvirPc && s.Monitora.Count == 0;
+
+        /// <summary>Alguma saída com aparelho de verdade ouve o PC?</summary>
+        public bool AlguemOuveOPc(Catalogo cat) => Reais(cat).Any(s => s.OuvirHiFi || s.OuvirPc || s.Monitora.Any(id => Achar(id) is { Fonte: FonteVirtual.Sistema, Tipo: TipoCanal.Virtual }));
+        List<Canal> Reais(Catalogo cat) => De(TipoCanal.Saida).Where(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false) is { Cabo: null }).ToList();
+
         /// <summary>
-        /// A saída do Windows acabou de virar o HI-FI Cable e nenhuma saída o ouve: marca a primeira que tem um aparelho de
-        /// verdade, senão o PC ficaria mudo. É só na troca: se a pessoa desmarcar depois, fica desmarcado.
+        /// O Windows passou a tocar no HI-FI Cable (o som geral ou só o das chamadas). As saídas com aparelho de verdade e nada
+        /// marcado passam a ouvi-lo, e pelo menos a primeira ouve, senão o PC ficaria mudo. É só na troca: se a pessoa desmarcar
+        /// depois, fica desmarcado, e o cartão avisa.
         /// </summary>
         public bool LigarHiFi(Catalogo cat)
         {
-            if (cat.PadraoDoWindows(false) is not { } padrao || padrao.HiFi == WindowsNoHiFi) return false;    // sem padrão: ainda não se sabe
-            if (!padrao.HiFi) { WindowsNoHiFi = false; return true; }
-            var saidas = De(TipoCanal.Saida).Where(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false) is { Cabo: null }).ToList();
-            bool Tudo(Canal s) => s.Monitora.Any(id => Achar(id) is { Fonte: FonteVirtual.Sistema, Tipo: TipoCanal.Virtual });
+            if (cat.PadraoDoWindows(false) == null || cat.AlgoNoHiFi == WindowsNoHiFi) return false;    // sem padrão: ainda não se sabe
+            if (!cat.AlgoNoHiFi) { WindowsNoHiFi = false; return true; }
+            var saidas = Reais(cat);
             if (saidas.Count == 0) return false;
-            if (!saidas.Any(s => s.OuvirHiFi || s.OuvirPc || Tudo(s))) saidas[0].OuvirHiFi = true;
+            bool ninguem = !AlguemOuveOPc(cat);
+            foreach (var s in saidas.Where(Vazia)) s.OuvirHiFi = true;
+            if (ninguem) saidas[0].OuvirHiFi = true;
             return WindowsNoHiFi = true;
         }
 
@@ -297,6 +308,9 @@ namespace Utilo.Addons.Sound
             if (FormatoGravacao != "mp3") FormatoGravacao = "wav";
             if (X is double x && !double.IsFinite(x)) X = null;
             if (Y is double y && !double.IsFinite(y)) Y = null;
+            // até a versão 2 só a primeira saída era marcada para ouvir o HI-FI Cable, e as outras ficavam em "Nada", mudas: confere
+            // de novo se o Windows já toca nele
+            if (Versao < 3) WindowsNoHiFi = false;
             Versao = VersaoAtual;
         }
     }

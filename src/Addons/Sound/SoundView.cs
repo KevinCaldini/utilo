@@ -32,7 +32,7 @@ namespace Utilo.Addons.Sound
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
         public const double LarguraMinima = 1000, AlturaMinima = 660;
         const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 53, Respiro = 12;
-        const double Lateral = 52;
+        const double Lateral = 52, VaoDosBotoes = 2;
 
         readonly IJanela _j;
         readonly Palco _palco = new();
@@ -89,7 +89,8 @@ namespace Utilo.Addons.Sound
             var direita = Kit.Fila(_gravador, _configurar, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
                 Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
-            foreach (UIElement x in direita.Children) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
+            // 2 px por fora de cada um: os fundos arredondados do hover e do ligado nunca se encostam
+            for (int i = direita.Children.IndexOf(_soltar); i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
             cab.Children.Add(meio); cab.Children.Add(esquerda); cab.Children.Add(direita);
             // duas camadas, como lá: o fundo de cartão e, por cima, o véu do cabeçalho com a linha fina embaixo. Os cantos quem
             // arredonda é a janela
@@ -111,7 +112,7 @@ namespace Utilo.Addons.Sound
             var corpo = new Grid { ClipToBounds = true };
             corpo.Children.Add(_palco); corpo.Children.Add(_lateral);
             _gaveta = new RecorderDrawer(this);
-            _configuracoes = new GavetaDeConfiguracoes();
+            _configuracoes = new GavetaDeConfiguracoes(this);
             foreach (var g in new Gaveta[] { _gaveta, _configuracoes }) { g.Fechou += () => Abrir(null); corpo.Children.Add(g); }
             _cabo = new FaixaDoCabo();
             Children.Add(Kit.Em(_cabo, 0, 1));
@@ -339,6 +340,8 @@ namespace Utilo.Addons.Sound
         public void Adicionar(TipoCanal t)
         {
             if (Store.Mesa.Adicionar(t) is not { } c) return;
+            // o Windows toca no HI-FI Cable: a saída nova já nasce ouvindo o PC, sem depender de achar a opção em Monitorar
+            c.OuvirHiFi = t == TipoCanal.Saida && Motor.Catalogo.AlgoNoHiFi && Motor.Catalogo.HiFi?.Saida != null;
             Mudou();
             _paginas[(int)t + 1]?.Entrar(c);
             Sincronizar(null);

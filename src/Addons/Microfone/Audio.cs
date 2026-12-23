@@ -16,7 +16,9 @@ namespace Utilo.Addons.Microfone
         const int eCapture = 1, eConsole = 0, eMultimedia = 1, eCommunications = 2, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23;
         static Guid _ctx = Guid.Empty;
 
-        static IMMDeviceEnumerator Enumerator() => (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+        static IMMDeviceEnumerator Enumerator() => (IMMDeviceEnumerator)Criar("BCDE0395-E52F-467C-8E3D-C4579291692E");
+        // nunca por "new" de uma classe [ComImport]: o enumerador é um só por processo, e com a classe de outra extensão viva a conversão estoura
+        static object Criar(string clsid) => Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid(clsid), true));
 
         public static List<MicDevice> List()
         {
@@ -103,7 +105,7 @@ namespace Utilo.Addons.Microfone
         /// <summary>Troca a entrada padrão do Windows (para todos os usos, inclusive chamadas).</summary>
         public static void SetDefault(string id)
         {
-            var pc = (IPolicyConfig)new PolicyConfigClient();
+            var pc = (IPolicyConfig)Criar("870af99c-171d-4f9e-af0d-e63df40c2bc9");
             try
             {
                 pc.SetDefaultEndpoint(id, eConsole);
@@ -190,9 +192,6 @@ namespace Utilo.Addons.Microfone
             [PreserveSig] int SetEventHandle(IntPtr h);
             [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
         }
-
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
-        [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyConfigClient { }
 
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDeviceEnumerator

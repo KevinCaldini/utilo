@@ -108,12 +108,51 @@ namespace Utilo.Addons.Sound
         readonly bool _bluetooth;
         public DestinoAparelho(string idAparelho, bool bluetooth = false) { _id = idAparelho; _bluetooth = bluetooth; }
         public string IdAparelho => _id;
+        protected override string Quem => Chave;
+
+        /// <summary>É a ponta por onde a voz chega ao microfone virtual, e não um fone ou caixa.</summary>
+        public bool Ponte { get; init; }
+        SimpleAudioVolume _sessao;
+
+        /// <summary>
+        /// O Windows abaixa ou cala "os outros sons" quando uma chamada começa. Com o microfone virtual como padrão de comunicação,
+        /// o Discord abrindo o microfone contava como chamada, e o som calado era a própria voz, tocada aqui no cabo. O Utilo pede
+        /// para ficar fora disso, em todas as saídas dele. No cabo, o volume do Utilo no misturador do Windows também não vale: é
+        /// sempre inteiro.
+        /// </summary>
+        void PrepararSessao(MMDevice d)
+        {
+            static bool Recusa(Exception ex) => ex is System.Runtime.InteropServices.COMException or InvalidCastException or NotSupportedException or NotImplementedException;
+            try { d.AudioSessionManager.AudioSessionControl.SetDuckingPreference(true); } catch (Exception ex) when (Recusa(ex)) { Falha.Registrar(ex); }
+            if (!Ponte) return;
+            try { _sessao = _c.SimpleAudioVolume; SoltarSessao(); } catch (Exception ex) when (Recusa(ex)) { Falha.Registrar(ex); }
+        }
+
+        /// <summary>Tira o mudo e devolve o volume inteiro do Utilo no cabo.</summary>
+        internal void SoltarSessao()
+        {
+            if (_sessao is not { } s) return;
+            try
+            {
+                if (!s.Mute && s.Volume > 0.99f) return;
+                Shell.Log("cabos: o Utilo estava " + Sessao() + " no misturador do Windows para o microfone virtual; voltou para 100%");
+                s.Mute = false; s.Volume = 1;
+            }
+            catch (System.Runtime.InteropServices.COMException ex) { Falha.Registrar(ex); }
+        }
+
+        internal string Sessao()
+        {
+            try { return _sessao is { } s ? $"{(s.Mute ? "mudo" : "sem mudo")}, {s.Volume * 100:0}%" : "não lida"; }
+            catch (System.Runtime.InteropServices.COMException ex) { return $"0x{ex.HResult:X8}"; }
+        }
 
         protected override void Abrir()
         {
             using var en = new MMDeviceEnumerator();
             using var d = en.GetDevice(_id);
             _c = Cliente.Abrir(d, _ev, out _f, out int periodo, _bluetooth);
+            PrepararSessao(d);
             _tipo = Formato.De(_f);
             _tam = _c.BufferSize;
             _cheio = Math.Min(_tam, Math.Max(periodo * (_bluetooth ? 4 : 2), _f.SampleRate / 100));
@@ -143,6 +182,7 @@ namespace Utilo.Addons.Sound
         protected override void Fechar()
         {
             try { _c?.Stop(); } catch (System.Runtime.InteropServices.COMException) { /* o aparelho já saiu */ }
+            _sessao?.Dispose();
             _r?.Dispose();
             _c?.Dispose();
             _ev.Dispose();

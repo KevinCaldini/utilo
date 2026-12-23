@@ -1,3 +1,7 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
 namespace Utilo.Addons.Sound
 {
     /// <summary>
@@ -37,9 +41,28 @@ namespace Utilo.Addons.Sound
         static void Acertar()
         {
             GuiaDoCabo.Conferir();
+            AcertarTaxas(Motor.Catalogo);
             if (!(Store.Mesa.FixarPadrao(Motor.Catalogo) | Store.Mesa.LigarHiFi(Motor.Catalogo))) return;
             Motor.Aplicar(Store.Mesa);
             Store.Touch();
+        }
+
+        /// <summary>
+        /// HI-FI Cable novo no PC (ou extensão recém-ligada) com alguma ponta fora de 48000 Hz: acerta as duas, uma vez só e sem
+        /// pedir administrador. Se o Windows não deixar, fica o botão em Configurações.
+        /// </summary>
+        static void AcertarTaxas(Catalogo cat)
+        {
+            var m = Store.Mesa;
+            if (cat.HiFi == null) { if (Motor.CatalogoLido && m.HiFiAcertado) { m.HiFiAcertado = false; Store.Touch(); } return; }
+            if (m.HiFiAcertado || cat.HiFi is not { Entrada.Taxa: > 0, Saida.Taxa: > 0 }) return;
+            m.HiFiAcertado = true; Store.Touch();
+            if (cat.HiFiEm48) return;
+            Task.Run(async () =>
+            {
+                try { await TaxaDoHiFi.Pedir(false, CancellationToken.None); Motor.Reler(); }
+                catch (Exception ex) { Falha.Registrar(ex); }
+            });
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho).</summary>

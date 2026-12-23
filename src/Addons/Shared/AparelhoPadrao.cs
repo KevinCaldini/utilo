@@ -16,7 +16,7 @@ namespace Utilo.Addons
         /// <summary>O id do aparelho padrão (nulo: nenhum).</summary>
         public static string Ler(int fluxo, int papel)
         {
-            var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            var en = SomDoWindows.Enumerador();
             try
             {
                 if (en.GetDefaultAudioEndpoint(fluxo, papel, out var d) != 0 || d == null) return null;
@@ -29,42 +29,16 @@ namespace Utilo.Addons
         /// <summary>Troca o padrão deste papel. Falso: o Windows não deixou (a interface não é documentada e pode mudar).</summary>
         public static bool Trocar(string id, int papel)
         {
-            object cliente = null;
+            SomDoWindows.IPolicyConfig cliente = null;
             try
             {
-                cliente = new PolicyConfigClient();
-                int r = ((IPolicyConfig)cliente).SetDefaultEndpoint(id, papel);
+                cliente = SomDoWindows.Politica();
+                int r = cliente.SetDefaultEndpoint(id, papel);
                 if (r != 0) Falha.Registrar(new COMException("aparelho padrão: o Windows recusou a troca", r));
                 return r == 0;
             }
             catch (Exception ex) when (ex is COMException or InvalidCastException) { Falha.Registrar(ex); return false; }
             finally { if (cliente != null) Marshal.ReleaseComObject(cliente); }
-        }
-
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
-        [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyConfigClient { }
-
-        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IMMDeviceEnumerator
-        {
-            void EnumAudioEndpoints();
-            [PreserveSig] int GetDefaultAudioEndpoint(int fluxo, int papel, out IMMDevice aparelho);
-        }
-
-        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IMMDevice
-        {
-            void Activate();
-            void OpenPropertyStore();
-            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-        }
-
-        // a interface que o próprio painel de Som do Windows usa (só SetDefaultEndpoint é chamado)
-        [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IPolicyConfig
-        {
-            void M1(); void M2(); void M3(); void M4(); void M5(); void M6(); void M7(); void M8(); void M9(); void M10();
-            [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int papel);
         }
     }
 }

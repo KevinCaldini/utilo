@@ -123,13 +123,24 @@ claro, e na volta ao escuro o valor "não mudava": o texto dos dials ficava pret
 |---|---|---|
 | CABLE Output (Gravação) | **Utilo Sound - Entrada** | o microfone que se escolhe no Discord e nos jogos |
 | CABLE Input (Reprodução) | **Utilo Sound - Não usar** | ponte interna, onde o Utilo toca a voz: sempre **ativa** no Windows, escondida nas listas do Sound |
-| CABLE In 16ch (Reprodução) | sem nome novo | desativada uma vez com `SetEndpointVisibility`; se o Windows recusar, segue como está |
+| CABLE In 16ch (Reprodução) | **Utilo Sound 16CH - Não usar** | desativada com `SetEndpointVisibility`; o nome novo só entra se não der para desativar |
 | HI-FI Cable Input (Reprodução) | **Utilo Sound - Saída** | a saída padrão do PC |
-| HI-FI Cable Output (Gravação) | **Utilo Sound - Retorno PC** | de onde o Utilo ouve o PC: sempre **ativa**, escondida nas listas do Sound |
+| HI-FI Cable Output (Gravação) | **Utilo Sound - Não usar** | de onde o Utilo ouve o PC (não é microfone): sempre **ativa**, escondida nas listas do Sound |
 
+Dois aparelhos têm o **mesmo nome** "Utilo Sound - Não usar": nunca escolha um aparelho pelo nome da lista. Quem é quem sai da placa
+(`PKEY_DeviceInterface_FriendlyName`), do sentido (reprodução ou captura) e, na 16ch, do tipo gravado no `.inf` (`NomesDoCabo.Eh16`).
 Nunca troque CABLE Input com CABLE Output. A troca roda sempre em outro processo (`Utilo.exe --nomes-do-cabo`), porque a interface
 usada não é documentada; os nomes de antes ficam em `HKCU\Software\Utilo\NomesOriginais` e voltam, junto com a 16ch, no `--limpar`.
 Não existe apelido editável para cartão ou aparelho (o Kevin não quer).
+**COM do som** (`SomDoWindows`, `WindowsAudio.cs` em Shared): crie o enumerador e o IPolicyConfig só por `SomDoWindows.Enumerador()` e
+`Politica()` (ou `Activator.CreateInstance`), nunca com `new` numa classe `[ComImport]`: o enumerador é um só por processo, e duas classes
+diferentes para ele dão `InvalidCastException`. Foi o que impediu a 16ch de ser desativada.
+**48000 Hz** (`TaxaDoHiFi`, `Utilo.exe --hifi-48000`): só no HI-FI Cable, com `IPolicyConfig::SetDeviceFormat` (4º método), sempre a partir
+de uma cópia do formato do próprio aparelho. Sozinho, uma vez por HI-FI Cable novo e sem administrador; o UAC só no clique do botão.
+**Saúde e registro dos cabos** (`CableHealth.cs`): na linha de controle, só com rota ativa. Ponta interna muda volta para 100%; "Entrada" e
+"Saída" mudas só avisam no cartão. O registro (`cabos: …`) descreve as pontas dos dois cabos e só repete o que mudou.
+**Chamadas não calam a voz**: toda saída do Utilo pede `SetDuckingPreference(true)`, porque um programa que abre o microfone virtual conta
+como chamada, e o som que o Windows abaixaria é a própria voz, tocada no cabo.
 Dicas: o WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela; `Kit.FecharDicas(raiz)` fecha na hora em que
 o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função na raiz.
 O botão **Tutorial**, ao lado de Modo avançado, abre `installer/videos/sound-tutorial.mp4` dentro da janela; os botões com texto do
@@ -140,8 +151,8 @@ As listas de aparelho não têm "Padrão do Windows", só "Nenhum" e os aparelho
 o padrão salvo). A saída "Alto-falantes" de um microfone USB é a saída de fone dele: não esconda.
 **HI-FI Cable** (`Catalogo.HiFi`, `Canal.OuvirHiFi`): leva o som do PC por um cabo separado da voz. "Saída do PC (HI-FI Cable)" no
 Monitorar é **uma** captura para todas as saídas que a marcam (fonte `"hifi"` do `Motor`), sem limite de cartões, solta quando ninguém
-marca. Ela nunca vai para uma ponta de cabo. Quando a saída padrão vira o HI-FI Cable e ninguém ouve, `Mesa.LigarHiFi` marca a primeira
-saída com aparelho de verdade, uma vez por troca. O HI-FI Cable não converte taxas: a captura usa o formato nativo, e
+marca. Ela nunca vai para uma ponta de cabo. Quando a saída padrão (geral ou só a de chamadas) vira o HI-FI Cable, `Mesa.LigarHiFi` marca
+toda saída com aparelho de verdade e nada em Monitorar (pelo menos a primeira), uma vez por troca; saída criada depois já nasce marcada. O HI-FI Cable não converte taxas: a captura usa o formato nativo, e
 `Catalogo.TaxasDiferentes` avisa no cartão e em Configurações quando as duas pontas não batem (48000 Hz, por exemplo). Ele não conta
 como microfone virtual (`Cabos`) e ninguém precisa abrir o ASIO Bridge.
 **Travessia do cabo** (`CableBridge.cs`): só quando a saída padrão é a **CABLE Input** (quem escolheu à mão ou vem de versão antiga). O
