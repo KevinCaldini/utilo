@@ -1,10 +1,13 @@
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.Sound
 {
@@ -28,6 +31,8 @@ namespace Utilo.Addons.Sound
         {
             V = v; C = c;
             Kit.Estilo(this, "SoundCard");
+            // trocou de página ou fechou a janela com a pergunta aberta: vale como Cancelar
+            IsVisibleChanged += (_, __) => { if (!IsVisible) Perguntar(false); };
 
             var linha = Kit.Colunas("Auto", "*", "Auto");
             linha.Children.Add(new TextBlock { Text = c.Id + "  •  ", FontSize = 13, FontWeight = FontWeights.SemiBold });
@@ -45,7 +50,7 @@ namespace Utilo.Addons.Sound
             _acoes.Children.Add(Kit.Botao("BotaoIcone", Icone.Redefinir, "Redefinir", () => { C.Redefinir(); Mudou(); Atualizar(); }));
             _estrela = Kit.Chave("ChaveIcone", null, null, sim => { C.Favorito = sim; Store.Touch(); V.FavoritosMudaram(); Atualizar(); });
             _acoes.Children.Add(_estrela);
-            if (!c.Permanente) _acoes.Children.Add(Kit.Botao("BotaoPerigo", Icone.Lixeira, "Apagar", () => V.Apagar(C)));
+            if (!c.Permanente) _acoes.Children.Add(Kit.Botao("BotaoPerigo", Icone.Lixeira, "Excluir", () => Perguntar(true)));
         }
 
         /// <summary>Cabeçalho fino, a linha de ponta a ponta e o corpo, que ocupa o resto da altura.</summary>
@@ -59,9 +64,47 @@ namespace Utilo.Addons.Sound
             g.Children.Add(cab);
             g.Children.Add(Kit.Em(Kit.Divisor(), 0, 1));
             g.Children.Add(Kit.Em(new Border { Padding = new Thickness(16), Child = corpo }, 0, 2));
-            Content = g;
+            _tudo.Children.Add(g);
+            Content = _tudo;
             Atualizar();
         }
+
+        // ---------------- excluir: pergunta dentro do próprio cartão ----------------
+
+        readonly Grid _tudo = new();
+        Border _pergunta;
+
+        void Perguntar(bool sim)
+        {
+            Suspensa.Fechar();
+            if (!sim)
+            {
+                if (_pergunta is not { } sai) return;
+                _pergunta = null;
+                sai.IsHitTestVisible = false;
+                var some = new DoubleAnimation(0, TimeSpan.FromMilliseconds(Tokens.Hover)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                some.Completed += (_, __) => _tudo.Children.Remove(sai);
+                sai.BeginAnimation(OpacityProperty, some);
+                return;
+            }
+            if (_pergunta != null) return;
+            var titulo = new TextBlock { Text = "Excluir este card?", FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            var qual = Cores.Pintar(new TextBlock { Text = C.Id + "  •  " + (Nome() ?? "Vazio"), FontSize = 12, Margin = new Thickness(0, 4, 0, 16), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
+            var nao = Kit.Botao("Pill", Kit.Meio("Cancelar"), null, () => Perguntar(false));
+            var exclui = Kit.Botao("DangerPill", Kit.Meio("Excluir"), null, () => V.Apagar(C));
+            foreach (var b in new[] { nao, exclui }) { b.Height = 32; b.Width = 112; }
+            ((TextBlock)exclui.Content).Foreground = Brushes.White;   // sobre o vermelho, nos dois temas
+            exclui.Margin = new Thickness(8, 0, 0, 0);
+            var botoes = Kit.Fila(nao, exclui); botoes.HorizontalAlignment = HorizontalAlignment.Center;
+            var p = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16) };
+            p.Children.Add(titulo); p.Children.Add(qual); p.Children.Add(botoes);
+            // tampa o cartão inteiro: nada embaixo recebe o clique enquanto a pergunta está aberta
+            _pergunta = Cores.Pintar(new Border { CornerRadius = new CornerRadius(7), Child = p, Opacity = 0 }, Border.BackgroundProperty, Tampa);
+            _tudo.Children.Add(_pergunta);
+            _pergunta.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(Tokens.Hover)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
+
+        static readonly Color Tampa = Color.FromArgb(0xF5, 0x2B, 0x2B, 0x2B);
 
         protected virtual UIElement[] Extras() => Array.Empty<UIElement>();
         protected abstract void EscolherOrigem(FrameworkElement alvo);
@@ -119,22 +162,53 @@ namespace Utilo.Addons.Sound
 
         protected static string Sinal(double v) => v == 0 ? "0" : (v > 0 ? "+" : "−") + Math.Abs(v).ToString("0.#", DialBase.PtBr);
 
-        /// <summary>Botão de ligar com ícone, nome no meio e um "i" apagado na ponta: a dica diz em uma frase o que ele faz.</summary>
-        protected ToggleButton Alternar(string texto, FrameworkElement icone, string dica, Action<bool> mudou)
+        /// <summary>Botão de ligar com ícone, nome no meio e um "i" apagado na ponta, que lembra que há uma dica.</summary>
+        protected ToggleButton Alternar(string texto, FrameworkElement icone, Action<bool> mudou)
         {
             icone.Margin = new Thickness(0, 0, 8, 0);
             var meio = Kit.Fila(icone, new TextBlock { Text = texto, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
             meio.HorizontalAlignment = HorizontalAlignment.Center;
             var i = Kit.Glifo(Icone.Info, 12); i.HorizontalAlignment = HorizontalAlignment.Right; i.Opacity = 0.55;
             var g = new Grid(); g.Children.Add(meio); g.Children.Add(i);
-            var b = Kit.Chave("Chave", g, dica, sim => { mudou(sim); Mudou(); V.Sincronizar(this); });
+            var b = Kit.Chave("Chave", g, null, sim => { mudou(sim); Mudou(); V.Sincronizar(this); });
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             return b;
         }
 
-        protected ToggleButton Mono(Action<bool> mudou) => Alternar("Mono", Icone.Mono(), "Junta os lados esquerdo e direito e toca o mesmo som nos dois.", mudou);
-        protected ToggleButton Solo(Action<bool> mudou) => Alternar("Solo", Kit.Glifo(Icone.Solo), "Toca só esta entrada e cala as outras.", mudou);
-        protected ToggleButton Mudo(string oque, Action<bool> mudou) => Alternar("Mudo", Kit.Glifo(Icone.Mudo), $"Corta o som {oque} sem mexer no ganho.", mudou);
+        protected ToggleButton Mono(Action<bool> mudou) => Kit.Dica(Alternar("Mono", Icone.Mono(), mudou), "Mono",
+            "Alguns microfones e interfaces USB mandam dois canais (esquerdo e direito), e a voz pode sair só de um lado do fone.",
+            "Ligue o Mono: os dois lados viram um canal só, no centro.", "Fale: a voz toca igual nos dois ouvidos.");
+
+        protected ToggleButton Solo(Action<bool> mudou) => Kit.Dica(Alternar("Solo", Kit.Glifo(Icone.Solo), mudou), "Solo",
+            $"É o contrário do Mudo: por um tempo, só {C.Id} toca e os outros canais se calam.",
+            C.Tipo == TipoCanal.Entrada ? $"Ligue o Solo para ouvir só {C.Id}, sem calar os outros um por um." : $"Ligue o Solo para ouvir só {C.Id}, sem calar os microfones um por um.",
+            C.Tipo == TipoCanal.Entrada ? "Ajuste o Noise Gate, o Comp ou o volume com calma." : "Ajuste o volume e o equalizador com calma.",
+            "Desligue: todos os outros voltam como estavam.");
+
+        protected ToggleButton Mudo(string oque, Action<bool> mudou) => Kit.Dica(Alternar("Mudo", Kit.Glifo(Icone.Mudo), mudou), "Mudo",
+            $"Corta o som {oque}, sem mexer no volume nem nos efeitos.",
+            "Ligue para ninguém ouvir, por exemplo ao tossir ou falar com alguém na sala.", "Desligue: tudo volta como estava.");
+
+        // o que cada dial faz, igual em todos os cartões em que ele aparece
+        protected CirculoDial NoiseGate(Action<double> mudou) => Kit.Dica(Circulo("Noise Gate", 0, Canal.GateMax, mudou), "Noise Gate",
+            "Corta o ruído de fundo (teclado, ventoinha, chiado do quarto) enquanto você não fala. Entre uma frase e outra, o microfone fica em silêncio.",
+            "Fique em silêncio e aumente até o ruído sumir.", "Fale normalmente. Se o começo das palavras for cortado, diminua um pouco.");
+
+        protected CirculoDial Compressor(Action<double> mudou) => Kit.Dica(Circulo("Comp", 0, Canal.CompMax, mudou), "Comp (compressor)",
+            "Deixa o volume da voz constante: segura gritos e picos e levanta a fala mais baixa.",
+            "Comece com 3 ou 4.", "Fale baixo e depois alto: quem ouve deve notar pouca diferença.", "Se o ruído de fundo subir junto, diminua ou use o Noise Gate.");
+
+        protected CirculoDial Graves(Action<double> mudou) => Kit.Dica(Circulo("Graves", -Canal.EqMax, Canal.EqMax, mudou), "Graves",
+            "Aumenta ou diminui os sons baixos: o corpo e o calor da voz, o grave da música.",
+            "Aumente para encorpar.", "Diminua se o som ficar embolado ou estourado.");
+
+        protected CirculoDial Medios(Action<double> mudou) => Kit.Dica(Circulo("Médios", -Canal.EqMax, Canal.EqMax, mudou), "Médios",
+            "Aumenta ou diminui os sons do meio: é onde fica a clareza e a presença da fala.",
+            "Aumente se a voz soar abafada ou distante.", "Diminua se ela soar anasalada ou cansar o ouvido.");
+
+        protected CirculoDial Agudos(Action<double> mudou) => Kit.Dica(Circulo("Agudos", -Canal.EqMax, Canal.EqMax, mudou), "Agudos",
+            "Aumenta ou diminui os sons altos: o brilho, o ar e o som do \"s\".",
+            "Aumente para um som mais nítido e aberto.", "Diminua se o \"s\" chiar ou o som ficar estridente.");
 
         /// <summary>A largura do grupo mais largo, em diâmetros do dial grande: assim o de ganho sai do mesmo tamanho na Entrada e na Entrada Virtual.</summary>
         protected const double LarguraDosDials = 1.47;
@@ -164,13 +238,13 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>O "i" ao lado do Utilo Sound: por onde jogos e chamadas recebem a mixagem.</summary>
-        protected static TextBlock Info()
+        protected static TextBlock Info(SoundView v)
         {
             var i = Kit.Glifo(Icone.Info, 14);
             i.Width = 28; i.Height = 28; i.Padding = new Thickness(7); i.Background = System.Windows.Media.Brushes.Transparent;
-            i.Foreground = Tokens.Pincel(Tokens.TextoFraco); i.Cursor = System.Windows.Input.Cursors.Hand;
+            Cores.Pintar(i, TextBlock.ForegroundProperty, Tokens.TextoFraco); i.Cursor = System.Windows.Input.Cursors.Hand;
             i.MouseLeftButtonDown += (_, e) => e.Handled = true;
-            i.MouseLeftButtonUp += (_, e) => { e.Handled = true; GuiaDoCabo.Abrir(i); };
+            i.MouseLeftButtonUp += (_, e) => { e.Handled = true; GuiaDoCabo.Abrir(i, v); };
             return i;
         }
 
@@ -206,7 +280,7 @@ namespace Utilo.Addons.Sound
                 _b.Height = 36;
                 Children.Add(Kit.Em(_b, 0, 1));
                 // o "i" fica por cima do botão, na ponta direita
-                _info = Info(); _info.HorizontalAlignment = HorizontalAlignment.Right; _info.Margin = new Thickness(0, 0, 4, 0);
+                _info = Info(dono.V); _info.HorizontalAlignment = HorizontalAlignment.Right; _info.Margin = new Thickness(0, 0, 4, 0);
                 Children.Add(Kit.Em(_info, 0, 1));
             }
 
@@ -214,7 +288,7 @@ namespace Utilo.Addons.Sound
             {
                 var cat = Motor.Catalogo; var c = _d.C;
                 _b.IsChecked = c.UtiloSound;
-                _info.Foreground = Tokens.Pincel(ThemeKit.Map(c.UtiloSound ? Color.FromRgb(0, 0, 0) : Tokens.TextoFraco));
+                Cores.Pintar(_info, TextBlock.ForegroundProperty, c.UtiloSound ? Color.FromRgb(0, 0, 0) : Tokens.TextoFraco);
                 var cabo = cat.ResolverCabo(c.CaboId);
                 _info.ToolTip = GuiaDoCabo.Texto(cabo);
                 _qual.Visibility = c.UtiloSound && cat.Cabos.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -238,23 +312,27 @@ namespace Utilo.Addons.Sound
     }
 
     /// <summary>
-    /// O microfone virtual tem o nome da VB-Audio no Windows. O guia mostra o que é cada ponta e deixa o nome novo pronto para
-    /// colar: quem renomeia é a pessoa, nas Configurações do Windows (o driver e o registro não são tocados).
+    /// As duas pontas do microfone virtual no Windows e os nomes delas. A troca de "CABLE Input/Output" por "Utilo Sound" é do
+    /// <see cref="NomesDoCabo"/>: sozinha, uma vez, quando o cabo é visto com os nomes de fábrica, e pelos botões daqui.
     /// </summary>
     static class GuiaDoCabo
     {
-        public const string Entrada = "Utilo Sound - Entrada", Saida = "Utilo Sound - Saída";
+        static bool _tentou, _trocando, _negado;
 
-        /// <summary>O nosso nome para esta ponta do cabo principal; nulo se não é dele ou se já foi renomeada.</summary>
+        /// <summary>O nome original desta ponta do cabo comum, se ela já usa o nosso; senão, o nosso. Nulo se não é dele.</summary>
         public static string Nosso(Aparelho a)
         {
-            var c = Motor.Catalogo.ResolverCabo(null);
-            string n = a == null || c == null ? null : a.Id == c.Entrada?.Id ? Entrada : a.Id == c.Saida?.Id ? Saida : null;
-            return n == null || a.Nome.StartsWith("Utilo Sound", StringComparison.OrdinalIgnoreCase) ? null : n;
+            var c = Principal();
+            string n = a == null || c == null ? null : a.Id == c.Entrada?.Id ? NomesDoCabo.Entrada : a.Id == c.Saida?.Id ? NomesDoCabo.Saida : null;
+            return n == null ? null : Renomeado(a) ? (a.Captura ? "CABLE Output, do VB-CABLE" : "CABLE Input, do VB-CABLE") : n;
         }
 
+        static Cabo Principal() => Motor.Catalogo.Cabos.FirstOrDefault(c => c.Nome == "CABLE");
+        static bool Renomeado(Aparelho a) => a != null && a.Nome.StartsWith("Utilo Sound", StringComparison.OrdinalIgnoreCase);
+        static bool DeFabrica(Aparelho a) => a != null && (a.Nome.StartsWith("CABLE Input", StringComparison.Ordinal) || a.Nome.StartsWith("CABLE Output", StringComparison.Ordinal));
+
         /// <summary>"CABLE Output (VB-Audio Virtual Cable)" sem o que está entre parênteses.</summary>
-        static string Ponta(Aparelho a, string padrao)
+        public static string Ponta(Aparelho a, string padrao)
         {
             if (a == null) return padrao;
             int i = a.Nome.LastIndexOf(" (", StringComparison.Ordinal);
@@ -264,22 +342,60 @@ namespace Utilo.Addons.Sound
         public static string Texto(Cabo c) => c == null
             ? "Jogos, Discord e chamadas recebem a mixagem por um microfone virtual (VB-CABLE).\nAtive em \"Ativar microfone virtual\"."
             : $"Jogos, Discord e chamadas recebem a mixagem:\nneles, escolha o microfone \"{Ponta(c.Saida, "CABLE Output")}\"."
-              + (Nosso(c.Saida) == null ? "" : "\nClique para ver como dar a ele o nome Utilo Sound.");
+              + (Renomeado(c.Saida) ? "\nÉ o CABLE Output do VB-CABLE, com o nome do Utilo Sound." : "\nClique para ver as duas pontas e os nomes.");
 
-        public static void Abrir(FrameworkElement alvo) => Suspensa.Abrir(alvo, 312, s =>
+        /// <summary>O cabo está no Windows com os nomes de fábrica: troca, uma vez por sessão, sem perguntar nada.</summary>
+        public static void Conferir()
         {
-            var c = Motor.Catalogo.ResolverCabo(null);
+            if (_tentou || Principal() is not { } c || !(DeFabrica(c.Entrada) || DeFabrica(c.Saida))) return;
+            _ = Trocar(NomesDoCabo.Pedido.Automatico, null);
+        }
+
+        /// <summary>Com a tela informada, pode pedir a confirmação de administrador, se o Windows exigir.</summary>
+        public static async Task Trocar(NomesDoCabo.Pedido pedido, SoundView v)
+        {
+            _tentou = true;
+            if (_trocando) return;
+            _trocando = true;
+            try
+            {
+                var r = await Task.Run(() => NomesDoCabo.Pedir(pedido, false, CancellationToken.None));
+                if (v != null && r is NomesDoCabo.Resultado.SemPermissao or NomesDoCabo.Resultado.Falhou)
+                {
+                    v.Segurar(true);
+                    try { r = await Task.Run(() => NomesDoCabo.Pedir(pedido, true, CancellationToken.None)); }
+                    finally { v.Segurar(false); }
+                }
+                _negado = r is NomesDoCabo.Resultado.SemPermissao or NomesDoCabo.Resultado.Falhou;
+                Motor.Reler();
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+            finally { _trocando = false; }
+        }
+
+        public static void Abrir(FrameworkElement alvo, SoundView v) => Suspensa.Abrir(alvo, 320, s =>
+        {
+            var c = Principal();
+            bool temNossos = Renomeado(c?.Entrada) || Renomeado(c?.Saida), temOriginais = DeFabrica(c?.Entrada) || DeFabrica(c?.Saida);
             s.Titulo("No Windows e no Discord");
-            s.Par(Ponta(c?.Entrada, "CABLE Input"), Entrada);
-            s.Par(Ponta(c?.Saida, "CABLE Output"), Saida);
-            s.Nota("No Discord, em Dispositivo de entrada, escolha a Saída: é por ela que a mixagem sai.");
+            s.Par(NomesDoCabo.Entrada, "CABLE Input");
+            s.Par(NomesDoCabo.Saida, "CABLE Output");
+            s.Nota($"No Discord, em Dispositivo de entrada, escolha \"{Ponta(c?.Saida, "CABLE Output")}\": é por ele que a mixagem sai.");
             if (c == null) return;
-            if (Nosso(c.Entrada) == null && Nosso(c.Saida) == null) return;
-            s.Titulo("Trocar o nome no Windows");
-            s.Nota("Em Som, abra o aparelho, clique em Renomear e cole o nome.");
-            s.Item("Copiar o nome da Entrada", false, () => Copiar(Entrada), null, Kit.Glifo(Icone.Copiar, 14));
-            s.Item("Copiar o nome da Saída", false, () => Copiar(Saida), null, Kit.Glifo(Icone.Copiar, 14));
-            s.Item("Abrir Som no Windows", false, () => Externo.Abrir("ms-settings:sound"), null, Kit.Glifo(Icone.Ajustes, 14));
+            if (temOriginais)
+            {
+                s.Titulo("Nomes no Windows");
+                s.Item("Usar os nomes do Utilo Sound", false, () => _ = Trocar(NomesDoCabo.Pedido.Utilo, v), "O Windows pode pedir uma confirmação. Reabra o Discord depois.", Kit.Glifo(Icone.Ajustes, 14));
+                if (_negado)
+                {
+                    s.Nota("O Windows não deixou trocar. Dá para renomear em Som: abra o aparelho, clique em Renomear e cole o nome.");
+                    s.Item("Copiar o nome da Entrada", false, () => Copiar(NomesDoCabo.Entrada), null, Kit.Glifo(Icone.Copiar, 14));
+                    s.Item("Copiar o nome da Saída", false, () => Copiar(NomesDoCabo.Saida), null, Kit.Glifo(Icone.Copiar, 14));
+                    s.Item("Abrir Som no Windows", false, () => Externo.Abrir("ms-settings:sound"), null, Kit.Glifo(Icone.Ajustes, 14));
+                }
+            }
+            else if (temNossos)
+                s.Item("Voltar aos nomes da VB-Audio", false, () => _ = Trocar(NomesDoCabo.Pedido.Originais, v), null, Kit.Glifo(Icone.Voltar, 14));
         }, true);
 
         static void Copiar(string t)

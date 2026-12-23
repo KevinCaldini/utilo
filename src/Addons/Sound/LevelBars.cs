@@ -12,7 +12,15 @@ namespace Utilo.Addons.Sound
         readonly bool _deitada;
         bool _vazio;
 
-        public BarrasDeNivel(bool deitada) { _deitada = deitada; AddVisualChild(_v); SizeChanged += (_, __) => Desenhar(); }
+        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(bool), typeof(BarrasDeNivel),
+            new PropertyMetadata(false, (d, _) => ((BarrasDeNivel)d).Desenhar()));
+
+        public BarrasDeNivel(bool deitada)
+        {
+            _deitada = deitada; AddVisualChild(_v);
+            SizeChanged += (_, __) => Desenhar();
+            SetResourceReference(TemaProperty, Cores.TemaDaVez);
+        }
         protected override int VisualChildrenCount => 1;
         protected override Visual GetVisualChild(int i) => _v;
 
@@ -39,7 +47,7 @@ namespace Utilo.Addons.Sound
             if (comp < 4 || b < 1) return;
             Rect R(int i, double de, double ate) => _deitada ? new Rect(de * comp, i * (b + esp), Math.Max(0, ate - de) * comp, b)
                                                             : new Rect(i * (b + esp), (1 - ate) * comp, b, Math.Max(0, ate - de) * comp);
-            var trilho = Tokens.Pincel(ThemeKit.Map(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)));
+            var trilho = Tokens.Pincel(Cores.Da(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)));
             double raio = Math.Min(2, b / 2);
             for (int i = 0; i < 2; i++)
             {

@@ -27,6 +27,7 @@
     <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
+    <Compile Include="..\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
     <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
     <EmbeddedResource Include="SoundTheme.xaml" LogicalName="SoundTheme.xaml.txt" />

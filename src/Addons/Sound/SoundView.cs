@@ -55,37 +55,39 @@ namespace Utilo.Addons.Sound
         public SoundView(IJanela j)
         {
             _j = j;
-            Kit.Estilos(this);
+            Cores.Vestir(this);
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho + Respiro) });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition());
 
-            // ---- cabeçalho: modo | ícone e nome | botões, numa faixa um pouco mais clara com a linha fina embaixo ----
+            // ---- cabeçalho: modo | ícone e nome | botões, na mesma faixa dos cabeçalhos do Reavo ----
             var cab = new Grid { Background = Brushes.Transparent };
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, "ChaveDeModo");
             _avancado.Click += (_, __) => Alternar(_avancado.IsChecked == true);
-            var icone = Kit.Glifo(Icone.Som, 18); icone.Name = "HeadIcon"; icone.Width = 18; icone.Foreground = Tokens.Pincel(Colors.White);
+            var icone = Kit.Glifo(Icone.Som, 18); icone.Name = "HeadIcon"; icone.Width = 18;
             var titulo = Kit.Texto("Utilo Sound", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0);
-            titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; titulo.Foreground = Tokens.Pincel(Colors.White);
+            titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(icone, titulo); meio.HorizontalAlignment = HorizontalAlignment.Center; meio.IsHitTestVisible = false;
-            _gravador = Kit.Chave("Chave", Kit.Fila(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Fill = Tokens.Pincel(Color.FromRgb(0xE8, 0x48, 0x3F)) },
+            var ponto = Cores.Pintar(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }, System.Windows.Shapes.Shape.FillProperty, Color.FromRgb(0xE8, 0x48, 0x3F));
+            _gravador = Kit.Chave("Chave", Kit.Fila(ponto,
                 new TextBlock { Text = "Gravador", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null, sim => _gaveta.Mostrar(sim));
             ((FrameworkElement)_gravador.Content).Height = 30;    // o texto na mesma altura do de "Modo avançado"
             _gravador.Height = 32; _gravador.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Botao("BotaoIcone", Icone.Soltar, null, () => _j.AlternarSolta());
-            var direita = Kit.Fila(_gravador, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
+            var ajuda = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Info, 15), "Como usar o Utilo Sound", () => Ajudar(true));
+            var direita = Kit.Fila(_gravador, ajuda, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
                 Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
             foreach (UIElement x in direita.Children) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
             cab.Children.Add(meio); cab.Children.Add(_avancado); cab.Children.Add(direita);
-            Children.Add(new Border
-            {
-                Height = AlturaCabecalho, VerticalAlignment = VerticalAlignment.Top, Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0),
-                Background = Tokens.Pincel(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)), BorderBrush = Tokens.Pincel(Tokens.Divisor), BorderThickness = new Thickness(0, 0, 0, 1),
-            });
+            // duas camadas, como lá: o fundo de cartão e, por cima, o véu do cabeçalho com a linha fina embaixo. Os cantos quem
+            // arredonda é a janela
+            var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Children.Add(Cores.Pintar(new Border { Height = AlturaCabecalho, VerticalAlignment = VerticalAlignment.Top, Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- barra lateral e páginas ----
             (string, string)[] abas = { (Icone.Favoritos, "Favoritos"), Pagina.Rotulo(TipoCanal.Entrada), Pagina.Rotulo(TipoCanal.Virtual), Pagina.Rotulo(TipoCanal.Saida) };
@@ -167,7 +169,7 @@ namespace Utilo.Addons.Sound
             Motor.Visivel = sim;
             Motor.Aplicar(Store.Mesa);
             if (sim) { _antes = _relogio.Elapsed.TotalSeconds; Sincronizar(null); _quadros.Start(); }
-            else { _quadros.Stop(); Suspensa.Fechar(); Store.Touch(); }
+            else { _quadros.Stop(); Suspensa.Fechar(); if (_tutorial is { } t) { _tutorial = null; t.Soltar(); Children.Remove(t); } Store.Touch(); }
         }
 
         void Quadro()
@@ -192,6 +194,26 @@ namespace Utilo.Addons.Sound
             finally { w.Hold--; w.Activate(); }
         }
 
+        // ---------------- ajuda ----------------
+
+        Tutorial _tutorial;
+
+        /// <summary>O vídeo que explica o mixer: entra pela direita por cima da tela e sai por onde veio.</summary>
+        void Ajudar(bool sim)
+        {
+            if (sim == (_tutorial != null)) return;
+            Suspensa.Fechar();
+            var t = _tutorial ?? new Tutorial(() => Ajudar(false));
+            _tutorial = sim ? t : null;
+            t.IsHitTestVisible = sim;
+            if (sim) { SetRow(t, 1); SetRowSpan(t, 2); t.Margin = new Thickness(0, -Respiro, 0, 0); Children.Add(t); }
+            double w = Math.Max(1, ActualWidth);
+            var move = new TranslateTransform(sim ? w : 0, 0); t.RenderTransform = move;
+            var a = new DoubleAnimation(sim ? w : 0, sim ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            a.Completed += (_, __) => { if (sim) t.Tocar(); else { t.Soltar(); Children.Remove(t); } };
+            move.BeginAnimation(TranslateTransform.XProperty, a);
+        }
+
         // ---------------- estado ----------------
 
         /// <summary>Algum valor mudou: leva ao motor na hora e grava depois.</summary>
@@ -205,6 +227,7 @@ namespace Utilo.Addons.Sound
             foreach (var c in Visiveis().ToList()) if (c != menos) c.Atualizar();
             _gaveta.Atualizar();
             _cabo.Atualizar();
+            GuiaDoCabo.Conferir();
         }
 
         void Terminou(string id)
@@ -223,6 +246,7 @@ namespace Utilo.Addons.Sound
         {
             c.Vez++;
             c.Medidor.Posicao = c.Medidor.Duracao = 0;
+            c.Medidor.PegarPulo();
             c.Medidor.Mudar(Situacao.Parado);
             Tocar(c, tocar || c.Tocando);
         }
@@ -234,6 +258,12 @@ namespace Utilo.Addons.Sound
             Mudou();
             Sincronizar(null);
         }
+
+        /// <summary>
+        /// Leva a faixa a este ponto. Pausada, ela continua dali quando voltar a tocar (o pedido fica guardado: quem acabou de
+        /// pausar ainda pode ter o som terminando de parar, e a posição dele passaria por cima).
+        /// </summary>
+        public void IrPara(Canal c, double segundos) => c.Medidor.IrPara((float)segundos);
 
         public string NomeDe(Canal c)
         {
@@ -283,21 +313,19 @@ namespace Utilo.Addons.Sound
         Pagina PaginaDe(int aba) => _paginas[aba] ??= aba == 0 ? Pagina.Favoritos(this) : Pagina.Categoria(this, (TipoCanal)(aba - 1));
 
         /// <summary>A lista de favoritos mudou: refeita na próxima vez que aparecer (ou agora, se está na tela).</summary>
-        public void FavoritosMudaram(Canal novo = null)
+        public void FavoritosMudaram()
         {
             if (_paginas[0] == null) return;
             // refaz depois do clique terminar: a estrela clicada pode estar na própria página
-            if (Avancado && _aba == 0) Dispatcher.BeginInvoke(() => { _paginas[0].Refazer(); if (novo != null) _paginas[0].Entrar(novo); });
+            if (Avancado && _aba == 0) Dispatcher.BeginInvoke(() => _paginas[0].Refazer());
             else _paginas[0] = null;
         }
 
-        public void Adicionar(TipoCanal t, bool favorito = false)
+        public void Adicionar(TipoCanal t)
         {
             if (Store.Mesa.Adicionar(t) is not { } c) return;
-            c.Favorito = favorito;
             Mudou();
             _paginas[(int)t + 1]?.Entrar(c);
-            if (favorito) FavoritosMudaram(c);
             Sincronizar(null);
         }
 

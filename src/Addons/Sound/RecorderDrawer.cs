@@ -34,8 +34,8 @@ namespace Utilo.Addons.Sound
         {
             _v = v;
             Width = Largo; HorizontalAlignment = HorizontalAlignment.Right; Visibility = Visibility.Collapsed;
-            Background = Tokens.Pincel(Tokens.SuperficieSolida);
-            BorderBrush = Tokens.Pincel(Tokens.CartaoBorda); BorderThickness = new Thickness(1, 1, 0, 0); CornerRadius = new CornerRadius(8, 0, 0, 0);
+            Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            BorderThickness = new Thickness(1, 1, 0, 0); CornerRadius = new CornerRadius(8, 0, 0, 0);
             RenderTransform = _t;
 
             var g = new Grid();

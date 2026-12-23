@@ -222,6 +222,9 @@ namespace Utilo.Addons.Sound
             return n;
         }
 
+        /// <summary>Joga fora o que está guardado (só quem lê pode chamar).</summary>
+        public void Esvaziar() => Volatile.Write(ref _r, Volatile.Read(ref _w));
+
         public int Ler(Span<float> x)
         {
             int n = Math.Min(x.Length, Tem), p = (int)(_r & _m), a = Math.Min(n, _b.Length - p);

@@ -13,11 +13,11 @@ namespace Utilo.Addons.Sound
     /// <summary>Ícones (Segoe Fluent Icons) usados no mixer.</summary>
     static class Icone
     {
-        public const string Favoritos = "\uE80F", Microfone = "\uE720", Virtual = "\uE8D6", Saida = "\uE7F6", Som = "\uE767",
+        public const string Favoritos = "\uE734", Microfone = "\uE720", Virtual = "\uE8D6", Saida = "\uE7F6", Som = "\uE767",
             Estrela = "\uE734", EstrelaCheia = "\uE735", Lixeira = "\uE74D", Redefinir = "\uE72C", Alfinete = "\uE718", AlfinetePreso = "\uE840",
             Soltar = "\uE8A7", Acoplar = "\uE73F", Minimizar = "\uE921", Fechar = "\uE8BB", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
             Tocar = "\uE768", Pausar = "\uE769", Anterior = "\uE892", Proxima = "\uE893", Parar = "\uE71A", Gravar = "\uE7C8", Abrir = "\uE8E5", Repetir = "\uE8EE", Pasta = "\uE838",
-            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D";
+            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D", Recarregar = "\uE72C", Voltar = "\uE72B";
         /// <summary>Dois lados que viram um (Mono): o Windows não tem este desenho na fonte.</summary>
         public static System.Windows.Shapes.Path Mono()
         {
@@ -33,26 +33,41 @@ namespace Utilo.Addons.Sound
         public static readonly FontFamily Fonte = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     }
 
-    /// <summary>Peças pequenas repetidas nas telas do mixer. As cores vêm dos estilos (tema escuro; o Utilo converte o claro).</summary>
+    /// <summary>Peças pequenas repetidas nas telas do mixer. As cores vêm dos estilos e de <see cref="Cores"/>.</summary>
     static class Kit
     {
-        const string Asm = "Utilo.Sound";
-
-        /// <summary>Estilos para a janela (cores escuras; o Utilo converte sozinho).</summary>
-        public static void Estilos(FrameworkElement raiz)
+        /// <summary>Sem som, no lugar de um valor em dB: um traço só.</summary>
+        public const string SemSom = "-";
+        /// <summary>"−28 dB", "0 dB", "+2 dB".</summary>
+        public static string Decibeis(double db, string formato = "0")
         {
-            foreach (var n in new[] { "Theme.xaml", "SoundTheme.xaml" })
-                raiz.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/{Asm};component/{n}") });
+            string n = Math.Abs(db).ToString(formato, DialBase.PtBr);
+            return (n == 0.ToString(formato, DialBase.PtBr) ? "" : db < 0 ? "−" : "+") + n + " dB";
         }
 
-        // listas suspensas ficam fora da árvore da janela, onde a conversão do Utilo não chega: já nascem no tema certo
-        static readonly Dictionary<bool, ResourceDictionary[]> _doTema = new();
-        public static void EstilosDeMenu(FrameworkElement raiz)
+        /// <summary>
+        /// A dica completa de um controle: o nome, o que ele faz e, em passos, como usar. Fica na tela enquanto o mouse estiver em cima.
+        /// </summary>
+        public static T Dica<T>(T el, string titulo, string texto, params string[] passos) where T : FrameworkElement
         {
-            bool claro = ThemeKit.Light;
-            if (!_doTema.TryGetValue(claro, out var d))
-                _doTema[claro] = d = new[] { ThemeKit.Load(typeof(Kit).Assembly, "Theme.xaml.txt"), ThemeKit.Load(typeof(Kit).Assembly, "SoundTheme.xaml.txt") };
-            foreach (var x in d) raiz.Resources.MergedDictionaries.Add(x);
+            el.ToolTip = new ToolTip { Content = Explicar(titulo, texto, passos) };
+            ToolTipService.SetShowDuration(el, 120000);
+            return el;
+        }
+
+        static StackPanel Explicar(string titulo, string texto, string[] passos)
+        {
+            var p = new StackPanel { MaxWidth = 292, Margin = new Thickness(4, 2, 4, 3) };
+            p.Children.Add(new TextBlock { Text = titulo, FontSize = 13, FontWeight = FontWeights.SemiBold });
+            p.Children.Add(new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, LineHeight = 17, Opacity = 0.86, Margin = new Thickness(0, 4, 0, 0) });
+            for (int i = 0; i < passos.Length; i++)
+            {
+                var g = Colunas("18", "*"); g.Margin = new Thickness(0, i == 0 ? 8 : 4, 0, 0);
+                g.Children.Add(new TextBlock { Text = i + 1 + ".", FontWeight = FontWeights.SemiBold, LineHeight = 17 });
+                g.Children.Add(Em(new TextBlock { Text = passos[i], TextWrapping = TextWrapping.Wrap, LineHeight = 17, Opacity = 0.86 }, 1));
+                p.Children.Add(g);
+            }
+            return p;
         }
 
         public static TextBlock Glifo(string g, double tam = 14) => new()
@@ -103,7 +118,7 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>A linha fina de separação, de ponta a ponta.</summary>
-        public static Border Divisor() => new() { Height = 1, Background = Tokens.Pincel(Tokens.Divisor), SnapsToDevicePixels = true };
+        public static Border Divisor() => Cores.Pintar(new Border { Height = 1, SnapsToDevicePixels = true }, Border.BackgroundProperty, Tokens.Divisor);
 
         /// <summary>De -60 a 0 dB para 0 a 1 (altura do líquido e das barras).</summary>
         public static double Altura(float linear) { double d = Db.De(linear); return d <= -60 ? 0 : Math.Min(1, (d + 60) / 60); }
@@ -127,12 +142,11 @@ namespace Utilo.Addons.Sound
             var caixa = new Border
             {
                 CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Width = largura, Child = rolagem,
-                Background = Tokens.Pincel(ThemeKit.Map(Color.FromRgb(0x2C, 0x2C, 0x2C))),
-                BorderBrush = Tokens.Pincel(ThemeKit.Map(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF))),
                 UseLayoutRounding = true, SnapsToDevicePixels = true,
             };
-            Kit.EstilosDeMenu(caixa);
-            System.Windows.Documents.TextElement.SetForeground(caixa, Tokens.Pincel(ThemeKit.Map(Tokens.Texto)));
+            Cores.Vestir(caixa);      // fica fora da árvore da janela
+            Cores.Pintar(caixa, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C));
+            Cores.Pintar(caixa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
             System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));
             System.Windows.Documents.TextElement.SetFontSize(caixa, 12);
             SmoothWheel.Attach(caixa);
@@ -171,23 +185,27 @@ namespace Utilo.Addons.Sound
 
         public void Limpar() => _itens.Children.Clear();
 
-        public void Titulo(string t) => _itens.Children.Add(new TextBlock
-        {
-            Text = t, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, _itens.Children.Count == 0 ? 6 : 10, 10, 4),
-            Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco))
-        });
+        static TextBlock Fraco(TextBlock t) => Cores.Pintar(t, TextBlock.ForegroundProperty, Tokens.TextoFraco);
 
-        public void Nota(string t) => _itens.Children.Add(new TextBlock
+        /// <summary>O nome de um grupo de linhas, com um botão opcional na ponta direita.</summary>
+        public void Titulo(string t, Button botao = null)
         {
-            Text = t, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 4, 10, 8), Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco))
-        });
+            var x = Fraco(new TextBlock { Text = t, FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var m = new Thickness(10, _itens.Children.Count == 0 ? 6 : 10, 10, 4);
+            if (botao == null) { x.Margin = m; _itens.Children.Add(x); return; }
+            var g = Kit.Colunas("*", "Auto"); g.Margin = new Thickness(m.Left, m.Top - 6, 4, 0);
+            g.Children.Add(x); g.Children.Add(Kit.Em(botao, 1));
+            _itens.Children.Add(g);
+        }
 
-        /// <summary>Linha de leitura, em duas colunas: "CABLE Input" e o que ele é.</summary>
+        public void Nota(string t) => _itens.Children.Add(Fraco(new TextBlock { Text = t, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 4, 10, 8) }));
+
+        /// <summary>Linha de leitura, em duas colunas: o nome na tela e o que ele é no Windows.</summary>
         public void Par(string de, string para)
         {
-            var g = Kit.Colunas("104", "*"); g.Margin = new Thickness(10, 3, 10, 3);
-            g.Children.Add(new TextBlock { Text = de, Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco)) });
-            g.Children.Add(Kit.Em(new TextBlock { Text = para, FontWeight = FontWeights.SemiBold }, 1));
+            var g = Kit.Colunas("160", "*"); g.Margin = new Thickness(10, 3, 10, 3);
+            g.Children.Add(new TextBlock { Text = de, FontWeight = FontWeights.SemiBold });
+            g.Children.Add(Kit.Em(Fraco(new TextBlock { Text = para }), 1));
             _itens.Children.Add(g);
         }
 
@@ -197,7 +215,7 @@ namespace Utilo.Addons.Sound
             if (icone != null) { icone.Margin = new Thickness(0, 0, 10, 0); icone.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(icone); }
             var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             t.Children.Add(new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (sub != null) t.Children.Add(new TextBlock { Text = sub, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0), Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco)) });
+            if (sub != null) t.Children.Add(Fraco(new TextBlock { Text = sub, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) }));
             g.Children.Add(Kit.Em(t, 1));
             var b = Kit.Estilo(new Button { Content = g, Tag = escolhido ? "on" : null }, "LinhaMenu");
             b.Click += (_, __) => { _p.IsOpen = false; acao(); };

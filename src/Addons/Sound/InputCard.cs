@@ -16,8 +16,8 @@ namespace Utilo.Addons.Sound
         public CartaoEntrada(SoundView v, Canal c) : base(v, c)
         {
             _ganho = DialGanho();
-            _gate = Circulo("Noise Gate", 0, Canal.GateMax, x => C.Gate = x);
-            _comp = Circulo("Comp", 0, Canal.CompMax, x => C.Comp = x);
+            _gate = NoiseGate(x => C.Gate = x);
+            _comp = Compressor(x => C.Comp = x);
             _mono = Mono(s => C.Mono = s);
             _solo = Solo(s => C.Solo = s);
             _mudo = Mudo("deste microfone", s => C.Mudo = s);

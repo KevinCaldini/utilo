@@ -80,6 +80,8 @@ namespace Utilo
                 Shell.Log("cursores de antes de volta");
             });
             Passo("menu Novo", Sistema, NewMenu.Unregister);
+            // sem o Utilo, o microfone virtual volta a ter o nome da VB-Audio (em outro processo: veja NomesDoCabo)
+            Passo("nomes do VB-CABLE", 0, () => Shell.Log("nomes do VB-CABLE: " + Task.Run(() => NomesDoCabo.Pedir(NomesDoCabo.Pedido.Originais, false, CancellationToken.None)).GetAwaiter().GetResult()));
             foreach (var chave in new[] { @"Software\Classes\*\shell\UtiloNota", @"Software\Classes\Directory\shell\UtiloNota", @"Software\Utilo" })
                 Passo(chave, Sistema, () => Registry.CurrentUser.DeleteSubKeyTree(chave, false));
             Passo("iniciar com o Windows", Sistema, () =>

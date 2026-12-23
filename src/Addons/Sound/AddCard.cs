@@ -7,7 +7,7 @@ using System.Windows.Media.Animation;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// "Adicionar novo": ocupa o próximo lugar da grade, do tamanho de um cartão. Clicar cria o cartão ali mesmo e este
+    /// "Adicionar novo": ocupa o próximo lugar da grade, um pouco menor que um cartão. Clicar cria o cartão ali mesmo e este
     /// desliza para o lugar seguinte. Some quando a categoria chega ao limite.
     /// </summary>
     sealed class CartaoNovo : Button
@@ -16,8 +16,8 @@ namespace Utilo.Addons.Sound
         {
             Kit.Estilo(this, "CartaoNovo");
             var p = new StackPanel();
-            p.Children.Add(Kit.Glifo(Pagina.Rotulo(t).Icone, 28));
-            p.Children.Add(new TextBlock { Text = "Adicionar novo", FontSize = 13, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
+            p.Children.Add(Kit.Glifo(Pagina.Rotulo(t).Icone, 26));
+            p.Children.Add(new TextBlock { Text = "Adicionar novo", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 11, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
             Content = p;
             Click += (_, __) => clique();
         }

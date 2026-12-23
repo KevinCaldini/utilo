@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace Utilo.Addons.Sound
 {
@@ -12,7 +13,7 @@ namespace Utilo.Addons.Sound
         readonly RotaryDial _ganho;
         readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mudo, _eq, _mono;
-        readonly BarrasDeNivel _barras = new(false) { Width = 26, MaxHeight = 176 };
+        readonly BarrasDeNivel _barras = new(false) { Width = 24 };
         readonly TextBlock _estado = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly TextBlock _pico = new() { FontSize = 12 }, _limite = new() { FontSize = 12 };
         readonly Button _modo, _monitorar;
@@ -34,28 +35,27 @@ namespace Utilo.Addons.Sound
         public CartaoSaida(SoundView v, Canal c) : base(v, c)
         {
             _ganho = DialGanho();
-            CirculoDial Banda(string nome, Action<double> m) => Circulo(nome, -Canal.EqMax, Canal.EqMax, x =>
-            {
-                m(x);
-                if (!C.Eq) { C.Eq = true; Atualizar(); }   // mexer no equalizador já o liga
-            });
-            _graves = Banda("Graves", x => C.Graves = x); _medios = Banda("Médios", x => C.Medios = x); _agudos = Banda("Agudos", x => C.Agudos = x);
+            // mexer no equalizador já o liga
+            void Ligar() { if (!C.Eq) { C.Eq = true; Atualizar(); } }
+            _graves = Graves(x => { C.Graves = x; Ligar(); }); _medios = Medios(x => { C.Medios = x; Ligar(); }); _agudos = Agudos(x => { C.Agudos = x; Ligar(); });
             _mudo = Mudo("desta saída", s => C.Mudo = s);
-            _eq = Alternar("EQ", Kit.Glifo(Icone.Eq), "Liga o equalizador: Graves, Médios e Agudos.", s => { C.Eq = s; Atualizar(); });
+            _eq = Kit.Dica(Alternar("EQ", Kit.Glifo(Icone.Eq), s => { C.Eq = s; Atualizar(); }), "Equalizador", "Liga ou desliga os Graves, Médios e Agudos desta saída. Desligado, os valores ficam guardados.");
             _mono = Mono(s => C.Mono = s);
 
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), Width = 150 };
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), Width = 132 };
             info.Children.Add(_estado);
             info.Children.Add(Rotulado("Pico", _pico)); info.Children.Add(Rotulado("Limitador", _limite));
-            var nivel = Kit.Fila(_barras, info);
-            nivel.VerticalAlignment = VerticalAlignment.Stretch; nivel.HorizontalAlignment = HorizontalAlignment.Center;
+            var dentro = Kit.Fila(_barras, info); dentro.VerticalAlignment = VerticalAlignment.Stretch;
+            // as barras e os números numa caixa só, da altura do dial de ganho
+            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 12, 14, 12), MaxHeight = 236, Child = dentro };
+            Cores.Pintar(nivel, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(nivel, BorderBrushProperty, Tokens.CartaoBorda);
 
             // três círculos iguais, do tamanho que a altura deixar
             _bandas = Kit.Colunas("*", "10", "*", "10", "*");
             _bandas.MaxWidth = 3 * 124 + 20;
             _bandas.Children.Add(_graves); _bandas.Children.Add(Kit.Em(_medios, 2)); _bandas.Children.Add(Kit.Em(_agudos, 4));
 
-            _modo = Kit.Botao("Caixa", "", "Modo de saída", () => Suspensa.Abrir(_modo, 270, s =>
+            _modo = Kit.Botao("Caixa", "", null, () => Suspensa.Abrir(_modo, 270, s =>
             {
                 foreach (var x in Modos) s.Item(x.Nome, C.Modo == x.Modo, () => { C.Modo = x.Modo; Mudou(); V.Sincronizar(null); }, x.Explica);
             }, true));
@@ -80,6 +80,8 @@ namespace Utilo.Addons.Sound
                 }
                 if (!algum) s.Nota("Nenhuma entrada em uso.");
             }, true));
+            Kit.Dica(_monitorar, "Monitorar", "Escolha quais microfones ou entradas virtuais você quer ouvir neste fone ou caixa.",
+                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
             // a barra de baixo: cinco botões da mesma largura, alinhados entre si
             var barra = Kit.Colunas("*", "6", "*", "6", "*", "6", "*", "6", "*");
             barra.Margin = new Thickness(0, 12, 0, 0);
@@ -95,13 +97,13 @@ namespace Utilo.Addons.Sound
             Montar(corpo);
         }
 
-        protected override UIElement[] Extras() => new UIElement[] { _info = Info() };
+        protected override UIElement[] Extras() => new UIElement[] { _info = Info(V) };
 
         /// <summary>"Modo  Normal": o nome apagado e a escolha na mesma linha.</summary>
         static TextBlock Escolha(string nome, string valor)
         {
             var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-            t.Inlines.Add(new System.Windows.Documents.Run(nome + "   ") { Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco)) });
+            t.Inlines.Add(Cores.Pintar(new System.Windows.Documents.Run(nome + "   "), Tokens.TextoFraco));
             t.Inlines.Add(new System.Windows.Documents.Run(valor));
             return t;
         }
@@ -148,7 +150,6 @@ namespace Utilo.Addons.Sound
             _info.ToolTip = GuiaDoCabo.Texto(Motor.Catalogo.ResolverCabo(null));
             var n = C.Monitora.Count;
             _monitorar.Content = Escolha("Monitorar", n == 0 ? "Nada" : string.Join(", ", C.Monitora));
-            _monitorar.ToolTip = n == 0 ? null : string.Join("\n", C.Monitora.Select(id => id + "  " + V.NomeDe(Store.Mesa.Achar(id))));
             Estado();
         }
 
@@ -177,8 +178,8 @@ namespace Utilo.Addons.Sound
             _maior = Math.Max(_maior, p); _reduz = Math.Max(_reduz, l.Limite); _doWindows = Math.Max(_doWindows, l.Fisico);
             if ((_desde += dt) < 0.25) return;
             _desde = 0;
-            string t = _maior <= 0.001f ? "—" : Db.De(_maior).ToString("0.0", DialBase.PtBr).Replace('-', '−') + " dB";
-            string r = _reduz <= 0.01f ? "—" : "−" + (-Db.De(1 - _reduz)).ToString("0.0", DialBase.PtBr) + " dB";
+            string t = _maior <= 0.001f ? Kit.SemSom : Kit.Decibeis(Db.De(_maior), "0.0");
+            string r = _reduz <= 0.01f ? Kit.SemSom : Kit.Decibeis(Db.De(1 - _reduz), "0.0");
             if (_pico.Text != t) _pico.Text = t;
             if (_limite.Text != r) _limite.Text = r;
             if (_windowsToca != _doWindows > 0.001f) { _windowsToca = !_windowsToca; Estado(); }

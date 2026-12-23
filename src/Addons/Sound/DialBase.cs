@@ -23,7 +23,7 @@ namespace Utilo.Addons.Sound
 
         double _valor, _mostra, _veloz, _sob, _roda, _tempo = TempoCurto;
         long _antes, _ultimaRoda;
-        bool _anda, _avisar, _claro;
+        bool _anda, _avisar;
         Point _aperto;
         bool _apertado, _moveu;
 
@@ -32,6 +32,10 @@ namespace Utilo.Addons.Sound
         Window _janela;
 
         protected bool Sujo = true;
+
+        // o que é desenhado à mão não acompanha os recursos sozinho: esta propriedade segue o tema e manda redesenhar
+        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(bool), typeof(DialBase),
+            new PropertyMetadata(false, (d, _) => { var x = (DialBase)d; x.Refazer(); x.Sujo = true; x.Desenhar(); }));
 
         /// <summary>A pessoa mudou o valor.</summary>
         public event Action<double> Mudou;
@@ -54,7 +58,7 @@ namespace Utilo.Addons.Sound
             KeyboardNavigation.SetIsTabStop(this, false);
             InputMethod.SetIsInputMethodEnabled(this, false);
             SmoothWheel.SetOwnWheel(this, true);
-            _claro = ThemeKit.Light;
+            SetResourceReference(TemaProperty, Cores.TemaDaVez);
             SizeChanged += (_, __) => { Refazer(); Sujo = true; Desenhar(); };
             Loaded += (_, __) => { if (Sujo) Desenhar(); };
             IsVisibleChanged += (_, __) => { if (!IsVisible) Adormecer(); };
@@ -102,6 +106,7 @@ namespace Utilo.Addons.Sound
         {
             // sempre tratada aqui: a página de fora não anda junto, nem no fim do curso
             e.Handled = true;
+            SemDica();
             if (_digita != null) { _digita = null; Terminou(); }
             long agora = System.Diagnostics.Stopwatch.GetTimestamp();
             double passou = (agora - _ultimaRoda) / (double)System.Diagnostics.Stopwatch.Frequency;
@@ -172,6 +177,9 @@ namespace Utilo.Addons.Sound
             if (_janela != null) _janela.PreviewMouseDown += CliqueFora;
             Sujo = true; Acordar();
         }
+
+        /// <summary>Mexendo no valor, a dica sai da frente.</summary>
+        void SemDica() { if (ToolTip is System.Windows.Controls.ToolTip { IsOpen: true } t) t.IsOpen = false; }
 
         void CliqueFora(object s, MouseButtonEventArgs e) { if (!IsMouseOver) Aceitar(); }
 
@@ -301,12 +309,7 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>Um passo do líquido (~30 por segundo, só com o cartão na tela).</summary>
-        public virtual void Quadro(double dt)
-        {
-            if (ThemeKit.Light == _claro) return;
-            _claro = !_claro;
-            Refazer(); Sujo = true; Desenhar();
-        }
+        public virtual void Quadro(double dt) { }
 
         /// <summary>O que só muda com o tamanho ou o tema.</summary>
         protected abstract void Refazer();
@@ -354,8 +357,9 @@ namespace Utilo.Addons.Sound
             return Color.FromArgb(M(a.A, b.A), M(a.R, b.R), M(a.G, b.G), M(a.B, b.B));
         }
 
-        // o Utilo converte sozinho as cores dos elementos para o tema claro, mas não o que é desenhado à mão
+        /// <summary>O caminho de uma cor a outra já no tema da vez: misturar as escuras e converter depois dava cores que não são de nenhuma das duas.</summary>
+        protected static Brush Misto(Color a, Color b, double t) => Tokens.Pincel(Mistura(Cores.Da(a), Cores.Da(b), t));
         protected static Brush Branco(byte a) => Pronto(Color.FromArgb(a, 0xFF, 0xFF, 0xFF));
-        protected static Brush Pronto(Color c) => Tokens.Pincel(ThemeKit.Map(c));
+        protected static Brush Pronto(Color c) => Tokens.Pincel(Cores.Da(c));
     }
 }

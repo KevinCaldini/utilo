@@ -43,6 +43,13 @@ namespace Utilo.Addons.Sound
         public float Duracao { get => _duracao; internal set => _duracao = value; }
         volatile float _posicao, _duracao;
 
+        /// <summary>Pede para o arquivo que está tocando ir a este ponto (segundos). Quem decodifica pega o pedido.</summary>
+        internal void IrPara(float segundos) { _posicao = segundos; Interlocked.Exchange(ref _pulo, segundos); }
+        /// <summary>O pedido de ir a um ponto, uma vez só (negativo: nenhum).</summary>
+        internal float PegarPulo() => _pulo < 0 ? -1 : Interlocked.Exchange(ref _pulo, -1);
+        internal bool TemPulo => _pulo >= 0;
+        volatile float _pulo = -1;
+
         /// <summary>Taxa em que o aparelho do cartão está aberto agora (0: fechado).</summary>
         public int Taxa { get => _taxa; internal set => _taxa = value; }
         volatile int _taxa;

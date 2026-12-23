@@ -454,9 +454,6 @@ namespace Utilo.Addons
             style |= _solta ? 0x00080000 | 0x00020000 : unchecked((int)0x80000000);
             if (_mica)
             {
-                // a linha cinza do Windows acompanha o canto pequeno e parece reta numa janela deste tamanho: quem usa o Mica
-                // desenha a própria borda, com o canto de 8 px dos flyouts (a sombra não muda)
-                int semLinha = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref semLinha, 4);
                 // o Windows só pinta o Mica de verdade em janela com WS_CAPTION (sem ele fica um cinza chapado #202020). A
                 // barra de título não existe: o WindowChrome estica o conteúdo até a borda, e sem o menu do sistema o
                 // Windows não desenha os botões dele por baixo do conteúdo
@@ -479,12 +476,25 @@ namespace Utilo.Addons
             return DefWindowProc(h, msg, new IntPtr(1), new IntPtr(-1) /*sem redesenhar a moldura antiga*/);
         }
 
+        /// <summary>O tema trocou com a janela viva: moldura, Mica e fundo de reserva no tema novo.</summary>
+        public void Retemar()
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            int dark = ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
+            Fundo();
+            // o Windows só repinta o material quando a janela muda de tamanho
+            if (IsVisible && WindowState == WindowState.Normal) RenderKit.RefazerSuperficie(h);
+        }
+
         // pelo processador o WPF não desenha transparência sobre o acrílico: aí o fundo é o sólido (com o conteúdo por cima)
         // só mexe quando muda: no tema claro o Utilo já converteu esta cor, e pintar de novo a cada abertura a escureceria
         Color? _corFundo;
+        /// <summary>O fundo sem acrílico de uma janela que cuida do próprio tema (nulo: o do Utilo, que ele converte).</summary>
+        protected virtual Color? SolidaPropria => null;
         void Fundo()
         {
-            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? (_mica ? Colors.Transparent : Tokens.Superficie) : Tokens.SuperficieSolida;
+            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? (_mica ? Colors.Transparent : Tokens.Superficie) : SolidaPropria ?? Tokens.SuperficieSolida;
             if (_corFundo == c) return;
             _corFundo = c;
             _surface.Background = Tokens.Pincel(c);

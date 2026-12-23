@@ -44,8 +44,9 @@ namespace Utilo.Addons.Sound
             base.Quadro(dt);
             if (_alvo > _nivel) _nivel += (_alvo - _nivel) * (1 - Math.Exp(-dt / 0.03));
             else _nivel = Math.Max(_alvo, _nivel - dt * 2.5);
-            // o círculo inteiro acende de azul, por igual, enquanto o efeito age
-            double aceso = Math.Round(_nivel * 24) / 24;
+            // no escuro, o círculo inteiro acende de leve, por igual, enquanto o efeito age. No claro não: sobre o branco virava
+            // um disco azul-claro, e o Noise Gate age sempre que ninguém fala
+            double aceso = Cores.Claro ? 0 : Math.Round(_nivel * 24) / 24;
             if (aceso == _aceso) return;
             _aceso = aceso;
             using var dc = _age.RenderOpen();
@@ -58,11 +59,11 @@ namespace Utilo.Addons.Sound
         {
             var c = Centro;
             using (var dc = _fundo.RenderOpen())
-                dc.DrawEllipse(Pronto(Mistura(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF), Sob)), null, c, Raio, Raio);
+                dc.DrawEllipse(Misto(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF), Sob), null, c, Raio, Raio);
             using (var dc = _frente.RenderOpen())
             {
                 double a = Mostra / (Mostra < 0 ? -Minimo : Maximo) * 360, traco = Tam * 0.085;
-                if (Math.Abs(a) >= 0.3) Volta(dc, Pronto(Mistura(Color.FromRgb(0xC4, 0xC4, 0xC4), Tokens.Acento, Sob)), traco, Raio - traco / 2, a);
+                if (Math.Abs(a) >= 0.3) Volta(dc, Misto(Color.FromRgb(0xC4, 0xC4, 0xC4), Tokens.Acento, Sob), traco, Raio - traco / 2, a);
                 double cabe = (Raio - traco) * 1.72, corpo = Math.Clamp(Tam * 0.135, 9.5, 14);
                 var rot = Letra(_nome, FonteTexto, corpo, Color.FromRgb(0xD0, 0xD0, 0xD0));
                 if (rot.Width > cabe) rot.SetFontSize(Math.Max(8.5, corpo * cabe / rot.Width));

@@ -337,6 +337,9 @@ Section "Microfone virtual (VB-CABLE)" SecCabo
   Pop $2
   ${If} $2 == "0"
     DetailPrint "VB-CABLE instalado."
+    ; no Windows e no Discord ele passa a se chamar "Utilo Sound" (só o nome do aparelho; dá para voltar pelo app)
+    nsExec::Exec /TIMEOUT=30000 '"$INSTDIR\Utilo.exe" --nomes-do-cabo Automatico'
+    Pop $3
   ${ElseIf} $2 == "1"
     DetailPrint "VB-CABLE instalado. Ele aparece depois que você reiniciar o PC."
   ${Else}

@@ -102,7 +102,7 @@ namespace Utilo.Addons.Sound
             var c = Centro;
             double a = Angulo(Mostra);
             // o azul de acento só aparece com o mouse em cima; em repouso, cinza claro
-            Volta(dc, Pronto(Mistura(Color.FromRgb(0xE2, 0xE2, 0xE2), Tokens.Acento, Sob)), Traco, RaioAnel, a);
+            Volta(dc, Misto(Color.FromRgb(0xE2, 0xE2, 0xE2), Tokens.Acento, Sob), Traco, RaioAnel, a);
             // o furinho mostra onde o valor está dentro do anel cheio
             double k = Traco * (0.21 + 0.04 * Sob);
             dc.DrawEllipse(Pronto(Color.FromRgb(0x1E, 0x1E, 0x1E)), null, Ponto(RaioAnel, a), k, k);
@@ -121,12 +121,12 @@ namespace Utilo.Addons.Sound
             if (y != _alturaDaMedida) { _alturaDaMedida = y; Medida(); }
         }
 
-        /// <summary>"(−18 dB)": o nível medido. Sem som, um traço.</summary>
+        /// <summary>"−18 dB": o nível medido. Sem som, um traço só.</summary>
         void Medida()
         {
             using var dc = _medida.RenderOpen();
             if (Tam < 10) return;
-            var t = Letra("(" + (_db is int n ? (n < 0 ? "−" : n > 0 ? "+" : "") + Math.Abs(n) : "—") + " dB)", FonteTexto, Math.Max(10, Tam * 0.078), Tokens.TextoFraco);
+            var t = Letra(_db is int n ? Kit.Decibeis(n) : Kit.SemSom, FonteTexto, Math.Max(10, Tam * 0.078), Tokens.TextoFraco);
             dc.DrawText(t, new Point(Centro.X - t.Width / 2, Centro.Y + Tam * 0.085));
         }
 

@@ -30,9 +30,9 @@ namespace Utilo.Addons.Sound
         {
             _v = v;
             Margin = new Thickness(12, 0, 12, 6); CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1);
-            Background = Tokens.Pincel(Tokens.Cartao); BorderBrush = Tokens.Pincel(Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
             Visibility = Visibility.Collapsed; ClipToBounds = true;
-            _texto.Foreground = Tokens.Pincel(Tokens.TextoFraco);
+            Cores.Pintar(_texto, TextBlock.ForegroundProperty, Tokens.TextoFraco);
 
             var g = Kit.Colunas("Auto", "*", "Auto", "Auto", "Auto");
             g.Margin = new Thickness(14, 7, 8, 7);
@@ -48,7 +48,8 @@ namespace Utilo.Addons.Sound
             g.Children.Add(Kit.Em(_site, 2)); g.Children.Add(Kit.Em(_ativar, 3)); g.Children.Add(Kit.Em(_fechar, 4));
 
             // o risquinho que passa embaixo enquanto instala
-            _anda = new Border { Height = 2, Width = 160, Background = Tokens.Pincel(Tokens.Acento), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform(-160, 0) };
+            _anda = new Border { Height = 2, Width = 160, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform(-160, 0) };
+            Cores.Pintar(_anda, BackgroundProperty, Tokens.Acento);
             var tudo = new Grid(); tudo.Children.Add(g); tudo.Children.Add(_anda);
             Child = tudo;
         }
@@ -67,7 +68,7 @@ namespace Utilo.Addons.Sound
             if (_pronto)
             {
                 var c = Motor.Catalogo.ResolverCabo(null);
-                Escrever("Microfone virtual ativo", $"Nos jogos e no Discord, escolha o microfone \"{c?.Saida?.Nome ?? "CABLE Output"}\". O \"i\" ao lado de Utilo Sound mostra como dar outro nome a ele.");
+                Escrever("Microfone virtual ativo", $"Nos jogos e no Discord, escolha o microfone \"{GuiaDoCabo.Ponta(c?.Saida, "CABLE Output")}\".");
             }
             else switch (_deu)
             {
@@ -105,6 +106,11 @@ namespace Utilo.Addons.Sound
                 // o Windows avisa sozinho dos aparelhos novos; reler aqui não depende de o aviso chegar
                 if (r == CaboVirtual.Resultado.Instalado)
                     for (int i = 0; i < 20 && !Motor.Catalogo.TemCabo; i++) { Motor.Reler(); await Task.Delay(300, fim); }
+                if (Motor.Catalogo.TemCabo)
+                {
+                    await GuiaDoCabo.Trocar(NomesDoCabo.Pedido.Automatico, null);
+                    await Task.Delay(500, fim);   // a releitura do Windows, já com os nomes novos
+                }
             }
             catch (OperationCanceledException) { r = CaboVirtual.Resultado.Cancelado; }
             catch (Exception ex) { Falha.Registrar(ex); }

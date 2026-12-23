@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
 namespace Utilo.Addons.Sound
@@ -25,9 +26,9 @@ namespace Utilo.Addons.Sound
         public CartaoVirtual(SoundView v, Canal c) : base(v, c)
         {
             _ganho = DialGanho();
-            _graves = Circulo("Graves", -Canal.EqMax, Canal.EqMax, x => C.Graves = x);
-            _medios = Circulo("Médios", -Canal.EqMax, Canal.EqMax, x => C.Medios = x);
-            _agudos = Circulo("Agudos", -Canal.EqMax, Canal.EqMax, x => C.Agudos = x);
+            _graves = Graves(x => C.Graves = x);
+            _medios = Medios(x => C.Medios = x);
+            _agudos = Agudos(x => C.Agudos = x);
             _mono = Mono(s => C.Mono = s);
             _solo = Solo(s => C.Solo = s);
             _mudo = Mudo("desta entrada", s => C.Mudo = s);
@@ -100,16 +101,43 @@ namespace Utilo.Addons.Sound
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>
         {
             Montar(s, null);
-            // perguntar ao Windows quem está com som aberto pode demorar: a lista abre na hora e completa em seguida
-            Task.Run(() => { try { return Catalogo.Programas(); } catch (Exception ex) { Falha.Registrar(ex); return new(); } })
-                .ContinueWith(t => Dispatcher.BeginInvoke(() => { if (s.Aberta) { s.Limpar(); Montar(s, t.Result); } }));
+            _ = Procurar(s, 0);
         });
+
+        /// <summary>
+        /// Perguntar ao Windows quem está com som aberto pode demorar: a lista abre na hora e completa em seguida. "minimo" é o
+        /// tempo em ms que o botão de recarregar gira, para dar para ver que ele procurou.
+        /// </summary>
+        async Task Procurar(Suspensa s, int minimo)
+        {
+            var programas = Task.Run(() => { try { return Catalogo.Programas(); } catch (Exception ex) { Falha.Registrar(ex); return new(); } });
+            await Task.WhenAll(programas, Task.Delay(minimo));
+            if (!s.Aberta) return;
+            s.Limpar();
+            Montar(s, programas.Result);
+        }
+
+        /// <summary>Procura de novo os programas com som, com a lista aberta.</summary>
+        Button Recarregar(Suspensa s)
+        {
+            var icone = Kit.Glifo(Icone.Recarregar, 12);
+            icone.RenderTransformOrigin = new Point(0.5, 0.5);
+            Button b = null;
+            b = Kit.Botao("BotaoIcone", icone, "Recarregar", () =>
+            {
+                b.IsHitTestVisible = false;
+                var gira = new RotateTransform(); icone.RenderTransform = gira;
+                gira.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(600)) { RepeatBehavior = RepeatBehavior.Forever });
+                _ = Procurar(s, 450);
+            });
+            return b;
+        }
 
         void Montar(Suspensa s, System.Collections.Generic.List<Programa> programas)
         {
             s.Item(TudoNome, C.Fonte == FonteVirtual.Sistema, () => Usar(() => C.Fonte = FonteVirtual.Sistema),
                 "O que toca em " + (Nomes.Curto(Motor.Catalogo.Resolver(Catalogo.Padrao, null, false)?.Nome) ?? "nenhuma saída"), Kit.Glifo(Icone.Computador, 15));
-            s.Titulo("Programas com som");
+            s.Titulo("Programas com som", programas == null ? null : Recarregar(s));
             if (programas == null) s.Nota("Procurando…");
             else if (programas.Count == 0) s.Nota("Nenhum programa com som aberto agora.");
             else foreach (var p in programas)
@@ -194,12 +222,11 @@ namespace Utilo.Addons.Sound
             _toca.Atualizar();
         }
 
-        public override void Segundo() { base.Segundo(); _toca.Andar(); }
-
         public override void Quadro(double dt)
         {
             var l = C.Medidor.Ler();
             _ganho.Alimentar(Math.Max(l.PicoE, l.PicoD));
+            _toca.Andar();
             _ganho.Quadro(dt); _graves.Quadro(dt); _medios.Quadro(dt); _agudos.Quadro(dt);
         }
     }

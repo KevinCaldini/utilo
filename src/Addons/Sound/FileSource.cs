@@ -24,7 +24,8 @@ namespace Utilo.Addons.Sound
         readonly double _inicio;
         readonly Fila _fila = new(17);        // 65536 quadros estéreo
         readonly ManualResetEventSlim _cheia = new(false);
-        volatile bool _repetir, _acabou;
+        volatile bool _repetir, _acabou, _esvaziar;
+        double _novoPonto;                    // escrito antes de _esvaziar ligar, lido depois
         volatile Exception _erro;
         Leitor _leitor;
         Thread _decodifica;
@@ -41,7 +42,9 @@ namespace Utilo.Addons.Sound
         {
             if (!File.Exists(_arquivo)) { Motivo = Situacao.SemFonte; throw new FileNotFoundException("arquivo de áudio não encontrado"); }
             _leitor = new Leitor(_arquivo, _pedida, () => _repetir);
-            if (_inicio > 0 && _inicio < _leitor.Duracao - 0.5) _leitor.Ir(_inicio);
+            float pulo = Medidor.PegarPulo();
+            double inicio = pulo >= 0 ? pulo : _inicio;
+            if (inicio > 0 && inicio < _leitor.Duracao - 0.5) _leitor.Ir(inicio);
             Medidor.Duracao = (float)_leitor.Duracao;
             _relogio = new Native.Relogio(5);
             _decodifica = new Thread(Decodificar) { IsBackground = true, Name = "Utilo Sound arquivo", Priority = ThreadPriority.AboveNormal };
@@ -59,14 +62,31 @@ namespace Utilo.Addons.Sound
                 var b = new float[8192];
                 while (!Parar.WaitOne(0))
                 {
+                    if (Medidor.PegarPulo() is >= 0 and var pulo && !Ir(pulo)) return;
                     if (_fila.Livre < b.Length) { _cheia.Wait(20); _cheia.Reset(); continue; }
                     int n = _leitor.Ler(b);
-                    if (n == 0) return;
-                    _fila.Escrever(b.AsSpan(0, n));
+                    if (n > 0) { _fila.Escrever(b.AsSpan(0, n)); continue; }
+                    // fim do arquivo, mas ainda há som na fila: a pessoa pode voltar a um ponto enquanto ele toca
+                    _acabou = true;
+                    while (!Medidor.TemPulo) if (Parar.WaitOne(15)) return;
                 }
             }
             catch (Exception ex) { _erro = ex; Falha.Registrar(ex); }
             finally { _acabou = true; }
+        }
+
+        /// <summary>
+        /// Vai a outro ponto do arquivo sem parar de tocar: pede para a linha de áudio jogar fora o que estava na fila e só
+        /// então lê do ponto novo. Falso: mandaram parar no meio.
+        /// </summary>
+        bool Ir(double segundos)
+        {
+            _novoPonto = Math.Clamp(segundos, 0, Math.Max(0, _leitor.Duracao - 0.5));
+            _acabou = false;
+            _esvaziar = true;
+            while (_esvaziar) if (Parar.WaitOne(2)) return false;
+            _leitor.Ir(_novoPonto);
+            return true;
         }
 
         protected override void Laco()
@@ -76,6 +96,12 @@ namespace Utilo.Addons.Sound
             while (true)
             {
                 if (WaitHandle.WaitAny(esperas, 200) == 0) return;
+                if (_esvaziar)
+                {
+                    _fila.Esvaziar();
+                    tocados = (long)(_novoPonto * _pedida);
+                    _esvaziar = false;
+                }
                 long devidos = (long)((Stopwatch.GetTimestamp() - inicio) * (double)_pedida / Stopwatch.Frequency) - feitos;
                 // o computador dormiu ou travou: segue daqui em vez de despejar tudo de uma vez
                 if (devidos > _pedida / 4) { feitos += devidos - _pedida / 100; devidos = _pedida / 100; }

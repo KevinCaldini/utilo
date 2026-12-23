@@ -103,10 +103,18 @@ papel de parede — era o tom diferente do Tempo Reverso).
 **Exceção pedida pelo Kevin: Utilo Sound** é uma mesa grande e usa o Mica de verdade, no tom do Reavo, com
 `new PanelWindow(solta, mica: true)`. O Windows só tinge o Mica em janela com `WS_CAPTION` e ativa: sem a barra de título
 ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mantém `WS_CAPTION` (sem `WS_SYSMENU`, que
-desenha o X do Windows por cima) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 70 % da altura
+desenha o X do Windows por cima) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 65 % da altura
 da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo). Só nela, o cartão tem
-raio 8 e padding 16, e a borda cinza do Windows (`DWMWA_BORDER_COLOR`) é trocada por uma própria com raio 8 (a sombra
-continua a de `Tokens.Cantos`). Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
+raio 8 e padding 16. A borda e os cantos da janela são os do Windows (`Tokens.Cantos`): uma borda própria por dentro, com
+raio maior que o do recorte do DWM, deixa um canto quadrado sobrando atrás do arredondado.
+Cores: o Sound cuida do próprio tema (`Cores.cs`). A tela é escrita nas cores escuras e pintada por recurso
+(`Cores.Pintar`), cada cor com o seu par claro; trocar o tema troca os recursos, inclusive nas páginas fora da tela. A
+janela se apresenta ao Utilo com o recurso `Utilo.TemaProprio` (uma `Action` chamada quando o tema muda), e o conversor
+geral (`AddonTheme`) não mexe nela. Não use `ThemeKit.Map` nem pincel fixo no Sound.
+O VB-CABLE aparece no Windows como **Utilo Sound - Entrada** (CABLE Input) e **Utilo Sound - Saída** (CABLE Output): só o
+nome do aparelho, trocado por `NomesDoCabo` (`src/Addons/Shared`) sempre em outro processo (`Utilo.exe --nomes-do-cabo`),
+porque sem administrador a interface usada não é documentada. O driver nunca é alterado e a pessoa pode voltar aos nomes.
+O ícone (i) abre `installer/videos/sound-tutorial.mp4` dentro da janela. Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
 "Todo o áudio do computador" nunca volta para a saída padrão, e o microfone Bluetooth só abre quando o som dele vai para
 algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
 
@@ -246,6 +254,8 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, pensado para repetir em loop (termina num estado parecido com o do começo). Arquivo compacto
   (de preferência abaixo de ~350 KB).
+- Exceção: `sound-tutorial.mp4` (tutorial aberto pelo (i) do Utilo Sound) tem 1280x720, música calma e sem narração, texto na tela
+  no tempo de uma leitura calma e a tela flutuando de leve. Cena em `tools/videos/tutorial-sound.js`, música em `tutorial-sound.py`.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
 - Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
 

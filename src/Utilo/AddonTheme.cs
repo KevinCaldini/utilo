@@ -73,6 +73,7 @@ namespace Utilo
                 {
                     pending = false;
                     HeadIcons(w);
+                    if (Proprio(w) != null) return;
                     if (_light || States.TryGetValue(w, out _)) Walk(w);
                 }), System.Windows.Threading.DispatcherPriority.Background);
             }
@@ -153,7 +154,7 @@ namespace Utilo
             {
                 if (!IsAddonWindow(w)) continue;
                 Frame(w, true);
-                Walk(w);
+                if (Proprio(w) is { } trocar) trocar(); else Walk(w);
             }
         }
 
@@ -208,6 +209,9 @@ namespace Utilo
             {
                 if (!wr.TryGetTarget(out var o) || !_light) return;
                 if (o.GetValue(p) is not Brush b || Ours.TryGetValue(b, out _)) return;
+                // fora da janela (página guardada) o elemento perde o estilo dele e cai no padrão do WPF, de texto preto: essa cor
+                // não é a original. Guardá-la deixava o texto preto depois de voltar ao tema escuro
+                if (st.Original.ContainsKey(p) && DependencyPropertyHelper.GetValueSource(o, p).BaseValueSource is BaseValueSource.DefaultStyle or BaseValueSource.Default) return;
                 st.Original[p] = b;
                 o.SetCurrentValue(p, Mapped(b));
             };
@@ -290,6 +294,12 @@ namespace Utilo
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        /// <summary>
+        /// Extensão que já nasce nas cores do tema e troca sozinha: a janela guarda nos recursos dela, com este nome, o que
+        /// fazer quando o tema muda. Converter por cima estragaria as cores.
+        /// </summary>
+        static Action Proprio(Window w) => w.Resources.Contains("Utilo.TemaProprio") ? w.Resources["Utilo.TemaProprio"] as Action : null;
 
         static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast" or "AlertWindow"); // o menu da bandeja já nasce no tema
 

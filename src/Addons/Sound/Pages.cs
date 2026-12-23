@@ -39,8 +39,8 @@ namespace Utilo.Addons.Sound
             return n;
         }
 
-        /// <summary>O cartão "Adicionar novo", do tamanho dos outros da categoria.</summary>
-        CartaoNovo Mais(TipoCanal t, bool favorito) => new(t, () => V.Adicionar(t, favorito)) { Height = Altura(t) };
+        /// <summary>O cartão "Adicionar novo", um pouco mais baixo que os outros da categoria. Só nas páginas de categoria.</summary>
+        CartaoNovo Mais(TipoCanal t) => new(t, () => V.Adicionar(t)) { Height = t == TipoCanal.Saida ? 132 : 224, VerticalAlignment = VerticalAlignment.Top };
         static double Altura(TipoCanal t) => t == TipoCanal.Saida ? AlturaDaSaida : AlturaDaEntrada;
         static bool Cabe(TipoCanal t) => Store.Mesa.De(t).Count() < Mesa.Limite;
 
@@ -102,7 +102,7 @@ namespace Utilo.Addons.Sound
                 _t = t;
                 _grade = new DuasColunas { Colunas = t == TipoCanal.Saida ? 1 : 2 };
                 foreach (var c in Store.Mesa.De(t)) _grade.Children.Add(Novo(c));
-                _mais = Mais(t, false);
+                _mais = Mais(t);
                 RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition());
                 var cab = Cabecalho(t); cab.Margin = new Thickness(14, 0, 14, 8);
                 Children.Add(cab);
@@ -166,14 +166,6 @@ namespace Utilo.Addons.Sound
 
             public override IEnumerable<Cartao> Cartoes => _secoes.SelectMany(s => s.Cartoes);
 
-            /// <summary>Leva até o cartão que acabou de nascer.</summary>
-            public override void Entrar(Canal c)
-            {
-                if (_secoes.FirstOrDefault(s => s.Tipo == c.Tipo) is not { } s) return;
-                s.IrPara(c);
-                Dispatcher.BeginInvoke(() => Cartoes.FirstOrDefault(x => x.C == c)?.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
-            }
-
             sealed class Secao : StackPanel
             {
                 readonly PaginaFavoritos _p;
@@ -182,7 +174,6 @@ namespace Utilo.Addons.Sound
                 readonly DuasColunas[] _paginas;
                 readonly Button _antes, _depois;
                 readonly int _porPagina;
-                readonly bool _cabe;
                 public TipoCanal Tipo { get; }
                 public int Pagina { get; private set; }
 
@@ -190,9 +181,7 @@ namespace Utilo.Addons.Sound
                 {
                     _p = p; Tipo = t; _canais = canais;
                     _porPagina = t == TipoCanal.Saida ? 2 : 4;
-                    // "Adicionar novo" ocupa um lugar na conta das páginas
-                    _cabe = Cabe(t);
-                    _paginas = new DuasColunas[(canais.Count + (_cabe ? 1 : 0) + _porPagina - 1) / _porPagina];
+                    _paginas = new DuasColunas[(canais.Count + _porPagina - 1) / _porPagina];
                     _antes = Kit.Botao("BotaoSeta", Kit.Glifo(Icone.Antes, 11), "Anteriores", () => Virar(-1));
                     _depois = Kit.Botao("BotaoSeta", Kit.Glifo(Icone.Depois, 11), "Próximos", () => Virar(1));
                     var cab = Cabecalho(t, _antes, _depois);
@@ -206,13 +195,10 @@ namespace Utilo.Addons.Sound
                 {
                     var g = new DuasColunas { Colunas = Tipo == TipoCanal.Saida ? 1 : 2, VerticalAlignment = VerticalAlignment.Top };
                     foreach (var c in _canais.Skip(i * _porPagina).Take(_porPagina)) g.Children.Add(_p.Novo(c));
-                    if (_cabe && i == _paginas.Length - 1) g.Children.Add(_p.Mais(Tipo, true));
                     return g;
                 }
 
                 void Virar(int d) { Pagina = Math.Clamp(Pagina + d, 0, _paginas.Length - 1); Suspensa.Fechar(); Mostrar(d); foreach (var c in Cartoes) c.Atualizar(); }
-
-                public void IrPara(Canal c) { int i = _canais.IndexOf(c); if (i >= 0 && i / _porPagina != Pagina) { Pagina = i / _porPagina; Mostrar(1); } }
 
                 void Mostrar(int dir)
                 {

@@ -13,12 +13,18 @@ namespace Utilo.Addons.Sound
     {
         SoundWindow _acoplada, _solta;
         SoundView _v;
-        Grid _moldura;          // a tela com a borda arredondada por cima, sem a escala da tela
 
-        /// <summary>O tipo próprio identifica a janela para o tema do Utilo (ícone e cores).</summary>
+        /// <summary>O tipo próprio identifica a janela para o ícone do Utilo. As cores ela mesma troca com o tema (<see cref="Cores"/>).</summary>
         sealed class SoundWindow : PanelWindow
         {
-            public SoundWindow(bool solta) : base(solta, mica: true) { Title = "Utilo Sound"; Centralizado = true; }
+            public SoundWindow(bool solta) : base(solta, mica: true)
+            {
+                Title = "Utilo Sound"; Centralizado = true;
+                Resources[Cores.Marca] = new Action(Tema);
+            }
+
+            void Tema() { Cores.Conferir(); Retemar(); }
+            protected override Color? SolidaPropria => Cores.NoTema(Tokens.SuperficieSolida);
         }
 
         public bool Solta => Store.Mesa.Solta;
@@ -26,17 +32,8 @@ namespace Utilo.Addons.Sound
 
         public void Abrir()
         {
-            if (_v == null)
-            {
-                _v = new SoundView(this);
-                _moldura = new Grid();
-                _moldura.Children.Add(_v);
-                _moldura.Children.Add(new Border
-                {
-                    CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), IsHitTestVisible = false, SnapsToDevicePixels = true,
-                    BorderBrush = Tokens.Pincel(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
-                });
-            }
+            Cores.Conferir();
+            _v ??= new SoundView(this);
             var w = Garantir(Solta);
             if (!Solta && w.IsOpen) { w.BringToFront(); return; }
             Mostrar(w);
@@ -58,8 +55,8 @@ namespace Utilo.Addons.Sound
                 else _acoplada = w;
             }
             var outra = solta ? _acoplada : _solta;
-            if (outra != null && outra.Body == _moldura) outra.Body = null;
-            if (w.Body != _moldura) w.Body = _moldura;
+            if (outra != null && outra.Body == _v) outra.Body = null;
+            if (w.Body != _v) w.Body = _v;
             Fixar(Store.Mesa.Fixado);
             _v.Janela();
             return w;
@@ -69,11 +66,11 @@ namespace Utilo.Addons.Sound
 
         void Mostrar(SoundWindow w)
         {
-            // 60% da largura e 70% da altura da área de trabalho do monitor onde está o mouse, na escala dele
+            // 60% da largura e 65% da altura da área de trabalho do monitor onde está o mouse, na escala dele
             var p = System.Windows.Forms.Cursor.Position;
             var area = System.Windows.Forms.Screen.FromPoint(p).WorkingArea;
             double sc = PanelWindow.Scale(new PanelWindow.POINT { X = p.X, Y = p.Y });
-            double largo = Math.Round(area.Width * 0.6 / sc), alto = Math.Round(area.Height * 0.7 / sc);
+            double largo = Math.Round(area.Width * 0.6 / sc), alto = Math.Round(area.Height * 0.65 / sc);
             _v.Ajustar(largo, alto);
             w.Width = largo;
             if (Solta) w.ShowSolta(Store.Mesa.X, Store.Mesa.Y, alto); else w.ShowSliding(alto);
@@ -111,7 +108,7 @@ namespace Utilo.Addons.Sound
             _v?.Soltar();
             foreach (var w in new[] { _acoplada, _solta })
                 try { w?.HideNow(); w?.Close(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); }
-            _acoplada = _solta = null; _v = null; _moldura = null;
+            _acoplada = _solta = null; _v = null;
         }
     }
 }

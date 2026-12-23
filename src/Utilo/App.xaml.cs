@@ -63,6 +63,12 @@ namespace Utilo
                 Shutdown((int)System.Threading.Tasks.Task.Run(() => Utilo.Addons.CaboVirtual.Instalar(null, limite.Token)).GetAwaiter().GetResult());
                 return;
             }
+            // ajudante dos nomes do microfone virtual ("CABLE Output" vira "Utilo Sound - Saída"): troca e sai (sem janela)
+            if (args.Count >= 1 && args[0] == Utilo.Addons.NomesDoCabo.Argumento)
+            {
+                Shutdown(Utilo.Addons.NomesDoCabo.Executar(args.Count > 1 ? args[1] : ""));
+                return;
+            }
             RenderRecovery.Start();
             Vigia.Start(Dispatcher);
 
