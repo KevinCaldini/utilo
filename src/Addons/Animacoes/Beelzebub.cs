@@ -10,7 +10,8 @@ namespace Utilo.Addons.Animacoes
     /// <summary>
     /// Beelzebub: um portal roxo com uma estrela de 4 pontas nasce no centro da janela, abre até 50 DIPs de raio e puxa a
     /// janela para dentro com uma torção leve, que começa no meio e chega às bordas por último. Da metade em diante os 4 cantos viram
-    /// braços curvos de um cata-vento, que se enrolam para dentro da estrela; depois o portal fecha num ponto.
+    /// braços curvos, e o miolo não para de girar: os braços esticam e se enrolam cada vez mais, até uma ponta quase
+    /// encostar na outra, enquanto são engolidos; depois o portal fecha num ponto.
     /// O redemoinho e a estrela são imagens calculadas uma vez só; a cada quadro a placa de vídeo só gira e escala as
     /// imagens e desenha a malha da janela.
     /// </summary>
@@ -21,19 +22,18 @@ namespace Utilo.Addons.Animacoes
         const double Torcao = 1.15;        // radianos (uns 65 graus) no total: a janela ainda se reconhece enquanto gira
 
         const double Bracos = 0.45;        // daqui em diante a janela vira 4 braços; antes disso só torce
-        const double Curva = 2.8;          // radianos que cada braço curva da ponta até o miolo
-        const double Vao = 0.26;           // distância do centro ao fundo do vão entre dois braços (a ponta fica em 1)
+        const double Curva = 6.4;          // radianos que cada braço se enrola da ponta até o miolo, crescendo até quase o fim
 
         static Action<double> Sugar(Malha m, Canvas palco, Rect r)
         {
-            const int cols = 72, rows = 48; // malha fina: as pontas dos braços são estreitas e bem curvas
+            const int cols = 96, rows = 64; // malha fina: as pontas dos braços são estreitas e bem curvas
             Grade(m.Mesh, cols, rows);
             var c = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
             double rmax = Math.Sqrt(r.Width * r.Width + r.Height * r.Height) / 2;
             int nv = (cols + 1) * (rows + 1);
             double a = r.Width / 2, b = r.Height / 2, alcance = Math.Min(rmax, Math.Min(a, b) * 1.3);
             var d = new Vector[nv]; var rho = new double[nv];
-            var dir = new double[nv]; var vira = new double[nv]; var braco = new double[nv];
+            var dir = new double[nv]; var vira = new double[nv]; var aberto = new double[nv]; var enrolado = new double[nv];
             for (int j = 0; j <= rows; j++)
                 for (int i = 0; i <= cols; i++)
                 {
@@ -44,9 +44,11 @@ namespace Utilo.Addons.Animacoes
                     // nos braços os cantos ficam a 90 graus um do outro, seja qual for o formato da janela
                     double x = d[k].X / a, y = d[k].Y / b, reto = Math.Atan2(y, x);
                     vira[k] = reto - dir[k];
-                    // quatro lóbulos: 1 na direção dos cantos (em ponta) e Vao no meio dos lados; |cos 2t| = raiz((1 + cos 4t) / 2)
-                    double lobulo = Math.Pow(1 - Math.Sqrt((1 + Math.Cos(4 * reto)) / 2), 1.15);
-                    braco[k] = alcance * Math.Max(Math.Abs(x), Math.Abs(y)) * Lerp(Vao, 1, lobulo);
+                    // quatro lóbulos: 1 na direção dos cantos (em ponta) e o fundo do vão no meio dos lados. Enrolados, os braços
+                    // ficam mais largos na base: a curva forte os afina, e sem isso virariam fios. |cos 2t| = raiz((1 + cos 4t) / 2)
+                    double lobulo = 1 - Math.Sqrt((1 + Math.Cos(4 * reto)) / 2), anel = alcance * Math.Max(Math.Abs(x), Math.Abs(y));
+                    aberto[k] = anel * Lerp(0.26, 1, Math.Pow(lobulo, 1.15));
+                    enrolado[k] = anel * Lerp(0.3, 1, Math.Pow(lobulo, 0.75));
                 }
 
             double raio = Math.Min(PortalRaio, Math.Min(r.Width, r.Height) * 0.4), lado = raio * PortalFolga * 2;
@@ -70,15 +72,17 @@ namespace Utilo.Addons.Animacoes
             return p =>
             {
                 double q = P(p, 0.14, 0.88);
-                double forma = Smooth(P(p, Bracos, 0.76)), some = 1 - Smooth(P(p, 0.5, 0.96));
-                double curva = Curva * Smooth(P(p, Bracos, 0.85)), giroTodo = 0.6 * Smooth(P(p, Bracos, 1));
+                double forma = Smooth(P(p, Bracos, 0.7)), enrola = Smooth(P(p, 0.55, 0.8));
+                // o tamanho segura no começo e o giro acelera até o fim, para nunca parecer uma figura parada encolhendo
+                double some = 1 - Math.Pow(P(p, 0.5, 0.93), 2.3);
+                double curva = Curva * Math.Pow(P(p, Bracos, 0.9), 1.3), giroTodo = 1.5 * Math.Pow(P(p, Bracos, 0.95), 1.6);
                 double canto = Torcao * Smooth(Clamp(q * (1 + lead) - lead)), ponta = Math.Max(1e-6, Lerp(rmax, alcance * some, forma));
                 var pos = new Point3DCollection(nv);
                 for (int k = 0; k < nv; k++)
                 {
                     // o meio vai antes: encolhe e torce primeiro, e as bordas são puxadas atrás dele
                     double pe = Smooth(Clamp(q * (1 + lead) - lead * rho[k]));
-                    double dist = Lerp(rho[k] * rmax * (1 - pe), braco[k] * some, forma);
+                    double dist = Lerp(rho[k] * rmax * (1 - pe), Lerp(aberto[k], enrolado[k], enrola) * some, forma);
                     // a curva depende só da distância já encolhida: as pontas ficam para trás e a malha não dobra
                     double ang = dir[k] + vira[k] * forma + Lerp(Torcao * pe, canto, forma) + giroTodo + curva * (1 - Clamp(dist / ponta));
                     pos.Add(W(c.X + dist * Math.Cos(ang), c.Y + dist * Math.Sin(ang)));
