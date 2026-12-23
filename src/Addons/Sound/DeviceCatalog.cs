@@ -8,7 +8,13 @@ using NAudio.CoreAudioApi.Interfaces;
 namespace Utilo.Addons.Sound
 {
     /// <summary>Um aparelho de som ligado. "Cabo" é o nome do cabo virtual (VB-CABLE) de que ele é uma das pontas.</summary>
-    public sealed record Aparelho(string Id, string Nome, bool Captura, bool Padrao, string Cabo);
+    public sealed record Aparelho(string Id, string Nome, bool Captura, bool Padrao, string Cabo)
+    {
+        /// <summary>Ligado por Bluetooth.</summary>
+        public bool Bluetooth { get; init; }
+        /// <summary>O equipamento a que pertence: o fone e o microfone do mesmo headset têm o mesmo (nulo: o próprio PC ou não informado).</summary>
+        public string Equipamento { get; init; }
+    }
 
     /// <summary>Um cabo virtual completo: o que o Utilo toca na Entrada sai como microfone na Saída.</summary>
     public sealed record Cabo(string Nome, Aparelho Entrada, Aparelho Saida);
@@ -70,13 +76,38 @@ namespace Utilo.Addons.Sound
                         string id = d.ID, nome = d.FriendlyName;
                         string placa = "";
                         try { placa = d.DeviceFriendlyName ?? ""; } catch (Exception ex) { Falha.Registrar(ex); }
-                        r.Add(new Aparelho(id, nome, fluxo == DataFlow.Capture, id == padrao, NomeDoCabo(nome, placa)));
+                        var (bt, equipamento) = Ligacao(d);
+                        r.Add(new Aparelho(id, nome, fluxo == DataFlow.Capture, id == padrao, NomeDoCabo(nome, placa)) { Bluetooth = bt, Equipamento = equipamento });
                     }
                     catch (Exception ex) { Falha.Registrar(ex); }   // saiu no meio da leitura
             }
             // os cabos novos têm uma entrada extra de 16 canais; a comum vem antes
             return new Catalogo(r.OrderBy(a => a.Nome.Contains("16", StringComparison.Ordinal) && a.Cabo != null).ToList());
         }
+
+        static readonly PropertyKey Barramento = new(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 24);   // PKEY_Device_EnumeratorName
+        static readonly PropertyKey Recipiente = new(new Guid("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"), 2);    // PKEY_Device_ContainerId
+        static readonly Guid OProprioPc = new("00000000-0000-0000-ffff-ffffffffffff");
+
+        /// <summary>É Bluetooth? E de que equipamento faz parte? Só lê propriedades: abrir o aparelho já mexeria no fone.</summary>
+        static (bool, string) Ligacao(MMDevice d)
+        {
+            try
+            {
+                using var p = d.Properties;
+                p.TryGetValue(Barramento, out string por);
+                string de = p.TryGetValue(Recipiente, out Guid g) && g != Guid.Empty && g != OProprioPc ? g.ToString() : null;
+                return (EhBluetooth(por, de != null), de);
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or NotSupportedException or NotImplementedException) { Falha.Registrar(ex); return (false, null); }
+        }
+
+        /// <summary>
+        /// "BTHENUM", "BTHHFENUM", "BTHLEDEVICE"... são o Bluetooth do Windows. Em muitos notebooks o som Bluetooth passa pela
+        /// placa da Intel ("INTELAUDIO"), que também cuida das caixas internas: aí, só o que não é do próprio PC conta.
+        /// </summary>
+        internal static bool EhBluetooth(string barramento, bool deFora) => barramento != null
+            && (barramento.StartsWith("BTH", StringComparison.OrdinalIgnoreCase) || deFora && barramento.Equals("INTELAUDIO", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
         /// Nome do cabo VB-CABLE a que o aparelho pertence, ou nulo. Vale para o gratuito ("VB-Audio Virtual Cable"), os

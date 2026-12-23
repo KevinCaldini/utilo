@@ -67,7 +67,7 @@ namespace Utilo.Addons.Sound
             if (_pronto)
             {
                 var c = Motor.Catalogo.ResolverCabo(null);
-                Escrever("Microfone virtual ativo", $"Nos jogos e no Discord, escolha o microfone \"{c?.Saida?.Nome ?? "CABLE Output"}\".");
+                Escrever("Microfone virtual ativo", $"Nos jogos e no Discord, escolha o microfone \"{c?.Saida?.Nome ?? "CABLE Output"}\". O \"i\" ao lado de Utilo Sound mostra como dar outro nome a ele.");
             }
             else switch (_deu)
             {

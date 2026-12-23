@@ -121,7 +121,7 @@ namespace Utilo.Addons.Sound
             bool g = Motor.Gravando && !Motor.GravacaoPausada;
             _nivel.Quadro(dt, g ? Kit.Altura(l.PicoE) : 0, g ? Kit.Altura(l.PicoD) : 0);
             if (!Motor.Gravando) return;
-            var t = CartaoVirtual.Relogio(Motor.SegundosGravados);
+            var t = MiniPlayer.Relogio(Motor.SegundosGravados);
             if (_tempo.Text != t) _tempo.Text = t;
         }
 

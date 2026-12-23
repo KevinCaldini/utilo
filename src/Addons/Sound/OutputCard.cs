@@ -6,7 +6,7 @@ using System.Windows.Controls.Primitives;
 
 namespace Utilo.Addons.Sound
 {
-    /// <summary>Hardware Output (S1, S2...): ocupa as duas colunas, com nível, equalizador, modo e o que ele monitora.</summary>
+    /// <summary>Dispositivo de Saída (S1, S2...): ocupa as duas colunas, com nível, equalizador, modo e o que ele monitora.</summary>
     sealed class CartaoSaida : Cartao
     {
         readonly RotaryDial _ganho;
@@ -40,9 +40,9 @@ namespace Utilo.Addons.Sound
                 if (!C.Eq) { C.Eq = true; Atualizar(); }   // mexer no equalizador já o liga
             });
             _graves = Banda("Graves", x => C.Graves = x); _medios = Banda("Médios", x => C.Medios = x); _agudos = Banda("Agudos", x => C.Agudos = x);
-            _mudo = Alternar("Mudo", s => C.Mudo = s);
-            _eq = Alternar("EQ", s => { C.Eq = s; Atualizar(); });
-            _mono = Alternar("Mono", s => C.Mono = s);
+            _mudo = Mudo("desta saída", s => C.Mudo = s);
+            _eq = Alternar("EQ", Kit.Glifo(Icone.Eq), "Liga o equalizador: Graves, Médios e Agudos.", s => { C.Eq = s; Atualizar(); });
+            _mono = Mono(s => C.Mono = s);
 
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), Width = 150 };
             info.Children.Add(_estado);
@@ -52,7 +52,7 @@ namespace Utilo.Addons.Sound
 
             // três círculos iguais, do tamanho que a altura deixar
             _bandas = Kit.Colunas("*", "10", "*", "10", "*");
-            _bandas.MaxWidth = 3 * 116 + 20;
+            _bandas.MaxWidth = 3 * 124 + 20;
             _bandas.Children.Add(_graves); _bandas.Children.Add(Kit.Em(_medios, 2)); _bandas.Children.Add(Kit.Em(_agudos, 4));
 
             _modo = Kit.Botao("Caixa", "", "Modo de saída", () => Suspensa.Abrir(_modo, 270, s =>
@@ -62,7 +62,7 @@ namespace Utilo.Addons.Sound
             _monitorar = Kit.Botao("Caixa", "", null, () => Suspensa.Abrir(_monitorar, 270, s =>
             {
                 bool algum = false;
-                foreach (var (tipo, titulo) in new[] { (TipoCanal.Entrada, "Hardware Input"), (TipoCanal.Virtual, "Entrada Virtual") })
+                foreach (var (tipo, titulo) in new[] { (TipoCanal.Entrada, Pagina.Rotulo(TipoCanal.Entrada).Nome), (TipoCanal.Virtual, Pagina.Rotulo(TipoCanal.Virtual).Nome) })
                 {
                     // só o que está em uso (mais o que já estiver marcado, para dar para desmarcar)
                     var ativos = Store.Mesa.De(tipo).Where(f => f.TemFonte || C.Monitora.Contains(f.Id)).ToList();
@@ -120,13 +120,19 @@ namespace Utilo.Addons.Sound
             return Nomes.Curto(a?.Nome ?? C.AparelhoNome) ?? (C.AparelhoId == null ? null : "Saída padrão");
         }
 
-        protected override (string, bool) Situacao() => (null, false);
+        Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, false);
+
+        protected override (string, bool) Situacao() => C.Medidor.Situacao != Sound.Situacao.Ativo ? (null, false)
+            : Bluetooth.Avisar(Aparelho, C.Medidor.Taxa, Store.Mesa.De(TipoCanal.Entrada).Where(e => C.Monitora.Contains(e.Id) || Aparelho?.Bluetooth == true)
+                .Select(e => (Motor.Catalogo.Resolver(e.AparelhoId, e.AparelhoNome, true), e.Medidor.Taxa, e.Id))) ?? (null, false);
+
+        protected override string Explicacao() => Situacao() is (_, true) ? Bluetooth.Porque : null;
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 320, s =>
         {
             var cat = Motor.Catalogo;
             s.Item("Padrão do Windows", C.AparelhoId == Catalogo.Padrao, () => Usar(Catalogo.Padrao, null), Nomes.Curto(cat.Resolver(Catalogo.Padrao, null, false)?.Nome) ?? "Nenhuma saída ligada");
-            foreach (var a in cat.Saidas.OrderBy(a => a.Cabo != null)) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome));
+            foreach (var a in cat.Saidas.OrderBy(a => a.Cabo != null)) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome), GuiaDoCabo.Nosso(a));
             s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
         });
 
@@ -139,7 +145,7 @@ namespace Utilo.Addons.Sound
             _mudo.IsChecked = C.Mudo; _eq.IsChecked = C.Eq; _mono.IsChecked = C.Mono;
             _bandas.Opacity = C.Eq ? 1 : 0.5;
             _modo.Content = Escolha("Modo", Modos.First(m => m.Modo == C.Modo).Nome);
-            _info.ToolTip = TextoDoCabo(Motor.Catalogo.ResolverCabo(null));
+            _info.ToolTip = GuiaDoCabo.Texto(Motor.Catalogo.ResolverCabo(null));
             var n = C.Monitora.Count;
             _monitorar.Content = Escolha("Monitorar", n == 0 ? "Nada" : string.Join(", ", C.Monitora));
             _monitorar.ToolTip = n == 0 ? null : string.Join("\n", C.Monitora.Select(id => id + "  " + V.NomeDe(Store.Mesa.Achar(id))));
@@ -164,7 +170,7 @@ namespace Utilo.Addons.Sound
         {
             var l = C.Medidor.Ler();
             float p = Math.Max(l.PicoE, l.PicoD);
-            _ganho.Alimentar(Kit.Altura(p));
+            _ganho.Alimentar(p);
             _ganho.Quadro(dt); _graves.Quadro(dt); _medios.Quadro(dt); _agudos.Quadro(dt);
             _barras.Quadro(dt, Kit.Altura(l.PicoE), Kit.Altura(l.PicoD));
             // os números trocam 4 vezes por segundo, com o maior valor do período (dá para ler)

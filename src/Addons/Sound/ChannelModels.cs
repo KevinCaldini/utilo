@@ -9,7 +9,8 @@ using System.Windows.Threading;
 namespace Utilo.Addons.Sound
 {
     public enum TipoCanal { Entrada, Virtual, Saida }
-    public enum FonteVirtual { Nenhuma, Programa, Arquivo, Cabo }
+    // guardado como número: valores novos só no fim
+    public enum FonteVirtual { Nenhuma, Programa, Arquivo, Cabo, Sistema }
     public enum ModoSaida { Normal, MixDown, StereoRepeat, UpMix, InverterLR, Composite }
 
     /// <summary>
@@ -52,6 +53,8 @@ namespace Utilo.Addons.Sound
         public string Programa { get; set; }        // nome do executável, sem .exe
         public string ProgramaNome { get; set; }
         public string Arquivo { get; set; }
+        /// <summary>A lista do mini-player; <see cref="Arquivo"/> é a faixa da vez.</summary>
+        public List<string> Lista { get; set; } = new();
         public bool Repetir { get; set; } = true;
         public int Taxa { get; set; } = 48000;
 
@@ -73,9 +76,56 @@ namespace Utilo.Addons.Sound
         public bool TemFonte => Tipo switch
         {
             TipoCanal.Entrada => AparelhoId != null,
-            TipoCanal.Virtual => Fonte switch { FonteVirtual.Programa => Programa != null, FonteVirtual.Arquivo => Arquivo != null, FonteVirtual.Cabo => AparelhoId != null, _ => false },
+            TipoCanal.Virtual => Fonte switch { FonteVirtual.Programa => Programa != null, FonteVirtual.Arquivo => Arquivo != null, FonteVirtual.Cabo => AparelhoId != null, FonteVirtual.Sistema => true, _ => false },
             _ => false,
         };
+
+        // ---------------- lista do mini-player ----------------
+
+        /// <summary>Muda a cada recomeço: o motor sabe que é para tocar do início.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public int Vez { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore] public int Faixa => Lista.IndexOf(Arquivo);
+
+        /// <summary>Troca a lista (ou acrescenta no fim) e põe a primeira das novas como faixa da vez.</summary>
+        public void PorNaLista(IEnumerable<string> arquivos, bool somar)
+        {
+            var novas = arquivos.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (novas.Count == 0) return;
+            if (!somar) Lista = new();
+            Lista.AddRange(novas.Where(n => !Lista.Contains(n, StringComparer.OrdinalIgnoreCase)));
+            if (Lista.Count > MaxLista) Lista.RemoveRange(MaxLista, Lista.Count - MaxLista);
+            if (!somar || Faixa < 0) Arquivo = Lista[0];
+            Fonte = FonteVirtual.Arquivo;
+            _falhas = 0;
+        }
+
+        /// <summary>Anda "d" faixas; nas pontas dá a volta só se "volta". Falso: não havia para onde ir.</summary>
+        public bool Pular(int d, bool volta)
+        {
+            int n = Lista.Count, i = Faixa + d;
+            if (n < 2) return false;
+            if (i < 0 || i >= n) { if (!volta) return false; i = (i % n + n) % n; }
+            Arquivo = Lista[i];
+            return true;
+        }
+
+        /// <summary>
+        /// A faixa acabou (ou não abriu): passa para a próxima. Falso: é hora de parar. Repetindo, a lista recomeça; se
+        /// nenhuma faixa abrir, para depois de tentar cada uma, em vez de girar para sempre.
+        /// </summary>
+        public bool Seguinte(bool falhou)
+        {
+            _falhas = falhou ? _falhas + 1 : 0;
+            if (_falhas >= Lista.Count) { _falhas = 0; return false; }
+            if (Pular(1, Repetir)) return true;
+            if (Lista.Count > 1 && !falhou) Arquivo = Lista[0];      // acabou a lista: da próxima vez começa do começo
+            return false;
+        }
+        int _falhas;
+        const int MaxLista = 500;
+
+        /// <summary>Cópia para gravar fora da linha da interface (as listas são só dela).</summary>
+        internal Canal Copia() { var c = (Canal)MemberwiseClone(); c.Lista = new(Lista); c.Monitora = new(Monitora); return c; }
 
         /// <summary>O primeiro cartão de cada tipo é permanente.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public bool Permanente => Numero == 1;
@@ -100,6 +150,9 @@ namespace Utilo.Addons.Sound
             if (!Enum.IsDefined(Modo)) Modo = ModoSaida.Normal;
             if (!Enum.IsDefined(Fonte)) Fonte = FonteVirtual.Nenhuma;
             Monitora ??= new();
+            // antes só havia um arquivo por cartão: ele vira uma lista de um
+            Lista = (Lista ?? new()).Where(FonteArquivo.Aceita).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxLista).ToList();
+            if (Arquivo != null && Faixa < 0) Lista.Insert(0, Arquivo);
         }
     }
 
@@ -119,6 +172,8 @@ namespace Utilo.Addons.Sound
         /// <summary>O que o Gravador grava (ids dos cartões) e o formato ("wav" ou "mp3").</summary>
         public List<string> Gravar { get; set; } = new() { "E1", "EV1" };
         public string FormatoGravacao { get; set; } = "wav";
+
+        internal Mesa Copia() { var m = (Mesa)MemberwiseClone(); m.Canais = Canais.Select(c => c.Copia()).ToList(); m.Gravar = new(Gravar); return m; }
 
         public IEnumerable<Canal> De(TipoCanal t) => Canais.Where(c => c.Tipo == t).OrderBy(c => c.Numero);
         public Canal Achar(string id) => Canais.FirstOrDefault(c => c.Id == id);
@@ -169,12 +224,14 @@ namespace Utilo.Addons.Sound
     }
 
     /// <summary>
-    /// Lê e grava a <see cref="Mesa"/>. Cada mudança só marca que há o que gravar; o disco é tocado uma vez, numa tarefa
-    /// de fundo, 700 ms depois da última (girar um dial não grava a cada passo).
+    /// Lê e grava a <see cref="Mesa"/>. Cada mudança só marca que há o que gravar; 700 ms depois da última, a linha da
+    /// interface tira uma cópia e uma tarefa de fundo a transforma em texto e grava (girar um dial não grava a cada passo, e
+    /// a gravação não prende um giro que recomeçou).
     /// </summary>
     public static class Store
     {
         static readonly object _disco = new();
+        static readonly JsonSerializerOptions _formato = new() { WriteIndented = true };
         static DispatcherTimer _espera;
         static bool _pendente;
         static long _pedido, _gravado;
@@ -212,14 +269,14 @@ namespace Utilo.Addons.Sound
         {
             if (!_pendente) return;
             _pendente = false;
-            string texto = JsonSerializer.Serialize(Mesa, new JsonSerializerOptions { WriteIndented = true });
+            var copia = Mesa.Copia();
             long n = ++_pedido;
             void Escrever()
             {
                 lock (_disco)
                 {
                     if (n <= _gravado) return; // uma gravação mais nova já passou na frente
-                    try { Disk.WriteAtomic(Arquivo, texto); _gravado = n; }
+                    try { Disk.WriteAtomic(Arquivo, JsonSerializer.Serialize(copia, _formato)); _gravado = n; }
                     catch (Exception ex) { Falha.Registrar(ex); }
                 }
             }

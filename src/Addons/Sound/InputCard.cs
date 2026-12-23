@@ -5,7 +5,7 @@ using System.Windows.Controls.Primitives;
 
 namespace Utilo.Addons.Sound
 {
-    /// <summary>Hardware Input (E1, E2...): microfone com ganho, Noise Gate, Comp e envio ao Utilo Sound.</summary>
+    /// <summary>Dispositivo de Entrada (E1, E2...): microfone com ganho, Noise Gate, Comp e envio ao Utilo Sound.</summary>
     sealed class CartaoEntrada : Cartao
     {
         readonly RotaryDial _ganho;
@@ -18,11 +18,11 @@ namespace Utilo.Addons.Sound
             _ganho = DialGanho();
             _gate = Circulo("Noise Gate", 0, Canal.GateMax, x => C.Gate = x);
             _comp = Circulo("Comp", 0, Canal.CompMax, x => C.Comp = x);
-            _mono = Alternar("Mono", s => C.Mono = s);
-            _solo = Alternar("Solo", s => C.Solo = s);
-            _mudo = Alternar("Mudo", s => C.Mudo = s);
+            _mono = Mono(s => C.Mono = s);
+            _solo = Solo(s => C.Solo = s);
+            _mudo = Mudo("deste microfone", s => C.Mudo = s);
             _som = new BotaoUtiloSound(this);
-            Montar(ComBotoes(new GrupoDeDials(_ganho).Com(_gate, 0.5, -34).Com(_comp, 0.42, 36), new[] { _mono, _solo, _mudo }, _som));
+            Montar(ComBotoes(new GrupoDeDials(_ganho) { Reserva = LarguraDosDials, Embaixo = true }.Com(_gate, 0.47, -0.265).Com(_comp, 0.47, 0.265), new[] { _mono, _solo, _mudo }, _som));
         }
 
         protected override string Nome()
@@ -35,15 +35,20 @@ namespace Utilo.Addons.Sound
         {
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.Erro => ("O Windows não liberou este microfone", true),
+            Sound.Situacao.Parado when C.Medidor.Detalhe == "reservado" => ("Bluetooth: abre quando for usado", false),
+            Sound.Situacao.Ativo when Bluetooth.NoModoDeChamada(Aparelho, C.Medidor.Taxa) => ("Bluetooth: o fone passa para som de chamada", true),
             _ => (null, false),
         };
+
+        Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, true);
+        protected override string Explicacao() => Aparelho is { Bluetooth: true } ? Bluetooth.Porque : null;
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>
         {
             var cat = Motor.Catalogo;
             var padrao = cat.Resolver(Catalogo.Padrao, null, true);
             s.Item("Padrão do Windows", C.AparelhoId == Catalogo.Padrao, () => Usar(Catalogo.Padrao, null), Nomes.Curto(padrao?.Nome) ?? "Nenhum microfone ligado");
-            foreach (var a in cat.Microfones) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome));
+            foreach (var a in cat.Microfones) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome), a.Bluetooth ? "Bluetooth: em uso, o fone perde qualidade" : null);
             s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
         });
 
@@ -60,7 +65,7 @@ namespace Utilo.Addons.Sound
         public override void Quadro(double dt)
         {
             var l = C.Medidor.Ler();
-            _ganho.Alimentar(Kit.Altura(Math.Max(l.PicoE, l.PicoD))); _gate.Alimentar(l.Gate); _comp.Alimentar(l.Comp);
+            _ganho.Alimentar(Math.Max(l.PicoE, l.PicoD)); _gate.Alimentar(l.Gate); _comp.Alimentar(l.Comp);
             _ganho.Quadro(dt); _gate.Quadro(dt); _comp.Quadro(dt);
         }
     }

@@ -15,9 +15,21 @@ namespace Utilo.Addons.Sound
     {
         public const string Favoritos = "\uE80F", Microfone = "\uE720", Virtual = "\uE8D6", Saida = "\uE7F6", Som = "\uE767",
             Estrela = "\uE734", EstrelaCheia = "\uE735", Lixeira = "\uE74D", Redefinir = "\uE72C", Alfinete = "\uE718", AlfinetePreso = "\uE840",
-            Soltar = "\uE8A7", Acoplar = "\uE73F", Minimizar = "\uE921", Fechar = "\uE711", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
-            Tocar = "\uE768", Pausar = "\uE769", Parar = "\uE71A", Gravar = "\uE7C8", Abrir = "\uE8E5", Repetir = "\uE8EE", Pasta = "\uE838",
-            Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D";
+            Soltar = "\uE8A7", Acoplar = "\uE73F", Minimizar = "\uE921", Fechar = "\uE8BB", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
+            Tocar = "\uE768", Pausar = "\uE769", Anterior = "\uE892", Proxima = "\uE893", Parar = "\uE71A", Gravar = "\uE7C8", Abrir = "\uE8E5", Repetir = "\uE8EE", Pasta = "\uE838",
+            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D";
+        /// <summary>Dois lados que viram um (Mono): o Windows não tem este desenho na fonte.</summary>
+        public static System.Windows.Shapes.Path Mono()
+        {
+            var p = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M0.8,2 C5,2 4.2,6 8,6 M0.8,10 C5,10 4.2,6 8,6 M8,6 L13.2,6"), StrokeThickness = 1.4, Width = 14, Height = 12,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, VerticalAlignment = VerticalAlignment.Center,
+            };
+            // a cor do texto do botão, também quando ele está ligado
+            p.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding { RelativeSource = System.Windows.Data.RelativeSource.Self, Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty) });
+            return p;
+        }
         public static readonly FontFamily Fonte = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     }
 
@@ -102,12 +114,15 @@ namespace Utilo.Addons.Sound
     {
         static Suspensa _aberta;
         static UIElement _fechouDe;
-        static DateTime _fechou;
+        static long _fechou, _apertou;
         readonly Popup _p;
+        readonly FrameworkElement _alvo;
         readonly StackPanel _itens = new() { Margin = new Thickness(4, 4, 4, 0) };
 
         Suspensa(FrameworkElement alvo, double largura, bool direita)
         {
+            _alvo = alvo;
+            alvo.PreviewMouseLeftButtonDown -= Apertou; alvo.PreviewMouseLeftButtonDown += Apertou;
             var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, "OverlayScroll");
             var caixa = new Border
             {
@@ -127,16 +142,23 @@ namespace Utilo.Addons.Sound
                 PopupAnimation = PopupAnimation.Fade, Child = caixa,
             };
             if (direita) _p.HorizontalOffset = alvo.ActualWidth - largura;
-            _p.Closed += (_, __) => { _fechou = DateTime.Now; _fechouDe = alvo; if (_aberta == this) _aberta = null; Fechou?.Invoke(); };
+            _p.Closed += (_, __) => { _fechou = Environment.TickCount64; _fechouDe = alvo; if (_aberta == this) _aberta = null; Fechou?.Invoke(); };
         }
 
         public event Action Fechou;
         public bool Aberta => _p.IsOpen;
 
-        /// <summary>Abre embaixo de "alvo"; nulo se o clique foi o que acabou de fechar esta mesma lista.</summary>
+        static void Apertou(object s, MouseButtonEventArgs e) => _apertou = Environment.TickCount64;
+
+        /// <summary>
+        /// Abre embaixo de "alvo"; nulo se o clique é no botão de uma lista aberta: aí ele só a fecha. A lista já some quando o
+        /// botão do mouse desce, e o clique só chega quando ele sobe; por isso vale a hora do aperto, não a do clique (um clique
+        /// demorado passava do prazo e a lista abria de novo).
+        /// </summary>
         public static Suspensa Abrir(FrameworkElement alvo, double largura, Action<Suspensa> montar, bool direita = false)
         {
-            if (_fechouDe == alvo && (DateTime.Now - _fechou).TotalMilliseconds < 250) return null;
+            if (_aberta?._alvo == alvo) { Fechar(); return null; }
+            if (_fechouDe == alvo && _fechou >= _apertou - 100) { _fechouDe = null; return null; }
             Fechar();
             var s = new Suspensa(alvo, largura, direita);
             montar(s);
@@ -159,6 +181,15 @@ namespace Utilo.Addons.Sound
         {
             Text = t, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 4, 10, 8), Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco))
         });
+
+        /// <summary>Linha de leitura, em duas colunas: "CABLE Input" e o que ele é.</summary>
+        public void Par(string de, string para)
+        {
+            var g = Kit.Colunas("104", "*"); g.Margin = new Thickness(10, 3, 10, 3);
+            g.Children.Add(new TextBlock { Text = de, Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco)) });
+            g.Children.Add(Kit.Em(new TextBlock { Text = para, FontWeight = FontWeights.SemiBold }, 1));
+            _itens.Children.Add(g);
+        }
 
         public void Item(string texto, bool escolhido, Action acao, string sub = null, FrameworkElement icone = null)
         {
@@ -229,26 +260,33 @@ namespace Utilo.Addons.Sound
 
     /// <summary>
     /// O dial grande com os pequenos em arco à direita dele, todos crescendo e encolhendo juntos para caber no espaço: nunca
-    /// passam por baixo do cabeçalho nem uns dos outros. O diâmetro dos pequenos é em relação ao grande; o ângulo, em graus
-    /// a partir da direita (negativo: para cima).
+    /// passam por baixo do cabeçalho nem uns dos outros. O diâmetro dos pequenos é em relação ao grande e a altura do centro
+    /// deles também (negativa: para cima); a distância para o lado sai daí, com a mesma folga em volta do dial grande.
     /// </summary>
     sealed class GrupoDeDials : Panel
     {
-        const double Folga = 0.075, Maior = 236;
+        const double Folga = 0.045, Maior = 236;
+        /// <summary>A menor largura contada na escala: grupos lado a lado ficam com o dial grande do mesmo tamanho.</summary>
+        public double Reserva { get; init; }
         readonly List<(UIElement El, double Diametro, double X, double Y)> _d = new();
         double _x0 = -0.5, _x1 = 0.5, _y0 = -0.5, _y1 = 0.5;
 
         public GrupoDeDials(DialBase grande) { Children.Add(grande); _d.Add((grande, 1, 0, 0)); }
 
-        public GrupoDeDials Com(DialBase pequeno, double diametro, double angulo)
+        public GrupoDeDials Com(DialBase pequeno, double diametro, double y)
         {
-            double t = angulo * Math.PI / 180, longe = 0.5 + diametro / 2 + Folga, x = Math.Cos(t) * longe, y = Math.Sin(t) * longe, r = diametro / 2;
+            double longe = 0.5 + diametro / 2 + Folga, x = Math.Sqrt(longe * longe - y * y), r = diametro / 2;
             Children.Add(pequeno); _d.Add((pequeno, diametro, x, y));
             _x0 = Math.Min(_x0, x - r); _x1 = Math.Max(_x1, x + r); _y0 = Math.Min(_y0, y - r); _y1 = Math.Max(_y1, y + r);
             return this;
         }
 
-        double Escala(Size s) => Math.Max(0, Math.Min(Maior, Math.Min(s.Width / (_x1 - _x0), s.Height / (_y1 - _y0))));
+        /// <summary>Encosta embaixo o que sobrar de altura (senão, divide em cima e embaixo).</summary>
+        public bool Embaixo { get; init; }
+        /// <summary>A altura vazia em cima dos dials.</summary>
+        public double Sobra { get; private set; }
+
+        double Escala(Size s) => Math.Max(0, Math.Min(Maior, Math.Min(s.Width / Math.Max(Reserva, _x1 - _x0), s.Height / (_y1 - _y0))));
 
         protected override Size MeasureOverride(Size s)
         {
@@ -260,8 +298,7 @@ namespace Utilo.Addons.Sound
         protected override Size ArrangeOverride(Size s)
         {
             double k = Escala(s), sobraY = s.Height - (_y1 - _y0) * k;
-            // no meio da largura; na altura, um pouco abaixo do meio (o cabeçalho pesa em cima)
-            double cx = (s.Width - (_x1 - _x0) * k) / 2 - _x0 * k, cy = sobraY / 2 + Math.Min(4, sobraY / 2) - _y0 * k;
+            double cx = (s.Width - (_x1 - _x0) * k) / 2 - _x0 * k, cy = (Sobra = Embaixo ? sobraY : sobraY / 2) - _y0 * k;
             foreach (var d in _d) { double t = d.Diametro * k; d.El.Arrange(new Rect(cx + d.X * k - t / 2, cy + d.Y * k - t / 2, t, t)); }
             return s;
         }

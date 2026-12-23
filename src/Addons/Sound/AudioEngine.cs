@@ -16,7 +16,7 @@ namespace Utilo.Addons.Sound
     {
         /// <summary>O que cada cartão pede, sem nenhuma ligação com os objetos da interface.</summary>
         sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa,
-                                  string Arquivo, bool Tocando, bool Repetir, int Taxa, bool UtiloSound, string Cabo, AjusteFonte Ajuste, Medidor Medidor);
+                                  string Arquivo, int Vez, bool Tocando, bool Repetir, int Taxa, bool UtiloSound, string Cabo, AjusteFonte Ajuste, Medidor Medidor);
         sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, AjusteSaida Ajuste, Medidor Medidor);
         sealed record Plano(PedidoFonte[] Fontes, PedidoSaida[] Saidas, string[] Gravar, bool Visivel);
 
@@ -60,7 +60,7 @@ namespace Utilo.Addons.Sound
                 fontes.Select(c =>
                 {
                     bool mic = c.Tipo == TipoCanal.Entrada, cala = c.Mudo || (solo && !c.Solo);
-                    return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.Arquivo, c.Tocando, c.Repetir, c.Taxa,
+                    return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.Arquivo, c.Vez, c.Tocando, c.Repetir && c.Lista.Count < 2, c.Taxa,
                         c.UtiloSound, c.CaboId,
                         new AjusteFonte(cala ? 0 : Db.Linear(c.Ganho), c.Mono, mic ? c.Gate : 0, mic ? c.Comp : 0,
                             mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos), c.Medidor);
@@ -93,7 +93,7 @@ namespace Utilo.Addons.Sound
         }
 
         static bool TemOrigem(PedidoFonte f) => f.Tipo == TipoCanal.Entrada || f.Fonte == FonteVirtual.Cabo ? f.AparelhoId != null
-            : f.Fonte == FonteVirtual.Programa ? f.Programa != null : f.Fonte == FonteVirtual.Arquivo && f.Arquivo != null && f.Tocando;
+            : f.Fonte == FonteVirtual.Sistema || f.Fonte == FonteVirtual.Programa ? f.Fonte == FonteVirtual.Sistema || f.Programa != null : f.Fonte == FonteVirtual.Arquivo && f.Arquivo != null && f.Tocando;
 
         static void Acordar()
         {
@@ -210,8 +210,16 @@ namespace Utilo.Addons.Sound
             _tela?.BeginInvoke(() => { _avisado = false; Mudou?.Invoke(); }, System.Windows.Threading.DispatcherPriority.Background);
         }
 
+        /// <summary>Aberto e trabalhando nesta taxa. Mudou de taxa (o fone entrou no modo de chamada): os avisos mudam junto.</summary>
+        static void Aberto(Medidor m, int taxa, string detalhe = null)
+        {
+            if (m != null && m.Taxa != taxa) { m.Taxa = taxa; Avisar(); }
+            Situar(m, Situacao.Ativo, detalhe);
+        }
+
         static void Situar(Medidor m, Situacao s, string detalhe = null)
         {
+            if (m != null && s != Situacao.Ativo) m.Taxa = 0;
             if (m == null || (m.Situacao == s && m.Detalhe == detalhe)) return;
             m.Mudar(s, detalhe);
             if (s != Situacao.Ativo) m.Zerar();
@@ -227,7 +235,10 @@ namespace Utilo.Addons.Sound
 
             // 1. de onde vem cada fonte agora (chave do aparelho, processo ou arquivo)
             var origem = new Dictionary<string, Origem>();
-            foreach (var f in fontes) origem[f.Id] = Descobrir(en, cat, f, p);
+            foreach (var f in fontes.Where(f => f.Fonte != FonteVirtual.Sistema || f.Tipo != TipoCanal.Virtual)) origem[f.Id] = Descobrir(en, cat, f, p);
+            var padrao = cat.Resolver(Sound.Catalogo.Padrao, null, false);
+            bool tocaNoPadrao = TocaNoPadrao(cat, padrao, fontes, saidas, origem);
+            foreach (var f in fontes.Where(f => !origem.ContainsKey(f.Id))) origem[f.Id] = OuvirTudo(f, padrao, tocaNoPadrao);
 
             // 2. destinos querendo som e as ligações de cada um
             var rotas = new Dictionary<string, List<(string Fonte, int Ordem)>>();
@@ -249,7 +260,7 @@ namespace Utilo.Addons.Sound
                 if (lista.Count == 0) { Situar(s.Medidor, Situacao.Parado); continue; }
                 string k = "saida|" + s.Id + "|" + a.Id;
                 rotas[k] = lista; ajuste[k] = s.Ajuste;
-                cria[k] = () => new DestinoAparelho(a.Id) { Chave = k, Medidor = s.Medidor };
+                cria[k] = () => new DestinoAparelho(a.Id, a.Bluetooth) { Chave = k, Medidor = s.Medidor };
             }
             foreach (var f in fontes)
             {
@@ -274,7 +285,12 @@ namespace Utilo.Addons.Sound
             var usadas = rotas.Values.SelectMany(l => l).Select(r => r.Fonte).ToHashSet();
             var quer = new Dictionary<string, PedidoFonte>();
             foreach (var f in fontes)
-                if (origem[f.Id].Chave != null && (p.Visivel || usadas.Contains(f.Id))) quer[f.Id + "|" + origem[f.Id].Chave] = f;
+            {
+                var o = origem[f.Id];
+                if (o.Chave == null) continue;
+                if (usadas.Contains(f.Id) || p.Visivel && !o.Reservada) quer[f.Id + "|" + o.Chave] = f;
+                else if (o.Reservada) Situar(f.Medidor, Situacao.Parado, "reservado");
+            }
 
             foreach (var (k, fo) in _fontes.ToList())
                 if (!quer.ContainsKey(k)) Tirar(k, fo);
@@ -288,7 +304,7 @@ namespace Utilo.Addons.Sound
                 {
                     viva.Ajuste = f.Ajuste;
                     if (viva is FonteArquivo fa) fa.Repetir = f.Repetir;
-                    if (viva.Taxa > 0) { _castigo.Remove(k); Situar(f.Medidor, Situacao.Ativo, repetido.Contains(f.Id) ? "repetido" : null); }
+                    if (viva.Taxa > 0) { _castigo.Remove(k); Aberto(f.Medidor, viva.Taxa, repetido.Contains(f.Id) ? "repetido" : null); }
                     continue;
                 }
                 if (DeCastigo(k)) continue;
@@ -299,7 +315,7 @@ namespace Utilo.Addons.Sound
             }
             foreach (var (k, fazer) in cria)
             {
-                if (_destinos.TryGetValue(k, out var vivo)) { vivo.Ajuste = ajuste[k]; if (vivo.Taxa > 0) { _castigo.Remove(k); Situar(vivo.Medidor, Situacao.Ativo); } continue; }
+                if (_destinos.TryGetValue(k, out var vivo)) { vivo.Ajuste = ajuste[k]; if (vivo.Taxa > 0) { _castigo.Remove(k); Aberto(vivo.Medidor, vivo.Taxa); } continue; }
                 if (DeCastigo(k)) continue;
                 var novo = fazer();
                 novo.Ajuste = ajuste[k]; novo.Avisar = () => _sinal.Set();
@@ -337,8 +353,39 @@ namespace Utilo.Addons.Sound
         static readonly Dictionary<string, Dictionary<Fonte, Elo>> _elosDe = new();
 
         /// <summary>De onde a fonte vem agora. Chave nula: não dá para abrir (a situação já foi avisada).</summary>
-        sealed record Origem(string Chave, Func<Fonte> Criar = null, string Cabo = null, HashSet<string> TocaEm = null);
+        sealed record Origem(string Chave, Func<Fonte> Criar = null, string Cabo = null, HashSet<string> TocaEm = null)
+        {
+            /// <summary>
+            /// Só abre quando o som vai para algum lugar, nunca só para mexer o medidor. É o microfone de fone Bluetooth: abri-lo
+            /// faz o Windows trocar o fone do som estéreo para o de chamada (mono, 8 ou 16 kHz).
+            /// </summary>
+            public bool Reservada { get; init; }
+        }
         static readonly Origem Nenhuma = new(null);
+
+        /// <summary>
+        /// Algum cartão (fora os de "Todo o áudio do computador") faz o Utilo tocar na saída padrão do Windows? Na dúvida, diz
+        /// que sim: o caminho sem o Utilo nunca dá eco.
+        /// </summary>
+        static bool TocaNoPadrao(Catalogo cat, Aparelho padrao, PedidoFonte[] fontes, PedidoSaida[] saidas, Dictionary<string, Origem> origem)
+        {
+            if (padrao == null) return false;
+            bool Vivo(string id) => origem.TryGetValue(id, out var o) && o.Chave != null;
+            return saidas.Any(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id == padrao.Id && s.Monitora.Any(Vivo))
+                || fontes.Any(f => f.UtiloSound && Vivo(f.Id) && cat.ResolverCabo(f.Cabo)?.Entrada.Id == padrao.Id);
+        }
+
+        /// <summary>
+        /// "Todo o áudio do computador". O som já sai na saída padrão, então ele nunca é mandado de volta para ela (nem para o
+        /// cabo, se o cabo for a saída padrão): daria eco.
+        /// </summary>
+        static Origem OuvirTudo(PedidoFonte f, Aparelho padrao, bool semUtilo)
+        {
+            if (padrao == null) { Situar(f.Medidor, Situacao.Desconectado); return Nenhuma; }
+            string saida = semUtilo ? null : padrao.Id;
+            return new Origem("tudo|" + (saida ?? "sem o Utilo") + "|" + f.Taxa, () => new FonteSistema(saida, f.Taxa) { Chave = f.Id, Medidor = f.Medidor },
+                padrao.Cabo, new HashSet<string> { padrao.Id });
+        }
 
         static Origem Descobrir(MMDeviceEnumerator en, Catalogo cat, PedidoFonte f, Plano p)
         {
@@ -347,7 +394,7 @@ namespace Utilo.Addons.Sound
             {
                 var a = cat.Resolver(f.AparelhoId, f.AparelhoNome, true);
                 if (a == null) { Situar(m, f.AparelhoId == null ? Situacao.SemFonte : Situacao.Desconectado); return Nenhuma; }
-                return new Origem("mic|" + a.Id, () => new FonteCaptura(a.Id) { Chave = f.Id, Medidor = m }, a.Cabo);
+                return new Origem("mic|" + a.Id, () => new FonteCaptura(a.Id) { Chave = f.Id, Medidor = m }, a.Cabo) { Reservada = a.Bluetooth };
             }
             if (f.Fonte == FonteVirtual.Programa && f.Programa != null)
             {
@@ -368,11 +415,20 @@ namespace Utilo.Addons.Sound
             {
                 // arquivo que falhou continua mostrando o motivo até a pessoa tocar de novo ou trocar
                 if (!f.Tocando) { if (m.Situacao is not (Situacao.Erro or Situacao.SemFonte)) Situar(m, Situacao.Parado); return Nenhuma; }
-                return new Origem("arq|" + f.Taxa + "|" + f.Arquivo, () => new FonteArquivo(f.Arquivo, f.Taxa, f.Repetir, m.Posicao) { Chave = f.Id, Medidor = m });
+                return new Origem("arq|" + f.Taxa + "|" + f.Vez + "|" + f.Arquivo, () =>
+                {
+                    // continua de onde parou só se for a mesma vez: a faixa anterior ainda pode ter escrito a posição dela
+                    bool mesma = _vezes.TryGetValue(f.Id, out int v) && v == f.Vez;
+                    _vezes[f.Id] = f.Vez;
+                    if (!mesma) m.Posicao = 0;
+                    return new FonteArquivo(f.Arquivo, f.Taxa, f.Repetir, m.Posicao) { Chave = f.Id, Medidor = m };
+                });
             }
             Situar(m, Situacao.SemFonte);
             return Nenhuma;
         }
+
+        static readonly Dictionary<string, int> _vezes = new();
 
         static bool DeCastigo(string k) => _castigo.TryGetValue(k, out var c) && Environment.TickCount64 < c.Quando;
 

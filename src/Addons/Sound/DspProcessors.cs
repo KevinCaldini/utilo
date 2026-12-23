@@ -43,6 +43,10 @@ namespace Utilo.Addons.Sound
         public float Duracao { get => _duracao; internal set => _duracao = value; }
         volatile float _posicao, _duracao;
 
+        /// <summary>Taxa em que o aparelho do cartão está aberto agora (0: fechado).</summary>
+        public int Taxa { get => _taxa; internal set => _taxa = value; }
+        volatile int _taxa;
+
         internal void Zerar() { _picoE = _picoD = _rms = _gate = _comp = _limite = 0; }
 
         // o que o aparelho está tocando de verdade, venha do Utilo ou de qualquer programa (só cartões de saída, só com a

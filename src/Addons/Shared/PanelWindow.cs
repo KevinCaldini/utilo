@@ -454,6 +454,9 @@ namespace Utilo.Addons
             style |= _solta ? 0x00080000 | 0x00020000 : unchecked((int)0x80000000);
             if (_mica)
             {
+                // a linha cinza do Windows acompanha o canto pequeno e parece reta numa janela deste tamanho: quem usa o Mica
+                // desenha a própria borda, com o canto de 8 px dos flyouts (a sombra não muda)
+                int semLinha = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref semLinha, 4);
                 // o Windows só pinta o Mica de verdade em janela com WS_CAPTION (sem ele fica um cinza chapado #202020). A
                 // barra de título não existe: o WindowChrome estica o conteúdo até a borda, e sem o menu do sistema o
                 // Windows não desenha os botões dele por baixo do conteúdo

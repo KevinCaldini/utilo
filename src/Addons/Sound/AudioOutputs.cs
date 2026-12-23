@@ -105,17 +105,18 @@ namespace Utilo.Addons.Sound
         int _cheio, _tam;
         float[] _bloco;
 
-        public DestinoAparelho(string idAparelho) { _id = idAparelho; }
+        readonly bool _bluetooth;
+        public DestinoAparelho(string idAparelho, bool bluetooth = false) { _id = idAparelho; _bluetooth = bluetooth; }
         public string IdAparelho => _id;
 
         protected override void Abrir()
         {
             using var en = new MMDeviceEnumerator();
             using var d = en.GetDevice(_id);
-            _c = Cliente.Abrir(d, _ev, out _f, out int periodo);
+            _c = Cliente.Abrir(d, _ev, out _f, out int periodo, _bluetooth);
             _tipo = Formato.De(_f);
             _tam = _c.BufferSize;
-            _cheio = Math.Min(_tam, Math.Max(periodo * 2, _f.SampleRate / 100));
+            _cheio = Math.Min(_tam, Math.Max(periodo * (_bluetooth ? 4 : 2), _f.SampleRate / 100));
             _bloco = new float[MaxQuadros * _f.Channels];
             _r = _c.AudioRenderClient;
             // começa com o buffer em silêncio, para a primeira volta já ter folga

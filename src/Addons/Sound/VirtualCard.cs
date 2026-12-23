@@ -11,7 +11,7 @@ using System.Windows.Media.Imaging;
 
 namespace Utilo.Addons.Sound
 {
-    /// <summary>Entrada Virtual (EV1, EV2...): som de um programa, de um arquivo de áudio ou de um cabo virtual, com equalizador.</summary>
+    /// <summary>Entrada Virtual (EV1, EV2...): todo o som do computador, um programa, arquivos de áudio ou um cabo virtual, com equalizador.</summary>
     sealed class CartaoVirtual : Cartao
     {
         readonly RotaryDial _ganho;
@@ -19,9 +19,7 @@ namespace Utilo.Addons.Sound
         readonly ToggleButton _mono, _solo, _mudo;
         ToggleButton _repetir;
         Button _taxa;
-        readonly Button _tocar;
-        readonly TextBlock _tempo = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Margin = new Thickness(10, 0, 0, 1) };
-        readonly StackPanel _toca;
+        readonly MiniPlayer _toca;
         readonly BotaoUtiloSound _som;
 
         public CartaoVirtual(SoundView v, Canal c) : base(v, c)
@@ -30,16 +28,13 @@ namespace Utilo.Addons.Sound
             _graves = Circulo("Graves", -Canal.EqMax, Canal.EqMax, x => C.Graves = x);
             _medios = Circulo("Médios", -Canal.EqMax, Canal.EqMax, x => C.Medios = x);
             _agudos = Circulo("Agudos", -Canal.EqMax, Canal.EqMax, x => C.Agudos = x);
-            _mono = Alternar("Mono", s => C.Mono = s);
-            _solo = Alternar("Solo", s => C.Solo = s);
-            _mudo = Alternar("Mudo", s => C.Mudo = s);
+            _mono = Mono(s => C.Mono = s);
+            _solo = Solo(s => C.Solo = s);
+            _mudo = Mudo("desta entrada", s => C.Mudo = s);
 
             _som = new BotaoUtiloSound(this);
-            _tocar = Kit.Botao("BotaoSeta", Icone.Tocar, "Tocar", () => V.Tocar(C, !C.Tocando));
-            _tocar.Width = 38; _tocar.Height = 34; _tocar.Margin = new Thickness(0);
-            _toca = Kit.Fila(_tocar, _tempo);
-            _toca.Margin = new Thickness(0, 8, 0, 0);
-            Montar(ComBotoes(new GrupoDeDials(_ganho).Com(_graves, 0.44, -46).Com(_medios, 0.48, 0).Com(_agudos, 0.44, 46), new[] { _mono, _solo, _mudo }, _toca, _som));
+            _toca = new MiniPlayer(v, c) { Margin = new Thickness(0, 6, 0, 0) };
+            Montar(ComBotoes(new GrupoDeDials(_ganho) { Reserva = LarguraDosDials, Embaixo = true }.Com(_graves, 0.31, -0.345).Com(_medios, 0.31, 0).Com(_agudos, 0.31, 0.345), new[] { _mono, _solo, _mudo }, _toca, _som));
 
             AllowDrop = true;
             DragEnter += Arrastando; DragOver += Arrastando;
@@ -48,7 +43,7 @@ namespace Utilo.Addons.Sound
             {
                 Tag = null; e.Handled = true;
                 var a = Audio(e);
-                if (a != null) Carregar(a);
+                if (a.Length > 0) Carregar(a, false);
                 else if (e.Data.GetDataPresent(DataFormats.FileDrop)) Recado("Só áudio: mp3, wav, flac, ogg ou m4a");
             };
         }
@@ -61,42 +56,43 @@ namespace Utilo.Addons.Sound
             }));
             _taxa.Height = 26; _taxa.Margin = new Thickness(0, 0, 4, 0);
             _repetir = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Repetir), "Repetir", s => { C.Repetir = s; Mudou(); V.Sincronizar(this); });
-            return new UIElement[] { _taxa, Kit.Botao("BotaoIcone", Icone.Abrir, "Escolher arquivo de áudio", EscolherArquivo), _repetir };
+            return new UIElement[] { _taxa, Kit.Botao("BotaoIcone", Icone.Abrir, "Escolher arquivos de áudio", () => EscolherArquivos(false)), _repetir };
         }
 
         static string TextoTaxa(int t) => t == 44100 ? "44,1 kHz" : "48 kHz";
 
         // ---------------- arquivo ----------------
 
-        static string Audio(DragEventArgs e) => (e.Data.GetData(DataFormats.FileDrop) as string[])?.FirstOrDefault(FonteArquivo.Aceita);
+        static string[] Audio(DragEventArgs e) => (e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>()).Where(FonteArquivo.Aceita).ToArray();
 
         void Arrastando(object s, DragEventArgs e)
         {
-            bool ok = Audio(e) != null;
+            bool ok = Audio(e).Length > 0;
             e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
             Tag = ok ? "soltar" : null;
             e.Handled = true;
         }
 
-        void EscolherArquivo()
+        void EscolherArquivos(bool somar)
         {
             var f = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Escolher áudio para " + C.Id,
+                Title = "Escolher áudio para " + C.Id, Multiselect = true,
                 Filter = "Áudio (mp3, wav, flac, ogg, m4a)|" + string.Join(";", FonteArquivo.Extensoes.Select(x => "*" + x)),
                 CheckFileExists = true,
             };
             if (V.Dialogo(f) != true) return;
             // o nome pode ser digitado à mão na caixa do Windows, fora do filtro
-            if (FonteArquivo.Aceita(f.FileName)) Carregar(f.FileName); else Recado("Só áudio: mp3, wav, flac, ogg ou m4a");
+            var bons = f.FileNames.Where(FonteArquivo.Aceita).ToArray();
+            if (bons.Length > 0) Carregar(bons, somar); else Recado("Só áudio: mp3, wav, flac, ogg ou m4a");
         }
 
-        void Carregar(string arquivo)
+        void Carregar(string[] arquivos, bool somar)
         {
-            C.Fonte = FonteVirtual.Arquivo; C.Arquivo = arquivo;
-            C.Medidor.Posicao = C.Medidor.Duracao = 0;
-            C.Medidor.Mudar(Sound.Situacao.Parado);
-            V.Tocar(C, true);
+            // somar à lista não interrompe o que já toca
+            bool segue = somar && C.Fonte == FonteVirtual.Arquivo && C.Tocando;
+            C.PorNaLista(arquivos, somar);
+            if (segue) { Mudou(); V.Sincronizar(null); } else V.Recomecar(C, true);
         }
 
         // ---------------- de onde vem o som ----------------
@@ -111,6 +107,8 @@ namespace Utilo.Addons.Sound
 
         void Montar(Suspensa s, System.Collections.Generic.List<Programa> programas)
         {
+            s.Item(TudoNome, C.Fonte == FonteVirtual.Sistema, () => Usar(() => C.Fonte = FonteVirtual.Sistema),
+                "O que toca em " + (Nomes.Curto(Motor.Catalogo.Resolver(Catalogo.Padrao, null, false)?.Nome) ?? "nenhuma saída"), Kit.Glifo(Icone.Computador, 15));
             s.Titulo("Programas com som");
             if (programas == null) s.Nota("Procurando…");
             else if (programas.Count == 0) s.Nota("Nenhum programa com som aberto agora.");
@@ -128,9 +126,11 @@ namespace Utilo.Addons.Sound
                         C.Fonte = FonteVirtual.Cabo; C.AparelhoId = c.Saida.Id; C.AparelhoNome = c.Saida.Nome;
                     }), null, Kit.Glifo(Icone.Cabo, 15));
             }
-            s.Titulo("Arquivo");
-            if (C.Arquivo != null) s.Item(Path.GetFileName(C.Arquivo), C.Fonte == FonteVirtual.Arquivo, () => Usar(() => C.Fonte = FonteVirtual.Arquivo), null, Kit.Glifo(Icone.Virtual, 15));
-            s.Item("Escolher arquivo…", false, EscolherArquivo, null, Kit.Glifo(Icone.Abrir, 15));
+            s.Titulo("Arquivos");
+            foreach (var f in C.Lista)
+                s.Item(Path.GetFileName(f), C.Fonte == FonteVirtual.Arquivo && f == C.Arquivo, () => { C.Fonte = FonteVirtual.Arquivo; C.Arquivo = f; V.Recomecar(C, true); }, null, Kit.Glifo(Icone.Virtual, 15));
+            s.Item("Escolher arquivos…", false, () => EscolherArquivos(false), null, Kit.Glifo(Icone.Abrir, 15));
+            if (C.Lista.Count > 0) s.Item("Adicionar à lista…", false, () => EscolherArquivos(true), null, Kit.Glifo(Icone.Mais, 15));
             if (C.Fonte != FonteVirtual.Nenhuma) s.Item("Nenhum", false, () => Usar(() => C.Fonte = FonteVirtual.Nenhuma), null, Kit.Glifo(Icone.Nada, 15));
         }
 
@@ -162,8 +162,11 @@ namespace Utilo.Addons.Sound
 
         // ---------------- estado ----------------
 
+        internal const string TudoNome = "Todo o áudio do computador";
+
         protected override string Nome() => C.Fonte switch
         {
+            FonteVirtual.Sistema => TudoNome,
             FonteVirtual.Programa => C.ProgramaNome ?? C.Programa,
             FonteVirtual.Arquivo => C.Arquivo == null ? null : Path.GetFileName(C.Arquivo),
             FonteVirtual.Cabo => Motor.Catalogo.Todos.FirstOrDefault(a => a.Id == C.AparelhoId)?.Cabo ?? C.AparelhoNome,
@@ -172,7 +175,7 @@ namespace Utilo.Addons.Sound
 
         protected override (string, bool) Situacao() => C.Medidor.Situacao switch
         {
-            Sound.Situacao.Ativo when C.Medidor.Detalhe == "repetido" => ("Já toca neste aparelho de saída", false),
+            Sound.Situacao.Ativo when C.Medidor.Detalhe == "repetido" => ("Já toca neste aparelho de saída, sem repetir", false),
             Sound.Situacao.Aguardando => ("Esperando o programa abrir", false),
             Sound.Situacao.Desconectado => ("Desconectado", true),
             Sound.Situacao.SemFonte when C.Fonte == FonteVirtual.Arquivo => ("Arquivo não encontrado", true),
@@ -188,31 +191,15 @@ namespace Utilo.Addons.Sound
             _repetir.IsChecked = C.Repetir;
             _taxa.Content = TextoTaxa(C.Taxa);
             _som.Atualizar();
-            _toca.Visibility = C.Fonte == FonteVirtual.Arquivo && C.Arquivo != null ? Visibility.Visible : Visibility.Collapsed;
-            ((TextBlock)_tocar.Content).Text = C.Tocando ? Icone.Pausar : Icone.Tocar;
-            _tocar.ToolTip = C.Tocando ? "Pausar" : "Tocar";
-            Tempo();
+            _toca.Atualizar();
         }
 
-        void Tempo()
-        {
-            if (_toca.Visibility != Visibility.Visible) return;
-            var t = Relogio(C.Medidor.Posicao) + (C.Medidor.Duracao > 0 ? " / " + Relogio(C.Medidor.Duracao) : "");
-            if (_tempo.Text != t) _tempo.Text = t;
-        }
-
-        internal static string Relogio(double s)
-        {
-            var t = TimeSpan.FromSeconds(Math.Max(0, s));
-            return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
-        }
-
-        public override void Segundo() { base.Segundo(); Tempo(); }
+        public override void Segundo() { base.Segundo(); _toca.Andar(); }
 
         public override void Quadro(double dt)
         {
             var l = C.Medidor.Ler();
-            _ganho.Alimentar(Kit.Altura(Math.Max(l.PicoE, l.PicoD)));
+            _ganho.Alimentar(Math.Max(l.PicoE, l.PicoD));
             _ganho.Quadro(dt); _graves.Quadro(dt); _medios.Quadro(dt); _agudos.Quadro(dt);
         }
     }

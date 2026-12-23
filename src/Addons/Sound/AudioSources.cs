@@ -157,17 +157,20 @@ namespace Utilo.Addons.Sound
 
     static class Cliente
     {
+        const long Folga = 800000;    // 80 ms, em unidades de 100 ns
+
         /// <summary>
         /// Abre no modo compartilhado com o menor atraso estável (~5 ms por bloco, IAudioClient3) e, se o aparelho não
-        /// aceitar, no modo comum. Devolve o tamanho do bloco em quadros.
+        /// aceitar, no modo comum. Devolve o tamanho do bloco em quadros. "Folgado" é para saída Bluetooth: o rádio já atrasa
+        /// mais de 100 ms, então 5 ms a menos não se percebem, e o som fica com reserva para os soluços dele.
         /// </summary>
-        public static AudioClient Abrir(MMDevice d, EventWaitHandle ev, out WaveFormat f, out int periodo)
+        public static AudioClient Abrir(MMDevice d, EventWaitHandle ev, out WaveFormat f, out int periodo, bool folgado = false)
         {
             var c = d.CreateAudioClient();
             try
             {
                 f = c.MixFormat;
-                if (c.SupportsAudioClient3)
+                if (!folgado && c.SupportsAudioClient3)
                     try
                     {
                         var p = c.GetSharedModeEnginePeriod(f);
@@ -184,7 +187,7 @@ namespace Utilo.Addons.Sound
                         c.Dispose();
                         c = d.CreateAudioClient();
                     }
-                c.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.EventCallback, 0, 0, f, Guid.Empty);
+                c.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.EventCallback, folgado ? Folga : 0, 0, f, Guid.Empty);
                 c.SetEventHandle(ev.SafeWaitHandle.DangerousGetHandle());
                 periodo = f.SampleRate / 100;
                 return c;
@@ -254,6 +257,39 @@ namespace Utilo.Addons.Sound
             _cap?.Dispose();
             Cli?.Dispose();
             Evento.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Todo o som do computador, por um de dois caminhos, escolhido pelo motor para nunca haver eco:
+    /// - o Utilo não toca nada na saída padrão do Windows: ouve essa saída inteira (WASAPI loopback do aparelho);
+    /// - o Utilo toca alguma coisa nela: ouve tudo o que o Windows toca, menos o próprio Utilo. O som que sai daqui não tem
+    ///   como voltar para cá.
+    /// </summary>
+    public sealed class FonteSistema : FonteCaptura
+    {
+        readonly string _saida;
+        readonly int _pedida;
+        /// <param name="saida">A saída a ouvir; nulo: tudo, menos o Utilo.</param>
+        public FonteSistema(string saida, int taxa) : base(null) { _saida = saida; _pedida = taxa; }
+
+        protected override void AbrirCliente()
+        {
+            var marcas = AudioClientStreamFlags.Loopback | AudioClientStreamFlags.EventCallback;
+            if (_saida == null)
+            {
+                Cli = AudioClient.ActivateProcessLoopbackAsync((uint)Environment.ProcessId, ProcessLoopbackMode.ExcludeTargetProcessTree).GetAwaiter().GetResult();
+                F = WaveFormat.CreateIeeeFloatWaveFormat(_pedida, 2);
+            }
+            else
+            {
+                using var en = new MMDeviceEnumerator();
+                using var d = en.GetDevice(_saida);
+                Cli = d.CreateAudioClient();
+                F = Cli.MixFormat;
+            }
+            Cli.Initialize(AudioClientShareMode.Shared, marcas, 200000, 0, F, Guid.Empty);
+            Cli.SetEventHandle(Evento.SafeWaitHandle.DangerousGetHandle());
         }
     }
 

@@ -1,5 +1,7 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Utilo.Addons.Sound
 {
@@ -11,6 +13,7 @@ namespace Utilo.Addons.Sound
     {
         SoundWindow _acoplada, _solta;
         SoundView _v;
+        Grid _moldura;          // a tela com a borda arredondada por cima, sem a escala da tela
 
         /// <summary>O tipo próprio identifica a janela para o tema do Utilo (ícone e cores).</summary>
         sealed class SoundWindow : PanelWindow
@@ -23,7 +26,17 @@ namespace Utilo.Addons.Sound
 
         public void Abrir()
         {
-            _v ??= new SoundView(this);
+            if (_v == null)
+            {
+                _v = new SoundView(this);
+                _moldura = new Grid();
+                _moldura.Children.Add(_v);
+                _moldura.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), IsHitTestVisible = false, SnapsToDevicePixels = true,
+                    BorderBrush = Tokens.Pincel(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                });
+            }
             var w = Garantir(Solta);
             if (!Solta && w.IsOpen) { w.BringToFront(); return; }
             Mostrar(w);
@@ -45,8 +58,8 @@ namespace Utilo.Addons.Sound
                 else _acoplada = w;
             }
             var outra = solta ? _acoplada : _solta;
-            if (outra != null && outra.Body == _v) outra.Body = null;
-            if (w.Body != _v) w.Body = _v;
+            if (outra != null && outra.Body == _moldura) outra.Body = null;
+            if (w.Body != _moldura) w.Body = _moldura;
             Fixar(Store.Mesa.Fixado);
             _v.Janela();
             return w;
@@ -98,7 +111,7 @@ namespace Utilo.Addons.Sound
             _v?.Soltar();
             foreach (var w in new[] { _acoplada, _solta })
                 try { w?.HideNow(); w?.Close(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); }
-            _acoplada = _solta = null; _v = null;
+            _acoplada = _solta = null; _v = null; _moldura = null;
         }
     }
 }

@@ -30,8 +30,8 @@ namespace Utilo.Addons.Sound
     sealed class SoundView : Grid
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
-        public const double LarguraMinima = 1000, AlturaMinima = 620;
-        const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 48;
+        public const double LarguraMinima = 1000, AlturaMinima = 650;
+        const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 53, Respiro = 12;
         const double Lateral = 52;
 
         readonly IJanela _j;
@@ -56,38 +56,39 @@ namespace Utilo.Addons.Sound
         {
             _j = j;
             Kit.Estilos(this);
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho) });
+            UseLayoutRounding = true; SnapsToDevicePixels = true;
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho + Respiro) });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition());
 
-            // ---- cabeçalho: Avançado | ícone e nome | botões ----
+            // ---- cabeçalho: modo | ícone e nome | botões, numa faixa um pouco mais clara com a linha fina embaixo ----
             var cab = new Grid { Background = Brushes.Transparent };
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
-            _avancado = Kit.Estilo(new CheckBox(), "Switch");
+            _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, "ChaveDeModo");
             _avancado.Click += (_, __) => Alternar(_avancado.IsChecked == true);
-            var rotulo = new TextBlock { Text = "Avançado", Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
-            var esquerda = Kit.Fila(_avancado, rotulo);
-            esquerda.Background = Brushes.Transparent; esquerda.Cursor = Cursors.Hand;
-            // o texto também liga, sem mover a janela solta
-            esquerda.MouseLeftButtonDown += (_, e) => { e.Handled = true; if (e.OriginalSource == rotulo) { _avancado.IsChecked = _avancado.IsChecked != true; Alternar(_avancado.IsChecked == true); } };
-            esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(18, 0, 0, 0);
-            var icone = Kit.Glifo(Icone.Som, 16); icone.Name = "HeadIcon"; icone.Width = 18;
-            var titulo = Kit.Texto("Utilo Sound", "PageTitle"); titulo.Margin = new Thickness(9, 0, 0, 1);
+            var icone = Kit.Glifo(Icone.Som, 18); icone.Name = "HeadIcon"; icone.Width = 18; icone.Foreground = Tokens.Pincel(Colors.White);
+            var titulo = Kit.Texto("Utilo Sound", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0);
+            titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; titulo.Foreground = Tokens.Pincel(Colors.White);
             var meio = Kit.Fila(icone, titulo); meio.HorizontalAlignment = HorizontalAlignment.Center; meio.IsHitTestVisible = false;
-            _gravador = Kit.Chave("Chave", Kit.Fila(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 1, 7, 0), Fill = Tokens.Pincel(Color.FromRgb(0xE8, 0x48, 0x3F)) },
-                new TextBlock { Text = "Gravador", VerticalAlignment = VerticalAlignment.Center }), null, sim => _gaveta.Mostrar(sim));
-            _gravador.Height = 30; _gravador.Margin = new Thickness(0, 0, 8, 0);
+            _gravador = Kit.Chave("Chave", Kit.Fila(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Fill = Tokens.Pincel(Color.FromRgb(0xE8, 0x48, 0x3F)) },
+                new TextBlock { Text = "Gravador", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null, sim => _gaveta.Mostrar(sim));
+            ((FrameworkElement)_gravador.Content).Height = 30;    // o texto na mesma altura do de "Modo avançado"
+            _gravador.Height = 32; _gravador.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Botao("BotaoIcone", Icone.Soltar, null, () => _j.AlternarSolta());
-            var direita = Kit.Fila(_gravador, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 11), "Minimizar", () => _j.Minimizar()),
-                Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 12), "Fechar", () => _j.Fechar()));
-            direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 14, 0);
+            var direita = Kit.Fila(_gravador, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
+                Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
+            direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
             foreach (UIElement x in direita.Children) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
-            cab.Children.Add(meio); cab.Children.Add(esquerda); cab.Children.Add(direita);
-            Children.Add(cab);
+            cab.Children.Add(meio); cab.Children.Add(_avancado); cab.Children.Add(direita);
+            Children.Add(new Border
+            {
+                Height = AlturaCabecalho, VerticalAlignment = VerticalAlignment.Top, Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0),
+                Background = Tokens.Pincel(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)), BorderBrush = Tokens.Pincel(Tokens.Divisor), BorderThickness = new Thickness(0, 0, 0, 1),
+            });
 
             // ---- barra lateral e páginas ----
-            (string, string)[] abas = { (Icone.Favoritos, "Favoritos"), (Icone.Microfone, "Hardware Input"), (Icone.Virtual, "Entrada Virtual"), (Icone.Saida, "Hardware Output") };
+            (string, string)[] abas = { (Icone.Favoritos, "Favoritos"), Pagina.Rotulo(TipoCanal.Entrada), Pagina.Rotulo(TipoCanal.Virtual), Pagina.Rotulo(TipoCanal.Saida) };
             for (int i = 0; i < abas.Length; i++)
             {
                 int n = i;
@@ -209,9 +210,21 @@ namespace Utilo.Addons.Sound
         void Terminou(string id)
         {
             if (Store.Mesa.Achar(id) is not { } c || !c.Tocando) return;
+            // a faixa acabou ou não abriu: a lista continua na próxima
+            bool falhou = c.Medidor.Situacao is Situacao.Erro or Situacao.SemFonte;
+            if (c.Seguinte(falhou)) { Recomecar(c, true); return; }
             c.Tocando = false;
-            Motor.Aplicar(Store.Mesa);
+            Mudou();
             Sincronizar(null);
+        }
+
+        /// <summary>A faixa da vez, do começo. Pausado continua pausado, a não ser que "tocar".</summary>
+        public void Recomecar(Canal c, bool tocar = false)
+        {
+            c.Vez++;
+            c.Medidor.Posicao = c.Medidor.Duracao = 0;
+            c.Medidor.Mudar(Situacao.Parado);
+            Tocar(c, tocar || c.Tocando);
         }
 
         public void Tocar(Canal c, bool sim)
@@ -231,6 +244,7 @@ namespace Utilo.Addons.Sound
                     FonteVirtual.Programa => c.ProgramaNome ?? c.Programa,
                     FonteVirtual.Arquivo when c.Arquivo != null => System.IO.Path.GetFileName(c.Arquivo),
                     FonteVirtual.Cabo => c.AparelhoNome,
+                    FonteVirtual.Sistema => CartaoVirtual.TudoNome,
                     _ => "Vazio",
                 };
             return Nomes.Curto(Motor.Catalogo.Resolver(c.AparelhoId, c.AparelhoNome, c.Tipo == TipoCanal.Entrada)?.Nome ?? c.AparelhoNome) ?? "Vazio";

@@ -104,7 +104,11 @@ papel de parede — era o tom diferente do Tempo Reverso).
 `new PanelWindow(solta, mica: true)`. O Windows só tinge o Mica em janela com `WS_CAPTION` e ativa: sem a barra de título
 ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mantém `WS_CAPTION` (sem `WS_SYSMENU`, que
 desenha o X do Windows por cima) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 70 % da altura
-da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo).
+da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo). Só nela, o cartão tem
+raio 8 e padding 16, e a borda cinza do Windows (`DWMWA_BORDER_COLOR`) é trocada por uma própria com raio 8 (a sombra
+continua a de `Tokens.Cantos`). Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
+"Todo o áudio do computador" nunca volta para a saída padrão, e o microfone Bluetooth só abre quando o som dele vai para
+algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
 
 | Token | Valor |
 |---|---|

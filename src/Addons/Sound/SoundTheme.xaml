@@ -9,11 +9,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid>
-                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
                             <ContentPresenter/>
                         </u:HoverBorder>
                         <!-- arquivo de áudio sendo arrastado por cima -->
-                        <Border x:Name="Alvo" CornerRadius="6" BorderBrush="#4CC2FF" BorderThickness="2" Background="#1F4CC2FF" Opacity="0" IsHitTestVisible="False"/>
+                        <Border x:Name="Alvo" CornerRadius="8" BorderBrush="#4CC2FF" BorderThickness="2" Background="#1F4CC2FF" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/></Trigger>
@@ -31,11 +31,12 @@
         <Setter Property="Foreground" Value="#E6E6E6"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Height" Value="32"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,8,1"/>
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="8,0,8,0"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
@@ -55,11 +56,74 @@
         </Setter>
     </Style>
 
+    <!-- "Modo avançado", no cabeçalho: ícone, nome e chave num botão só, no fundo do botão Gravador -->
+    <Style x:Key="ChaveDeModo" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Margin="10,0,8,0">
+                            <TextBlock Text="&#xF0E2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                            <Grid Width="36" Height="18" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <u:HoverBorder x:Name="Track" CornerRadius="9" Background="Transparent" BorderBrush="#9A9A9A" BorderThickness="1"/>
+                                <Ellipse x:Name="Knob" Width="10" Height="10" Fill="#CFCFCF" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0">
+                                    <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
+                                </Ellipse>
+                            </Grid>
+                        </StackPanel>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0AFFFFFF"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="#4CC2FF"/>
+                            <Setter TargetName="Track" Property="BorderBrush" Value="#4CC2FF"/>
+                            <Setter TargetName="Knob" Property="Fill" Value="#000000"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Knob" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="18" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Knob" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- "Adicionar novo": um cartão vazio na grade, depois do último -->
+    <Style x:Key="CartaoNovo" TargetType="Button">
+        <Setter Property="Foreground" Value="#C8C8C8"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#07FFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/><Setter Property="Foreground" Value="#FFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0AFFFFFF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- botão de ícone que fica aceso (alfinete, repetir, favorito, gravador): o azul é do ícone -->
     <Style x:Key="ChaveIcone" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="Foreground" Value="#D0D0D0"/>
+        <Setter Property="Foreground" Value="#E0E0E0"/>
         <Setter Property="Width" Value="28"/>
         <Setter Property="Height" Value="28"/>
         <Setter Property="Template">
@@ -82,7 +146,7 @@
     </Style>
 
     <Style x:Key="BotaoIcone" TargetType="Button">
-        <Setter Property="Foreground" Value="#D0D0D0"/>
+        <Setter Property="Foreground" Value="#E0E0E0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="28"/>
@@ -108,7 +172,7 @@
 
     <!-- fechar e lixeira: vermelho suave sob o mouse -->
     <Style x:Key="BotaoPerigo" TargetType="Button">
-        <Setter Property="Foreground" Value="#D0D0D0"/>
+        <Setter Property="Foreground" Value="#E0E0E0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="28"/>
@@ -132,7 +196,7 @@
 
     <!-- setas de página e "+": quadradinho arredondado, apagado quando não há mais -->
     <Style x:Key="BotaoSeta" TargetType="Button">
-        <Setter Property="Foreground" Value="#D0D0D0"/>
+        <Setter Property="Foreground" Value="#E0E0E0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="28"/>
@@ -185,7 +249,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <u:HoverBorder x:Name="Bd" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="4">
-                        <Grid Margin="10,0,9,1">
+                        <Grid Margin="10,0,9,0">
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <ContentPresenter VerticalAlignment="Center"/>
                             <Path Grid.Column="1" Data="M0,0 L4,4 L8,0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Margin="7,1,0,0" VerticalAlignment="Center"
@@ -203,7 +267,7 @@
 
     <!-- barra da esquerda: a marca azul é só da categoria aberta -->
     <Style x:Key="Aba" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="#D0D0D0"/>
+        <Setter Property="Foreground" Value="#E0E0E0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="40"/>
