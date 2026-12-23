@@ -9,18 +9,21 @@ namespace Utilo.Addons.Sound
     /// <summary>Hardware Output (S1, S2...): ocupa as duas colunas, com nível, equalizador, modo e o que ele monitora.</summary>
     sealed class CartaoSaida : Cartao
     {
-        readonly RotaryDial _ganho, _graves, _medios, _agudos;
+        readonly RotaryDial _ganho;
+        readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mudo, _eq, _mono;
-        readonly BarrasDeNivel _barras = new(false) { Width = 26, Height = 128 };
+        readonly BarrasDeNivel _barras = new(false) { Width = 26, MaxHeight = 176 };
         readonly TextBlock _estado = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         readonly TextBlock _pico = new() { FontSize = 12 }, _limite = new() { FontSize = 12 };
         readonly Button _modo, _monitorar;
-        readonly StackPanel _bandas;
-        float _maior; double _desde; float _reduz;
+        readonly Grid _bandas;
+        TextBlock _info;
+        float _maior, _reduz, _doWindows; double _desde;
+        bool _windowsToca;
 
         static readonly (ModoSaida Modo, string Nome, string Explica)[] Modos =
         {
-            (ModoSaida.Normal, "Normal Mode", "Estéreo, cada lado no seu lugar"),
+            (ModoSaida.Normal, "Normal", "Estéreo, cada lado no seu lugar"),
             (ModoSaida.MixDown, "Mix Down", "Soma os dois lados e toca igual em ambos"),
             (ModoSaida.StereoRepeat, "Stereo Repeat", "Repete o estéreo em todas as caixas"),
             (ModoSaida.UpMix, "Up Mix", "Espalha o estéreo para 5.1 ou 7.1"),
@@ -30,26 +33,27 @@ namespace Utilo.Addons.Sound
 
         public CartaoSaida(SoundView v, Canal c) : base(v, c)
         {
-            _ganho = DialGanho(150);
-            RotaryDial Banda(Action<double> m) => Dial(56, -Canal.EqMax, Canal.EqMax, RotaryDial.Liquido.Azul, 0.5, Sinal, null, x =>
+            _ganho = DialGanho();
+            CirculoDial Banda(string nome, Action<double> m) => Circulo(nome, -Canal.EqMax, Canal.EqMax, x =>
             {
                 m(x);
                 if (!C.Eq) { C.Eq = true; Atualizar(); }   // mexer no equalizador já o liga
             });
-            _graves = Banda(x => C.Graves = x); _medios = Banda(x => C.Medios = x); _agudos = Banda(x => C.Agudos = x);
+            _graves = Banda("Graves", x => C.Graves = x); _medios = Banda("Médios", x => C.Medios = x); _agudos = Banda("Agudos", x => C.Agudos = x);
             _mudo = Alternar("Mudo", s => C.Mudo = s);
             _eq = Alternar("EQ", s => { C.Eq = s; Atualizar(); });
             _mono = Alternar("Mono", s => C.Mono = s);
 
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), Width = 150 };
             info.Children.Add(_estado);
             info.Children.Add(Rotulado("Pico", _pico)); info.Children.Add(Rotulado("Limitador", _limite));
-            var nivel = Kit.Colunas("Auto", "*");
-            nivel.Children.Add(_barras); nivel.Children.Add(Kit.Em(info, 1));
+            var nivel = Kit.Fila(_barras, info);
+            nivel.VerticalAlignment = VerticalAlignment.Stretch; nivel.HorizontalAlignment = HorizontalAlignment.Center;
 
-            var g = ComRotulo(_graves, "Graves"); var m = ComRotulo(_medios, "Médios"); var a = ComRotulo(_agudos, "Agudos");
-            m.Margin = new Thickness(8, 0, 8, 0);
-            _bandas = Kit.Fila(g, m, a); _bandas.HorizontalAlignment = HorizontalAlignment.Center;
+            // três círculos iguais, do tamanho que a altura deixar
+            _bandas = Kit.Colunas("*", "10", "*", "10", "*");
+            _bandas.MaxWidth = 3 * 116 + 20;
+            _bandas.Children.Add(_graves); _bandas.Children.Add(Kit.Em(_medios, 2)); _bandas.Children.Add(Kit.Em(_agudos, 4));
 
             _modo = Kit.Botao("Caixa", "", "Modo de saída", () => Suspensa.Abrir(_modo, 270, s =>
             {
@@ -76,30 +80,30 @@ namespace Utilo.Addons.Sound
                 }
                 if (!algum) s.Nota("Nenhuma entrada em uso.");
             }, true));
-            _modo.Height = _monitorar.Height = 34;
-            var escolhas = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            escolhas.Children.Add(Titulo("Modo", 0)); escolhas.Children.Add(_modo);
-            escolhas.Children.Add(Titulo("Monitorar", 12)); escolhas.Children.Add(_monitorar);
+            // a barra de baixo: cinco botões da mesma largura, alinhados entre si
+            var barra = Kit.Colunas("*", "6", "*", "6", "*", "6", "*", "6", "*");
+            barra.Margin = new Thickness(0, 12, 0, 0);
+            var itens = new FrameworkElement[] { _mudo, _eq, _mono, _modo, _monitorar };
+            for (int i = 0; i < itens.Length; i++) { itens[i].Height = 34; barra.Children.Add(Kit.Em(itens[i], i * 2)); }
 
-            var corpo = Kit.Colunas("Auto", "16", "142", "*", "84", "14", "150");
-            corpo.Height = 154; corpo.Margin = new Thickness(0, 2, 0, 0);
-            corpo.Children.Add(_ganho);
-            corpo.Children.Add(Kit.Em(nivel, 2));
-            corpo.Children.Add(Kit.Em(_bandas, 3));
-            corpo.Children.Add(Kit.Em(Pilha(_mudo, _eq, _mono), 4));
-            corpo.Children.Add(Kit.Em(escolhas, 6));
+            var cima = Kit.Colunas("*", "Auto", "1.35*");
+            cima.Children.Add(new GrupoDeDials(_ganho)); cima.Children.Add(Kit.Em(nivel, 1)); cima.Children.Add(Kit.Em(_bandas, 2));
 
-            var tudo = new StackPanel();
-            tudo.Children.Add(Cabecalho); tudo.Children.Add(corpo);
-            Content = tudo;
-            Atualizar();
+            var corpo = new Grid();
+            corpo.RowDefinitions.Add(new RowDefinition()); corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            corpo.Children.Add(cima); corpo.Children.Add(Kit.Em(barra, 0, 1));
+            Montar(corpo);
         }
 
-        static TextBlock Titulo(string t, double cima)
+        protected override UIElement[] Extras() => new UIElement[] { _info = Info() };
+
+        /// <summary>"Modo  Normal": o nome apagado e a escolha na mesma linha.</summary>
+        static TextBlock Escolha(string nome, string valor)
         {
-            var x = Kit.Texto(t, "Rotulo");
-            x.HorizontalAlignment = HorizontalAlignment.Left; x.Margin = new Thickness(1, cima, 0, 5);
-            return x;
+            var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+            t.Inlines.Add(new System.Windows.Documents.Run(nome + "   ") { Foreground = Tokens.Pincel(ThemeKit.Map(Tokens.TextoFraco)) });
+            t.Inlines.Add(new System.Windows.Documents.Run(valor));
+            return t;
         }
 
         static Grid Rotulado(string nome, TextBlock valor)
@@ -134,11 +138,18 @@ namespace Utilo.Addons.Sound
             _ganho.Valor = C.Ganho; _graves.Valor = C.Graves; _medios.Valor = C.Medios; _agudos.Valor = C.Agudos;
             _mudo.IsChecked = C.Mudo; _eq.IsChecked = C.Eq; _mono.IsChecked = C.Mono;
             _bandas.Opacity = C.Eq ? 1 : 0.5;
-            _modo.Content = Modos.First(m => m.Modo == C.Modo).Nome;
+            _modo.Content = Escolha("Modo", Modos.First(m => m.Modo == C.Modo).Nome);
+            _info.ToolTip = TextoDoCabo(Motor.Catalogo.ResolverCabo(null));
             var n = C.Monitora.Count;
-            _monitorar.Content = new TextBlock { Text = n == 0 ? "Nada" : string.Join(", ", C.Monitora), TextTrimming = TextTrimming.CharacterEllipsis };
+            _monitorar.Content = Escolha("Monitorar", n == 0 ? "Nada" : string.Join(", ", C.Monitora));
             _monitorar.ToolTip = n == 0 ? null : string.Join("\n", C.Monitora.Select(id => id + "  " + V.NomeDe(Store.Mesa.Achar(id))));
-            _estado.Text = C.Medidor.Situacao switch
+            Estado();
+        }
+
+        void Estado()
+        {
+            // o som do Windows aparece mesmo sem nada do mixer indo para este aparelho
+            var t = _windowsToca && C.Medidor.Situacao is not Sound.Situacao.Ativo ? "Som do Windows" : C.Medidor.Situacao switch
             {
                 Sound.Situacao.Ativo => C.Mudo ? "Mudo" : "Tocando",
                 Sound.Situacao.Desconectado => "Desconectado",
@@ -146,6 +157,7 @@ namespace Utilo.Addons.Sound
                 Sound.Situacao.SemFonte => "Sem aparelho",
                 _ => "Em espera",
             };
+            if (_estado.Text != t) _estado.Text = t;
         }
 
         public override void Quadro(double dt)
@@ -156,14 +168,15 @@ namespace Utilo.Addons.Sound
             _ganho.Quadro(dt); _graves.Quadro(dt); _medios.Quadro(dt); _agudos.Quadro(dt);
             _barras.Quadro(dt, Kit.Altura(l.PicoE), Kit.Altura(l.PicoD));
             // os números trocam 4 vezes por segundo, com o maior valor do período (dá para ler)
-            _maior = Math.Max(_maior, p); _reduz = Math.Max(_reduz, l.Limite);
+            _maior = Math.Max(_maior, p); _reduz = Math.Max(_reduz, l.Limite); _doWindows = Math.Max(_doWindows, l.Fisico);
             if ((_desde += dt) < 0.25) return;
             _desde = 0;
-            string t = _maior <= 0.001f ? "—" : Db.De(_maior).ToString("0.0", RotaryDial.PtBr).Replace('-', '−') + " dB";
-            string r = _reduz <= 0.01f ? "—" : "−" + (-Db.De(1 - _reduz)).ToString("0.0", RotaryDial.PtBr) + " dB";
+            string t = _maior <= 0.001f ? "—" : Db.De(_maior).ToString("0.0", DialBase.PtBr).Replace('-', '−') + " dB";
+            string r = _reduz <= 0.01f ? "—" : "−" + (-Db.De(1 - _reduz)).ToString("0.0", DialBase.PtBr) + " dB";
             if (_pico.Text != t) _pico.Text = t;
             if (_limite.Text != r) _limite.Text = r;
-            _maior = _reduz = 0;
+            if (_windowsToca != _doWindows > 0.001f) { _windowsToca = !_windowsToca; Estado(); }
+            _maior = _reduz = _doWindows = 0;
         }
     }
 }

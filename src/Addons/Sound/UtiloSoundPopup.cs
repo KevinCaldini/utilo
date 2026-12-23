@@ -15,7 +15,7 @@ namespace Utilo.Addons.Sound
         /// <summary>O tipo próprio identifica a janela para o tema do Utilo (ícone e cores).</summary>
         sealed class SoundWindow : PanelWindow
         {
-            public SoundWindow(bool solta) : base(solta) { Title = "Utilo Sound"; Centralizado = true; Width = SoundView.Largura; }
+            public SoundWindow(bool solta) : base(solta, mica: true) { Title = "Utilo Sound"; Centralizado = true; }
         }
 
         public bool Solta => Store.Mesa.Solta;
@@ -56,14 +56,13 @@ namespace Utilo.Addons.Sound
 
         void Mostrar(SoundWindow w)
         {
-            // cabe sempre: num monitor pequeno ou com escala alta, a tela inteira diminui por igual
+            // 60% da largura e 70% da altura da área de trabalho do monitor onde está o mouse, na escala dele
             var p = System.Windows.Forms.Cursor.Position;
             var area = System.Windows.Forms.Screen.FromPoint(p).WorkingArea;
             double sc = PanelWindow.Scale(new PanelWindow.POINT { X = p.X, Y = p.Y });
-            double k = Math.Min(1, Math.Min((area.Width / sc - 2 * PanelWindow.Gap) / SoundView.Largura, (area.Height / sc - 2 * PanelWindow.Gap) / SoundView.Altura));
-            _v.Escala(k);
-            w.Width = Math.Round(SoundView.Largura * k);
-            double alto = Math.Round(SoundView.Altura * k);
+            double largo = Math.Round(area.Width * 0.6 / sc), alto = Math.Round(area.Height * 0.7 / sc);
+            _v.Ajustar(largo, alto);
+            w.Width = largo;
             if (Solta) w.ShowSolta(Store.Mesa.X, Store.Mesa.Y, alto); else w.ShowSliding(alto);
         }
 

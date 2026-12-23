@@ -37,16 +37,6 @@ namespace Utilo.Addons.Sound
             }
         }
 
-        // ---------------- apertar para falar ----------------
-
-        public static bool Apertada(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
-
-        /// <summary>Mods no formato do HotkeyKit (Alt 1, Ctrl 2, Shift 4, Win 8).</summary>
-        public static bool Combinacao(int mods, int vk) =>
-            Apertada(vk) &&
-            ((mods & 1) == 0 || Apertada(0x12)) && ((mods & 2) == 0 || Apertada(0x11)) &&
-            ((mods & 4) == 0 || Apertada(0x10)) && ((mods & 8) == 0 || Apertada(0x5B) || Apertada(0x5C));
-
         // ---------------- processos ----------------
 
         public readonly record struct Processo(uint Pid, uint Pai, string Exe);
@@ -96,7 +86,6 @@ namespace Utilo.Addons.Sound
         [DllImport("avrt.dll")] static extern bool AvRevertMmThreadCharacteristics(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateWaitableTimerExW(IntPtr attr, string nome, uint flags, uint acesso);
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetWaitableTimer(IntPtr h, ref long quando, int periodo, IntPtr rotina, IntPtr arg, bool acordar);
-        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr h, ref PROCESSENTRY32W e);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr h, ref PROCESSENTRY32W e);

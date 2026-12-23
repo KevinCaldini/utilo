@@ -18,7 +18,7 @@ namespace Utilo.Addons.Sound
     /// </summary>
     public sealed class Canal
     {
-        public const double GanhoMin = -60, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10;
+        public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10;
 
         public int Numero { get; set; }
         public TipoCanal Tipo { get; set; }
@@ -36,9 +36,6 @@ namespace Utilo.Addons.Sound
         // microfone
         public double Gate { get; set; }
         public double Comp { get; set; }
-        /// <summary>Apertar para falar: código da tecla (0: desligado).</summary>
-        public int TeclaFalar { get; set; }
-        public int TeclaFalarMods { get; set; }
 
         // microfone e entrada virtual: manda para o microfone virtual (VB-CABLE)
         public bool UtiloSound { get; set; }
@@ -91,9 +88,11 @@ namespace Utilo.Addons.Sound
             Modo = ModoSaida.Normal;
         }
 
-        internal void Conferir()
+        internal void Conferir(int versao)
         {
             static double F(double v, double min, double max) => double.IsFinite(v) ? Math.Clamp(v, min, max) : 0;
+            // até a versão 1 o dial ia a -60, que era silêncio: agora o mínimo é -40 dB de verdade, e o silêncio é o Mudo
+            if (versao < 2 && Ganho <= -60) Mudo = true;
             Ganho = F(Ganho, GanhoMin, GanhoMax);
             Gate = F(Gate, 0, GateMax); Comp = F(Comp, 0, CompMax);
             Graves = F(Graves, -EqMax, EqMax); Medios = F(Medios, -EqMax, EqMax); Agudos = F(Agudos, -EqMax, EqMax);
@@ -107,7 +106,7 @@ namespace Utilo.Addons.Sound
     /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
     public sealed class Mesa
     {
-        public const int VersaoAtual = 1, Limite = 16;
+        public const int VersaoAtual = 2, Limite = 16;
 
         public int Versao { get; set; } = VersaoAtual;
         public List<Canal> Canais { get; set; } = new();
@@ -115,6 +114,8 @@ namespace Utilo.Addons.Sound
         public bool Solta { get; set; }
         public double? X { get; set; }
         public double? Y { get; set; }
+        /// <summary>A pessoa fechou o convite do microfone virtual.</summary>
+        public bool SemCabo { get; set; }
         /// <summary>O que o Gravador grava (ids dos cartões) e o formato ("wav" ou "mp3").</summary>
         public List<string> Gravar { get; set; } = new() { "E1", "EV1" };
         public string FormatoGravacao { get; set; } = "wav";
@@ -158,7 +159,7 @@ namespace Utilo.Addons.Sound
                     Canais.Add(c);
                 }
             var ids = Canais.Where(c => c.Tipo != TipoCanal.Saida).Select(c => c.Id).ToHashSet();
-            foreach (var c in Canais) { c.Conferir(); c.Monitora = c.Monitora.Where(ids.Contains).Distinct().ToList(); }
+            foreach (var c in Canais) { c.Conferir(Versao); c.Monitora = c.Monitora.Where(ids.Contains).Distinct().ToList(); }
             Gravar = Gravar.Where(ids.Contains).Distinct().ToList();
             if (FormatoGravacao != "mp3") FormatoGravacao = "wav";
             if (X is double x && !double.IsFinite(x)) X = null;

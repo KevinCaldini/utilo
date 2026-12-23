@@ -221,7 +221,7 @@ namespace Utilo.Addons.Lembretes
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x2B, 0x2B, 0x2B)),
                 BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x1F, 255, 255, 255)),
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 12, 14),
-                Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Direction = 270, Opacity = light ? 0.16 : 0.4 },
+                Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 1, Direction = 270, Opacity = light ? 0.08 : 0.16 },
                 RenderTransform = _shift, Cursor = Cursors.Hand,
                 Child = body
             };

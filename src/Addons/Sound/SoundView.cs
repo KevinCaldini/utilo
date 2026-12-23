@@ -29,8 +29,9 @@ namespace Utilo.Addons.Sound
     /// </summary>
     sealed class SoundView : Grid
     {
-        public const double Largura = 860, AlturaCabecalho = 50, AlturaCorpo = 508;
-        public const double Altura = AlturaCabecalho + AlturaCorpo;
+        /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
+        public const double LarguraMinima = 1000, AlturaMinima = 620;
+        const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 48;
         const double Lateral = 52;
 
         readonly IJanela _j;
@@ -41,6 +42,7 @@ namespace Utilo.Addons.Sound
         readonly ToggleButton _fixar, _gravador;
         readonly Button _soltar;
         readonly RecorderDrawer _gaveta;
+        readonly FaixaDoCabo _cabo;
         readonly DispatcherTimer _quadros = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
         readonly Stopwatch _relogio = Stopwatch.StartNew();
         double _antes, _segundo;
@@ -54,8 +56,8 @@ namespace Utilo.Addons.Sound
         {
             _j = j;
             Kit.Estilos(this);
-            Width = Largura; Height = Altura;
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho) });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition());
 
             // ---- cabeçalho: Avançado | ícone e nome | botões ----
@@ -100,14 +102,15 @@ namespace Utilo.Addons.Sound
             _gaveta = new RecorderDrawer(this);
             _gaveta.Fechou += () => _gravador.IsChecked = false;
             corpo.Children.Add(_gaveta);
-            Children.Add(Kit.Em(corpo, 0, 1));
+            _cabo = new FaixaDoCabo(this);
+            Children.Add(Kit.Em(_cabo, 0, 1));
+            Children.Add(Kit.Em(corpo, 0, 2));
 
             _simples = Pagina.Simples(this);
             _palco.Trocar(_simples, 0);
 
             _quadros.Tick += (_, __) => { try { Quadro(); } catch (Exception ex) { Falha.Registrar(ex); } };
             IsVisibleChanged += (_, __) => Visivel(IsVisible);
-            PreviewMouseDown += (_, __) => { if (Gravador.Ativo) Gravador.Parar(); };
             Motor.Mudou += Sincronizar0;
             Motor.Terminou += Terminou;
             Janela();
@@ -119,6 +122,7 @@ namespace Utilo.Addons.Sound
             Motor.Terminou -= Terminou;
             _quadros.Stop();
             _gaveta.Soltar();
+            _cabo.Soltar();
         }
 
         // ---------------- janela ----------------
@@ -134,8 +138,27 @@ namespace Utilo.Addons.Sound
             _soltar.ToolTip = _j.Solta ? "Voltar para a barra de tarefas" : "Soltar em uma janela";
         }
 
-        /// <summary>Diminui a tela inteira quando ela não cabe no monitor (resolução baixa ou escala alta).</summary>
-        public void Escala(double k) => LayoutTransform = k >= 0.999 ? null : new ScaleTransform(k, k);
+        /// <summary>
+        /// Ajusta a tela à janela (em DIPs): nas pequenas (resolução baixa ou escala alta) tudo diminui por igual, e em
+        /// monitores grandes cresce um pouco, em vez de só espalhar os botões.
+        /// </summary>
+        public void Ajustar(double w, double h)
+        {
+            double k = Math.Min(1, Math.Min(w / LarguraMinima, h / AlturaMinima));
+            if (k == 1) k = Math.Clamp(Math.Min(w / LarguraBoa, h / AlturaBoa), 1, 1.35);
+            LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
+        }
+
+        /// <summary>Uma janela do Windows vai tomar o foco por nossa causa: o painel não desce enquanto isso.</summary>
+        public void Segurar(bool sim)
+        {
+            if (sim) { _segura = _j.Atual; _segura.Hold++; }
+            else if (_segura != null) { _segura.Hold--; _segura = null; }
+        }
+        PanelWindow _segura;
+
+        /// <summary>Ligaram "Utilo Sound" sem o VB-CABLE no Windows.</summary>
+        public void ConvidarCabo() => _cabo.Convidar();
 
         void Visivel(bool sim)
         {
@@ -143,7 +166,7 @@ namespace Utilo.Addons.Sound
             Motor.Visivel = sim;
             Motor.Aplicar(Store.Mesa);
             if (sim) { _antes = _relogio.Elapsed.TotalSeconds; Sincronizar(null); _quadros.Start(); }
-            else { _quadros.Stop(); Suspensa.Fechar(); Gravador.Parar(); Store.Touch(); }
+            else { _quadros.Stop(); Suspensa.Fechar(); Store.Touch(); }
         }
 
         void Quadro()
@@ -180,6 +203,7 @@ namespace Utilo.Addons.Sound
         {
             foreach (var c in Visiveis().ToList()) if (c != menos) c.Atualizar();
             _gaveta.Atualizar();
+            _cabo.Atualizar();
         }
 
         void Terminou(string id)
@@ -245,19 +269,21 @@ namespace Utilo.Addons.Sound
         Pagina PaginaDe(int aba) => _paginas[aba] ??= aba == 0 ? Pagina.Favoritos(this) : Pagina.Categoria(this, (TipoCanal)(aba - 1));
 
         /// <summary>A lista de favoritos mudou: refeita na próxima vez que aparecer (ou agora, se está na tela).</summary>
-        public void FavoritosMudaram()
+        public void FavoritosMudaram(Canal novo = null)
         {
             if (_paginas[0] == null) return;
             // refaz depois do clique terminar: a estrela clicada pode estar na própria página
-            if (Avancado && _aba == 0) Dispatcher.BeginInvoke(() => _paginas[0].Refazer());
+            if (Avancado && _aba == 0) Dispatcher.BeginInvoke(() => { _paginas[0].Refazer(); if (novo != null) _paginas[0].Entrar(novo); });
             else _paginas[0] = null;
         }
 
-        public void Adicionar(TipoCanal t)
+        public void Adicionar(TipoCanal t, bool favorito = false)
         {
             if (Store.Mesa.Adicionar(t) is not { } c) return;
+            c.Favorito = favorito;
             Mudou();
             _paginas[(int)t + 1]?.Entrar(c);
+            if (favorito) FavoritosMudaram(c);
             Sincronizar(null);
         }
 

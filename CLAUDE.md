@@ -77,6 +77,22 @@ Distância da borda da janela até a borda do cartão: **12 px dos dois lados**,
 - O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
   glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
 
+## Sombra dos popups: quase invisível (regra global, obrigatória)
+
+Vale para **todo** popup do Utilo e das extensões, novo ou existente: painel da barra, menu da bandeja, lista suspensa,
+tooltip, aviso, espiadinha e popup solto na tela.
+
+- **Nunca** use sombra externa pesada. Ela tem de ser quase zero e **nunca** pode encostar, passar por cima ou escurecer
+  a barra de tarefas.
+- Janela com sombra do Windows (DWM): `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (**3**, `ROUNDSMALL`). O valor 2
+  (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até
+  uns 70 px; com o 3 cai só para 207 e some em 16 px.
+- Popup desenhado pelo WPF: sem `DropShadowEffect`; se precisar separar do fundo, no máximo `BlurRadius` 8, `ShadowDepth` 1
+  e opacidade .16 (escuro) / .08 (claro).
+- O painel preso à barra fica **abaixo dela** na ordem das janelas (`PanelWindow.BringToFront` já faz isso): o que sobrar de
+  sombra embaixo fica atrás da barra.
+- Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture), que não são popups.
+
 ## Painéis da barra de tarefas: tokens visuais únicos
 
 Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Todo painel que sobe da barra usa
@@ -84,10 +100,16 @@ Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Tod
 Nenhum painel inventa fundo, cartão ou borda própria; nenhum painel da barra usa `MicaWindow` (Mica tinge de azul pelo
 papel de parede — era o tom diferente do Tempo Reverso).
 
+**Exceção pedida pelo Kevin: Utilo Sound** é uma mesa grande e usa o Mica de verdade, no tom do Reavo, com
+`new PanelWindow(solta, mica: true)`. O Windows só tinge o Mica em janela com `WS_CAPTION` e ativa: sem a barra de título
+ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mantém `WS_CAPTION` (sem `WS_SYSMENU`, que
+desenha o X do Windows por cima) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 70 % da altura
+da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo).
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
-| Cantos / borda da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = arredondado (2), sombra de popup do Windows |
+| Cantos / sombra da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (3, arredondado pequeno): sombra quase invisível (veja "Sombra dos popups") |
 | Largura | 460 px, a 12 px da área de trabalho |
 | Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 6, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
@@ -109,8 +131,9 @@ papel de parede — era o tom diferente do Tempo Reverso).
   de Descanso — o Utilo conta em `RenderKit.Geracao`), a superfície é refeita ainda escondida com
   `RenderKit.RefazerSuperficie` (1 px ida e volta). **Nunca troque `RenderMode` (placa ↔ processador) para "refazer" a
   superfície:** o quadro pelo processador vira um bloco cinza chapado sobre o acrílico e cada troca deixava a superfície
-  antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background` registra e mostra assim
-  mesmo (nunca fica invisível); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
+  antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background`: sem
+  dois quadros prontos ela espera mais (até 1,2 s) e só então registra e mostra assim mesmo (nunca fica invisível; mostrar
+  antes deixava uma faixa de acrílico sem véu, a barra cinza ao abrir); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
 - **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
 - **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
   página antiga depois de refeita (cliques em controles invisíveis).
@@ -183,6 +206,17 @@ Reescrever tudo em WinUI 3 trocaria um conjunto conhecido de limitações por ou
 cima e sem foco são mais difíceis lá). Módulos nativos só onde já fazem sentido e já existem: o efeito do Clima direto na
 GPU (Vortice/D2D/DComp), as extensões do Explorer em C++ (`shell/`) e o protetor de tela em C. Se no futuro algum
 subsistema precisar de latência ou memória mínimas (overlay, ganchos globais), isolar só ele num processo/DLL nativo.
+
+## Microfone virtual (VB-CABLE)
+
+- O Utilo **não** tem driver próprio: só usa o VB-CABLE, assinado e distribuído pela VB-Audio, sem alterar o pacote e
+  sempre com o nome da VB-Audio à vista (licença "donationware").
+- Instalação só por `CaboVirtual.Instalar` (`src/Addons/Shared/CaboVirtual.cs`): baixa do site oficial, confere hash ou
+  assinatura, roda `VBCABLE_Setup_x64.exe -i -h` com UAC, espera o aparelho aparecer e devolve o que era padrão no Windows.
+- No instalador do Utilo é um componente opcional (marcado), que roda `Utilo.exe --instalar-cabo`. Recusar o UAC, ficar sem
+  internet ou falhar **nunca** interrompe nem falha a instalação do Utilo.
+- Medidor de saída: `MedidorFisico` (`IAudioMeterInformation`) só lê com o painel visível, em linha própria, e solta os
+  objetos COM ao esconder, trocar ou perder o aparelho.
 
 ## Erros
 

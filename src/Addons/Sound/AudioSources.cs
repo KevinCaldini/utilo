@@ -7,8 +7,7 @@ using NAudio.Wave;
 namespace Utilo.Addons.Sound
 {
     /// <summary>O que a fonte aplica no som agora. Imutável: a interface troca o objeto inteiro de uma vez.</summary>
-    public sealed record AjusteFonte(float Ganho, bool Mono, double Gate, double Comp, double Graves, double Medios, double Agudos,
-                                     int FalarVk, int FalarMods);
+    public sealed record AjusteFonte(float Ganho, bool Mono, double Gate, double Comp, double Graves, double Medios, double Agudos);
 
     /// <summary>Base de quem roda numa linha própria de áudio: abre, trabalha até pedirem para parar e avisa quando morre.</summary>
     public abstract class LinhaDeAudio
@@ -81,7 +80,6 @@ namespace Utilo.Addons.Sound
         volatile AjusteFonte _ajuste;
         volatile Elo[] _elos = Array.Empty<Elo>();
         NoiseGate _gate; Compressor _comp; Eq3 _eq; GanhoSuave _ganho;
-        long _falouAte;
 
         public Medidor Medidor { get; init; }
         public AjusteFonte Ajuste { get => _ajuste; set => _ajuste = value; }
@@ -103,15 +101,7 @@ namespace Utilo.Addons.Sound
             float gate = _gate.Processar(b, quadros, a.Gate);
             float comp = _comp.Processar(b, quadros, a.Comp);
             _eq.Processar(b, quadros, a.Graves, a.Medios, a.Agudos);
-            float g = a.Ganho;
-            if (a.FalarVk != 0)
-            {
-                // solta 0,2 s depois da tecla, para não comer o fim da palavra
-                long agora = Environment.TickCount64;
-                if (Native.Combinacao(a.FalarMods, a.FalarVk)) _falouAte = agora + 200;
-                if (agora > _falouAte) g = 0;
-            }
-            _ganho.Aplicar(b, quadros, 2, g, Taxa);
+            _ganho.Aplicar(b, quadros, 2, a.Ganho, Taxa);
             Medidor.Efeitos(gate, comp);
             Niveis.Medir(b, quadros, 2, Medidor);
             foreach (var e in _elos) e.Escrever(b, quadros);

@@ -14,46 +14,32 @@ namespace Utilo.Addons.Sound
     /// <summary>Entrada Virtual (EV1, EV2...): som de um programa, de um arquivo de áudio ou de um cabo virtual, com equalizador.</summary>
     sealed class CartaoVirtual : Cartao
     {
-        readonly RotaryDial _ganho, _graves, _medios, _agudos;
+        readonly RotaryDial _ganho;
+        readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mono, _solo, _mudo;
         ToggleButton _repetir;
         Button _taxa;
         readonly Button _tocar;
-        readonly TextBlock _tempo = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Margin = new Thickness(10, 0, 12, 1), MinWidth = 72 };
+        readonly TextBlock _tempo = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Margin = new Thickness(10, 0, 0, 1) };
         readonly StackPanel _toca;
         readonly BotaoUtiloSound _som;
 
         public CartaoVirtual(SoundView v, Canal c) : base(v, c)
         {
-            _ganho = DialGanho(150);
-            RotaryDial Banda(double tam, Action<double> m) => Dial(tam, -Canal.EqMax, Canal.EqMax, RotaryDial.Liquido.Azul, 0.5, Sinal, null, m);
-            _medios = Banda(76, x => C.Medios = x); _graves = Banda(56, x => C.Graves = x); _agudos = Banda(56, x => C.Agudos = x);
+            _ganho = DialGanho();
+            _graves = Circulo("Graves", -Canal.EqMax, Canal.EqMax, x => C.Graves = x);
+            _medios = Circulo("Médios", -Canal.EqMax, Canal.EqMax, x => C.Medios = x);
+            _agudos = Circulo("Agudos", -Canal.EqMax, Canal.EqMax, x => C.Agudos = x);
             _mono = Alternar("Mono", s => C.Mono = s);
             _solo = Alternar("Solo", s => C.Solo = s);
             _mudo = Alternar("Mudo", s => C.Mudo = s);
-
-            var eq = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-            eq.Children.Add(ComRotulo(_medios, "Médios"));
-            var g = ComRotulo(_graves, "Graves"); g.Margin = new Thickness(0, 0, 6, 0);
-            var baixo = Kit.Fila(g, ComRotulo(_agudos, "Agudos")); baixo.Margin = new Thickness(0, 2, 0, 0); baixo.HorizontalAlignment = HorizontalAlignment.Center;
-            eq.Children.Add(baixo);
-
-            var corpo = Kit.Colunas("Auto", "*", "84");
-            corpo.Height = 172; corpo.Margin = new Thickness(0, 2, 0, 6);
-            corpo.Children.Add(_ganho);
-            corpo.Children.Add(Kit.Em(eq, 1));
-            corpo.Children.Add(Kit.Em(Pilha(_mono, _solo, _mudo), 2));
 
             _som = new BotaoUtiloSound(this);
             _tocar = Kit.Botao("BotaoSeta", Icone.Tocar, "Tocar", () => V.Tocar(C, !C.Tocando));
             _tocar.Width = 38; _tocar.Height = 34; _tocar.Margin = new Thickness(0);
             _toca = Kit.Fila(_tocar, _tempo);
-            var pe = Kit.Colunas("Auto", "*");
-            pe.Children.Add(_toca); pe.Children.Add(Kit.Em(_som, 1));
-
-            var tudo = new StackPanel();
-            tudo.Children.Add(Cabecalho); tudo.Children.Add(corpo); tudo.Children.Add(pe);
-            Content = tudo;
+            _toca.Margin = new Thickness(0, 8, 0, 0);
+            Montar(ComBotoes(new GrupoDeDials(_ganho).Com(_graves, 0.44, -46).Com(_medios, 0.48, 0).Com(_agudos, 0.44, 46), new[] { _mono, _solo, _mudo }, _toca, _som));
 
             AllowDrop = true;
             DragEnter += Arrastando; DragOver += Arrastando;
@@ -65,7 +51,6 @@ namespace Utilo.Addons.Sound
                 if (a != null) Carregar(a);
                 else if (e.Data.GetDataPresent(DataFormats.FileDrop)) Recado("Só áudio: mp3, wav, flac, ogg ou m4a");
             };
-            Atualizar();
         }
 
         protected override UIElement[] Extras()
@@ -74,7 +59,7 @@ namespace Utilo.Addons.Sound
             {
                 foreach (var t in new[] { 44100, 48000 }) s.Item(TextoTaxa(t), C.Taxa == t, () => { C.Taxa = t; Mudou(); V.Sincronizar(null); });
             }));
-            _taxa.Height = 28; _taxa.Margin = new Thickness(0, 0, 4, 0);
+            _taxa.Height = 26; _taxa.Margin = new Thickness(0, 0, 4, 0);
             _repetir = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Repetir), "Repetir", s => { C.Repetir = s; Mudou(); V.Sincronizar(this); });
             return new UIElement[] { _taxa, Kit.Botao("BotaoIcone", Icone.Abrir, "Escolher arquivo de áudio", EscolherArquivo), _repetir };
         }

@@ -98,7 +98,7 @@ namespace Utilo.Addons
             // só muda se o Utilo já passou para o processador por uma falha real da placa (uma vez, sem volta)
             if (alvo != null && alvo.RenderMode != Modo) alvo.RenderMode = Modo;
             if (refazer) RefazerSuperficie(h);
-            int quadros = 0;
+            int quadros = 0, voltas = 0;
             bool fim = false;
             DispatcherTimer guarda = null;
             EventHandler tick = null;
@@ -108,7 +108,7 @@ namespace Utilo.Addons
                 fim = true;
                 CompositionTarget.Rendering -= tick;
                 guarda?.Stop();
-                if (atrasou) Falha.Registrar(new TimeoutException($"{w.GetType().Name} \"{w.Title}\": o primeiro quadro não chegou em 400 ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
+                if (atrasou) Falha.Registrar(new TimeoutException($"{w.GetType().Name} \"{w.Title}\": o primeiro quadro não chegou em {400 * (voltas + 1)} ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
                 Esconder(h, false);
                 try { pronto?.Invoke(atrasou); }
                 catch (Exception ex) { Falha.Registrar(ex); }
@@ -120,7 +120,13 @@ namespace Utilo.Addons
             };
             CompositionTarget.Rendering += tick;
             guarda = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(400) };
-            guarda.Tick += (_, __) => Terminar(true);
+            guarda.Tick += (_, __) =>
+            {
+                // a primeira abertura pode levar mais de 400 ms para desenhar (código ainda sendo compilado): aparecer sem
+                // quadro mostraria o material do Windows cru, a faixa cinza que às vezes surgia ao abrir. Espera até 1,2 s
+                if (quadros < 2 && ++voltas < 3) { w.InvalidateVisual(); return; }
+                Terminar(true);
+            };
             guarda.Start();
             w.InvalidateVisual();
             return () =>

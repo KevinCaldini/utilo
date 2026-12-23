@@ -391,7 +391,7 @@ namespace Utilo
             {
                 Width = 360, Height = 202, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.B("#202020"),
                 BorderBrush = Ui.B("#22FFFFFF"), BorderThickness = new Thickness(1), Margin = new Thickness(12),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0.35 }
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 8, ShadowDepth = 1, Direction = 270, Opacity = 0.16 }
             };
             var shift = new TranslateTransform();
             var holder = new Grid { Children = { frame }, RenderTransform = shift, Opacity = 0 };

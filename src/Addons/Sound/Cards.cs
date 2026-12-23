@@ -38,7 +38,7 @@ namespace Utilo.Addons.Sound
             var pilha = new StackPanel(); pilha.Children.Add(linha); pilha.Children.Add(_aviso);
             _botaoNome = Kit.Botao("Nome", pilha, null, () => EscolherOrigem(_botaoNome));
             _botaoNome.Margin = new Thickness(-7, 0, 6, 0);
-            _botaoNome.Height = 34;
+            _botaoNome.Height = 30;
 
             _acoes = Kit.Fila();
             foreach (var x in Extras()) _acoes.Children.Add(x);
@@ -47,13 +47,23 @@ namespace Utilo.Addons.Sound
             _acoes.Children.Add(_estrela);
             if (!c.Permanente) _acoes.Children.Add(Kit.Botao("BotaoPerigo", Icone.Lixeira, "Apagar", () => V.Apagar(C)));
 
-            Cabecalho = Kit.Colunas("*", "Auto");
-            Cabecalho.Height = 34;
-            Cabecalho.Children.Add(_botaoNome);
-            Cabecalho.Children.Add(Kit.Em(_acoes, 1));
         }
 
-        protected Grid Cabecalho { get; }
+        /// <summary>Cabeçalho fino, a linha de ponta a ponta e o corpo, que ocupa o resto da altura.</summary>
+        protected void Montar(UIElement corpo)
+        {
+            var cab = Kit.Colunas("*", "Auto");
+            cab.Margin = new Thickness(14, 3, 8, 3); cab.Height = 30;
+            cab.Children.Add(_botaoNome); cab.Children.Add(Kit.Em(_acoes, 1));
+            var g = new Grid();
+            foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) }) g.RowDefinitions.Add(new RowDefinition { Height = h });
+            g.Children.Add(cab);
+            g.Children.Add(Kit.Em(Kit.Divisor(), 0, 1));
+            g.Children.Add(Kit.Em(new Border { Padding = new Thickness(14, 12, 14, 14), Child = corpo }, 0, 2));
+            Content = g;
+            Atualizar();
+        }
+
         protected virtual UIElement[] Extras() => Array.Empty<UIElement>();
         protected abstract void EscolherOrigem(FrameworkElement alvo);
         /// <summary>Nome do que está no cartão agora (nulo: nada escolhido).</summary>
@@ -91,55 +101,68 @@ namespace Utilo.Addons.Sound
 
         // ---------------- peças ----------------
 
-        protected RotaryDial Dial(double tam, double min, double max, RotaryDial.Liquido liq, double passo, Func<double, string> texto, string unidade, Action<double> mudou)
+        protected RotaryDial DialGanho()
         {
-            var d = new RotaryDial(tam, min, max, liq) { Passo = passo, Texto = texto, Unidade = unidade };
+            var d = new RotaryDial(Canal.GanhoMin, Canal.GanhoMax) { Passo = 1, Texto = Sinal, Unidade = "dB" };
+            d.Mudou += v => { C.Ganho = v; Mudou(); };
+            return d;
+        }
+
+        protected CirculoDial Circulo(string nome, double min, double max, Action<double> mudou)
+        {
+            var d = new CirculoDial(nome, min, max) { Texto = min < 0 ? Sinal : v => v.ToString("0.#", DialBase.PtBr) };
             d.Mudou += v => { mudou(v); Mudou(); };
             return d;
         }
 
-        protected static string Sinal(double v) => v == 0 ? "0" : (v > 0 ? "+" : "−") + Math.Abs(v).ToString("0.#", RotaryDial.PtBr);
-
-        protected RotaryDial DialGanho(double tam) =>
-            Dial(tam, Canal.GanhoMin, Canal.GanhoMax, RotaryDial.Liquido.Nivel, 1, v => v <= Canal.GanhoMin ? "−∞" : Sinal(v), "dB", v => C.Ganho = v);
-
-        protected static StackPanel ComRotulo(RotaryDial d, string rotulo)
-        {
-            var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            s.Children.Add(d); s.Children.Add(Kit.Texto(rotulo, "Rotulo"));
-            return s;
-        }
+        protected static string Sinal(double v) => v == 0 ? "0" : (v > 0 ? "+" : "−") + Math.Abs(v).ToString("0.#", DialBase.PtBr);
 
         protected ToggleButton Alternar(string texto, Action<bool> mudou) => Kit.Chave("Chave", texto, null, sim => { mudou(sim); Mudou(); V.Sincronizar(this); });
 
-        protected static StackPanel Pilha(params ToggleButton[] b)
+        /// <summary>Os dials à esquerda e a coluna dos botões à direita, com "Utilo Sound" no canto de baixo.</summary>
+        protected static Grid ComBotoes(GrupoDeDials dials, ToggleButton[] botoes, params UIElement[] embaixo)
         {
-            var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            for (int i = 0; i < b.Length; i++) { b[i].Margin = new Thickness(0, i == 0 ? 0 : 10, 0, 0); b[i].Height = 34; s.Children.Add(b[i]); }
-            return s;
+            var pilha = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            for (int i = 0; i < botoes.Length; i++) { botoes[i].Margin = new Thickness(12, i == 0 ? 0 : 8, 12, 0); botoes[i].Height = 34; pilha.Children.Add(botoes[i]); }
+            var coluna = new Grid();
+            coluna.RowDefinitions.Add(new RowDefinition());
+            coluna.Children.Add(pilha);
+            for (int i = 0; i < embaixo.Length; i++)
+            {
+                coluna.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                coluna.Children.Add(Kit.Em(embaixo[i], 0, i + 1));
+            }
+            var g = Kit.Colunas("*", "16", "184");
+            g.Children.Add(dials); g.Children.Add(Kit.Em(coluna, 2));
+            return g;
         }
 
+        /// <summary>O "i" ao lado do Utilo Sound: por onde jogos e chamadas recebem a mixagem.</summary>
+        protected static TextBlock Info()
+        {
+            var i = Kit.Glifo(Icone.Info, 14);
+            i.Width = 26; i.Height = 30; i.Padding = new Thickness(6, 8, 0, 0); i.Background = System.Windows.Media.Brushes.Transparent;
+            i.Foreground = Tokens.Pincel(Tokens.TextoFraco);
+            return i;
+        }
+
+        protected static string TextoDoCabo(Cabo c) => c == null
+            ? "Jogos, Discord e chamadas recebem a mixagem por um microfone virtual (VB-CABLE).\nAtive em \"Ativar microfone virtual\"."
+            : $"Jogos, Discord e chamadas recebem a mixagem:\nneles, escolha o microfone \"{c.Saida?.Nome ?? "CABLE Output"}\".";
+
         /// <summary>
-        /// "Utilo Sound": manda o canal para o microfone virtual. Sem o VB-CABLE instalado, ligar mostra ao lado o caminho
-        /// para baixá-lo (sem travar nada); com mais de um cabo, uma seta escolhe qual.
+        /// "Utilo Sound": manda o canal para o microfone virtual. Sem o VB-CABLE, ligar mostra em cima o botão que o ativa
+        /// (sem travar nada); com mais de um cabo, uma lista escolhe qual.
         /// </summary>
         protected sealed class BotaoUtiloSound : Grid
         {
-            readonly Cartao _d; readonly ToggleButton _b; readonly Button _baixar, _qual;
+            readonly Cartao _d; readonly ToggleButton _b; readonly Button _qual; readonly TextBlock _info;
 
             public BotaoUtiloSound(Cartao dono)
             {
                 _d = dono;
-                foreach (var l in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) ColumnDefinitions.Add(new ColumnDefinition { Width = l });
-                var som = Kit.Glifo(Icone.Som, 14); som.Margin = new Thickness(0, 1, 8, 0);
-                _b = Kit.Chave("Chave", Kit.Fila(som, new TextBlock { Text = "Utilo Sound", VerticalAlignment = VerticalAlignment.Center }), null,
-                    sim => { dono.C.UtiloSound = sim; dono.Mudou(); dono.V.Sincronizar(dono); dono.Atualizar(); });
-                _b.Height = 34;
-                Children.Add(_b);
-                _baixar = Kit.Botao("Caixa", "x", "O microfone virtual usa o VB-CABLE, gratuito. Abre o site oficial.", () => Externo.Abrir("https://vb-audio.com/Cable/"));
-                _baixar.SetResourceReference(StyleProperty, "Pill");
-                _baixar.Content = Kit.Meio("Instalar VB-CABLE"); _baixar.Height = 34; _baixar.Margin = new Thickness(6, 0, 0, 0);
-                Children.Add(Kit.Em(_baixar, 1));
+                Margin = new Thickness(0, 8, 0, 0);
+                RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 _qual = Kit.Botao("Caixa", "", "Cabo virtual usado", () => Suspensa.Abrir(_qual, 220, s =>
                 {
                     s.Titulo("Cabo virtual");
@@ -147,19 +170,32 @@ namespace Utilo.Addons.Sound
                     foreach (var c in Motor.Catalogo.Cabos)
                         s.Item(c.Nome, c.Nome == atual?.Nome, () => { dono.C.CaboId = c.Nome; dono.Mudou(); dono.Atualizar(); });
                 }, true));
-                _qual.Height = 34; _qual.Margin = new Thickness(6, 0, 0, 0);
-                Children.Add(Kit.Em(_qual, 2));
+                _qual.Height = 30; _qual.Margin = new Thickness(0, 0, 0, 6);
+                Children.Add(_qual);
+                var som = Kit.Glifo(Icone.Som, 15); som.Margin = new Thickness(0, 1, 8, 0);
+                _b = Kit.Chave("Chave", Kit.Fila(som, new TextBlock { Text = "Utilo Sound", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null,
+                    sim =>
+                    {
+                        dono.C.UtiloSound = sim; dono.Mudou(); dono.V.Sincronizar(dono); dono.Atualizar();
+                        if (sim && !Motor.Catalogo.TemCabo) dono.V.ConvidarCabo();
+                    });
+                _b.Height = 38;
+                Children.Add(Kit.Em(_b, 0, 1));
+                // o "i" fica por cima do botão, na ponta direita
+                _info = Info(); _info.HorizontalAlignment = HorizontalAlignment.Right; _info.Margin = new Thickness(0, 0, 6, 0);
+                _info.MouseLeftButtonDown += (_, e) => { e.Handled = true; _b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); };
+                Children.Add(Kit.Em(_info, 0, 1));
             }
 
             public void Atualizar()
             {
                 var cat = Motor.Catalogo; var c = _d.C;
                 _b.IsChecked = c.UtiloSound;
+                _info.Foreground = Tokens.Pincel(ThemeKit.Map(c.UtiloSound ? Color.FromRgb(0, 0, 0) : Tokens.TextoFraco));
                 var cabo = cat.ResolverCabo(c.CaboId);
-                _b.ToolTip = cabo == null ? "Envia para o microfone virtual" : "Nos outros programas, escolha o microfone " + (cabo.Saida?.Nome ?? cabo.Nome);
-                _baixar.Visibility = c.UtiloSound && !cat.TemCabo ? Visibility.Visible : Visibility.Collapsed;
+                _info.ToolTip = TextoDoCabo(cabo);
                 _qual.Visibility = c.UtiloSound && cat.Cabos.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-                _qual.Content = new TextBlock { Text = cabo?.Nome ?? "", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 84 };
+                _qual.Content = new TextBlock { Text = cabo?.Nome ?? "", TextTrimming = TextTrimming.CharacterEllipsis };
             }
         }
     }

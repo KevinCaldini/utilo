@@ -40,15 +40,16 @@ namespace Utilo.Addons
         public bool Centralizado { get; set; }
         /// <summary>Preso pela pessoa (alfinete): perder o foco não fecha.</summary>
         public bool Fixo { get; set; }
-        readonly bool _solta;
+        readonly bool _solta, _mica;
 
         public PanelWindow() : this(false) { }
 
         /// <param name="solta">Janela solta, com botão na barra de tarefas (minimiza e restaura): não desce ao perder o foco
         /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
-        public PanelWindow(bool solta)
+        /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do acrílico com véu.</param>
+        public PanelWindow(bool solta, bool mica = false)
         {
-            _solta = solta;
+            _solta = solta; _mica = mica;
             WindowStyle = WindowStyle.SingleBorderWindow;
             AllowsTransparency = false;
             Background = Brushes.Transparent;
@@ -403,6 +404,8 @@ namespace Utilo.Addons
                 Activate();
             }
             finally { if (attached) AttachThreadInput(myThread, fgThread, false); }
+            // ativar põe a janela por cima da barra de tarefas, e aí a sombra dela cairia sobre a barra: volta para baixo
+            if (!_solta) SetWindowPos(me, InsertAfter(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
         }
 
         // ---------------- rolagem suave (igual à do Utilo) ----------------
@@ -413,7 +416,7 @@ namespace Utilo.Addons
             return d as T;
         }
 
-        // ---------------- fundo acrílico ----------------
+        // ---------------- fundo, cantos e sombra ----------------
 
         void ApplyBackdrop(IntPtr h)
         {
@@ -421,25 +424,33 @@ namespace Utilo.Addons
             try
             {
                 int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
+                int cantos = Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref cantos, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);
                     if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
                     var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
                     DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = Tokens.Backdrop; // DWMSBT_TRANSIENTWINDOW
+                    int type = _mica ? Tokens.BackdropMica : Tokens.Backdrop;
                     ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
                 }
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
-            // janela "popup" (sem barra de título por baixo): o Windows desenha a sombra leve dos painéis e menus,
-            // e não a sombra grande e escura de janela ativa
+            // a sombra vem do arredondamento (Tokens.Cantos): o pequeno, dos menus do sistema, some antes de chegar à barra
+            // de tarefas; o grande desenha uma sombra de ~70 px que escurecia a barra. O estilo da janela não muda isso.
             int style = GetWindowLong(h, -16);
             style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
             // solta: com menu do sistema e minimizar (o clique no botão da barra minimiza e restaura) e sem WS_POPUP, que
             // estoura uma conta do WindowChrome do WPF ao minimizar
             style |= _solta ? 0x00080000 | 0x00020000 : unchecked((int)0x80000000);
+            if (_mica)
+            {
+                // o Windows só pinta o Mica de verdade em janela com WS_CAPTION (sem ele fica um cinza chapado #202020). A
+                // barra de título não existe: o WindowChrome estica o conteúdo até a borda, e sem o menu do sistema o
+                // Windows não desenha os botões dele por baixo do conteúdo
+                style = (style | 0x00C00000) & ~0x00080000;
+                HwndSource.FromHwnd(h)?.AddHook(SempreAtiva);
+            }
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             _acrilico = ok;
@@ -448,12 +459,20 @@ namespace Utilo.Addons
 
         bool _acrilico;
 
+        // o Mica vira cinza chapado quando a janela perde o foco: um painel fixado ou solto continua com o tom de ativo
+        static IntPtr SempreAtiva(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
+        {
+            if (msg != 0x0086 /*WM_NCACTIVATE*/) return IntPtr.Zero;
+            tratada = true;
+            return DefWindowProc(h, msg, new IntPtr(1), new IntPtr(-1) /*sem redesenhar a moldura antiga*/);
+        }
+
         // pelo processador o WPF não desenha transparência sobre o acrílico: aí o fundo é o sólido (com o conteúdo por cima)
         // só mexe quando muda: no tema claro o Utilo já converteu esta cor, e pintar de novo a cada abertura a escureceria
         Color? _corFundo;
         void Fundo()
         {
-            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? Tokens.Superficie : Tokens.SuperficieSolida;
+            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? (_mica ? Colors.Transparent : Tokens.Superficie) : Tokens.SuperficieSolida;
             if (_corFundo == c) return;
             _corFundo = c;
             _surface.Background = Tokens.Pincel(c);
@@ -463,12 +482,13 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
-        const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
+        const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll", EntryPoint = "DefWindowProcW")] static extern IntPtr DefWindowProc(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);

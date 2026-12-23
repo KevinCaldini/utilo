@@ -32,6 +32,10 @@ namespace Utilo.Addons.Sound
         static volatile DestinoGravacao _gravacao;
 
         public static Catalogo Catalogo => _catalogo;
+        /// <summary>O Windows já foi consultado ao menos uma vez (antes disso, "sem cabo" não quer dizer nada).</summary>
+        public static bool CatalogoLido => !ReferenceEquals(_catalogo, Sound.Catalogo.Vazio);
+        /// <summary>Confere os aparelhos do Windows de novo agora.</summary>
+        public static void Reler() { _reler = true; Acordar(); }
         public static bool Visivel { get; set; }
 
         /// <summary>Aparelhos ou situação de algum cartão mudaram. Chega na linha da interface.</summary>
@@ -59,13 +63,25 @@ namespace Utilo.Addons.Sound
                     return new PedidoFonte(c.Id, c.Tipo, c.AparelhoId, c.AparelhoNome, c.Fonte, c.Programa, c.Arquivo, c.Tocando, c.Repetir, c.Taxa,
                         c.UtiloSound, c.CaboId,
                         new AjusteFonte(cala ? 0 : Db.Linear(c.Ganho), c.Mono, mic ? c.Gate : 0, mic ? c.Comp : 0,
-                            mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos, mic ? c.TeclaFalar : 0, c.TeclaFalarMods), c.Medidor);
+                            mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos), c.Medidor);
                 }).ToArray(),
                 m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(),
                     new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo), c.Medidor)).ToArray(),
                 m.Gravar.ToArray(), Visivel);
             Acordar();
+            if (Visivel) MedidorFisico.Ligar(); else MedidorFisico.Desligar();
         }
+
+        /// <summary>O aparelho físico de cada cartão de saída agora (o "Padrão do Windows" já resolvido). Qualquer linha pode chamar.</summary>
+        internal static List<(string Aparelho, Medidor Medidor)> SaidasFisicas()
+        {
+            var cat = _catalogo;
+            var r = new List<(string, Medidor)>();
+            foreach (var s in _plano?.Saidas ?? Array.Empty<PedidoSaida>())
+                r.Add((cat.Resolver(s.AparelhoId, s.AparelhoNome, false)?.Id, s.Medidor));
+            return r;
+        }
+        internal static (object, object) VersaoDasSaidas => (_plano, _catalogo);
 
         /// <summary>Algo na mesa precisa do motor mesmo com o painel fechado?</summary>
         static bool Precisa(Plano p)
@@ -98,6 +114,7 @@ namespace Utilo.Addons.Sound
         /// <summary>Solta tudo (a extensão parou). Uma gravação em andamento é fechada direito.</summary>
         public static void Parar()
         {
+            MedidorFisico.Desligar();
             Thread t;
             lock (_trava) { _parar = true; t = _controle; }
             _sinal.Set();
@@ -157,7 +174,7 @@ namespace Utilo.Addons.Sound
                         _reler = false;
                         var novo = Sound.Catalogo.Ler(en);
                         _castigo.Clear();                 // algo mudou: vale tentar já
-                        if (!novo.Igual(_catalogo)) { _catalogo = novo; Avisar(); }
+                        if (!CatalogoLido || !novo.Igual(_catalogo)) { _catalogo = novo; Avisar(); }
                     }
                     try { Conciliar(en, p); } catch (Exception ex) { Falha.Registrar(ex); }
 

@@ -71,7 +71,7 @@ namespace Utilo.Addons
                 Background = new SolidColorBrush(bgc), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
                 BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1F, 0, 0, 0) : Color.FromArgb(0x24, 255, 255, 255)),
                 Child = list, Margin = new Thickness(12), MinWidth = 150, RenderTransform = _shift, Opacity = 0,
-                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 16, ShadowDepth = 4, Direction = 270, Opacity = light ? 0.18 : 0.4 }
+                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 8, ShadowDepth = 1, Direction = 270, Opacity = light ? 0.08 : 0.16 }
             };
             Content = _box;
 

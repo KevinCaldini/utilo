@@ -496,7 +496,7 @@ namespace Utilo.Addons.Microfone
             try
             {
                 int v = 1; DwmSetWindowAttribute(h, 20, ref v, 4);         // modo escuro
-                v = 2; DwmSetWindowAttribute(h, 33, ref v, 4);             // cantos arredondados
+                v = 3; DwmSetWindowAttribute(h, 33, ref v, 4);             // canto pequeno = sombra quase nula (CLAUDE.md)
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);

@@ -166,9 +166,9 @@ namespace Utilo.Addons.Espiar
             SourceInitialized += (s, e) =>
             {
                 Handle = new WindowInteropHelper(this).Handle;
-                int on = Utilo.Addons.ThemeKit.Light ? 0 : 1, round = 2, acrylic = 3;
+                int on = Utilo.Addons.ThemeKit.Light ? 0 : 1, round = 3, acrylic = 3;
                 DwmSetWindowAttribute(Handle, 20, ref on, 4);     // modo escuro
-                DwmSetWindowAttribute(Handle, 33, ref round, 4);  // cantos arredondados
+                DwmSetWindowAttribute(Handle, 33, ref round, 4);  // canto pequeno = sombra quase nula (CLAUDE.md)
                 if (DwmSetWindowAttribute(Handle, 38, ref acrylic, 4) != 0) // fundo Acrylic (Windows 11)
                     Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
                 // sem os botões do Windows (minimizar, maximizar, X) que apareciam por cima dos nossos e não funcionavam

@@ -9,7 +9,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid>
-                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Padding="14,11,14,12">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
                             <ContentPresenter/>
                         </u:HoverBorder>
                         <!-- arquivo de áudio sendo arrastado por cima -->

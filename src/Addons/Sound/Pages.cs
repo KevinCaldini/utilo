@@ -24,12 +24,30 @@ namespace Utilo.Addons.Sound
         public static Pagina Favoritos(SoundView v) => new PaginaFavoritos(v);
         public static Pagina Categoria(SoundView v, TipoCanal t) => new PaginaCategoria(v, t);
 
-        protected Cartao Novo(Canal c) => c.Tipo switch
+        /// <summary>Altura dos cartões nas páginas que rolam (no Modo Simples eles dividem a altura da janela).</summary>
+        const double AlturaDaEntrada = 306, AlturaDaSaida = 252;
+
+        protected Cartao Novo(Canal c, bool solto = false)
         {
-            TipoCanal.Entrada => new CartaoEntrada(V, c),
-            TipoCanal.Virtual => new CartaoVirtual(V, c),
-            _ => new CartaoSaida(V, c),
-        };
+            Cartao n = c.Tipo switch
+            {
+                TipoCanal.Entrada => new CartaoEntrada(V, c),
+                TipoCanal.Virtual => new CartaoVirtual(V, c),
+                _ => new CartaoSaida(V, c),
+            };
+            if (!solto) n.Height = c.Tipo == TipoCanal.Saida ? AlturaDaSaida : AlturaDaEntrada;
+            return n;
+        }
+
+        /// <summary>"+ Adicionar novo", no cabeçalho de cada seção.</summary>
+        protected static Button Adicionar(Action clique)
+        {
+            var i = Kit.Glifo(Icone.Mais, 12); i.Margin = new Thickness(0, 1, 8, 0);
+            var b = Kit.Botao("Pill", "x", null, clique);
+            b.Content = Kit.Fila(i, new TextBlock { Text = "Adicionar novo", FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+            b.Height = 32; b.Margin = new Thickness(0);
+            return b;
+        }
 
         internal static (string Icone, string Nome) Rotulo(TipoCanal t) => t switch
         {
@@ -38,11 +56,11 @@ namespace Utilo.Addons.Sound
             _ => (Icone.Saida, "Hardware Output"),
         };
 
-        protected static Grid Cabecalho(TipoCanal t, params Button[] botoes)
+        protected static Grid Cabecalho(TipoCanal t, params UIElement[] botoes)
         {
             var (ic, nome) = Rotulo(t);
             var g = Kit.Colunas("*", "Auto");
-            g.Height = 28; g.Margin = new Thickness(2, 2, 0, 8);
+            g.Height = 32; g.Margin = new Thickness(2, 2, 0, 8);
             var i = Kit.Glifo(ic, 14); i.Margin = new Thickness(0, 1, 9, 0);
             g.Children.Add(Kit.Fila(i, new TextBlock { Text = nome, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }));
             g.Children.Add(Kit.Em(Kit.Fila(botoes), 1));
@@ -64,13 +82,12 @@ namespace Utilo.Addons.Sound
             readonly Cartao[] _c;
             public PaginaSimples(SoundView v) : base(v)
             {
-                _c = new[] { "E1", "EV1", "S1" }.Select(id => Novo(Store.Mesa.Achar(id))).ToArray();
+                _c = new[] { "E1", "EV1", "S1" }.Select(id => Novo(Store.Mesa.Achar(id), true)).ToArray();
                 Margin = new Thickness(12, 0, 12, 12);
-                var duas = new DuasColunas { VerticalAlignment = VerticalAlignment.Top };
-                duas.Children.Add(_c[0]); duas.Children.Add(_c[1]);
-                Children.Add(duas);
-                _c[2].VerticalAlignment = VerticalAlignment.Bottom;
-                Children.Add(_c[2]);
+                foreach (var h in new[] { new GridLength(1.36, GridUnitType.Star), new GridLength(6), new GridLength(1, GridUnitType.Star) }) RowDefinitions.Add(new RowDefinition { Height = h });
+                foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(6), new GridLength(1, GridUnitType.Star) }) ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+                Children.Add(_c[0]); Children.Add(Kit.Em(_c[1], 2)); Children.Add(Kit.Em(_c[2], 0, 2));
+                SetColumnSpan(_c[2], 3);
             }
             public override IEnumerable<Cartao> Cartoes => _c;
         }
@@ -89,7 +106,7 @@ namespace Utilo.Addons.Sound
                 _t = t;
                 _grade = new DuasColunas { Colunas = t == TipoCanal.Saida ? 1 : 2 };
                 foreach (var c in Store.Mesa.De(t)) _grade.Children.Add(Novo(c));
-                _mais = Kit.Botao("BotaoSeta", Icone.Mais, "Adicionar", () => V.Adicionar(t));
+                _mais = Adicionar(() => V.Adicionar(t));
                 RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition());
                 var cab = Cabecalho(t, _mais); cab.Margin = new Thickness(14, 2, 12, 8);
                 Children.Add(cab);
@@ -151,6 +168,14 @@ namespace Utilo.Addons.Sound
 
             public override IEnumerable<Cartao> Cartoes => _secoes.SelectMany(s => s.Cartoes);
 
+            /// <summary>Leva até o cartão que acabou de nascer.</summary>
+            public override void Entrar(Canal c)
+            {
+                if (_secoes.FirstOrDefault(s => s.Tipo == c.Tipo) is not { } s) return;
+                s.IrPara(c);
+                Dispatcher.BeginInvoke(() => Cartoes.FirstOrDefault(x => x.C == c)?.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+
             sealed class Secao : StackPanel
             {
                 readonly PaginaFavoritos _p;
@@ -167,9 +192,12 @@ namespace Utilo.Addons.Sound
                     _p = p; Tipo = t; _canais = canais;
                     _porPagina = t == TipoCanal.Saida ? 2 : 4;
                     _paginas = new DuasColunas[(canais.Count + _porPagina - 1) / _porPagina];
+                    var mais = Adicionar(() => p.V.Adicionar(t, true)); mais.Margin = new Thickness(0, 0, 4, 0);
+                    mais.IsEnabled = Store.Mesa.De(t).Count() < Mesa.Limite;
                     _antes = Kit.Botao("BotaoSeta", Kit.Glifo(Icone.Antes, 11), "Anteriores", () => Virar(-1));
                     _depois = Kit.Botao("BotaoSeta", Kit.Glifo(Icone.Depois, 11), "Próximos", () => Virar(1));
-                    var cab = Cabecalho(t, _antes, _depois);
+                    var cab = Cabecalho(t, mais, _antes, _depois);
+                    if (_paginas.Length == 1) _antes.Visibility = _depois.Visibility = Visibility.Collapsed;
                     Children.Add(cab); Children.Add(_palco);
                     Pagina = Math.Min(pagina, _paginas.Length - 1);
                     Mostrar(0);
@@ -183,6 +211,8 @@ namespace Utilo.Addons.Sound
                 }
 
                 void Virar(int d) { Pagina = Math.Clamp(Pagina + d, 0, _paginas.Length - 1); Suspensa.Fechar(); Mostrar(d); foreach (var c in Cartoes) c.Atualizar(); }
+
+                public void IrPara(Canal c) { int i = _canais.IndexOf(c); if (i >= 0 && i / _porPagina != Pagina) { Pagina = i / _porPagina; Mostrar(1); } }
 
                 void Mostrar(int dir)
                 {

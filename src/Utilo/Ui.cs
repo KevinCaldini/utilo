@@ -129,9 +129,9 @@ namespace Utilo
             string kind = id switch
             {
                 "lembretes" => "swing",
-                "microfone" or "sound" => "pulse",
+                "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -292,6 +292,10 @@ namespace Utilo
                             Pop(3, 14.2, 10.5, 0.2, 120);
                             Keys(Part(3, 14.2, 10.5).r, RotateTransform.AngleProperty, (0, 0), (520, 90));
                             Write(5.4, 2, 2, 160);
+                            break;
+                        case "sound": // o dial gira até o mínimo e o máximo, e o líquido desce e sobe junto com ele
+                            Keys(Part(3, 10, 10.2).r, RotateTransform.AngleProperty, (0, 0), (260, -120), (640, 92), (900, 0));
+                            Keys(Part(2, 10, 15.8).s, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.4), (680, 1.2), (960, 1));
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));

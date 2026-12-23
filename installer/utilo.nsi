@@ -2,6 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
+!include "Sections.nsh"
 
 !define APPNAME "Utilo"
 !ifndef VERSION
@@ -56,7 +57,9 @@ VIAddVersionKey "LegalCopyright" "Utilo"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchUtilo
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o Utilo agora"
 
+!define MUI_COMPONENTSPAGE_SMALLDESC
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -70,6 +73,7 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
+  Call ConferirCabo
 FunctionEnd
 
 ; abre pelo explorer (como usuário normal, sem administrador)
@@ -319,6 +323,59 @@ Section "Utilo" SecMain
   ; nunca pede para reiniciar o PC: o que ficou em uso é limpo na próxima instalação
   SetRebootFlag false
 SectionEnd
+
+; Microfone virtual do Utilo Sound: o VB-CABLE, da VB-Audio, baixado do site oficial e instalado sem mudar nada nele. Quem
+; baixa, confere a assinatura e instala é o próprio Utilo.exe (CaboVirtual.cs, o mesmo código do botão "Ativar microfone
+; virtual" do app). Nada aqui interrompe a instalação do Utilo: sem internet ou com a pergunta do Windows recusada, o Utilo
+; Sound funciona sem o microfone virtual e o botão do app continua lá.
+Section "Microfone virtual (VB-CABLE)" SecCabo
+  DetailPrint "Baixando e instalando o VB-CABLE, da VB-Audio (www.vb-cable.com)..."
+  DetailPrint "Se o Windows perguntar, confirme a instalação do driver da VB-Audio."
+  System::Call 'kernel32::SetEnvironmentVariable(t "DOTNET_DISABLE_GUI_ERRORS", t "1")'
+  ; o limite é a última garantia: o Utilo.exe já desiste sozinho em até 8 minutos
+  nsExec::Exec /TIMEOUT=540000 '"$INSTDIR\Utilo.exe" --instalar-cabo'
+  Pop $2
+  ${If} $2 == "0"
+    DetailPrint "VB-CABLE instalado."
+  ${ElseIf} $2 == "1"
+    DetailPrint "VB-CABLE instalado. Ele aparece depois que você reiniciar o PC."
+  ${Else}
+    DetailPrint "O VB-CABLE não foi instalado ($2). Dá para ativar depois, no Utilo Sound."
+  ${EndIf}
+  ClearErrors
+  SetRebootFlag false
+SectionEnd
+
+LangString DESC_SecMain ${LANG_PORTUGUESEBR} "O Utilo e o menu do botão direito."
+LangString DESC_SecCabo ${LANG_PORTUGUESEBR} "Para jogos e chamadas ouvirem o Utilo Sound. VB-CABLE, da VB-Audio (www.vb-cable.com): gratuito, com doação para quem quiser."
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} $(DESC_SecMain)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCabo} $(DESC_SecCabo)
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; já instalado, ou atualização automática (/S): a opção do VB-CABLE sai desmarcada
+Function ConferirCabo
+  ${If} ${Silent}
+    !insertmacro UnselectSection ${SecCabo}
+    Return
+  ${EndIf}
+  StrCpy $0 0
+  ${Do}
+    EnumRegKey $1 HKLM "SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}" $0
+    ${If} $1 == ""
+      ${ExitDo}
+    ${EndIf}
+    ReadRegStr $2 HKLM "SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\$1" "DriverDesc"
+    ${If} $2 == "VB-Audio Virtual Cable"
+      !insertmacro UnselectSection ${SecCabo}
+      !insertmacro SetSectionFlag ${SecCabo} ${SF_RO}
+      SectionSetText ${SecCabo} "Microfone virtual (já instalado)"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $0 $0 + 1
+  ${Loop}
+  ClearErrors
+FunctionEnd
 
 ; "Utilo.exe --limpar" devolve os arquivos da pasta oculta .caixas para a Área de Trabalho, os cursores de antes, o menu Novo
 ; e as chaves do Utilo no registro da pessoa. Precisa vir antes de apagar qualquer coisa: é o próprio Utilo que faz.

@@ -26,7 +26,7 @@
     <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
     <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
-    <Compile Include="..\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
+    <Compile Include="..\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
     <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
     <EmbeddedResource Include="SoundTheme.xaml" LogicalName="SoundTheme.xaml.txt" />
