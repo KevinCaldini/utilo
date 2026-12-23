@@ -7,43 +7,46 @@ using NAudio.CoreAudioApi;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// Põe o microfone virtual como aparelho padrão do Windows, a pedido da pessoa, e devolve o que ela usava antes. Só muda a
+    /// Põe os cabos como aparelhos padrão do Windows (geral, mídia e comunicação juntos), a pedido da pessoa, e devolve o que ela usava antes. Só muda a
     /// escolha do Windows (<see cref="AparelhoPadrao"/>), sem administrador: o microfone e o fone de verdade ficam como estão.
     /// </summary>
     static class PadroesDoWindows
     {
-        public enum Resultado { Pronto, SemCabo, Recusado, SemAparelho }
+        public enum Resultado { Pronto, SemCabo, SemHiFi, Recusado, SemAparelho }
 
         /// <summary>
-        /// A ponta certa do cabo comum: CABLE Output (microfone) ou CABLE Input (saída), com o nome que tiver. Nunca a "CABLE In
-        /// 16ch", que também aparece entre as saídas: o som mandado para ela é de outro formato.
+        /// O aparelho certo de cada lado, com o nome que tiver: a CABLE Output do VB-CABLE é o microfone e a Hi-Fi Cable Input, a
+        /// saída. Nunca a CABLE Input nem a "CABLE In 16ch": o que toca nelas entra no microfone virtual. Nulo: falta o cabo.
         /// </summary>
         public static Aparelho Ponta(Catalogo cat, bool captura)
         {
-            var c = cat.Cabos.FirstOrDefault(c => c.Nome == "CABLE") ?? cat.ResolverCabo(null);
-            return (captura ? c?.Saida : c?.Entrada) is { De16Canais: false } a ? a : null;
+            if (!captura) return cat.HiFi?.Entrada;
+            return (cat.Cabos.FirstOrDefault(c => c.Nome == Catalogo.NomeDoVbCable) ?? cat.ResolverCabo(null))?.Saida;
         }
 
-        /// <summary>O microfone virtual vira o padrão de comunicação (chamadas, Discord, Teams).</summary>
-        public static Task<Resultado> Microfone() => Por(true, (AparelhoPadrao.Chamadas, (a, i) => a.Chamada = i));
+        /// <summary>O microfone virtual vira o padrão geral, de mídia e de comunicação.</summary>
+        public static Task<Resultado> Microfone() => Por(true, (AparelhoPadrao.Geral, (a, i) => a.MicGeral = i), (AparelhoPadrao.Midia, (a, i) => a.MicMidia = i), (AparelhoPadrao.Chamadas, (a, i) => a.Chamada = i));
 
-        /// <summary>O cabo vira a saída padrão, para som geral e mídia. A de comunicação fica no fone.</summary>
-        public static Task<Resultado> Saida() => Por(false, (AparelhoPadrao.Geral, (a, i) => a.SaidaGeral = i), (AparelhoPadrao.Midia, (a, i) => a.SaidaMidia = i));
+        /// <summary>O HI-FI Cable vira a saída padrão geral, de mídia e de comunicação. Sem ele, nada muda: o VB-CABLE nunca entra no lugar.</summary>
+        public static Task<Resultado> Saida() => Por(false, (AparelhoPadrao.Geral, (a, i) => a.SaidaGeral = i), (AparelhoPadrao.Midia, (a, i) => a.SaidaMidia = i), (AparelhoPadrao.Chamadas, (a, i) => a.SaidaChamada = i));
+
+        /// <summary>Já está em tudo: geral, mídia e comunicação?</summary>
+        public static bool Definido(Catalogo cat, bool captura) => Ponta(cat, captura) is { } p && cat.PadraoDoWindows(captura)?.Id == p.Id && cat.PadraoDeChamadas(captura)?.Id == p.Id;
 
         /// <summary>Chamado pela linha da interface, que é a dona da Mesa; as conversas com o Windows vão para uma tarefa.</summary>
         static async Task<Resultado> Por(bool captura, params (int Papel, Action<PadraoAnterior, PadraoAnterior.Item> Guardar)[] papeis)
         {
             var cat = Motor.Catalogo;
-            if (Ponta(cat, captura) is not { } ponta) return Resultado.SemCabo;
+            if (Ponta(cat, captura) is not { } ponta) return captura ? Resultado.SemCabo : Resultado.SemHiFi;
             int fluxo = captura ? AparelhoPadrao.Microfone : AparelhoPadrao.Saida;
             var (existe, antes) = await Task.Run(() => (Existe(ponta.Id), papeis.Select(p => Ler(fluxo, p.Papel)).ToArray()));
-            if (!existe) return Resultado.SemCabo;
+            if (!existe) return captura ? Resultado.SemCabo : Resultado.SemHiFi;
             var guardado = Store.Mesa.Antes.Copia();
             // guarda antes de trocar: se algo falhar no meio, dá para voltar. O próprio cabo não conta como "o de antes"
             for (int i = 0; i < papeis.Length; i++)
                 if (antes[i] != null && cat.Todos.FirstOrDefault(a => a.Id == antes[i]) is { Cabo: null } velho) papeis[i].Guardar(Store.Mesa.Antes, new(velho.Id, velho.Nome));
             Store.Touch();
-            var (ok, mudou) = await Task.Run(() => (papeis.All(p => Trocar(ponta.Id, fluxo, p.Papel)), !papeis.Select(p => Ler(fluxo, p.Papel)).SequenceEqual(antes)));
+            var (ok, mudou) = await Task.Run(() => (papeis.Count(p => Trocar(ponta.Id, fluxo, p.Papel)) == papeis.Length, !papeis.Select(p => Ler(fluxo, p.Papel)).SequenceEqual(antes)));
             if (!ok && !mudou) { Store.Mesa.Antes = guardado; Store.Touch(); }      // nada saiu do lugar: não há o que restaurar
             Motor.Reler();
             return ok ? Resultado.Pronto : Resultado.Recusado;
@@ -56,9 +59,12 @@ namespace Utilo.Addons.Sound
             var r = Resultado.Pronto;
             foreach (var (item, fluxo, papel, tirar) in new (PadraoAnterior.Item, int, int, Action)[]
             {
+                (antes.MicGeral, AparelhoPadrao.Microfone, AparelhoPadrao.Geral, () => antes.MicGeral = null),
+                (antes.MicMidia, AparelhoPadrao.Microfone, AparelhoPadrao.Midia, () => antes.MicMidia = null),
                 (antes.Chamada, AparelhoPadrao.Microfone, AparelhoPadrao.Chamadas, () => antes.Chamada = null),
                 (antes.SaidaGeral, AparelhoPadrao.Saida, AparelhoPadrao.Geral, () => antes.SaidaGeral = null),
                 (antes.SaidaMidia, AparelhoPadrao.Saida, AparelhoPadrao.Midia, () => antes.SaidaMidia = null),
+                (antes.SaidaChamada, AparelhoPadrao.Saida, AparelhoPadrao.Chamadas, () => antes.SaidaChamada = null),
             })
             {
                 if (item == null) continue;

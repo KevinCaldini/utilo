@@ -331,6 +331,7 @@ namespace Utilo
                 if (!on) App.Config.Paused.Add(a.Id);
                 _app.ApplySettings();
                 RebuildUnderPanel();
+                if (on && a.Id == "sound") PrepararSom(true);
             }), "\uE7E8"));
             if (_app.Host.CanLaunch(a))
             {

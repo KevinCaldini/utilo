@@ -558,6 +558,12 @@ namespace Utilo
                 ShowHub("meusapps");
                 _hub?.ShowConfig(a);
             }))));
+            // o Utilo Sound pede a tela que instala os drivers da VB-Audio
+            AppDomain.CurrentDomain.SetData("Utilo.PrepararSom", new Action(() => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ShowHub("meusapps");
+                _hub?.PrepararSom(false);
+            }))));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {

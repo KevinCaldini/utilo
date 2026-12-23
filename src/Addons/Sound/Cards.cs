@@ -259,7 +259,7 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>
-        /// "Utilo Sound": manda o canal para o microfone virtual. Sem o VB-CABLE, ligar mostra em cima o botão que o ativa
+        /// "Utilo Sound": manda o canal para o microfone virtual. Sem o VB-CABLE, ligar mostra em cima o botão que o instala
         /// (sem travar nada); com mais de um cabo, uma lista escolhe qual.
         /// </summary>
         protected sealed class BotaoUtiloSound : Grid
@@ -322,25 +322,24 @@ namespace Utilo.Addons.Sound
     }
 
     /// <summary>
-    /// As duas pontas do microfone virtual no Windows e os nomes delas. A troca de "CABLE Input/Output" por "Utilo Sound" é do
-    /// <see cref="NomesDoCabo"/>: sozinha, uma vez, quando o cabo é visto com os nomes de fábrica, e pelos botões daqui.
+    /// Os cabos da VB-Audio no Windows e os nomes deles. A troca pelos nomes "Utilo Sound" é do <see cref="NomesDoCabo"/>:
+    /// sozinha, uma vez, quando um cabo é visto com o nome de fábrica (ou com o de uma versão antiga), e pelos botões daqui.
     /// </summary>
     static class GuiaDoCabo
     {
-        static bool _tentou, _trocando, _negado;
+        static string _tentado = "";
+        static bool _trocando, _negado;
 
-        /// <summary>O nome original desta ponta do cabo comum, se ela já usa o nosso; senão, o nosso. Nulo se não é dele.</summary>
-        public static string Nosso(Aparelho a)
-        {
-            var c = Principal();
-            string n = a == null || c == null ? null : a.Id == c.Entrada?.Id ? NomesDoCabo.Reproducao : a.Id == c.Saida?.Id ? NomesDoCabo.Microfone : null;
-            return n == null ? null : Renomeado(a) ? (a.Captura ? "CABLE Output, do VB-CABLE" : "CABLE Input, do VB-CABLE") : n;
-        }
-
-        static Cabo Principal() => Motor.Catalogo.Cabos.FirstOrDefault(c => c.Nome == "CABLE");
+        static Cabo Principal() => Motor.Catalogo.Cabos.FirstOrDefault(c => c.Nome == Catalogo.NomeDoVbCable);
         static bool Renomeado(Aparelho a) => a != null && a.Nome.StartsWith("Utilo Sound", StringComparison.OrdinalIgnoreCase);
-        static bool DeFabrica(Aparelho a) => a != null && (a.Nome.StartsWith("CABLE Input", StringComparison.Ordinal) || a.Nome.StartsWith("CABLE Output", StringComparison.Ordinal));
-        static bool Invertido(Cabo c) => NomesDoCabo.Invertido(c?.Entrada?.Nome, false) || NomesDoCabo.Invertido(c?.Saida?.Nome, true);
+
+        /// <summary>As pontas do VB-CABLE e do HI-FI Cable que estão no Windows agora.</summary>
+        static Aparelho[] Pontas()
+        {
+            var c = Principal(); var h = Motor.Catalogo.HiFi;
+            return new[] { c?.Saida, c?.Entrada, h?.Entrada, h?.Saida }.Where(a => a is { De16Canais: false }).ToArray();
+        }
+        static bool Falta(Aparelho a) => NomesDoCabo.FaltaTrocar(Ponta(a, null), a.Captura, a.HiFi);
 
         /// <summary>"CABLE Output (VB-Audio Virtual Cable)" sem o que está entre parênteses.</summary>
         public static string Ponta(Aparelho a, string padrao)
@@ -353,31 +352,33 @@ namespace Utilo.Addons.Sound
         /// <summary>A dica do "i" de um cartão, no mesmo modelo da do Solo e do Mudo. Só é refeita quando o texto muda (pode estar aberta).</summary>
         public static void Dica(FrameworkElement i, Canal canal, Cabo c)
         {
-            string mic = $"\"{Ponta(c?.Saida, "CABLE Output")}\"", som = $"\"{Ponta(c?.Entrada, "CABLE Input")}\"";
+            var hifi = Motor.Catalogo.HiFi;
             bool saida = canal.Tipo == TipoCanal.Saida;
-            string texto = saida ? "O microfone virtual liga o Utilo Sound aos outros programas, nos dois sentidos."
-                : $"Manda o som de {canal.Id} para o microfone virtual, que jogos, Discord e chamadas escutam.";
-            string discord = $"No Discord ou no jogo, escolha o microfone {mic}.";
-            var passos = c == null ? new[] { "Clique em \"Ativar microfone virtual\", no alto da tela.", saida ? "Volte aqui para ver como usar." : "Ligue o Utilo Sound neste card." }
-                : new[] { saida ? "Ligue o Utilo Sound no card do microfone ou da música." : "Ligue o Utilo Sound neste card.", discord,
-                          $"Para ouvir o PC por aqui, escolha {som} como saída do Windows e o seu fone no S1 (Dispositivo de Saída). Sem ele no S1, o som não chega ao fone." };
+            string texto = saida ? "O som do PC chega aqui pelo HI-FI Cable, separado da sua voz." : $"Manda o som de {canal.Id} para o microfone virtual, que jogos, Discord e chamadas escutam.";
+            var passos = saida ? (hifi == null ? new[] { "Em Configurações, no alto da mesa, instale o HI-FI Cable.", $"Sem ele, marque \"{CartaoSaida.PcNome}\" em Monitorar para ouvir o PC neste aparelho." }
+                    : new[] { $"Em Configurações, defina \"{Ponta(hifi.Entrada, NomesDoCabo.Reproducao)}\" como a saída do Windows.", $"Em Monitorar, marque \"{CartaoSaida.HiFiNome}\" em cada saída que deve tocar o PC." })
+                : c == null ? new[] { "Clique em \"Configurar\", no alto da tela, para instalar o microfone virtual.", "Ligue o Utilo Sound neste card." }
+                : new[] { "Ligue o Utilo Sound neste card.", $"No Discord ou no jogo, escolha o microfone \"{Ponta(c.Saida, "CABLE Output")}\"." };
             string chave = texto + string.Concat(passos);
             if (Equals(i.Tag, chave)) return;
             i.Tag = chave;
             Kit.Dica(i, "Utilo Sound", texto, passos);
         }
 
-        /// <summary>O cabo está no Windows com os nomes de fábrica, ou com os nossos invertidos por uma versão antiga: troca, uma vez por sessão, sem perguntar nada.</summary>
+        /// <summary>Um cabo está no Windows com o nome de fábrica ou de uma versão antiga, ou a CABLE In 16ch está à vista: acerta, uma vez por aparelho, sem perguntar nada.</summary>
         public static void Conferir()
         {
-            if (_tentou || Principal() is not { } c || !(DeFabrica(c.Entrada) || DeFabrica(c.Saida) || Invertido(c))) return;
+            var falta = Pontas().Where(Falta).Select(a => a.Id).ToList();
+            if (Motor.Catalogo.Todos.FirstOrDefault(a => a.De16Canais && a.Cabo == Catalogo.NomeDoVbCable) is { } extra && !NomesDoCabo.Escondeu16()) falta.Add(extra.Id);
+            string chave = string.Join("|", falta);
+            if (falta.Count == 0 || _trocando || chave == _tentado) return;
+            _tentado = chave;
             _ = Trocar(NomesDoCabo.Pedido.Automatico, null);
         }
 
         /// <summary>Com a tela informada, pode pedir a confirmação de administrador, se o Windows exigir.</summary>
         public static async Task Trocar(NomesDoCabo.Pedido pedido, SoundView v)
         {
-            _tentou = true;
             if (_trocando) return;
             _trocando = true;
             try
@@ -398,27 +399,29 @@ namespace Utilo.Addons.Sound
 
         public static void Abrir(FrameworkElement alvo, SoundView v) => Suspensa.Abrir(alvo, 320, s =>
         {
-            var c = Principal();
-            bool temNossos = Renomeado(c?.Entrada) || Renomeado(c?.Saida), temOriginais = DeFabrica(c?.Entrada) || DeFabrica(c?.Saida) || Invertido(c);
+            var pontas = Pontas(); var hifi = Motor.Catalogo.HiFi;
             s.Titulo("No Windows e no Discord");
-            s.Par(NomesDoCabo.Microfone, "CABLE Output");
-            s.Par(NomesDoCabo.Reproducao, "CABLE Input");
-            s.Nota($"No Discord e nos jogos, em Dispositivo de entrada, escolha \"{Ponta(c?.Saida, "CABLE Output")}\".");
-            s.Nota($"Com \"{Ponta(c?.Entrada, "CABLE Input")}\" como saída do Windows, o som do PC só chega ao fone pelo Dispositivo de Saída (S1). Quem ouve o microfone virtual também recebe esse som.");
-            if (c == null) return;
-            if (temOriginais)
+            foreach (var (nome, ehHiFi, captura) in new[] { (NomesDoCabo.Microfone, false, true), (NomesDoCabo.Interna, false, false), (NomesDoCabo.Reproducao, true, false) })
+                if (!ehHiFi || hifi != null) s.Par(nome, NomesDoCabo.Nomes(captura, ehHiFi).Original);
+            s.Nota($"No Discord e nos jogos, em Dispositivo de entrada, escolha \"{Ponta(Principal()?.Saida, NomesDoCabo.Microfone)}\".");
+            s.Nota($"\"{NomesDoCabo.Interna}\" é por onde o Utilo manda a sua voz. Não a escolha como saída de som do Windows." + (hifi == null ? "" : $" A saída certa é \"{Ponta(hifi.Entrada, NomesDoCabo.Reproducao)}\"."));
+            if (pontas.Length == 0) return;
+            if (pontas.Any(Falta))
             {
                 s.Titulo("Nomes no Windows");
                 s.Item("Usar os nomes do Utilo Sound", false, () => _ = Trocar(NomesDoCabo.Pedido.Utilo, v), "O Windows pode pedir uma confirmação. Reabra o Discord depois.", Kit.Glifo(Icone.Ajustes, 14));
                 if (_negado)
                 {
                     s.Nota("O Windows não deixou trocar. Dá para renomear em Som: abra o aparelho, clique em Renomear e cole o nome.");
-                    s.Item("Copiar o nome da Entrada", false, () => Copiar(NomesDoCabo.Microfone), null, Kit.Glifo(Icone.Copiar, 14));
-                    s.Item("Copiar o nome da Saída", false, () => Copiar(NomesDoCabo.Reproducao), null, Kit.Glifo(Icone.Copiar, 14));
+                    foreach (var a in pontas.Where(Falta))
+                    {
+                        string novo = NomesDoCabo.Nomes(a.Captura, a.HiFi).Nosso;
+                        s.Item($"Copiar \"{novo}\"", false, () => Copiar(novo), "Para " + Ponta(a, null), Kit.Glifo(Icone.Copiar, 14));
+                    }
                     s.Item("Abrir Som no Windows", false, () => Externo.Abrir("ms-settings:sound"), null, Kit.Glifo(Icone.Ajustes, 14));
                 }
             }
-            else if (temNossos)
+            else if (pontas.Any(Renomeado))
                 s.Item("Voltar aos nomes da VB-Audio", false, () => _ = Trocar(NomesDoCabo.Pedido.Originais, v), null, Kit.Glifo(Icone.Voltar, 14));
         }, true);
 

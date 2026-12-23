@@ -17,7 +17,7 @@ namespace Utilo.Addons.Sound
         /// <summary>O que cada cartão pede, sem nenhuma ligação com os objetos da interface.</summary>
         sealed record PedidoFonte(string Id, TipoCanal Tipo, string AparelhoId, string AparelhoNome, FonteVirtual Fonte, string Programa, string Caminho,
                                   string Arquivo, int Vez, bool Tocando, bool Repetir, int Taxa, bool UtiloSound, string Cabo, AjusteFonte Ajuste, Medidor Medidor);
-        sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, bool OuvirPc, AjusteSaida Ajuste, Medidor Medidor);
+        sealed record PedidoSaida(string Id, string AparelhoId, string AparelhoNome, string[] Monitora, bool OuvirPc, bool OuvirHiFi, AjusteSaida Ajuste, Medidor Medidor);
         sealed record Plano(PedidoFonte[] Fontes, PedidoSaida[] Saidas, string[] Gravar, bool Visivel);
 
         const string ChaveGravacao = "gravacao";
@@ -65,7 +65,7 @@ namespace Utilo.Addons.Sound
                         new AjusteFonte(cala ? 0 : Db.Linear(c.Ganho), c.Mono, mic ? c.Gate : 0, mic ? c.Comp : 0,
                             mic ? 0 : c.Graves, mic ? 0 : c.Medios, mic ? 0 : c.Agudos), c.Medidor);
                 }).ToArray(),
-                m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(), c.OuvirPc,
+                m.De(TipoCanal.Saida).Select(c => new PedidoSaida(c.Id, c.AparelhoId, c.AparelhoNome, c.Monitora.ToArray(), c.OuvirPc, c.OuvirHiFi,
                     new AjusteSaida(c.Mudo ? 0 : Db.Linear(c.Ganho), c.Mono, c.Eq, c.Graves, c.Medios, c.Agudos, c.Modo, Db.Linear(c.Teto)), c.Medidor)).ToArray(),
                 m.Gravar.ToArray(), Visivel);
             // "Utilo Sound" desligado cala na hora, sem esperar a linha de controle (que pode estar esperando um aparelho fechar)
@@ -96,7 +96,7 @@ namespace Utilo.Addons.Sound
             if (p == null) return false;
             if (p.Visivel || _gravarEm != null || WindowsNoCabo(p)) return true;
             bool Tem(string id) => p.Fontes.Any(f => f.Id == id && TemOrigem(f));
-            return p.Fontes.Any(f => f.UtiloSound && TemOrigem(f)) || p.Saidas.Any(s => s.AparelhoId != null && (s.Monitora.Any(Tem) || QuerOPc(_catalogo, s)));
+            return p.Fontes.Any(f => f.UtiloSound && TemOrigem(f)) || p.Saidas.Any(s => s.AparelhoId != null && (s.Monitora.Any(Tem) || QuerOPc(_catalogo, s) || QuerOHiFi(_catalogo, s)));
         }
 
         static bool TemOrigem(PedidoFonte f) => f.Tipo == TipoCanal.Entrada || f.Fonte == FonteVirtual.Cabo ? f.AparelhoId != null
@@ -174,6 +174,7 @@ namespace Utilo.Addons.Sound
                 avisos.DeviceAdded += (_, __) => Reler();
                 avisos.DeviceRemoved += (_, __) => Reler();
                 avisos.DefaultDeviceChanged += (_, __) => Reler();
+                avisos.PropertyValueChanged += (_, e) => { if (e.PropertyKey.formatId == FormatoDoAparelho) Reler(); };     // mudaram a taxa nas propriedades
                 _reler = true;
                 long ocioso = 0;
                 while (!_parar)
@@ -210,6 +211,9 @@ namespace Utilo.Addons.Sound
                 lock (_trava) if (_controle == Thread.CurrentThread) _controle = null;
             }
         }
+
+        /// <summary>PKEY_AudioEngine_DeviceFormat: o "Formato padrão" da aba Avançado.</summary>
+        static readonly Guid FormatoDoAparelho = new("f19f064d-082c-4e27-bc73-6882a1bb8e4c");
 
         static bool Faltando => _castigo.Count > 0;
 
@@ -259,7 +263,16 @@ namespace Utilo.Addons.Sound
                 fontes = fontes.Append(pc).ToArray();
             }
             else Situar(MedidorDoPc, Situacao.Parado);
-            // o Windows tocando no cabo: esse som vai para o primeiro cartão de saída
+            // "Saída do PC (HI-FI Cable)": também uma captura só, seja uma saída ou sejam dez
+            var ouvemHiFi = saidas.Where(s => LevaOHiFi(cat, s, origem)).Select(s => s.Id).ToHashSet();
+            if (ouvemHiFi.Count > 0)
+            {
+                string ponta = cat.HiFi.Saida.Id;
+                origem[IdDoHiFi] = new Origem("hifi|" + ponta, () => new FonteCaptura(ponta) { Chave = IdDoHiFi, Medidor = MedidorDoHiFi }, Sound.Catalogo.NomeHiFi, new HashSet<string> { cat.HiFi.Entrada.Id });
+                fontes = fontes.Append(Pedido(IdDoHiFi, FonteVirtual.Cabo, 1, MedidorDoHiFi)).ToArray();
+            }
+            else Situar(MedidorDoHiFi, Situacao.Parado);
+            // o Windows tocando no VB-CABLE (sem o HI-FI Cable): esse som vai para o primeiro cartão de saída
             var travessia = p == null ? null : Atravessar(en, cat, fontes, saidas, origem);
             if (travessia != null)
             {
@@ -282,10 +295,12 @@ namespace Utilo.Addons.Sound
                     if (!origem.TryGetValue(s.Monitora[i], out var o) || o.Chave == null) continue;
                     if (a.Cabo != null && a.Cabo == o.Cabo) continue;                    // o cabo ouviria a si mesmo
                     if (o.TocaEm != null && o.TocaEm.Contains(a.Id)) { repetido.Add(s.Monitora[i]); continue; }  // já se ouve ali: dobraria o som
+                    if (ouvemHiFi.Contains(s.Id) && (o.Cabo == Sound.Catalogo.NomeHiFi || o.TocaEm?.Contains(cat.HiFi.Entrada.Id) == true)) { repetido.Add(s.Monitora[i]); continue; }   // já vem na saída do PC
                     if (ouvemPc.Contains(s.Id) && o.TocaEm?.Contains(padrao.Id) == true) { repetido.Add(s.Monitora[i]); continue; }   // já vem no áudio do PC
                     lista.Add((s.Monitora[i], i));
                 }
                 if (ouvemPc.Contains(s.Id)) lista.Add((IdDoPc, s.Monitora.Length));
+                if (ouvemHiFi.Contains(s.Id)) lista.Add((IdDoHiFi, s.Monitora.Length));
                 if (travessia != null && travessia.Saidas.TryGetValue(s.Id, out var dela)) foreach (var id in dela) lista.Add((id, s.Monitora.Length));
                 if (lista.Count == 0) { Situar(s.Medidor, Situacao.Parado); continue; }
                 string k = "saida|" + s.Id + "|" + a.Id;
@@ -433,8 +448,31 @@ namespace Utilo.Addons.Sound
 
         static bool LevaOPc(Catalogo cat, PedidoSaida s, Aparelho padrao, Dictionary<string, Origem> origem) =>
             padrao is { Cabo: null } && QuerOPc(cat, s) && cat.Resolver(s.AparelhoId, s.AparelhoNome, false) != null
-            // um cartão "Todo o áudio do computador" já leva o mesmo som a esta saída, com os ajustes dele
-            && !s.Monitora.Any(id => origem.TryGetValue(id, out var o) && o.Chave?.StartsWith("tudo|", StringComparison.Ordinal) == true);
+            && !JaLevaTudo(s, origem);
+
+        /// <summary>Um cartão "Todo o áudio do computador" já leva o mesmo som a esta saída, com os ajustes dele.</summary>
+        static bool JaLevaTudo(PedidoSaida s, Dictionary<string, Origem> origem) =>
+            s.Monitora.Any(id => origem.TryGetValue(id, out var o) && o.Chave?.StartsWith("tudo|", StringComparison.Ordinal) == true);
+
+        // ---------------- "Saída do PC (HI-FI Cable)" ----------------
+
+        const string IdDoHiFi = "hifi";
+        /// <summary>O nível e a situação da captura do HI-FI Cable, uma só para todas as saídas.</summary>
+        public static readonly Medidor MedidorDoHiFi = new();
+
+        /// <summary>
+        /// Marcado? Com o Windows tocando no HI-FI Cable, "Todo o áudio do PC" é este mesmo som e vem por aqui, sem uma segunda
+        /// escuta. Só vale para aparelho de verdade: mandado a uma ponta de cabo, o som voltaria ao PC ou entraria no microfone.
+        /// </summary>
+        static bool QuerOHiFi(Catalogo cat, PedidoSaida s)
+        {
+            if (!(s.OuvirHiFi || s.OuvirPc && cat.WindowsNoHiFi) || s.AparelhoId == null) return false;
+            return !CatalogoLido || cat.HiFi?.Saida != null && cat.Resolver(s.AparelhoId, s.AparelhoNome, false) is not { Cabo: not null };
+        }
+
+        static bool LevaOHiFi(Catalogo cat, PedidoSaida s, Dictionary<string, Origem> origem) =>
+            cat.HiFi?.Saida != null && QuerOHiFi(cat, s) && cat.Resolver(s.AparelhoId, s.AparelhoNome, false) != null
+            && !(cat.WindowsNoHiFi && JaLevaTudo(s, origem));
 
         static Origem Descobrir(MMDeviceEnumerator en, Catalogo cat, PedidoFonte f, Plano p)
         {

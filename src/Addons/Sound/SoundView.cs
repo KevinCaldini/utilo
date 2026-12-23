@@ -113,7 +113,7 @@ namespace Utilo.Addons.Sound
             _gaveta = new RecorderDrawer(this);
             _configuracoes = new GavetaDeConfiguracoes();
             foreach (var g in new Gaveta[] { _gaveta, _configuracoes }) { g.Fechou += () => Abrir(null); corpo.Children.Add(g); }
-            _cabo = new FaixaDoCabo(this);
+            _cabo = new FaixaDoCabo();
             Children.Add(Kit.Em(_cabo, 0, 1));
             Children.Add(Kit.Em(corpo, 0, 2));
 
@@ -134,7 +134,6 @@ namespace Utilo.Addons.Sound
             Motor.Terminou -= Terminou;
             _quadros.Stop();
             _gaveta.Soltar();
-            _cabo.Soltar();
         }
 
         // ---------------- janela ----------------
@@ -244,7 +243,6 @@ namespace Utilo.Addons.Sound
             _gaveta.Atualizar();
             _configuracoes.Atualizar();
             _cabo.Atualizar();
-            GuiaDoCabo.Conferir();
         }
 
         void Terminou(string id)

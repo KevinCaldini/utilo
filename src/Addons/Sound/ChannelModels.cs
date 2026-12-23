@@ -68,6 +68,8 @@ namespace Utilo.Addons.Sound
         public List<string> Monitora { get; set; } = new();
         /// <summary>Toca aqui também tudo o que o Windows toca na saída padrão dele.</summary>
         public bool OuvirPc { get; set; }
+        /// <summary>Toca aqui também o que o Windows toca no HI-FI Cable ("Utilo Sound - Saída").</summary>
+        public bool OuvirHiFi { get; set; }
 
         /// <summary>Tocando agora (arquivo). Não é guardado: o Utilo nunca abre tocando sozinho.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public bool Tocando { get; set; }
@@ -171,11 +173,15 @@ namespace Utilo.Addons.Sound
     public sealed class PadraoAnterior
     {
         public sealed record Item(string Id, string Nome);
+        // um por papel do Windows (geral, mídia e comunicação), em cada sentido. "Chamada" é a do microfone
+        public Item MicGeral { get; set; }
+        public Item MicMidia { get; set; }
         public Item Chamada { get; set; }
         public Item SaidaGeral { get; set; }
         public Item SaidaMidia { get; set; }
+        public Item SaidaChamada { get; set; }
         internal PadraoAnterior Copia() => (PadraoAnterior)MemberwiseClone();
-        [System.Text.Json.Serialization.JsonIgnore] public bool Vazio => Chamada == null && SaidaGeral == null && SaidaMidia == null;
+        [System.Text.Json.Serialization.JsonIgnore] public bool Vazio => (MicGeral ?? MicMidia ?? Chamada ?? SaidaGeral ?? SaidaMidia ?? SaidaChamada) == null;
     }
 
     /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
@@ -191,6 +197,10 @@ namespace Utilo.Addons.Sound
         public double? Y { get; set; }
         /// <summary>A pessoa fechou o convite do microfone virtual.</summary>
         public bool SemCabo { get; set; }
+        /// <summary>A pessoa fechou o convite do HI-FI Cable.</summary>
+        public bool SemHiFi { get; set; }
+        /// <summary>O Windows já tocava no HI-FI Cable na última vez (veja <see cref="LigarHiFi"/>).</summary>
+        public bool WindowsNoHiFi { get; set; }
         /// <summary>O que o Gravador grava (ids dos cartões) e o formato ("wav" ou "mp3").</summary>
         public List<string> Gravar { get; set; } = new() { "E1", "EV1" };
         public string FormatoGravacao { get; set; } = "wav";
@@ -238,6 +248,21 @@ namespace Utilo.Addons.Sound
                 mudou = true;
             }
             return mudou;
+        }
+
+        /// <summary>
+        /// A saída do Windows acabou de virar o HI-FI Cable e nenhuma saída o ouve: marca a primeira que tem um aparelho de
+        /// verdade, senão o PC ficaria mudo. É só na troca: se a pessoa desmarcar depois, fica desmarcado.
+        /// </summary>
+        public bool LigarHiFi(Catalogo cat)
+        {
+            if (cat.PadraoDoWindows(false) is not { } padrao || padrao.HiFi == WindowsNoHiFi) return false;    // sem padrão: ainda não se sabe
+            if (!padrao.HiFi) { WindowsNoHiFi = false; return true; }
+            var saidas = De(TipoCanal.Saida).Where(s => cat.Resolver(s.AparelhoId, s.AparelhoNome, false) is { Cabo: null }).ToList();
+            bool Tudo(Canal s) => s.Monitora.Any(id => Achar(id) is { Fonte: FonteVirtual.Sistema, Tipo: TipoCanal.Virtual });
+            if (saidas.Count == 0) return false;
+            if (!saidas.Any(s => s.OuvirHiFi || s.OuvirPc || Tudo(s))) saidas[0].OuvirHiFi = true;
+            return WindowsNoHiFi = true;
         }
 
         /// <summary>Apaga o cartão e tudo o que apontava para ele. O primeiro de cada tipo não sai.</summary>

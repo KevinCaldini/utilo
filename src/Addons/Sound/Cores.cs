@@ -123,6 +123,7 @@ namespace Utilo.Addons.Sound
                 0xF52B2B2B => Hex(0xF7FAFAFA),              // pergunta por cima de um cartão
                 0xFF2B2B2B => Hex(0xFFF3F3F3),              // gaveta e fundo sem Mica
                 0xFF2C2C2C => Hex(0xFFF9F9F9),              // listas suspensas
+                0xFFF2C661 => Hex(0xFF8A5A00),              // texto de atenção: âmbar escuro, para dar leitura no branco
                 _ => ThemeKit.ToLight(c),
             };
         }

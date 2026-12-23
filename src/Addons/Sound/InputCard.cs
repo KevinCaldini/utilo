@@ -44,13 +44,16 @@ namespace Utilo.Addons.Sound
 
         Aparelho Aparelho => Motor.Catalogo.Resolver(C.AparelhoId, C.AparelhoNome, true);
         protected override object Explicacao() => NoMesmoCabo ? _dobrada ??= Kit.Dica("A sua voz pode sair dobrada",
-                "O cabo virtual gratuito é um só. Com ele também como saída de som do Windows, a sua voz entra no som do PC: gravações de tela e chamadas podem ouvi-la duas vezes.",
-                "No Windows, deixe a saída de som no seu fone ou caixa. Dá para voltar em Configurações, no alto da mesa.",
-                $"No Dispositivo de Saída, abra Monitorar e marque \"{CartaoSaida.PcNome}\" para ouvir o PC em outro aparelho.")
+                $"O Windows está tocando em \"{GuiaDoCabo.Ponta(Motor.Catalogo.PadraoDoWindows(false), NomesDoCabo.Interna)}\", o mesmo cabo que leva a sua voz ao Discord e aos jogos. Quem ouve o microfone virtual recebe o som do PC junto.",
+                "Em Configurações, no alto da mesa, defina o HI-FI Cable como saída de som.",
+                "Ou escolha o seu fone ou caixa como saída no Windows.")
             : Aparelho is { Bluetooth: true } ? Bluetooth.Porque : null;
         ToolTip _dobrada;
 
-        /// <summary>O microfone vai para o mesmo cabo em que o Windows toca tudo: quem grava o som do PC grava a voz junto.</summary>
+        /// <summary>
+        /// O microfone vai para o mesmo cabo em que o Windows toca tudo. É a rede de segurança de quem escolheu a CABLE Input como
+        /// saída: com o HI-FI Cable, um fone ou uma caixa, some sozinho (sempre lido do estado de agora, nada fica guardado).
+        /// </summary>
         bool NoMesmoCabo => C.UtiloSound && C.AparelhoId != null && Motor.Catalogo.PadraoDoWindows(false)?.Cabo is { } dele && Motor.Catalogo.ResolverCabo(C.CaboId)?.Nome == dele;
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>

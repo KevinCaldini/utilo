@@ -223,6 +223,7 @@ namespace Utilo
                         var err = await _app.InstallAddon(a);
                         if (err != null) { Toast(err); Fill(); return; }
                         AfterChange();
+                        if (a.Id == "sound") PrepararSom(true);
                     };
                 }
                 else if (a.ShowUpdate)

@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
@@ -9,11 +11,18 @@ using Microsoft.Win32;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// O nome com que o VB-CABLE aparece no Windows, no Discord e nos jogos: "CABLE Output", o microfone que se escolhe no
-    /// Discord, vira "Utilo Sound - Entrada", e "CABLE Input", que aparece entre as saídas do Windows, "Utilo Sound - Saída".
-    /// A VB-Audio dá os nomes do ponto de vista do cabo; os nossos são do ponto de vista de quem escolhe. É o mesmo campo que "Renomear" muda nas Configurações de Som: só o nome que o
-    /// Windows guarda para o aparelho. O driver da VB-Audio e a assinatura dele não são tocados, e o nome da VB-Audio
-    /// continua à vista entre parênteses, posto pelo próprio Windows.
+    /// Os nomes com que os cabos da VB-Audio aparecem no Windows, no Discord e nos jogos. A VB-Audio dá os nomes do ponto de
+    /// vista do cabo; os nossos são do ponto de vista de quem escolhe:
+    ///
+    ///   VB-CABLE     CABLE Output (gravação)          Utilo Sound - Entrada      o microfone do Discord e dos jogos
+    ///   VB-CABLE     CABLE Input (reprodução)         Utilo Sound - Não usar     por onde o Utilo manda a voz; não é caixa de som
+    ///   HI-FI Cable  Hi-Fi Cable Input (reprodução)   Utilo Sound - Saída        a saída de som do Windows
+    ///   HI-FI Cable  Hi-Fi Cable Output (gravação)    Utilo Sound - Retorno PC   de onde o Utilo pega o som do PC
+    ///
+    /// É o mesmo campo que "Renomear" muda nas Configurações de Som: só o nome que o Windows guarda para o aparelho. Os drivers
+    /// da VB-Audio e a assinatura deles não são tocados, e o nome da VB-Audio continua à vista entre parênteses, posto pelo
+    /// próprio Windows. Os quatro ficam sempre ATIVOS: o Windows não deixa tocar nem gravar em aparelho desativado. Só a
+    /// "CABLE In 16ch", que não serve para nada aqui, é desativada (veja <see cref="Esconder16"/>).
     ///
     /// Com administrador, usa o caminho documentado (IMMDevice::OpenPropertyStore para escrita). Sem, usa a interface do
     /// painel de Som do Windows, que não é documentada: por isso a troca roda sempre em outro processo
@@ -23,20 +32,45 @@ namespace Utilo.Addons
     {
         /// <summary>O microfone virtual (captura): o que se escolhe como dispositivo de entrada no Discord e nos jogos.</summary>
         public const string Microfone = "Utilo Sound - Entrada";
-        /// <summary>A ponta de reprodução: a que aparece entre as saídas do Windows e recebe a mixagem.</summary>
+        /// <summary>A ponta de reprodução do VB-CABLE: recebe a mixagem que sai no microfone. Não é para escolher no Windows.</summary>
+        public const string Interna = "Utilo Sound - Não usar";
+        /// <summary>A ponta de reprodução do HI-FI Cable: a saída de som do Windows.</summary>
         public const string Reproducao = "Utilo Sound - Saída";
+        /// <summary>A ponta de captura do HI-FI Cable: o som do PC, que o Utilo leva às saídas.</summary>
+        public const string Retorno = "Utilo Sound - Retorno PC";
         public const string Argumento = "--nomes-do-cabo";
 
         /// <summary>Automatico: dá os nomes do Utilo, a não ser que a pessoa já tenha pedido os originais de volta.</summary>
         public enum Pedido { Automatico, Utilo, Originais }
         public enum Resultado { Trocado = 0, NadaAFazer = 1, Falhou = 2, SemPermissao = 5 }
 
-        // Fluxo: 0 = reprodução, 1 = captura. "Trocado" é o nome que as primeiras versões davam, com as pontas invertidas
-        static readonly (int Fluxo, string Original, string Novo, string Trocado)[] Pontas =
-            { (0, "CABLE Input", Reproducao, Microfone), (1, "CABLE Output", Microfone, Reproducao) };
+        /// <summary>Fluxo: 0 = reprodução, 1 = captura. "Antigos": os nomes que versões anteriores deram a esta ponta.</summary>
+        sealed record Ponta(int Fluxo, bool HiFi, string Original, string Novo, params string[] Antigos)
+        {
+            public bool Trocavel(string nome) => nome != null && (nome.Equals(Original, StringComparison.OrdinalIgnoreCase) || Array.IndexOf(Antigos, nome) >= 0);
+        }
+        static readonly Ponta[] Pontas =
+        {
+            new(0, false, "CABLE Input", Interna, Reproducao, Microfone), new(1, false, "CABLE Output", Microfone, Reproducao),
+            new(0, true, "Hi-Fi Cable Input", Reproducao), new(1, true, "Hi-Fi Cable Output", Retorno),
+        };
 
-        /// <summary>Esta ponta está com o nome da outra, posto por uma versão antiga?</summary>
-        public static bool Invertido(string nome, bool captura) => nome != null && nome.StartsWith(Pontas[captura ? 1 : 0].Trocado, StringComparison.Ordinal);
+        /// <summary>Esta ponta está com o nome de fábrica ou com o de uma versão antiga do Utilo? "Nome" sem o que o Windows põe entre parênteses.</summary>
+        public static bool FaltaTrocar(string nome, bool captura, bool hifi)
+        {
+            foreach (var p in Pontas) if (p.Fluxo == (captura ? 1 : 0) && p.HiFi == hifi) return p.Trocavel(nome);
+            return false;
+        }
+
+        /// <summary>O nome nosso e o de fábrica desta ponta.</summary>
+        public static (string Nosso, string Original) Nomes(bool captura, bool hifi)
+        {
+            foreach (var p in Pontas) if (p.Fluxo == (captura ? 1 : 0) && p.HiFi == hifi) return (p.Novo, p.Original);
+            return default;
+        }
+
+        /// <summary>O Utilo já desativou alguma "CABLE In 16ch"? Se ela está à vista de novo, foi a pessoa que quis.</summary>
+        public static bool Escondeu16() { using var k = Registry.CurrentUser.OpenSubKey(Chave); return k?.GetValue(Valor16) != null; }
 
         // ---------------- quem pede (o Utilo aberto, o desinstalador) ----------------
 
@@ -56,7 +90,7 @@ namespace Utilo.Addons
                 try { await p.WaitForExitAsync(limite.Token).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (!comoAdministrador) { p.Kill(); throw; }   // preso: não fica para trás
                 if (Enum.IsDefined((Resultado)p.ExitCode)) return (Resultado)p.ExitCode;
-                Falha.Registrar(new InvalidOperationException($"Nomes do VB-CABLE: o ajudante caiu (0x{p.ExitCode:X8})"));
+                Falha.Registrar(new InvalidOperationException($"Nomes dos cabos: o ajudante caiu (0x{p.ExitCode:X8})"));
             }
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223 /*ERROR_CANCELLED*/) { return Resultado.SemPermissao; }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or OperationCanceledException or InvalidOperationException) { Falha.Registrar(ex); }
@@ -65,7 +99,7 @@ namespace Utilo.Addons
 
         // ---------------- o ajudante ----------------
 
-        const string Chave = @"Software\Utilo", Valor = "NomesDoCabo";
+        const string Chave = @"Software\Utilo", Valor = "NomesDoCabo", Valor16 = "Cabo16chDesativado", ChaveOriginais = Chave + @"\NomesOriginais";
 
         /// <summary>"Utilo.exe --nomes-do-cabo Pedido": troca, confere e devolve o código de saída.</summary>
         public static int Executar(string pedido)
@@ -88,32 +122,107 @@ namespace Utilo.Addons
             var r = Resultado.NadaAFazer;
             try
             {
-                foreach (var (fluxo, original, novo, trocado) in Pontas)
-                {
-                    string de = nossos ? original : novo, para = nossos ? novo : original;   // "trocado" vale nos dois sentidos
-                    if (en.EnumAudioEndpoints(fluxo, 1 /*DEVICE_STATE_ACTIVE*/, out var lista) < 0) continue;
-                    try
-                    {
-                        Marshal.ThrowExceptionForHR(lista.GetCount(out uint n));
-                        for (uint i = 0; i < n; i++)
+                foreach (var fluxo in new[] { 0, 1 })
+                    foreach (var (d, id) in Ativos(en, fluxo))
+                        try
                         {
-                            if (lista.Item(i, out var d) < 0) continue;
-                            try
-                            {
-                                // só o cabo comum da VB-Audio e só com o nome esperado: um nome que a pessoa deu fica como está
-                                var atual = Ler(d, Nome);
-                                if (atual != de && atual != trocado || Ler(d, Placa) is not { } placa || !placa.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase)) continue;
-                                var deu = Renomear(d, atual, para);
-                                if (deu > r || r == Resultado.NadaAFazer) r = deu;
-                            }
-                            finally { Marshal.ReleaseComObject(d); }
+                            // só os cabos da VB-Audio e só com um nome esperado: um nome que a pessoa deu fica como está
+                            var placa = Ler(d, Placa); var atual = Ler(d, Nome);
+                            bool hifi = CaboVirtual.EhHiFi(placa);
+                            if (atual == null || placa?.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase) != true || !hifi && !placa.Contains("Virtual Cable", StringComparison.OrdinalIgnoreCase)) continue;
+                            var p = Array.Find(Pontas, x => x.Fluxo == fluxo && x.HiFi == hifi);
+                            if (nossos ? !p.Trocavel(atual) : atual != p.Novo && Array.IndexOf(p.Antigos, atual) < 0) continue;
+                            if (nossos && atual.Equals(p.Original, StringComparison.OrdinalIgnoreCase)) GuardarOriginal(id, atual);
+                            var deu = Renomear(d, atual, nossos ? p.Novo : Original(id) ?? p.Original);
+                            if (deu > r || r == Resultado.NadaAFazer) r = deu;
                         }
-                    }
-                    finally { Marshal.ReleaseComObject(lista); }
-                }
+                        finally { Marshal.ReleaseComObject(d); }
+                // o que não der certo aqui não atrapalha os nomes: a entrada de 16 canais só fica à vista
+                try { if (nossos) Esconder16(en); else Devolver16(en); }
+                catch (Exception ex) when (ex is COMException or InvalidCastException) { Falha.Registrar(ex); }
             }
             finally { Marshal.ReleaseComObject(en); }
             return r;
+        }
+
+        /// <summary>Os aparelhos ativos deste fluxo. Quem recebe solta cada um.</summary>
+        static List<(IMMDevice Aparelho, string Id)> Ativos(IMMDeviceEnumerator en, int fluxo)
+        {
+            var r = new List<(IMMDevice, string)>();
+            if (en.EnumAudioEndpoints(fluxo, ATIVO, out var lista) < 0) return r;
+            try
+            {
+                Marshal.ThrowExceptionForHR(lista.GetCount(out uint n));
+                for (uint i = 0; i < n; i++)
+                    if (lista.Item(i, out var d) >= 0) { if (d.GetId(out var id) >= 0) r.Add((d, id)); else Marshal.ReleaseComObject(d); }
+            }
+            finally { Marshal.ReleaseComObject(lista); }
+            return r;
+        }
+
+        // o nome de fábrica exato de cada aparelho, para voltar a ele
+        static void GuardarOriginal(string id, string nome) { using var k = Registry.CurrentUser.CreateSubKey(ChaveOriginais); k.SetValue(id, nome); }
+        static string Original(string id) { using var k = Registry.CurrentUser.OpenSubKey(ChaveOriginais); return k?.GetValue(id) as string; }
+
+        // ---------------- a CABLE In 16ch ----------------
+
+        const uint ATIVO = 1;   // DEVICE_STATE_ACTIVE
+
+        /// <summary>
+        /// Desativa no Windows a "CABLE In 16ch", uma entrada extra dos pacotes novos do VB-CABLE que só confunde. Uma vez só: se
+        /// a pessoa a ligar de novo, fica ligada. Se ela estiver em uso como padrão, não mexe. Depois confere que as duas pontas
+        /// do microfone virtual continuam ativas; se alguma caiu junto, desfaz.
+        /// </summary>
+        static void Esconder16(IMMDeviceEnumerator en)
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(Chave);
+            if (k.GetValue(Valor16) != null) return;
+            string alvo = null;
+            var pontas = new List<string>();
+            foreach (var fluxo in new[] { 0, 1 })
+                foreach (var (d, id) in Ativos(en, fluxo))
+                    try
+                    {
+                        if (Ler(d, Placa)?.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase) != true) continue;
+                        if (fluxo == 0 && Eh16Canais(Ler(d, Nome))) alvo = id; else pontas.Add(id);
+                    }
+                    finally { Marshal.ReleaseComObject(d); }
+            if (alvo == null || pontas.Count < 2) return;
+            for (int papel = 0; papel < 3; papel++) if (AparelhoPadrao.Ler(AparelhoPadrao.Saida, papel) == alvo) return;
+
+            if (Mostrar(alvo, false) is var hr && hr < 0) { Falha.Registrar(new COMException("CABLE In 16ch: o Windows não deixou desativar", hr)); return; }
+            k.SetValue(Valor16, alvo);
+            Thread.Sleep(400);
+            if (pontas.TrueForAll(p => Estado(en, p) == ATIVO)) return;
+            Falha.Registrar(new InvalidOperationException("CABLE In 16ch: o microfone virtual caiu junto; desfeito"));
+            Mostrar(alvo, true);
+        }
+
+        /// <summary>Liga de novo a que o Utilo desativou (desinstalação ou nomes originais de volta).</summary>
+        static void Devolver16(IMMDeviceEnumerator en)
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(Chave);
+            if (k.GetValue(Valor16) is not string id) return;
+            // sem ela no Windows (o VB-CABLE foi removido), não há o que devolver
+            if (Estado(en, id) is { } e && e != ATIVO && Mostrar(id, true) is var hr && hr < 0) { Falha.Registrar(new COMException("CABLE In 16ch: o Windows não deixou ligar de novo", hr)); return; }
+            k.DeleteValue(Valor16, false);
+        }
+
+        internal static bool Eh16Canais(string nome) => nome != null && Dezesseis.IsMatch(nome);
+        static readonly Regex Dezesseis = new(@"\b16\s*ch", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        static uint? Estado(IMMDeviceEnumerator en, string id)
+        {
+            if (en.GetDevice(id, out var d) < 0 || d == null) return null;
+            try { return d.GetState(out uint e) < 0 ? null : e; }
+            finally { Marshal.ReleaseComObject(d); }
+        }
+
+        static int Mostrar(string id, bool sim)
+        {
+            var pol = (IPolicyConfig)new PolicyConfigClient();
+            try { return pol.SetEndpointVisibility(id, sim ? 1 : 0); }
+            finally { Marshal.ReleaseComObject(pol); }
         }
 
         static Resultado Renomear(IMMDevice d, string de, string para)
@@ -204,6 +313,8 @@ namespace Utilo.Addons
         interface IMMDeviceEnumerator
         {
             [PreserveSig] int EnumAudioEndpoints(int fluxo, uint estados, out IMMDeviceCollection lista);
+            void GetDefaultAudioEndpoint();
+            [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice d);
         }
 
         [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -219,6 +330,7 @@ namespace Utilo.Addons
             void Activate();
             [PreserveSig] int OpenPropertyStore(uint modo, out IPropertyStore s);
             [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+            [PreserveSig] int GetState(out uint estado);
         }
 
         [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -231,13 +343,15 @@ namespace Utilo.Addons
             [PreserveSig] int Commit();
         }
 
-        // a mesma do CaboVirtual.cs, com os dois métodos de propriedade (o segundo argumento: 0 = propriedades do aparelho, 1 = efeitos)
+        // a mesma do AparelhoPadrao.cs, com os dois métodos de propriedade e o de ativar ou desativar (o segundo argumento: 0 = propriedades do aparelho, 1 = efeitos)
         [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IPolicyConfig
         {
             void M1(); void M2(); void M3(); void M4(); void M5(); void M6(); void M7(); void M8();
             [PreserveSig] int GetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, int efeitos, ref PROPERTYKEY k, out PROPVARIANT v);
             [PreserveSig] int SetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, int efeitos, ref PROPERTYKEY k, ref PROPVARIANT v);
+            void SetDefaultEndpoint();
+            [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id, int visivel);
         }
     }
 }

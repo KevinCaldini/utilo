@@ -12,6 +12,9 @@ namespace Utilo.Addons.Sound
     /// cabo e não toca em lugar nenhum. O motor o leva sozinho ao primeiro Dispositivo de Saída (S1) com um aparelho de
     /// verdade, e aos que marcaram "Todo o áudio do PC", com o volume, o equalizador e o limitador dele, também com o painel fechado.
     ///
+    /// É a rede de segurança de quem não tem o HI-FI Cable e escolheu o VB-CABLE como saída. Com o HI-FI Cable não há travessia: o
+    /// som do PC vem dele, para as saídas que marcaram "Saída do PC (HI-FI Cable)".
+    ///
     /// Dois caminhos, para nunca haver eco nem som dobrado:
     /// - o Utilo não toca nada no cabo: ouve a outra ponta dele (CABLE Output), que é exatamente o que entrou;
     /// - o Utilo também toca no cabo (um microfone com "Utilo Sound" ligado): a outra ponta traria a voz da pessoa de volta
@@ -31,7 +34,7 @@ namespace Utilo.Addons.Sound
         static VolumeDoCabo _volumeDoCabo;
 
         /// <summary>O Windows está tocando no cabo e há uma saída escolhida (mesmo desligada agora: ela pode voltar).</summary>
-        static bool WindowsNoCabo(Plano p) => _catalogo.PadraoDoWindows(false)?.Cabo != null && p.Saidas.Any(s => s.AparelhoId != null);
+        static bool WindowsNoCabo(Plano p) => _catalogo.PadraoDoWindows(false) is { Cabo: not null, HiFi: false } && p.Saidas.Any(s => s.AparelhoId != null);
 
         /// <summary>O som desta fonte chega ao cabo pelo Utilo? (Um programa que já toca lá não é mandado de novo: dobraria.)</summary>
         static bool VaiAoCabo(PedidoFonte f, Origem o, Cabo c) =>
@@ -48,7 +51,7 @@ namespace Utilo.Addons.Sound
             Travessia Preparar()
             {
                 var padrao = cat.PadraoDoWindows(false);
-                if (padrao?.Cabo == null) return null;
+                if (padrao?.Cabo == null || padrao.HiFi) return null;      // o HI-FI Cable só vai a quem marcou
                 var aparelhos = saidas.Select(s => (Saida: s, Aparelho: cat.Resolver(s.AparelhoId, s.AparelhoNome, false))).ToList();
                 bool Vivo(string id) => origem.TryGetValue(id, out var o) && o.Chave != null;
                 bool JaLeva(PedidoSaida s) => s.Monitora.Any(id => Vivo(id) && origem[id].Cabo == padrao.Cabo);

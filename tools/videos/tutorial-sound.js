@@ -33,9 +33,10 @@
       e: (t, s) => { const q = v => Math.round(v * 2) / 2; s.grav = q(4 * ease(t, 1.2, 2.6)); s.med = q(3 * ease(t, 3.5, 4.8)); s.agu = q(-2.5 * ease(t, 5.8, 7)); s.sobGrav = t > .9 && t < 3.2; s.sobMed = t > 3.2 && t < 5.4; s.sobAgu = t > 5.4; } },
     { ti: 'Dispositivo de Saída', tx: 'Seu fone ou suas caixas. As barras L e R mostram o volume do lado esquerdo e do direito, e o EQ liga os ajustes de graves, médios e agudos.', foco: [12, 326, 836, 220], z: 1.18, m: [[0, 660, 292], [1.2, 320, 440], [4.4, 320, 440], [5.4, 266, 520], [20, 266, 520]], q: [5.8, 7.2],
       e: (t, s) => { s.eq = 1 - abre(t, 5.8, 7.2); } },
-    { ti: 'Monitorar', tx: 'Marque o que você quer ouvir nesta saída. Só o EV1 toca a música sem a sua voz. Todo o áudio do PC traz o que o Windows toca em outro aparelho.', foco: [672, 364, 174, 176], z: 1.6, c: [650, 430], m: [[0, 266, 520], [1.2, 750, 519], [2.4, 750, 519], [3.2, 704, 447], [20, 704, 447]], q: [1.6, 3.8],
-      e: (t, s) => { s.monitora = t < 3.8 ? 'E1, EV1' : 'EV1'; s.sobMon = t > 1.1 && t < 2.6; },
-      por: t => lista(676, 368, 159, 130, abre(t, 1.65, 99), D.tx(688, 387, 'Ouvir nesta saída', 11.5, '#A8A8A8', 'start', 600) + caixinha(688, 401, false) + D.tx(714, 414, 'Todo o áudio do PC', 12.5) + (t > 3 ? '<rect x="680" y="429" width="151" height="30" rx="4" fill="#ffffff14"/>' : '') + caixinha(688, 435, t < 3.8) + D.tx(714, 448, 'E1  Microfone', 12.5) + caixinha(688, 468, true) + D.tx(714, 481, 'EV1  Música', 12.5)) },
+    { ti: 'Monitorar', tx: 'Marque o que você quer ouvir nesta saída. Saída do PC traz o som do Windows, separado da sua voz, em quantas saídas você quiser.', foco: [604, 330, 242, 210], z: 1.5, c: [630, 420], m: [[0, 266, 520], [1.2, 750, 519], [2.4, 750, 519], [3.2, 704, 447], [20, 704, 447]], q: [1.6, 3.8],
+      e: (t, s) => { s.monitora = t < 3.8 ? 'PC, E1, EV1' : 'PC, EV1'; s.sobMon = t > 1.1 && t < 2.6; },
+      por: t => lista(608, 334, 227, 164, abre(t, 1.65, 99), D.tx(620, 353, 'Ouvir nesta saída', 11.5, '#A8A8A8', 'start', 600) + (t > 3 ? '<rect x="612" y="429" width="219" height="30" rx="4" fill="#ffffff14"/>' : '')
+        + [['Saída do PC (HI-FI Cable)', true], ['Todo o áudio do PC (WASAPI)', false], ['E1  Microfone', t < 3.8], ['EV1  Música', true]].map(([nome, on], i) => caixinha(620, 367 + i * 34, on) + D.tx(646, 380 + i * 34, nome, 12.5)).join('')) },
     { ti: 'Mandar para jogos e chamadas', tx: 'Ligue o botão Utilo Sound nos cards que os outros devem ouvir: o microfone, a música ou os dois.', foco: [296, 262, 123, 48], z: 1.3, c: [430, 200], m: [[0, 704, 447], [1.2, 350, 288], [2.6, 350, 288], [4, 770, 288], [20, 770, 288]], q: [1.7, 4.5],
       focoEm: t => t < 3.2 ? [296, 262, 123, 48] : [717, 262, 123, 48],
       e: (t, s) => { s.liga = EO(P(t, 1.7, 1.85)); s.ligaV = EO(P(t, 4.5, 4.65)); s.sobUs = t > 1 && t < 3; s.sobUsV = t > 3.8; } },
@@ -50,16 +51,18 @@
         ${g > 0 ? D.bt(634, 146, 98, 32, 'Pausar', 0) + D.bt(738, 146, 98, 32, 'Parar', 1) : D.bt(634, 146, 202, 32, 'Gravar', 1)}
         ${D.bt(634, 190, 106, 28, '', 0)}${D.tx(644, 208.500, 'E1, EV1')}${D.seta(724, 202)}${D.bt(746, 190, 43, 28, 'WAV', mp3 ? 0 : 1)}${D.bt(793, 190, 43, 28, 'MP3', mp3 ? 1 : 0)}
         ${D.tx(626, 258, 'Gravações', 12, '#A8A8A8', 'start', 600)}${item(268, 'Gravação 22-12-2026 21h10')}${item(314, 'Gravação 21-12-2026 19h42')}</g></g>`; } },
-    { ti: 'Configurações', tx: 'A engrenagem mostra o microfone e a saída de som padrão do Windows e troca os dois com um clique. Restaurar volta ao que era antes.', foco: [612, 44, 246, 512], z: 1.12, c: [560, 279], m: [[0, 735, 162], [1.2, 729, 21], [2.2, 729, 21], [3.4, 735, 218], [20, 735, 218]], q: [1.5, 4],
+    { ti: 'Configurações', tx: 'A engrenagem mostra a entrada e a saída padrão do Windows e troca cada uma com um clique, no geral e na comunicação. Restaurar volta ao que era antes.', foco: [612, 44, 246, 512], z: 1.12, c: [560, 279], m: [[0, 735, 162], [1.2, 729, 21], [2.2, 729, 21], [3.4, 735, 246], [20, 735, 246]], q: [1.5, 4],
       e: (t, s) => { s.sobConf = t > 1 && t < 2.5; s.conf = EO(P(t, 1.5, 1.65)); s.liga = s.ligaV = 1; },
       por: t => { const v = EO(P(t, 1.55, 1.85)); if (v <= 0) return ''; const feito = t > 4.1;
-        const padrao = (y, g, nome, valor) => D.risco(g, 632, y + 3) + D.tx(660, y + 9, nome, 10.5, '#A8A8A8') + D.tx(660, y + 24, valor, 11.5, '#F2F2F2');
-        const nota = ['O cabo gratuito é um só. Com o Utilo Sound', 'ligado no microfone, deixe a saída no seu', 'fone para a voz não sair dobrada.'].map((l, i) => D.tx(634, 294 + i * 14, l, 10, '#A8A8A8')).join('');
+        const padrao = (y, g, nome, valor) => D.risco(g, 632, y + 11) + D.tx(660, y + 9, nome, 10.5, '#A8A8A8') + D.tx(660, y + 24, valor, 11.5, '#F2F2F2') + D.tx(660, y + 38, 'Padrão geral e de comunicação', 10, '#A8A8A8');
+        const nota = (y, ...linhas) => linhas.map((l, i) => D.tx(634, y + i * 14, l, 10, '#A8A8A8')).join('');
+        const duas = (y, t1, sob) => D.bt(634, y, 202, 40, '', 0, sob) + D.tx(735, y + 17, t1, 11.5, '#F2F2F2', 'middle') + D.tx(735, y + 31, '(geral + comunicação)', 11.5, '#F2F2F2', 'middle');
         return `<g clip-path="url(#cf)"><clipPath id="cf"><rect x="0" y="42" width="860" height="516"/></clipPath><g transform="translate(${(1 - v) * 250},0)"><rect x="612" y="42" width="248" height="516" fill="#262B3B"/><path d="M612.500,42 V558" stroke="#ffffff18"/>${D.tx(626, 68, 'Configurações', 14, '#F2F2F2', 'start', 600)}${D.tx(626, 90, 'Dispositivos padrão do Windows', 11.5, '#A8A8A8', 'start', 600)}
-        <rect x="622.5" y="98.500" width="225" height="88" rx="6" fill="#ffffff0f" stroke="#ffffff17"/>${padrao(108, D.G.mic, 'Microfone de comunicação', feito ? 'Utilo Sound - Entrada' : 'HyperX Quadcast')}<path d="M633,142.500 H837" stroke="#ffffff14"/>${padrao(150, D.G.fone, 'Saída de som', 'Fone WH-1000XM4')}
-        <rect x="622.5" y="194.500" width="225" height="218" rx="6" fill="#ffffff0f" stroke="#ffffff17"/><g opacity="${feito ? .5 : 1}">${D.bt(634, 204, 202, 28, 'Definir microfone como padrão', 0, t > 3.1 && !feito)}</g>${D.bt(634, 240, 202, 28, 'Definir saída de som como padrão', 0)}${nota}
-        <g opacity="${feito ? 1 : .5}">${D.bt(634, 334, 202, 28, 'Restaurar padrão anterior', 0)}</g>${D.bt(634, 370, 202, 28, 'Configurações de som do Windows', 0)}</g></g>`; } },
-    { ti: 'Modo avançado', tx: 'Mostra as abas com mais cards. A estrela põe um card nos Favoritos, e Adicionar novo cria outro dentro de cada categoria.', foco: [0, 42, W, 516], z: .92, c: [430, 279], m: [[0, 735, 218], [1.2, 160, 22], [2, 160, 22], [3.2, 26, 156], [3.8, 26, 156], [5, 792, 116], [5.8, 792, 116], [6.8, 330, 478], [20, 330, 478]], q: [1.5, 3.5, 5.4],
+        <rect x="622.5" y="98.500" width="225" height="112" rx="6" fill="#ffffff0f" stroke="#ffffff17"/>${padrao(105, D.G.mic, 'Entrada atual', feito ? 'Utilo Sound - Entrada' : 'HyperX Quadcast')}<path d="M633,154.500 H837" stroke="#ffffff14"/>${padrao(160, D.G.fone, 'Saída atual', 'Utilo Sound - Saída')}
+        <rect x="622.5" y="217.500" width="225" height="248" rx="6" fill="#ffffff0f" stroke="#ffffff17"/><g opacity="${feito ? .5 : 1}">${duas(227, 'Definir microfone como padrão', t > 3.1 && !feito)}</g>${nota(283, 'Com o Utilo Sound desligado no card do', 'microfone, os programas ouvem silêncio.')}
+        <g opacity=".5">${duas(308, 'Definir saída como padrão')}</g>${nota(364, 'O PC passa a tocar em "Utilo Sound -', 'Saída", separado da sua voz.')}
+        ${D.bt(634, 389, 202, 28, 'Restaurar padrão anterior', 0)}${D.bt(634, 425, 202, 28, 'Abrir som do Windows', 0)}</g></g>`; } },
+    { ti: 'Modo avançado', tx: 'Mostra as abas com mais cards. A estrela põe um card nos Favoritos, e Adicionar novo cria outro dentro de cada categoria.', foco: [0, 42, W, 516], z: .92, c: [430, 279], m: [[0, 735, 246], [1.2, 160, 22], [2, 160, 22], [3.2, 26, 156], [3.8, 26, 156], [5, 792, 116], [5.8, 792, 116], [6.8, 330, 478], [20, 330, 478]], q: [1.5, 3.5, 5.4],
       e: (t, s) => { s.av = EO(P(t, 1.5, 1.65)); s.sobAv = t > 1 && t < 2.3; s.liga = s.ligaV = 1; }, avancado: t => [t > 1.55 ? EO(P(t, 1.55, 1.8)) : 0, t > 3.5 ? EO(P(t, 3.5, 3.75)) : 0, t > 5.4, t > 6.6] },
     { ti: 'Pronto!', tx: 'Para rever este vídeo, clique em Tutorial, ao lado de Modo avançado. Passe o mouse sobre um botão para ver o que ele faz.', foco: [192, 4, 88, 34], z: 1.5, c: [270, 150], m: [[0, 420, 300], [1.4, 240, 24], [20, 240, 24]], e: (t, s) => { s.sobI = t > 1.2; s.liga = s.ligaV = 1; } },
   ];
@@ -94,7 +97,7 @@
     // cada capítulo parte de como o anterior deixou a tela
     if (n > 1) { s.gate = n > 4 ? 6 : 0; s.comp = n > 4 ? 4 : 0; s.grav = n > 8 ? 4 : 0; s.med = n > 8 ? 3 : 0; s.agu = n > 8 ? -2.5 : 0; s.compFx *= s.comp / 4; }
     if (n > 5) s.mono = 1;
-    if (n > 10) s.monitora = 'EV1';
+    if (n > 10) s.monitora = 'PC, EV1';
     c.e?.(t, s);
     s.sai = clamp((n > 5 ? s.mus : Math.max(s.mus, s.voz)) + .02);
     // a janela: a câmera vai de um foco ao outro e, parada, tudo flutua de leve

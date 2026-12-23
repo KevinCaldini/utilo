@@ -6,61 +6,73 @@ using System.Windows.Controls;
 
 namespace Utilo.Addons.Sound
 {
-    /// <summary>Configurações: os aparelhos padrão do Windows, vistos e trocados sem sair da mesa.</summary>
+    /// <summary>Configurações: os aparelhos padrão do Windows, vistos e trocados sem sair da mesa, e o estado do HI-FI Cable.</summary>
     sealed class GavetaDeConfiguracoes : Gaveta
     {
-        readonly TextBlock _mic = Valor(), _som = Valor(), _aviso;
-        readonly Button _porMic, _porSom, _voltar;
+        readonly TextBlock _mic = Valor(), _som = Valor(), _micPapel = Fraco(), _somPapel = Fraco(), _notaSom, _taxas, _aviso;
+        readonly Button _porMic, _porSom, _voltar, _instalar;
+        readonly StackPanel _acertar = new();
+        CaboVirtual.Estado _hifi = CaboVirtual.Estado.Instalado;
         bool _ocupada;
 
         public GavetaDeConfiguracoes()
         {
             var p = new StackPanel { Margin = new Thickness(12, 0, 12, 0) };
-            var tit = Kit.Texto("Dispositivos padrão do Windows", "Section"); tit.Margin = new Thickness(4, 2, 0, 6);
-            p.Children.Add(tit);
+            p.Children.Add(Secao("Dispositivos padrão do Windows"));
 
-            var agora = Kit.Estilo(new Border(), "Card");
-            var linhas = new StackPanel(); agora.Child = linhas;
-            linhas.Children.Add(Linha(Icone.Microfone, "Microfone de comunicação", _mic));
-            var risco = Kit.Divisor(); risco.Margin = new Thickness(0, 10, 0, 10); linhas.Children.Add(risco);
-            linhas.Children.Add(Linha(Icone.Saida, "Saída de som", _som));
-            p.Children.Add(agora);
+            p.Children.Add(Cartao(Linha(Icone.Microfone, "Entrada atual", _mic, _micPapel), Risco(), Linha(Icone.Saida, "Saída atual", _som, _somPapel)));
 
-            _porMic = Acao("Definir microfone como padrão de comunicação", () => Fazer(PadroesDoWindows.Microfone, "Pronto. As chamadas passam a ouvir o microfone virtual."));
-            _porSom = Acao("Definir saída de som como padrão", () => Fazer(PadroesDoWindows.Saida, TemFone() ? "Pronto. O som do PC passa pelo Utilo Sound até o seu Dispositivo de Saída." : "Pronto. Para ouvir o PC, escolha o seu fone no Dispositivo de Saída."));
+            _porMic = Acao("Definir microfone como padrão\n(geral + comunicação)", () => Fazer(PadroesDoWindows.Microfone, "Pronto. Os programas passam a ouvir o microfone virtual."));
+            _porSom = Acao("Definir saída como padrão\n(geral + comunicação)", () => Fazer(PadroesDoWindows.Saida, TemFone() ? "Pronto. O som do PC passa pelo Utilo Sound até as saídas que marcarem \"" + CartaoSaida.HiFiNome + "\"." : "Pronto. Para ouvir o PC, escolha o seu fone no Dispositivo de Saída."));
+            _instalar = Acao("Instalar o HI-FI Cable", Preparo.Abrir);
             _voltar = Acao("Restaurar padrão anterior", () => Fazer(PadroesDoWindows.Restaurar, "Pronto. O Windows voltou aos aparelhos de antes."));
-            _aviso = Kit.Texto("", "Aviso"); _aviso.FontSize = 11.5; _aviso.TextWrapping = TextWrapping.Wrap; _aviso.Margin = new Thickness(2, 2, 2, 10); _aviso.Visibility = Visibility.Collapsed;
+            _aviso = Aviso(); _notaSom = Nota("");
+            var abrir = Acao("Abrir configurações de som do Windows", SomDoWindows); abrir.Margin = new Thickness(0);
+            p.Children.Add(Cartao(_porMic, Nota("Com o Utilo Sound desligado no card do microfone, os programas ouvem silêncio."), _porSom, _notaSom, _instalar, _voltar, _aviso, abrir));
 
-            var trocar = Kit.Estilo(new Border(), "Card");
-            var c = new StackPanel(); trocar.Child = c;
-            c.Children.Add(_porMic); c.Children.Add(_porSom);
-            c.Children.Add(Cores.Pintar(new TextBlock
-            {
-                Text = "O cabo gratuito é um só. Com o Utilo Sound ligado no microfone, a sua voz entra também no som do PC e pode sair dobrada nas gravações.\n"
-                     + $"O mais seguro é deixar a saída no seu fone e marcar \"{CartaoSaida.PcNome}\" no Monitorar do Dispositivo de Saída.",
-                FontSize = 11.5, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 2, 2, 12),
-            }, TextBlock.ForegroundProperty, Tokens.TextoFraco));
-            c.Children.Add(_voltar);
-            c.Children.Add(_aviso);
-            var abrir = Acao("Abrir configurações de som do Windows", () => Externo.Abrir("ms-settings:sound")); abrir.Margin = new Thickness(0);
-            c.Children.Add(abrir);
-            p.Children.Add(trocar);
+            // o HI-FI Cable não converte taxas: as duas pontas têm de estar iguais
+            _taxas = Nota("");
+            _acertar.Children.Add(Aviso("As duas precisam da mesma taxa, por exemplo 48000 Hz. Diferentes, o som sai na velocidade errada ou falhando.\nNo painel de Som, abra as Propriedades de cada uma e troque o Formato padrão na aba Avançado."));
+            _acertar.Children.Add(Acao("Abrir o painel de Som", () => Externo.Abrir("control.exe", "mmsys.cpl")));
+            var outra = Acao("Abrir configurações de som do Windows", SomDoWindows); outra.Margin = new Thickness(0); _acertar.Children.Add(outra);
+            _cartaoDasTaxas = new StackPanel(); _cartaoDasTaxas.Children.Add(Secao("HI-FI Cable")); _cartaoDasTaxas.Children.Add(Cartao(_taxas, _acertar));
+            p.Children.Add(_cartaoDasTaxas);
 
             var g = new Grid();
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition());
             g.Children.Add(Topo("Configurações")); g.Children.Add(Kit.Em(Rolagem(p), 0, 1));
             Child = g;
         }
+        readonly StackPanel _cartaoDasTaxas;
 
+        static void SomDoWindows() => Externo.Abrir("ms-settings:sound");
+        static TextBlock Secao(string t) { var x = Kit.Texto(t, "Section"); x.Margin = new Thickness(4, 2, 0, 6); return x; }
+        static Border Risco() { var r = Kit.Divisor(); r.Margin = new Thickness(0, 10, 0, 10); return r; }
         static TextBlock Valor() => new() { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+        static TextBlock Fraco() => Cores.Pintar(new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
+        static TextBlock Nota(string t) { var x = Fraco(); x.Text = t; x.LineHeight = 16; x.Margin = new Thickness(2, 0, 2, 12); return x; }
+        static TextBlock Aviso(string t = null)
+        {
+            var x = Kit.Texto(t ?? "", "Aviso"); x.FontSize = 11.5; x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(2, 2, 2, 10);
+            if (t == null) x.Visibility = Visibility.Collapsed; else x.Tag = "atencao";
+            return x;
+        }
 
-        static Grid Linha(string icone, string nome, TextBlock valor)
+        static Border Cartao(params UIElement[] itens)
+        {
+            var b = Kit.Estilo(new Border(), "Card");
+            var s = new StackPanel(); foreach (var i in itens) s.Children.Add(i);
+            b.Child = s;
+            return b;
+        }
+
+        static Grid Linha(string icone, string nome, TextBlock valor, TextBlock papel)
         {
             var g = Kit.Colunas("28", "*");
             var i = Kit.Glifo(icone, 15); i.HorizontalAlignment = HorizontalAlignment.Left;
             var t = new StackPanel();
-            t.Children.Add(Cores.Pintar(new TextBlock { Text = nome, FontSize = 11.5 }, TextBlock.ForegroundProperty, Tokens.TextoFraco));
-            t.Children.Add(valor);
+            var rotulo = Fraco(); rotulo.Text = nome;
+            t.Children.Add(rotulo); t.Children.Add(valor); t.Children.Add(papel);
             g.Children.Add(i); g.Children.Add(Kit.Em(t, 1));
             return g;
         }
@@ -85,7 +97,8 @@ namespace Utilo.Addons.Sound
             Avisar(r switch
             {
                 PadroesDoWindows.Resultado.Pronto => pronto,
-                PadroesDoWindows.Resultado.SemCabo => "O microfone virtual não está no Windows agora. Ative-o pela faixa no alto da mesa ou confira nas configurações de som.",
+                PadroesDoWindows.Resultado.SemCabo => "O microfone virtual não está no Windows agora. Instale o VB-CABLE ou confira nas configurações de som.",
+                PadroesDoWindows.Resultado.SemHiFi => _hifi == CaboVirtual.Estado.SemVersao ? "Nada foi trocado: o HI-FI Cable não funciona neste PC." : "Nada foi trocado: esta saída precisa do HI-FI Cable.",
                 PadroesDoWindows.Resultado.SemAparelho => "O aparelho de antes não está ligado. Conecte-o e tente de novo, ou escolha outro nas configurações de som.",
                 _ => "O Windows não deixou trocar por aqui. Dá para escolher nas configurações de som.",
             }, r != PadroesDoWindows.Resultado.Pronto);
@@ -104,13 +117,44 @@ namespace Utilo.Addons.Sound
         {
             if (!Aberta) return;
             var cat = Motor.Catalogo;
-            Aparelho mic = cat.MicrofoneDeChamada, som = cat.PadraoDoWindows(false);
-            _mic.Text = Nomes.Curto(mic?.Nome) ?? "Nenhum"; _mic.ToolTip = mic?.Nome;
-            _som.Text = Nomes.Curto(som?.Nome) ?? "Nenhuma"; _som.ToolTip = som?.Nome;
-            // já é o padrão: não há o que fazer. Sem o cabo o botão continua vivo e explica o que falta
-            _porMic.IsEnabled = !_ocupada && !(mic != null && mic.Id == PadroesDoWindows.Ponta(cat, true)?.Id);
-            _porSom.IsEnabled = !_ocupada && !(som != null && som.Id == PadroesDoWindows.Ponta(cat, false)?.Id);
+            Mostrar(cat, true, _mic, _micPapel); Mostrar(cat, false, _som, _somPapel);
+            // já é o padrão em tudo: não há o que fazer. Sem o cabo o botão continua vivo e explica o que falta
+            _porMic.IsEnabled = !_ocupada && !PadroesDoWindows.Definido(cat, true);
+            _porSom.IsEnabled = !_ocupada && !PadroesDoWindows.Definido(cat, false);
             _voltar.IsEnabled = !_ocupada && !Store.Mesa.Antes.Vazio;
+
+            if (cat.HiFi != null) Situar(CaboVirtual.Estado.Instalado);
+            else Task.Run(() => CaboVirtual.Ver(CaboVirtual.Driver.HiFi)).ContinueWith(t => { if (t.IsCompletedSuccessfully) Dispatcher.BeginInvoke(() => Situar(t.Result)); else Falha.Registrar(t.Exception); });
+
+            int entra = cat.HiFi?.Entrada.Taxa ?? 0, sai = cat.HiFi?.Saida?.Taxa ?? 0;
+            _cartaoDasTaxas.Visibility = entra > 0 && sai > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _taxas.Text = entra == sai ? $"Entrada e saída na mesma taxa: {entra} Hz." : $"Taxas diferentes: \"{GuiaDoCabo.Ponta(cat.HiFi?.Entrada, "")}\" em {entra} Hz e \"{GuiaDoCabo.Ponta(cat.HiFi?.Saida, "")}\" em {sai} Hz.";
+            _taxas.Margin = new Thickness(2, 0, 2, entra == sai ? 0 : 8);
+            _acertar.Visibility = cat.TaxasDiferentes ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>O aparelho padrão e em que papéis ele está: o Windows guarda o geral e o de comunicação separados.</summary>
+        static void Mostrar(Catalogo cat, bool captura, TextBlock valor, TextBlock papel)
+        {
+            Aparelho geral = cat.PadraoDoWindows(captura), chamada = cat.PadraoDeChamadas(captura);
+            valor.Text = Nome(geral, "Nenhuma"); valor.ToolTip = geral?.Nome;
+            papel.Visibility = geral == null && chamada == null ? Visibility.Collapsed : Visibility.Visible;
+            papel.Text = geral?.Id == chamada?.Id ? "Padrão geral e de comunicação" : "Só padrão geral. Comunicação: " + Nome(chamada, "nenhuma");
+        }
+        static string Nome(Aparelho a, string sem) => a?.Cabo != null ? GuiaDoCabo.Ponta(a, sem) : Nomes.Curto(a?.Nome) ?? sem;
+
+        /// <summary>O que dizer sobre o HI-FI Cable embaixo do botão da saída.</summary>
+        void Situar(CaboVirtual.Estado e)
+        {
+            _hifi = e;
+            _instalar.Visibility = e == CaboVirtual.Estado.Falta ? Visibility.Visible : Visibility.Collapsed;
+            _notaSom.Text = e switch
+            {
+                CaboVirtual.Estado.Instalado => $"O PC passa a tocar em \"{GuiaDoCabo.Ponta(Motor.Catalogo.HiFi?.Entrada, NomesDoCabo.Reproducao)}\", separado da sua voz.",
+                CaboVirtual.Estado.Reiniciar => "O HI-FI Cable foi instalado. Reinicie o PC para o Windows mostrar a saída.",
+                CaboVirtual.Estado.SemVersao => $"O HI-FI Cable não tem versão para PCs ARM64. Deixe a saída no seu fone e marque \"{CartaoSaida.PcNome}\" em Monitorar.",
+                _ => $"Precisa do HI-FI Cable. Sem ele, deixe a saída no seu fone e marque \"{CartaoSaida.PcNome}\" em Monitorar.",
+            };
         }
     }
 }

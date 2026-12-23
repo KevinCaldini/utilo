@@ -78,9 +78,14 @@ namespace Utilo.Addons.Sound
             }, true));
             _monitorar = Kit.Botao("Caixa", "", null, () => Suspensa.Abrir(_monitorar, 270, s =>
             {
+                var cat = Motor.Catalogo;
+                if (cat.HiFi?.Saida != null || C.OuvirHiFi)
+                    s.Marcar(null, HiFiNome, C.OuvirHiFi, sim => { C.OuvirHiFi = sim; Mudou(); V.Sincronizar(null); },
+                        C.AparelhoId == null ? "Escolha antes o aparelho deste card" : cat.WindowsNoHiFi ? "O som do Windows, separado da sua voz" : "Defina a saída de som em Configurações para ouvir aqui",
+                        C.OuvirHiFi || C.AparelhoId != null && Aparelho?.Cabo == null);
                 s.Marcar(null, PcNome, C.OuvirPc, sim => { C.OuvirPc = sim; Mudou(); V.Sincronizar(null); },
-                    JaTocaOPc ? JaToca : C.AparelhoId == null ? "Escolha antes o aparelho deste card" : "Tudo o que toca em " + (Nomes.Curto(Motor.Catalogo.PadraoDoWindows(false)?.Nome) ?? "nenhuma saída"),
-                    C.OuvirPc || !JaTocaOPc && C.AparelhoId != null);
+                    JaTocaOPc ? JaToca : C.AparelhoId == null ? "Escolha antes o aparelho deste card" : cat.WindowsNoHiFi ? "É o mesmo som da opção de cima" : "Tudo o que toca em " + (Nomes.Curto(Motor.Catalogo.PadraoDoWindows(false)?.Nome) ?? "nenhuma saída"),
+                    C.OuvirPc || !JaTocaOPc && C.AparelhoId != null && !cat.WindowsNoHiFi);
                 bool algum = false;
                 foreach (var (tipo, titulo) in new[] { (TipoCanal.Entrada, Pagina.Rotulo(TipoCanal.Entrada).Nome), (TipoCanal.Virtual, Pagina.Rotulo(TipoCanal.Virtual).Nome) })
                 {
@@ -102,7 +107,7 @@ namespace Utilo.Addons.Sound
             }, true));
             Kit.Dica(_monitorar, "Monitorar", "Escolha quais microfones ou entradas virtuais você quer ouvir neste fone ou caixa.",
                 "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping.",
-                $"Marque \"{PcNome}\" para ouvir aqui também o que o Windows toca em outro aparelho.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
+                $"Marque \"{HiFiNome}\" para ouvir o PC. Dá para marcar em quantas saídas quiser.", $"Sem o HI-FI Cable, use \"{PcNome}\" para ouvir aqui o que o Windows toca em outro aparelho.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
             // a barra de baixo: cinco botões da mesma largura, alinhados entre si
             var barra = Kit.Colunas("*", "6", "*", "6", "*", "6", "*", "6", "*");
             barra.Margin = new Thickness(0, 12, 0, 0);
@@ -120,6 +125,8 @@ namespace Utilo.Addons.Sound
 
         protected override UIElement[] Extras() => new UIElement[] { _info = Info(V) };
 
+        /// <summary>O som do PC pelo HI-FI Cable: uma captura só, dividida por todas as saídas que marcarem.</summary>
+        internal const string HiFiNome = "Saída do PC (HI-FI Cable)";
         /// <summary>O som do PC direto do Windows, sem cabo virtual nem cartão de Entrada Virtual.</summary>
         internal const string PcNome = "Todo o áudio do PC (WASAPI)";
         const string JaToca = "Já está tocando como saída padrão do Windows";
@@ -168,7 +175,11 @@ namespace Utilo.Addons.Sound
         {
             var bt = NoBluetooth();
             if (bt is (_, true)) return bt.Value;
+            if (Aparelho is { HiFi: true }) return ("Este é o cabo do som do PC: escolha o seu fone", true);
             if (Aparelho?.Cabo != null && (C.Monitora.Count > 0 || C.OuvirPc)) return ("Vai para quem ouve o microfone virtual", true);
+            bool ouveHiFi = C.OuvirHiFi || C.OuvirPc && Motor.Catalogo.WindowsNoHiFi;
+            if (ouveHiFi && Motor.Catalogo.TaxasDiferentes) return ("HI-FI Cable com taxas diferentes: veja Configurações", true);
+            if (ouveHiFi && Motor.MedidorDoHiFi.Situacao == Sound.Situacao.Erro) return ("O Windows não liberou o HI-FI Cable", true);
             if (C.OuvirPc && JaTocaOPc) return (JaToca, false);
             if (C.OuvirPc && Motor.MedidorDoPc.Situacao == Sound.Situacao.Erro) return ("O Windows não liberou o áudio do PC", true);
             return bt ?? (null, false);
@@ -179,13 +190,14 @@ namespace Utilo.Addons.Sound
                 .Select(e => (Motor.Catalogo.Resolver(e.AparelhoId, e.AparelhoNome, true), e.Medidor.Taxa, e.Id)));
 
         protected override object Explicacao() => NoBluetooth() is (_, true) ? Bluetooth.Porque
-            : Aparelho?.Cabo != null ? "Este aparelho é o próprio cabo virtual: o que estiver marcado no Monitorar\nsai no microfone virtual, mesmo com o botão Utilo Sound desligado." : null;
+            : Aparelho is { Cabo: not null, HiFi: false } ? "Este aparelho é o próprio cabo virtual: o que estiver marcado no Monitorar\nsai no microfone virtual, mesmo com o botão Utilo Sound desligado." : null;
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 320, s =>
         {
             var cat = Motor.Catalogo;
-            if (!cat.Saidas.Any()) s.Nota("Nenhuma saída ligada.");
-            foreach (var a in cat.Saidas.OrderBy(a => a.Cabo != null)) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome), GuiaDoCabo.Nosso(a));
+            var saidas = cat.Saidas.Where(a => !a.Interno).OrderBy(a => a.Cabo != null).ToList();
+            if (saidas.Count == 0) s.Nota("Nenhuma saída ligada.");
+            foreach (var a in saidas) s.Item(a.Nome, C.AparelhoId == a.Id, () => Usar(a.Id, a.Nome));
             s.Item("Nenhum", C.AparelhoId == null, () => Usar(null, null));
         });
 
@@ -199,7 +211,7 @@ namespace Utilo.Addons.Sound
             _bandas.Opacity = C.Eq ? 1 : 0.5; _teto.Valor = C.Teto;
             _modo.Content = Escolha("Modo", Modos.First(m => m.Modo == C.Modo).Nome);
             GuiaDoCabo.Dica(_info, C, Motor.Catalogo.ResolverCabo(null));
-            var ouve = C.OuvirPc ? C.Monitora.Prepend("Áudio do PC") : C.Monitora;
+            var ouve = C.OuvirHiFi ? C.Monitora.Prepend("Saída do PC") : C.OuvirPc ? C.Monitora.Prepend("Áudio do PC") : C.Monitora;
             _monitorar.Content = Escolha("Monitorar", ouve.Any() ? string.Join(", ", ouve) : "Nada");
             Estado();
         }

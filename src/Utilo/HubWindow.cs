@@ -534,9 +534,16 @@ namespace Utilo
             return g;
         }
 
-        // ---------------- diálogo de confirmação dentro da janela ----------------
+        // ---------------- diálogo dentro da janela ----------------
 
-        void Confirm(string title, string text, string action, Action yes)
+        void Confirm(string title, string text, string action, Action yes) =>
+            Dialogo(title, Texto(text), 400, Ui.Button(action, null, "danger", (_, __) => { CloseDialog(); yes(); }), Ui.Button("Cancelar", null, null, (_, __) => CloseDialog()));
+
+        /// <summary>O corpo de um diálogo: começa com o texto; quem chama pode pôr mais embaixo.</summary>
+        static StackPanel Texto(string text) => new() { Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#C8C8C8") } } };
+
+        /// <summary>O diálogo do Utilo: título, corpo e dois botões iguais no rodapé. Clicar fora ou Esc fecha.</summary>
+        void Dialogo(string title, FrameworkElement corpo, double largura, Button esquerda, Button direita)
         {
             _dialogLayer.Children.Clear();
             var dim = new Border { Background = new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)) };
@@ -544,20 +551,18 @@ namespace Utilo
             _dialogLayer.Children.Add(dim);
             var sp = new StackPanel { Margin = new Thickness(24, 22, 24, 0) };
             sp.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
-            var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#C8C8C8"), Margin = new Thickness(0, 10, 0, 22) };
-            sp.Children.Add(t);
+            corpo.Margin = new Thickness(0, 10, 0, 22);
+            sp.Children.Add(corpo);
             var foot = new Grid { Background = Ui.B("#202020"), Margin = new Thickness(0) };
             foot.ColumnDefinitions.Add(new ColumnDefinition());
             foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
             foot.ColumnDefinitions.Add(new ColumnDefinition());
-            var ok = Ui.Button(action, null, "danger", (_, __) => { CloseDialog(); yes(); });
-            var no = Ui.Button("Cancelar", null, null, (_, __) => CloseDialog());
-            Grid.SetColumn(no, 2);
-            foot.Children.Add(ok); foot.Children.Add(no);
+            Grid.SetColumn(direita, 2);
+            foot.Children.Add(esquerda); foot.Children.Add(direita);
             var footer = new Border { Background = Ui.B("#202020"), Padding = new Thickness(24, 18, 24, 20), CornerRadius = new CornerRadius(0, 0, 8, 8), BorderBrush = Ui.B("#14FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
             var card = new Border
             {
-                Width = 400, CornerRadius = new CornerRadius(8), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
+                Width = largura, CornerRadius = new CornerRadius(8), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Child = new StackPanel { Children = { sp, footer } },
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 6, Opacity = 0.45 }

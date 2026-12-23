@@ -14,6 +14,15 @@ namespace Utilo.Addons.Sound
         public string Equipamento { get; init; }
         /// <summary>É o padrão de comunicação do Windows: o que as chamadas usam.</summary>
         public bool PadraoDeChamada { get; init; }
+        /// <summary>É uma ponta do HI-FI Cable, que só leva o som do Windows: nunca é microfone virtual.</summary>
+        public bool HiFi => Cabo == Catalogo.NomeHiFi;
+        /// <summary>
+        /// Peça interna: existe no Windows, mas não é para escolher na mesa. O que toca na ponta do VB-CABLE sai no microfone
+        /// virtual, e o que toca no HI-FI Cable volta como som do PC.
+        /// </summary>
+        public bool Interno => HiFi || De16Canais || Cabo == Catalogo.NomeDoVbCable && !Captura;
+        /// <summary>A taxa em que o Windows trabalha com ele. Só é lida nas pontas do HI-FI Cable (0: não lida).</summary>
+        public int Taxa { get; init; }
         /// <summary>A entrada extra dos cabos novos, "CABLE In 16ch": existe para outros usos e não é a que faz par com a CABLE Output.</summary>
         public bool De16Canais => Cabo != null && DezesseisCanais.IsMatch(Nome);
         static readonly System.Text.RegularExpressions.Regex DezesseisCanais = new(@"\b16\s*ch", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -33,7 +42,12 @@ namespace Utilo.Addons.Sound
 
         public static readonly Catalogo Vazio = new(Array.Empty<Aparelho>());
 
+        public const string NomeDoVbCable = "CABLE", NomeHiFi = "HI-FI";
+
         public IReadOnlyList<Aparelho> Todos { get; }
+        /// <summary>O HI-FI Cable, à parte dos microfones virtuais (nulo: não está no Windows). A Saida pode faltar.</summary>
+        public Cabo HiFi { get; }
+        /// <summary>Os cabos que servem de microfone virtual. O HI-FI Cable nunca está aqui.</summary>
         public IReadOnlyList<Cabo> Cabos { get; }
         public IEnumerable<Aparelho> Microfones => Todos.Where(a => a.Captura && a.Cabo == null);
         public IEnumerable<Aparelho> Saidas => Todos.Where(a => !a.Captura);
@@ -43,7 +57,8 @@ namespace Utilo.Addons.Sound
         {
             // a entrada comum vem sempre antes da de 16 canais, e é ela que faz par com a outra ponta
             Todos = todos = todos.OrderBy(a => a.De16Canais).ToList();
-            Cabos = todos.Where(a => a.Cabo != null).GroupBy(a => a.Cabo)
+            if (todos.FirstOrDefault(a => a.HiFi && !a.Captura) is { } hifi) HiFi = new Cabo(NomeHiFi, hifi, todos.FirstOrDefault(a => a.HiFi && a.Captura));
+            Cabos = todos.Where(a => a.Cabo != null && !a.HiFi).GroupBy(a => a.Cabo)
                 .Select(g => new Cabo(g.Key, g.FirstOrDefault(a => !a.Captura), g.FirstOrDefault(a => a.Captura)))
                 .Where(c => c.Entrada != null)
                 .OrderBy(c => c.Nome.Length).ThenBy(c => c.Nome, StringComparer.OrdinalIgnoreCase).ToList();
@@ -62,9 +77,19 @@ namespace Utilo.Addons.Sound
         /// <summary>O aparelho padrão do Windows agora, seja qual for (pode ser uma ponta do cabo).</summary>
         public Aparelho PadraoDoWindows(bool captura) => Todos.FirstOrDefault(a => a.Captura == captura && a.Padrao);
 
-        /// <summary>O microfone que as chamadas usam agora.</summary>
-        public Aparelho MicrofoneDeChamada => Todos.FirstOrDefault(a => a.Captura && a.PadraoDeChamada);
+        /// <summary>O aparelho que as chamadas usam agora.</summary>
+        public Aparelho PadraoDeChamadas(bool captura) => Todos.FirstOrDefault(a => a.Captura == captura && a.PadraoDeChamada);
 
+        /// <summary>O Windows toca no HI-FI Cable agora?</summary>
+        public bool WindowsNoHiFi => PadraoDoWindows(false)?.HiFi == true;
+
+        /// <summary>
+        /// As taxas das duas pontas do HI-FI Cable são diferentes? Ele não converte (não tem SRC, como o VB-CABLE tem): com
+        /// taxas diferentes o som sai na velocidade errada ou falhando.
+        /// </summary>
+        public bool TaxasDiferentes => HiFi is { Entrada.Taxa: > 0 and var a, Saida.Taxa: > 0 and var b } && a != b;
+
+        /// <summary>O microfone virtual com este nome, ou o primeiro.</summary>
         public Cabo ResolverCabo(string nome) => Cabos.FirstOrDefault(c => c.Nome == nome) ?? Cabos.FirstOrDefault();
 
         public bool Igual(Catalogo o) => o != null && Todos.SequenceEqual(o.Todos);
@@ -88,11 +113,19 @@ namespace Utilo.Addons.Sound
                         string placa = "";
                         try { placa = d.DeviceFriendlyName ?? ""; } catch (Exception ex) { Falha.Registrar(ex); }
                         var (bt, equipamento) = Ligacao(d);
-                        r.Add(new Aparelho(id, nome, fluxo == DataFlow.Capture, id == padrao, NomeDoCabo(nome, placa)) { Bluetooth = bt, Equipamento = equipamento, PadraoDeChamada = id == chamada });
+                        string cabo = NomeDoCabo(nome, placa);
+                        r.Add(new Aparelho(id, nome, fluxo == DataFlow.Capture, id == padrao, cabo) { Bluetooth = bt, Equipamento = equipamento, PadraoDeChamada = id == chamada, Taxa = cabo == NomeHiFi ? TaxaDe(d) : 0 });
                     }
                     catch (Exception ex) { Falha.Registrar(ex); }   // saiu no meio da leitura
             }
             return new Catalogo(r);
+        }
+
+        /// <summary>A taxa nativa. Só pergunta o formato: nenhum som é aberto.</summary>
+        static int TaxaDe(MMDevice d)
+        {
+            try { using var c = d.CreateAudioClient(); return c.MixFormat.SampleRate; }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException) { Falha.Registrar(ex); return 0; }
         }
 
         static readonly PropertyKey Barramento = new(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 24);   // PKEY_Device_EnumeratorName
@@ -120,8 +153,8 @@ namespace Utilo.Addons.Sound
             && (barramento.StartsWith("BTH", StringComparison.OrdinalIgnoreCase) || deFora && barramento.Equals("INTELAUDIO", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
-        /// Nome do cabo VB-CABLE a que o aparelho pertence, ou nulo. Vale para o gratuito ("VB-Audio Virtual Cable"), os
-        /// pacotes A+B e C+D ("VB-Audio Cable A"...) e o Hi-Fi Cable; as entradas do VoiceMeeter não são cabos.
+        /// Nome do cabo da VB-Audio a que o aparelho pertence, ou nulo. Vale para o VB-CABLE ("VB-Audio Virtual Cable"), os
+        /// pacotes A+B e C+D ("VB-Audio Cable A"...) e o HI-FI Cable; as entradas do VoiceMeeter não são cabos.
         /// </summary>
         public static string NomeDoCabo(string nome, string placa)
         {
@@ -133,10 +166,11 @@ namespace Utilo.Addons.Sound
             }
             if (!onde.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase)
                 || !onde.Contains("Cable", StringComparison.OrdinalIgnoreCase)) return null;
+            if (CaboVirtual.EhHiFi(onde)) return NomeHiFi;
             // "2- VB-Audio Virtual Cable": o Windows numera quando o cabo é reinstalado, e as duas pontas podem ganhar números diferentes
             int vb = onde.IndexOf("VB-Audio", StringComparison.OrdinalIgnoreCase);
-            var r = onde[(vb + 8)..].Trim();
-            return r.Equals("Virtual Cable", StringComparison.OrdinalIgnoreCase) ? "CABLE" : r.Replace("Cable ", "CABLE-", StringComparison.OrdinalIgnoreCase);
+            var r = onde[(vb + 8)..].Trim().TrimEnd(')');
+            return r.Equals("Virtual Cable", StringComparison.OrdinalIgnoreCase) ? NomeDoVbCable : r.Replace("Cable ", "CABLE-", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

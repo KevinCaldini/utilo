@@ -117,11 +117,19 @@ geral (`AddonTheme`) não mexe nela. Não use `ThemeKit.Map` nem pincel fixo no 
 Controle que se desenha sozinho (`OnRender`, `Cores.Da`): a propriedade presa em `TemaDaVez` é `object` com padrão **nulo**,
 nunca `bool`. Página guardada fora da janela perde o recurso e volta ao padrão; com `false` (= escuro) ela se pintava de
 claro, e na volta ao escuro o valor "não mudava": o texto dos dials ficava preto. Confira também `Cores.Claro` ao desenhar.
-O VB-CABLE aparece no Windows como **Utilo Sound - Saída** na aba Reprodução (CABLE Input) e **Utilo Sound - Entrada** na aba
-Gravação (CABLE Output, o microfone que se escolhe no Discord e nos jogos). Nunca o contrário: versões de teste trocavam os
-dois, e `NomesDoCabo` ainda reconhece e conserta esse caso. É só o nome do aparelho, trocado por `NomesDoCabo`
-(`src/Addons/Shared`) sempre em outro processo (`Utilo.exe --nomes-do-cabo`), porque sem administrador a interface usada não
-é documentada. O driver nunca é alterado e a pessoa pode voltar aos nomes.
+**Nomes dos cabos no Windows** (`NomesDoCabo`, em `src/Addons/Shared`), só o nome do aparelho, sem tocar no driver:
+
+| Aparelho | Nome | Papel |
+|---|---|---|
+| CABLE Output (Gravação) | **Utilo Sound - Entrada** | o microfone que se escolhe no Discord e nos jogos |
+| CABLE Input (Reprodução) | **Utilo Sound - Não usar** | ponte interna, onde o Utilo toca a voz: sempre **ativa** no Windows, escondida nas listas do Sound |
+| CABLE In 16ch (Reprodução) | sem nome novo | desativada uma vez com `SetEndpointVisibility`; se o Windows recusar, segue como está |
+| HI-FI Cable Input (Reprodução) | **Utilo Sound - Saída** | a saída padrão do PC |
+| HI-FI Cable Output (Gravação) | **Utilo Sound - Retorno PC** | de onde o Utilo ouve o PC: sempre **ativa**, escondida nas listas do Sound |
+
+Nunca troque CABLE Input com CABLE Output. A troca roda sempre em outro processo (`Utilo.exe --nomes-do-cabo`), porque a interface
+usada não é documentada; os nomes de antes ficam em `HKCU\Software\Utilo\NomesOriginais` e voltam, junto com a 16ch, no `--limpar`.
+Não existe apelido editável para cartão ou aparelho (o Kevin não quer).
 Dicas: o WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela; `Kit.FecharDicas(raiz)` fecha na hora em que
 o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função na raiz.
 O botão **Tutorial**, ao lado de Modo avançado, abre `installer/videos/sound-tutorial.mp4` dentro da janela; os botões com texto do
@@ -130,22 +138,32 @@ cabeçalho têm a mesma altura (`AlturaDoCabecalho`, no `SoundTheme.xaml`). Nome
 algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
 As listas de aparelho não têm "Padrão do Windows", só "Nenhum" e os aparelhos de verdade (`Mesa.FixarPadrao` converte quem tinha
 o padrão salvo). A saída "Alto-falantes" de um microfone USB é a saída de fone dele: não esconda.
-**Travessia do cabo** (`CableBridge.cs`): com o cabo como saída padrão do Windows, o motor leva o som ao primeiro Dispositivo de
-Saída com aparelho de verdade e aos que marcaram "Todo o áudio do PC", também com o painel fechado. Nunca para uma ponta do cabo, e nunca ouvindo a CABLE Output enquanto
-o próprio Utilo toca no cabo (a voz voltaria ao fone): nesse caso ouve programa por programa. Com a mesa parada fica só o aviso
-do Windows de troca da saída padrão registrado (`Vigiar`), sem linha nem timer.
+**HI-FI Cable** (`Catalogo.HiFi`, `Canal.OuvirHiFi`): leva o som do PC por um cabo separado da voz. "Saída do PC (HI-FI Cable)" no
+Monitorar é **uma** captura para todas as saídas que a marcam (fonte `"hifi"` do `Motor`), sem limite de cartões, solta quando ninguém
+marca. Ela nunca vai para uma ponta de cabo. Quando a saída padrão vira o HI-FI Cable e ninguém ouve, `Mesa.LigarHiFi` marca a primeira
+saída com aparelho de verdade, uma vez por troca. O HI-FI Cable não converte taxas: a captura usa o formato nativo, e
+`Catalogo.TaxasDiferentes` avisa no cartão e em Configurações quando as duas pontas não batem (48000 Hz, por exemplo). Ele não conta
+como microfone virtual (`Cabos`) e ninguém precisa abrir o ASIO Bridge.
+**Travessia do cabo** (`CableBridge.cs`): só quando a saída padrão é a **CABLE Input** (quem escolheu à mão ou vem de versão antiga). O
+motor leva o som ao primeiro Dispositivo de Saída com aparelho de verdade e aos que marcaram "Todo o áudio do PC", também com o painel
+fechado. Nunca para uma ponta do cabo, e nunca ouvindo a CABLE Output enquanto o próprio Utilo toca no cabo (a voz voltaria ao fone):
+nesse caso ouve programa por programa. Com a mesa parada fica só o aviso do Windows de troca da saída padrão registrado (`Vigiar`), sem
+linha nem timer. É também a única situação em que o aviso "Voz dobrada" aparece, e só em microfone com o Utilo Sound ligado.
 Microfone sempre em modo compartilhado e com o bloco comum de 10 ms: pedir blocos curtos (`IAudioClient3`) muda o ritmo do
 aparelho para todos os programas que gravam dele. O Utilo Sound nunca mexe no mudo do microfone nem troca um padrão do Windows por
 conta própria: só pelo clique nos botões da gaveta Configurações.
 **Vazamento zero no cabo**: `Motor.Calar` fecha as ligações com o cabo na própria linha da interface, no clique que desliga o botão
 Utilo Sound, sem esperar a linha de controle; ligação que está fechando (`Elo.Fechando`) nunca é reaproveitada. Depois que o Utilo
 para de tocar no cabo, a travessia ainda ouve programa por programa por 600 ms: o fim da voz fica guardado no cabo e voltaria no S1.
-**Todo o áudio do PC** (`Canal.OuvirPc`, primeiro item do Monitorar): uma escuta só para todas as saídas, aberta apenas enquanto alguma
-estiver marcada, nunca na própria saída padrão (`QuerOPc`), e sem somar o programa que já vem nela. Com o cabo como padrão, quem leva
-o som é a travessia, que deixa a voz de fora.
+**Todo o áudio do PC (WASAPI)** (`Canal.OuvirPc`): a alternativa sem HI-FI Cable (e a única em ARM64). Uma escuta só para todas as
+saídas, aberta apenas enquanto alguma estiver marcada, nunca na própria saída padrão (`QuerOPc`), e sem somar o programa que já vem
+nela. Com a CABLE Input como padrão, quem leva o som é a travessia, que deixa a voz de fora; com o HI-FI Cable, é a captura dele.
 **Gavetas**: Gravador e Configurações herdam de `Gaveta` (`Drawer.cs`) e abrem só por `SoundView.Abrir`, que fecha a outra.
-**Padrões do Windows** (`WindowsDefaults.cs`, `AparelhoPadrao` em Shared): só `Ponta()` escolhe o aparelho e ela nunca devolve a
-"CABLE In 16ch". Guarda o padrão de antes (nunca o cabo), troca e confere lendo de novo; a interface não é documentada e pode falhar.
+**Padrões do Windows** (`WindowsDefaults.cs`, `AparelhoPadrao` em Shared): cada botão troca os **três** papéis juntos (`eConsole`,
+`eMultimedia`, `eCommunications`). Só `Ponta()` escolhe o aparelho: CABLE Output para o microfone, HI-FI Cable Input para a saída.
+Sem o HI-FI Cable a saída **não muda** (nunca vai para a CABLE Input): a gaveta explica e oferece a instalação. "Restaurar padrão
+anterior" guarda e devolve os seis papéis (três de entrada e três de saída) um por um, nunca um cabo; confere lendo de novo, porque a
+interface não é documentada e pode falhar.
 **Programa da Entrada Virtual** (`ProgramCatalog.cs`): guardado pelo caminho inteiro (`ProgramaCaminho`), continua escolhido quando fecha.
 Quem toca costuma ser um processo ajudante (WebView2, Electron): `Catalogo.Dono` sobe até o programa que a pessoa conhece, e a captura é
 sempre do processo de cima com `INCLUDE_TARGET_PROCESS_TREE`. A procura (1,4 s) só roda com um cartão desses em uso.
@@ -259,15 +277,18 @@ cima e sem foco são mais difíceis lá). Módulos nativos só onde já fazem se
 GPU (Vortice/D2D/DComp), as extensões do Explorer em C++ (`shell/`) e o protetor de tela em C. Se no futuro algum
 subsistema precisar de latência ou memória mínimas (overlay, ganchos globais), isolar só ele num processo/DLL nativo.
 
-## Microfone virtual (VB-CABLE)
+## Drivers da VB-Audio (VB-CABLE e HI-FI Cable)
 
-- O Utilo **não** tem driver próprio: só usa o VB-CABLE, assinado e distribuído pela VB-Audio, sem alterar o pacote e
-  sempre com o nome da VB-Audio à vista (licença "donationware").
-- Instalação só por `CaboVirtual.Instalar` (`src/Addons/Shared/CaboVirtual.cs`): baixa do site oficial, confere hash ou
-  assinatura, roda `VBCABLE_Setup_x64.exe -i -h` com UAC, espera o aparelho aparecer e devolve o que era padrão no Windows.
-- O instalador do Utilo **não** instala, não oferece e não pergunta sobre o VB-CABLE. Só o Utilo Sound cuida disso: ao abrir
-  sem o cabo, ele mostra a faixa "Ativar microfone virtual", e a instalação só começa no clique. Recusar o UAC, ficar sem
-  internet ou falhar **nunca** impede o Utilo Sound de abrir.
+- O Utilo **não** tem driver próprio: só usa os da VB-Audio, sem alterar os pacotes e sempre com o nome da VB-Audio à vista
+  (gratuitos para o usuário final, com doação).
+- O instalador do Utilo (`installer/utilo.nsi`) **não** traz, não oferece e não pergunta sobre eles. Quem cuida é a tela **Preparar o
+  Utilo Sound** (`HubSound.cs`), que é o diálogo do Hub (`HubWindow.Dialogo`, o mesmo de "Excluir extensão"): aparece ao instalar ou
+  ligar o Utilo Sound, só se faltar algum driver, e pelos botões da mesa (`Utilo.PrepararSom`). Cada driver é detectado sozinho e só
+  baixa no clique em Instalar. Recusar o UAC, ficar sem internet ou falhar **nunca** impede o Utilo Sound de abrir.
+- Instalação só por `CaboVirtual.Instalar` (`src/Addons/Shared/CaboVirtual.cs`): baixa do site oficial, confere hash ou assinatura,
+  pede o UAC, espera o aparelho aparecer e devolve o que era padrão no Windows. O VB-CABLE roda com `-i -h`; o HI-FI Cable abre a
+  janela da própria VB-Audio, **sem argumentos** (não há modo silencioso conhecido), e pede para **reiniciar o PC**.
+- ARM64: o VB-CABLE tem versão; o HI-FI Cable não, e a tela diz isso e indica "Todo o áudio do PC (WASAPI)".
 - Medidor de saída: `MedidorFisico` (`IAudioMeterInformation`) só lê com o painel visível, em linha própria, e solta os
   objetos COM ao esconder, trocar ou perder o aparelho.
 
