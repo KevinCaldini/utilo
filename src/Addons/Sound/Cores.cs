@@ -90,6 +90,12 @@ namespace Utilo.Addons.Sound
         /// <summary>A cor de um fundo ou texto no tema da vez, para quem não aceita recurso.</summary>
         public static Color NoTema(Color c) => ThemeKit.Light ? NoClaro(c, false) : c;
 
+        /// <summary>
+        /// O véu do cabeçalho dos cartões: por cima do fundo do cartão dá o mesmo tom da faixa de cima da janela (0x0D + 0x0C),
+        /// nos dois temas. O azul em FE só o separa do 0x0A comum, que no claro tem outro par.
+        /// </summary>
+        public static readonly Color VeuDoCartao = Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFE);
+
         // ---------------- o par claro de cada cor ----------------
 
         static Color Hex(uint v) => Color.FromArgb((byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v);
@@ -106,6 +112,7 @@ namespace Utilo.Addons.Sound
             return v switch
             {
                 0x0CFFFFFF => Hex(0x0D000000),              // véu do cabeçalho
+                0x0AFFFFFE => Hex(0x0D000000),              // véu do cabeçalho dos cartões (VeuDoCartao)
                 0x0DFFFFFF => Hex(0xB3FFFFFF),              // fundo do cabeçalho
                 0x07FFFFFF => Hex(0x73FFFFFF),              // cartão vazio
                 0x0FFFFFFF => Hex(0xB3FFFFFF),              // cartão e botão parados

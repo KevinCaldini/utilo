@@ -56,13 +56,6 @@ namespace Utilo
                 Shutdown(Limpar.Executar(args.Skip(1).ToArray(), IsElevated));
                 return;
             }
-            // instalador do Utilo, com a opção do microfone virtual marcada: baixa e instala o VB-CABLE e sai (sem janela)
-            if (args.Count >= 1 && args[0] == "--instalar-cabo")
-            {
-                using var limite = new CancellationTokenSource(TimeSpan.FromMinutes(8));
-                Shutdown((int)System.Threading.Tasks.Task.Run(() => Utilo.Addons.CaboVirtual.Instalar(null, limite.Token)).GetAwaiter().GetResult());
-                return;
-            }
             // ajudante dos nomes do microfone virtual ("CABLE Output" vira "Utilo Sound - Saída"): troca e sai (sem janela)
             if (args.Count >= 1 && args[0] == Utilo.Addons.NomesDoCabo.Argumento)
             {

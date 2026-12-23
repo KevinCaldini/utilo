@@ -40,7 +40,7 @@
       focoEm: t => t < 3.2 ? [296, 262, 123, 48] : [717, 262, 123, 48],
       e: (t, s) => { s.liga = EO(P(t, 1.7, 1.85)); s.ligaV = EO(P(t, 4.5, 4.65)); s.sobUs = t > 1 && t < 3; s.sobUsV = t > 3.8; } },
     { ti: 'No Discord', tx: 'Nas configurações de voz, em dispositivo de entrada, escolha Utilo Sound - Saída. Se não aparecer, procure CABLE Output: é o mesmo.', fora: true, m: [[0, 640, 520], [1.4, 560, 262], [2.6, 560, 262], [3.4, 560, 338], [20, 560, 338]], q: [1.9, 4.2] },
-    { ti: 'Gravador', tx: 'Escolha os canais e o formato, WAV ou MP3, e clique em Gravar. As gravações prontas ficam na lista embaixo.', foco: [612, 44, 246, 512], z: 1.12, c: [560, 279], m: [[0, 560, 300], [1.2, 668, 21], [2, 668, 21], [3, 830, 214], [4, 830, 214], [4.8, 735, 162], [20, 735, 162]], q: [1.5, 3.4, 5.3],
+    { ti: 'Gravador', tx: 'Escolha os canais e o formato, WAV ou MP3, e clique em Gravar. As gravações prontas ficam na lista embaixo.', foco: [612, 44, 246, 512], z: 1.12, c: [560, 279], m: [[0, 560, 300], [1.2, 702, 21], [2, 702, 21], [3, 830, 214], [4, 830, 214], [4.8, 735, 162], [20, 735, 162]], q: [1.5, 3.4, 5.3],
       e: (t, s) => { s.sobGrava = t > 1 && t < 2.3; s.liga = s.ligaV = 1; },
       por: (t, s) => { const v = EO(P(t, 1.55, 1.85)); if (v <= 0) return ''; const mp3 = t > 3.4, g = Math.max(0, t - 5.3), nivel = g > 0 ? s.voz : 0;
         const item = (y, n) => `<rect x="622.5" y="${y}" width="225" height="40" rx="6" fill="#ffffff0f" stroke="#ffffff17"/>${D.tx(633, y + 17, n, 11.5, '#F2F2F2')}${D.tx(633, y + 32, 'WAV  •  12 MB', 10, '#A8A8A8')}${D.risco(D.G.play, 796, y + 10)}${D.risco(D.G.lixo, 820, y + 10)}`;
@@ -50,9 +50,9 @@
         ${g > 0 ? D.bt(634, 146, 98, 32, 'Pausar', 0) + D.bt(738, 146, 98, 32, 'Parar', 1) : D.bt(634, 146, 202, 32, 'Gravar', 1)}
         ${D.bt(634, 190, 106, 28, '', 0)}${D.tx(644, 208.500, 'E1, EV1')}${D.seta(724, 202)}${D.bt(746, 190, 43, 28, 'WAV', mp3 ? 0 : 1)}${D.bt(793, 190, 43, 28, 'MP3', mp3 ? 1 : 0)}
         ${D.tx(626, 258, 'Gravações', 12, '#A8A8A8', 'start', 600)}${item(268, 'Gravação 22-12-2026 21h10')}${item(314, 'Gravação 21-12-2026 19h42')}</g></g>`; } },
-    { ti: 'Modo avançado', tx: 'Mostra as abas com mais cards. A estrela põe um card nos Favoritos, e Adicionar novo cria outro dentro de cada categoria.', foco: [0, 42, W, 516], z: .92, c: [430, 279], m: [[0, 735, 162], [1.2, 160, 22], [2, 160, 22], [3.2, 26, 156], [3.8, 26, 156], [5, 792, 116], [5.8, 792, 116], [6.8, 250, 440], [20, 250, 440]], q: [1.5, 3.5, 5.4],
+    { ti: 'Modo avançado', tx: 'Mostra as abas com mais cards. A estrela põe um card nos Favoritos, e Adicionar novo cria outro dentro de cada categoria.', foco: [0, 42, W, 516], z: .92, c: [430, 279], m: [[0, 735, 162], [1.2, 160, 22], [2, 160, 22], [3.2, 26, 156], [3.8, 26, 156], [5, 792, 116], [5.8, 792, 116], [6.8, 330, 478], [20, 330, 478]], q: [1.5, 3.5, 5.4],
       e: (t, s) => { s.av = EO(P(t, 1.5, 1.65)); s.sobAv = t > 1 && t < 2.3; s.liga = s.ligaV = 1; }, avancado: t => [t > 1.55 ? EO(P(t, 1.55, 1.8)) : 0, t > 3.5 ? EO(P(t, 3.5, 3.75)) : 0, t > 5.4, t > 6.6] },
-    { ti: 'Pronto!', tx: 'Para rever este vídeo, clique no i, no topo da janela. Passe o mouse sobre um botão para ver o que ele faz.', foco: [716, 4, 34, 34], z: 1.5, c: [640, 150], m: [[0, 600, 300], [1.4, 733, 22], [20, 733, 22]], e: (t, s) => { s.sobI = t > 1.2; s.liga = s.ligaV = 1; } },
+    { ti: 'Pronto!', tx: 'Para rever este vídeo, clique no i, ao lado de Modo avançado. Passe o mouse sobre um botão para ver o que ele faz.', foco: [191, 4, 34, 34], z: 1.5, c: [250, 150], m: [[0, 420, 300], [1.4, 208, 22], [20, 208, 22]], e: (t, s) => { s.sobI = t > 1.2; s.liga = s.ligaV = 1; } },
   ];
   // leitura calma: 15 letras por segundo e uma folga para olhar a tela
   let soma = 0;
@@ -67,7 +67,7 @@
     const fav = D.tx(62, 66, 'Favoritos', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.entrada(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, estrela: true })}</g><g transform="translate(56,334) scale(${k})">${D.saida(0, 0, s)}</g>`;
     const novo = sobNovo ? '#4CC2FF' : '#E6E6E6';
     const ev = D.tx(62, 66, 'Entrada Virtual', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.virtual(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, id: 'EV2', nome: 'Firefox', setaX: 108, estrela, lixo: true, mus: 0, ligaV: 0, grav: 0, med: 0, agu: 0 })}
-      <rect x=".5" y="278.500" width="414" height="196" rx="8" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .03}" stroke="#ffffff17"/>${D.risco(D.G.nota, 197, 344, novo, 1.3)}${D.tx(207, 390, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
+      <rect x=".5" y="278.500" width="414" height="271" rx="8" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .03}" stroke="#ffffff0a"/>${D.risco(D.G.nota, 197, 388, novo, 1.3)}${D.tx(207, 434, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
     return `<clipPath id="cp"><rect x="50" y="42" width="810" height="516"/></clipPath><g transform="translate(${(1 - v) * 860},0)"><rect y="42" width="860" height="516" fill="#1B2030"/>${icones}<g clip-path="url(#cp)">${aba < 1 ? cards(-aba * 810, fav) : ''}${aba > 0 ? cards((1 - aba) * 810, ev) : ''}</g></g>`;
   }
 

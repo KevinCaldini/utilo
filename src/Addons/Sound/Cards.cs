@@ -60,10 +60,12 @@ namespace Utilo.Addons.Sound
             cab.Margin = new Thickness(16, 4, 10, 4); cab.Height = 32;
             cab.Children.Add(_botaoNome); cab.Children.Add(Kit.Em(_acoes, 1));
             var g = new Grid();
-            foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) }) g.RowDefinitions.Add(new RowDefinition { Height = h });
-            g.Children.Add(cab);
-            g.Children.Add(Kit.Em(Kit.Divisor(), 0, 1));
-            g.Children.Add(Kit.Em(new Border { Padding = new Thickness(16), Child = corpo }, 0, 2));
+            foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) }) g.RowDefinitions.Add(new RowDefinition { Height = h });
+            // o mesmo tom e a mesma linha da faixa de cima da janela; raio 7: por dentro da borda de 1 px do cartão
+            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(7, 7, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) };
+            Cores.Pintar(faixa, Border.BackgroundProperty, Cores.VeuDoCartao); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            g.Children.Add(faixa);
+            g.Children.Add(Kit.Em(new Border { Padding = new Thickness(16), Child = corpo }, 0, 1));
             _tudo.Children.Add(g);
             Content = _tudo;
             Atualizar();
@@ -270,7 +272,7 @@ namespace Utilo.Addons.Sound
                 }, true));
                 _qual.Height = 30; _qual.Margin = new Thickness(0, 0, 0, 6);
                 Children.Add(_qual);
-                var som = Kit.Glifo(Icone.Som, 15); som.Margin = new Thickness(0, 1, 8, 0);
+                var som = Kit.Glifo(Icone.Som, 15); som.Margin = new Thickness(0, 0, 8, 0);
                 _b = Kit.Chave("Chave", Kit.Fila(som, new TextBlock { Text = "Utilo Sound", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }), null,
                     sim =>
                     {

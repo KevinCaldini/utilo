@@ -22,7 +22,7 @@ namespace Utilo.Addons
     /// Instala o VB-CABLE, o cabo de áudio virtual da VB-Audio (www.vb-cable.com), sem a pessoa procurar nada: baixa o
     /// pacote oficial do site deles, confere e roda o instalador do próprio pacote, sem mudar nenhum arquivo.
     ///
-    /// Usado pelo Utilo Sound ("Ativar microfone virtual") e pelo instalador do Utilo ("Utilo.exe --instalar-cabo").
+    /// Só o Utilo Sound usa ("Ativar microfone virtual"), quando a pessoa pede. O instalador do Utilo não instala nem pergunta.
     /// O Utilo não tem driver próprio. O VB-CABLE é gratuito, com doação para quem quiser; a licença
     /// (vb-audio.com/Services/licensing.htm) pede que fique claro de quem ele é, por isso o nome e o site aparecem sempre.
     /// </summary>
@@ -170,7 +170,7 @@ namespace Utilo.Addons
             using var eu = WindowsIdentity.GetCurrent();
             if (new WindowsPrincipal(eu).IsInRole(WindowsBuiltInRole.Administrator))
             {
-                // rodando como administrador (instalador do Utilo): a pasta fica fechada para programas comuns
+                // rodando como administrador (o Utilo aberto assim): a pasta fica fechada para programas comuns
                 var s = new DirectorySecurity();
                 s.SetAccessRuleProtection(true, false);
                 foreach (var quem in new[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid })

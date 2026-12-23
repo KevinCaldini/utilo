@@ -459,6 +459,10 @@ namespace Utilo.Addons
                 // Windows não desenha os botões dele por baixo do conteúdo
                 style = (style | 0x00C00000) & ~0x00080000;
                 HwndSource.FromHwnd(h)?.AddHook(SempreAtiva);
+                // com WS_CAPTION e a moldura esticada, o Windows também escreve o título da janela (preto) e o ícone no canto de
+                // cima, por trás do nosso cabeçalho translúcido
+                var opcoes = new WTA_OPTIONS { Flags = 0x3 /*WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON*/, Mask = 0x3 };
+                SetWindowThemeAttribute(h, 1 /*WTA_NONCLIENT*/, ref opcoes, Marshal.SizeOf<WTA_OPTIONS>());
             }
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
@@ -503,6 +507,7 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] struct WTA_OPTIONS { public uint Flags, Mask; }
         const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
         const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
@@ -523,6 +528,7 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+        [DllImport("uxtheme.dll")] static extern int SetWindowThemeAttribute(IntPtr h, int tipo, ref WTA_OPTIONS o, int tamanho);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }

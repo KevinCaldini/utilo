@@ -30,7 +30,7 @@ namespace Utilo.Addons.Sound
     sealed class SoundView : Grid
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
-        public const double LarguraMinima = 1000, AlturaMinima = 650;
+        public const double LarguraMinima = 1000, AlturaMinima = 660;
         const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 53, Respiro = 12;
         const double Lateral = 52;
 
@@ -39,8 +39,7 @@ namespace Utilo.Addons.Sound
         readonly StackPanel _lateral = new() { Width = Lateral, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0) };
         readonly List<RadioButton> _abas = new();
         readonly CheckBox _avancado;
-        readonly ToggleButton _fixar, _gravador;
-        readonly Button _soltar;
+        readonly ToggleButton _soltar, _fixar, _gravador;
         readonly RecorderDrawer _gaveta;
         readonly FaixaDoCabo _cabo;
         readonly DispatcherTimer _quadros = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
@@ -64,7 +63,7 @@ namespace Utilo.Addons.Sound
             // ---- cabeçalho: modo | ícone e nome | botões, na mesma faixa dos cabeçalhos do Reavo ----
             var cab = new Grid { Background = Brushes.Transparent };
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
-            _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, "ChaveDeModo");
+            _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center }, "ChaveDeModo");
             _avancado.Click += (_, __) => Alternar(_avancado.IsChecked == true);
             var icone = Kit.Glifo(Icone.Som, 18); icone.Name = "HeadIcon"; icone.Width = 18;
             var titulo = Kit.Texto("Utilo Sound", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0);
@@ -76,13 +75,16 @@ namespace Utilo.Addons.Sound
             ((FrameworkElement)_gravador.Content).Height = 30;    // o texto na mesma altura do de "Modo avançado"
             _gravador.Height = 32; _gravador.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
-            _soltar = Kit.Botao("BotaoIcone", Icone.Soltar, null, () => _j.AlternarSolta());
+            _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
             var ajuda = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Info, 15), "Como usar o Utilo Sound", () => Ajudar(true));
-            var direita = Kit.Fila(_gravador, ajuda, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
+            ajuda.Margin = new Thickness(4, 0, 0, 0);
+            var esquerda = Kit.Fila(_avancado, ajuda);
+            esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(12, 0, 0, 0);
+            var direita = Kit.Fila(_gravador, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()),
                 Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
-            foreach (UIElement x in direita.Children) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
-            cab.Children.Add(meio); cab.Children.Add(_avancado); cab.Children.Add(direita);
+            foreach (UIElement x in direita.Children.Cast<UIElement>().Append(ajuda)) if (x is FrameworkElement { Width: 28 } f) { f.Width = 32; f.Height = 32; }
+            cab.Children.Add(meio); cab.Children.Add(esquerda); cab.Children.Add(direita);
             // duas camadas, como lá: o fundo de cartão e, por cima, o véu do cabeçalho com a linha fina embaixo. Os cantos quem
             // arredonda é a janela
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
@@ -109,6 +111,7 @@ namespace Utilo.Addons.Sound
             Children.Add(Kit.Em(_cabo, 0, 1));
             Children.Add(Kit.Em(corpo, 0, 2));
 
+            Kit.FecharDicas(this);
             _simples = Pagina.Simples(this);
             _palco.Trocar(_simples, 0);
 
@@ -137,7 +140,7 @@ namespace Utilo.Addons.Sound
             _fixar.IsChecked = fixo;
             _fixar.Content = Kit.Glifo(fixo ? Icone.AlfinetePreso : Icone.Alfinete);
             _fixar.ToolTip = fixo ? "Soltar do topo" : "Sempre no topo";
-            ((TextBlock)_soltar.Content).Text = _j.Solta ? Icone.Acoplar : Icone.Soltar;
+            _soltar.IsChecked = _j.Solta;      // o mesmo ícone, com o fundo azul claro enquanto está solta
             _soltar.ToolTip = _j.Solta ? "Voltar para a barra de tarefas" : "Soltar em uma janela";
         }
 

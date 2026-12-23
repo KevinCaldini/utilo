@@ -25,7 +25,7 @@ namespace Utilo.Addons.Sound
         public static Pagina Categoria(SoundView v, TipoCanal t) => new PaginaCategoria(v, t);
 
         /// <summary>Altura dos cartões nas páginas que rolam (no Modo Simples eles dividem a altura da janela).</summary>
-        const double AlturaDaEntrada = 304, AlturaDaSaida = 264;
+        const double AlturaDaEntrada = 304, AlturaDaSaida = 272;
 
         protected Cartao Novo(Canal c, bool solto = false)
         {
@@ -39,8 +39,8 @@ namespace Utilo.Addons.Sound
             return n;
         }
 
-        /// <summary>O cartão "Adicionar novo", um pouco mais baixo que os outros da categoria. Só nas páginas de categoria.</summary>
-        CartaoNovo Mais(TipoCanal t) => new(t, () => V.Adicionar(t)) { Height = t == TipoCanal.Saida ? 132 : 224, VerticalAlignment = VerticalAlignment.Top };
+        /// <summary>O cartão "Adicionar novo", do tamanho dos outros da categoria. Só nas páginas de categoria.</summary>
+        CartaoNovo Mais(TipoCanal t) => new(t, () => V.Adicionar(t)) { Height = Altura(t) };
         static double Altura(TipoCanal t) => t == TipoCanal.Saida ? AlturaDaSaida : AlturaDaEntrada;
         static bool Cabe(TipoCanal t) => Store.Mesa.De(t).Count() < Mesa.Limite;
 
@@ -56,7 +56,7 @@ namespace Utilo.Addons.Sound
             var (ic, nome) = Rotulo(t);
             var g = Kit.Colunas("*", "Auto");
             g.Height = 28; g.Margin = new Thickness(2, 0, 2, 8);
-            var i = Kit.Glifo(ic, 14); i.Margin = new Thickness(0, 1, 9, 0);
+            var i = Kit.Glifo(ic, 14); i.Margin = new Thickness(0, 0, 9, 0);
             g.Children.Add(Kit.Fila(i, new TextBlock { Text = nome, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }));
             g.Children.Add(Kit.Em(Kit.Fila(botoes), 1));
             return g;

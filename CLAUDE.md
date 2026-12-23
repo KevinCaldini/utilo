@@ -103,7 +103,8 @@ papel de parede — era o tom diferente do Tempo Reverso).
 **Exceção pedida pelo Kevin: Utilo Sound** é uma mesa grande e usa o Mica de verdade, no tom do Reavo, com
 `new PanelWindow(solta, mica: true)`. O Windows só tinge o Mica em janela com `WS_CAPTION` e ativa: sem a barra de título
 ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mantém `WS_CAPTION` (sem `WS_SYSMENU`, que
-desenha o X do Windows por cima) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 65 % da altura
+desenha o X do Windows por cima), desliga o título que o Windows escreve em preto por trás do cabeçalho
+(`SetWindowThemeAttribute`, `WTNCA_NODRAWCAPTION`) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 75 % da altura
 da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo). Só nela, o cartão tem
 raio 8 e padding 16. A borda e os cantos da janela são os do Windows (`Tokens.Cantos`): uma borda própria por dentro, com
 raio maior que o do recorte do DWM, deixa um canto quadrado sobrando atrás do arredondado.
@@ -114,6 +115,8 @@ geral (`AddonTheme`) não mexe nela. Não use `ThemeKit.Map` nem pincel fixo no 
 O VB-CABLE aparece no Windows como **Utilo Sound - Entrada** (CABLE Input) e **Utilo Sound - Saída** (CABLE Output): só o
 nome do aparelho, trocado por `NomesDoCabo` (`src/Addons/Shared`) sempre em outro processo (`Utilo.exe --nomes-do-cabo`),
 porque sem administrador a interface usada não é documentada. O driver nunca é alterado e a pessoa pode voltar aos nomes.
+Dicas: o WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela; `Kit.FecharDicas(raiz)` fecha na hora em que
+o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função na raiz.
 O ícone (i) abre `installer/videos/sound-tutorial.mp4` dentro da janela. Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
 "Todo o áudio do computador" nunca volta para a saída padrão, e o microfone Bluetooth só abre quando o som dele vai para
 algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
@@ -225,8 +228,9 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   sempre com o nome da VB-Audio à vista (licença "donationware").
 - Instalação só por `CaboVirtual.Instalar` (`src/Addons/Shared/CaboVirtual.cs`): baixa do site oficial, confere hash ou
   assinatura, roda `VBCABLE_Setup_x64.exe -i -h` com UAC, espera o aparelho aparecer e devolve o que era padrão no Windows.
-- No instalador do Utilo é um componente opcional (marcado), que roda `Utilo.exe --instalar-cabo`. Recusar o UAC, ficar sem
-  internet ou falhar **nunca** interrompe nem falha a instalação do Utilo.
+- O instalador do Utilo **não** instala, não oferece e não pergunta sobre o VB-CABLE. Só o Utilo Sound cuida disso: ao abrir
+  sem o cabo, ele mostra a faixa "Ativar microfone virtual", e a instalação só começa no clique. Recusar o UAC, ficar sem
+  internet ou falhar **nunca** impede o Utilo Sound de abrir.
 - Medidor de saída: `MedidorFisico` (`IAudioMeterInformation`) só lê com o painel visível, em linha própria, e solta os
   objetos COM ao esconder, trocar ou perder o aparelho.
 

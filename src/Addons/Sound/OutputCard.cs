@@ -13,9 +13,9 @@ namespace Utilo.Addons.Sound
         readonly RotaryDial _ganho;
         readonly CirculoDial _graves, _medios, _agudos;
         readonly ToggleButton _mudo, _eq, _mono;
-        readonly BarrasDeNivel _barras = new(false) { Width = 24 };
+        readonly BarrasDeNivel _barras = new(true) { Height = 36, Vao = 6, Margin = new Thickness(0, 11, 0, 11) };
         readonly TextBlock _estado = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        readonly TextBlock _pico = new() { FontSize = 12 }, _limite = new() { FontSize = 12 };
+        readonly TextBlock _pico = new() { FontSize = 12 }, _limite = new() { FontSize = 12, MinWidth = 44 };
         readonly Button _modo, _monitorar;
         readonly Grid _bandas;
         TextBlock _info;
@@ -42,17 +42,17 @@ namespace Utilo.Addons.Sound
             _eq = Kit.Dica(Alternar("EQ", Kit.Glifo(Icone.Eq), s => { C.Eq = s; Atualizar(); }), "Equalizador", "Liga ou desliga os Graves, Médios e Agudos desta saída. Desligado, os valores ficam guardados.");
             _mono = Mono(s => C.Mono = s);
 
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), Width = 132 };
-            info.Children.Add(_estado);
-            info.Children.Add(Rotulado("Pico", _pico)); info.Children.Add(Rotulado("Limitador", _limite));
-            var dentro = Kit.Fila(_barras, info); dentro.VerticalAlignment = VerticalAlignment.Stretch;
-            // as barras e os números numa caixa só, da altura do dial de ganho
-            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 12, 14, 12), MaxHeight = 236, Child = dentro };
+            // o estado, as duas barras deitadas e os números numa caixa só, que ocupa o meio do cartão
+            var numeros = Kit.Colunas("*", "Auto");
+            numeros.Children.Add(Rotulado("Pico", _pico)); numeros.Children.Add(Kit.Em(Rotulado("Limitador", _limite), 1));
+            var dentro = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            dentro.Children.Add(_estado); dentro.Children.Add(_barras); dentro.Children.Add(numeros);
+            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(20, 0, 20, 0), MaxHeight = 168, Child = dentro };
             Cores.Pintar(nivel, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(nivel, BorderBrushProperty, Tokens.CartaoBorda);
 
-            // três círculos iguais, do tamanho que a altura deixar
+            // três círculos iguais, encostados na direita como o dial de ganho na esquerda
             _bandas = Kit.Colunas("*", "10", "*", "10", "*");
-            _bandas.MaxWidth = 3 * 124 + 20;
+            _bandas.Width = 3 * 124 + 20;
             _bandas.Children.Add(_graves); _bandas.Children.Add(Kit.Em(_medios, 2)); _bandas.Children.Add(Kit.Em(_agudos, 4));
 
             _modo = Kit.Botao("Caixa", "", null, () => Suspensa.Abrir(_modo, 270, s =>
@@ -88,7 +88,7 @@ namespace Utilo.Addons.Sound
             var itens = new FrameworkElement[] { _mudo, _eq, _mono, _modo, _monitorar };
             for (int i = 0; i < itens.Length; i++) { itens[i].Height = 34; barra.Children.Add(Kit.Em(itens[i], i * 2)); }
 
-            var cima = Kit.Colunas("*", "Auto", "1.35*");
+            var cima = Kit.Colunas("Auto", "*", "Auto");
             cima.Children.Add(new GrupoDeDials(_ganho)); cima.Children.Add(Kit.Em(nivel, 1)); cima.Children.Add(Kit.Em(_bandas, 2));
 
             var corpo = new Grid();
@@ -108,12 +108,10 @@ namespace Utilo.Addons.Sound
             return t;
         }
 
-        static Grid Rotulado(string nome, TextBlock valor)
+        static StackPanel Rotulado(string nome, TextBlock valor)
         {
-            var g = Kit.Colunas("60", "*"); g.Margin = new Thickness(0, 8, 0, 0);
-            var r = Kit.Texto(nome, "Rotulo"); r.HorizontalAlignment = HorizontalAlignment.Left; r.Margin = new Thickness(0);
-            g.Children.Add(r); g.Children.Add(Kit.Em(valor, 1));
-            return g;
+            var r = Kit.Texto(nome, "Rotulo"); r.Margin = new Thickness(0, 0, 8, 0);
+            return Kit.Fila(r, valor);
         }
 
         protected override string Nome()

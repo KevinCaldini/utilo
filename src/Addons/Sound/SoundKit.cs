@@ -15,7 +15,7 @@ namespace Utilo.Addons.Sound
     {
         public const string Favoritos = "\uE734", Microfone = "\uE720", Virtual = "\uE8D6", Saida = "\uE7F6", Som = "\uE767",
             Estrela = "\uE734", EstrelaCheia = "\uE735", Lixeira = "\uE74D", Redefinir = "\uE72C", Alfinete = "\uE718", AlfinetePreso = "\uE840",
-            Soltar = "\uE8A7", Acoplar = "\uE73F", Minimizar = "\uE921", Fechar = "\uE8BB", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
+            Soltar = "\uE8A7", Minimizar = "\uE921", Fechar = "\uE8BB", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
             Tocar = "\uE768", Pausar = "\uE769", Anterior = "\uE892", Proxima = "\uE893", Parar = "\uE71A", Gravar = "\uE7C8", Abrir = "\uE8E5", Repetir = "\uE8EE", Pasta = "\uE838",
             Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D", Recarregar = "\uE72C", Voltar = "\uE72B";
         /// <summary>Dois lados que viram um (Mono): o Windows não tem este desenho na fonte.</summary>
@@ -53,6 +53,34 @@ namespace Utilo.Addons.Sound
             el.ToolTip = new ToolTip { Content = Explicar(titulo, texto, passos) };
             ToolTipService.SetShowDuration(el, 120000);
             return el;
+        }
+
+        // O WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela (para dar para passar o mouse na dica). As
+        // daqui são grandes e cobrem os controles vizinhos: ficavam presas na tela até um clique fora.
+        static ToolTip _dica;
+
+        // herdada por tudo o que está dentro: o evento da dica não sobe pela árvore, então quem escuta é a classe inteira e só
+        // responde pelos controles marcados
+        static readonly DependencyProperty DicaSoltaProperty = DependencyProperty.RegisterAttached("DicaSolta", typeof(bool), typeof(Kit),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+        static Kit() => EventManager.RegisterClassHandler(typeof(FrameworkElement), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler((s, _) =>
+        {
+            if (s is not FrameworkElement { ToolTip: { } dica } el || !(bool)el.GetValue(DicaSoltaProperty)) return;
+            // texto simples também vira um ToolTip nosso: o que o WPF cria sozinho não dá para fechar
+            if (dica is not ToolTip t) el.ToolTip = t = new ToolTip { Content = dica };
+            _dica = t;
+            el.MouseLeave -= SemDica; el.MouseLeave += SemDica;
+        }));
+
+        /// <summary>As dicas de tudo o que está dentro de "raiz" somem assim que o mouse sai do controle.</summary>
+        public static void FecharDicas(UIElement raiz) => raiz.SetValue(DicaSoltaProperty, true);
+
+        static void SemDica(object s, MouseEventArgs e)
+        {
+            ((UIElement)s).MouseLeave -= SemDica;
+            if (_dica is { IsOpen: true } t) t.IsOpen = false;
+            _dica = null;
         }
 
         static StackPanel Explicar(string titulo, string texto, string[] passos)
@@ -150,6 +178,7 @@ namespace Utilo.Addons.Sound
             System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));
             System.Windows.Documents.TextElement.SetFontSize(caixa, 12);
             SmoothWheel.Attach(caixa);
+            Kit.FecharDicas(caixa);
             _p = new Popup
             {
                 PlacementTarget = alvo, Placement = PlacementMode.Bottom, VerticalOffset = 4, AllowsTransparency = true, StaysOpen = false,

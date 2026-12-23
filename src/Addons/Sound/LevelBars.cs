@@ -11,6 +11,8 @@ namespace Utilo.Addons.Sound
         readonly double[] _n = new double[2], _pico = new double[2], _segura = new double[2];
         readonly bool _deitada;
         bool _vazio;
+        /// <summary>O espaço entre as duas barras.</summary>
+        public double Vao { get; init; } = 4;
 
         static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(bool), typeof(BarrasDeNivel),
             new PropertyMetadata(false, (d, _) => ((BarrasDeNivel)d).Desenhar()));
@@ -43,12 +45,12 @@ namespace Utilo.Addons.Sound
         void Desenhar()
         {
             using var dc = _v.RenderOpen();
-            double comp = _deitada ? ActualWidth : ActualHeight, larg = _deitada ? ActualHeight : ActualWidth, esp = 4, b = (larg - esp) / 2;
+            double comp = _deitada ? ActualWidth : ActualHeight, larg = _deitada ? ActualHeight : ActualWidth, esp = Vao, b = (larg - esp) / 2;
             if (comp < 4 || b < 1) return;
             Rect R(int i, double de, double ate) => _deitada ? new Rect(de * comp, i * (b + esp), Math.Max(0, ate - de) * comp, b)
                                                             : new Rect(i * (b + esp), (1 - ate) * comp, b, Math.Max(0, ate - de) * comp);
             var trilho = Tokens.Pincel(Cores.Da(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)));
-            double raio = Math.Min(2, b / 2);
+            double raio = Math.Min(b > 11 ? 3 : 2, b / 2);
             for (int i = 0; i < 2; i++)
             {
                 dc.DrawRoundedRectangle(trilho, null, R(i, 0, 1), raio, raio);

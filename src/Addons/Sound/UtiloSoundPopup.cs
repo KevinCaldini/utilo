@@ -66,11 +66,11 @@ namespace Utilo.Addons.Sound
 
         void Mostrar(SoundWindow w)
         {
-            // 60% da largura e 65% da altura da área de trabalho do monitor onde está o mouse, na escala dele
+            // 60% da largura e 75% da altura da área de trabalho do monitor onde está o mouse, na escala dele
             var p = System.Windows.Forms.Cursor.Position;
             var area = System.Windows.Forms.Screen.FromPoint(p).WorkingArea;
             double sc = PanelWindow.Scale(new PanelWindow.POINT { X = p.X, Y = p.Y });
-            double largo = Math.Round(area.Width * 0.6 / sc), alto = Math.Round(area.Height * 0.65 / sc);
+            double largo = Math.Round(area.Width * 0.6 / sc), alto = Math.Round(area.Height * 0.75 / sc);
             _v.Ajustar(largo, alto);
             w.Width = largo;
             if (Solta) w.ShowSolta(Store.Mesa.X, Store.Mesa.Y, alto); else w.ShowSliding(alto);
