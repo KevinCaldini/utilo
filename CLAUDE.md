@@ -247,8 +247,12 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 - **Recorte do modelo** (`Motor/ModelCut.cs`): os HT-Demucs em ONNX trazem a transformada de volta desenrolada, com mais de 3 GB de tabelas (era o `8007000E` da
   DirectML e a memória que reabria o Utilo). O recorte tira essa parte na memória e o `Separator.cs` faz as transformadas. Os nomes dos três tensores são
   destes arquivos: trocou o modelo, confira de novo contra o original.
-- **Onde roda** (`Preferencias.Motor`): `auto` (placa, placa sem fusão de operações, processador), `gpu` (só as duas da placa, com aviso se falhar) e `cpu`. O registro diz
-  placa, memória dela, tamanho do pedaço, quem rodou e o motivo de cada troca.
+- **Onde roda** (`Preferencias.Motor`): `auto` (a placa e, se falhar, o processador), `gpu` (só a placa, com aviso se falhar) e `cpu`. 2 faixas tenta a placa com e sem
+  fusão de operações. O registro diz placa, memória dela, tamanho do pedaço, quem rodou e o motivo de cada troca.
+- **HT-Demucs nunca com a fusão da DirectML** (`Separador`, `funde: false`, que é `ep.dml.disable_graph_fusion`): com ela a placa responde **sem erro** e devolve ruído de até
+  100000 no lugar de som de até 1 (RTX 3050, ORT 1.24.4; nível de otimização e metacomandos não mudam nada). Sem ela bate com o processador (erro 0,0001), no mesmo tempo. "Rodou na
+  placa" não prova nada: confira os números contra o processador. Por isso `Demucs.Bate` confere, a cada pedaço, se a soma das faixas é a música, antes de gravar.
+- **Versão do cache** (`StemSeparationService.Versao`), por modo: mudou o som de um modo, suba a dele. As pastas da versão antiga são apagadas na separação seguinte.
 - **Edição não destrutiva**: corte e deslocamento só existem em `FaixasModel`; os arquivos das faixas nunca mudam. Exportar uma faixa leva a faixa inteira, no
   volume dela; exportar a mixagem leva o que se ouve (sem a repetição A-B).
 - **Avanço das setas**: só 1, 10, 100 ou 1000 ms (`Preferencias.Passos`). A posição é contada em amostras, nunca em segundos arredondados.

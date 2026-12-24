@@ -16,7 +16,7 @@ namespace Utilo.Addons.Faixas
     {
         public const int Taxa = 44100;
 
-        /// <summary>Do mais rápido ao mais garantido. "Separada": sem juntar a rede numa operação só da placa, o que gasta menos memória dela.</summary>
+        /// <summary>Do mais rápido ao mais garantido. "Separada": sem juntar a rede numa operação só da placa.</summary>
         enum Jeito { Placa, PlacaSeparada, Processador }
         readonly Queue<Jeito> _faltam;
         readonly byte[] _modelo;
@@ -34,11 +34,17 @@ namespace Utilo.Addons.Faixas
 
         public static Separador Novo(int modo, byte[] modelo, string motor) => modo >= 4 ? new Demucs(modo, modelo, motor) : new Mdx(modelo, motor);
 
-        protected Separador(byte[] modelo, string motor)
+        /// <param name="funde">
+        /// Se a DirectML pode juntar a rede toda numa operação só. Com os HT-Demucs ela junta errado: responde sem erro nenhum e devolve
+        /// ruído de até 100000 no lugar de som de até 1 (medido numa RTX 3050, ONNX Runtime 1.24.4). Operação por operação, o mesmo modelo
+        /// bate com o processador até a quarta casa, no mesmo tempo.
+        /// </param>
+        protected Separador(byte[] modelo, string motor, bool funde)
         {
             _modelo = modelo;
             _pediuPlaca = motor != "cpu";
-            _faltam = new(motor switch { "cpu" => new[] { Jeito.Processador }, "gpu" => new[] { Jeito.Placa, Jeito.PlacaSeparada }, _ => new[] { Jeito.Placa, Jeito.PlacaSeparada, Jeito.Processador } });
+            var placa = funde ? new[] { Jeito.Placa, Jeito.PlacaSeparada } : new[] { Jeito.PlacaSeparada };
+            _faltam = new(motor switch { "cpu" => new[] { Jeito.Processador }, "gpu" => placa, _ => placa.Append(Jeito.Processador) });
             Nativas.Preparar();
             if (motor != "cpu") { _placa = Placa.Melhor(); Registro.Log(_placa == null ? "nenhuma placa de vídeo com DirectX 12" : $"placa de vídeo: {_placa.Nome}, {_placa.MegaBytes} MB próprios"); }
             Proximo(null);
@@ -65,12 +71,14 @@ namespace Utilo.Addons.Faixas
 
         sealed class SemPlaca : Exception { public SemPlaca() : base("nenhuma placa de vídeo com DirectX 12") { } }
 
+        sealed class Ruido : Exception { public Ruido() : base("a placa devolveu ruído no lugar da música") { } }
+
         static string Nome(Jeito j) => j switch { Jeito.Placa => "placa de vídeo (DirectML)", Jeito.PlacaSeparada => "placa de vídeo (DirectML, operação por operação)", _ => "processador (CPU)" };
 
         /// <summary>O tipo da falha, pelo código que a DirectML põe no texto do erro.</summary>
         static string Motivo(Exception ex)
         {
-            if (ex is SemPlaca) return ex.Message;
+            if (ex is SemPlaca or Ruido) return ex.Message;
             var t = ex.Message;
             bool Tem(string c) => t.Contains(c, StringComparison.OrdinalIgnoreCase);
             return Tem("8007000E") ? "memória recusada pela placa" : Tem("887A0005") || Tem("887A0006") || Tem("887A0007") || Tem("887A0020") ? "o driver da placa parou ou reiniciou" : "operação que a placa não aceitou";
@@ -127,7 +135,8 @@ namespace Utilo.Addons.Faixas
         protected abstract void Separar(float[] entra, float[][] sai);
 
         /// <summary>Um pedaço pela rede. Falhou na placa: o mesmo pedaço, do jeito seguinte. O que já foi feito vale.</summary>
-        protected void Inferir(Tensor[] entra, Tensor[] sai)
+        /// <param name="confere">Se o que saiu da placa é mesmo a música separada. Uma placa pode responder sem erro e com ruído.</param>
+        protected void Inferir(Tensor[] entra, Tensor[] sai, Func<bool> confere = null)
         {
             for (; ; )
             {
@@ -135,9 +144,10 @@ namespace Utilo.Addons.Faixas
                 try
                 {
                     Uma(entra, sai);
-                    if (_jeito == Jeito.Processador || Sadio(sai)) { Contar(t.ElapsedMilliseconds); return; }
-                    Registro.Log(Nome(_jeito) + " devolveu números inválidos");
-                    Proximo(new NotSupportedException("números inválidos"));
+                    bool certo = confere == null || confere();
+                    if (_jeito == Jeito.Processador || certo && Sadio(sai)) { Contar(t.ElapsedMilliseconds); return; }
+                    Registro.Log(Nome(_jeito) + " devolveu um resultado errado: " + Medidas(sai));
+                    Proximo(new Ruido());
                 }
                 catch (Exception ex) when (_jeito != Jeito.Processador && Recusa(ex))
                 {
@@ -161,6 +171,13 @@ namespace Utilo.Addons.Faixas
         }
 
         static bool Sadio(Tensor[] s) { foreach (var x in s) for (int i = 0; i < x.Dados.Length; i += 61) if (!float.IsFinite(x.Dados[i])) return false; return true; }
+
+        static string Medidas(Tensor[] s) => string.Join("; ", s.Select(x =>
+        {
+            float a = float.MaxValue, b = float.MinValue; double q = 0; long ruins = 0;
+            foreach (var v in x.Dados) if (!float.IsFinite(v)) ruins++; else { a = Math.Min(a, v); b = Math.Max(b, v); q += (double)v * v; }
+            return $"{x.Nome} de {a:G4} a {b:G4}, rms {Math.Sqrt(q / x.Dados.Length):G4}, {ruins} inválidos";
+        }));
 
         /// <summary>O primeiro pedaço de cada jeito fica no registro, com o que ele gastou.</summary>
         void Contar(long ms)
@@ -188,7 +205,7 @@ namespace Utilo.Addons.Faixas
             readonly int _n;
             readonly float[] _onda = new float[Quadros * 2], _esp = new float[4 * Linhas * Tempos], _saiEsp, _saiOnda;
 
-            public Demucs(int faixas, byte[] modelo, string motor) : base(RecorteDoModelo.Fazer(modelo, faixas, Quadros, Linhas, Tempos), motor)
+            public Demucs(int faixas, byte[] modelo, string motor) : base(RecorteDoModelo.Fazer(modelo, faixas, Quadros, Linhas, Tempos), motor, funde: false)
             {
                 _n = faixas; Saidas = faixas == 6 ? _seis : _quatro;
                 _saiEsp = new float[_n * 4 * Linhas * Tempos]; _saiOnda = new float[_n * 2 * Quadros];
@@ -217,7 +234,22 @@ namespace Utilo.Addons.Faixas
                     return x;
                 }, _ => { });
                 Inferir(new[] { new Tensor(RecorteDoModelo.Som, _onda, new long[] { 1, 2, Quadros }), new Tensor(RecorteDoModelo.Espectro, _esp, new long[] { 1, 2, 2, Linhas, Tempos }) },
-                    new[] { new Tensor(RecorteDoModelo.NoEspectro, _saiEsp, new long[] { 1, _n, 4, Linhas, Tempos }), new Tensor(RecorteDoModelo.NaOnda, _saiOnda, new long[] { 1, _n, 2, Quadros }) });
+                    new[] { new Tensor(RecorteDoModelo.NoEspectro, _saiEsp, new long[] { 1, _n, 4, Linhas, Tempos }), new Tensor(RecorteDoModelo.NaOnda, _saiOnda, new long[] { 1, _n, 2, Quadros }) },
+                    () => { Juntar(sai); return Bate(entra, sai); });
+            }
+
+            /// <summary>As faixas somadas são a música, com folga: certas, a diferença medida foi de 2 a 8%; o ruído da placa passou de 600000%.</summary>
+            static bool Bate(float[] musica, float[][] faixas)
+            {
+                double erro = 0, som = 0;
+                for (int i = 0; i < musica.Length; i++) { float v = musica[i], r = v; foreach (var f in faixas) r -= f[i]; erro += (double)r * r; som += (double)v * v; }
+                return Math.Sqrt(erro / musica.Length) <= 0.5 * Math.Sqrt(som / musica.Length) + 0.01;
+            }
+
+            /// <summary>O pedaço em onda mais o em espectro, de volta para o tempo.</summary>
+            void Juntar(float[][] sai)
+            {
+                const int R = Linhas * Tempos;
                 Parallel.For(0, _n, s =>
                 {
                     var f = new Fft(N); float[] re = new float[N], im = new float[N], d = sai[s]; int e = s * 4 * R, w = s * 2 * Quadros;
@@ -245,7 +277,7 @@ namespace Utilo.Addons.Faixas
             const int N = 6144, Salto = 1024, Faixas = 2048, Quadros = 256, Beira = N / 2;
             /// <summary>O modelo devolve a voz um pouco baixa: a compensação medida pelos autores.</summary>
             const float Ganho = 1.035f;
-            public Mdx(byte[] modelo, string motor) : base(modelo, motor) { }
+            public Mdx(byte[] modelo, string motor) : base(modelo, motor, funde: true) { }
             public override Instrumento[] Saidas { get; } = { Instrumento.Voz };
             protected override int Pedaco => Salto * (Quadros - 1);
             protected override int Juncao => Salto * 32;
