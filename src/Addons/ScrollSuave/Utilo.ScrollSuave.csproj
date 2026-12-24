@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Utilo.Addons.ScrollSuave</RootNamespace>
     <AssemblyName>Utilo.ScrollSuave</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
