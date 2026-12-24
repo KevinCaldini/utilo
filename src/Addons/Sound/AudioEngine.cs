@@ -40,8 +40,8 @@ namespace Utilo.Addons.Sound
 
         /// <summary>Aparelhos ou situação de algum cartão mudaram. Chega na linha da interface.</summary>
         public static event Action Mudou;
-        /// <summary>O arquivo do cartão (id) chegou ao fim.</summary>
-        public static event Action<string> Terminou;
+        /// <summary>O arquivo do cartão (id) chegou ao fim, na vez informada (<see cref="Canal.Vez"/>).</summary>
+        public static event Action<string, int> Terminou;
         /// <summary>A gravação parou sozinha (disco cheio, limite de tamanho).</summary>
         public static event Action<string, string> GravacaoParou;
 
@@ -527,7 +527,7 @@ namespace Utilo.Addons.Sound
                     bool mesma = _vezes.TryGetValue(f.Id, out int v) && v == f.Vez;
                     _vezes[f.Id] = f.Vez;
                     if (!mesma) m.Posicao = 0;
-                    return new FonteArquivo(f.Arquivo, f.Taxa, f.Repetir, m.Posicao) { Chave = f.Id, Medidor = m };
+                    return new FonteArquivo(f.Arquivo, f.Taxa, f.Repetir, m.Posicao) { Chave = f.Id, Medidor = m, Vez = f.Vez };
                 });
             }
             Situar(m, Situacao.SemFonte);
@@ -561,7 +561,7 @@ namespace Utilo.Addons.Sound
             if (fo is FonteCaptura and not FonteSistema && fo.Chave == IdDaTravessia && fo.Motivo == Situacao.Erro) _capturaRecusada = true;
             Situar(fo.Medidor, fo.Motivo);
             // arquivo não tenta de novo sozinho: acabou, sumiu ou está ilegível
-            if (fo is FonteArquivo) { var id = fo.Chave; _tela?.BeginInvoke(() => Terminou?.Invoke(id)); }
+            if (fo is FonteArquivo a) _tela?.BeginInvoke(() => Terminou?.Invoke(a.Chave, a.Vez));
         }
 
         static void Tirar(string k, Destino de)

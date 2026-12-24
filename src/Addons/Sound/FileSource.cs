@@ -36,6 +36,8 @@ namespace Utilo.Addons.Sound
             _arquivo = arquivo; _pedida = taxa; _repetir = repetir; _inicio = inicio;
         }
 
+        /// <summary>A vez do cartão em que esta fonte nasceu: um fim que chega atrasado não para o som seguinte.</summary>
+        public int Vez { get; init; }
         public bool Repetir { get => _repetir; set => _repetir = value; }
 
         protected override void Abrir()

@@ -131,7 +131,7 @@ Dois aparelhos têm o **mesmo nome** "Utilo Sound - Não usar": nunca escolha um
 (`PKEY_DeviceInterface_FriendlyName`), do sentido (reprodução ou captura) e, na 16ch, do tipo gravado no `.inf` (`NomesDoCabo.Eh16`).
 Nunca troque CABLE Input com CABLE Output. A troca roda sempre em outro processo (`Utilo.exe --nomes-do-cabo`), porque a interface
 usada não é documentada; os nomes de antes ficam em `HKCU\Software\Utilo\NomesOriginais` e voltam, junto com a 16ch, no `--limpar`.
-Não existe apelido editável para cartão ou aparelho (o Kevin não quer).
+Não existe apelido editável para cartão ou aparelho (o Kevin não quer). A única exceção, pedida por ele, é o título do Stream Deck Virtual.
 **COM do som** (`SomDoWindows`, `WindowsAudio.cs` em Shared): crie o enumerador e o IPolicyConfig só por `SomDoWindows.Enumerador()` e
 `Politica()` (ou `Activator.CreateInstance`), nunca com `new` numa classe `[ComImport]`: o enumerador é um só por processo, e duas classes
 diferentes para ele dão `InvalidCastException`. Foi o que impediu a 16ch de ser desativada.
@@ -184,9 +184,19 @@ O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Di
 **Um aparelho por saída** (`Mesa.PorSaida`, `DonoDaSaida`, `SoltarRepetidas`): cada Dispositivo de Saída só vê na lista os aparelhos livres
 e o seu. Escolha sempre por `PorSaida`, nunca gravando `AparelhoId` direto. Cartão desligado pelo Modo Simples não prende aparelho: se a S1
 escolher o dele, ele vai para "Nenhum". Repetida em configuração antiga fica com o cartão de número menor.
-**Modo avançado desligado** (`Mesa.Avancado`, `Mesa.Ativo`): só E1, EV1 e S1 funcionam. Os outros nem entram no plano do `Motor`: sem
+**Modo avançado desligado** (`Mesa.Avancado`, `Mesa.Ativo`): só E1, EV1, EDV1 e S1 funcionam (o EDV1 fica abaixo da S1, rolando a página). Os outros nem entram no plano do `Motor`: sem
 aparelho aberto, sem cabo, sem Solo, sem captura do HI-FI ou do PC por causa deles. Nada é apagado, e tudo volta ao ligar (a música fica
 pausada). Regra nova que olhe os cartões usa `Mesa.Ativos`, não `De`, a não ser que cuide do que está guardado.
+**Listas suspensas** (`DropdownList.cs`): a `Suspensa` é uma janela opaca, sem `AllowsTransparency`, com os cantos pequenos do Windows, que só
+aparece depois de desenhada. A lista de programas abre com o último resultado guardado, só é refeita se algo mudou e espera a roda parar; a de
+músicas mostra 30 por vez em volta da atual.
+**Stream Deck Virtual** (EDV1, EDV2…; `DeckModel.cs`, `DeckCard.cs`, `DeckGrid.cs`, `DeckEditor.cs`, `DeckImages.cs`): para o `Motor` é uma fonte de
+arquivo igual à do mini-player, então dial, equalizador, Mono, Solo, Mudo, Utilo Sound, Monitorar e Gravador são os mesmos; nunca abra um caminho de
+som à parte. Quem lista "tudo o que faz som" usa `Mesa.TiposDeFonte`/`Mesa.Fontes`. A grade é sempre par, de 2 a 24, e as linhas saem da tabela
+`GradeDoDeck.Linhas`; diminuir só esconde, e os 24 botões continuam em `Canal.Botoes`. O botão direito abre o `EditorDoBotao` **dentro** do lado direito
+do cartão, nunca em janela, e cada mudança é guardada na hora. A imagem é copiada, reduzida a 512 px, para `%LocalAppData%\Utilo\assets\edv` e
+apagada quando ninguém mais a usa; o áudio fica onde está e, se sumir, só aparece um aviso no cartão. `Motor.Terminou` leva a `Vez` do som: o
+fim atrasado do botão anterior não pode parar o novo. A S1 ouve o EDV1 desde a criação, e um deck não conta como "algo marcado" em `Mesa.Vazia`.
 **Supressor** (`NoiseSuppressor.cs`): RNNoise 0.2 oficial, no processador (`terceiros/rnnoise`: fonte original, licença BSD e
 `construir.sh`, que o `build.sh` chama; a `rnnoise.dll` não vai para o Git e sai no pacote da extensão junto da licença). Ordem do microfone: Mono,
 Supressor, Noise Gate, Comp, ganho. O modelo pede 480 quadros a 48000 Hz e atrasa 960: o som original é atrasado igual antes da mistura, senão a
@@ -209,7 +219,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Página | margem `12,0,12,24` dentro do `OverlayScroll` |
-| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF`, raio 8, **sem** `DropShadowEffect` (popup transparente é desenhado pelo processador; sombra ali trava) |
+| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF`, raio 8, **sem** `DropShadowEffect` (popup transparente é desenhado pelo processador; sombra ali trava). Lista longa que rola: janela **opaca** com os cantos do Windows, como a `Suspensa` do Sound |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
@@ -277,6 +287,8 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 - Painel visível mas sem clique/rolagem → linha da interface ocupada (broadcast, Render-priority) ou conteúdo com
   `IsHitTestVisible=false` preso.
 - Lista suspensa travando → `DropShadowEffect` em popup transparente, consulta na linha da interface, lista sem virtualizar.
+- Rolagem aos trancos numa lista com ícones → `Popup` com `AllowsTransparency`: a cada quadro o WPF copia a lista inteira da placa para a
+  memória. Use popup opaco revelado por `RenderKit.Revelar`, ícones em `Linear` e nunca refaça a lista no meio da rolagem.
 - Efeito do Clima por cima de painéis → toda janela flutuante (ferramenta/popup sem título, sempre por cima) de qualquer
   programa fica acima do efeito.
 - Laços que nunca param, ganchos não soltos, migração de configuração quebrada.

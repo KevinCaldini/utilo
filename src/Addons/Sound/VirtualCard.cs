@@ -99,9 +99,13 @@ namespace Utilo.Addons.Sound
 
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>
         {
-            Montar(s, null);
+            _faixas = FaixasNaLista;
+            Montar(s, _achados);
             _ = Procurar(s, 0);
         });
+
+        /// <summary>O que a última procura achou: a lista já abre completa, e só é refeita se algo mudou.</summary>
+        static List<Programa> _achados;
 
         /// <summary>
         /// Perguntar ao Windows quem está com som aberto pode demorar: a lista abre na hora e completa em seguida. "minimo" é o
@@ -121,9 +125,15 @@ namespace Utilo.Addons.Sound
                 catch (Exception ex) { Falha.Registrar(ex); return new(); }
             });
             await Task.WhenAll(programas, Task.Delay(minimo));
+            var achados = programas.Result;
+            bool igual = _achados != null && achados.SequenceEqual(_achados);
+            _achados = achados;
+            if (igual && minimo == 0) return;
+            // refazer as linhas no meio de um giro da roda daria um tranco: espera a lista parar
+            while (s.Aberta && (DateTime.Now - SmoothWheel.LastWheel).TotalMilliseconds < 500) await Task.Delay(100);
             if (!s.Aberta) return;
             s.Limpar();
-            Montar(s, programas.Result);
+            Montar(s, achados);
         }
 
         /// <summary>Procura de novo os programas com som, com a lista aberta.</summary>
@@ -141,6 +151,9 @@ namespace Utilo.Addons.Sound
             });
             return b;
         }
+
+        const int FaixasNaLista = 30;
+        int _faixas = FaixasNaLista;
 
         void Montar(Suspensa s, List<Programa> programas)
         {
@@ -170,8 +183,12 @@ namespace Utilo.Addons.Sound
                     }), null, Kit.Glifo(Icone.Cabo, 15));
             }
             s.Titulo("Arquivos");
-            foreach (var f in C.Lista)
+            // só as faixas em volta da que toca: uma pasta inteira de músicas teria centenas de linhas para montar e rolar
+            int de = Math.Clamp(C.Faixa - _faixas / 2, 0, Math.Max(0, C.Lista.Count - _faixas));
+            foreach (var f in C.Lista.Skip(de).Take(_faixas))
                 s.Item(Path.GetFileName(f), C.Fonte == FonteVirtual.Arquivo && f == C.Arquivo, () => { C.Fonte = FonteVirtual.Arquivo; C.Arquivo = f; V.Recomecar(C, true); }, null, Kit.Glifo(Icone.Virtual, 15));
+            if (C.Lista.Count > _faixas)
+                s.Item("Mostrar mais", false, () => { _faixas += 100; s.Limpar(); Montar(s, programas); }, $"{_faixas} de {C.Lista.Count} faixas", Kit.Glifo(Icone.Baixo, 12), true);
             s.Item("Escolher arquivos…", false, () => EscolherArquivos(false), null, Kit.Glifo(Icone.Abrir, 15));
             if (C.Lista.Count > 0) s.Item("Adicionar à lista…", false, () => EscolherArquivos(true), null, Kit.Glifo(Icone.Mais, 15));
             if (C.Fonte != FonteVirtual.Nenhuma) s.Item("Nenhum", false, () => Usar(() => C.Fonte = FonteVirtual.Nenhuma), null, Kit.Glifo(Icone.Nada, 15));

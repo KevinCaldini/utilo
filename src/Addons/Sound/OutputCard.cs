@@ -88,26 +88,26 @@ namespace Utilo.Addons.Sound
                     JaTocaOPc ? JaToca : C.AparelhoId == null ? "Escolha antes o aparelho deste card" : cat.WindowsNoHiFi ? "É o mesmo som da opção de cima" : "Tudo o que toca em " + (Nomes.Curto(Motor.Catalogo.PadraoDoWindows(false)?.Nome) ?? "nenhuma saída"),
                     C.OuvirPc || !JaTocaOPc && C.AparelhoId != null && !cat.WindowsNoHiFi);
                 bool algum = false;
-                foreach (var (tipo, titulo) in new[] { (TipoCanal.Entrada, Pagina.Rotulo(TipoCanal.Entrada).Nome), (TipoCanal.Virtual, Pagina.Rotulo(TipoCanal.Virtual).Nome) })
+                foreach (var tipo in Mesa.TiposDeFonte)
                 {
                     // só o que está em uso (mais o que já estiver marcado, para dar para desmarcar)
                     var ativos = Store.Mesa.Ativos(tipo).Where(f => f.TemFonte || C.Monitora.Contains(f.Id)).ToList();
                     if (ativos.Count == 0) continue;
                     algum = true;
-                    s.Titulo(titulo);
+                    s.Titulo(Pagina.Rotulo(tipo).Nome);
                     foreach (var f in ativos) s.Marcar(f.Id, V.NomeDe(f), C.Monitora.Contains(f.Id), sim =>
                     {
                         C.Monitora.Remove(f.Id);
                         if (sim) C.Monitora.Add(f.Id);
                         // na ordem dos cartões: é ela que decide o canal de cada um no Composite
-                        C.Monitora = Store.Mesa.De(TipoCanal.Entrada).Concat(Store.Mesa.De(TipoCanal.Virtual)).Select(x => x.Id).Where(C.Monitora.Contains).ToList();
+                        C.Monitora = Store.Mesa.Fontes.Select(x => x.Id).Where(C.Monitora.Contains).ToList();
                         Mudou(); V.Sincronizar(null);
                     });
                 }
                 if (!algum) s.Nota("Nenhuma entrada em uso.");
             }, true));
             Kit.Dica(_monitorar, "Monitorar", "Escolha quais microfones ou entradas virtuais você quer ouvir neste fone ou caixa.",
-                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping.",
+                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping, ou EDV1 para ouvir os botões do deck.",
                 $"Marque \"{HiFiNome}\" para ouvir o PC. Dá para marcar em quantas saídas quiser.", $"Sem o HI-FI Cable, use \"{PcNome}\" para ouvir aqui o que o Windows toca em outro aparelho.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
             // a barra de baixo: cinco botões da mesma largura, alinhados entre si
             var barra = Kit.Colunas("*", "6", "*", "6", "*", "6", "*", "6", "*");

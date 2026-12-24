@@ -8,8 +8,8 @@ using System.Windows.Threading;
 
 namespace Utilo.Addons.Sound
 {
-    public enum TipoCanal { Entrada, Virtual, Saida }
-    // guardado como número: valores novos só no fim
+    // guardados como número: valores novos só no fim
+    public enum TipoCanal { Entrada, Virtual, Saida, Deck }
     public enum FonteVirtual { Nenhuma, Programa, Arquivo, Cabo, Sistema }
     public enum ModoSaida { Normal, MixDown, StereoRepeat, UpMix, InverterLR, Composite }
 
@@ -17,7 +17,7 @@ namespace Utilo.Addons.Sound
     /// Um cartão do mixer (E1, EV1, S1...). Só a linha da interface lê e muda; o motor recebe uma cópia imutável
     /// (<see cref="Retrato"/>), nunca este objeto.
     /// </summary>
-    public sealed class Canal
+    public sealed partial class Canal
     {
         public const double GanhoMin = -40, GanhoMax = 40, EqMax = 12, GateMax = 10, CompMax = 10, SupressorMax = 100, TetoMin = -24, TetoMax = 20, TetoNormal = -0.5;
 
@@ -79,7 +79,7 @@ namespace Utilo.Addons.Sound
         [System.Text.Json.Serialization.JsonIgnore] public Medidor Medidor { get; } = new();
 
         [System.Text.Json.Serialization.JsonIgnore]
-        public string Id => (Tipo switch { TipoCanal.Entrada => "E", TipoCanal.Virtual => "EV", _ => "S" }) + Numero;
+        public string Id => (Tipo switch { TipoCanal.Entrada => "E", TipoCanal.Virtual => "EV", TipoCanal.Deck => "EDV", _ => "S" }) + Numero;
 
         /// <summary>Há algo escolhido para entrar por este cartão?</summary>
         [System.Text.Json.Serialization.JsonIgnore]
@@ -87,6 +87,7 @@ namespace Utilo.Addons.Sound
         {
             TipoCanal.Entrada => AparelhoId != null,
             TipoCanal.Virtual => Fonte switch { FonteVirtual.Programa => Programa != null, FonteVirtual.Arquivo => Arquivo != null, FonteVirtual.Cabo => AparelhoId != null, FonteVirtual.Sistema => true, _ => false },
+            TipoCanal.Deck => true,       // toca quando apertam um botão: dá para marcar antes de configurar o primeiro
             _ => false,
         };
 
@@ -135,7 +136,7 @@ namespace Utilo.Addons.Sound
         const int MaxLista = 500;
 
         /// <summary>Cópia para gravar fora da linha da interface (as listas são só dela).</summary>
-        internal Canal Copia() { var c = (Canal)MemberwiseClone(); c.Lista = new(Lista); c.Monitora = new(Monitora); return c; }
+        internal Canal Copia() { var c = (Canal)MemberwiseClone(); c.Lista = new(Lista); c.Monitora = new(Monitora); c.Botoes = new(Botoes); return c; }
 
         /// <summary>O primeiro cartão de cada tipo é permanente.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public bool Permanente => Numero == 1;
@@ -162,6 +163,8 @@ namespace Utilo.Addons.Sound
             if (!Enum.IsDefined(Modo)) Modo = ModoSaida.Normal;
             if (!Enum.IsDefined(Fonte)) Fonte = FonteVirtual.Nenhuma;
             Monitora ??= new();
+            ConferirDeck();
+            if (Tipo == TipoCanal.Deck) return;
             // antes só havia um arquivo por cartão: ele vira uma lista de um
             Lista = (Lista ?? new()).Where(FonteArquivo.Aceita).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxLista).ToList();
             if (Arquivo != null && Faixa < 0) Lista.Insert(0, Arquivo);
@@ -189,7 +192,7 @@ namespace Utilo.Addons.Sound
     /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
     public sealed class Mesa
     {
-        public const int VersaoAtual = 3, Limite = 16;
+        public const int VersaoAtual = 4, Limite = 16;
 
         public int Versao { get; set; } = VersaoAtual;
         public List<Canal> Canais { get; set; } = new();
@@ -226,11 +229,15 @@ namespace Utilo.Addons.Sound
         internal Mesa Copia() { var m = (Mesa)MemberwiseClone(); m.Canais = Canais.Select(c => c.Copia()).ToList(); m.Gravar = new(Gravar); m.Programas = new(Programas);
             m.Antes = Antes.Copia(); return m; }
 
+        /// <summary>Os cartões que dão som, na ordem das telas e das listas.</summary>
+        public static readonly TipoCanal[] TiposDeFonte = { TipoCanal.Entrada, TipoCanal.Virtual, TipoCanal.Deck };
+        public IEnumerable<Canal> Fontes => TiposDeFonte.SelectMany(De);
+
         public IEnumerable<Canal> De(TipoCanal t) => Canais.Where(c => c.Tipo == t).OrderBy(c => c.Numero);
         public Canal Achar(string id) => Canais.FirstOrDefault(c => c.Id == id);
 
         /// <summary>
-        /// Este cartão funciona agora? Fora do Modo avançado, só E1, EV1 e S1: os outros ficam guardados como estão, mas não abrem
+        /// Este cartão funciona agora? Fora do Modo avançado, só E1, EV1, EDV1 e S1: os outros ficam guardados como estão, mas não abrem
         /// aparelho, não tocam, não vão ao cabo e o Solo deles não cala ninguém.
         /// </summary>
         public bool Ativo(Canal c) => Avancado || c.Permanente;
@@ -280,6 +287,7 @@ namespace Utilo.Addons.Sound
             int n = 1;
             while (usados.Contains(n)) n++;
             var novo = new Canal { Tipo = t, Numero = n };
+            novo.ConferirDeck();
             Canais.Add(novo);
             return novo;
         }
@@ -300,8 +308,11 @@ namespace Utilo.Addons.Sound
             return mudou;
         }
 
-        /// <summary>Esta saída está vazia: escolhida, mas sem nada marcado em Monitorar.</summary>
-        static bool Vazia(Canal s) => !s.OuvirHiFi && !s.OuvirPc && s.Monitora.Count == 0;
+        /// <summary>
+        /// Esta saída está vazia: escolhida, mas sem nada marcado em Monitorar. Um deck não conta: a S1 já nasce ouvindo o EDV1,
+        /// que fica calado até alguém apertar um botão.
+        /// </summary>
+        bool Vazia(Canal s) => !s.OuvirHiFi && !s.OuvirPc && s.Monitora.All(id => Achar(id) is { Tipo: TipoCanal.Deck });
 
         /// <summary>Alguma saída em uso com aparelho de verdade ouve o PC?</summary>
         public bool AlguemOuveOPc(Catalogo cat) => Reais(cat).Any(s => Ativo(s) && (s.OuvirHiFi || s.OuvirPc || s.Monitora.Any(id => Achar(id) is { Fonte: FonteVirtual.Sistema, Tipo: TipoCanal.Virtual } f && Ativo(f))));
@@ -333,21 +344,25 @@ namespace Utilo.Addons.Sound
             return true;
         }
 
-        /// <summary>Deixa a configuração lida em ordem: valores nos limites, os três permanentes presentes, sem repetidos.</summary>
+        /// <summary>Deixa a configuração lida em ordem: valores nos limites, os permanentes presentes, sem repetidos.</summary>
         internal void Conferir()
         {
             Canais ??= new(); Gravar ??= new();
             Canais = Canais.Where(c => c != null && c.Numero is >= 1 and <= Limite && Enum.IsDefined(c.Tipo))
                            .GroupBy(c => c.Id).Select(g => g.First()).ToList();
-            foreach (var t in new[] { TipoCanal.Entrada, TipoCanal.Virtual, TipoCanal.Saida })
+            Canal deck = null;
+            foreach (var t in TiposDeFonte.Append(TipoCanal.Saida))
                 if (!Canais.Any(c => c.Tipo == t && c.Numero == 1))
                 {
                     var c = new Canal { Tipo = t, Numero = 1, Favorito = true };
-                    if (t != TipoCanal.Virtual) c.AparelhoId = Catalogo.Padrao;
+                    if (t is TipoCanal.Entrada or TipoCanal.Saida) c.AparelhoId = Catalogo.Padrao;
                     // o microfone não entra no Monitorar sozinho: nas caixas daria microfonia
                     if (t == TipoCanal.Saida) c.Monitora.Add("EV1");
+                    // a primeira saída já ouve os botões do deck: sem isso, o primeiro clique não faria som em lugar nenhum
+                    if (t == TipoCanal.Deck) deck = c;
                     Canais.Add(c);
                 }
+            if (deck != null && Achar("S1") is { } s1) (s1.Monitora ??= new()).Add(deck.Id);
             var ids = Canais.Where(c => c.Tipo != TipoCanal.Saida).Select(c => c.Id).ToHashSet();
             foreach (var c in Canais) { c.Conferir(Versao); c.Monitora = c.Monitora.Where(ids.Contains).Distinct().ToList(); }
             Gravar = Gravar.Where(ids.Contains).Distinct().ToList();

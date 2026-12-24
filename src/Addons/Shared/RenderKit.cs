@@ -73,6 +73,13 @@ namespace Utilo.Addons
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Falha.Registrar(ex); }
         }
 
+        /// <summary>O arredondamento que o Windows dá à janela (e, com ele, a sombra): <see cref="Tokens.Cantos"/>.</summary>
+        public static void Cantos(IntPtr h, int cantos)
+        {
+            try { DwmSetWindowAttribute(h, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, ref cantos, 4); }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Falha.Registrar(ex); }
+        }
+
         /// <summary>
         /// Mostra uma janela que acabou de abrir escondida (cloak) só depois que ela tem um quadro de verdade pronto.
         ///
@@ -91,9 +98,14 @@ namespace Utilo.Addons
         /// desenho de todas as janelas do processo): é registrada e a janela aparece assim mesmo.
         /// Devolve um cancelamento (a janela fechou antes de aparecer).
         /// </summary>
-        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto)
+        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto) =>
+            Revelar(PresentationSource.FromVisual(w) as HwndSource, h, w, $"{w.GetType().Name} \"{w.Title}\"", refazer, pronto);
+
+        /// <summary>O mesmo para uma janelinha sem Window (lista suspensa opaca). "Conteudo" é o que ela desenha.</summary>
+        public static Action Revelar(HwndSource j, UIElement conteudo, string nome, bool refazer, Action<bool> pronto) => Revelar(j, j.Handle, conteudo, nome, refazer, pronto);
+
+        static Action Revelar(HwndSource src, IntPtr h, UIElement w, string nome, bool refazer, Action<bool> pronto)
         {
-            var src = PresentationSource.FromVisual(w) as HwndSource;
             var alvo = src?.CompositionTarget;
             // só muda se o Utilo já passou para o processador por uma falha real da placa (uma vez, sem volta)
             if (alvo != null && alvo.RenderMode != Modo) alvo.RenderMode = Modo;
@@ -108,7 +120,7 @@ namespace Utilo.Addons
                 fim = true;
                 CompositionTarget.Rendering -= tick;
                 guarda?.Stop();
-                if (atrasou) Falha.Registrar(new TimeoutException($"{w.GetType().Name} \"{w.Title}\": o primeiro quadro não chegou em {400 * (voltas + 1)} ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
+                if (atrasou) Falha.Registrar(new TimeoutException($"{nome}: o primeiro quadro não chegou em {400 * (voltas + 1)} ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
                 Esconder(h, false);
                 try { pronto?.Invoke(atrasou); }
                 catch (Exception ex) { Falha.Registrar(ex); }

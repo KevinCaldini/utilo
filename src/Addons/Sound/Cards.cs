@@ -39,7 +39,7 @@ namespace Utilo.Addons.Sound
             linha.HorizontalAlignment = HorizontalAlignment.Left;     // a seta fica junto do nome, também com um aviso mais largo embaixo
             linha.Children.Add(new TextBlock { Text = c.Id + "  •  ", FontSize = 13, FontWeight = FontWeights.SemiBold });
             linha.Children.Add(Kit.Em(_icone, 1)); linha.Children.Add(Kit.Em(_nome, 2));
-            var seta = Kit.Glifo(Icone.Baixo, 8); seta.Margin = new Thickness(7, 2, 0, 0);
+            var seta = SinalDoNome(); seta.Margin = new Thickness(7, 2, 0, 0);
             linha.Children.Add(Kit.Em(seta, 3));
             _aviso = Kit.Texto("", "Aviso"); _aviso.Visibility = Visibility.Collapsed; ToolTipService.SetShowDuration(_aviso, 120000);
             var pilha = new StackPanel(); pilha.Children.Add(linha); pilha.Children.Add(_aviso);
@@ -60,7 +60,8 @@ namespace Utilo.Addons.Sound
         {
             var cab = Kit.Colunas("*", "Auto");
             cab.Margin = new Thickness(16, 4, 10, 4); cab.Height = 32;
-            cab.Children.Add(_botaoNome); cab.Children.Add(Kit.Em(_acoes, 1));
+            LugarDoNome.Children.Add(_botaoNome);
+            cab.Children.Add(LugarDoNome); cab.Children.Add(Kit.Em(_acoes, 1));
             var g = new Grid();
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) }) g.RowDefinitions.Add(new RowDefinition { Height = h });
             // o mesmo tom e a mesma linha da faixa de cima da janela; raio 7: por dentro da borda de 1 px do cartão
@@ -93,7 +94,7 @@ namespace Utilo.Addons.Sound
             }
             if (_pergunta != null) return;
             var titulo = new TextBlock { Text = "Excluir este card?", FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
-            var qual = Cores.Pintar(new TextBlock { Text = C.Id + "  •  " + (Nome() ?? "Vazio"), FontSize = 12, Margin = new Thickness(0, 4, 0, 16), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
+            var qual = Cores.Pintar(new TextBlock { Text = C.Id + "  •  " + (Nome() ?? V.NomeDe(C)), FontSize = 12, Margin = new Thickness(0, 4, 0, 16), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
             var nao = Kit.Botao("Pill", Kit.Meio("Cancelar"), null, () => Perguntar(false));
             var exclui = Kit.Botao("DangerPill", Kit.Meio("Excluir"), null, () => V.Apagar(C));
             foreach (var b in new[] { nao, exclui }) { b.Height = 32; b.Width = 112; }
@@ -112,6 +113,12 @@ namespace Utilo.Addons.Sound
 
         protected virtual UIElement[] Extras() => Array.Empty<UIElement>();
         protected abstract void EscolherOrigem(FrameworkElement alvo);
+        /// <summary>O que aparece depois do nome para dizer o que o clique nele faz.</summary>
+        protected virtual TextBlock SinalDoNome() => Kit.Glifo(Icone.Baixo, 8);
+        /// <summary>O que aparece no lugar do nome enquanto não há um.</summary>
+        protected virtual string SemNome => "Escolher";
+        /// <summary>Onde o nome fica no cabeçalho: quem deixa digitar põe a caixa de texto por cima.</summary>
+        protected Grid LugarDoNome { get; } = new();
         /// <summary>Nome do que está no cartão agora (nulo: nada escolhido).</summary>
         protected abstract string Nome();
         protected abstract (string Texto, bool Atencao) Situacao();
@@ -131,11 +138,13 @@ namespace Utilo.Addons.Sound
         /// <summary>Recado passageiro na linha de situação (arquivo recusado...).</summary>
         protected void Recado(string t) { _recado = t; _recadoAte = DateTime.Now.AddSeconds(5); Atualizar(); }
 
+        protected void SemRecado() => _recado = null;
+
         /// <summary>Acerta tudo com o estado do canal e do motor.</summary>
         public virtual void Atualizar()
         {
             var nome = Nome();
-            _nome.Text = nome ?? "Escolher";
+            _nome.Text = nome ?? SemNome;
             _botaoNome.ToolTip = nome;
             if (_recado != null && DateTime.Now > _recadoAte) _recado = null;
             var (t, at) = _recado != null ? (_recado, true) : Situacao();

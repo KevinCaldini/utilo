@@ -176,6 +176,30 @@
         </Setter>
     </Style>
 
+    <!-- botão do Stream Deck Virtual: o véu do hover passa por cima da imagem; vazio, o fundo é mais apagado -->
+    <Style x:Key="BotaoDoDeck" TargetType="Button">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                        <Grid>
+                            <ContentPresenter/>
+                            <u:HoverBorder x:Name="Veu" CornerRadius="5" Background="Transparent" IsHitTestVisible="False"/>
+                        </Grid>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="vazio"><Setter TargetName="Bd" Property="Background" Value="#07FFFFFF"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Veu" Property="Background" Value="#14FFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Veu" Property="Background" Value="#0AFFFFFF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- botão de ícone que fica aceso (alfinete, repetir, favorito, gravador): o azul é do ícone -->
     <Style x:Key="ChaveIcone" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand"/>

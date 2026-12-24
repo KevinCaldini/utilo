@@ -52,7 +52,7 @@ namespace Utilo.Addons.Sound
             var escolha = Kit.Colunas("*", "Auto", "Auto"); escolha.Margin = new Thickness(0, 12, 0, 0);
             _fontes = Kit.Botao("Caixa", "x", "O que gravar", () => Suspensa.Abrir(_fontes, 250, s =>
             {
-                foreach (var t in new[] { TipoCanal.Entrada, TipoCanal.Virtual })
+                foreach (var t in Mesa.TiposDeFonte)
                 {
                     var ativos = Store.Mesa.Ativos(t).Where(f => f.TemFonte || Store.Mesa.Gravar.Contains(f.Id)).ToList();
                     if (ativos.Count > 0) s.Titulo(Pagina.Rotulo(t).Nome);

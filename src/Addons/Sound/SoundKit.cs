@@ -17,7 +17,7 @@ namespace Utilo.Addons.Sound
             Estrela = "\uE734", EstrelaCheia = "\uE735", Lixeira = "\uE74D", Redefinir = "\uE72C", Alfinete = "\uE718", AlfinetePreso = "\uE840",
             Soltar = "\uE8A7", Minimizar = "\uE921", Fechar = "\uE8BB", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
             Tocar = "\uE768", Pausar = "\uE769", Anterior = "\uE892", Proxima = "\uE893", Parar = "\uE71A", Gravar = "\uE7C8", Abrir = "\uE8E5", Repetir = "\uE8EE", Pasta = "\uE838",
-            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D", Recarregar = "\uE72C", Voltar = "\uE72B";
+            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D", Recarregar = "\uE72C", Voltar = "\uE72B", Deck = "\uE80A", Lapis = "\uE70F", Recuar = "\uEB9E", Avancar = "\uEB9D";
         /// <summary>Dois lados que viram um (Mono): o Windows não tem este desenho na fonte.</summary>
         public static System.Windows.Shapes.Path Mono()
         {
@@ -175,122 +175,6 @@ namespace Utilo.Addons.Sound
 
         /// <summary>De -60 a 0 dB para 0 a 1 (altura do líquido e das barras).</summary>
         public static double Altura(float linear) { double d = Db.De(linear); return d <= -60 ? 0 : Math.Min(1, (d + 60) / 60); }
-    }
-
-    /// <summary>Lista suspensa no padrão do Utilo: fecha ao escolher ou clicar fora, rola suave, nunca passa do monitor.</summary>
-    sealed class Suspensa
-    {
-        static Suspensa _aberta;
-        static UIElement _fechouDe;
-        static long _fechou, _apertou;
-        readonly Popup _p;
-        readonly FrameworkElement _alvo;
-        readonly StackPanel _itens = new() { Margin = new Thickness(4, 4, 4, 0) };
-
-        Suspensa(FrameworkElement alvo, double largura, bool direita)
-        {
-            _alvo = alvo;
-            alvo.PreviewMouseLeftButtonDown -= Apertou; alvo.PreviewMouseLeftButtonDown += Apertou;
-            var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, "OverlayScroll");
-            var caixa = new Border
-            {
-                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Width = largura, Child = rolagem,
-                UseLayoutRounding = true, SnapsToDevicePixels = true,
-            };
-            Cores.Vestir(caixa);      // fica fora da árvore da janela
-            Cores.Pintar(caixa, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C));
-            Cores.Pintar(caixa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-            System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));
-            System.Windows.Documents.TextElement.SetFontSize(caixa, 12);
-            SmoothWheel.Attach(caixa);
-            Kit.FecharDicas(caixa);
-            _p = new Popup
-            {
-                PlacementTarget = alvo, Placement = PlacementMode.Bottom, VerticalOffset = 4, AllowsTransparency = true, StaysOpen = false,
-                PopupAnimation = PopupAnimation.Fade, Child = caixa,
-            };
-            if (direita) _p.HorizontalOffset = alvo.ActualWidth - largura;
-            _p.Closed += (_, __) => { _fechou = Environment.TickCount64; _fechouDe = alvo; if (_aberta == this) _aberta = null; Fechou?.Invoke(); };
-        }
-
-        public event Action Fechou;
-        public bool Aberta => _p.IsOpen;
-
-        static void Apertou(object s, MouseButtonEventArgs e) => _apertou = Environment.TickCount64;
-
-        /// <summary>
-        /// Abre embaixo de "alvo"; nulo se o clique é no botão de uma lista aberta: aí ele só a fecha. A lista já some quando o
-        /// botão do mouse desce, e o clique só chega quando ele sobe; por isso vale a hora do aperto, não a do clique (um clique
-        /// demorado passava do prazo e a lista abria de novo).
-        /// </summary>
-        public static Suspensa Abrir(FrameworkElement alvo, double largura, Action<Suspensa> montar, bool direita = false)
-        {
-            if (_aberta?._alvo == alvo) { Fechar(); return null; }
-            if (_fechouDe == alvo && _fechou >= _apertou - 100) { _fechouDe = null; return null; }
-            Fechar();
-            var s = new Suspensa(alvo, largura, direita);
-            montar(s);
-            _aberta = s;
-            s._p.IsOpen = true;
-            return s;
-        }
-
-        public static void Fechar() { if (_aberta != null) _aberta._p.IsOpen = false; }
-
-        public void Limpar() => _itens.Children.Clear();
-
-        static TextBlock Fraco(TextBlock t) => Cores.Pintar(t, TextBlock.ForegroundProperty, Tokens.TextoFraco);
-
-        /// <summary>O nome de um grupo de linhas, com um botão opcional na ponta direita.</summary>
-        public void Titulo(string t, Button botao = null)
-        {
-            var x = Fraco(new TextBlock { Text = t, FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            var m = new Thickness(10, _itens.Children.Count == 0 ? 6 : 10, 10, 4);
-            if (botao == null) { x.Margin = m; _itens.Children.Add(x); return; }
-            var g = Kit.Colunas("*", "Auto"); g.Margin = new Thickness(m.Left, m.Top - 6, 4, 0);
-            g.Children.Add(x); g.Children.Add(Kit.Em(botao, 1));
-            _itens.Children.Add(g);
-        }
-
-        public void Nota(string t) => _itens.Children.Add(Fraco(new TextBlock { Text = t, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 4, 10, 8) }));
-
-        /// <summary>Linha de leitura, em duas colunas: o nome na tela e o que ele é no Windows.</summary>
-        public void Par(string de, string para)
-        {
-            var g = Kit.Colunas("148", "*"); g.Margin = new Thickness(10, 3, 10, 3);
-            g.Children.Add(new TextBlock { Text = de, FontWeight = FontWeights.SemiBold });
-            g.Children.Add(Kit.Em(Fraco(new TextBlock { Text = para }), 1));
-            _itens.Children.Add(g);
-        }
-
-        public void Item(string texto, bool escolhido, Action acao, string sub = null, FrameworkElement icone = null)
-        {
-            var g = Kit.Colunas("Auto", "*");
-            if (icone != null) { icone.Margin = new Thickness(0, 0, 10, 0); icone.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(icone); }
-            var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            t.Children.Add(new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (sub != null) t.Children.Add(Fraco(new TextBlock { Text = sub, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) }));
-            g.Children.Add(Kit.Em(t, 1));
-            var b = Kit.Estilo(new Button { Content = g, Tag = escolhido ? "on" : null }, "LinhaMenu");
-            b.Click += (_, __) => { _p.IsOpen = false; acao(); };
-            _itens.Children.Add(b);
-        }
-
-        /// <summary>
-        /// Linha de marcar vários: não fecha a lista. "Id" nulo: só o nome. Sem "pode", fica apagada, com o porquê em "sub".
-        /// </summary>
-        public void Marcar(string id, string nome, bool marcado, Action<bool> mudou, string sub = null, bool pode = true)
-        {
-            var g = Kit.Colunas("Auto", "*");
-            if (id != null) g.Children.Add(new TextBlock { Text = id, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 7, 0) });
-            var t = new StackPanel();
-            t.Children.Add(new TextBlock { Text = nome, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = pode ? 1 : 0.5 });
-            if (sub != null) t.Children.Add(Fraco(new TextBlock { Text = sub, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) }));
-            g.Children.Add(Kit.Em(t, 1));
-            var c = Kit.Estilo(new CheckBox { Content = g, IsChecked = marcado, IsEnabled = pode, ToolTip = nome }, "LinhaMarcar");
-            c.Click += (_, __) => mudou(c.IsChecked == true);
-            _itens.Children.Add(c);
-        }
     }
 
     /// <summary>

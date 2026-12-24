@@ -27,7 +27,8 @@ namespace Utilo.Addons.Sound
         {
             if (caminho == null || !_prontos.TryGetValue(caminho, out var b) || b == null) return Kit.Glifo(Icone.Programas, 15);
             var x = new Image { Source = b, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
-            RenderOptions.SetBitmapScalingMode(x, BitmapScalingMode.HighQuality);
+            // de 32 para 16 px é a média exata de quatro pontos: não precisa do filtro lento, que o processador refaria ao rolar
+            RenderOptions.SetBitmapScalingMode(x, BitmapScalingMode.Linear);
             return x;
         }
 

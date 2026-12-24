@@ -24,7 +24,7 @@ namespace Utilo.Addons.Sound
     }
 
     /// <summary>
-    /// A tela do mixer: cabeçalho, Modo Simples (três cartões) ou Avançado (barra lateral com Favoritos e as três
+    /// A tela do mixer: cabeçalho, Modo Simples (os cartões principais) ou Avançado (barra lateral com Favoritos e as
     /// categorias) e a gaveta do Gravador. É a mesma tela na janela acoplada e na solta.
     /// </summary>
     sealed class SoundView : Grid
@@ -47,7 +47,10 @@ namespace Utilo.Addons.Sound
         readonly Stopwatch _relogio = Stopwatch.StartNew();
         double _antes, _segundo;
         Pagina _simples;
-        readonly Pagina[] _paginas = new Pagina[4];
+        /// <summary>As categorias da barra lateral, de cima para baixo. A aba 0 é a dos Favoritos.</summary>
+        internal static readonly TipoCanal[] Categorias = { TipoCanal.Entrada, TipoCanal.Virtual, TipoCanal.Deck, TipoCanal.Saida };
+        readonly Pagina[] _paginas = new Pagina[Categorias.Length + 1];
+        static int AbaDe(TipoCanal t) => Array.IndexOf(Categorias, t) + 1;
         int _aba;
 
         public bool Avancado => Store.Mesa.Avancado;
@@ -99,7 +102,7 @@ namespace Utilo.Addons.Sound
             Children.Add(Cores.Pintar(new Border { Height = AlturaCabecalho, VerticalAlignment = VerticalAlignment.Top, Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- barra lateral e páginas ----
-            (string, string)[] abas = { (Icone.Favoritos, "Favoritos"), Pagina.Rotulo(TipoCanal.Entrada), Pagina.Rotulo(TipoCanal.Virtual), Pagina.Rotulo(TipoCanal.Saida) };
+            (string, string)[] abas = Categorias.Select(Pagina.Rotulo).Prepend((Icone.Favoritos, "Favoritos")).ToArray();
             for (int i = 0; i < abas.Length; i++)
             {
                 int n = i;
@@ -248,9 +251,9 @@ namespace Utilo.Addons.Sound
             _cabo.Atualizar();
         }
 
-        void Terminou(string id)
+        void Terminou(string id, int vez)
         {
-            if (Store.Mesa.Achar(id) is not { } c || !c.Tocando) return;
+            if (Store.Mesa.Achar(id) is not { } c || !c.Tocando || c.Vez != vez) return;
             // a faixa acabou ou não abriu: a lista continua na próxima
             bool falhou = c.Medidor.Situacao is Situacao.Erro or Situacao.SemFonte;
             if (c.Seguinte(falhou)) { Recomecar(c, true); return; }
@@ -283,9 +286,30 @@ namespace Utilo.Addons.Sound
         /// </summary>
         public void IrPara(Canal c, double segundos) => c.Medidor.IrPara((float)segundos);
 
+        // ---------------- Stream Deck Virtual ----------------
+
+        /// <summary>Toca o botão do começo, no lugar do que estava tocando neste cartão.</summary>
+        public void TocarBotao(Canal c, int numero, bool tocar = true)
+        {
+            if (c.Botao(numero).Audio is not { } audio) return;
+            c.BotaoDaVez = numero; c.Arquivo = audio;
+            Recomecar(c, tocar);
+        }
+
+        /// <summary>Guarda um botão editado. Se era o som da vez, o player acompanha.</summary>
+        public void PorBotao(Canal c, BotaoDoDeck b)
+        {
+            var velha = c.Botao(b.Numero).Imagem;
+            int vez = c.Vez;
+            c.PorBotao(b);
+            if (velha != b.Imagem) ImagensDoDeck.Soltar(velha);
+            if (c.Vez != vez) Recomecar(c); else { Mudou(); Sincronizar(null); }
+        }
+
         public string NomeDe(Canal c)
         {
             if (c == null) return "";
+            if (c.Tipo == TipoCanal.Deck) return c.Titulo ?? CartaoDeck.SemTitulo;
             if (c.Tipo == TipoCanal.Virtual)
                 return c.Fonte switch
                 {
@@ -340,7 +364,7 @@ namespace Utilo.Addons.Sound
             Sincronizar(null);
         }
 
-        Pagina PaginaDe(int aba) => _paginas[aba] ??= aba == 0 ? Pagina.Favoritos(this) : Pagina.Categoria(this, (TipoCanal)(aba - 1));
+        Pagina PaginaDe(int aba) => _paginas[aba] ??= aba == 0 ? Pagina.Favoritos(this) : Pagina.Categoria(this, Categorias[aba - 1]);
 
         /// <summary>A lista de favoritos mudou: refeita na próxima vez que aparecer (ou agora, se está na tela).</summary>
         public void FavoritosMudaram()
@@ -357,7 +381,7 @@ namespace Utilo.Addons.Sound
             // o Windows toca no HI-FI Cable: a saída nova já nasce ouvindo o PC, sem depender de achar a opção em Monitorar
             c.OuvirHiFi = t == TipoCanal.Saida && Motor.Catalogo.AlgoNoHiFi && Motor.Catalogo.HiFi?.Saida != null;
             Mudou();
-            _paginas[(int)t + 1]?.Entrar(c);
+            _paginas[AbaDe(t)]?.Entrar(c);
             Sincronizar(null);
         }
 
@@ -365,10 +389,11 @@ namespace Utilo.Addons.Sound
         {
             if (!Store.Mesa.Apagar(c)) return;
             Suspensa.Fechar();
+            foreach (var b in c.Botoes) ImagensDoDeck.Soltar(b.Imagem);
             Mudou();
             Dispatcher.BeginInvoke(() =>
             {
-                _paginas[(int)c.Tipo + 1]?.Sair(c);
+                _paginas[AbaDe(c.Tipo)]?.Sair(c);
                 if (c.Favorito) FavoritosMudaram();
                 Sincronizar(null);
             });
