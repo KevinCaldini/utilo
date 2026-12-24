@@ -11,14 +11,14 @@ namespace Utilo.Addons.Sound
     /// <summary>As 16 cores prontas, em duas linhas de oito. A escolhida tem um anel azul e um visto na cor da letra.</summary>
     sealed class CoresProntas : Grid
     {
-        const double Lado = 24, Vao = 3;
+        const double Lado = 24, Vao = 5, EntreLinhas = 3;
         readonly List<(Color Cor, Border Anel, TextBlock Visto)> _todas = new();
 
         public CoresProntas(Action<Color> escolher)
         {
             int metade = CorDoBotao.Prontas.Length / 2;
             for (int i = 0; i < metade; i++) ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Lado + (i < metade - 1 ? Vao : 0)) });
-            for (int i = 0; i < 2; i++) RowDefinitions.Add(new RowDefinition { Height = new GridLength(Lado + (i == 0 ? Vao : 0)) });
+            for (int i = 0; i < 2; i++) RowDefinitions.Add(new RowDefinition { Height = new GridLength(Lado + (i == 0 ? EntreLinhas : 0)) });
             HorizontalAlignment = HorizontalAlignment.Left; VerticalAlignment = VerticalAlignment.Center;
             Margin = new Thickness(-2.5, 0, 0, 0);      // o anel transparente não conta: a primeira cor fica alinhada com os campos
             for (int i = 0; i < CorDoBotao.Prontas.Length; i++)

@@ -1,138 +1,204 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
+using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// A configuração de um botão do deck, no lugar da grade e do tamanho dela: o visual (texto, imagem e cor) com a prévia ao lado, e o
-    /// áudio. Cada mudança já vale e já é guardada; Concluir ou Esc só voltam para a grade. A cor personalizada é uma segunda página,
-    /// no mesmo lugar.
+    /// A configuração de um botão do deck, no lugar da grade e do tamanho dela, em três blocos: o visual (com a prévia), a cor e o áudio.
+    /// Tudo é rascunho: o botão guardado só muda em Concluir. Os arquivos escolhidos já são copiados, mas ficam reservados até o fim, e os
+    /// que o botão não usar são apagados. A cor personalizada é uma segunda página, no mesmo lugar.
     /// </summary>
     sealed class EditorDoBotao : Grid
     {
-        const double Alto = 28, Vao = 6, Grupo = 11, LarguraDaPrevia = 104;
-        readonly SoundView _v; readonly Canal _c; readonly Action _fechar;
+        const double Alto = 28, Vao = 8;
+        readonly SoundView _v; readonly Canal _c; readonly Action _fechar; readonly Action<string> _recado;
         readonly Palco _paginas = new();
         readonly Grid _ficha;
         readonly BotaoNaGrade _previa, _previaDaCor;
-        readonly Border _miniatura;
         readonly TextBox _texto;
-        readonly TextBlock _arquivo, _imagemDiz, _aviso;
+        readonly TextBlock _arquivo = Fraco(), _imagemDiz = Fraco(), _titulo = Kit.Meio(""), _testar = Kit.Meio("Testar"), _escolher = Kit.Meio("");
         readonly Button _escolheImagem, _tiraImagem, _escolheAudio, _testa, _tiraAudio, _limpa, _semCor, _outraCor;
         readonly CoresProntas _prontas;
         readonly Border _bolinha;
-        readonly TextBlock _testar = Kit.Meio("Testar");
+        readonly List<Comandos> _comandos = new();
+        readonly List<MidiaDoDeck.Guardado> _novos = new();
         Grid _paginaDaCor; SeletorDeCor _seletor;
-        BotaoDoDeck _b;
+        BotaoDoDeck _salvo, _b;         // como está guardado e como ficou na edição
         Window _janela;
-        bool _escrevendo, _copiaImagem, _copiaAudio;
-        string _corPendente;
+        bool _escrevendo, _copiaImagem, _copiaAudio, _fechado, _testando;
+        int _vezDeAntes;
 
         public int Numero { get; }
+        /// <summary>Há algo para guardar? Desfazer à mão volta a dar falso.</summary>
+        public bool Mudado => _b != _salvo;
 
-        public EditorDoBotao(SoundView v, Canal c, int numero, Action fechar)
+        /// <param name="recado">Mostra um aviso na linha de situação do cartão.</param>
+        public EditorDoBotao(SoundView v, Canal c, int numero, Action fechar, Action<string> recado)
         {
-            _v = v; _c = c; Numero = numero; _fechar = fechar;
+            _v = v; _c = c; Numero = numero; _fechar = fechar; _recado = recado;
+            _salvo = _b = c.Botao(numero);
             _previa = Previa(); _previaDaCor = Previa();
 
-            // ---- visual: texto e imagem, com a prévia à direita dos dois ----
-            _texto = Kit.Estilo(new TextBox { Height = Alto, MaxLength = Canal.MaxTexto, Tag = "Sem texto", FontSize = 12.5, Padding = new Thickness(8, 3, 8, 4) }, "FieldBox");
-            _texto.TextChanged += (_, __) => { if (!_escrevendo) Guardar(_b with { Texto = Canal.Limpo(_texto.Text, Canal.MaxTexto) }); };
-            _texto.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _fechar(); } };
-
-            _miniatura = new Border { Width = Alto, Height = Alto, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0) };
-            Cores.Pintar(_miniatura, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(_miniatura, Border.BorderBrushProperty, Tokens.CartaoBorda);
-            _imagemDiz = Fraco();
-            _escolheImagem = B("Escolher", EscolherImagem); _tiraImagem = B("Remover", () => Guardar(_b with { Imagem = null }));
-            var imagem = Kit.Colunas("Auto", "*", "Auto");
-            imagem.Children.Add(_miniatura); imagem.Children.Add(Kit.Em(_imagemDiz, 1)); imagem.Children.Add(Kit.Em(Kit.Fila(_escolheImagem, _tiraImagem), 2));
-
-            var visual = Kit.Colunas("*", LarguraDaPrevia.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var campos = new StackPanel();
-            campos.Children.Add(Linha("Texto", _texto, 0)); campos.Children.Add(Linha("Imagem", imagem, Vao));
-            visual.Children.Add(campos);
-            _previa.Margin = new Thickness(10, 0, 0, 0);
-            visual.Children.Add(Kit.Em(_previa, 1));
+            // ---- visual: a prévia, o texto e a imagem ----
+            _texto = Kit.Estilo(new TextBox { Height = Alto, MaxLength = Canal.MaxTexto, Tag = "Texto do botão", FontSize = 12.5, Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(0, Vao, 0, 6) }, "FieldBox");
+            _texto.TextChanged += (_, __) => { if (!_escrevendo) Mudar(_b with { Texto = Canal.Limpo(_texto.Text, Canal.MaxTexto) }); };
+            _texto.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; if (Mudado) Concluir(); else Sair(); } };
+            _escolheImagem = B(_escolher, EscolherImagem);
+            _tiraImagem = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Tirar, 11), "Remover imagem", () => Mudar(_b with { Imagem = null })); _tiraImagem.Margin = new Thickness(4, 0, 0, 0);
+            var imagem = Kit.Colunas("*", "Auto");
+            imagem.Children.Add(_escolheImagem); imagem.Children.Add(Kit.Em(_tiraImagem, 1));
+            var visual = Linhas("*", "Auto", "Auto");
+            visual.Children.Add(_previa); visual.Children.Add(Kit.Em(_texto, 0, 1)); visual.Children.Add(Kit.Em(imagem, 0, 2));
 
             // ---- cor ----
-            _prontas = new CoresProntas(x => Guardar(_b with { Cor = CorDoBotao.Texto(x) }));
-            _semCor = B("Padrão", () => Guardar(_b with { Cor = null })); _semCor.ToolTip = "Voltar para a cor padrão";
+            _prontas = new CoresProntas(x => Mudar(_b with { Cor = CorDoBotao.Texto(x) })) { VerticalAlignment = VerticalAlignment.Top };
+            _semCor = B(Kit.Meio("Padrão"), () => Mudar(_b with { Cor = null })); _semCor.ToolTip = "Voltar para a cor padrão";
             _bolinha = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-            _outraCor = Kit.Botao("Pill", Kit.Fila(_bolinha, Kit.Meio("Personalizada")), null, () => Personalizar(true));
-            foreach (var b in new[] { _semCor, _outraCor }) { b.Height = 24; b.Margin = new Thickness(0, b == _semCor ? 0 : 3, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Left; }
-            var cor = Kit.Colunas("Auto", "14", "*");
-            cor.Children.Add(_prontas); cor.Children.Add(Kit.Em(new StackPanel { Children = { _semCor, _outraCor }, VerticalAlignment = VerticalAlignment.Center }, 2));
+            _outraCor = B(Kit.Fila(_bolinha, Kit.Meio("Personalizada")), () => Personalizar(true));
+            var quais = Kit.Colunas("2*", "6", "3*"); quais.VerticalAlignment = VerticalAlignment.Bottom;
+            quais.Children.Add(_semCor); quais.Children.Add(Kit.Em(_outraCor, 2));
+            var cor = new Grid { Children = { _prontas, quais } };
 
             // ---- áudio ----
-            _arquivo = Fraco();
-            _escolheAudio = B("Escolher", EscolherAudio);
-            _testa = Kit.Botao("Pill", _testar, null, Testar); _testa.Height = Alto; _testa.MinWidth = 62; _testa.Margin = new Thickness(Vao, 0, 0, 0);
-            _tiraAudio = B("Remover", () => Guardar(_b with { Audio = null }));
-            var audio = Kit.Colunas("*", "Auto");
-            audio.Children.Add(_arquivo); audio.Children.Add(Kit.Em(Kit.Fila(_escolheAudio, _testa, _tiraAudio), 1));
+            _escolheAudio = B(Kit.Meio("Escolher"), EscolherAudio); _testa = B(_testar, Testar); _tiraAudio = B(Kit.Meio("Remover"), () => Mudar(_b with { Audio = null }));
+            var audio = Kit.Colunas("*", "6", "*", "6", "*");
+            audio.Children.Add(_escolheAudio); audio.Children.Add(Kit.Em(_testa, 2)); audio.Children.Add(Kit.Em(_tiraAudio, 4));
 
-            // ---- rodapé ----
-            _limpa = B("Limpar botão", () => Guardar(new BotaoDoDeck(Numero))); _limpa.Margin = default;
-            _aviso = Kit.Texto("", "Aviso"); _aviso.Tag = "atencao"; _aviso.VerticalAlignment = VerticalAlignment.Center; _aviso.HorizontalAlignment = HorizontalAlignment.Right;
-            var rodape = Kit.Colunas("Auto", "12", "*");
-            rodape.Children.Add(_limpa); rodape.Children.Add(Kit.Em(_aviso, 2));
+            // ---- os blocos: o visual à esquerda, com o "Limpar botão" no canto embaixo dele, e a cor e o áudio à direita ----
+            _limpa = Kit.Botao("BotaoTexto", Kit.Meio("Limpar botão"), "Tirar o texto, a imagem, a cor e o áudio", () => Mudar(new BotaoDoDeck(Numero)));
+            _limpa.HorizontalAlignment = HorizontalAlignment.Left; _limpa.Margin = new Thickness(0, 6, 0, 0);
+            var esquerda = Linhas("*", "Auto");
+            esquerda.Children.Add(Bloco("Visual", _imagemDiz, visual)); esquerda.Children.Add(Kit.Em(_limpa, 0, 1));
+            var direita = Linhas("*", Vao.ToString(System.Globalization.CultureInfo.InvariantCulture), "Auto");
+            direita.Children.Add(Bloco("Cor do botão", null, cor)); direita.Children.Add(Kit.Em(Bloco("Áudio", _arquivo, audio), 0, 2));
+            var blocos = Kit.Colunas("*", "8", "250"); blocos.Margin = new Thickness(0, Vao, 0, 0);
+            blocos.Children.Add(esquerda); blocos.Children.Add(Kit.Em(direita, 2));
 
-            _ficha = Pagina(Cabecalho(Kit.Meio($"Botão #{numero}")), new StackPanel
-            {
-                Children = { visual, Linha("Cor", cor, Grupo), Linha("Áudio", audio, Grupo) },
-            }, rodape);
+            _ficha = Pagina(blocos, _titulo);
             _paginas.Trocar(_ficha, 0);
             Children.Add(_paginas);
             Background = Brushes.Transparent;
-            Loaded += (_, __) => { if (_janela == null && (_janela = Window.GetWindow(this)) != null) _janela.PreviewKeyDown += Tecla; };
-            Atualizar();
+            // a tela muda de janela ao soltar e ao acoplar, e o editor vai junto
+            Loaded += (_, __) => Ouvir(Window.GetWindow(this));
+            Mostrar();
         }
 
         // ---------------- peças ----------------
 
-        static Button B(string texto, Action clique) { var b = Kit.Botao("Pill", Kit.Meio(texto), null, clique); b.Height = Alto; b.Margin = new Thickness(Vao, 0, 0, 0); return b; }
-        static TextBlock Fraco() => Cores.Pintar(new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
+        static Button B(UIElement conteudo, Action clique) { var b = Kit.Botao("PilulaCurta", conteudo, null, clique); b.Height = Alto; return b; }
+        static TextBlock Fraco() => Cores.Pintar(new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
         BotaoNaGrade Previa() => new(Numero, _ => { }, _ => { }) { IsHitTestVisible = false };
 
-        /// <summary>O título na esquerda e Concluir na direita: igual nas duas páginas.</summary>
-        Grid Cabecalho(params UIElement[] titulo)
+        static Grid Linhas(params string[] alturas)
+        {
+            var g = new Grid();
+            var c = new GridLengthConverter();
+            foreach (var h in alturas) g.RowDefinitions.Add(new RowDefinition { Height = (GridLength)c.ConvertFromInvariantString(h) });
+            return g;
+        }
+
+        /// <summary>Um quadro com o nome em cima, o que está escolhido na ponta dele e o conteúdo no resto da altura.</summary>
+        static Border Bloco(string nome, TextBlock escolhido, UIElement conteudo)
+        {
+            var topo = Kit.Colunas("Auto", "*"); topo.Height = 16; topo.Margin = new Thickness(0, 0, 0, Vao);
+            topo.Children.Add(new TextBlock { Text = nome, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            if (escolhido != null) { escolhido.Margin = new Thickness(10, 0, 0, 0); topo.Children.Add(Kit.Em(escolhido, 1)); }
+            var g = Linhas("Auto", "*");
+            g.Children.Add(topo); g.Children.Add(Kit.Em(conteudo, 0, 1));
+            var b = new Border { Child = g, Padding = new Thickness(10, 9, 10, 10), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
+            Cores.Pintar(b, Border.BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(b, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            return b;
+        }
+
+        /// <summary>O título na esquerda e os comandos na direita, iguais nas duas páginas, e o meio no que sobra.</summary>
+        Grid Pagina(UIElement meio, params UIElement[] titulo)
         {
             foreach (var t in titulo.OfType<TextBlock>()) { t.FontSize = 14; t.FontWeight = FontWeights.SemiBold; }
-            var pronto = Kit.Botao("AccentPill", Kit.Meio("Concluir"), null, _fechar); pronto.Height = Alto;
-            var g = Kit.Colunas("*", "Auto");
-            g.Children.Add(Kit.Fila(titulo)); g.Children.Add(Kit.Em(pronto, 1));
+            var comandos = new Comandos(Sair, Descartar, Concluir);
+            _comandos.Add(comandos);
+            var cab = Kit.Colunas("*", "Auto");
+            cab.Children.Add(Kit.Fila(titulo)); cab.Children.Add(Kit.Em(comandos, 1));
+            var g = Linhas("Auto", "*"); g.Background = Brushes.Transparent;
+            g.Children.Add(cab); g.Children.Add(Kit.Em(meio, 0, 1));
             return g;
         }
 
-        /// <summary>O cabeçalho em cima, o rodapé embaixo e o meio no que sobra.</summary>
-        static Grid Pagina(UIElement cabecalho, FrameworkElement meio, UIElement rodape)
+        /// <summary>Sem mudança, só Sair. Com mudança, Descartar alterações e Concluir no lugar dele.</summary>
+        sealed class Comandos : Grid
         {
-            var g = new Grid { Background = Brushes.Transparent };
-            foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.RowDefinitions.Add(new RowDefinition { Height = h });
-            if (rodape != null) meio.VerticalAlignment = VerticalAlignment.Center;
-            g.Children.Add(cabecalho); g.Children.Add(Kit.Em(meio, 0, 1));
-            if (rodape != null) g.Children.Add(Kit.Em(rodape, 0, 2));
-            return g;
+            readonly Button _sair, _concluir;
+            readonly StackPanel _mudou;
+            bool? _sujo;
+
+            public Comandos(Action sair, Action descartar, Action concluir)
+            {
+                _sair = Kit.Botao("Pill", Kit.Meio("Sair"), null, sair);
+                var fora = Kit.Botao("BotaoDescartar", ComIcone(Icone.Lixeira, "Descartar alterações"), null, descartar);
+                _concluir = Kit.Botao("AccentPill", ComIcone(Icone.Salvar, "Concluir"), null, concluir);
+                foreach (var b in new[] { _sair, fora, _concluir }) b.Height = Alto;
+                _concluir.Margin = new Thickness(6, 0, 0, 0);
+                _mudou = Kit.Fila(fora, _concluir);
+                _sair.HorizontalAlignment = HorizontalAlignment.Right;
+                Children.Add(_sair); Children.Add(_mudou);
+            }
+
+            static StackPanel ComIcone(string glifo, string texto) { var i = Kit.Glifo(glifo, 13); i.Margin = new Thickness(0, 0, 7, 0); return Kit.Fila(i, Kit.Meio(texto)); }
+
+            /// <param name="pode">Falso: um arquivo ainda está sendo copiado.</param>
+            public void Mostrar(bool sujo, bool pode)
+            {
+                _concluir.IsEnabled = pode; _concluir.Opacity = pode ? 1 : 0.5;
+                if (sujo == _sujo) return;
+                bool suave = _sujo != null;
+                _sujo = sujo;
+                _sair.Visibility = sujo ? Visibility.Collapsed : Visibility.Visible; _mudou.Visibility = sujo ? Visibility.Visible : Visibility.Collapsed;
+                if (suave) (sujo ? (UIElement)_mudou : _sair).BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Hover.Duracao) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
         }
 
-        static Grid Linha(string nome, UIElement controle, double cima)
+        // ---------------- sair ----------------
+
+        void Sair() => _fechar();
+        void Descartar() => _fechar();
+
+        void Concluir()
         {
-            var g = Kit.Colunas("60", "*"); g.Margin = new Thickness(0, cima, 0, 0);
-            g.Children.Add(new TextBlock { Text = nome, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            g.Children.Add(Kit.Em(controle, 1));
-            return g;
+            if (_copiaImagem || _copiaAudio) return;
+            PararTeste();
+            if (Mudado) _v.PorBotao(_c, _b);
+            _fechar();
+        }
+
+        /// <summary>
+        /// Saiu da tela de vez. O que não foi guardado se perde aqui: o teste para, e das cópias novas só ficam as que algum botão usa.
+        /// </summary>
+        public void Soltar()
+        {
+            if (_fechado) return;
+            _fechado = true;
+            PararTeste();
+            Ouvir(null);
+            foreach (var g in _novos) { MidiaDoDeck.Chegou(g); MidiaDoDeck.Soltar(g.Caminho); }
+            _novos.Clear();
         }
 
         // ---------------- teclado ----------------
 
-        /// <summary>Saiu da tela: para de ouvir o teclado da janela.</summary>
-        public void Soltar() { LevarCor(); if (_janela != null) { _janela.PreviewKeyDown -= Tecla; _janela = null; } }
+        void Ouvir(Window w)
+        {
+            if (_fechado) w = null;
+            if (w == _janela) return;
+            if (_janela != null) _janela.PreviewKeyDown -= Tecla;
+            _janela = w;
+            if (_janela != null) _janela.PreviewKeyDown += Tecla;
+        }
 
         void Tecla(object s, KeyEventArgs e)
         {
@@ -140,7 +206,8 @@ namespace Utilo.Addons.Sound
             // digitando o valor de um dial ou outro título, o Esc é de quem está com o teclado
             if (Keyboard.FocusedElement is DialBase or TextBox && !IsAncestorOf((DependencyObject)Keyboard.FocusedElement)) return;
             e.Handled = true;
-            if (NaCor) Personalizar(false); else _fechar();
+            // o Esc nunca joga fora o que foi mudado
+            if (NaCor) Personalizar(false); else if (!Mudado) Sair(); else _recado("Conclua ou descarte as alterações para sair");
         }
 
         // ---------------- cor personalizada ----------------
@@ -149,38 +216,20 @@ namespace Utilo.Addons.Sound
 
         void Personalizar(bool sim)
         {
-            if (!sim) { LevarCor(); _paginas.Trocar(_ficha, -1); Atualizar(); return; }
+            if (!sim) { _paginas.Trocar(_ficha, -1); return; }
             if (_paginaDaCor == null)
             {
                 _seletor = new SeletorDeCor(_previaDaCor) { Margin = new Thickness(0, 10, 0, 0) };
-                _seletor.Mudou += Arrastou;
+                _seletor.Mudou += c => Mudar(_b with { Cor = CorDoBotao.Texto(c) });
                 var volta = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar, 12), "Voltar", () => Personalizar(false)); volta.Margin = new Thickness(-6, 0, 6, 0);
-                _paginaDaCor = Pagina(Cabecalho(volta, Kit.Meio("Cor personalizada")), _seletor, null);
+                _paginaDaCor = Pagina(_seletor, volta, Kit.Meio("Cor personalizada"));
             }
             _seletor.Por(CorDoBotao.Ler(_b.Cor) ?? CorDoBotao.Prontas[9].Cor);
-            _previaDaCor.Acertar(_b, 0);
+            Mostrar();
             _paginas.Trocar(_paginaDaCor, 1);
         }
 
-        /// <summary>A prévia acompanha cada movimento; o botão é guardado quando a tela tem um respiro, com a última cor.</summary>
-        void Arrastou(Color c)
-        {
-            bool espera = _corPendente != null;
-            _corPendente = CorDoBotao.Texto(c);
-            _previaDaCor.Acertar(_b with { Cor = _corPendente }, 0);
-            if (!espera) Dispatcher.BeginInvoke(LevarCor, DispatcherPriority.Background);
-        }
-
-        void LevarCor()
-        {
-            if (_corPendente is not { } cor) return;
-            _corPendente = null;
-            Guardar(_c.Botao(Numero) with { Cor = cor });
-        }
-
         // ---------------- arquivos ----------------
-
-        void Guardar(BotaoDoDeck b) { if (b == _b) return; _aviso.Text = ""; _v.PorBotao(_c, b); }
 
         async void EscolherImagem()
         {
@@ -188,9 +237,9 @@ namespace Utilo.Addons.Sound
             {
                 var f = new Microsoft.Win32.OpenFileDialog { Title = $"Imagem do botão {Numero}", Filter = ImagensDoDeck.Filtro, CheckFileExists = true };
                 if (_v.Dialogo(f) != true) return;
-                Copiando(imagem: true);
+                Copiando(imagem: true, true);
                 var g = await MidiaDoDeck.GuardarImagem(f.FileName);
-                _copiaImagem = false;
+                Copiando(imagem: true, false);
                 Receber(g, b => b with { Imagem = g.Caminho, ImagemNome = g.Nome });
             }
             catch (Exception ex) { Falha.Registrar(ex); }
@@ -207,71 +256,111 @@ namespace Utilo.Addons.Sound
                 };
                 if (_v.Dialogo(f) != true) return;
                 // o nome pode ser digitado à mão na caixa do Windows, fora do filtro
-                if (!FonteArquivo.Aceita(f.FileName)) { _aviso.Text = "Só áudio: mp3, wav, flac, ogg ou m4a"; return; }
-                Copiando(imagem: false);
+                if (!FonteArquivo.Aceita(f.FileName)) { _recado("Só áudio: mp3, wav, flac, ogg ou m4a"); return; }
+                Copiando(imagem: false, true);
                 var g = await MidiaDoDeck.GuardarAudio(f.FileName);
-                _copiaAudio = false;
+                Copiando(imagem: false, false);
                 Receber(g, b => b with { Audio = g.Caminho, AudioNome = g.Nome });
             }
             catch (Exception ex) { Falha.Registrar(ex); }
         }
 
-        void Copiando(bool imagem)
+        void Copiando(bool imagem, bool sim)
         {
-            _aviso.Text = "";
-            if (imagem) _copiaImagem = true; else _copiaAudio = true;
-            _b = null; Atualizar();
+            if (imagem) _copiaImagem = sim; else _copiaAudio = sim;
+            Mostrar();
         }
 
         /// <summary>
-        /// A cópia terminou: só agora o botão troca de arquivo, então um erro nunca tira o que já funcionava. Vale também se o editor já
-        /// fechou; se o deck foi apagado nesse meio tempo, a cópia também é.
+        /// A cópia terminou: só agora o rascunho troca de arquivo, então um erro nunca tira o que já funcionava. Se o editor já fechou, a
+        /// cópia é apagada.
         /// </summary>
         void Receber(MidiaDoDeck.Guardado g, Func<BotaoDoDeck, BotaoDoDeck> f)
         {
-            if (g.Erro == null)
-            {
-                bool vale = Store.Mesa.Achar(_c.Id) == _c;
-                if (vale) _v.PorBotao(_c, f(_c.Botao(Numero)));
-                MidiaDoDeck.Chegou(g);
-                if (!vale) MidiaDoDeck.Soltar(g.Caminho);
-            }
-            _b = null; Atualizar();
-            _aviso.Text = g.Erro ?? "";
+            if (g.Erro != null) { if (!_fechado) _recado(g.Erro); return; }
+            if (_fechado) { MidiaDoDeck.Chegou(g); MidiaDoDeck.Soltar(g.Caminho); return; }
+            _novos.Add(g);
+            MidiaDoDeck.Apareceu(g.Caminho);
+            Mudar(f(_b));
+        }
+
+        // ---------------- testar ----------------
+
+        bool Tocando => _c.Tocando && _c.BotaoDaVez == Numero && _c.Arquivo == _b.Audio;
+
+        void Testar()
+        {
+            if (Tocando) { _v.Tocar(_c, false); return; }
+            if (!_testando) { _testando = true; _vezDeAntes = _c.BotaoDaVez; }
+            _v.TocarArquivo(_c, Numero, _b.Audio, true);
+        }
+
+        /// <summary>O som do teste para, e o player volta ao botão que mostrava antes dele.</summary>
+        public void PararTeste()
+        {
+            if (!_testando) return;
+            _testando = false;
+            if (_c.BotaoDaVez != Numero) return;       // já tocaram outro botão
+            _c.Tocando = false;
+            var antes = _c.Botao(_vezDeAntes);
+            _v.TocarArquivo(_c, antes.Audio == null ? 0 : antes.Numero, antes.Audio, false);
         }
 
         // ---------------- estado ----------------
 
-        bool Tocando => _c.Tocando && _c.BotaoDaVez == Numero;
-        void Testar() { if (Tocando) _v.Tocar(_c, false); else _v.TocarBotao(_c, Numero); }
+        void Mudar(BotaoDoDeck b)
+        {
+            b = b.Limpo();
+            if (b == _b) return;
+            if (b.Audio != _b.Audio) PararTeste();
+            _b = b;
+            Mostrar();
+        }
 
+        /// <summary>O motor ou outro cartão mexeu em alguma coisa.</summary>
         public void Atualizar()
         {
+            var agora = _c.Botao(Numero);
+            if (agora != _salvo)
+            {
+                // o botão guardado mudou por fora (a mesma mesa em Favoritos, a migração): o que não foi mexido aqui acompanha
+                var velho = _salvo;
+                _salvo = agora;
+                _b = (agora with
+                {
+                    Texto = _b.Texto == velho.Texto ? agora.Texto : _b.Texto, Cor = _b.Cor == velho.Cor ? agora.Cor : _b.Cor,
+                    Imagem = _b.Imagem == velho.Imagem ? agora.Imagem : _b.Imagem, ImagemNome = _b.Imagem == velho.Imagem ? agora.ImagemNome : _b.ImagemNome,
+                    Audio = _b.Audio == velho.Audio ? agora.Audio : _b.Audio, AudioNome = _b.Audio == velho.Audio ? agora.AudioNome : _b.AudioNome,
+                }).Limpo();
+            }
+            Mostrar();
+        }
+
+        void Mostrar()
+        {
+            var b = _b;
+            _titulo.Text = (_salvo.Vazio ? "Novo botão #" : "Botão #") + Numero;
             _testar.Text = Tocando ? "Parar" : "Testar";
-            var b = _c.Botao(Numero);
-            _previa.Acertar(b, 0);
-            if (b == _b) return;
-            bool outra = _b?.Imagem != b.Imagem || _b == null;
-            _b = b;
+            foreach (var x in _comandos) x.Mostrar(Mudado, !_copiaImagem && !_copiaAudio);
+            _previa.Acertar(b, 0); _previaDaCor.Acertar(b, 0);
             if (Canal.Limpo(_texto.Text, Canal.MaxTexto) != b.Texto) { _escrevendo = true; _texto.Text = b.Texto ?? ""; _escrevendo = false; }
+
             var cor = CorDoBotao.Ler(b.Cor);
-            bool pronta = _prontas.Marcar(cor), minha = cor != null && !pronta;
+            bool minha = !_prontas.Marcar(cor) && cor != null;
             _bolinha.Background = minha ? Tokens.Pincel(cor.Value) : Arco;
             _outraCor.Tag = minha ? "on" : null;
-
-            bool sumiu = MidiaDoDeck.Sumiu(b.Audio);
-            Dizer(_arquivo, _copiaAudio ? "Copiando…" : sumiu ? "Arquivo não encontrado" : b.Arquivo ?? "Nenhum", sumiu && !_copiaAudio);
-            _arquivo.ToolTip = b.Arquivo;
-            sumiu = MidiaDoDeck.Sumiu(b.Imagem);
-            Dizer(_imagemDiz, _copiaImagem ? "Copiando…" : sumiu ? "Arquivo não encontrado" : b.Imagem == null ? "Nenhuma" : b.ImagemNome ?? "Imagem", sumiu && !_copiaImagem);
-            _imagemDiz.ToolTip = b.Imagem == null ? null : b.ImagemNome;
-
-            _escolheImagem.IsEnabled = !_copiaImagem; _escolheAudio.IsEnabled = !_copiaAudio;
-            _tiraImagem.Visibility = b.Imagem == null ? Visibility.Collapsed : Visibility.Visible; _tiraImagem.IsEnabled = !_copiaImagem;
-            _testa.Visibility = _tiraAudio.Visibility = b.Audio == null ? Visibility.Collapsed : Visibility.Visible; _tiraAudio.IsEnabled = !_copiaAudio;
             _semCor.IsEnabled = b.Cor != null;
+
+            Dizer(_arquivo, _copiaAudio, b.Audio, b.Arquivo, "Sem áudio");
+            Dizer(_imagemDiz, _copiaImagem, b.Imagem, b.ImagemNome ?? "Imagem", "Sem imagem");
+            _escolher.Text = b.Imagem == null ? "Escolher imagem" : "Trocar imagem";
+            _escolheImagem.IsEnabled = _tiraImagem.IsEnabled = !_copiaImagem; _escolheAudio.IsEnabled = _tiraAudio.IsEnabled = !_copiaAudio;
+            _tiraImagem.Visibility = b.Imagem == null ? Visibility.Collapsed : Visibility.Visible;
+            _testa.Visibility = _tiraAudio.Visibility = b.Audio == null ? Visibility.Collapsed : Visibility.Visible;
+            SetColumnSpan(_escolheAudio, b.Audio == null ? 5 : 1);
+            // só para quem já existe; um botão novo não tem o que limpar
+            _limpa.Visibility = _salvo.Vazio ? Visibility.Collapsed : Visibility.Visible;
             _limpa.IsEnabled = !b.Vazio && !_copiaImagem && !_copiaAudio;
-            if (outra) _ = Mostrar(b);
         }
 
         /// <summary>O que o "Personalizada" mostra enquanto a cor não é uma dela: as cores em volta da roda.</summary>
@@ -283,15 +372,12 @@ namespace Utilo.Addons.Sound
             return b;
         }
 
-        static void Dizer(TextBlock t, string texto, bool atencao) { t.Text = texto; Cores.Pintar(t, TextBlock.ForegroundProperty, atencao ? Color.FromRgb(0xF2, 0xC6, 0x61) : Tokens.TextoFraco); }
-
-        async Task Mostrar(BotaoDoDeck b)
+        static void Dizer(TextBlock t, bool copiando, string caminho, string nome, string nada)
         {
-            var i = b.Imagem == null ? null : await ImagensDoDeck.Ler(b.Imagem);
-            if (_b?.Imagem != b.Imagem) return;
-            _miniatura.Child = i == null ? null : BotaoNaGrade.Quadro(i, 3, 2);
-            _miniatura.Visibility = b.Imagem == null ? Visibility.Collapsed : Visibility.Visible;
-            if (b.Imagem != null && i == null) MidiaDoDeck.Marcar(b.Imagem);
+            bool sumiu = !copiando && MidiaDoDeck.Sumiu(caminho);
+            t.Text = copiando ? "Copiando…" : sumiu ? "Arquivo não encontrado" : caminho == null ? nada : nome;
+            t.ToolTip = caminho == null ? null : nome;
+            Cores.Pintar(t, TextBlock.ForegroundProperty, sumiu ? Color.FromRgb(0xF2, 0xC6, 0x61) : Tokens.TextoFraco);
         }
     }
 }

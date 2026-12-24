@@ -32,7 +32,8 @@ namespace Utilo.Addons.Sound
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
         public const double LarguraMinima = 1000, AlturaMinima = 660;
         const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 53, Respiro = 12;
-        const double Lateral = 52, VaoDosBotoes = 2;
+        // a página começa rente às abas: dali até o cartão é só a margem dela, a mesma que vai do cartão até a barra de rolagem
+        const double Lateral = 52, FimDasAbas = 46, VaoDosBotoes = 2;
 
         readonly IJanela _j;
         readonly Palco _palco = new();
@@ -294,9 +295,18 @@ namespace Utilo.Addons.Sound
         public void TocarBotao(Canal c, int numero, bool tocar = true)
         {
             if (c.Botao(numero).Audio is not { } audio) return;
+            TocarArquivo(c, numero, audio, tocar);
+        }
+
+        /// <summary>O som deste botão passa a ser o da vez no player. O teste do editor usa um arquivo que o botão ainda não guardou.</summary>
+        public void TocarArquivo(Canal c, int numero, string audio, bool tocar)
+        {
             c.BotaoDaVez = numero; c.Arquivo = audio;
             Recomecar(c, tocar);
         }
+
+        /// <summary>Dois botões trocam de lugar.</summary>
+        public void TrocarBotoes(Canal c, int a, int b) { c.TrocarBotoes(a, b); Store.Touch(); Sincronizar(null); }
 
         /// <summary>Guarda um botão editado. Se era o som da vez, o player acompanha.</summary>
         public void PorBotao(Canal c, BotaoDoDeck b)
@@ -353,7 +363,7 @@ namespace Utilo.Addons.Sound
 
         void Arrumar()
         {
-            _palco.Margin = new Thickness(Avancado ? Lateral : 0, 0, 0, 0);
+            _palco.Margin = new Thickness(Avancado ? FimDasAbas : 0, 0, 0, 0);
             _lateral.Visibility = Avancado ? Visibility.Visible : Visibility.Collapsed;
         }
 

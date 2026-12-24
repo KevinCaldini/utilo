@@ -124,6 +124,9 @@ namespace Utilo.Addons.Sound
             _sumidos.Remove(g.Caminho);
         }
 
+        /// <summary>Um arquivo que tinha sumido foi copiado de novo e já está em uso num rascunho.</summary>
+        public static void Apareceu(string caminho) => _sumidos.Remove(caminho);
+
         static Guardado Tentar(Func<Guardado> f)
         {
             try { return f(); }

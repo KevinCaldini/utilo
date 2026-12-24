@@ -1,10 +1,11 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.Sound
 {
@@ -23,7 +24,11 @@ namespace Utilo.Addons.Sound
         readonly BotaoUtiloSound _som;
         readonly Palco _lado = new();
         readonly GradeDoDeck _grade = new();
+        // as setas ficam numa grade igual por cima da outra: enquanto a pessoa organiza, os botões de baixo nem recebem o mouse
+        readonly GradeDoDeck _setas = new() { Opacity = 0, IsHitTestVisible = false };
+        readonly Grid _botoes;
         Button _tamanho;
+        ToggleButton _organiza;
         EditorDoBotao _editor;
 
         public CartaoDeck(SoundView v, Canal c) : base(v, c)
@@ -40,9 +45,16 @@ namespace Utilo.Addons.Sound
             corpo.Children.Add(esquerda);
             corpo.Children.Add(Kit.Em(Cores.Pintar(new Border(), BackgroundProperty, Tokens.Divisor), 2));
             corpo.Children.Add(Kit.Em(_lado, 4));
-            _lado.Trocar(_grade, 0);
+            _botoes = new Grid { Children = { _grade, _setas } };
+            _lado.Trocar(_botoes, 0);
             LugarDoNome.Children.Add(_digita);
-            IsVisibleChanged += (_, __) => { if (!IsVisible) { Digitando(false); Editar(0, false); } };
+            IsVisibleChanged += (_, __) => 
+            {
+                if (IsVisible) return;
+                Digitando(false); Organizar(false);
+                // o painel desceu com um rascunho aberto (a pessoa foi copiar uma cor em outro programa): ele espera a volta
+                if (_editor is { Mudado: true } && Store.Mesa.Achar(C.Id) == C) _editor.PararTeste(); else Editar(0, false);
+            };
             Montar(corpo);
         }
 
@@ -57,7 +69,9 @@ namespace Utilo.Addons.Sound
                 }
             }));
             _tamanho.Height = 26; _tamanho.Margin = new Thickness(0, 0, 4, 0);
-            return new UIElement[] { _tamanho };
+            _organiza = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Lapis), "Organizar botões", Organizar);
+            ToolTipService.SetShowOnDisabled(_organiza, true);
+            return new UIElement[] { _tamanho, _organiza };
         }
 
         // ---------------- título ----------------
@@ -105,19 +119,27 @@ namespace Utilo.Addons.Sound
 
         // ---------------- botões ----------------
 
-        /// <summary>Clique: toca. Sem áudio, só diz como se escolhe um.</summary>
+        /// <summary>Clique: toca. Num lugar vazio, já abre o editor. Configurado e sem áudio, só diz como se escolhe um.</summary>
         void Tocar(int numero)
         {
-            if (C.Botao(numero).Audio == null) Recado("Para escolher o áudio, clique com o botão direito e em Editar"); else V.TocarBotao(C, numero);
+            var b = C.Botao(numero);
+            if (b.Vazio) Editar(numero); else if (b.Audio == null) Avisar("Para escolher o áudio, clique com o botão direito e em Editar"); else V.TocarBotao(C, numero);
         }
 
-        /// <summary>Clique direito: nunca vai direto para o editor.</summary>
+        // um recado sobre o deck enquanto outro som toca não some com ele
+        int _vezDoRecado;
+        void Avisar(string t) { _vezDoRecado = C.Vez; Recado(t); }
+
+        /// <summary>Clique direito, só em quem já foi configurado: nunca vai direto para o editor.</summary>
         void Menu(int numero)
         {
             Suspensa.Fechar(); Digitando(false);
-            var itens = new List<MenuDeContexto.Item> { new(Icone.Lapis, "Editar", () => Editar(numero)) };
-            if (!C.Botao(numero).Vazio) itens.Add(new(Icone.Lixeira, "Limpar botão", () => V.PorBotao(C, new BotaoDoDeck(numero))));
-            MenuDeContexto.Abrir(this, itens);
+            if (C.Botao(numero).Vazio) { MenuDeContexto.Fechar(); return; }
+            MenuDeContexto.Abrir(this, new MenuDeContexto.Item[]
+            {
+                new(Icone.Lapis, "Editar", () => Editar(numero)),
+                new(Icone.Lixeira, "Limpar botão", () => V.PorBotao(C, new BotaoDoDeck(numero))),
+            });
         }
 
         /// <summary>Abre o editor do botão no lugar da grade; 0 volta para ela.</summary>
@@ -129,16 +151,81 @@ namespace Utilo.Addons.Sound
                 if (_editor == null) return;
                 _editor.Soltar(); _editor = null;
                 AcertarGrade();
-                _lado.Trocar(_grade, desliza ? -1 : 0);
+                _lado.Trocar(_botoes, desliza ? -1 : 0);
                 return;
             }
             Digitando(false);
-            _editor = new EditorDoBotao(V, C, numero, () => Editar(0));
+            _editor = new EditorDoBotao(V, C, numero, () => Editar(0), Avisar);
+            AcertarOrganizar();
             _lado.Trocar(_editor, 1);
+        }
+
+        // ---------------- organizar ----------------
+
+        bool _organizando;
+
+        /// <summary>
+        /// Liga as setas de troca. Enquanto elas estão ligadas, clicar num botão não toca nem abre nada. Sai no lápis, no Esc ou quando o
+        /// cartão deixa a tela.
+        /// </summary>
+        void Organizar(bool sim)
+        {
+            if (sim == _organizando) return;
+            _organizando = sim;
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); Digitando(false);
+            var w = Window.GetWindow(this);
+            if (sim) { _janelaDeOrganizar = w; if (w != null) w.PreviewKeyDown += TeclaDeOrganizar; }
+            else if (_janelaDeOrganizar != null) { _janelaDeOrganizar.PreviewKeyDown -= TeclaDeOrganizar; _janelaDeOrganizar = null; }
+            _grade.IsHitTestVisible = !sim; _setas.IsHitTestVisible = sim;
+            foreach (var (o, ate) in new[] { (_setas, sim ? 1 : 0.0), (_grade, sim ? 0.72 : 1) })
+                o.BeginAnimation(OpacityProperty, new DoubleAnimation(ate, Hover.Duracao) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            AcertarGrade();
+        }
+        Window _janelaDeOrganizar;
+
+        void TeclaDeOrganizar(object s, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || Keyboard.FocusedElement is DialBase or TextBox) return;
+            e.Handled = true;
+            Organizar(false);
+        }
+
+        /// <summary>O lápis acompanha o modo; sem nenhum botão à mostra configurado, ou com o editor aberto, ele não tem o que fazer.</summary>
+        void AcertarOrganizar()
+        {
+            bool ha = C.Botoes.Any(b => b.Numero <= C.Grade);
+            if (_organizando && !ha) { Organizar(false); return; }
+            _organiza.IsChecked = _organizando;
+            _organiza.IsEnabled = ha && _editor == null; _organiza.Opacity = _organiza.IsEnabled ? 1 : 0.4;
+        }
+
+        /// <summary>Troca com o vizinho, e os dois deslizam para o lugar novo.</summary>
+        void Trocar(int numero, int alvo)
+        {
+            if (!_organizando || alvo == 0) return;
+            V.TrocarBotoes(C, numero, alvo);
+            UIElement a = _grade.Children[numero - 1], b = _grade.Children[alvo - 1];
+            var d = a.TranslatePoint(default, _grade) - b.TranslatePoint(default, _grade);
+            // uma troca no meio do deslize da anterior: a conta é entre os lugares, sem o que ainda falta deslizar
+            if (a.RenderTransform is TranslateTransform ta) d -= new Vector(ta.X, ta.Y);
+            if (b.RenderTransform is TranslateTransform tb) d += new Vector(tb.X, tb.Y);
+            Deslizar(b, d); Deslizar(a, -d);
+            Panel.SetZIndex(b, 1); Panel.SetZIndex(a, 0);
+        }
+
+        static void Deslizar(UIElement el, Vector de)
+        {
+            var t = new TranslateTransform();
+            el.RenderTransform = t;
+            var tempo = TimeSpan.FromMilliseconds(Tokens.TrocaDePagina);
+            var suave = new CubicEase { EasingMode = EasingMode.EaseOut };
+            t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(de.X, 0, tempo) { EasingFunction = suave });
+            t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(de.Y, 0, tempo) { EasingFunction = suave });
         }
 
         void AcertarGrade()
         {
+            AcertarOrganizar();
             if (_grade.Children.Count != C.Grade)
             {
                 // os de número maior só saem da tela: continuam guardados em C.Botoes
@@ -146,6 +233,10 @@ namespace Utilo.Addons.Sound
                 while (_grade.Children.Count < C.Grade) _grade.Children.Add(new BotaoNaGrade(_grade.Children.Count + 1, Tocar, Menu));
             }
             foreach (BotaoNaGrade b in _grade.Children) b.Acertar(C.Botao(b.Numero), b.Numero != C.BotaoDaVez ? 0 : C.Tocando ? 1 : 0.35);
+            if (!_organizando) return;
+            while (_setas.Children.Count > C.Grade) _setas.Children.RemoveAt(_setas.Children.Count - 1);
+            while (_setas.Children.Count < C.Grade) { int n = _setas.Children.Count + 1; _setas.Children.Add(new SetasDoBotao(alvo => Trocar(n, alvo))); }
+            for (int i = 0; i < C.Grade; i++) ((SetasDoBotao)_setas.Children[i]).Acertar(C.Grade, C.Botao(i + 1));
         }
 
         // ---------------- estado ----------------
@@ -171,7 +262,7 @@ namespace Utilo.Addons.Sound
                 Recado(sumiu ? $"O áudio de \"{C.Botao(C.BotaoDaVez).Nome}\" não foi encontrado" : $"Não deu para ler o áudio de \"{C.Botao(C.BotaoDaVez).Nome}\"");
                 return;
             }
-            if (C.Tocando) SemRecado();     // outro botão já toca: o recado do anterior não vale mais
+            if (C.Tocando && C.Vez != _vezDoRecado) SemRecado();     // outro botão já toca: o recado do anterior não vale mais
             base.Atualizar();
             _ganho.Valor = C.Ganho; _graves.Valor = C.Graves; _medios.Valor = C.Medios; _agudos.Valor = C.Agudos;
             _mono.IsChecked = C.Mono; _solo.IsChecked = C.Solo; _mudo.IsChecked = C.Mudo;
@@ -183,8 +274,9 @@ namespace Utilo.Addons.Sound
             }
             _som.Atualizar();
             _toca.Atualizar();
-            if (_editor != null && _editor.Numero > C.Grade) Editar(0);
-            if (_editor != null) _editor.Atualizar(); else AcertarGrade();
+            _editor?.Atualizar();
+            if (_editor is { Mudado: false } && _editor.Numero > C.Grade) Editar(0);
+            if (_editor == null) AcertarGrade(); else AcertarOrganizar();
         }
 
         public override void Quadro(double dt)

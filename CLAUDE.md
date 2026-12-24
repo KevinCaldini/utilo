@@ -74,6 +74,9 @@ Distância da borda da janela até a borda do cartão: **12 px dos dois lados**,
 - Nunca use `GroupStyle` com `ContainerStyle` próprio que recue os itens; nunca dê margem/padding lateral diferente dos
   dois lados numa camada de página, lista ou cartão. A marca azul do selecionado fica **por cima** do cartão
   (`Margin="-1,0,0,0"`), não reserva coluna.
+- **Utilo Sound, Modo avançado:** a página começa rente às abas (`FimDasAbas`, 46) e tem margem `12,0,20,0` (`Pagina.AteABorda`): 12 px das abas ao cartão e 12 px do
+  cartão ao risco da barra de rolagem. Antes eram 18 e 4 (o recuo das abas somava com a margem da página, e a barra ficava dentro dos 12 da direita). O Modo
+  Simples não rola e continua em 12 e 12 até a borda da janela.
 - O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
   glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
 
@@ -201,14 +204,21 @@ músicas mostra 30 por vez em volta da atual.
 **Stream Deck Virtual** (EDV1, EDV2…; `DeckModel.cs`, `DeckCard.cs`, `DeckGrid.cs`, `DeckEditor.cs`, `DeckImages.cs`): para o `Motor` é uma fonte de
 arquivo igual à do mini-player, então dial, equalizador, Mono, Solo, Mudo, Utilo Sound, Monitorar e Gravador são os mesmos; nunca abra um caminho de
 som à parte. Quem lista "tudo o que faz som" usa `Mesa.TiposDeFonte`/`Mesa.Fontes`. A grade é sempre par, de 2 a 24, e as linhas saem da tabela
-`GradeDoDeck.Linhas`; diminuir só esconde, e os 24 botões continuam em `Canal.Botoes`. O botão direito abre o `MenuDeContexto` (**Editar** e, se há o que
-limpar, **Limpar botão**), nunca o editor direto; o `EditorDoBotao` abre **dentro** do lado direito do cartão, nunca em janela, e cada mudança é guardada na
-hora. O clique num botão sem áudio só mostra um recado. Os dials do deck ficam no meio da altura (sem `Embaixo`).
+`GradeDoDeck.Linhas`; diminuir só esconde, e os 24 botões continuam em `Canal.Botoes`. O clique num lugar **vazio** abre o editor direto; o botão direito só
+abre o `MenuDeContexto` (**Editar** e **Limpar botão**) em quem já foi configurado, nunca o editor direto. O `EditorDoBotao` abre **dentro** do lado direito
+do cartão, nunca em janela. O clique num botão configurado sem áudio só mostra um recado. Os dials do deck ficam no meio da altura (sem `Embaixo`).
 **Arquivos do deck** (`DeckMedia.cs`): áudio e imagem são **copiados** para `%AppData%\Utilo\Sound\StreamDeck\Audio` e `\Images`, com o nome
 `<16 letras do SHA-256>_<nome>.ext`; o original nunca é mexido. Na tela vale o nome original (`BotaoDoDeck.AudioNome`, `ImagemNome`), nunca o do disco. Cópia nova
 só por `MidiaDoDeck.GuardarAudio`/`GuardarImagem`, seguida de `Chegou`; largar um arquivo, só por `MidiaDoDeck.Soltar`, que confere todos os botões de todos os
 decks (escondidos também) e espera o player fechar o arquivo. `Acolher` traz os caminhos de fora na abertura e varre o que sobrou. Arquivo que sumiu continua no
 botão, com um sinal de atenção.
+**Rascunho do editor** (`DeckEditor.cs`): o editor nunca mexe no botão guardado antes de **Concluir**. `_salvo` é o guardado e `_b` o rascunho, os dois `BotaoDoDeck`
+(comparação por valor: desfazer à mão volta a "sem mudança"). Sem mudança só aparece **Sair**; com mudança, **Descartar alterações** e **Concluir**. O Esc só sai sem
+mudança. As cópias novas ficam reservadas em `_novos` e, ao sair, `Chegou` + `Soltar` apagam as que nenhum botão usa. Testar toca o arquivo do rascunho por
+`SoundView.TocarArquivo` e, ao sair, o player volta ao botão de antes. Painel escondido com rascunho aberto: ele espera a volta.
+**Organizar** (lápis no cabeçalho do deck, `SetasDoBotao`): setas que trocam o botão com o vizinho (`GradeDoDeck.Vizinho` diz quem é, ou 0 na borda; vale para as
+linhas desiguais de 14 e 22). A troca é só do `Numero` (`Canal.TrocarBotoes`): nenhum arquivo é copiado nem apagado, e o som que toca continua. Com o modo ligado, a
+grade de baixo não recebe o mouse.
 **Cor do botão** (`PadColor.cs`, `ColorPicker.cs`): `BotaoDoDeck.Cor`, `"#RRGGBB"` ou nulo (padrão). São 16 prontas e o seletor livre (saturação e brilho, matiz, R, G, B e
 Hex), dentro do editor. Sem imagem, a letra é a mais legível das duas (`CorDoBotao.Letra`: branca ou `#1A1A1A`, nunca abaixo de 4,1:1); com imagem vale a faixa
 escura com letra branca, e a cor aparece atrás das imagens com transparência.

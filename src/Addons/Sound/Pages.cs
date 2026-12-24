@@ -66,9 +66,15 @@ namespace Utilo.Addons.Sound
             return g;
         }
 
+        /// <summary>
+        /// Do cartão até a borda da janela, nas páginas que rolam: os mesmos 12 px que separam o cartão das abas vão até o risco da barra de
+        /// rolagem, e a barra ocupa os outros 8. Vale também sem a barra: a coluna não se mexe quando ela aparece.
+        /// </summary>
+        const double AteABorda = 20;
+
         protected static ScrollViewer Rolagem(StackPanel conteudo)
         {
-            conteudo.Margin = new Thickness(12, 0, 12, 0);
+            conteudo.Margin = new Thickness(12, 0, AteABorda, 0);
             // os medidores se mexem o tempo todo: a página não vira imagem durante a rolagem
             SmoothWheel.SetNoCache(conteudo, true);
             return Kit.Estilo(new ScrollViewer { Content = conteudo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false }, "OverlayScroll");
@@ -109,7 +115,7 @@ namespace Utilo.Addons.Sound
                 foreach (var c in Store.Mesa.De(t)) _grade.Children.Add(Novo(c));
                 _mais = Mais(t);
                 RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition());
-                var cab = Cabecalho(t); cab.Margin = new Thickness(14, 0, 14, 8);
+                var cab = Cabecalho(t); cab.Margin = new Thickness(14, 0, AteABorda + 2, 8);
                 Children.Add(cab);
                 var s = new StackPanel(); s.Children.Add(_grade);
                 _rola = Rolagem(s);

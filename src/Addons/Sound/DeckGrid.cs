@@ -34,6 +34,19 @@ namespace Utilo.Addons.Sound
             _ => new[] { 6, 6, 6, 6 },
         };
 
+        /// <summary>
+        /// O botão ao lado (dx) ou na linha de cima ou de baixo (dy); 0: não há. Nas linhas de tamanhos diferentes (14 e 22) vale um dos dois
+        /// que encostam nele, e o último da linha maior desce para o último da menor.
+        /// </summary>
+        internal static int Vizinho(int botoes, int numero, int dx, int dy)
+        {
+            var linhas = Linhas(botoes);
+            int x = numero - 1, y = 0;
+            while (x >= linhas[y]) x -= linhas[y++];
+            if (y + dy < 0 || y + dy >= linhas.Length || x + dx < 0 || x + dx >= linhas[y]) return 0;
+            return linhas.Take(y + dy).Sum() + Math.Min(x + dx, linhas[y + dy] - 1) + 1;
+        }
+
         IEnumerable<Rect> Lugares(Size s)
         {
             var linhas = Linhas(InternalChildren.Count);
@@ -61,6 +74,38 @@ namespace Utilo.Addons.Sound
         {
             if (InternalChildren.Count > 0) foreach (var (c, r) in InternalChildren.Cast<UIElement>().Zip(Lugares(s))) c.Arrange(r);
             return s;
+        }
+    }
+
+    /// <summary>
+    /// As setas por cima de um botão enquanto a pessoa organiza o deck: cada uma troca o botão com o vizinho daquele lado. Só aparecem
+    /// as que têm para onde ir, e só em quem já foi configurado (um lugar vazio recebe, não anda).
+    /// </summary>
+    sealed class SetasDoBotao : Grid
+    {
+        static readonly (string Glifo, string Dica, int X, int Y)[] Lados = { (Icone.Cima, "Mover para cima", 0, -1), (Icone.Baixo, "Mover para baixo", 0, 1), (Icone.Antes, "Mover para a esquerda", -1, 0), (Icone.Depois, "Mover para a direita", 1, 0) };
+        readonly Button[] _setas;
+        readonly int[] _alvos = new int[Lados.Length];
+
+        public SetasDoBotao(Action<int> trocarCom)
+        {
+            _setas = Lados.Select((l, i) =>
+            {
+                var b = Kit.Botao("SetaDeTroca", Kit.Glifo(l.Glifo, 9), l.Dica, () => trocarCom(_alvos[i]));
+                b.HorizontalAlignment = l.X < 0 ? HorizontalAlignment.Left : l.X > 0 ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+                b.VerticalAlignment = l.Y < 0 ? VerticalAlignment.Top : l.Y > 0 ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+                Children.Add(b);
+                return b;
+            }).ToArray();
+        }
+
+        public void Acertar(int botoes, BotaoDoDeck b)
+        {
+            for (int i = 0; i < Lados.Length; i++)
+            {
+                _alvos[i] = b.Vazio ? 0 : GradeDoDeck.Vizinho(botoes, b.Numero, Lados[i].X, Lados[i].Y);
+                _setas[i].Visibility = _alvos[i] == 0 ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
     }
 
@@ -113,7 +158,7 @@ namespace Utilo.Addons.Sound
             if (_fundo != null) _toca.Background = null; else Cores.Pintar(_toca, Border.BackgroundProperty, Color.FromArgb(0x1F, 0x4C, 0xC2, 0xFF));
             Tag = b.Vazio ? "vazio" : _fundo != null ? "cor" : null;
             const string Como = "Clique com o botão direito e escolha Editar";
-            ToolTip = b.Vazio ? Como : MidiaDoDeck.Sumiu(b.Audio) ? b.Nome + "\nO áudio não foi encontrado. " + Como : b.Audio == null ? b.Nome + "\nSem áudio. " + Como : b.Nome;
+            ToolTip = b.Vazio ? "Clique para adicionar" : MidiaDoDeck.Sumiu(b.Audio) ? b.Nome + "\nO áudio não foi encontrado. " + Como : b.Audio == null ? b.Nome + "\nSem áudio. " + Como : b.Nome;
             if (b.Imagem != null && ImagensDoDeck.Pronta(b.Imagem) == null) { Desenhar(null); _ = Esperar(b); }
             else Desenhar(ImagensDoDeck.Pronta(b.Imagem));
         }
@@ -121,7 +166,8 @@ namespace Utilo.Addons.Sound
         async System.Threading.Tasks.Task Esperar(BotaoDoDeck b)
         {
             var i = await ImagensDoDeck.Ler(b.Imagem);
-            if (b == _b && i != null) Desenhar(i);     // sem ela, fica o texto
+            if (i == null) MidiaDoDeck.Marcar(b.Imagem);     // fica o texto, com o sinal de atenção
+            else if (b == _b) Desenhar(i);
         }
 
         void Desenhar(ImagensDoDeck.Imagem i)

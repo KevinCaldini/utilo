@@ -53,6 +53,17 @@ namespace Utilo.Addons.Sound
             Vez++;
         }
 
+        /// <summary>
+        /// Troca dois botões de lugar, com tudo o que cada um tem. Os arquivos não mudam, e o que está tocando continua: só o número da
+        /// vez vai junto.
+        /// </summary>
+        public void TrocarBotoes(int a, int b)
+        {
+            int Novo(int n) => n == a ? b : n == b ? a : n;
+            Botoes = Botoes.Select(x => x with { Numero = Novo(x.Numero) }).OrderBy(x => x.Numero).ToList();
+            BotaoDaVez = Novo(BotaoDaVez);
+        }
+
         /// <summary>O próximo botão com som à mostra, para a frente ou para trás, dando a volta (0: não há outro).</summary>
         public int Vizinho(int d)
         {
