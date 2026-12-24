@@ -238,7 +238,7 @@ namespace Utilo.Addons.Faixas
                     () => { Juntar(sai); return Bate(entra, sai); });
             }
 
-            /// <summary>As faixas somadas são a música, com folga: certas, a diferença medida foi de 2 a 8%; o ruído da placa passou de 600000%.</summary>
+            /// <summary>As faixas somadas são a música, com folga: certas, a diferença medida foi de 3 a 11%; o ruído da placa passou de 600000%.</summary>
             static bool Bate(float[] musica, float[][] faixas)
             {
                 double erro = 0, som = 0;
