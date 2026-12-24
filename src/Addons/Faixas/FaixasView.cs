@@ -17,7 +17,7 @@ namespace Utilo.Addons.Faixas
     sealed partial class FaixasView : Grid
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
-        const double LarguraMinima = 1000, AlturaMinima = 640, LarguraBoa = 1360, AlturaBoa = 790;
+        const double LarguraMinima = 1000, AlturaMinima = 668, LarguraBoa = 1360, AlturaBoa = 790;
         const double AlturaCabecalho = 53, Respiro = 12, VaoDosBotoes = 2;
 
         readonly UtiloFaixasWindow _j;
@@ -89,14 +89,16 @@ namespace Utilo.Addons.Faixas
         void Ligar()
         {
             _ferramentas.PedirArquivo += EscolherArquivo; _faixas.PedirArquivo += EscolherArquivo;
+            _ferramentas.Remover += Remover;
             _ferramentas.Modo += TrocarModo;
             _ferramentas.Inicio += () => Ir(0);
             _ferramentas.Tocar += Tocar;
             _ferramentas.Passo += Passo;
             _ferramentas.Repetir += Repetir;
             _ferramentas.Ir += s => Ir((long)Math.Round(s * 1000) * Som.QuadrosPorMs);
-            _ferramentas.Tom += d => { _m.Tom = Math.Clamp(_m.Tom + d, -6, 6); Valores(); };
-            _ferramentas.Velocidade += d => { _m.Velocidade = Math.Clamp(Math.Round(_m.Velocidade + d, 2), 0.5, 1.5); Valores(); };
+            // sem música, o teclado ainda chega às duas caixas
+            _ferramentas.Tom += d => { if (_m == null) return; _m.Tom = d == 0 ? 0 : Math.Clamp(_m.Tom + d, -6, 6); Valores(); };
+            _ferramentas.Velocidade += d => { if (_m == null) return; _m.Velocidade = d == 0 ? 1 : Math.Clamp(Math.Round(_m.Velocidade + d * 0.05, 2), 0.5, 1.5); Valores(); };
             _ferramentas.Redefinir += Redefinir;
             _ferramentas.Exportar += Exportar;
 

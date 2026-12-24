@@ -11,4 +11,5 @@ No pacote da extensão
 
 Baixados só quando a pessoa pede (não vão no pacote nem no instalador)
 - HT-Demucs (4 faixas), da Meta. Licença MIT. https://github.com/facebookresearch/demucs
+- HT-Demucs 6s (6 faixas), da Meta. Licença MIT. https://github.com/facebookresearch/demucs
 - UVR-MDX-NET 9482 (2 faixas), do projeto Ultimate Vocal Remover. https://github.com/Anjok07/ultimatevocalremovergui

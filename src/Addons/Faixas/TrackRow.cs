@@ -34,7 +34,8 @@ namespace Utilo.Addons.Faixas
             _mudo = FaixasTooltips.Mudo(Kit.Chave("Letra", "M", null, sim => { T.Mudo = sim; Mudou?.Invoke(); }));
             _solo = FaixasTooltips.Solo(Kit.Chave("Letra", "S", null, sim => { T.Solo = sim; Mudou?.Invoke(); }));
             _volume = FaixasTooltips.Volume(new VolumeSlider { Margin = new Thickness(7, 0, 8, 0) });
-            _porCento = Kit.Fixos(new TextBlock { FontSize = 11.5, Width = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
+            _porCento = FaixasTooltips.Volume(Kit.Fixos(new TextBlock { FontSize = 11.5, Width = 34, Background = Brushes.Transparent, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center }));
+            _porCento.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) { e.Handled = true; _volume.Original(); } };
             Cores.Pintar(_porCento, TextBlock.ForegroundProperty, Color.FromRgb(0xC8, 0xC8, 0xC8));
             _volume.Mudou += x => { T.Volume = x; Porcento(); Mudou?.Invoke(); };
             var baixo = Kit.Colunas("Auto", "Auto", "*", "Auto"); baixo.Margin = new Thickness(0, 5, 0, 0);

@@ -16,7 +16,7 @@ namespace Utilo.Addons.Faixas
 
         public int Versao { get; set; } = VersaoAtual;
         public int PassoMs { get; set; } = 100;
-        /// <summary>"auto" (placa de vídeo, com o processador de reserva) ou "cpu".</summary>
+        /// <summary>Onde a IA roda: "auto" (placa de vídeo, com o processador de reserva), "gpu" ou "cpu".</summary>
         public string Motor { get; set; } = "auto";
         /// <summary>"mp3" ou "wav".</summary>
         public string Formato { get; set; } = "mp3";
@@ -31,9 +31,9 @@ namespace Utilo.Addons.Faixas
         {
             Versao = VersaoAtual;
             if (!Passos.Contains(PassoMs)) PassoMs = 100;
-            if (Motor != "cpu") Motor = "auto";
+            if (Motor is not ("cpu" or "gpu")) Motor = "auto";
             if (Formato != "wav") Formato = "mp3";
-            if (Modo != 4) Modo = 2;
+            if (!Modos.Todos.Contains(Modo)) Modo = 2;
         }
 
         public static string NomeDoPasso(int ms) => ms == 1000 ? "1 s (1000 ms)" : ms + " ms";

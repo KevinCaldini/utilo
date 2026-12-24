@@ -34,8 +34,14 @@ namespace Utilo.Addons.Faixas
             Url = "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx",
             Sha256 = "d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a", Credito = "HT-Demucs, da Meta (MIT)",
         };
-        public static readonly Modelo[] Todos = { Duas, Quatro };
-        public static Modelo De(int faixas) => faixas == 4 ? Quatro : Duas;
+        public static readonly Modelo Seis = new()
+        {
+            Id = "htdemucs-6s", Faixas = 6, Titulo = "6 faixas (Voz, Bateria, Baixo, Guitarra/Violão, Piano e Outros)", Bytes = 136428532,
+            Url = "https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/49df9b6989cf2150840ea65b0bef77a2e471b678/htdemucs_6s_fp16weights.onnx",
+            Sha256 = "7ce55792e2231c93fbf92de95f5fd5b3a5e6c89f7db690dfd693e8f1dce56869", Credito = "HT-Demucs 6s, da Meta (MIT)",
+        };
+        public static readonly Modelo[] Todos = { Duas, Quatro, Seis };
+        public static Modelo De(int faixas) => Array.Find(Todos, m => m.Faixas == faixas);
 
         public string Arquivo => Path.Combine(Pastas.Modelos, Id + ".onnx");
         /// <summary>O arquivo só recebe este nome depois de conferido.</summary>

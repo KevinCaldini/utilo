@@ -9,10 +9,13 @@ using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Faixas
 {
-    /// <summary>Volume fino de 0 a 125%, no traço da barra de andamento. Vale enquanto arrasta; perto de 100% ele gruda.</summary>
+    /// <summary>
+    /// Volume fino de 0 a 300%, no traço da barra de andamento. O 100% fica no meio: a metade da esquerda vai de 0 a 100 e a da direita, de
+    /// 100 a 300. Vale enquanto arrasta; perto do meio ele gruda.
+    /// </summary>
     sealed class VolumeSlider : Grid
     {
-        public const double Maximo = 1.25;
+        public const double Maximo = 3;
         const double Risco = 3, Bola = 11;
         static readonly Color Parado = Color.FromRgb(0xE2, 0xE2, 0xE2);
         readonly HoverBorder _cheio;
@@ -41,7 +44,10 @@ namespace Utilo.Addons.Faixas
         }
 
         // o centro da bolinha anda de meia bola a meia bola: nas pontas ela não sai da barra
-        double X(double v) => Bola / 2 + v / Maximo * Math.Max(0, ActualWidth - Bola);
+        double X(double v) => Bola / 2 + (v <= 1 ? v / 2 : 0.5 + (v - 1) / (Maximo - 1) / 2) * Math.Max(0, ActualWidth - Bola);
+
+        /// <summary>Volta para 100%.</summary>
+        public void Original() => Escolher(1);
 
         void Desenhar()
         {
@@ -67,8 +73,8 @@ namespace Utilo.Addons.Faixas
 
         void Apontar(MouseEventArgs e)
         {
-            double v = (e.GetPosition(this).X - Bola / 2) / Math.Max(1, ActualWidth - Bola) * Maximo;
-            Escolher(Math.Abs(v - 1) < 0.03 ? 1 : v);
+            double x = e.GetPosition(this).X, p = (x - Bola / 2) / Math.Max(1, ActualWidth - Bola);
+            Escolher(Math.Abs(x - X(1)) <= 3 ? 1 : p < 0.5 ? p * 2 : 1 + (p - 0.5) * 2 * (Maximo - 1));
         }
 
         protected override void OnMouseEnter(MouseEventArgs e) { base.OnMouseEnter(e); Acender(); }
@@ -77,7 +83,7 @@ namespace Utilo.Addons.Faixas
         {
             base.OnMouseLeftButtonDown(e);
             e.Handled = true;
-            if (e.ClickCount == 2) { Escolher(1); return; }
+            if (e.ClickCount == 2) { Original(); return; }
             _arrasta = CaptureMouse(); Apontar(e);
         }
         protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (_arrasta) Apontar(e); }
@@ -87,7 +93,10 @@ namespace Utilo.Addons.Faixas
         {
             base.OnMouseWheel(e);
             if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) return;
-            e.Handled = true; Escolher(_valor + Math.Sign(e.Delta) * 0.01);
+            e.Handled = true;
+            // de 1 em 1 até 100%; dali para cima, de 5 em 5
+            int lado = Math.Sign(e.Delta);
+            Escolher(_valor > 1 || _valor == 1 && lado > 0 ? Math.Max(1, Math.Round(_valor * 20 + lado) / 20) : _valor + lado * 0.01);
         }
     }
 }

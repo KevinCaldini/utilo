@@ -28,10 +28,11 @@ namespace Utilo.Addons.Faixas
             foreach (var ms in Preferencias.Passos) passos.Children.Add(FaixasTooltips.PassoDoTempo(Opcao("Passo", Preferencias.NomeDoPasso(ms), P.PassoMs == ms, () => { P.PassoMs = ms; _v.MudouPasso(); }), ms));
             p.Children.Add(Cartao(Pergunta("Em quantos milissegundos dividir o avanço e o retorno?"), passos));
 
-            p.Children.Add(Secao("Separação"));
+            p.Children.Add(Secao("Motor de processamento"));
             p.Children.Add(Cartao(Opcoes(
-                Opcao("Motor", "Automático", P.Motor == "auto", () => P.Motor = "auto", "Placa de vídeo, com o processador de reserva"),
-                Opcao("Motor", "Só o processador", P.Motor == "cpu", () => P.Motor = "cpu", "Mais lento, mas não ocupa a placa de vídeo"))));
+                FaixasTooltips.Automatico(Opcao("Motor", "Automático (recomendado)", P.Motor == "auto", () => P.Motor = "auto", "Placa de vídeo, com o processador de reserva")),
+                FaixasTooltips.Placa(Opcao("Motor", "Placa de vídeo (GPU)", P.Motor == "gpu", () => P.Motor = "gpu", "Mais rápido")),
+                FaixasTooltips.Processador(Opcao("Motor", "Processador e RAM (CPU)", P.Motor == "cpu", () => P.Motor = "cpu", "Mais lento e mais estável")))));
 
             p.Children.Add(Secao("Formato para exportar"));
             p.Children.Add(Cartao(Opcoes(

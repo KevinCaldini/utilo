@@ -3,30 +3,45 @@ using System;
 namespace Utilo.Addons.Faixas
 {
     /// <summary>
-    /// Transformada de 6144 pontos (3 × 2048), a que o modelo de duas faixas usa. Os dois canais vão juntos, um na parte real e outro na
-    /// imaginária. Uma por linha de trabalho: os rascunhos são dela.
+    /// Transformada de Fourier de 2^k ou 3 × 2^k pontos: 6144 para o modelo de duas faixas e 4096 para os HT-Demucs. Os dois canais vão
+    /// juntos, um na parte real e outro na imaginária. Uma por linha de trabalho: os rascunhos são dela, e as tabelas, de todas.
     /// </summary>
-    sealed class Fft6144
+    sealed class Fft
     {
-        public const int N = 6144, T = 2048;
-        static readonly float[] _c = new float[N], _s = new float[N];
-        static readonly int[] _troca = new int[T];
-        static Fft6144()
+        sealed class Tabelas
         {
-            for (int i = 0; i < N; i++) { double a = -2 * Math.PI * i / N; _c[i] = (float)Math.Cos(a); _s[i] = (float)Math.Sin(a); }
-            for (int i = 0; i < T; i++) { int r = 0; for (int b = 0; b < 11; b++) if ((i & 1 << b) != 0) r |= 1 << 10 - b; _troca[i] = r; }
+            public readonly float[] C, S; public readonly int[] Troca;
+            public Tabelas(int n, int t)
+            {
+                C = new float[n]; S = new float[n]; Troca = new int[t];
+                for (int i = 0; i < n; i++) { double a = -2 * Math.PI * i / n; C[i] = (float)Math.Cos(a); S[i] = (float)Math.Sin(a); }
+                int bits = System.Numerics.BitOperations.Log2((uint)t);
+                for (int i = 0; i < t; i++) { int r = 0; for (int b = 0; b < bits; b++) if ((i & 1 << b) != 0) r |= 1 << bits - 1 - b; Troca[i] = r; }
+            }
         }
-        readonly float[] _r = new float[N], _i = new float[N];
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<int, Tabelas> _prontas = new();
+
+        readonly int N, T, _partes;
+        readonly float[] _c, _s, _r, _i;
+        readonly int[] _troca;
+
+        public Fft(int n)
+        {
+            N = n; _partes = n % 3 == 0 ? 3 : 1; T = n / _partes;
+            if (!System.Numerics.BitOperations.IsPow2(T)) throw new ArgumentOutOfRangeException(nameof(n));
+            var t = _prontas.GetOrAdd(n, _ => new Tabelas(n, T));
+            _c = t.C; _s = t.S; _troca = t.Troca; _r = new float[n]; _i = new float[n];
+        }
 
         /// <summary>No lugar. "Volta": a inversa, já dividida por N.</summary>
         public void Fazer(float[] re, float[] im, bool volta)
         {
             // a inversa é a direta com real e imaginária trocadas
             if (volta) (re, im) = (im, re);
-            for (int p = 0; p < 3; p++)
+            for (int p = 0; p < _partes; p++)
             {
                 int b = p * T;
-                for (int k = 0; k < T; k++) { int j = _troca[k] * 3 + p; _r[b + k] = re[j]; _i[b + k] = im[j]; }
+                for (int k = 0; k < T; k++) { int j = _troca[k] * _partes + p; _r[b + k] = re[j]; _i[b + k] = im[j]; }
                 for (int m = 2; m <= T; m <<= 1)
                 {
                     int h = m >> 1, passo = N / m;
@@ -39,8 +54,9 @@ namespace Utilo.Addons.Faixas
                         }
                 }
             }
-            const float S = 0.8660254f;
             float g = volta ? 1f / N : 1;
+            if (_partes == 1) { for (int k = 0; k < N; k++) { re[k] = _r[k] * g; im[k] = _i[k] * g; } return; }
+            const float S = 0.8660254f;
             for (int k = 0; k < T; k++)
             {
                 float a = _r[k], ai = _i[k];

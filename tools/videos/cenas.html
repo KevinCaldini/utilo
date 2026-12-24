@@ -1004,7 +1004,7 @@ const FX={
   faixas:[['Voz','#4CC2FF'],['Bateria','#FF9F45'],['Baixo','#5FD38D'],['Outros','#B48CFF']],
 };
 SC.faixas={dur:9,cam:[640,330,1.0],build(){
-  $('scene').innerHTML=`<div class="fly" style="left:190px;top:58px;width:900px;height:566px;border-radius:4px;background:rgba(27,32,48,.985);box-shadow:0 0 8px rgba(0,0,0,.16)"><svg id="fxs" width="900" height="566" style="font-family:inherit"></svg></div>`;
+  $('scene').innerHTML=`<div class="fly" style="left:190px;top:58px;width:900px;height:566px;border-radius:8px;background:rgba(27,32,48,.985)"><svg id="fxs" width="900" height="566" style="font-family:inherit"></svg></div>`;
 },render(t){
   const F=FX,X=190,Y=58,L=182,W=694,T0=170,R=92;       // L: começo das ondas; T0: topo da primeira faixa; R: altura de cada uma
   const volta=E(P(t,8.2,8.8)),abre=E(P(t,.7,1.7))*(1-volta);       // 0: uma onda só; 1: as quatro separadas
@@ -1018,14 +1018,14 @@ SC.faixas={dur:9,cam:[640,330,1.0],build(){
   <path d="M802,16h8v8h-8z M806,16v-2.500h6.500v6.500h-2.500 M832,21h9 M864,17l8,8 M872,17l-8,8" stroke="#E0E0E0" stroke-width="1.200" fill="none"/>
   <rect x="12.500" y="54.500" width="875" height="64" rx="8" fill="#ffffff0c" stroke="#ffffff17"/>${F.tx(28,81,'minha música.mp3',12.5,'#F2F2F2','start',600)}${F.tx(28,102,F.tempo(seg)+' / 03:45,000',11.5,'#A8A8A8')}`;
   s+=F.bt(388,69,34,34,'')+F.bt(428,66,44,40,'')+F.bt(478,69,34,34,'')+`<path d="M404,81l-6,5l6,5z M412,81l-6,5l6,5z M488,81l6,5l-6,5z M496,81l6,5l-6,5z" fill="#F2F2F2"/><path d="M446,79v14 M454,79v14" stroke="#F2F2F2" stroke-width="2.400"/>`;
-  s+=F.bt(668,70,66,32,'2 faixas',1-abre)+F.bt(736,70,66,32,'4 faixas',abre)+F.bt(810,70,66,32,'Exportar');
+  s+=F.bt(600,70,66,32,'2 faixas',1-abre)+F.bt(668,70,66,32,'4 faixas',abre)+F.bt(736,70,66,32,'6 faixas')+F.bt(810,70,66,32,'Exportar');
   s+=`<rect x="12.500" y="130.500" width="875" height="409" rx="8" fill="#ffffff0c" stroke="#ffffff17"/>${F.tx(96,157,F.tempo(seg),17,'#FFF','middle',600)}<path d="M12,169.500H888 M${L-.5},130V539" stroke="#ffffff14"/>`;
   for(let i=0;i<8;i++){const x=L+8+i*86;s+=F.tx(x+14,150,`0:${String(20+i*5).padStart(2,'0')}`,10.500,'#A8A8A8','middle');for(let j=0;j<5;j++)s+=`<path d="M${x+14+j*17.2},${j?164:160}V169" stroke="#ffffff${j?'30':'70'}"/>`;}
   F.faixas.forEach(([n,c],k)=>{
     const y=lerp(T0+R*1.5,T0+k*R,abre),op=clamp(abre*2-.4),calada=k===0?1-.68*mu:1,cort=k===1?corte:0,esc=k===1?sel:0;
     if(k)s+=`<path d="M12,${T0+k*R+.5}H888" stroke="#ffffff14" opacity="${op}"/>`;
     if(esc)s+=`<rect x="13" y="${y+1}" width="${L-14}" height="${R-1}" fill="rgba(255,255,255,${.08*esc})"/><rect x="15" y="${y+34}" width="3" height="24" rx="1.500" fill="#4CC2FF" opacity="${esc}"/>`;
-    s+=`<g opacity="${op}"><circle cx="34" cy="${y+30}" r="5" fill="${c}"/>${F.tx(48,y+34,n,12.5,'#F2F2F2','start',600)}${F.bt(24,y+50,24,22,'M',k===0?mudo:0,k===0&&t>2.8&&t<4.4?1:0)}${F.bt(52,y+50,24,22,'S')}<path d="M88,${y+61}H162" stroke="#ffffff2c" stroke-width="3" stroke-linecap="round"/><path d="M88,${y+61}H148" stroke="#E2E2E2" stroke-width="3" stroke-linecap="round"/><circle cx="148" cy="${y+61}" r="5" fill="#E2E2E2"/></g>`;
+    s+=`<g opacity="${op}"><circle cx="34" cy="${y+30}" r="5" fill="${c}"/>${F.tx(48,y+34,n,12.5,'#F2F2F2','start',600)}${F.bt(24,y+50,24,22,'M',k===0?mudo:0,k===0&&t>2.8&&t<4.4?1:0)}${F.bt(52,y+50,24,22,'S')}<path d="M88,${y+61}H162" stroke="#ffffff2c" stroke-width="3" stroke-linecap="round"/><path d="M88,${y+61}H125" stroke="#E2E2E2" stroke-width="3" stroke-linecap="round"/><circle cx="125" cy="${y+61}" r="5" fill="#E2E2E2"/></g>`;
     if(k&&abre<.02)return;
     const cor=abre<.02?'#D8DCE6':c;
     s+=`<g opacity="${k?clamp(abre*1.6):1}"><rect x="${L+cort+.5}" y="${y+5.5}" width="${W-cort-1}" height="${R-11}" rx="4" fill="${cor}" fill-opacity="${(.11+.07*esc)*calada}" stroke="${cor}" stroke-opacity="${(.3+.5*esc)*calada}"/>`;

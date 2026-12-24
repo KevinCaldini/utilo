@@ -14,7 +14,7 @@ namespace Utilo.Addons.Faixas
     sealed partial class FaixasView
     {
         CancellationTokenSource _obra, _exporta;
-        // cortes, volumes e o resto do outro modo (2 ou 4) desta mesma música: voltar para ele não perde nada
+        // cortes, volumes e o resto dos outros modos (2, 4 ou 6) desta mesma música: voltar para ele não perde nada
         readonly Dictionary<int, (long, long, long, bool, bool, double)[]> _guardado = new();
 
         void EscolherArquivo()
@@ -59,7 +59,8 @@ namespace Utilo.Addons.Faixas
 
         string _abrindo;
 
-        async void Separar(string arquivo, int modo)
+        /// <param name="motor">Só desta vez, no lugar do escolhido em Configurações.</param>
+        async void Separar(string arquivo, int modo, string motor = null)
         {
             _obra?.Cancel();
             if (_motor.Tocando) { _motor.Pausar(); Estado(); }
@@ -69,22 +70,42 @@ namespace Utilo.Addons.Faixas
             _ferramentas.Musica(Path.GetFileName(arquivo), false);
             _faixas.Separando(Path.GetFileName(arquivo));
             var diz = new Progress<StemSeparationService.Etapa>(e => { if (_obra == minha) _faixas.Andar(e.Texto, e.Parte); });
-            string erro = null;
+            string erro = null; bool noProcessador = false;
             try
             {
-                var (m, pasta) = await StemSeparationService.Separar(arquivo, modo, P.Motor == "cpu", diz, minha.Token);
+                var (m, pasta) = await StemSeparationService.Separar(arquivo, modo, motor ?? P.Motor, diz, minha.Token);
                 if (_obra != minha) { m.Dispose(); return; }
                 _obra = null; _abrindo = null;
                 Mostrar(m, pasta);
                 return;
             }
             catch (OperationCanceledException) { if (_obra != minha) return; }
+            catch (WorkerProcess.Falhou ex) { erro = ex.Message; noProcessador = ex.NoProcessador; }
             catch (Exception ex) when (ex is Decodificador.SemSuporte or ModelDownloadService.Recusado) { erro = ex.Message; if (ex.InnerException != null) Falha.Registrar(ex.InnerException); }
             catch (Exception ex) { Falha.Registrar(ex); erro = "Não deu para separar esta música. O motivo ficou no registro do Utilo."; }
             finally { minha.Dispose(); }
             if (_obra != minha) return;
             Desfazer();
-            if (erro != null) _recado.Dizer(erro, true);
+            if (noProcessador) _recado.Dizer(erro, true, "Tentar novamente (modo CPU)", () => { P.Modo = modo; FaixasSettings.Touch(); _ferramentas.Escolher(modo); Separar(arquivo, modo, "cpu"); });
+            else if (erro != null) _recado.Dizer(erro, true);
+        }
+
+        /// <summary>Tira a música da tela e da memória e volta para o começo. O arquivo dela e as faixas no cache ficam.</summary>
+        void Remover()
+        {
+            var o = _obra;
+            if (_m == null && o == null) return;
+            _obra = null; _abrindo = null;
+            Suspensa.Fechar(); _recado.Fechar();
+            _faixas.Desistir(); _exporta?.Cancel();
+            // a tela larga as ondas antes de a memória delas sumir
+            _faixas.Esperar(); Fechar(); _guardado.Clear();
+            _segue = true;
+            _faixas.Trecho(-1, -1); _faixas.Apontar(0);
+            _ferramentas.Musica(null, false); _ferramentas.Trecho(false, false); _ferramentas.Valores(0, 1); _ferramentas.Andar(0, 0);
+            Estado();
+            o?.Cancel();
+            GC.Collect(2, GCCollectionMode.Optimized, false);
         }
 
         void Cancelar() { var o = _obra; Desfazer(); o?.Cancel(); }
@@ -142,7 +163,7 @@ namespace Utilo.Addons.Faixas
             Suspensa.Abrir(botao, 330, s =>
             {
                 s.Item("Baixar mixagem atual", false, BaixarMixagem, "Com mudos, solos, volumes, cortes, atrasos, tom e velocidade", Kit.Glifo(Icone.Som, 15));
-                s.Item("Baixar todas as faixas separadas", false, BaixarTodas, "Cada faixa inteira num arquivo, na pasta que você escolher", Kit.Glifo(Icone.Pasta, 15));
+                s.Item("Baixar todas as faixas separadas", false, BaixarTodas, "Cada faixa inteira num arquivo, no volume dela", Kit.Glifo(Icone.Pasta, 15));
             }, direita: true);
         }
 

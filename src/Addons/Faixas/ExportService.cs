@@ -19,7 +19,7 @@ namespace Utilo.Addons.Faixas
 
         public static Task Mixagem(Plano p, string destino, Action<double> diz, CancellationToken fim) => Task.Run(() => Gravar(p, destino, diz, fim), fim);
 
-        /// <summary>A faixa sozinha e inteira, como saiu da separação: sem cortes, atrasos, volume, tom nem velocidade.</summary>
+        /// <summary>A faixa sozinha e inteira, no volume dela e pelo mesmo limitador: sem cortes, atrasos, tom nem velocidade.</summary>
         public static Task Faixa(Trilha t, string destino, Action<double> diz, CancellationToken fim) => Task.Run(() => Gravar(Pura(t), destino, diz, fim), fim);
 
         public static Task Todas(Musica m, string pasta, string formato, Action<double> diz, CancellationToken fim) => Task.Run(() =>
@@ -28,9 +28,10 @@ namespace Utilo.Addons.Faixas
             for (int i = 0; i < n; i++) { int k = i; Gravar(Pura(m.Trilhas[i]), Livre(Path.Combine(pasta, NomeDe(m, m.Trilhas[i]) + "." + formato)), p => diz((k + p) / n), fim); }
         }, fim);
 
-        static Plano Pura(Trilha t) => new(new[] { new Parte(t.Som, 0, 0, t.Quadros, 1, false, false) }, t.Quadros, 0, 1, -1, -1);
+        // com o volume no zero sai no original: ninguém baixa uma faixa para ouvir silêncio
+        static Plano Pura(Trilha t) => new(new[] { new Parte(t.Som, 0, 0, t.Quadros, t.Volume > 0 ? (float)t.Volume : 1, false, false) }, t.Quadros, 0, 1, -1, -1);
 
-        public static string NomeDe(Musica m, Trilha t) => m.Nome + " - " + Nomes.De(t.Qual);
+        public static string NomeDe(Musica m, Trilha t) => m.Nome + " - " + Nomes.De(t.Qual).Replace("/", " e ");
 
         /// <summary>Não grava por cima de nada: "nome (2).mp3".</summary>
         public static string Livre(string caminho)
@@ -95,6 +96,6 @@ namespace Utilo.Addons.Faixas
 
     static class Nomes
     {
-        public static string De(Instrumento i) => i switch { Instrumento.Voz => "Voz", Instrumento.Instrumental => "Instrumental", Instrumento.Bateria => "Bateria", Instrumento.Baixo => "Baixo", _ => "Outros" };
+        public static string De(Instrumento i) => i switch { Instrumento.Voz => "Voz", Instrumento.Instrumental => "Instrumental", Instrumento.Bateria => "Bateria", Instrumento.Baixo => "Baixo", Instrumento.Guitarra => "Guitarra/Violão", Instrumento.Piano => "Piano", _ => "Outros" };
     }
 }

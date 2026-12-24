@@ -21,13 +21,13 @@ namespace Utilo.Addons.Faixas
         bool _encerrando;
 
         /// <summary>
-        /// Mica como a do Utilo Sound, mas com os cantos pequenos: no Windows a sombra vem junto com o arredondamento, e o pequeno é o que
-        /// tem a sombra quase nula dos menus (Tokens.Cantos).
+        /// Igual à do Utilo Sound: Mica e cantos de 8 px do Windows (Tokens.CantosGrandes), que recorta o conteúdo e traz a sombra normal de
+        /// janela. Nada dentro dela tem sombra.
         /// </summary>
         sealed class Janela : PanelWindow
         {
             readonly NaBarraDeTarefas _barra;
-            public Janela(bool solta) : base(solta, mica: true, cantos: Tokens.Cantos)
+            public Janela(bool solta) : base(solta, mica: true)
             {
                 Title = NaBarraDeTarefas.Nome; Centralizado = true;
                 _barra = new NaBarraDeTarefas(this);

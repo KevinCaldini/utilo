@@ -55,7 +55,7 @@ namespace Utilo.Addons.Faixas
 
         public void Andar(double p) { _cheio.Width = _trilho.Width * Math.Clamp(p, 0, 1); _parte.Text = Math.Floor(p * 100) + "%"; }
 
-        /// <summary>Um recado que some sozinho: mais tempo quando é um problema, para dar para ler.</summary>
+        /// <summary>Um recado que some sozinho: mais tempo quando é um problema, e nunca quando o problema tem um botão.</summary>
         public void Dizer(string texto, bool problema, string acao = null, Action faz = null)
         {
             // um aviso não apaga o andamento de uma exportação: ele volta quando ela terminar
@@ -64,6 +64,8 @@ namespace Utilo.Addons.Faixas
             _trilho.Visibility = _parte.Visibility = Visibility.Collapsed; _fechar.Visibility = Visibility.Visible;
             _acao.Visibility = Se(acao != null); _acao.Content = acao; _faz = () => { faz?.Invoke(); Fechar(); };
             Aparecer();
+            // com um botão de tentar de novo ele espera: a pessoa pode ter saído enquanto a música era separada
+            if (problema && acao != null) return;
             _some.Interval = TimeSpan.FromSeconds(problema ? 12 : 8); _some.Start();
         }
 

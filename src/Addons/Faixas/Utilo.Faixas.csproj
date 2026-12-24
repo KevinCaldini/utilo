@@ -15,6 +15,7 @@
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
     <NoWarn>CA1416;NU1701</NoWarn>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Motor/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
@@ -47,12 +48,15 @@
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <!-- tom e velocidade (LGPL 2.1), em código gerenciado -->
     <PackageReference Include="SoundTouch.Net" Version="2.3.2" />
-    <!-- roda os modelos de IA na placa de vídeo (DirectML) ou no processador. Os modelos em si não vão no pacote: ModelDownloadService -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
   </ItemGroup>
+  <!-- o programa que separa a música (Motor/), com o ONNX Runtime e a DirectML, sai na mesma pasta -->
+  <Target Name="Motor" AfterTargets="Publish">
+    <MSBuild Projects="Motor/Utilo.Faixas.Motor.csproj" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" RemoveProperties="PublishDir" />
+    <MSBuild Projects="Motor/Utilo.Faixas.Motor.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'))" />
+  </Target>
   <!-- o pacote do ONNX Runtime traz a DirectML de depuração, símbolos e a biblioteca de compilar: nada disso roda no PC de quem usa.
        As licenças de terceiros vão junto, ao lado das DLLs -->
-  <Target Name="PacoteEnxuto" AfterTargets="Publish">
+  <Target Name="PacoteEnxuto" AfterTargets="Motor">
     <ItemGroup>
       <Sobra Include="$(PublishDir)DirectML.Debug.*;$(PublishDir)*.pdb;$(PublishDir)*.lib" />
     </ItemGroup>

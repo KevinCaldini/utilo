@@ -34,7 +34,31 @@
         </Setter>
     </Style>
 
-    <!-- 2 faixas | 4 faixas: duas metades de um botão só -->
+    <!-- Tom e Velocidade: a mesma caixa dos botões de tocar, que muda com a roda do mouse. Borda azul: as setas do teclado são dela -->
+    <Style x:Key="CaixaDeValor" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Cursor" Value="SizeNS"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 2 faixas | 4 faixas | 6 faixas: partes de um botão só -->
     <Style x:Key="Metade" TargetType="RadioButton">
         <Setter Property="Foreground" Value="#E6E6E6"/>
         <Setter Property="FontSize" Value="12"/>

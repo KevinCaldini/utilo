@@ -4,8 +4,6 @@ using System.Linq;
 
 namespace Utilo.Addons.Faixas
 {
-    enum Instrumento { Voz, Instrumental, Bateria, Baixo, Outros }
-
     /// <summary>Uma faixa na linha do tempo. Cortar e arrastar só mexem nestes números: o som guardado nunca muda.</summary>
     sealed class Trilha
     {
