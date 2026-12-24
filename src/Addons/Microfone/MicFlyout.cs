@@ -229,6 +229,7 @@ namespace Utilo.Addons.Microfone
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // WS_EX_TOOLWINDOW
                 ApplyBackdrop(h);
+                SemSombra.Painel(this, 3);
                 // registro: mostra se o clique chega na janela (antes de qualquer coisa do WPF)
                 HwndSource.FromHwnd(h)?.AddHook((IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
                 {
@@ -496,7 +497,7 @@ namespace Utilo.Addons.Microfone
             try
             {
                 int v = 1; DwmSetWindowAttribute(h, 20, ref v, 4);         // modo escuro
-                v = 2; DwmSetWindowAttribute(h, 33, ref v, 4);             // cantos arredondados
+                v = 3; DwmSetWindowAttribute(h, 33, ref v, 4);             // canto pequeno = sombra quase nula (CLAUDE.md)
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);

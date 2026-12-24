@@ -1,8 +1,11 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Utilo.Addons
@@ -73,6 +76,13 @@ namespace Utilo.Addons
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Falha.Registrar(ex); }
         }
 
+        /// <summary>O arredondamento que o Windows dá à janela (e, com ele, a sombra): <see cref="Tokens.Cantos"/>.</summary>
+        public static void Cantos(IntPtr h, int cantos)
+        {
+            try { DwmSetWindowAttribute(h, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, ref cantos, 4); }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Falha.Registrar(ex); }
+        }
+
         /// <summary>
         /// Mostra uma janela que acabou de abrir escondida (cloak) só depois que ela tem um quadro de verdade pronto.
         ///
@@ -91,14 +101,19 @@ namespace Utilo.Addons
         /// desenho de todas as janelas do processo): é registrada e a janela aparece assim mesmo.
         /// Devolve um cancelamento (a janela fechou antes de aparecer).
         /// </summary>
-        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto)
+        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto) =>
+            Revelar(PresentationSource.FromVisual(w) as HwndSource, h, w, $"{w.GetType().Name} \"{w.Title}\"", refazer, pronto);
+
+        /// <summary>O mesmo para uma janelinha sem Window (lista suspensa opaca). "Conteudo" é o que ela desenha.</summary>
+        public static Action Revelar(HwndSource j, UIElement conteudo, string nome, bool refazer, Action<bool> pronto) => Revelar(j, j.Handle, conteudo, nome, refazer, pronto);
+
+        static Action Revelar(HwndSource src, IntPtr h, UIElement w, string nome, bool refazer, Action<bool> pronto)
         {
-            var src = PresentationSource.FromVisual(w) as HwndSource;
             var alvo = src?.CompositionTarget;
             // só muda se o Utilo já passou para o processador por uma falha real da placa (uma vez, sem volta)
             if (alvo != null && alvo.RenderMode != Modo) alvo.RenderMode = Modo;
             if (refazer) RefazerSuperficie(h);
-            int quadros = 0;
+            int quadros = 0, voltas = 0;
             bool fim = false;
             DispatcherTimer guarda = null;
             EventHandler tick = null;
@@ -108,7 +123,7 @@ namespace Utilo.Addons
                 fim = true;
                 CompositionTarget.Rendering -= tick;
                 guarda?.Stop();
-                if (atrasou) Falha.Registrar(new TimeoutException($"{w.GetType().Name} \"{w.Title}\": o primeiro quadro não chegou em 400 ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
+                if (atrasou) Falha.Registrar(new TimeoutException($"{nome}: o primeiro quadro não chegou em {400 * (voltas + 1)} ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
                 Esconder(h, false);
                 try { pronto?.Invoke(atrasou); }
                 catch (Exception ex) { Falha.Registrar(ex); }
@@ -120,7 +135,13 @@ namespace Utilo.Addons
             };
             CompositionTarget.Rendering += tick;
             guarda = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(400) };
-            guarda.Tick += (_, __) => Terminar(true);
+            guarda.Tick += (_, __) =>
+            {
+                // a primeira abertura pode levar mais de 400 ms para desenhar (código ainda sendo compilado): aparecer sem
+                // quadro mostraria o material do Windows cru, a faixa cinza que às vezes surgia ao abrir. Espera até 1,2 s
+                if (quadros < 2 && ++voltas < 3) { w.InvalidateVisual(); return; }
+                Terminar(true);
+            };
             guarda.Start();
             w.InvalidateVisual();
             return () =>
@@ -130,6 +151,36 @@ namespace Utilo.Addons
                 CompositionTarget.Rendering -= tick;
                 guarda.Stop();
             };
+        }
+
+        /// <summary>
+        /// Deixa opaco um Popup que rola, sem sombra e com os cantos recortados neste raio (o da borda que o conteúdo desenha). Com
+        /// transparência, o WPF copia a lista inteira da placa de vídeo para a memória a cada quadro, e a rolagem perde quadros. Ele
+        /// nasce escondido e só aparece já desenhado. Chamar com o conteúdo posto e o Popup fechado; vale para todas as aberturas.
+        /// </summary>
+        public static T Opaco<T>(T p, double raio) where T : Popup
+        {
+            var c = (FrameworkElement)p.Child;
+            var dentro = (c as Border)?.Child ?? c;
+            Action cancelar = null;
+            HwndSource janela = null;
+            void Recortar() { if (janela is { IsDisposed: false }) SemSombra.Recortar(janela.Handle, c.ActualWidth, c.ActualHeight, raio, janela.CompositionTarget.TransformToDevice.M11); }
+            p.AllowsTransparency = false;
+            PresentationSource.AddSourceChangedHandler(c, (_, e) =>
+            {
+                janela = e.NewSource as HwndSource;
+                if (janela == null) return;
+                if ((c as Border)?.Background is SolidColorBrush f) janela.CompositionTarget.BackgroundColor = Color.FromRgb(f.Color.R, f.Color.G, f.Color.B);
+                SemSombra.Menu(janela.Handle);
+                Recortar();
+                Esconder(janela.Handle, true);
+                dentro.BeginAnimation(UIElement.OpacityProperty, null); dentro.Opacity = 0;
+                cancelar = Revelar(janela, dentro, "lista suspensa", false, _ => dentro.BeginAnimation(UIElement.OpacityProperty,
+                    new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }));
+            });
+            c.SizeChanged += (_, __) => Recortar();
+            p.Closed += (_, __) => cancelar?.Invoke();
+            return p;
         }
 
         /// <summary>

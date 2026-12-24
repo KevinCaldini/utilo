@@ -49,6 +49,7 @@ namespace Utilo
                 var h = new WindowInteropHelper(this).Handle;
                 Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
+                Utilo.Addons.SemSombra.Painel(this, DWMWCP_ROUNDSMALL);
             };
             SizeChanged += (s, e) => { if (IsVisible && !_animating) { ComputeTarget(); MoveTo(_ty); } };
             if (App.IsElevated) Title = "Utilo (administrador)";
@@ -399,7 +400,7 @@ namespace Utilo
             {
                 int dark = 1;
                 DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-                int round = DWMWCP_ROUND;
+                int round = DWMWCP_ROUNDSMALL;   // canto pequeno = sombra quase nula, que não chega à barra de tarefas (CLAUDE.md)
                 DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
@@ -423,7 +424,7 @@ namespace Utilo
 
         const int GWL_STYLE = -16, WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
         const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_SYSTEMBACKDROP_TYPE = 38;
-        const int DWMWCP_ROUND = 2, DWMSBT_TRANSIENTWINDOW = 3;
+        const int DWMWCP_ROUNDSMALL = 3, DWMSBT_TRANSIENTWINDOW = 3;
         const uint SWP_NOACTIVATE = 0x0010, SWP_ASYNCWINDOWPOS = 0x4000;
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }

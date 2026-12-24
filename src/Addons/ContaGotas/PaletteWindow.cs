@@ -82,6 +82,7 @@ namespace Utilo.Addons.ContaGotas
             Content = root;
 
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
+            SemSombra.Painel(this, 2);      // fixada no topo, a sombra dela não pode cair na barra de tarefas
             Closing += (_, e) => { if (_released) return; e.Cancel = true; Hide(); };
             LocationChanged += (_, __) => { if (WindowState == WindowState.Normal && IsVisible) { Store.D.Left = Left; Store.D.Top = Top; } };
             IsVisibleChanged += (_, __) => { if (!IsVisible) Store.Save(false); };
@@ -549,13 +550,13 @@ namespace Utilo.Addons.ContaGotas
                         AllowsTransparency = true, Placement = PlacementMode.Relative, PlacementTarget = this, IsHitTestVisible = false,
                         Child = new Border
                         {
-                            Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(c.Wpf), BorderBrush = K.B("#60FFFFFF"), BorderThickness = new Thickness(1.5), Margin = new Thickness(8),
-                            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.4 }, RenderTransform = new RotateTransform(-6, 17, 17)
+                            Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(c.Wpf), BorderBrush = K.B("#60FFFFFF"), BorderThickness = new Thickness(1.5), Margin = new Thickness(3),      // para a inclinação não ser cortada
+                            RenderTransform = new RotateTransform(-6, 17, 17)
                         }
                     };
                     ghost.IsOpen = true;
                 }
-                ghost.HorizontalOffset = p.X - 12; ghost.VerticalOffset = p.Y - 12;
+                ghost.HorizontalOffset = p.X - 7; ghost.VerticalOffset = p.Y - 7;
                 Border over = null;
                 foreach (var (btn, f) in _targets)
                 {
@@ -633,10 +634,9 @@ namespace Utilo.Addons.ContaGotas
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = K.B("#E0E0E0") });
                 row.Children.Add(new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = K.B("#F2F2F2"), MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis });
-                var bg = new SolidColorBrush(Colors.Transparent);
-                var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = bg, Cursor = Cursors.Hand };
-                b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x14, 255, 255, 255);
-                b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
+                var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, K.B("#14FFFFFF"));
+                b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
                 var a = act;
                 b.MouseLeftButtonUp += (_, __) => { pop.IsOpen = false; try { a(); } catch (Exception ex) { Shell.Log("menu: " + ex.Message); } };
                 list.Children.Add(b);
@@ -644,10 +644,12 @@ namespace Utilo.Addons.ContaGotas
             pop.Child = new Border
             {
                 Background = K.B("#2C2C2C"), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = K.B("#30FFFFFF"),
-                Child = new ScrollViewer { Content = list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Style = (Style)TryFindResource("OverlayScroll") }, Margin = new Thickness(8),
-                // sem DropShadowEffect: em menu suspenso transparente a sombra é desenhada pelo processador e trava (CLAUDE.md)
+                Child = new ScrollViewer { Content = list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Style = (Style)TryFindResource("OverlayScroll") },
             };
             ((Border)pop.Child).SetValue(TextElement.FontFamilyProperty, FontFamily);
+            // com muitas pastas a lista rola: aí ela é opaca
+            list.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (list.DesiredSize.Height > 360) RenderKit.Opaco(pop, 8); else SemSombra.Vestir(pop);
             pop.IsOpen = true;
         }
 

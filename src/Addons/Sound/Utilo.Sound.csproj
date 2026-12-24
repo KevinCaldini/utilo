@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Sound</RootNamespace>
+    <AssemblyName>Utilo.Sound</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
+    <Compile Include="..\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />
+    <Compile Include="..\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
+    <Compile Include="..\Shared\WindowsAudio.cs" Link="WindowsAudio.cs" />
+    <Compile Include="..\Shared\TaxaDoHiFi.cs" Link="TaxaDoHiFi.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="SoundTheme.xaml" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-sound.ico" LogicalName="utilo-sound.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WASAPI (captura, por programa, saída) e Media Foundation (mp3, wav, flac, m4a): só código gerenciado -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <!-- ogg/vorbis, que o Windows não lê sozinho -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- supressor de ruído (RNNoise, BSD de 3 cláusulas): a DLL sai de terceiros/rnnoise/construir.sh e vai no pacote com a licença -->
+    <None Include="..\..\..\terceiros\rnnoise\rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\..\terceiros\rnnoise\LICENCA.txt" Link="rnnoise-LICENCA.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="ConferirSupressor" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('..\..\..\terceiros\rnnoise\rnnoise.dll')" Text="Falta a rnnoise.dll: rode terceiros/rnnoise/construir.sh (o build.sh já faz isso)." />
+  </Target>
+</Project>

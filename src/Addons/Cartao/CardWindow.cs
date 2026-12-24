@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 
 namespace Utilo.Addons.Cartao
 {
@@ -22,7 +21,7 @@ namespace Utilo.Addons.Cartao
         /// <summary>...nem maior que isto (o que passar disso quebra linha ou ganha "…").</summary>
         public const double MaxWidth_ = 460;
         /// <summary>Espaço em volta do cartão para a sombra (DIP).</summary>
-        const double Pad = 18;
+        const double Pad = 0;       // sem sombra, a janela é do tamanho do cartão
         const double OpenMs = 190, CloseMs = 80;
 
         readonly Border _card;
@@ -66,7 +65,6 @@ namespace Utilo.Addons.Cartao
                 Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x2B, 0x2B, 0x2D)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(1),
-                Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Direction = 270, Opacity = 0.42, Color = Colors.Black, RenderingBias = RenderingBias.Performance },
                 Child = _clip,
                 RenderTransformOrigin = new Point(0, 0),
                 RenderTransform = _grow
@@ -124,7 +122,7 @@ namespace Utilo.Addons.Cartao
             bool swap = IsVisible && !wasHiding;
             GetWindowRect(hwnd, out var old);
 
-            // a janela tem a sombra em volta: fica Pad maior de cada lado
+            // a janela fica Pad maior de cada lado do cartão
             int pad = (int)Math.Round(Pad * sc);
             int ww = w + 2 * pad, wh = h + 2 * pad;
             if (!IsVisible)
@@ -292,7 +290,7 @@ namespace Utilo.Addons.Cartao
             Hide();
         }
 
-        /// <summary>O mouse está sobre o cartão (sem contar a sombra)?</summary>
+        /// <summary>O mouse está sobre o cartão?</summary>
         public bool Contains(PanelWindow.POINT p, int pad)
         {
             if (!IsVisible || !GetWindowRect(Handle, out var r)) return false;

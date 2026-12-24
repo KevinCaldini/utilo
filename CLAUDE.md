@@ -74,8 +74,36 @@ Distância da borda da janela até a borda do cartão: **12 px dos dois lados**,
 - Nunca use `GroupStyle` com `ContainerStyle` próprio que recue os itens; nunca dê margem/padding lateral diferente dos
   dois lados numa camada de página, lista ou cartão. A marca azul do selecionado fica **por cima** do cartão
   (`Margin="-1,0,0,0"`), não reserva coluna.
+- **Utilo Sound, Modo avançado:** a página começa rente às abas (`FimDasAbas`, 46) e tem margem `12,0,20,0` (`Pagina.AteABorda`): 12 px das abas ao cartão e 12 px do
+  cartão ao risco da barra de rolagem. Antes eram 18 e 4 (o recuo das abas somava com a margem da página, e a barra ficava dentro dos 12 da direita). O Modo
+  Simples não rola e continua em 12 e 12 até a borda da janela.
 - O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
   glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
+
+## Sombra zero: menus e popups (regra global, obrigatória)
+
+Vale para **todo** menu, lista suspensa, menu do botão direito, dica, aviso, seletor e popup do Utilo e das extensões, novo ou existente,
+nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tarefas. O que separa o popup do fundo é a borda de 1 px.
+
+- **Proibido em popup:** `DropShadowEffect`, `HasDropShadow="True"`, `SystemDropShadowChrome` (o menu e a dica padrão do WPF), `CS_DROPSHADOW`,
+  `DWMNCRP_ENABLED` e margem transparente em volta só para caber uma sombra.
+- **Menu do botão direito:** sempre `MenuDeContexto.Abrir` (`src/Addons/Shared/MenuDeContexto.cs`), nunca `ContextMenu`. Ele abre no ponteiro e fecha
+  com clique fora, Esc, roda, rolagem ou perda de foco. O de Recortar/Copiar/Colar das caixas de texto também é ele (`VestirCaixasDeTexto`, chamado
+  uma vez no `App.OnStartup`): o que o WPF traz é branco e com sombra.
+- **Popup curto** (não rola): `AllowsTransparency` com a `Border` arredondada, dentro de `SemSombra.Vestir(popup)`. Janela transparente não ganha
+  sombra do Windows.
+- **Popup que rola:** opaco, com `RenderKit.Opaco(popup, raio)`. Transparente, o WPF copia a lista inteira da placa para a memória a cada quadro.
+  Ele tira a moldura do DWM (e com ela a sombra), recorta os cantos com uma região e só mostra a janela já desenhada.
+- **Janela própria que faz papel de popup** (menu da bandeja, avisos): `SemSombra.Menu(hwnd)` no `SourceInitialized`.
+- **Painel de vidro** (os da barra, Notas, Microfone, Prateleira, pasta das Caixas): o acrílico vem da mesma moldura do DWM que a sombra; com ela
+  desligada o vidro some. O Kevin escolheu manter o vidro. Então o painel usa `Tokens.Cantos` (3, a sombra pequena) e **nunca fica por cima da
+  barra**: `SemSombra.Painel(janela, cantos)` em toda janela que possa ficar "sempre por cima". O Windows põe a janela acima da barra a cada
+  ativação (clique, volta do foco, lista que fecha), e era por isso que a sombra aparecia às vezes sim, às vezes não. A correção é feita dentro do
+  próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
+- O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
+  cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
+  e o **Utilo Sound**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
+  sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -84,10 +112,132 @@ Referência aprovada: **Atalhos de texto, Notas, Prateleira e Conta-gotas**. Tod
 Nenhum painel inventa fundo, cartão ou borda própria; nenhum painel da barra usa `MicaWindow` (Mica tinge de azul pelo
 papel de parede — era o tom diferente do Tempo Reverso).
 
+**Exceção pedida pelo Kevin: Utilo Sound** é uma mesa grande e usa o Mica de verdade, no tom do Reavo, com
+`new PanelWindow(solta, mica: true)`. O Windows só tinge o Mica em janela com `WS_CAPTION` e ativa: sem a barra de título
+ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mantém `WS_CAPTION` (sem `WS_SYSMENU`, que
+desenha o X do Windows por cima), desliga o título que o Windows escreve em preto por trás do cabeçalho
+(`SetWindowThemeAttribute`, `WTNCA_NODRAWCAPTION`) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 75 % da altura
+da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo). Só nela, o cartão tem
+raio 8 e padding 16. A borda e os cantos da janela são os do Windows (`Tokens.CantosGrandes`, 8 px): uma borda própria por dentro, com
+raio maior que o do recorte do DWM, deixa um canto quadrado sobrando atrás do arredondado.
+Cores: o Sound cuida do próprio tema (`Cores.cs`). A tela é escrita nas cores escuras e pintada por recurso
+(`Cores.Pintar`), cada cor com o seu par claro; trocar o tema troca os recursos, inclusive nas páginas fora da tela. A
+janela se apresenta ao Utilo com o recurso `Utilo.TemaProprio` (uma `Action` chamada quando o tema muda), e o conversor
+geral (`AddonTheme`) não mexe nela. Não use `ThemeKit.Map` nem pincel fixo no Sound.
+Controle que se desenha sozinho (`OnRender`, `Cores.Da`): a propriedade presa em `TemaDaVez` é `object` com padrão **nulo**,
+nunca `bool`. Página guardada fora da janela perde o recurso e volta ao padrão; com `false` (= escuro) ela se pintava de
+claro, e na volta ao escuro o valor "não mudava": o texto dos dials ficava preto. Confira também `Cores.Claro` ao desenhar.
+**Nomes dos cabos no Windows** (`NomesDoCabo`, em `src/Addons/Shared`), só o nome do aparelho, sem tocar no driver:
+
+| Aparelho | Nome | Papel |
+|---|---|---|
+| CABLE Output (Gravação) | **Utilo Sound - Entrada** | o microfone que se escolhe no Discord e nos jogos |
+| CABLE Input (Reprodução) | **Utilo Sound - Não usar** | ponte interna, onde o Utilo toca a voz: sempre **ativa** no Windows, escondida nas listas do Sound |
+| CABLE In 16ch (Reprodução) | **Utilo Sound 16CH - Não usar** | desativada com `SetEndpointVisibility`; o nome novo só entra se não der para desativar |
+| HI-FI Cable Input (Reprodução) | **Utilo Sound - Saída** | a saída padrão do PC |
+| HI-FI Cable Output (Gravação) | **Utilo Sound - Não usar** | de onde o Utilo ouve o PC (não é microfone): sempre **ativa**, escondida nas listas do Sound |
+
+Dois aparelhos têm o **mesmo nome** "Utilo Sound - Não usar": nunca escolha um aparelho pelo nome da lista. Quem é quem sai da placa
+(`PKEY_DeviceInterface_FriendlyName`), do sentido (reprodução ou captura) e, na 16ch, do tipo gravado no `.inf` (`NomesDoCabo.Eh16`).
+Nunca troque CABLE Input com CABLE Output. A troca roda sempre em outro processo (`Utilo.exe --nomes-do-cabo`), porque a interface
+usada não é documentada; os nomes de antes ficam em `HKCU\Software\Utilo\NomesOriginais` e voltam, junto com a 16ch, no `--limpar`.
+Não existe apelido editável para cartão ou aparelho (o Kevin não quer). A única exceção, pedida por ele, é o título do Stream Deck Virtual.
+**COM do som** (`SomDoWindows`, `WindowsAudio.cs` em Shared): crie o enumerador e o IPolicyConfig só por `SomDoWindows.Enumerador()` e
+`Politica()` (ou `Activator.CreateInstance`), nunca com `new` numa classe `[ComImport]`: o enumerador é um só por processo, e duas classes
+diferentes para ele dão `InvalidCastException`. Foi o que impediu a 16ch de ser desativada.
+**48000 Hz** (`TaxaDoHiFi`, `Utilo.exe --hifi-48000`): só no HI-FI Cable, com `IPolicyConfig::SetDeviceFormat` (4º método), sempre a partir
+de uma cópia do formato do próprio aparelho. Sozinho, uma vez por HI-FI Cable novo e sem administrador; o UAC só no clique do botão.
+**Saúde e registro dos cabos** (`CableHealth.cs`): na linha de controle, só com rota ativa. Ponta interna muda volta para 100%; "Entrada" e
+"Saída" mudas só avisam no cartão. O registro (`cabos: …`) descreve as pontas dos dois cabos e só repete o que mudou.
+**Chamadas não calam a voz**: toda saída do Utilo pede `SetDuckingPreference(true)`, porque um programa que abre o microfone virtual conta
+como chamada, e o som que o Windows abaixaria é a própria voz, tocada no cabo.
+Dicas: o WPF deixa a dica aberta enquanto o mouse estiver entre o controle e ela; `Kit.FecharDicas(raiz)` fecha na hora em que
+o mouse sai do controle. Toda lista ou janela nova do Sound chama essa função na raiz.
+O botão **Tutorial**, ao lado de Modo avançado, abre `installer/videos/sound-tutorial.mp4` dentro da janela; os botões com texto do
+cabeçalho têm a mesma altura (`AlturaDoCabecalho`, no `SoundTheme.xaml`). Nomes na tela: **Dispositivo de Entrada**, **Entrada Virtual** e **Dispositivo de Saída**.
+"Todo o áudio do computador" nunca volta para a saída padrão, e o microfone Bluetooth só abre quando o som dele vai para
+algum lugar (abri-lo só pelo medidor derruba o fone para o som de chamada).
+As listas de aparelho não têm "Padrão do Windows", só "Nenhum" e os aparelhos de verdade (`Mesa.FixarPadrao` converte quem tinha
+o padrão salvo). A saída "Alto-falantes" de um microfone USB é a saída de fone dele: não esconda.
+**HI-FI Cable** (`Catalogo.HiFi`, `Canal.OuvirHiFi`): leva o som do PC por um cabo separado da voz. "Saída do PC (HI-FI Cable)" no
+Monitorar é **uma** captura para todas as saídas que a marcam (fonte `"hifi"` do `Motor`), sem limite de cartões, solta quando ninguém
+marca. Ela nunca vai para uma ponta de cabo. Quando a saída padrão (geral ou só a de chamadas) vira o HI-FI Cable, `Mesa.LigarHiFi` marca
+toda saída com aparelho de verdade e nada em Monitorar (pelo menos a primeira), uma vez por troca; saída criada depois já nasce marcada. O HI-FI Cable não converte taxas: a captura usa o formato nativo, e
+`Catalogo.TaxasDiferentes` avisa no cartão e em Configurações quando as duas pontas não batem (48000 Hz, por exemplo). Ele não conta
+como microfone virtual (`Cabos`) e ninguém precisa abrir o ASIO Bridge.
+**Travessia do cabo** (`CableBridge.cs`): só quando a saída padrão é a **CABLE Input** (quem escolheu à mão ou vem de versão antiga). O
+motor leva o som ao primeiro Dispositivo de Saída com aparelho de verdade e aos que marcaram "Todo o áudio do PC", também com o painel
+fechado. Nunca para uma ponta do cabo, e nunca ouvindo a CABLE Output enquanto o próprio Utilo toca no cabo (a voz voltaria ao fone):
+nesse caso ouve programa por programa. Com a mesa parada fica só o aviso do Windows de troca da saída padrão registrado (`Vigiar`), sem
+linha nem timer. É também a única situação em que o aviso "Voz dobrada" aparece, e só em microfone com o Utilo Sound ligado.
+Microfone sempre em modo compartilhado e com o bloco comum de 10 ms: pedir blocos curtos (`IAudioClient3`) muda o ritmo do
+aparelho para todos os programas que gravam dele. O Utilo Sound nunca mexe no mudo do microfone nem troca um padrão do Windows por
+conta própria: só pelo clique nos botões da gaveta Configurações.
+**Vazamento zero no cabo**: `Motor.Calar` fecha as ligações com o cabo na própria linha da interface, no clique que desliga o botão
+Utilo Sound, sem esperar a linha de controle; ligação que está fechando (`Elo.Fechando`) nunca é reaproveitada. Depois que o Utilo
+para de tocar no cabo, a travessia ainda ouve programa por programa por 600 ms: o fim da voz fica guardado no cabo e voltaria no S1.
+**Todo o áudio do PC (WASAPI)** (`Canal.OuvirPc`): a alternativa sem HI-FI Cable (e a única em ARM64). Uma escuta só para todas as
+saídas, aberta apenas enquanto alguma estiver marcada, nunca na própria saída padrão (`QuerOPc`), e sem somar o programa que já vem
+nela. Com a CABLE Input como padrão, quem leva o som é a travessia, que deixa a voz de fora; com o HI-FI Cable, é a captura dele.
+**Gavetas**: Gravador e Configurações herdam de `Gaveta` (`Drawer.cs`) e abrem só por `SoundView.Abrir`, que fecha a outra.
+**Padrões do Windows** (`WindowsDefaults.cs`, `AparelhoPadrao` em Shared): cada botão troca os **três** papéis juntos (`eConsole`,
+`eMultimedia`, `eCommunications`). Só `Ponta()` escolhe o aparelho: CABLE Output para o microfone, HI-FI Cable Input para a saída.
+Sem o HI-FI Cable a saída **não muda** (nunca vai para a CABLE Input): a gaveta explica e oferece a instalação. "Restaurar padrão
+anterior" guarda e devolve os seis papéis (três de entrada e três de saída) um por um, nunca um cabo; confere lendo de novo, porque a
+interface não é documentada e pode falhar.
+**Programa da Entrada Virtual** (`ProgramCatalog.cs`): guardado pelo caminho inteiro (`ProgramaCaminho`), continua escolhido quando fecha.
+Quem toca costuma ser um processo ajudante (WebView2, Electron): `Catalogo.Dono` sobe até o programa que a pessoa conhece, e a captura é
+sempre do processo de cima com `INCLUDE_TARGET_PROCESS_TREE`. A procura (1,4 s) só roda com um cartão desses em uso.
+O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Dica`/`Kit.Explicar`, que fixam as duas.
+**Limitador** de −24 a +20 dB: acima de 0 o som passa de 1,0 em ponto flutuante, então quem converte para inteiro tem de cortar antes
+(`Formato.ParaAparelho`), senão a amostra dá a volta. Cabo e Gravador ficam sempre com o teto comum (−0,5 dB).
+**Um aparelho por saída** (`Mesa.PorSaida`, `DonoDaSaida`, `SoltarRepetidas`): cada Dispositivo de Saída só vê na lista os aparelhos livres
+e o seu. Escolha sempre por `PorSaida`, nunca gravando `AparelhoId` direto. Cartão desligado pelo Modo Simples não prende aparelho: se a S1
+escolher o dele, ele vai para "Nenhum". Repetida em configuração antiga fica com o cartão de número menor.
+**Modo avançado desligado** (`Mesa.Avancado`, `Mesa.Ativo`): só E1, EV1 e S1 funcionam e aparecem. O Stream Deck Virtual inteiro (aba, EDV1, EDV2…, Favoritos e
+Monitorar) só existe no Modo avançado; desligar com a aba dele aberta volta para os Favoritos. Os outros nem entram no plano do `Motor`: sem
+aparelho aberto, sem cabo, sem Solo, sem captura do HI-FI ou do PC por causa deles. Nada é apagado, e tudo volta ao ligar (a música fica
+pausada). Regra nova que olhe os cartões usa `Mesa.Ativos`, não `De`, a não ser que cuide do que está guardado.
+**Listas suspensas** (`DropdownList.cs`): a `Suspensa` curta é transparente e a que rola (mais de 330 px, ou `Comprida`) é opaca, as duas sem sombra e com raio 6.
+A lista de programas abre com o último resultado guardado, só é refeita se algo mudou e espera a roda parar; a de
+músicas mostra 30 por vez em volta da atual.
+**Stream Deck Virtual** (EDV1, EDV2…; `DeckModel.cs`, `DeckCard.cs`, `DeckGrid.cs`, `DeckEditor.cs`, `DeckImages.cs`): para o `Motor` é uma fonte de
+arquivo igual à do mini-player, então dial, equalizador, Mono, Solo, Mudo, Utilo Sound, Monitorar e Gravador são os mesmos; nunca abra um caminho de
+som à parte. Quem lista "tudo o que faz som" usa `Mesa.TiposDeFonte`/`Mesa.Fontes`. A grade é sempre par, de 2 a 24, e as linhas saem da tabela
+`GradeDoDeck.Linhas`; diminuir só esconde, e os 24 botões continuam em `Canal.Botoes`. O clique num lugar **vazio** abre o editor direto; o botão direito só
+abre o `MenuDeContexto` (**Editar** e **Limpar botão**) em quem já foi configurado, nunca o editor direto. O `EditorDoBotao` abre **dentro** do lado direito
+do cartão, nunca em janela. O clique num botão configurado sem áudio só mostra um recado. Os dials do deck ficam no meio da altura (sem `Embaixo`).
+**Arquivos do deck** (`DeckMedia.cs`): áudio e imagem são **copiados** para `%AppData%\Utilo\Sound\StreamDeck\Audio` e `\Images`, com o nome
+`<16 letras do SHA-256>_<nome>.ext`; o original nunca é mexido. Na tela vale o nome original (`BotaoDoDeck.AudioNome`, `ImagemNome`), nunca o do disco. Cópia nova
+só por `MidiaDoDeck.GuardarAudio`/`GuardarImagem`, seguida de `Chegou`; largar um arquivo, só por `MidiaDoDeck.Soltar`, que confere todos os botões de todos os
+decks (escondidos também) e espera o player fechar o arquivo. `Acolher` traz os caminhos de fora na abertura e varre o que sobrou. Arquivo que sumiu continua no
+botão, com um sinal de atenção.
+**Rascunho do editor** (`DeckEditor.cs`): o editor nunca mexe no botão guardado antes de **Concluir**. `_salvo` é o guardado e `_b` o rascunho, os dois `BotaoDoDeck`
+(comparação por valor: desfazer à mão volta a "sem mudança"). Sem mudança só aparece **Sair**; com mudança, **Descartar alterações** e **Concluir**. O Esc só sai sem
+mudança. As cópias novas ficam reservadas em `_novos` e, ao sair, `Chegou` + `Soltar` apagam as que nenhum botão usa. Testar toca o arquivo do rascunho por
+`SoundView.TocarArquivo` e, ao sair, o player volta ao botão de antes. Painel escondido com rascunho aberto: ele espera a volta.
+**Organizar** (lápis no cabeçalho do deck, `SetasDoBotao`): setas que trocam o botão com o vizinho (`GradeDoDeck.Vizinho` diz quem é, ou 0 na borda; vale para as
+linhas desiguais de 14 e 22). A troca é só do `Numero` (`Canal.TrocarBotoes`): nenhum arquivo é copiado nem apagado, e o som que toca continua. Com o modo ligado, a
+grade de baixo não recebe o mouse.
+**Cor do botão** (`PadColor.cs`, `ColorPicker.cs`): `BotaoDoDeck.Cor`, `"#RRGGBB"` ou nulo (padrão). São 16 prontas e o seletor livre (saturação e brilho, matiz, R, G, B e
+Hex), dentro do editor. Sem imagem, a letra é a mais legível das duas (`CorDoBotao.Letra`: branca ou `#1A1A1A`, nunca abaixo de 4,1:1); com imagem vale a faixa
+escura com letra branca, e a cor aparece atrás das imagens com transparência.
+`Motor.Terminou` leva a `Vez` do som: o
+fim atrasado do botão anterior não pode parar o novo. A S1 ouve o EDV1 desde a criação, e um deck não conta como "algo marcado" em `Mesa.Vazia`.
+**Supressor** (`NoiseSuppressor.cs`): RNNoise 0.2 oficial, no processador (`terceiros/rnnoise`: fonte original, licença BSD e
+`construir.sh`, que o `build.sh` chama; a `rnnoise.dll` não vai para o Git e sai no pacote da extensão junto da licença). Ordem do microfone: Mono,
+Supressor, Noise Gate, Comp, ganho. O modelo pede 480 quadros a 48000 Hz e atrasa 960: o som original é atrasado igual antes da mistura, senão a
+voz fica oca. Outras taxas passam por `Racional`. Em 0 % nada é processado. O modelo nasce na linha de controle (`Fonte.Ajustar`), nunca na de áudio.
+**Barra de tarefas** (`TaskbarIdentity.cs`): o Sound tem identidade própria (`Utilo.Sound`), com ícone, nome e comando de reabertura na
+janela; o atalho fixado chama `Utilo.exe --open-utilo-sound`, que passa o pedido ao Utilo aberto ou abre o Utilo já na mesa. O ícone
+sai do desenho do catálogo (`node tools/icones/extensao.js sound src/Addons/Sound/Assets/utilo-sound.ico`; mudou lá, gere de novo)
+e é copiado para `%LocalAppData%\Utilo\assets\utilo-sound.ico`, porque o Explorador só lê arquivo de verdade. Não mande `WM_SETICON`
+nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WPF estoura uma conta.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
-| Cantos / borda da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = arredondado (2), sombra de popup do Windows |
+| Cantos / sombra da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (3, arredondado pequeno): sombra quase invisível (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
 | Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 6, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
@@ -96,7 +246,7 @@ papel de parede — era o tom diferente do Tempo Reverso).
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Página | margem `12,0,12,24` dentro do `OverlayScroll` |
-| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF`, raio 8, **sem** `DropShadowEffect` (popup transparente é desenhado pelo processador; sombra ali trava) |
+| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8 (6 nas listas do Sound), **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
@@ -109,8 +259,9 @@ papel de parede — era o tom diferente do Tempo Reverso).
   de Descanso — o Utilo conta em `RenderKit.Geracao`), a superfície é refeita ainda escondida com
   `RenderKit.RefazerSuperficie` (1 px ida e volta). **Nunca troque `RenderMode` (placa ↔ processador) para "refazer" a
   superfície:** o quadro pelo processador vira um bloco cinza chapado sobre o acrílico e cada troca deixava a superfície
-  antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background` registra e mostra assim
-  mesmo (nunca fica invisível); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
+  antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background`: sem
+  dois quadros prontos ela espera mais (até 1,2 s) e só então registra e mostra assim mesmo (nunca fica invisível; mostrar
+  antes deixava uma faixa de acrílico sem véu, a barra cinza ao abrir); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
 - **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
 - **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
   página antiga depois de refeita (cliques em controles invisíveis).
@@ -163,6 +314,10 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 - Painel visível mas sem clique/rolagem → linha da interface ocupada (broadcast, Render-priority) ou conteúdo com
   `IsHitTestVisible=false` preso.
 - Lista suspensa travando → `DropShadowEffect` em popup transparente, consulta na linha da interface, lista sem virtualizar.
+- Lista virtualizada com todas as linhas vivas → `ScrollViewer.SetCanContentScroll(lista, true)` tem de vir no construtor da tela. Ligado no `Loaded`, quem já
+  tinha itens criava todos (800 linhas em vez de 12). A `SmoothWheel` não guarda imagem dessas listas: ela mudaria inteira a cada quadro.
+- Rolagem aos trancos numa lista com ícones → `Popup` com `AllowsTransparency`: a cada quadro o WPF copia a lista inteira da placa para a
+  memória. Use popup opaco revelado por `RenderKit.Revelar`, ícones em `Linear` e nunca refaça a lista no meio da rolagem.
 - Efeito do Clima por cima de painéis → toda janela flutuante (ferramenta/popup sem título, sempre por cima) de qualquer
   programa fica acima do efeito.
 - Laços que nunca param, ganchos não soltos, migração de configuração quebrada.
@@ -183,6 +338,21 @@ Reescrever tudo em WinUI 3 trocaria um conjunto conhecido de limitações por ou
 cima e sem foco são mais difíceis lá). Módulos nativos só onde já fazem sentido e já existem: o efeito do Clima direto na
 GPU (Vortice/D2D/DComp), as extensões do Explorer em C++ (`shell/`) e o protetor de tela em C. Se no futuro algum
 subsistema precisar de latência ou memória mínimas (overlay, ganchos globais), isolar só ele num processo/DLL nativo.
+
+## Drivers da VB-Audio (VB-CABLE e HI-FI Cable)
+
+- O Utilo **não** tem driver próprio: só usa os da VB-Audio, sem alterar os pacotes e sempre com o nome da VB-Audio à vista
+  (gratuitos para o usuário final, com doação).
+- O instalador do Utilo (`installer/utilo.nsi`) **não** traz, não oferece e não pergunta sobre eles. Quem cuida é a tela **Preparar o
+  Utilo Sound** (`HubSound.cs`), que é o diálogo do Hub (`HubWindow.Dialogo`, o mesmo de "Excluir extensão"): aparece ao instalar ou
+  ligar o Utilo Sound, só se faltar algum driver, e pelos botões da mesa (`Utilo.PrepararSom`). Cada driver é detectado sozinho e só
+  baixa no clique em Instalar. Recusar o UAC, ficar sem internet ou falhar **nunca** impede o Utilo Sound de abrir.
+- Instalação só por `CaboVirtual.Instalar` (`src/Addons/Shared/CaboVirtual.cs`): baixa do site oficial, confere hash ou assinatura,
+  pede o UAC, espera o aparelho aparecer e devolve o que era padrão no Windows. O VB-CABLE roda com `-i -h`; o HI-FI Cable abre a
+  janela da própria VB-Audio, **sem argumentos** (não há modo silencioso conhecido), e pede para **reiniciar o PC**.
+- ARM64: o VB-CABLE tem versão; o HI-FI Cable não, e a tela diz isso e indica "Todo o áudio do PC (WASAPI)".
+- Medidor de saída: `MedidorFisico` (`IAudioMeterInformation`) só lê com o painel visível, em linha própria, e solta os
+  objetos COM ao esconder, trocar ou perder o aparelho.
 
 ## Erros
 
@@ -208,6 +378,8 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, pensado para repetir em loop (termina num estado parecido com o do começo). Arquivo compacto
   (de preferência abaixo de ~350 KB).
+- Exceção: `sound-tutorial.mp4` (tutorial aberto pelo botão Tutorial do Utilo Sound) tem 1280x720, música calma e sem narração, texto na tela
+  no tempo de uma leitura calma e a tela flutuando de leve. Cena em `tools/videos/tutorial-sound.js`, música em `tutorial-sound.py`.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
 - Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
 

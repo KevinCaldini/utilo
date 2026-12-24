@@ -61,18 +61,18 @@ namespace Utilo.Addons
             var caixa = new Border
             {
                 CornerRadius = new CornerRadius(8), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1),
-                Padding = new Thickness(4), Width = 268, Margin = new Thickness(0, 0, 8, 8), Child = _palco
+                Padding = new Thickness(4), Width = 268, Child = _palco
             };
             _palco.Children.Add(_lista);
             _palco.Children.Add(_calendario);
             MontarCalendario();
-            _popup = new Popup
+            _popup = SemSombra.Vestir(new Popup
             {
                 PlacementTarget = botao, Placement = PlacementMode.Bottom, VerticalOffset = 6, AllowsTransparency = true,
                 StaysOpen = false, PopupAnimation = PopupAnimation.Fade, Child = caixa
-            };
+            });
             // alinhado pela direita do botão (o filtro fica no canto direito das telas)
-            _popup.Opened += (_, __) => _popup.HorizontalOffset = botao.ActualWidth - caixa.ActualWidth - caixa.Margin.Right;
+            _popup.Opened += (_, __) => _popup.HorizontalOffset = botao.ActualWidth - caixa.ActualWidth;
             _popup.Closed += (_, __) => _fechou = DateTime.Now;
             botao.Click += (_, __) => Abrir();
         }

@@ -29,6 +29,8 @@
     <EmbeddedResource Include="$(Catalogo)" LogicalName="catalogo.json" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Addons\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Addons\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Addons\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
     <Compile Include="..\Addons\Shared\Recorte.cs" Link="Recorte.cs" />
     <Compile Include="..\Addons\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
     <Compile Include="..\Addons\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />
@@ -38,6 +40,11 @@
     <Compile Include="..\Addons\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Addons\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
     <Compile Include="..\Addons\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
+    <Compile Include="..\Addons\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
+    <Compile Include="..\Addons\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />
+    <Compile Include="..\Addons\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
+    <Compile Include="..\Addons\Shared\WindowsAudio.cs" Link="WindowsAudio.cs" />
+    <Compile Include="..\Addons\Shared\TaxaDoHiFi.cs" Link="TaxaDoHiFi.cs" />
     <!-- o que o modo "limpar" (Limpar.cs) desfaz na desinstalação: o mesmo código das extensões, sem carregar as DLLs delas -->
     <Compile Include="..\Addons\Caixas\Restaurar.cs" Link="Limpeza\Restaurar.cs" />
     <Compile Include="..\Addons\Caixas\MenuNovo.cs" Link="Limpeza\MenuNovo.cs" />

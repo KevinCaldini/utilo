@@ -6,6 +6,7 @@ installer/*.exe
 .vs/
 package/*.msix
 shell/*.dll
+terceiros/rnnoise/*.dll
 *.pfx
 *.p12
 tools/videos/cursores.js

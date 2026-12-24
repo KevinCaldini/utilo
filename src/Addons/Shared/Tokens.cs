@@ -15,7 +15,15 @@ namespace Utilo.Addons
         public static readonly Color Superficie = Color.FromArgb(0xD6, 0x24, 0x24, 0x24);
         /// <summary>Sem acrílico (Windows 10, transparência desligada): fundo sólido.</summary>
         public static readonly Color SuperficieSolida = Color.FromRgb(0x2B, 0x2B, 0x2B);
-        public const int Backdrop = 3;          // DWMSBT_TRANSIENTWINDOW (acrílico), nunca Mica (2) nos painéis
+        public const int Backdrop = 3;          // DWMSBT_TRANSIENTWINDOW (acrílico): o fundo dos painéis
+        public const int BackdropMica = 2;      // DWMSBT_MAINWINDOW: só na janela grande do Utilo Sound (PanelWindow mica: true)
+        /// <summary>
+        /// DWMWCP_ROUNDSMALL, em TODO popup do Utilo: é o arredondamento que escolhe a sombra que o Windows desenha. O
+        /// pequeno traz a sombra quase nula dos menus (acaba em ~12 px, antes da barra de tarefas); o grande (2), uma de ~70 px.
+        /// </summary>
+        public const int Cantos = 3;
+        /// <summary>DWMWCP_ROUND (8 px, com a sombra de janela do Windows): só na janela grande do Utilo Sound, a pedido do Kevin.</summary>
+        public const int CantosGrandes = 2;
         public const double Largura = 460;
         public const double Distancia = 12;     // da borda da área de trabalho
 

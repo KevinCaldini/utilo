@@ -427,7 +427,6 @@ namespace Utilo.Addons.Animacoes
             {
                 Width = w, Height = h, CornerRadius = new CornerRadius(10), Background = photo,
                 BorderBrush = B("#FFFFFF", 0.22), BorderThickness = new Thickness(1),
-                Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Direction = 270, Opacity = 0.4 },
             };
             var shine = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(10), Background = B("#FFFFFF") };
             var box = new Grid { Width = w, Height = h };

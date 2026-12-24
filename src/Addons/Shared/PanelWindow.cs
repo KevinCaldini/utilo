@@ -36,13 +36,25 @@ namespace Utilo.Addons
         public bool IsOpen => IsVisible && !_closing;
         public event Action Hidden;
 
-        public PanelWindow()
+        /// <summary>Sobe no meio da barra de tarefas em vez de no canto do relógio (painéis largos).</summary>
+        public bool Centralizado { get; set; }
+        /// <summary>Preso pela pessoa (alfinete): perder o foco não fecha.</summary>
+        public bool Fixo { get; set; }
+        readonly bool _solta, _mica;
+
+        public PanelWindow() : this(false) { }
+
+        /// <param name="solta">Janela solta, com botão na barra de tarefas (minimiza e restaura): não desce ao perder o foco
+        /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
+        /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do acrílico com véu.</param>
+        public PanelWindow(bool solta, bool mica = false)
         {
+            _solta = solta; _mica = mica;
             WindowStyle = WindowStyle.SingleBorderWindow;
             AllowsTransparency = false;
             Background = Brushes.Transparent;
-            ShowInTaskbar = false;
-            Topmost = true;
+            ShowInTaskbar = solta;
+            Topmost = !solta;
             ResizeMode = ResizeMode.NoResize;
             Width = Tokens.Largura;
             UseLayoutRounding = true;
@@ -61,8 +73,9 @@ namespace Utilo.Addons
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
-                SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+                if (!solta) SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
+                SemSombra.Painel(this, _mica ? Tokens.CantosGrandes : Tokens.Cantos);
                 // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
                 RenderKit.AplicarModo(this);
             };
@@ -130,6 +143,46 @@ namespace Utilo.Addons
         }
 
         /// <summary>
+        /// Janela solta: aparece em (x, y) (pixels da tela; nulo ou fora dos monitores: no meio da área de trabalho) com a
+        /// altura pedida.
+        /// </summary>
+        public void ShowSolta(double? x, double? y, double height)
+        {
+            _closing = false;
+            if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; BringToFront(); return; }
+            GetCursorPos(out _anchor);
+            Height = height;
+            if (x is double px && y is double py)
+            {
+                // o monitor pode ter saído desde a última vez: precisa sobrar um pedaço do cabeçalho para arrastar
+                var alvo = new POINT { X = (int)px + 80, Y = (int)py + 20 };
+                var tela = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(alvo.X, alvo.Y)).WorkingArea;
+                if (tela.Contains(alvo.X, alvo.Y)) _anchor = alvo; else x = null;
+            }
+            bool novo = Abrir();
+            UpdateLayout();
+            double sc = Scale(_anchor);
+            var wa = WorkArea();
+            int tx = x is double ax ? (int)ax : wa.Left + (int)((wa.Width - ActualWidth * sc) / 2);
+            int ty = y is double ay && x != null ? (int)ay : wa.Top + (int)((wa.Height - ActualHeight * sc) / 2);
+            SetWindowPos(Handle, Topmost ? InsertAfter() : IntPtr.Zero, tx, ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            // a janela aparece já com a tela inteira desenhada, 10 px mais baixa, e sobe para o lugar. Um esmaecer aqui começava
+            // depois do primeiro quadro: a tela piscava (inteira, vazia e inteira de novo)
+            var sobe = new TranslateTransform(0, novo ? 10 : 0);
+            _host.RenderTransform = sobe;
+            void Entrar()
+            {
+                Activate();
+                BringToFront();
+                if (novo) sobe.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
+            if (novo) Revelar(Entrar); else Entrar();
+        }
+
+        /// <summary>Canto da janela agora, em pixels da tela (nulo: escondida ou minimizada).</summary>
+        public (int X, int Y)? Canto => IsVisible && WindowState == WindowState.Normal && GetWindowRect(Handle, out var r) ? (r.Left, r.Top) : null;
+
+        /// <summary>
         /// Abre escondida (cloak) se ainda não estava na tela: o conteúdo volta ao estado inteiro (Preparar) e a janela
         /// só aparece em <see cref="Revelar"/>, com um quadro de verdade desenhado. Devolve se acabou de abrir.
         /// </summary>
@@ -170,7 +223,7 @@ namespace Utilo.Addons
         {
             _host.BeginAnimation(OpacityProperty, null);
             _host.Opacity = 1;
-            if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = 0; }
+            if (_host.RenderTransform is TranslateTransform t) { t.BeginAnimation(TranslateTransform.XProperty, null); t.BeginAnimation(TranslateTransform.YProperty, null); t.X = t.Y = 0; }
             _host.Visibility = Visibility.Visible;
             _host.IsHitTestVisible = true;
             if (Body is UIElement b) { b.BeginAnimation(OpacityProperty, null); b.Opacity = 1; b.Visibility = Visibility.Visible; b.IsHitTestVisible = true; }
@@ -191,6 +244,8 @@ namespace Utilo.Addons
         public void HidePanel()
         {
             if (!IsVisible || _closing) return;
+            // ainda escondida, esperando o primeiro quadro: some direto (a entrada, chegando depois, prenderia o painel aberto)
+            if (_cancelarRevelar != null) { HideNow(); return; }
             _closing = true;
             double sc = Scale(_anchor);
             int px = (int)Math.Round((ActualHeight + Gap) * sc);
@@ -225,7 +280,7 @@ namespace Utilo.Addons
                 _guard.Tick += (s, e) =>
                 {
                     if (!IsVisible) { _guard.Stop(); return; }
-                    if (_closing || _animating || Hold > 0 || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
+                    if (_closing || _animating || Fixo || Hold > 0 || (DateTime.Now - _shownAt).TotalMilliseconds < 700) return;
                     var fg = GetForegroundWindow();
                     if (fg != Handle && !OwnsWindow(fg)) HidePanel();
                 };
@@ -242,7 +297,7 @@ namespace Utilo.Addons
 
         void OnDeactivated()
         {
-            if (Hold > 0 || _closing) return;
+            if (_solta || Fixo || Hold > 0 || _closing) return;
             if ((DateTime.Now - _shownAt).TotalMilliseconds < 350)
             {
                 Dispatcher.BeginInvoke(new Action(() => { if (!_closing && IsVisible) { Activate(); SetForegroundWindow(Handle); } }), DispatcherPriority.Input);
@@ -251,7 +306,7 @@ namespace Utilo.Addons
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 var fg = GetForegroundWindow();
-                if (Hold > 0 || _closing || !IsVisible || fg == Handle || OwnsWindow(fg)) return;
+                if (Fixo || Hold > 0 || _closing || !IsVisible || fg == Handle || OwnsWindow(fg)) return;
                 HidePanel();
             }), DispatcherPriority.Background);
         }
@@ -274,9 +329,8 @@ namespace Utilo.Addons
         {
             // logo abaixo da barra, mas só se ela estiver "sempre por cima": quando o Windows a tira dessa faixa (jogo ou
             // vídeo em tela cheia), ficar abaixo dela tiraria o painel também, e o efeito de clima passaria por cima
-            var tray = FindWindow("Shell_TrayWnd", null);
-            if (tray != IntPtr.Zero && (GetWindowLongPtr(tray, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return tray;
-            return new IntPtr(-1);
+            var barra = SemSombra.Barra(Handle);
+            return barra != IntPtr.Zero ? barra : new IntPtr(-1);
         }
 
         System.Drawing.Rectangle WorkArea()
@@ -302,10 +356,10 @@ namespace Utilo.Addons
             var b = screen.Bounds;
             double sc = Scale(_anchor);
             int w = (int)Math.Round(ActualWidth * sc), hgt = (int)Math.Round(ActualHeight * sc), gap = (int)Math.Round(Gap * sc);
-            int x = wa.Right - gap - w;
+            int x = Centralizado ? wa.Left + (wa.Width - w) / 2 : wa.Right - gap - w;
             char edge = TaskbarEdge(screen);
             int y = edge == 'T' ? wa.Top + gap : wa.Bottom - gap - hgt;
-            if (edge == 'L') x = wa.Left + gap;
+            if (edge == 'L' && !Centralizado) x = wa.Left + gap;
             if (y < wa.Top) y = wa.Top;
             _tx = x; _ty = y;
         }
@@ -359,6 +413,8 @@ namespace Utilo.Addons
                 Activate();
             }
             finally { if (attached) AttachThreadInput(myThread, fgThread, false); }
+            // ativar põe a janela por cima da barra de tarefas, e aí a sombra dela cairia sobre a barra: volta para baixo
+            if (!_solta) SetWindowPos(me, InsertAfter(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
         }
 
         // ---------------- rolagem suave (igual à do Utilo) ----------------
@@ -369,7 +425,7 @@ namespace Utilo.Addons
             return d as T;
         }
 
-        // ---------------- fundo acrílico ----------------
+        // ---------------- fundo, cantos e sombra ----------------
 
         void ApplyBackdrop(IntPtr h)
         {
@@ -377,23 +433,38 @@ namespace Utilo.Addons
             try
             {
                 int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
+                int cantos = _mica ? Tokens.CantosGrandes : Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref cantos, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);
                     if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
                     var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
                     DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = Tokens.Backdrop; // DWMSBT_TRANSIENTWINDOW
+                    int type = _mica ? Tokens.BackdropMica : Tokens.Backdrop;
                     ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
                 }
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
-            // janela "popup" (sem barra de título por baixo): o Windows desenha a sombra leve dos painéis e menus,
-            // e não a sombra grande e escura de janela ativa
+            // a sombra vem do arredondamento (Tokens.Cantos): o pequeno, dos menus do sistema, some antes de chegar à barra
+            // de tarefas; o grande (só na janela com Mica) desenha uma de ~70 px, que passa por trás da barra porque o painel fica
+            // abaixo dela. O estilo da janela não muda isso.
             int style = GetWindowLong(h, -16);
             style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
-            style |= unchecked((int)0x80000000);
+            // solta: com menu do sistema e minimizar (o clique no botão da barra minimiza e restaura) e sem WS_POPUP, que
+            // estoura uma conta do WindowChrome do WPF ao minimizar
+            style |= _solta ? 0x00080000 | 0x00020000 : unchecked((int)0x80000000);
+            if (_mica)
+            {
+                // o Windows só pinta o Mica de verdade em janela com WS_CAPTION (sem ele fica um cinza chapado #202020). A
+                // barra de título não existe: o WindowChrome estica o conteúdo até a borda, e sem o menu do sistema o
+                // Windows não desenha os botões dele por baixo do conteúdo
+                style = (style | 0x00C00000) & ~0x00080000;
+                HwndSource.FromHwnd(h)?.AddHook(SempreAtiva);
+                // com WS_CAPTION e a moldura esticada, o Windows também escreve o título da janela (preto) e o ícone no canto de
+                // cima, por trás do nosso cabeçalho translúcido
+                var opcoes = new WTA_OPTIONS { Flags = 0x3 /*WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON*/, Mask = 0x3 };
+                SetWindowThemeAttribute(h, 1 /*WTA_NONCLIENT*/, ref opcoes, Marshal.SizeOf<WTA_OPTIONS>());
+            }
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             _acrilico = ok;
@@ -402,19 +473,49 @@ namespace Utilo.Addons
 
         bool _acrilico;
 
+        // o Mica vira cinza chapado quando a janela perde o foco: um painel fixado ou solto continua com o tom de ativo
+        static IntPtr SempreAtiva(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
+        {
+            if (msg != 0x0086 /*WM_NCACTIVATE*/) return IntPtr.Zero;
+            tratada = true;
+            return DefWindowProc(h, msg, new IntPtr(1), new IntPtr(-1) /*sem redesenhar a moldura antiga*/);
+        }
+
+        /// <summary>O tema trocou com a janela viva: moldura, Mica e fundo de reserva no tema novo.</summary>
+        public void Retemar()
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            int dark = ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
+            Fundo();
+            // o Windows só repinta o material quando a janela muda de tamanho
+            if (IsVisible && WindowState == WindowState.Normal) RenderKit.RefazerSuperficie(h);
+        }
+
         // pelo processador o WPF não desenha transparência sobre o acrílico: aí o fundo é o sólido (com o conteúdo por cima)
-        void Fundo() => _surface.Background = Tokens.Pincel(_acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? Tokens.Superficie : Tokens.SuperficieSolida);
+        // só mexe quando muda: no tema claro o Utilo já converteu esta cor, e pintar de novo a cada abertura a escureceria
+        Color? _corFundo;
+        /// <summary>O fundo sem acrílico de uma janela que cuida do próprio tema (nulo: o do Utilo, que ele converte).</summary>
+        protected virtual Color? SolidaPropria => null;
+        void Fundo()
+        {
+            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? (_mica ? Colors.Transparent : Tokens.Superficie) : SolidaPropria ?? Tokens.SuperficieSolida;
+            if (_corFundo == c) return;
+            _corFundo = c;
+            _surface.Background = Tokens.Pincel(c);
+        }
 
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] struct WTA_OPTIONS { public uint Flags, Mask; }
         const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
-        const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
+        const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll", EntryPoint = "DefWindowProcW")] static extern IntPtr DefWindowProc(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -423,10 +524,10 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+        [DllImport("uxtheme.dll")] static extern int SetWindowThemeAttribute(IntPtr h, int tipo, ref WTA_OPTIONS o, int tamanho);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }

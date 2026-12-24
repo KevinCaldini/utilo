@@ -305,7 +305,7 @@ namespace Utilo.Addons
                 if (System.Threading.Interlocked.Exchange(ref _janela, jan) != jan) System.Threading.Interlocked.Exchange(ref _naJanela, 0);
                 if (System.Threading.Interlocked.Increment(ref _naJanela) > 120) return;
                 string asm = typeof(Falha).Assembly.GetName().Name;
-                RegistroDisco.Escrever(asm, $"{local} {membro}: {ex?.GetType().Name}: {ex?.Message}");
+                RegistroDisco.Escrever(asm, $"{local} {membro}: {ex?.GetType().Name}{(ex is COMException ? $" 0x{ex.HResult:X8}" : "")}: {ex?.Message}");
             }
             catch (Exception) { /* o registro de falhas nunca pode derrubar quem o chamou */ }
         }

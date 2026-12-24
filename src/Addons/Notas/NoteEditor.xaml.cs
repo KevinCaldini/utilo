@@ -26,6 +26,8 @@ namespace Utilo.Addons.Notas
         public NoteEditor()
         {
             InitializeComponent();
+            // sem sombra; a lista de horários, que rola, é opaca
+            SemSombra.Vestir(DuePopup); SemSombra.Vestir(CalPopup); RenderKit.Opaco(TimePopup, 8);
             foreach (var (id, rgb, name) in NoteStream.Colors)
             {
                 var r = new RadioButton

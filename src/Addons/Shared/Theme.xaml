@@ -546,13 +546,15 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <!-- a lista virtualizada liga isto no construtor da tela: depois do primeiro desenho, todas as linhas já teriam sido criadas -->
+            <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
             <Setter Property="ItemContainerStyle" Value="{StaticResource ListRow}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBox">
                         <!-- a área visível termina 6 px acima da borda: com a margem de 6 do último cartão, o respiro embaixo
                              fica igual ao dos lados (12) e o recorte arredondado aparece por dentro da janela -->
-                        <ScrollViewer x:Name="Sv" Style="{StaticResource OverlayScroll}" Focusable="False" CanContentScroll="False"
+                        <ScrollViewer x:Name="Sv" Style="{StaticResource OverlayScroll}" Focusable="False" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsPresenter Margin="{TemplateBinding Padding}"/>
                         </ScrollViewer>

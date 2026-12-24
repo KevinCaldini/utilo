@@ -188,16 +188,11 @@ namespace Utilo.Addons.ScrollSuave
             if (h == IntPtr.Zero) return Superficie.Fora;
             raiz = Native.GetAncestor(h, Native.GA_ROOT);
             if (raiz == IntPtr.Zero) return Superficie.Fora;
-            string rc = Native.Classe(raiz);
+            // em qualquer outro programa (jogos e o próprio Utilo incluídos) sai aqui, sem perguntar de quem é a janela
+            if (Native.Classe(raiz) != "CabinetWClass") return Superficie.Fora;
             Native.GetWindowThreadProcessId(raiz, out uint pid);
-            bool explorer = EhExplorer(pid);
+            if (!EhExplorer(pid)) return Superficie.Fora;
             string cls = Native.Classe(h);
-            if (!explorer || rc != "CabinetWClass")
-            {
-                // registra uma vez cada janela do explorer.exe que não é a do Explorador (barra, área de trabalho...)
-                if (explorer) Log("fora|" + rc + "|" + cls, $"fora do escopo: raiz {rc}, sob o mouse {cls}");
-                return Superficie.Fora;
-            }
             Superficie s;
             string cadeia = cls;
             if (Ignorar.Contains(cls)) s = Superficie.Fora;

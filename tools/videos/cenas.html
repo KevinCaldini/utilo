@@ -894,6 +894,101 @@ SC.scrollsuave={dur:7.0,cam:[640,330,1.0],build(){
   caps(t,[[0.2,3.4,'A roda do mouse desliza no Explorador'],[3.5,6.9,'Rápida no começo e freando no fim, em todas as abas']]);
 }};
 
+// ---------------------------------------------------------------- Utilo Sound
+// O painel do Modo Simples desenhado em SVG (os dials têm líquido, que muda a cada quadro)
+const SND={
+  pt(cx,cy,r,g){const a=g*Math.PI/180;return [cx+r*Math.sin(a),cy-r*Math.cos(a)];},
+  arco(cx,cy,r,a,b){const p=SND.pt(cx,cy,r,a),q=SND.pt(cx,cy,r,b);return `M${p} A${r},${r} 0 ${b-a>180?1:0} 1 ${q}`;},
+  cor(n){const M=(a,b,x)=>a.map((v,i)=>Math.round(lerp(v,b[i],x)));const v=[60,203,127],y=[242,208,69],o=[245,147,58],r=[232,72,63];
+    return `rgb(${n<.62?v:n<.78?M(v,y,(n-.62)/.16):n<.9?M(y,o,(n-.78)/.12):M(o,r,Math.min(1,(n-.9)/.08))})`;},
+  // o valor em volta do círculo, a partir do topo: negativo para a esquerda, 360 fecha a volta
+  volta(cx,cy,r,ang,w,c){const a=Math.abs(ang);return a>359.5?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`
+    :`<path d="${SND.arco(cx,cy,r,Math.min(-.01,ang),Math.max(.01,ang))}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;},
+  // o dial de ganho: anel grosso e fechado, líquido com o nível, o ganho no meio e o nível medido embaixo
+  dial(id,cx,cy,S,ang,nivel,tx,sob,t,db){
+    const w=S*.104,r=S/2-w/2,ri=r-w/2-S*.03,c=sob?'#4CC2FF':'#E2E2E2',k=SND.pt(cx,cy,r,ang),fs=S*.185;
+    const topo=cy+ri-nivel*2*ri,on=Math.min(3.2,ri*.05);let d=`M${cx-ri},${topo}`;for(let i=0;i<=14;i++){const u=i/14;d+=` L${cx-ri+2*ri*u},${topo+Math.sin(u*7+t*5)*on+Math.sin(u*11-t*8)*on*.45}`;}
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffffff24" stroke-width="${w}"/>
+    <circle cx="${cx}" cy="${cy}" r="${ri}" fill="#ffffff0c"/><clipPath id="${id}"><circle cx="${cx}" cy="${cy}" r="${ri}"/></clipPath>
+    ${nivel>.004?`<path clip-path="url(#${id})" d="${d} L${cx+ri},${cy+ri} L${cx-ri},${cy+ri} Z" fill="${SND.cor(nivel)}" opacity=".5"/>`:''}
+    ${SND.volta(cx,cy,r,ang,w,c)}<circle cx="${k[0]}" cy="${k[1]}" r="${w*.22}" fill="#1E1E1E"/>
+    <text x="${cx}" y="${cy+fs*.12}" text-anchor="middle"><tspan font-size="${fs}" font-weight="600" fill="#F2F2F2">${tx}</tspan><tspan dx="${S*.018}" font-size="${S*.088}" fill="#D0D0D0">dB</tspan></text>
+    <text x="${cx}" y="${cy+S*.16}" font-size="${S*.078}" fill="#A8A8A8" text-anchor="middle">${db?`−${db} dB`:"-"}</text>`;},
+  // o dial menor: um círculo cheio com o nome e o valor dentro e o valor correndo pela borda; vivo = o quanto o efeito age
+  circulo(id,cx,cy,S,nome,tx,parte,vivo,sob){
+    const r=S/2,w=S*.085;
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${sob?'#ffffff26':'#ffffff1a'}"/>${vivo>.02?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#4CC2FF" opacity="${vivo*.31}"/>`:''}
+    ${Math.abs(parte)>.002?SND.volta(cx,cy,r-w/2,parte*360,w,sob?'#4CC2FF':'#C4C4C4'):''}${SND.tx(cx,cy-S*.07,nome,Math.max(nome.length>8?8:9,S*.135),'#D0D0D0','middle')}${SND.tx(cx,cy+S*.17,tx,S*.23,'#F2F2F2','middle',600)}`;},
+  tx(x,y,t,s=12,c='#E6E6E6',a='start',b=400){return `<text x="${x}" y="${y}" font-size="${s}" fill="${c}" text-anchor="${a}" font-weight="${b}">${t}</text>`;},
+  bt(x,y,w,h,t,on,hov){return `<rect x="${x+.5}" y="${y+.5}" width="${w}" height="${h}" rx="4" fill="${on>0?`rgba(76,194,255,${on})`:hov?'#ffffff1f':'#ffffff0f'}" stroke="${on>.5?'#4CC2FF':'#ffffff1a'}"/>${SND.tx(x+w/2,y+h/2+4.5,t,12,on>.5?'#000':'#E6E6E6','middle')}`;},
+  cartao(x,y,w,h,id,nome){return `<rect x="${x+.5}" y="${y+.5}" width="${w-1}" height="${h-1}" rx="8" fill="#ffffff0f" stroke="#ffffff17"/><path d="M${x+1},${y+36.5} v-28.5 a7,7 0 0 1 7,-7 h${w-16} a7,7 0 0 1 7,7 v28.5 z" fill="#ffffff0d"/><path d="M${x+1},${y+36.5} h${w-2}" stroke="#ffffff18"/>${SND.tx(x+14,y+23,id+' •',13,'#F2F2F2','start',600)}${SND.tx(x+14+(id.length*9+16),y+23,nome,13,'#F2F2F2')}`;},
+  sinal(v){return v===0?'0':(v>0?'+':'−')+String(Math.abs(v)).replace('.',',');},
+  // o nível que oscila na tela: a parte inteira muda oito vezes por segundo, como o texto do Utilo
+  db(n,t,i){return Math.max(1,Math.round(60*(1-clamp(n+.03*Math.sin(Math.floor(t*8)*1.7+i)))));},
+  risco(d,x,y,c='#E6E6E6',w=1.2){return `<path transform="translate(${x},${y})" d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;},
+  seta(x,y){return SND.risco('M0,0 l4,4 l4,-4',x,y,'#C4C4C4');},
+  // recarregar/zerar
+  zera(x,y,c='#C4C4C4'){return SND.risco('M4.5,-3 a5.5,5.5 0 1 1 -3,-2.6 m.4,-2.6 l.4,3.2 l-3.2,.6',x,y,c,1.1);},
+  // desenhos de 20 x 20
+  G:{som:'M4,8 H6.5 L10,5 V15 L6.5,12 H4 Z M12.6,7.6 A3.6,3.6 0 0 1 12.6,12.4 M14.8,5.6 A6.4,6.4 0 0 1 14.8,14.4',mic:'M7.5,5.5 a2.500,2.500 0 0 1 5,0 v4 a2.500,2.500 0 0 1 -5,0 z M5,9 a5,5 0 0 0 10,0 M10,14 v3',
+    eng:'M14.82,8.67 L16.80,8.83 L16.80,11.17 L14.82,11.33 L14.35,12.46 L15.63,13.98 L13.98,15.63 L12.46,14.35 L11.33,14.82 L11.17,16.80 L8.83,16.80 L8.67,14.82 L7.54,14.35 L6.02,15.63 L4.37,13.98 L5.65,12.46 L5.18,11.33 L3.20,11.17 L3.20,8.83 L5.18,8.67 L5.65,7.54 L4.37,6.02 L6.02,4.37 L7.54,5.65 L8.67,5.18 L8.83,3.20 L11.17,3.20 L11.33,5.18 L12.46,5.65 L13.98,4.37 L15.63,6.02 L14.35,7.54 Z M12.3,10 a2.3,2.3 0 1 1 -4.6,0 a2.3,2.3 0 1 1 4.6,0',
+    nota:'M7.500,14 V4.500 L15,3 V12.500 M7.500,14 a2,2 0 1 1 -4,0 a2,2 0 1 1 4,0 M15,12.500 a2,2 0 1 1 -4,0 a2,2 0 1 1 4,0',fone:'M3.500,14 V10 a6.500,6.500 0 0 1 13,0 V14 M3.500,11.500 h3 v5 h-3 z M16.500,11.500 h-3 v5 h3 z',
+    pasta:'M2.500,5 h5 l1.500,2 h8.500 v8.500 h-15 z',lixo:'M4,6 H16 M8,6 V4 H12 V6 M5.500,6 L6.500,16.500 H13.500 L14.500,6',info:'M10,3 a7,7 0 1 0 .01,0 M10,9 V13.500 M10,6.300 v.2',play:'M6.500,4.500 V15.500 L15.500,10 Z',pausa:'M7,5 V15 M13,5 V15',certo:'M4.500,10.500 L8.500,14.500 L16,6'},
+  estrela(x,y,s,cheia){const p=[...Array(10).keys()].map(i=>SND.pt(x,y,i%2?s*.42:s,i*36).map(v=>v.toFixed(2))).join(' ');return `<polygon points="${p}" fill="${cheia?'#4CC2FF':'none'}" stroke="${cheia?'#4CC2FF':'#C4C4C4'}" stroke-width="1.1" stroke-linejoin="round"/>`;},
+  // Mono (dois lados viram um), Solo (fone) e Mudo (alto-falante cortado)
+  GL:{Mono:'M0,2 C4,2 3.4,6 7,6 M0,10 C4,10 3.4,6 7,6 M7,6 L12,6',Solo:'M1,10 V7 A5,5 0 0 1 11,7 V10 M1,7.500 h2.200 v4 h-2.200 z M11,7.500 h-2.200 v4 h2.200 z',Mudo:'M1,4.500 H3 L6,2 V11 L3,8.500 H1 Z M8.500,4.700 l3.600,3.600 M12.100,4.700 l-3.600,3.600'},
+  lig(x,y,w,n,on=0,h=32){const c=on>.5?'#000':'#E6E6E6';return SND.bt(x,y,w,h,'',on)+SND.risco(SND.GL[n],x+w/2-25,y+h/2-5.5,c)+SND.tx(x+w/2-6,y+h/2+4.5,n,12,c);},
+  us(x,y,on,hov){const c=on>.5?'#000':'#E6E6E6';return SND.bt(x,y,111,36,'',on,hov)+SND.risco(SND.G.som,x+9,y+8,c,1.3)+SND.tx(x+32,y+22.5,'Utilo Sound',12,c,'start',600);},
+  // botões do cabeçalho do cartão, da direita para a esquerda: excluir e favoritar só aparecem no Modo avançado
+  acoes(e){let x=399,r='';if(e.lixo){r+=SND.risco(SND.G.lixo,x-9,8.500,'#C4C4C4',1.1);x-=25;}if(e.estrela!=null){r+=SND.estrela(x,18.500,6.500,e.estrela);x-=25;}return [r+SND.zera(x-7,19),x-20];},
+  // Dispositivo de Entrada (415 x 272)
+  entrada(x,y,e){const D=SND,t=e.t,[ac]=D.acoes(e),k=e.id||'E1';
+    return `<g transform="translate(${x},${y})">${D.cartao(0,0,415,272,k,e.nome||'HyperX Quadcast')}${D.seta(e.setaX||169,17)}${ac}
+    ${D.dial('a'+k,108,166,180,(e.ganho||0)/40*360,e.voz||0,D.sinal(e.ganho||0),e.sobGanho,t,e.voz>.004?D.db(e.voz,t,0):0)}
+    ${D.circulo('g'+k,217.6,103.9,55.8,'Noise Gate',String(e.gate??3),(e.gate??3)/10,e.gateFx||0,e.sobGate)}${D.circulo('c'+k,234,166,55.8,'Comp',String(e.comp??4),(e.comp??4)/10,e.compFx||0,e.sobComp)}${D.circulo('u'+k,217.6,228.1,55.8,'Supressor',(e.sup??60)+'%',(e.sup??60)/100,e.supFx||0,e.sobSup)}
+    ${D.lig(290,76,111,'Mono',e.mono)}${D.lig(290,114,111,'Solo',e.solo)}${D.lig(290,152,111,'Mudo',e.mudo)}${D.us(290,220,e.liga||0,e.sobUs)}</g>`;},
+  // Entrada Virtual (415 x 272); com arquivo, o tocador fica entre os botões e o Utilo Sound
+  virtual(x,y,e){const D=SND,t=e.t,k=e.id||'EV1',p=e.toca,[ac,fim]=D.acoes(e),h=p?27:32,passo=p?31:38,eq=v=>v/12,v=(n,p)=>D.sinal(e[n]??p),m=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+    return `<g transform="translate(${x},${y})">${D.cartao(0,0,415,272,k,e.nome||'Spotify')}${D.seta(e.setaX||110,17)}${D.bt(fim-77,5,74,26,'',0)}${D.tx(fim-66,22.500,'48 kHz')}${D.seta(fim-21,17)}${ac}
+    ${D.dial('b'+k,108,166,180,(e.ganhoV||0)/40*360,e.mus||0,D.sinal(e.ganhoV||0),0,t,e.mus>.004?D.db(e.mus,t,2):0)}
+    ${D.circulo('x'+k,217.6,103.9,55.8,'Graves',v('grav',-3),eq(e.grav??-3),0,e.sobGrav)}${D.circulo('y'+k,234,166,55.8,'Médios',v('med',0),eq(e.med??0),0,e.sobMed)}${D.circulo('z'+k,217.6,228.1,55.8,'Agudos',v('agu',2),eq(e.agu??2),0,e.sobAgu)}
+    ${D.lig(290,76,111,'Mono',0,h)}${D.lig(290,76+passo,111,'Solo',e.soloV,h)}${D.lig(290,76+2*passo,111,'Mudo',0,h)}
+    ${p?`<rect x="290.5" y="169.500" width="111" height="45" rx="4" fill="#ffffff0c" stroke="#ffffff17"/>${D.risco(D.G.pausa,300,170,'#E6E6E6',1.3)}${D.tx(393,184,'1 de 3',9.5,'#A8A8A8','end')}<rect x="299" y="193" width="94" height="3" rx="1.5" fill="#ffffff2c"/><rect x="299" y="193" width="${94*p.em}" height="3" rx="1.5" fill="${p.sob?'#4CC2FF':'#E2E2E2'}"/>${p.sob?`<circle cx="${299+94*p.em}" cy="194.500" r="5.5" fill="#4CC2FF"/>`:''}${D.tx(299,209,m(p.em*p.dur),9.5,'#A8A8A8')}${D.tx(393,209,m(p.dur),9.5,'#A8A8A8','end')}`:''}
+    ${D.us(290,220,e.ligaV||0,e.sobUsV)}</g>`;},
+  // Dispositivo de Saída (836 x 220)
+  saida(x,y,e){const D=SND,t=e.t,sai=e.sai||0,d2=clamp(sai-.05+.03*Math.sin(t*19));
+    return `<g transform="translate(${x},${y})">${D.cartao(0,0,836,220,'S1','Fone WH-1000XM4')}${D.seta(180,17)}${D.zera(392+421,19)}
+    ${D.dial('s1',75,106,122,0,sai,'0',0,t,sai>.004?D.db(sai,t,4):0)}<rect x="152.500" y="40.500" width="376" height="131" rx="5" fill="#ffffff0c" stroke="#ffffff17"/>
+    ${[sai,d2].map((n,i)=>`<rect x="167.500" y="${70.5+i*29}" width="23" height="23" rx="4" fill="#ffffff0f" stroke="#ffffff1a"/>${D.tx(179,86.5+i*29,i?'R':'L',11.5,'#F2F2F2','middle',600)}<rect x="198" y="${70+i*29}" width="316" height="24" rx="3" fill="#ffffff1c"/><rect x="198" y="${70+i*29}" width="${316*n}" height="24" rx="3" fill="${D.cor(n)}"/>`).join('')}
+    ${D.tx(167,61,'Tocando',12.5,'#F2F2F2','start',600)}<path d="M167,138.500 H514" stroke="#ffffff14"/>${D.tx(167,157.5,'Pico',11.5,'#C8C8C8')}${D.tx(195,157.5,'−'+D.db(sai,t,4)+','+(Math.floor(t*4)*7%10)+' dB',11.5)}${D.tx(441,157.5,'Limitador',11.5,'#C8C8C8','end')}<rect x="449.500" y="143.500" width="64" height="20" rx="4" fill="#ffffff0f" stroke="#ffffff1a"/>${D.tx(481.5,157.5,'−0,5 dB',11.5,'#F2F2F2','middle')}
+    <g opacity="${.5+.5*(e.eq??1)}">${D.circulo('d1',587,106,88,'Graves','+2',2/12,0,0)}${D.circulo('d2',683,106,88,'Médios','0',0,0,0)}${D.circulo('d3',779,106,88,'Agudos','+3',3/12,0,0)}</g>
+    ${D.lig(12,177,157,'Mudo')}${D.bt(175,177,157,32,'EQ',e.eq??1)}${D.lig(338,177,157,'Mono')}
+    ${D.bt(501,177,157,32,'',0)}${D.tx(513,197.5,'Modo',11.5,'#C8C8C8')}${D.tx(550,197.5,'Normal')}${D.seta(638,192)}${D.bt(664,177,159,32,'',0,e.sobMon)}${D.tx(676,197.5,'Monitorar',11.5,'#C8C8C8')}${D.tx(734,197.5,e.monitora||'EV1')}${D.seta(804,192)}</g>`;},
+  // cabeçalho da janela (860 x 42)
+  topo(e){const D=SND,a=e.av||0;return `<path d="M0,42 V8 A8,8 0 0 1 8,0 H852 A8,8 0 0 1 860,8 V42 Z" fill="#ffffff1b"/><path d="M0,41.5 H860" stroke="#ffffff18"/>
+    ${D.bt(12,6,176,30,'',0,e.sobAv)}<path d="M22,16 h4.500 v4.500 h-4.500 z M29,16 h4.500 v4.500 h-4.500 z M22,23 h4.500 v4.500 h-4.500 z M29,23 h4.500 v4.500 h-4.500 z" fill="none" stroke="#F2F2F2" stroke-width="1.1"/>${D.tx(42,25.5,'Modo avançado',12,'#F2F2F2','start',600)}<rect x="146.500" y="13.500" width="33" height="16" rx="8" fill="rgba(76,194,255,${a})" stroke="${a>.5?'#4CC2FF':'#9A9A9A'}"/><circle cx="${155+16*a}" cy="21.500" r="${4.5+a}" fill="${a>.5?'#1E1E1E':'#CFCFCF'}"/>
+    ${D.risco(D.G.som,376,11,'#FFFFFF',1.3)}${D.tx(403,26,'Utilo Sound',14.5,'#FFFFFF','start',600)}
+    ${D.bt(620,6,86,30,'',0,e.sobGrava)}<circle cx="635" cy="21.5" r="4" fill="#E8483F"/>${D.tx(645,25.5,'Gravador',12,'#F2F2F2','start',600)}${D.bt(714,6,30,30,'',e.conf||0,e.sobConf)}${D.risco(D.G.eng,719.5,11.5,(e.conf||0)>.5?'#000':'#F2F2F2',1.1)}
+    ${D.bt(194,6,84,30,'',0,e.sobI)}<circle cx="211" cy="21" r="6" fill="none" stroke="#F2F2F2" stroke-width="1.1"/><path d="M209.300,18.200 L214,21 L209.300,23.800 Z" fill="#F2F2F2" stroke="#F2F2F2" stroke-width=".8" stroke-linejoin="round"/>${D.tx(223,25.5,'Tutorial',12,'#F2F2F2','start',600)}<path d="M758,16 h6 l-1,5 l2.5,2.5 h-9 l2.5,-2.5 z M761,23.500 v5 M784,15.500 h9 v9 M793,15.500 l-7,7 M812,21.500 h9 M839,17 l8,8 M847,17 l-8,8" stroke="#E0E0E0" stroke-width="1.2" fill="none"/>`;},
+  tela(e){return SND.topo(e)+SND.entrada(12,48,e)+SND.virtual(433,48,e)+SND.saida(12,326,e);},
+  // a voz e a música, que se mexem sozinhas
+  vida(t,ganho=0){const fala=Math.max(0,.5+.3*Math.sin(t*5.2)+.18*Math.sin(t*13.7+1)+.1*Math.sin(t*31)),mus=.62+.1*Math.sin(t*7.5)+.07*Math.sin(t*15+2)+.03*Math.sin(t*37);
+    return {t,fala,voz:clamp(.34+fala*.42+ganho*.005,0,.9),mus,sai:clamp(mus+.02),compFx:clamp(fala*.55-.12)};}
+};
+SC.sound={dur:8.4,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=`<div class="fly" style="left:210px;top:62px;width:860px;height:558px;border-radius:8px;background:rgba(27,32,48,.985);box-shadow:0 0 8px rgba(0,0,0,.16)"><svg id="snd" width="860" height="558" style="font-family:inherit"></svg></div>`;
+},render(t){
+  const X=210,Y=62;
+  const K=[[0,760,560],[.9,X+116,Y+214],[2.5,X+116,Y+214],[3.1,X+358,Y+290],[4.4,X+358,Y+290],[5.0,X+668,Y+222],[6.9,X+668,Y+222],[8.4,760,560]];
+  const [cx,cy]=curPath(t,K);setCur(cx,cy,press(t,[3.3]));
+  // ganho: sobe em passos da roda e volta no fim, para emendar com o começo
+  const volta=E(P(t,7.4,8.2)),ganho=Math.round(lerp(24*P(t,1.0,2.4),0,volta)),med=Math.round(lerp(6*P(t,5.1,6.6),0,volta)*2)/2;
+  const liga=Math.min(EO(P(t,3.32,3.47)),1-EO(P(t,7.6,7.8)));
+  $('snd').innerHTML=SND.tela({...SND.vida(t,ganho),ganho,med,liga,sobGanho:t>.85&&t<2.6,sobMed:t>4.9&&t<7,sobUs:t>2.9&&t<4.6});
+  caps(t,[[.15,2.75,'Microfone, programas e saídas em um painel só'],[2.9,4.85,'Um clique manda para o microfone virtual'],[5.0,8.25,'Gire qualquer dial com a roda do mouse']]);
+}};
+
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}
-</script></body></html>
+</script>
+<script src="tutorial-sound.js"></script></body></html>

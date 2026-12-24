@@ -7,7 +7,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -223,6 +222,7 @@ namespace Utilo
                         var err = await _app.InstallAddon(a);
                         if (err != null) { Toast(err); Fill(); return; }
                         AfterChange();
+                        if (a.Id == "sound") PrepararSom(true);
                     };
                 }
                 else if (a.ShowUpdate)
@@ -295,8 +295,7 @@ namespace Utilo
             {
                 Width = w, CornerRadius = new CornerRadius(10), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Child = new StackPanel { Children = { videoGrid, info } },
-                Effect = new DropShadowEffect { BlurRadius = 28, ShadowDepth = 4, Opacity = 0.28 }
+                Child = new StackPanel { Children = { videoGrid, info } }
             };
             box.SizeChanged += (_, e) => ((StackPanel)box.Child).Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width - 2, e.NewSize.Height - 2), 9, 9);
             _expandLayer.Children.Add(box);

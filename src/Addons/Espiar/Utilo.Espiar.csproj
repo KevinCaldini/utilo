@@ -18,6 +18,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
     <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
     <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />

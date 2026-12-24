@@ -7,7 +7,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 
 namespace Utilo.Addons
 {
@@ -28,6 +27,7 @@ namespace Utilo.Addons
         readonly System.Windows.Threading.DispatcherTimer _outside;
         readonly TranslateTransform _shift = new();
         bool _closing;
+        const double Sobe = 8;      // o espaço embaixo em que o menu entra; sombra não há
 
         public static void Show(IEnumerable<Item> items)
         {
@@ -40,7 +40,7 @@ namespace Utilo.Addons
             bool light = ThemeKit.Light;
             var bgc = light ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C);
             var fg = new SolidColorBrush(light ? Color.FromRgb(0x2B, 0x2B, 0x2B) : Color.FromRgb(0xF2, 0xF2, 0xF2));
-            var hover = light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x14, 255, 255, 255);
+            var hover = new SolidColorBrush(light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x14, 255, 255, 255));
             var line = new SolidColorBrush(light ? Color.FromArgb(0x14, 0, 0, 0) : Color.FromArgb(0x1A, 255, 255, 255));
 
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
@@ -58,10 +58,9 @@ namespace Utilo.Addons
                 row.Children.Add(new TextBlock { Text = it.Glyph ?? "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = fg, VerticalAlignment = VerticalAlignment.Center });
                 var t = new TextBlock { Text = it.Text, Foreground = fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
                 Grid.SetColumn(t, 1); row.Children.Add(t);
-                var bg = new SolidColorBrush(Colors.Transparent);
-                var b = new Border { Child = row, Padding = new Thickness(10, 5, 22, 6), CornerRadius = new CornerRadius(4), Background = bg, Margin = new Thickness(0, 1, 0, 1) };
-                b.MouseEnter += (_, __) => bg.Color = hover;
-                b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
+                var b = new Border { Child = row, Padding = new Thickness(10, 5, 22, 6), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
+                b.MouseEnter += (_, __) => Hover.Fundo(b, hover);
+                b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.Transparent);
                 var act = it.Act;
                 b.MouseLeftButtonUp += (_, __) => { Dismiss(); try { act?.Invoke(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } };
                 list.Children.Add(b);
@@ -70,8 +69,7 @@ namespace Utilo.Addons
             {
                 Background = new SolidColorBrush(bgc), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
                 BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1F, 0, 0, 0) : Color.FromArgb(0x24, 255, 255, 255)),
-                Child = list, Margin = new Thickness(12), MinWidth = 150, RenderTransform = _shift, Opacity = 0,
-                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 16, ShadowDepth = 4, Direction = 270, Opacity = light ? 0.18 : 0.4 }
+                Child = list, Margin = new Thickness(0, 0, 0, Sobe), MinWidth = 150, RenderTransform = _shift, Opacity = 0
             };
             Content = _box;
 
@@ -88,6 +86,7 @@ namespace Utilo.Addons
             };
             Closed += (_, __) => _outside.Stop();
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Dismiss(); };
+            SourceInitialized += (_, __) => SemSombra.Menu(new WindowInteropHelper(this).Handle);
             ContentRendered += (_, __) => Place();
         }
 
@@ -98,16 +97,16 @@ namespace Utilo.Addons
             var src = PresentationSource.FromVisual(this);
             double k = src?.CompositionTarget?.TransformToDevice.M11 ?? 1;
             var wa = SystemParameters.WorkArea;
-            double x = p.X / k - 12, y = p.Y / k - ActualHeight + 12;
-            x = Math.Max(wa.Left, Math.Min(x, wa.Right - ActualWidth));
-            y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - ActualHeight + 12));
+            double x = p.X / k, y = p.Y / k - ActualHeight + Sobe;
+            x = Math.Max(wa.Left, Math.Min(x, wa.Right - ActualWidth - Sobe));
+            y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - ActualHeight + Sobe));
             Left = Math.Round(x * k) / k; Top = Math.Round(y * k) / k;
             Activate();
             SetForegroundWindow(new WindowInteropHelper(this).Handle);
             Dispatcher.BeginInvoke(new Action(() => _outside.Start()), System.Windows.Threading.DispatcherPriority.Input); // o clique que abriu não conta
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             _box.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
-            _shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+            _shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Sobe, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
         }
 
         void Dismiss()

@@ -331,6 +331,7 @@ namespace Utilo
                 if (!on) App.Config.Paused.Add(a.Id);
                 _app.ApplySettings();
                 RebuildUnderPanel();
+                if (on && a.Id == "sound") PrepararSom(true);
             }), "\uE7E8"));
             if (_app.Host.CanLaunch(a))
             {
@@ -390,19 +391,19 @@ namespace Utilo
             var frame = new Border
             {
                 Width = 360, Height = 202, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.B("#202020"),
-                BorderBrush = Ui.B("#22FFFFFF"), BorderThickness = new Thickness(1), Margin = new Thickness(12),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0.35 }
+                BorderBrush = Ui.B("#22FFFFFF"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10)      // o espaço em que ele sobe ao aparecer
             };
             var shift = new TranslateTransform();
             var holder = new Grid { Children = { frame }, RenderTransform = shift, Opacity = 0 };
             var pop = new System.Windows.Controls.Primitives.Popup
             {
                 Child = holder, PlacementTarget = icon, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, AllowsTransparency = true,
-                HorizontalOffset = -170, VerticalOffset = 4, StaysOpen = true
+                HorizontalOffset = -158, VerticalOffset = 2, StaysOpen = true
             };
+            Utilo.Addons.SemSombra.Vestir(pop);
             icon.MouseEnter += (_, __) =>
             {
-                icon.Background = Ui.B("#14FFFFFF");
+                Utilo.Addons.Hover.Fundo(icon, Ui.B("#14FFFFFF"));
                 media = new MediaElement { Source = new Uri(path), LoadedBehavior = MediaState.Manual, IsMuted = true, Stretch = Stretch.UniformToFill };
                 media.MediaEnded += (_, ___) => { media.Position = TimeSpan.Zero; media.Play(); };
                 // o vídeo é recortado no mesmo canto arredondado da moldura (Border não recorta o filho sozinho)
@@ -415,7 +416,7 @@ namespace Utilo
             };
             icon.MouseLeave += (_, __) =>
             {
-                icon.Background = Brushes.Transparent;
+                Utilo.Addons.Hover.Fundo(icon, Brushes.Transparent);
                 pop.IsOpen = false;
                 try { media?.Stop(); media?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 frame.Child = null; media = null;

@@ -20,6 +20,8 @@ namespace Utilo
         const string FlyoutMutex = "Local\\Utilo.Flyout.5C1E";
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
+        // o atalho do Utilo Sound fixado na barra de tarefas (o argumento é escrito pela extensão: TaskbarIdentity.cs)
+        const string SoundArg = "--open-utilo-sound", SoundEvent = "Local\\Utilo.Sound.Abrir.5C1E";
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -44,6 +46,9 @@ namespace Utilo
             // dicas (nome ao passar o mouse) aparecem em 0,3 s em todo o Utilo, não no segundo padrão do WPF
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
+            // sombra zero (CLAUDE.md): nem na dica, nem no menu de Recortar e Colar que o WPF põe em toda caixa de texto
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ToolTip), System.Windows.Controls.ToolTip.OpenedEvent, new RoutedEventHandler((s, _) => Utilo.Addons.SemSombra.Menu((System.Windows.Media.Visual)s)));
+            Utilo.Addons.MenuDeContexto.VestirCaixasDeTexto();
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Fatal("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
@@ -54,6 +59,18 @@ namespace Utilo
             if (args.Count >= 1 && args[0] == "--limpar")
             {
                 Shutdown(Limpar.Executar(args.Skip(1).ToArray(), IsElevated));
+                return;
+            }
+            // ajudante dos nomes do microfone virtual ("CABLE Output" vira "Utilo Sound - Entrada"): troca e sai (sem janela)
+            if (args.Count >= 1 && args[0] == Utilo.Addons.NomesDoCabo.Argumento)
+            {
+                Shutdown(Utilo.Addons.NomesDoCabo.Executar(args.Count > 1 ? args[1] : ""));
+                return;
+            }
+            // ajudante que põe as duas pontas do HI-FI Cable em 48000 Hz: troca e sai (sem janela)
+            if (args.Count >= 1 && args[0] == Utilo.Addons.TaxaDoHiFi.Argumento)
+            {
+                Shutdown(Utilo.Addons.TaxaDoHiFi.Executar());
                 return;
             }
             RenderRecovery.Start();
@@ -83,13 +100,14 @@ namespace Utilo
             bool fresh = args.Remove("--fresh");
             bool tray = args.Remove("--tray") | args.Remove("--agent");
             bool restart = args.Remove("--restart");
+            bool sound = args.Remove(SoundArg);
             string page = null;
             int hi = args.IndexOf("--hub");
             if (hi >= 0) { if (hi + 1 < args.Count) { page = args[hi + 1]; args.RemoveAt(hi + 1); } args.RemoveAt(hi); }
             var paths = ReadPaths(args);
 
             // sem arquivos: é o Utilo de sempre, que fica na bandeja
-            if (paths.Count == 0) { RunResident(!tray, restart, page); return; }
+            if (paths.Count == 0) { RunResident(!tray && !sound, restart, page, sound); return; }
 
             // com arquivos (botão direito > Quem está usando?): painel só para isso
             _mutex = new Mutex(true, FlyoutMutex, out bool created);
@@ -217,7 +235,7 @@ namespace Utilo
 
         public AddonHost Host => _host;
 
-        void RunResident(bool showNow, bool restart, string page)
+        void RunResident(bool showNow, bool restart, string page, bool sound)
         {
             _mutex = new Mutex(true, ResidentMutex, out bool created);
             if (!created && restart)
@@ -229,6 +247,7 @@ namespace Utilo
             {
                 // já está rodando: só pede para abrir a janela
                 if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                if (sound) PedirSound();
                 Shutdown();
                 return;
             }
@@ -251,6 +270,10 @@ namespace Utilo
 
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
             new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => ShowHub(null))); }) { IsBackground = true }.Start();
+
+            _abrirSound = sound;
+            var abrirSound = new EventWaitHandle(false, EventResetMode.AutoReset, SoundEvent);
+            new Thread(() => { while (abrirSound.WaitOne()) Dispatcher.BeginInvoke(new Action(AbrirSound)); }) { IsBackground = true }.Start();
 
             CreateTray();
             SetupUpdates();
@@ -278,7 +301,34 @@ namespace Utilo
             Addon.Settling = false;
             _hub?.CatalogChanged();
             ApplySettings();
+            if (_abrirSound) { _abrirSound = false; AbrirSound(); }
             await Addon.RefreshCatalogAsync();
+        }
+
+        // ---------------- o Utilo Sound fixado na barra de tarefas ----------------
+
+        bool _abrirSound;
+
+        /// <summary>Abre (ou traz para a frente) a mesa. Com as extensões ainda carregando, abre assim que terminarem.</summary>
+        void AbrirSound()
+        {
+            if (Addon.Settling) { _abrirSound = true; return; }
+            // removida, ou de fora por segurança: a janela do Utilo mostra o que houve
+            if (Addon.Find("sound") is not { } a || !LaunchAddon(a)) ShowHub("meusapps");
+        }
+
+        /// <summary>O Utilo já está aberto: passa o pedido (e o direito de vir para a frente) e sai.</summary>
+        static void PedirSound()
+        {
+            AllowSetForegroundWindow(-1);
+            // ele pode ter acabado de começar: o aviso só existe alguns instantes depois
+            try
+            {
+                for (int i = 0; i < 40; i++, Thread.Sleep(100))
+                    if (EventWaitHandle.TryOpenExisting(SoundEvent, out var ev)) { using (ev) ev.Set(); return; }
+                Log.Write("abrir o Utilo Sound: o Utilo aberto não respondeu");
+            }
+            catch (UnauthorizedAccessException ex) { global::Utilo.Addons.Falha.Registrar(ex); }   // aberto como administrador
         }
 
         /// <summary>Salva e aplica tudo. Devolve as extensões cujo atalho o Windows recusou.</summary>
@@ -516,6 +566,12 @@ namespace Utilo
                 if (a == null) return;
                 ShowHub("meusapps");
                 _hub?.ShowConfig(a);
+            }))));
+            // o Utilo Sound pede a tela que instala os drivers da VB-Audio
+            AppDomain.CurrentDomain.SetData("Utilo.PrepararSom", new Action(() => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ShowHub("meusapps");
+                _hub?.PrepararSom(false);
             }))));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>

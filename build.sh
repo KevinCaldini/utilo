@@ -48,6 +48,9 @@ rm -rf publish && mkdir -p publish/complementos publish/extensoes
 # cada extensão tem a própria versão (<Version> do .csproj dela); o catálogo é acertado antes de entrar no Utilo
 EXTS=$(python3 tools/catalogo.py)
 
+# o supressor de ruído do Utilo Sound, que vai no pacote dele
+./terceiros/rnnoise/construir.sh
+
 # publish/complementos: vão dentro do instalador de teste
 # publish/extensoes: Utilo-<id>-<versao>.zip, para o lançamento "extensoes" no GitHub
 while read -r id dir ver; do
