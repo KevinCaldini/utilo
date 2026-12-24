@@ -64,6 +64,8 @@
         ${D.bt(634, 389, 202, 28, 'Restaurar padrão anterior', 0)}${D.bt(634, 425, 202, 28, 'Abrir som do Windows', 0)}</g></g>`; } },
     { ti: 'Modo avançado', tx: 'Mostra as abas com mais cards. A estrela põe um card nos Favoritos, e Adicionar novo cria outro dentro de cada categoria.', foco: [0, 42, W, 516], z: .92, c: [430, 279], m: [[0, 735, 246], [1.2, 160, 22], [2, 160, 22], [3.2, 26, 156], [3.8, 26, 156], [5, 792, 116], [5.8, 792, 116], [6.8, 330, 478], [20, 330, 478]], q: [1.5, 3.5, 5.4],
       e: (t, s) => { s.av = EO(P(t, 1.5, 1.65)); s.sobAv = t > 1 && t < 2.3; s.liga = s.ligaV = 1; }, avancado: t => [t > 1.55 ? EO(P(t, 1.55, 1.8)) : 0, t > 3.5 ? EO(P(t, 3.5, 3.75)) : 0, t > 5.4, t > 6.6] },
+    { ti: 'Stream Deck Virtual', tx: 'Um clique no botão toca o som. O botão direito abre a configuração ali mesmo: imagem, texto e áudio. São de 2 a 24 botões por card.', foco: [0, 42, W, 516], z: 1.06, c: [450, 262], m: [[0, 330, 478], [1.1, 26, 198], [1.8, 26, 198], [3, 600, 160], [6, 600, 160], [6.8, 688, 235], [8.2, 688, 235], [9.6, 772, 134], [20, 772, 134]], q: [1.4, 3.3, 7.1, 10],
+      e: (t, s) => { s.av = s.liga = s.ligaV = 1; s.deck = { tocando: t > 3.35 ? 2 : 0, em: Math.max(0, t - 3.35), sob: t > 2.8 && t < 6.3 ? 2 : t > 6.6 && t < 7.2 ? 7 : 0, edita: t < 9 ? EO(P(t, 7.15, 7.4)) : 1 - EO(P(t, 10.05, 10.3)), sobPronto: t > 9.4 && t < 10.3 }; }, avancado: t => [1, 1, true, t < .5, EO(P(t, 1.45, 1.7))] },
     { ti: 'Pronto!', tx: 'Para rever este vídeo, clique em Tutorial, ao lado de Modo avançado. Passe o mouse sobre um botão para ver o que ele faz.', foco: [192, 4, 88, 34], z: 1.5, c: [270, 150], m: [[0, 420, 300], [1.4, 240, 24], [20, 240, 24]], e: (t, s) => { s.sobI = t > 1.2; s.liga = s.ligaV = 1; } },
   ];
   // leitura calma: 15 letras por segundo e uma folga para olhar a tela
@@ -71,16 +73,42 @@
   for (const c of CAP) { c.ini = soma; c.d = Math.max(6, (c.ti.length + c.tx.length) / 15 + 2.4); soma += c.d; }
   const FIM = soma + 1.2;
 
-  // a página do Modo avançado: abas à esquerda e os cards da categoria
-  function avancada(v, aba, estrela, sobNovo, s) {
-    const abas = [null, D.G.mic, D.G.nota, D.G.fone], k = .925;
-    const icones = abas.map((g, i) => { const y = 54 + i * 42, on = i === 0 ? 1 - aba : i === 2 ? aba : 0; return (on > .02 ? `<rect x="6" y="${y}" width="38" height="38" rx="5" fill="#ffffff" opacity="${.1 * on}"/><rect x="6" y="${y + 11}" width="3" height="16" rx="1.500" fill="#4CC2FF" opacity="${on}"/>` : '') + (g ? D.risco(g, 15, y + 9) : D.estrela(25, y + 19, 7.500, false)); }).join('');
+  // a Entrada de Stream Deck Virtual (836 x 300): a metade esquerda é a da Entrada Virtual, a direita são os botões ou o editor
+  const PADS = ['Aplausos', ':)', 'Risada', 'Vitória', 'Tambor', 'Grilos', 'Suspense', 'Buzina', 'Abertura', 'Intervalo'];
+  const rosto = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#FFCB3D"/><circle cx="${x - r * .36}" cy="${y - r * .2}" r="${r * .12}" fill="#3A2C00"/><circle cx="${x + r * .36}" cy="${y - r * .2}" r="${r * .12}" fill="#3A2C00"/><path d="M${x - r * .5},${y + r * .2} Q${x},${y + r * .85} ${x + r * .5},${y + r * .2}" fill="none" stroke="#3A2C00" stroke-width="${r * .14}" stroke-linecap="round"/>`;
+  function deck(s) {
+    const q = s.deck || {}, X0 = 440, Y0 = 52, LP = 91, AP = 74, V = 6, toca = q.tocando > 0, seg = Math.min(q.em || 0, 14), nivel = toca ? s.mus : 0, eixo = 176;
+    const pads = [...Array(12).keys()].map(i => { const x = X0 + (i % 4) * (LP + V), y = Y0 + Math.floor(i / 4) * (AP + V), n = PADS[i], on = q.tocando === i + 1, sob = q.sob === i + 1;
+      return `<rect x="${x + .5}" y="${y + .5}" width="${LP}" height="${AP}" rx="6" fill="${on ? '#4CC2FF24' : sob ? '#ffffff20' : '#ffffff0f'}" stroke="${on ? '#4CC2FF' : '#ffffff17'}" stroke-width="${on ? 1.8 : 1}"/>`
+        + (n === ':)' ? rosto(x + LP / 2, y + AP / 2, 23) : n ? D.tx(x + LP / 2, y + AP / 2 + 4.5, n, 12, '#F2F2F2', 'middle', 600) : D.risco('M0,-5 V5 M-5,0 H5', x + LP / 2, y + AP / 2, '#8A8A8A')); }).join('');
+    const campo = (y, t) => D.tx(X0, y, t, 11.5, '#F2F2F2', 'start', 600);
+    const editor = `${D.tx(X0, Y0 + 20, 'Configurar botão #7', 14, '#F2F2F2', 'start', 600)}${D.bt(X0 + 206, Y0 + 2, 88, 28, 'Limpar botão', 0)}${D.bt(X0 + 302, Y0 + 2, 80, 28, 'Concluir', 1)}
+      ${campo(Y0 + 62, 'Imagem (PNG)')}<rect x="${X0 + .5}" y="${Y0 + 70.5}" width="28" height="28" rx="4" fill="#ffffff0f" stroke="#ffffff1a"/>${D.tx(X0 + 38, Y0 + 89, 'Nenhuma', 11.5, '#A8A8A8')}${D.bt(X0 + 162, Y0 + 70, 104, 28, 'Escolher imagem', 0)}<g opacity=".45">${D.bt(X0 + 274, Y0 + 70, 108, 28, 'Remover imagem', 0)}</g>
+      ${campo(Y0 + 126, 'Texto do botão')}<rect x="${X0 + .5}" y="${Y0 + 134.5}" width="381" height="28" rx="4" fill="#ffffff0f" stroke="#ffffff1a"/>${D.tx(X0 + 10, Y0 + 153, 'Suspense')}
+      ${campo(Y0 + 190, 'Arquivo de áudio')}${D.tx(X0, Y0 + 217, 'suspense.mp3', 11.5, '#A8A8A8')}${D.bt(X0 + 112, Y0 + 198, 94, 28, 'Escolher áudio', 0)}${D.bt(X0 + 214, Y0 + 198, 60, 28, 'Testar', 0)}${D.bt(X0 + 282, Y0 + 198, 100, 28, 'Remover áudio', 0)}`;
+    const ed = q.edita || 0;
+    return `${D.cartao(0, 0, 836, 300, 'EDV1', 'Memes')}<g transform="translate(421,0)">${D.acoes({ estrela: true })[0]}</g>${D.bt(706, 5, 60, 26, '', 0)}${D.risco('M0,0 h4 v4 h-4 z M7,0 h4 v4 h-4 z M0,7 h4 v4 h-4 z M7,7 h4 v4 h-4 z', 714, 12.5, '#C4C4C4', 1)}${D.tx(732, 22.5, '12')}${D.seta(751, 17)}
+      ${D.dial('edv', 108, eixo, 180, 0, nivel, '0', 0, s.t, nivel > .004 ? D.db(nivel, s.t, 2) : 0)}
+      ${D.circulo('dx', 217.6, eixo - 62, 55.8, 'Graves', '0', 0, 0, 0)}${D.circulo('dy', 234, eixo, 55.8, 'Médios', '0', 0, 0, 0)}${D.circulo('dz', 217.6, eixo + 62, 55.8, 'Agudos', '0', 0, 0, 0)}
+      ${D.lig(290, 52, 111, 'Mono', 0, 28)}${D.lig(290, 85, 111, 'Solo', 0, 28)}${D.lig(290, 118, 111, 'Mudo', 0, 28)}
+      <rect x="290.5" y="151.500" width="111" height="88" rx="4" fill="#ffffff0c" stroke="#ffffff17"/>${D.tx(299, 168, toca ? 'Botão 2' : 'Nenhum botão', 11.5, toca ? '#F2F2F2' : '#A8A8A8', 'start', 600)}${D.risco(toca ? D.G.pausa : D.G.play, 336, 178, '#E6E6E6', 1.3)}
+      <rect x="299" y="212" width="94" height="3" rx="1.5" fill="#ffffff2c"/><rect x="299" y="212" width="${94 * seg / 14}" height="3" rx="1.5" fill="#E2E2E2"/>${D.tx(299, 230, '0:' + String(Math.floor(seg)).padStart(2, '0'), 9.5, '#A8A8A8')}${toca ? D.tx(393, 230, '0:14', 9.5, '#A8A8A8', 'end') : ''}
+      ${D.us(290, 249, 1, 0)}<path d="M420.500,50 V286" stroke="#ffffff18"/>
+      <clipPath id="ced"><rect x="430" y="38" width="404" height="260"/></clipPath><g clip-path="url(#ced)">${ed < 1 ? `<g transform="translate(${-ed * 404},0)">${pads}</g>` : ''}${ed > 0 ? `<g transform="translate(${(1 - ed) * 404},0)">${editor}</g>` : ''}</g>`;
+  }
+
+  // a página do Modo avançado: abas à esquerda e os cards da categoria (noDeck: já foi para a aba do Stream Deck Virtual)
+  function avancada(v, aba, estrela, sobNovo, s, noDeck = 0) {
+    const abas = [null, D.G.mic, D.G.nota, 'M3,4 h14 v12 h-14 z M6,7 h2 v2 h-2 z M11.500,7 h2 v2 h-2 z M6,11 h2 v2 h-2 z M11.500,11 h2 v2 h-2 z', D.G.fone], k = .925;
+    const icones = abas.map((g, i) => { const y = 54 + i * 42, on = i === 0 ? 1 - aba : i === 2 ? aba * (1 - noDeck) : i === 3 ? noDeck : 0; return (on > .02 ? `<rect x="6" y="${y}" width="38" height="38" rx="5" fill="#ffffff" opacity="${.1 * on}"/><rect x="6" y="${y + 11}" width="3" height="16" rx="1.500" fill="#4CC2FF" opacity="${on}"/>` : '') + (g ? D.risco(g, 15, y + 9) : D.estrela(25, y + 19, 7.500, false)); }).join('');
     const cards = (x, dentro) => `<g transform="translate(${x},0)">${dentro}</g>`;
     const fav = D.tx(62, 66, 'Favoritos', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.entrada(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, estrela: true })}</g><g transform="translate(56,334) scale(${k})">${D.saida(0, 0, s)}</g>`;
     const novo = sobNovo ? '#4CC2FF' : '#E6E6E6';
     const ev = D.tx(62, 66, 'Entrada Virtual', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${D.virtual(0, 0, { ...s, estrela: true })}${D.virtual(421, 0, { ...s, id: 'EV2', nome: 'Firefox', setaX: 108, estrela, lixo: true, mus: 0, ligaV: 0, grav: 0, med: 0, agu: 0 })}
       <rect x="37.500" y="315.500" width="340" height="164" rx="6" fill="#ffffff" fill-opacity="${sobNovo ? .1 : .04}" stroke="#ffffff" stroke-opacity=".07"/>${D.risco(D.G.nota, 197, 372, novo, 1.3)}${D.tx(207, 418, 'Adicionar novo', 15, novo, 'middle', 600)}</g>`;
-    return `<clipPath id="cp"><rect x="50" y="42" width="810" height="516"/></clipPath><g transform="translate(${(1 - v) * 860},0)"><rect y="42" width="860" height="516" fill="#1B2030"/>${icones}<g clip-path="url(#cp)">${aba < 1 ? cards(-aba * 810, fav) : ''}${aba > 0 ? cards((1 - aba) * 810, ev) : ''}</g></g>`;
+    const dv = noDeck > 0 ? D.tx(62, 66, 'Entrada de Stream Deck Virtual', 13, '#F2F2F2', 'start', 600) + `<g transform="translate(56,76) scale(${k})">${deck(s)}
+      <rect x="48.500" y="354.500" width="739" height="120" rx="8" fill="#ffffff" fill-opacity=".04" stroke="#ffffff" stroke-opacity=".07"/>${D.tx(418, 420, 'Adicionar novo', 15, '#E6E6E6', 'middle', 600)}</g>` : '';
+    return `<clipPath id="cp"><rect x="50" y="42" width="810" height="516"/></clipPath><g transform="translate(${(1 - v) * 860},0)"><rect y="42" width="860" height="516" fill="#1B2030"/>${icones}<g clip-path="url(#cp)">${aba < 1 ? cards(-aba * 810, fav) : ''}${aba > 0 && noDeck < 1 ? cards((1 - aba - noDeck) * 810, ev) : ''}${noDeck > 0 ? cards((1 - noDeck) * 810, dv) : ''}</g></g>`;
   }
 
   SC.tutorial_sound = { dur: FIM, cam: [640, 330, 1], build() {
@@ -113,10 +141,10 @@
     const F = c.focoEm ? c.focoEm(t) : c.foco || [0, 0, W, H], tudo = F[2] >= W;
     const alvo = this.alvo(n, t), sombra = this.sombra(n, t);
     let dentro = D.tela(s);
-    if (c.avancado) { const [v, aba, est, novo] = c.avancado(t); dentro = D.tela(s); if (v > 0) dentro += avancada(v, aba, est, novo, s) + D.topo(s); }
+    if (c.avancado) { const [v, aba, est, novo, dk] = c.avancado(t); dentro = D.tela(s); if (v > 0) dentro += avancada(v, aba, est, novo, s, dk) + D.topo(s); }
     // o que o capítulo anterior deixou aberto sai junto com a troca
     let resto = '';
-    if (ant?.avancado && t < TROCA) { s.av = 1 - vai; dentro += avancada(1 - vai, 1, true, false, s) + D.topo(s); }
+    if (ant?.avancado && !c.avancado && t < TROCA) { ant.e(ant.d, s); s.av = 1 - vai; dentro += avancada(1 - vai, ...ant.avancado(ant.d).slice(1, 3), false, s, ant.avancado(ant.d)[4]) + D.topo(s); }
     else if (ant?.por && t < .3) resto = `<g opacity="${1 - P(t, 0, .3)}">${ant.por(ant.d, s)}</g>`;
     const [cx, cy] = curPath(t, c.m || [[0, 760, 470], [9, 760, 470]]);
     $('tsvg').innerHTML = dentro + resto + (c.por?.(t, s) || '') + (sombra > .01 ? `<path fill="#0A0E18" opacity="${.52 * sombra}" fill-rule="evenodd" d="M0,0 H${W} V${H} H0 Z ${buraco(alvo)}"/>` : '');
