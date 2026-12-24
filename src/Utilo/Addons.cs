@@ -150,8 +150,8 @@ namespace Utilo
             return list;
         }
 
-        /// <summary>Lê o catálogo mais novo (do instalador de teste ou do GitHub). Sem internet, fica o embutido.</summary>
-        public static async Task RefreshCatalogAsync()
+        /// <summary>Lê o catálogo mais novo (do instalador de teste ou do GitHub). Sem internet, fica o embutido e devolve false.</summary>
+        public static async Task<bool> RefreshCatalogAsync()
         {
             string json = null;
             try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
@@ -166,18 +166,19 @@ namespace Utilo
                 }
                 catch (Exception ex) { Log.Write("catálogo: " + ex.Message); }
             }
-            if (json == null) return;
+            if (json == null) return false;
             try
             {
                 var fresh = Parse(json);
-                if (fresh.Count == 0) return;
+                if (fresh.Count == 0) return false;
                 // extensões que sumiram do catálogo mas estão instaladas continuam aparecendo
                 foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) fresh.Add(old);
                 foreach (var f in fresh) f.Removed = All.FirstOrDefault(o => o.Id == f.Id)?.Removed ?? false;
                 All = fresh;
                 CatalogChanged?.Invoke();
+                return true;
             }
-            catch (Exception ex) { Log.Write("catálogo inválido: " + ex.Message); }
+            catch (Exception ex) { Log.Write("catálogo inválido: " + ex.Message); return false; }
         }
 
         // ---------------- arquivos ----------------
@@ -268,6 +269,19 @@ namespace Utilo
                 var f = Path.Combine(AppContext.BaseDirectory, "videos", Id + ".mp4");
                 return File.Exists(f) ? f : VideoBase + Id + ".mp4";
             }
+        }
+
+        static readonly System.Threading.SemaphoreSlim _umaPorVez = new(1, 1);
+
+        /// <summary>
+        /// Troca pela versão nova, uma extensão por vez: a procura de hora em hora e os botões podem pedir a mesma juntos,
+        /// e dois downloads gravando na mesma pasta estragariam o pacote. Quem chega depois encontra pronto.
+        /// </summary>
+        public async Task<string> UpdateAsync(bool staged)
+        {
+            await _umaPorVez.WaitAsync();
+            try { return UpdateAvailable ? await InstallAsync(staged) : null; }
+            finally { _umaPorVez.Release(); }
         }
 
         /// <summary>

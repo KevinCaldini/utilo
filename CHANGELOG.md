@@ -1,5 +1,9 @@
 # Notas de atualização do Utilo
 
+## 1.7.1
+- Meus Apps: botão "Atualizar todos" no canto superior direito. Ele baixa as versões novas de todas as extensões de uma vez e reabre o Utilo uma vez só, no final. Sem nada para atualizar, ele procura versões novas.
+- Configurações: "Atualizar tudo" agora se chama "Atualizar todos" e mostra o andamento, extensão por extensão.
+
 ## 1.7.0
 - Nova extensão "Utilo Sound": uma mesa de som para o PC. Junte microfones, programas, arquivos de áudio ou todo o som do computador e escolha em quais saídas cada um toca, com ganho, equalizador, medidor ao vivo e limitador.
 - Utilo Sound: Noise Gate, Comp e Supressor de ruído com IA no microfone, tudo no seu processador.
