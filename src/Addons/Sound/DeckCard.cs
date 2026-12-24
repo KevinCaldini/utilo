@@ -33,7 +33,7 @@ namespace Utilo.Addons.Sound
             _mono = Mono(s => C.Mono = s); _solo = Solo(s => C.Solo = s); _mudo = Mudo("deste deck", s => C.Mudo = s);
             _som = new BotaoUtiloSound(this);
             _toca = new MiniPlayer(v, c) { Margin = new Thickness(0, 6, 0, 0) };
-            var esquerda = ComBotoes(new GrupoDeDials(_ganho) { Reserva = LarguraDosDials, Embaixo = true }.Com(_graves, 0.31, -0.345).Com(_medios, 0.31, 0).Com(_agudos, 0.31, 0.345), new[] { _mono, _solo, _mudo }, _toca, _som);
+            var esquerda = ComBotoes(new GrupoDeDials(_ganho) { Reserva = LarguraDosDials }.Com(_graves, 0.31, -0.345).Com(_medios, 0.31, 0).Com(_agudos, 0.31, 0.345), new[] { _mono, _solo, _mudo }, _toca, _som);
 
             // meio a meio, com o mesmo respiro dos dois lados da linha
             var corpo = Kit.Colunas("*", "16", "1", "16", "*");
@@ -105,7 +105,20 @@ namespace Utilo.Addons.Sound
 
         // ---------------- botões ----------------
 
-        void Tocar(int numero) { if (C.Botao(numero).Audio == null) Editar(numero); else V.TocarBotao(C, numero); }
+        /// <summary>Clique: toca. Sem áudio, só diz como se escolhe um.</summary>
+        void Tocar(int numero)
+        {
+            if (C.Botao(numero).Audio == null) Recado("Para escolher o áudio, clique com o botão direito e em Editar"); else V.TocarBotao(C, numero);
+        }
+
+        /// <summary>Clique direito: nunca vai direto para o editor.</summary>
+        void Menu(int numero)
+        {
+            Suspensa.Fechar(); Digitando(false);
+            var itens = new List<MenuDeContexto.Item> { new(Icone.Lapis, "Editar", () => Editar(numero)) };
+            if (!C.Botao(numero).Vazio) itens.Add(new(Icone.Lixeira, "Limpar botão", () => V.PorBotao(C, new BotaoDoDeck(numero))));
+            MenuDeContexto.Abrir(this, itens);
+        }
 
         /// <summary>Abre o editor do botão no lugar da grade; 0 volta para ela.</summary>
         void Editar(int numero, bool desliza = true)
@@ -130,7 +143,7 @@ namespace Utilo.Addons.Sound
             {
                 // os de número maior só saem da tela: continuam guardados em C.Botoes
                 while (_grade.Children.Count > C.Grade) _grade.Children.RemoveAt(_grade.Children.Count - 1);
-                while (_grade.Children.Count < C.Grade) _grade.Children.Add(new BotaoNaGrade(_grade.Children.Count + 1, Tocar, n => Editar(n)));
+                while (_grade.Children.Count < C.Grade) _grade.Children.Add(new BotaoNaGrade(_grade.Children.Count + 1, Tocar, Menu));
             }
             foreach (BotaoNaGrade b in _grade.Children) b.Acertar(C.Botao(b.Numero), b.Numero != C.BotaoDaVez ? 0 : C.Tocando ? 1 : 0.35);
         }
@@ -154,6 +167,7 @@ namespace Utilo.Addons.Sound
             {
                 bool sumiu = C.Medidor.Situacao == Sound.Situacao.SemFonte;
                 C.Medidor.Mudar(Sound.Situacao.Parado);
+                if (sumiu) MidiaDoDeck.Marcar(C.Arquivo);
                 Recado(sumiu ? $"O áudio de \"{C.Botao(C.BotaoDaVez).Nome}\" não foi encontrado" : $"Não deu para ler o áudio de \"{C.Botao(C.BotaoDaVez).Nome}\"");
                 return;
             }

@@ -564,8 +564,7 @@ namespace Utilo
             {
                 Width = largura, CornerRadius = new CornerRadius(8), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Child = new StackPanel { Children = { sp, footer } },
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 6, Opacity = 0.45 }
+                Child = new StackPanel { Children = { sp, footer } }
             };
             _dialogLayer.Children.Add(card);
             _dialogLayer.Visibility = Visibility.Visible;

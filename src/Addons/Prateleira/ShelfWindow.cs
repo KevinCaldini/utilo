@@ -156,6 +156,7 @@ namespace Utilo.Addons.Prateleira
             Content = _surface;
 
             SourceInitialized += (s, e) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
+            SemSombra.Painel(this, Tokens.Cantos);
             DragEnter += OnDragEnter;
             DragOver += OnDragOver;
             DragLeave += (s, e) => SetDragOver(false);
@@ -678,7 +679,7 @@ namespace Utilo.Addons.Prateleira
             try
             {
                 int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int round = 2; DwmSetWindowAttribute(h, 33, ref round, 4);
+                int round = Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref round, 4);   // o grande espalhava uma sombra de ~70 px por cima da barra
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);

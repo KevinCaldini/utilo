@@ -100,6 +100,7 @@ namespace Utilo.Addons.Sound
         protected override void EscolherOrigem(FrameworkElement alvo) => Suspensa.Abrir(alvo, 300, s =>
         {
             _faixas = FaixasNaLista;
+            s.Comprida = true;      // os programas chegam depois
             Montar(s, _achados);
             _ = Procurar(s, 0);
         });

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -73,7 +72,7 @@ namespace Utilo.Addons.Sound
         void AtualizarDeck()
         {
             var b = _c.BotaoDaVez == 0 ? null : _c.Botao(_c.BotaoDaVez);
-            _nome.Text = b?.Nome ?? "Nenhum botão tocado"; _nome.ToolTip = b == null ? null : Path.GetFileName(b.Audio);
+            _nome.Text = b?.Nome ?? "Nenhum botão tocado"; _nome.ToolTip = b?.Arquivo;
             _nome.Opacity = b == null ? 0.6 : 1;
             _tocar.IsEnabled = b != null;
             _antes.IsEnabled = _depois.IsEnabled = _c.Vizinho(1) != 0;

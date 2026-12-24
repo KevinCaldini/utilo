@@ -107,7 +107,7 @@ namespace Utilo.Addons.Sound
                 if (!algum) s.Nota("Nenhuma entrada em uso.");
             }, true));
             Kit.Dica(_monitorar, "Monitorar", "Escolha quais microfones ou entradas virtuais você quer ouvir neste fone ou caixa.",
-                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping, ou EDV1 para ouvir os botões do deck.",
+                "Marque E1 para ouvir o retorno da sua voz.", "Marque EV1 para ouvir, por exemplo, um MP3 em looping.",
                 $"Marque \"{HiFiNome}\" para ouvir o PC. Dá para marcar em quantas saídas quiser.", $"Sem o HI-FI Cable, use \"{PcNome}\" para ouvir aqui o que o Windows toca em outro aparelho.", "Desmarque para parar de ouvir. O som continua indo para o Utilo Sound.");
             // a barra de baixo: cinco botões da mesma largura, alinhados entre si
             var barra = Kit.Colunas("*", "6", "*", "6", "*", "6", "*", "6", "*");
@@ -177,7 +177,7 @@ namespace Utilo.Addons.Sound
             var bt = NoBluetooth();
             if (bt is (_, true)) return bt.Value;
             if (Aparelho is { HiFi: true }) return ("Este é o cabo do som do PC: escolha o seu fone", true);
-            if (Aparelho?.Cabo != null && (C.Monitora.Count > 0 || C.OuvirPc)) return ("Vai para quem ouve o microfone virtual", true);
+            if (Aparelho?.Cabo != null && (C.Monitora.Any(id => Store.Mesa.Achar(id) is { } f && Store.Mesa.Ativo(f)) || C.OuvirPc)) return ("Vai para quem ouve o microfone virtual", true);
             bool ouveHiFi = C.OuvirHiFi || C.OuvirPc && Motor.Catalogo.WindowsNoHiFi;
             if (ouveHiFi && Motor.Catalogo.TaxasDiferentes) return ("HI-FI Cable com taxas diferentes: veja Configurações", true);
             if (ouveHiFi && Motor.MedidorDoHiFi.Situacao is Sound.Situacao.Erro or Sound.Situacao.Desconectado) return ("O Windows não liberou o HI-FI Cable", true);

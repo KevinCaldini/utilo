@@ -280,7 +280,7 @@ namespace Utilo.Addons.Pip
             {
                 Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)), CornerRadius = new CornerRadius(8), Padding = new Thickness(4),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1), Child = row,
-                Margin = new Thickness(8), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.45 }
+                Margin = new Thickness(8)
             };
             _bar = new Window
             {

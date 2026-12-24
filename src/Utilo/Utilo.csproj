@@ -29,6 +29,8 @@
     <EmbeddedResource Include="$(Catalogo)" LogicalName="catalogo.json" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Addons\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Addons\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Addons\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
     <Compile Include="..\Addons\Shared\Recorte.cs" Link="Recorte.cs" />
     <Compile Include="..\Addons\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
     <Compile Include="..\Addons\Shared\GuidTrayIcon.cs" Link="GuidTrayIcon.cs" />

@@ -192,7 +192,7 @@ namespace Utilo.Addons.Sound
     /// <summary>Configuração guardada em %AppData%\Utilo\Sound\config.json.</summary>
     public sealed class Mesa
     {
-        public const int VersaoAtual = 4, Limite = 16;
+        public const int VersaoAtual = 5, Limite = 16;
 
         public int Versao { get; set; } = VersaoAtual;
         public List<Canal> Canais { get; set; } = new();
@@ -237,10 +237,10 @@ namespace Utilo.Addons.Sound
         public Canal Achar(string id) => Canais.FirstOrDefault(c => c.Id == id);
 
         /// <summary>
-        /// Este cartão funciona agora? Fora do Modo avançado, só E1, EV1, EDV1 e S1: os outros ficam guardados como estão, mas não abrem
-        /// aparelho, não tocam, não vão ao cabo e o Solo deles não cala ninguém.
+        /// Este cartão funciona agora? Fora do Modo avançado, só E1, EV1 e S1: os outros, e todo o Stream Deck Virtual, ficam guardados
+        /// como estão, mas não abrem aparelho, não tocam, não vão ao cabo, não aparecem em lista nenhuma e o Solo deles não cala ninguém.
         /// </summary>
-        public bool Ativo(Canal c) => Avancado || c.Permanente;
+        public bool Ativo(Canal c) => Avancado || c.Permanente && c.Tipo != TipoCanal.Deck;
         public IEnumerable<Canal> Ativos(TipoCanal t) => De(t).Where(Ativo);
 
         // ---------------- um aparelho de saída por cartão ----------------
@@ -394,9 +394,13 @@ namespace Utilo.Addons.Sound
         public static Mesa Mesa { get; private set; } = new();
         static string Arquivo => Path.Combine(Disk.AppData("Sound"), "config.json");
 
+        /// <summary>A configuração veio inteira do disco. Falso: era a primeira vez, ou o arquivo estava ilegível e valeu a cópia.</summary>
+        public static bool Leu { get; private set; }
+
         public static void Load()
         {
             Mesa = Disk.Load<Mesa>(Arquivo) ?? new Mesa();
+            Leu = File.Exists(Arquivo);     // o ilegível é tirado do lugar pelo Disk.Load
             Mesa.Conferir();
             if (Mesa.SoltarRepetidas()) Touch();
         }

@@ -194,6 +194,8 @@
                         <Trigger Property="Tag" Value="vazio"><Setter TargetName="Bd" Property="Background" Value="#07FFFFFF"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Veu" Property="Background" Value="#14FFFFFF"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Veu" Property="Background" Value="#0AFFFFFF"/></Trigger>
+                        <!-- com cor própria, quem clareia ou escurece é o botão (BotaoNaGrade) -->
+                        <Trigger Property="Tag" Value="cor"><Setter TargetName="Veu" Property="Background" Value="Transparent"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

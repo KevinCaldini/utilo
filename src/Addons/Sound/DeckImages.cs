@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
-using System.Linq;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,8 +8,8 @@ using System.Windows.Media.Imaging;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// As imagens dos botões do Stream Deck Virtual. A escolhida vira uma cópia pequena em %LocalAppData%\Utilo\assets\edv: o botão
-    /// continua com ela mesmo que a pessoa mova ou apague o arquivo. Tudo o que toca o disco roda fora da linha da interface.
+    /// As imagens dos botões do Stream Deck Virtual, lidas da cópia pequena que a <see cref="MidiaDoDeck"/> guarda. Tudo o que toca o
+    /// disco roda fora da linha da interface.
     /// </summary>
     static class ImagensDoDeck
     {
@@ -22,8 +20,6 @@ namespace Utilo.Addons.Sound
         /// <summary>"Vazada": tem partes transparentes. Essas aparecem inteiras, com respiro; as outras cobrem o botão.</summary>
         public sealed record Imagem(BitmapSource Desenho, bool Vazada);
         static readonly ConcurrentDictionary<string, Imagem> _prontas = new(StringComparer.OrdinalIgnoreCase);
-
-        static string Pasta => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "assets", "edv");
 
         /// <summary>A imagem, se já foi lida.</summary>
         public static Imagem Pronta(string caminho) => caminho != null && _prontas.TryGetValue(caminho, out var i) ? i : null;
@@ -36,42 +32,17 @@ namespace Utilo.Addons.Sound
             return b == null ? null : _prontas[caminho] = new Imagem(b, TemVazado(b));
         });
 
-        /// <summary>Copia a imagem escolhida para a pasta do Utilo e devolve o caminho da cópia (nulo: não é uma imagem).</summary>
-        public static Task<string> Guardar(string origem) => Task.Run(() =>
+        /// <summary>A imagem escolhida, no tamanho de um botão, em PNG (nulo: não é uma imagem). Numa tarefa de fundo.</summary>
+        public static byte[] Reduzir(string origem)
         {
             if (Abrir(origem) is not { } b) return null;
-            try
-            {
-                Directory.CreateDirectory(Pasta);
-                using var m = new MemoryStream();
-                var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); e.Save(m);
-                var bytes = m.ToArray();
-                // o nome sai do conteúdo: a mesma imagem em dois botões é um arquivo só
-                string destino = Path.Combine(Pasta, Convert.ToHexString(SHA256.HashData(bytes), 0, 12).ToLowerInvariant() + ".png");
-                if (!File.Exists(destino))
-                {
-                    string meio = destino + ".tmp";
-                    File.WriteAllBytes(meio, bytes);
-                    File.Move(meio, destino, true);
-                }
-                _prontas[destino] = new Imagem(b, TemVazado(b));
-                return destino;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); return null; }
-        });
-
-        /// <summary>Um botão largou esta imagem: a cópia é apagada se nenhum outro a usa.</summary>
-        public static void Soltar(string caminho)
-        {
-            if (caminho == null || !caminho.StartsWith(Pasta, StringComparison.OrdinalIgnoreCase)) return;
-            if (Store.Mesa.Canais.SelectMany(c => c.Botoes).Any(b => caminho.Equals(b.Imagem, StringComparison.OrdinalIgnoreCase))) return;
-            _prontas.TryRemove(caminho, out _);
-            Task.Run(() =>
-            {
-                try { File.Delete(caminho); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
-            });
+            using var m = new MemoryStream();
+            var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); e.Save(m);
+            return m.ToArray();
         }
+
+        /// <summary>A cópia foi apagada do disco.</summary>
+        public static void Esquecer(string caminho) => _prontas.TryRemove(caminho, out _);
 
         static BitmapSource Abrir(string caminho)
         {

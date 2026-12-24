@@ -82,8 +82,7 @@ namespace Utilo.Addons.ContaGotas
             var card = new Border
             {
                 CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1), Child = body,
-                Margin = new Thickness(12), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.5 }
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1), Child = body
             };
             _loupe = new Window
             {

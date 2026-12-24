@@ -131,6 +131,7 @@ namespace Utilo.Addons.Sound
             IsVisibleChanged += (_, __) => Visivel(IsVisible);
             Motor.Mudou += Sincronizar0;
             Motor.Terminou += Terminou;
+            MidiaDoDeck.Mudou += Sincronizar0;
             Janela();
         }
 
@@ -138,6 +139,7 @@ namespace Utilo.Addons.Sound
         {
             Motor.Mudou -= Sincronizar0;
             Motor.Terminou -= Terminou;
+            MidiaDoDeck.Mudou -= Sincronizar0;
             _quadros.Stop();
             _gaveta.Soltar();
         }
@@ -299,11 +301,12 @@ namespace Utilo.Addons.Sound
         /// <summary>Guarda um botão editado. Se era o som da vez, o player acompanha.</summary>
         public void PorBotao(Canal c, BotaoDoDeck b)
         {
-            var velha = c.Botao(b.Numero).Imagem;
+            var velho = c.Botao(b.Numero);
             int vez = c.Vez;
             c.PorBotao(b);
-            if (velha != b.Imagem) ImagensDoDeck.Soltar(velha);
-            if (c.Vez != vez) Recomecar(c); else { Mudou(); Sincronizar(null); }
+            // só o som passa pelo motor: arrastar uma cor não mexe nele
+            if (c.Vez != vez) Recomecar(c); else { Store.Touch(); Sincronizar(null); }
+            foreach (var (antes, agora) in new[] { (velho.Imagem, b.Imagem), (velho.Audio, b.Audio) }) if (antes != agora) MidiaDoDeck.Soltar(antes);
         }
 
         public string NomeDe(Canal c)
@@ -329,7 +332,9 @@ namespace Utilo.Addons.Sound
             if (Avancado == avancado) return;
             var m = Store.Mesa;
             m.Avancado = avancado;
-            Suspensa.Fechar();
+            Suspensa.Fechar(); MenuDeContexto.Fechar();
+            // o Stream Deck Virtual só existe no Modo avançado: quem estava na aba dele volta aos Favoritos
+            if (!avancado && _aba == AbaDe(TipoCanal.Deck)) { _aba = 0; _abas[0].IsChecked = true; }
             // os cartões que se apagam param de verdade (o motor deixa de recebê-los) e voltam como estavam; só o que tocava não
             // recomeça sozinho: o arquivo fica pausado no ponto em que parou
             if (avancado) m.SoltarRepetidas(); else foreach (var c in m.Canais.Where(c => !m.Ativo(c))) c.Tocando = false;
@@ -389,8 +394,8 @@ namespace Utilo.Addons.Sound
         {
             if (!Store.Mesa.Apagar(c)) return;
             Suspensa.Fechar();
-            foreach (var b in c.Botoes) ImagensDoDeck.Soltar(b.Imagem);
             Mudou();
+            foreach (var b in c.Botoes) { MidiaDoDeck.Soltar(b.Imagem); MidiaDoDeck.Soltar(b.Audio); }
             Dispatcher.BeginInvoke(() =>
             {
                 _paginas[AbaDe(c.Tipo)]?.Sair(c);

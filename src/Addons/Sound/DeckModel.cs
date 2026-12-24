@@ -6,13 +6,21 @@ namespace Utilo.Addons.Sound
 {
     /// <summary>
     /// Um botão do Stream Deck Virtual. Imutável: mudar é trocar por outro, então a cópia que vai para o disco nunca pega um botão
-    /// pela metade. O que não foi escolhido é nulo.
+    /// pela metade. O que não foi escolhido é nulo. Imagem e Audio são os caminhos das cópias (<see cref="MidiaDoDeck"/>); ImagemNome e
+    /// AudioNome, os nomes que os arquivos tinham. Cor é "#RRGGBB".
     /// </summary>
-    public sealed record BotaoDoDeck(int Numero, string Texto = null, string Imagem = null, string Audio = null)
+    public sealed record BotaoDoDeck(int Numero, string Texto = null, string Imagem = null, string Audio = null, string Cor = null, string ImagemNome = null, string AudioNome = null)
     {
-        [System.Text.Json.Serialization.JsonIgnore] public bool Vazio => Texto == null && Imagem == null && Audio == null;
+        [System.Text.Json.Serialization.JsonIgnore] public bool Vazio => Texto == null && Imagem == null && Audio == null && Cor == null;
+        /// <summary>O nome do arquivo de áudio como a pessoa o conhece (nulo: sem áudio).</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public string Arquivo => Audio == null ? null : AudioNome ?? MidiaDoDeck.NomeDe(Audio);
         /// <summary>Como ele se chama na tela: o texto, o nome do arquivo ou o número.</summary>
-        [System.Text.Json.Serialization.JsonIgnore] public string Nome => Texto ?? (Audio == null ? "Botão " + Numero : System.IO.Path.GetFileNameWithoutExtension(Audio));
+        [System.Text.Json.Serialization.JsonIgnore] public string Nome => Texto ?? (Audio == null ? "Botão " + Numero : System.IO.Path.GetFileNameWithoutExtension(Arquivo));
+        /// <summary>O áudio ou a imagem não está mais onde estava: falta escolher de novo.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public bool Quebrado => MidiaDoDeck.Sumiu(Audio) || MidiaDoDeck.Sumiu(Imagem);
+
+        /// <summary>Tira os nomes do que não há mais e deixa a cor num formato só.</summary>
+        internal BotaoDoDeck Limpo() => this with { Cor = CorDoBotao.Ler(Cor) is { } c ? CorDoBotao.Texto(c) : null, ImagemNome = Imagem == null ? null : ImagemNome, AudioNome = Audio == null ? null : AudioNome };
     }
 
     // Entrada de Stream Deck Virtual (EDV1, EDV2...). Para o motor é uma fonte de arquivo como a do mini-player: Arquivo é o som do
@@ -35,6 +43,7 @@ namespace Utilo.Addons.Sound
         /// <summary>Guarda o botão; vazio, ele sai da lista. Trocar o som do botão da vez troca o que o player toca.</summary>
         public void PorBotao(BotaoDoDeck b)
         {
+            b = b.Limpo();
             Botoes.RemoveAll(x => x.Numero == b.Numero);
             if (!b.Vazio) Botoes.Add(b);
             Botoes.Sort((x, y) => x.Numero.CompareTo(y.Numero));
@@ -70,7 +79,7 @@ namespace Utilo.Addons.Sound
             Titulo = Limpo(Titulo, MaxTitulo);
             Grade = Math.Clamp(Grade, GradeMin, GradeMax) / 2 * 2;
             Botoes = Botoes.Where(b => b != null && b.Numero is >= 1 and <= GradeMax).GroupBy(b => b.Numero).Select(g => g.First())
-                .Select(b => b with { Texto = Limpo(b.Texto, MaxTexto), Audio = FonteArquivo.Aceita(b.Audio) ? b.Audio : null })
+                .Select(b => (b with { Texto = Limpo(b.Texto, MaxTexto), Audio = FonteArquivo.Aceita(b.Audio) ? b.Audio : null }).Limpo())
                 .Where(b => !b.Vazio).OrderBy(b => b.Numero).ToList();
             Arquivo = Botao(BotaoDaVez).Audio;
             if (Arquivo == null) BotaoDaVez = 0;

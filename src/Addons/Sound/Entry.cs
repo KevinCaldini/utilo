@@ -23,6 +23,7 @@ namespace Utilo.Addons.Sound
             // o que estava indo para o microfone virtual ou sendo monitorado continua valendo depois de reiniciar o PC
             Motor.Visivel = false;
             Motor.Aplicar(Store.Mesa);
+            MidiaDoDeck.Acolher(Store.Leu);
         }
 
         public static void Stop()

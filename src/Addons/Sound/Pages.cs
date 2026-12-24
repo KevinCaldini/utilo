@@ -76,27 +76,19 @@ namespace Utilo.Addons.Sound
 
         // ---------------- Modo Simples ----------------
 
-        /// <summary>
-        /// E1, EV1 e S1 dividem a altura da janela, sem rolar. O EDV1, que também funciona neste modo, vem logo abaixo deles.
-        /// </summary>
+        /// <summary>E1, EV1 e S1 dividem a altura da janela, sem rolar.</summary>
         sealed class PaginaSimples : Pagina
         {
-            const double Vao = 6, Embaixo = 12;     // o respiro que o recorte da rolagem já reserva
             readonly Cartao[] _c;
             public PaginaSimples(SoundView v) : base(v)
             {
-                _c = new[] { "E1", "EV1", "S1" }.Select(id => Novo(Store.Mesa.Achar(id), true)).Append(Novo(Store.Mesa.Achar("EDV1"))).ToArray();
-                var g = new Grid();
-                foreach (var h in new[] { new GridLength(0.92, GridUnitType.Star), new GridLength(Vao), new GridLength(1, GridUnitType.Star) }) g.RowDefinitions.Add(new RowDefinition { Height = h });
-                g.RowDefinitions[0].MinHeight = AlturaDaEntrada;     // o mini-player precisa caber
-                foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(Vao), new GridLength(1, GridUnitType.Star) }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-                g.Children.Add(_c[0]); g.Children.Add(Kit.Em(_c[1], 2)); g.Children.Add(Kit.Em(_c[2], 0, 2));
+                _c = new[] { "E1", "EV1", "S1" }.Select(id => Novo(Store.Mesa.Achar(id), true)).ToArray();
+                Margin = new Thickness(12, 0, 12, 12);
+                foreach (var h in new[] { new GridLength(0.92, GridUnitType.Star), new GridLength(6), new GridLength(1, GridUnitType.Star) }) RowDefinitions.Add(new RowDefinition { Height = h });
+                RowDefinitions[0].MinHeight = AlturaDaEntrada;     // o mini-player precisa caber
+                foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(6), new GridLength(1, GridUnitType.Star) }) ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+                Children.Add(_c[0]); Children.Add(Kit.Em(_c[1], 2)); Children.Add(Kit.Em(_c[2], 0, 2));
                 SetColumnSpan(_c[2], 3);
-                _c[3].Margin = new Thickness(0, Vao, 0, 0);
-                var tudo = new StackPanel(); tudo.Children.Add(g); tudo.Children.Add(_c[3]);
-                var rola = Rolagem(tudo);
-                rola.SizeChanged += (_, e) => { if (e.HeightChanged) g.Height = Math.Max(AlturaDaEntrada + Vao + AlturaDaSaida, e.NewSize.Height - Embaixo); };
-                Children.Add(rola);
             }
             public override IEnumerable<Cartao> Cartoes => _c;
         }

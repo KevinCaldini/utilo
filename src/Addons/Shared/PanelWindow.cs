@@ -75,6 +75,7 @@ namespace Utilo.Addons
                 var h = new WindowInteropHelper(this).Handle;
                 if (!solta) SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
+                SemSombra.Painel(this, _mica ? Tokens.CantosGrandes : Tokens.Cantos);
                 // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
                 RenderKit.AplicarModo(this);
             };
@@ -164,7 +165,7 @@ namespace Utilo.Addons
             var wa = WorkArea();
             int tx = x is double ax ? (int)ax : wa.Left + (int)((wa.Width - ActualWidth * sc) / 2);
             int ty = y is double ay && x != null ? (int)ay : wa.Top + (int)((wa.Height - ActualHeight * sc) / 2);
-            SetWindowPos(Handle, Topmost ? new IntPtr(-1) : IntPtr.Zero, tx, ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(Handle, Topmost ? InsertAfter() : IntPtr.Zero, tx, ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             // a janela aparece já com a tela inteira desenhada, 10 px mais baixa, e sobe para o lugar. Um esmaecer aqui começava
             // depois do primeiro quadro: a tela piscava (inteira, vazia e inteira de novo)
             var sobe = new TranslateTransform(0, novo ? 10 : 0);
@@ -328,9 +329,8 @@ namespace Utilo.Addons
         {
             // logo abaixo da barra, mas só se ela estiver "sempre por cima": quando o Windows a tira dessa faixa (jogo ou
             // vídeo em tela cheia), ficar abaixo dela tiraria o painel também, e o efeito de clima passaria por cima
-            var tray = FindWindow("Shell_TrayWnd", null);
-            if (tray != IntPtr.Zero && (GetWindowLongPtr(tray, -20).ToInt64() & 0x8 /*TOPMOST*/) != 0) return tray;
-            return new IntPtr(-1);
+            var barra = SemSombra.Barra(Handle);
+            return barra != IntPtr.Zero ? barra : new IntPtr(-1);
         }
 
         System.Drawing.Rectangle WorkArea()
@@ -514,7 +514,6 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll", EntryPoint = "DefWindowProcW")] static extern IntPtr DefWindowProc(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -525,7 +524,6 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);

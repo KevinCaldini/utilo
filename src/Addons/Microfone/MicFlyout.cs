@@ -229,6 +229,7 @@ namespace Utilo.Addons.Microfone
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80); // WS_EX_TOOLWINDOW
                 ApplyBackdrop(h);
+                SemSombra.Painel(this, 3);
                 // registro: mostra se o clique chega na janela (antes de qualquer coisa do WPF)
                 HwndSource.FromHwnd(h)?.AddHook((IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
                 {

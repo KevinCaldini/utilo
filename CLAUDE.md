@@ -77,23 +77,30 @@ Distância da borda da janela até a borda do cartão: **12 px dos dois lados**,
 - O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
   glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
 
-## Sombra dos popups: quase invisível (regra global, obrigatória)
+## Sombra zero: menus e popups (regra global, obrigatória)
 
-Vale para **todo** popup do Utilo e das extensões, novo ou existente: painel da barra, menu da bandeja, lista suspensa,
-tooltip, aviso, espiadinha e popup solto na tela.
+Vale para **todo** menu, lista suspensa, menu do botão direito, dica, aviso, seletor e popup do Utilo e das extensões, novo ou existente,
+nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tarefas. O que separa o popup do fundo é a borda de 1 px.
 
-- **Nunca** use sombra externa pesada. Ela tem de ser quase zero e **nunca** pode encostar, passar por cima ou escurecer
-  a barra de tarefas.
-- Janela com sombra do Windows (DWM): `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (**3**, `ROUNDSMALL`). O valor 2
-  (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até
-  uns 70 px; com o 3 cai só para 207 e some em 16 px.
-- Popup desenhado pelo WPF: sem `DropShadowEffect`; se precisar separar do fundo, no máximo `BlurRadius` 8, `ShadowDepth` 1
-  e opacidade .16 (escuro) / .08 (claro).
-- O painel preso à barra fica **abaixo dela** na ordem das janelas (`PanelWindow.BringToFront` já faz isso): o que sobrar de
-  sombra embaixo fica atrás da barra.
-- Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture), que não são popups, e o
-  **Utilo Sound**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece
-  4 px (quase sem sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
+- **Proibido em popup:** `DropShadowEffect`, `HasDropShadow="True"`, `SystemDropShadowChrome` (o menu e a dica padrão do WPF), `CS_DROPSHADOW`,
+  `DWMNCRP_ENABLED` e margem transparente em volta só para caber uma sombra.
+- **Menu do botão direito:** sempre `MenuDeContexto.Abrir` (`src/Addons/Shared/MenuDeContexto.cs`), nunca `ContextMenu`. Ele abre no ponteiro e fecha
+  com clique fora, Esc, roda, rolagem ou perda de foco. O de Recortar/Copiar/Colar das caixas de texto também é ele (`VestirCaixasDeTexto`, chamado
+  uma vez no `App.OnStartup`): o que o WPF traz é branco e com sombra.
+- **Popup curto** (não rola): `AllowsTransparency` com a `Border` arredondada, dentro de `SemSombra.Vestir(popup)`. Janela transparente não ganha
+  sombra do Windows.
+- **Popup que rola:** opaco, com `RenderKit.Opaco(popup, raio)`. Transparente, o WPF copia a lista inteira da placa para a memória a cada quadro.
+  Ele tira a moldura do DWM (e com ela a sombra), recorta os cantos com uma região e só mostra a janela já desenhada.
+- **Janela própria que faz papel de popup** (menu da bandeja, avisos): `SemSombra.Menu(hwnd)` no `SourceInitialized`.
+- **Painel de vidro** (os da barra, Notas, Microfone, Prateleira, pasta das Caixas): o acrílico vem da mesma moldura do DWM que a sombra; com ela
+  desligada o vidro some. O Kevin escolheu manter o vidro. Então o painel usa `Tokens.Cantos` (3, a sombra pequena) e **nunca fica por cima da
+  barra**: `SemSombra.Painel(janela, cantos)` em toda janela que possa ficar "sempre por cima". O Windows põe a janela acima da barra a cada
+  ativação (clique, volta do foco, lista que fecha), e era por isso que a sombra aparecia às vezes sim, às vezes não. A correção é feita dentro do
+  próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
+- O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
+  cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
+  e o **Utilo Sound**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
+  sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -184,18 +191,28 @@ O texto de uma dica herda fonte e cor do controle dono: monte sempre com `Kit.Di
 **Um aparelho por saída** (`Mesa.PorSaida`, `DonoDaSaida`, `SoltarRepetidas`): cada Dispositivo de Saída só vê na lista os aparelhos livres
 e o seu. Escolha sempre por `PorSaida`, nunca gravando `AparelhoId` direto. Cartão desligado pelo Modo Simples não prende aparelho: se a S1
 escolher o dele, ele vai para "Nenhum". Repetida em configuração antiga fica com o cartão de número menor.
-**Modo avançado desligado** (`Mesa.Avancado`, `Mesa.Ativo`): só E1, EV1, EDV1 e S1 funcionam (o EDV1 fica abaixo da S1, rolando a página). Os outros nem entram no plano do `Motor`: sem
+**Modo avançado desligado** (`Mesa.Avancado`, `Mesa.Ativo`): só E1, EV1 e S1 funcionam e aparecem. O Stream Deck Virtual inteiro (aba, EDV1, EDV2…, Favoritos e
+Monitorar) só existe no Modo avançado; desligar com a aba dele aberta volta para os Favoritos. Os outros nem entram no plano do `Motor`: sem
 aparelho aberto, sem cabo, sem Solo, sem captura do HI-FI ou do PC por causa deles. Nada é apagado, e tudo volta ao ligar (a música fica
 pausada). Regra nova que olhe os cartões usa `Mesa.Ativos`, não `De`, a não ser que cuide do que está guardado.
-**Listas suspensas** (`DropdownList.cs`): a `Suspensa` é uma janela opaca, sem `AllowsTransparency`, com os cantos pequenos do Windows, que só
-aparece depois de desenhada. A lista de programas abre com o último resultado guardado, só é refeita se algo mudou e espera a roda parar; a de
+**Listas suspensas** (`DropdownList.cs`): a `Suspensa` curta é transparente e a que rola (mais de 330 px, ou `Comprida`) é opaca, as duas sem sombra e com raio 6.
+A lista de programas abre com o último resultado guardado, só é refeita se algo mudou e espera a roda parar; a de
 músicas mostra 30 por vez em volta da atual.
 **Stream Deck Virtual** (EDV1, EDV2…; `DeckModel.cs`, `DeckCard.cs`, `DeckGrid.cs`, `DeckEditor.cs`, `DeckImages.cs`): para o `Motor` é uma fonte de
 arquivo igual à do mini-player, então dial, equalizador, Mono, Solo, Mudo, Utilo Sound, Monitorar e Gravador são os mesmos; nunca abra um caminho de
 som à parte. Quem lista "tudo o que faz som" usa `Mesa.TiposDeFonte`/`Mesa.Fontes`. A grade é sempre par, de 2 a 24, e as linhas saem da tabela
-`GradeDoDeck.Linhas`; diminuir só esconde, e os 24 botões continuam em `Canal.Botoes`. O botão direito abre o `EditorDoBotao` **dentro** do lado direito
-do cartão, nunca em janela, e cada mudança é guardada na hora. A imagem é copiada, reduzida a 512 px, para `%LocalAppData%\Utilo\assets\edv` e
-apagada quando ninguém mais a usa; o áudio fica onde está e, se sumir, só aparece um aviso no cartão. `Motor.Terminou` leva a `Vez` do som: o
+`GradeDoDeck.Linhas`; diminuir só esconde, e os 24 botões continuam em `Canal.Botoes`. O botão direito abre o `MenuDeContexto` (**Editar** e, se há o que
+limpar, **Limpar botão**), nunca o editor direto; o `EditorDoBotao` abre **dentro** do lado direito do cartão, nunca em janela, e cada mudança é guardada na
+hora. O clique num botão sem áudio só mostra um recado. Os dials do deck ficam no meio da altura (sem `Embaixo`).
+**Arquivos do deck** (`DeckMedia.cs`): áudio e imagem são **copiados** para `%AppData%\Utilo\Sound\StreamDeck\Audio` e `\Images`, com o nome
+`<16 letras do SHA-256>_<nome>.ext`; o original nunca é mexido. Na tela vale o nome original (`BotaoDoDeck.AudioNome`, `ImagemNome`), nunca o do disco. Cópia nova
+só por `MidiaDoDeck.GuardarAudio`/`GuardarImagem`, seguida de `Chegou`; largar um arquivo, só por `MidiaDoDeck.Soltar`, que confere todos os botões de todos os
+decks (escondidos também) e espera o player fechar o arquivo. `Acolher` traz os caminhos de fora na abertura e varre o que sobrou. Arquivo que sumiu continua no
+botão, com um sinal de atenção.
+**Cor do botão** (`PadColor.cs`, `ColorPicker.cs`): `BotaoDoDeck.Cor`, `"#RRGGBB"` ou nulo (padrão). São 16 prontas e o seletor livre (saturação e brilho, matiz, R, G, B e
+Hex), dentro do editor. Sem imagem, a letra é a mais legível das duas (`CorDoBotao.Letra`: branca ou `#1A1A1A`, nunca abaixo de 4,1:1); com imagem vale a faixa
+escura com letra branca, e a cor aparece atrás das imagens com transparência.
+`Motor.Terminou` leva a `Vez` do som: o
 fim atrasado do botão anterior não pode parar o novo. A S1 ouve o EDV1 desde a criação, e um deck não conta como "algo marcado" em `Mesa.Vazia`.
 **Supressor** (`NoiseSuppressor.cs`): RNNoise 0.2 oficial, no processador (`terceiros/rnnoise`: fonte original, licença BSD e
 `construir.sh`, que o `build.sh` chama; a `rnnoise.dll` não vai para o Git e sai no pacote da extensão junto da licença). Ordem do microfone: Mono,
@@ -210,7 +227,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 | Token | Valor |
 |---|---|
 | Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
-| Cantos / sombra da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (3, arredondado pequeno): sombra quase invisível (veja "Sombra dos popups") |
+| Cantos / sombra da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (3, arredondado pequeno): sombra quase invisível (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
 | Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 6, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
@@ -219,7 +236,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Página | margem `12,0,12,24` dentro do `OverlayScroll` |
-| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF`, raio 8, **sem** `DropShadowEffect` (popup transparente é desenhado pelo processador; sombra ali trava). Lista longa que rola: janela **opaca** com os cantos do Windows, como a `Suspensa` do Sound |
+| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8 (6 nas listas do Sound), **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
@@ -287,6 +304,8 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 - Painel visível mas sem clique/rolagem → linha da interface ocupada (broadcast, Render-priority) ou conteúdo com
   `IsHitTestVisible=false` preso.
 - Lista suspensa travando → `DropShadowEffect` em popup transparente, consulta na linha da interface, lista sem virtualizar.
+- Lista virtualizada com todas as linhas vivas → `ScrollViewer.SetCanContentScroll(lista, true)` tem de vir no construtor da tela. Ligado no `Loaded`, quem já
+  tinha itens criava todos (800 linhas em vez de 12). A `SmoothWheel` não guarda imagem dessas listas: ela mudaria inteira a cada quadro.
 - Rolagem aos trancos numa lista com ícones → `Popup` com `AllowsTransparency`: a cada quadro o WPF copia a lista inteira da placa para a
   memória. Use popup opaco revelado por `RenderKit.Revelar`, ícones em `Linear` e nunca refaça a lista no meio da rolagem.
 - Efeito do Clima por cima de painéis → toda janela flutuante (ferramenta/popup sem título, sempre por cima) de qualquer

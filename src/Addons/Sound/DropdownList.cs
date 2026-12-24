@@ -3,17 +3,17 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// Lista suspensa no padrão do Utilo: fecha ao escolher ou clicar fora, rola suave, nunca passa do monitor.
+    /// Lista suspensa no padrão do Utilo: fecha ao escolher ou clicar fora, rola suave, nunca passa do monitor. Sombra nenhuma.
     ///
-    /// É uma janelinha opaca, com os cantos pequenos do Windows (<see cref="Tokens.Cantos"/>). Com transparência, o WPF copia a
-    /// lista inteira da placa de vídeo para a memória a cada quadro: rolar uma lista comprida perdia um quadro em cada três.
+    /// A curta é uma janelinha com transparência, que não ganha sombra do Windows. A comprida, que rola, é opaca: com transparência o
+    /// WPF copia a lista inteira da placa de vídeo para a memória a cada quadro, e rolar perdia um quadro em cada três. Nela a sombra
+    /// sai junto com a moldura do Windows (<see cref="RenderKit.Opaco"/>) e os cantos são recortados.
     /// </summary>
     sealed class Suspensa
     {
@@ -23,43 +23,44 @@ namespace Utilo.Addons.Sound
         readonly Popup _p;
         readonly FrameworkElement _alvo;
         readonly StackPanel _itens = new() { Margin = new Thickness(4, 4, 4, 0) };
+        readonly Border _caixa, _borda;
+
+        /// <summary>A lista vai crescer depois de aberta: já nasce opaca, para rolar lisa.</summary>
+        public bool Comprida { get; set; }
 
         Suspensa(FrameworkElement alvo, double largura, bool direita)
         {
             _alvo = alvo;
             alvo.PreviewMouseLeftButtonDown -= Apertou; alvo.PreviewMouseLeftButtonDown += Apertou;
-            var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, "OverlayScroll");
-            // o fundo vai até a borda da janelinha; quem corta os cantos é o Windows, na mesma medida do risco
-            var borda = Cores.Pintar(new Border { CornerRadius = new CornerRadius(RaioDoWindows), BorderThickness = new Thickness(1), Child = rolagem }, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-            var caixa = new Border { Width = largura, Child = borda, UseLayoutRounding = true, SnapsToDevicePixels = true };
+            var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = Maior, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, "OverlayScroll");
+            var borda = _borda = Cores.Pintar(new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), Child = rolagem }, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var caixa = _caixa = new Border { Width = largura, Child = borda, UseLayoutRounding = true, SnapsToDevicePixels = true };
             Cores.Vestir(caixa);      // fica fora da árvore da janela
-            Cores.Pintar(caixa, Border.BackgroundProperty, Fundo);
             System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));
             System.Windows.Documents.TextElement.SetFontSize(caixa, 12);
             SmoothWheel.Attach(caixa);
             Kit.FecharDicas(caixa);
             _p = new Popup
             {
-                PlacementTarget = alvo, Placement = PlacementMode.Bottom, VerticalOffset = 4, AllowsTransparency = false, StaysOpen = false, Child = caixa,
+                PlacementTarget = alvo, Placement = PlacementMode.Bottom, VerticalOffset = 4, AllowsTransparency = true, StaysOpen = false, Child = caixa,
             };
-            PresentationSource.AddSourceChangedHandler(caixa, (_, e) => { if (e.NewSource is HwndSource j) Nasceu(j, rolagem); });
             if (direita) _p.HorizontalOffset = alvo.ActualWidth - largura;
-            _p.Closed += (_, __) => { _semRevelar?.Invoke(); _fechou = Environment.TickCount64; _fechouDe = alvo; if (_aberta == this) _aberta = null; Fechou?.Invoke(); };
+            _p.Closed += (_, __) => { _fechou = Environment.TickCount64; _fechouDe = alvo; if (_aberta == this) _aberta = null; Fechou?.Invoke(); };
         }
 
-        const double RaioDoWindows = 4;        // o de Tokens.Cantos
+        const double Raio = 6, Maior = 330;
         static readonly Color Fundo = Color.FromRgb(0x2C, 0x2C, 0x2C);
-        Action _semRevelar;
 
-        /// <summary>A janelinha acabou de ser criada, ainda fora da tela: ganha os cantos do Windows e só aparece já desenhada.</summary>
-        void Nasceu(HwndSource j, UIElement conteudo)
+        /// <summary>Com as linhas montadas: a que cabe inteira é transparente e a que rola, opaca. O Popup só aceita a escolha antes de abrir.</summary>
+        void Decidir()
         {
-            j.CompositionTarget.BackgroundColor = Cores.Da(Fundo);
-            RenderKit.Cantos(j.Handle, Tokens.Cantos);
-            RenderKit.Esconder(j.Handle, true);
-            conteudo.Opacity = 0;
-            _semRevelar = RenderKit.Revelar(j, conteudo, "lista suspensa", false, _ =>
-                conteudo.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }));
+            _itens.Measure(new Size(_caixa.Width - 2, double.PositiveInfinity));
+            bool opaca = Comprida || _itens.DesiredSize.Height > Maior;
+            // na opaca o fundo vai até o fim da janela, e o recorte é que dá a curva
+            Cores.Pintar(opaca ? _caixa : _borda, Border.BackgroundProperty, Fundo);
+            if (opaca) { RenderKit.Opaco(_p, Raio); return; }
+            _borda.Child.Opacity = 0;
+            SemSombra.Vestir(_p).Opened += (_, __) => _borda.Child.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
 
         public event Action Fechou;
@@ -79,6 +80,7 @@ namespace Utilo.Addons.Sound
             Fechar();
             var s = new Suspensa(alvo, largura, direita);
             montar(s);
+            s.Decidir();
             _aberta = s;
             s._p.IsOpen = true;
             return s;

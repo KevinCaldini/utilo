@@ -52,7 +52,7 @@ namespace Utilo.Addons.Historico
             VirtualizingPanel.SetIsVirtualizingWhenGrouping(List, true);
             VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
             VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
-            List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
+            ScrollViewer.SetCanContentScroll(List, true);
             _panel = panel;
             Store.Changed += OnHistory;
             PreviewKeyDown += OnKey;

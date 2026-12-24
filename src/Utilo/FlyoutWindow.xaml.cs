@@ -49,6 +49,7 @@ namespace Utilo
                 var h = new WindowInteropHelper(this).Handle;
                 Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
+                Utilo.Addons.SemSombra.Painel(this, DWMWCP_ROUNDSMALL);
             };
             SizeChanged += (s, e) => { if (IsVisible && !_animating) { ComputeTarget(); MoveTo(_ty); } };
             if (App.IsElevated) Title = "Utilo (administrador)";

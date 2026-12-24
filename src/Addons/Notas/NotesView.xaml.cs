@@ -28,6 +28,7 @@ namespace Utilo.Addons.Notas
         public NotesView(PanelWindow panel)
         {
             InitializeComponent();
+            SemSombra.Vestir(ColorPopup);
             _panel = panel;
             // "todas as cores" primeiro, depois uma bolinha para cada cor
             var all = new ToggleButton { Style = (Style)FindResource("ColorFilter"), Tag = null, ToolTip = "Todas as cores", Margin = new Thickness(2), Background = RainbowBrush() };
@@ -49,7 +50,7 @@ namespace Utilo.Addons.Notas
             VirtualizingPanel.SetIsVirtualizingWhenGrouping(List, true);
             VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
             VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
-            List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
+            ScrollViewer.SetCanContentScroll(List, true);
             NoteIndex.Changed += OnNotes;
             Editor.Done += saved => ShowList(true);
             PreviewKeyDown += OnKey;

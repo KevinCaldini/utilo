@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
 namespace Utilo.Addons.Lembretes
@@ -167,6 +167,8 @@ namespace Utilo.Addons.Lembretes
             w.Show();
         }
 
+        const double Vao = 12;      // do cartão até a borda da área de trabalho
+
         AlertWindow(Reminder r, Action open)
         {
             _r = r; _open = open;
@@ -176,7 +178,7 @@ namespace Utilo.Addons.Lembretes
             var dim = new SolidColorBrush(light ? Color.FromRgb(0x70, 0x70, 0x70) : Color.FromRgb(0x9A, 0x9A, 0x9A));
 
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = false; Topmost = true; ShowActivated = false; Width = 392; SizeToContent = SizeToContent.Height; UseLayoutRounding = true;
+            ShowInTaskbar = false; Topmost = true; ShowActivated = false; Width = 360 + Vao; SizeToContent = SizeToContent.Height; UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg;
             WindowStartupLocation = WindowStartupLocation.Manual; Left = -32000; Top = -32000; Opacity = 0;
 
@@ -217,11 +219,10 @@ namespace Utilo.Addons.Lembretes
 
             var card = new Border
             {
-                Margin = new Thickness(16),
+                Margin = new Thickness(0, 0, Vao, Vao),
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x2B, 0x2B, 0x2B)),
                 BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x1F, 255, 255, 255)),
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 12, 14),
-                Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 1, Direction = 270, Opacity = light ? 0.08 : 0.16 },
                 RenderTransform = _shift, Cursor = Cursors.Hand,
                 Child = body
             };
@@ -233,6 +234,7 @@ namespace Utilo.Addons.Lembretes
                 _open?.Invoke();
             };
             Content = card;
+            SourceInitialized += (_, __) => SemSombra.Menu(new WindowInteropHelper(this).Handle);
             ContentRendered += (_, __) => Place();
             Closed += (_, __) => { Open.Remove(this); Restack(); };
         }
@@ -315,9 +317,9 @@ namespace Utilo.Addons.Lembretes
                 if (!w.IsLoaded || w.ActualHeight == 0) continue;
                 var c = w.Corner();
                 if (double.IsNaN(bottom)) bottom = c.Y;
-                w.Left = Math.Round(c.X - w.ActualWidth + 4);
-                w.Top = Math.Round(bottom - w.ActualHeight + 4);
-                bottom = w.Top + 20;
+                w.Left = Math.Round(c.X - w.ActualWidth);
+                w.Top = Math.Round(bottom - w.ActualHeight);
+                bottom = w.Top + Vao - 8;
             }
         }
 

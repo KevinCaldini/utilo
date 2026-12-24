@@ -19,6 +19,11 @@ namespace Utilo.Addons.Sound
         public static readonly string[] Extensoes = { ".mp3", ".wav", ".flac", ".ogg", ".m4a" };
         public static bool Aceita(string arquivo) => arquivo != null && Extensoes.Contains(Path.GetExtension(arquivo), StringComparer.OrdinalIgnoreCase);
 
+        // os arquivos que alguma linha está lendo agora: a cópia de um botão só pode ser apagada depois que todas soltarem
+        static readonly Dictionary<string, int> _abertos = new(StringComparer.OrdinalIgnoreCase);
+        public static bool Aberto(string arquivo) { lock (_abertos) return _abertos.ContainsKey(arquivo); }
+        static void Lendo(string arquivo, int d) { lock (_abertos) if ((_abertos[arquivo] = _abertos.GetValueOrDefault(arquivo) + d) == 0) _abertos.Remove(arquivo); }
+
         readonly string _arquivo;
         readonly int _pedida;
         readonly double _inicio;
@@ -34,6 +39,7 @@ namespace Utilo.Addons.Sound
         public FonteArquivo(string arquivo, int taxa, bool repetir, double inicio)
         {
             _arquivo = arquivo; _pedida = taxa; _repetir = repetir; _inicio = inicio;
+            Lendo(arquivo, 1);
         }
 
         /// <summary>A vez do cartão em que esta fonte nasceu: um fim que chega atrasado não para o som seguinte.</summary>
@@ -133,7 +139,7 @@ namespace Utilo.Addons.Sound
         {
             Parar.Set();
             _decodifica?.Join(1500);
-            _leitor?.Dispose();
+            try { _leitor?.Dispose(); } finally { Lendo(_arquivo, -1); }
             _relogio?.Dispose();
         }
 

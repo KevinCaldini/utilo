@@ -1,8 +1,11 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Utilo.Addons
@@ -148,6 +151,36 @@ namespace Utilo.Addons
                 CompositionTarget.Rendering -= tick;
                 guarda.Stop();
             };
+        }
+
+        /// <summary>
+        /// Deixa opaco um Popup que rola, sem sombra e com os cantos recortados neste raio (o da borda que o conteúdo desenha). Com
+        /// transparência, o WPF copia a lista inteira da placa de vídeo para a memória a cada quadro, e a rolagem perde quadros. Ele
+        /// nasce escondido e só aparece já desenhado. Chamar com o conteúdo posto e o Popup fechado; vale para todas as aberturas.
+        /// </summary>
+        public static T Opaco<T>(T p, double raio) where T : Popup
+        {
+            var c = (FrameworkElement)p.Child;
+            var dentro = (c as Border)?.Child ?? c;
+            Action cancelar = null;
+            HwndSource janela = null;
+            void Recortar() { if (janela is { IsDisposed: false }) SemSombra.Recortar(janela.Handle, c.ActualWidth, c.ActualHeight, raio, janela.CompositionTarget.TransformToDevice.M11); }
+            p.AllowsTransparency = false;
+            PresentationSource.AddSourceChangedHandler(c, (_, e) =>
+            {
+                janela = e.NewSource as HwndSource;
+                if (janela == null) return;
+                if ((c as Border)?.Background is SolidColorBrush f) janela.CompositionTarget.BackgroundColor = Color.FromRgb(f.Color.R, f.Color.G, f.Color.B);
+                SemSombra.Menu(janela.Handle);
+                Recortar();
+                Esconder(janela.Handle, true);
+                dentro.BeginAnimation(UIElement.OpacityProperty, null); dentro.Opacity = 0;
+                cancelar = Revelar(janela, dentro, "lista suspensa", false, _ => dentro.BeginAnimation(UIElement.OpacityProperty,
+                    new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }));
+            });
+            c.SizeChanged += (_, __) => Recortar();
+            p.Closed += (_, __) => cancelar?.Invoke();
+            return p;
         }
 
         /// <summary>

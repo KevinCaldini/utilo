@@ -65,28 +65,34 @@ namespace Utilo.Addons.Sound
     }
 
     /// <summary>
-    /// Um botão do deck: a imagem, o texto (por cima dela, numa faixa escura) e o contorno azul enquanto toca. Clique toca, clique
-    /// direito configura.
+    /// Um botão do deck: a cor, a imagem por cima dela, o texto (sobre a imagem, numa faixa escura) e o contorno azul enquanto toca.
+    /// Clique toca, clique direito abre o menu.
     /// </summary>
     sealed class BotaoNaGrade : Button
     {
         const double Raio = 5;      // por dentro da borda de 1 px do botão, que tem raio 6
         readonly Grid _g = new();
-        readonly Border _toca;
+        readonly Border _toca, _cor, _sobre;
         BotaoDoDeck _b;
+        bool _quebrado;
         double _aceso;
+        Color? _fundo;
 
         public int Numero { get; }
 
-        public BotaoNaGrade(int numero, Action<int> tocar, Action<int> editar)
+        public BotaoNaGrade(int numero, Action<int> tocar, Action<int> menu)
         {
             Numero = numero;
             Kit.Estilo(this, "BotaoDoDeck");
             _toca = new Border { CornerRadius = new CornerRadius(Raio + 1), BorderThickness = new Thickness(2), Opacity = 0, IsHitTestVisible = false };
-            Cores.Pintar(_toca, Border.BorderBrushProperty, Tokens.Acento); Cores.Pintar(_toca, Border.BackgroundProperty, Color.FromArgb(0x1F, 0x4C, 0xC2, 0xFF));
-            Content = new Grid { Children = { _g, _toca } };
+            _cor = new Border { CornerRadius = new CornerRadius(Raio) };
+            _sobre = new Border { CornerRadius = new CornerRadius(Raio), Background = Brushes.Transparent, IsHitTestVisible = false };
+            Content = new Grid { Children = { _cor, _g, _sobre, _toca } };
+            // por cima de uma cor o véu do hover é o da letra dela: o branco de sempre não apareceria no amarelo
+            MouseEnter += (_, __) => { if (_fundo is { } f) { var l = CorDoBotao.Letra(f); Hover.Fundo(_sobre, Tokens.Pincel(Color.FromArgb(0x1C, l.R, l.G, l.B))); } };
+            MouseLeave += (_, __) => Hover.Fundo(_sobre, Brushes.Transparent);
             Click += (_, __) => tocar(Numero);
-            MouseRightButtonUp += (_, e) => { e.Handled = true; editar(Numero); };
+            MouseRightButtonUp += (_, e) => { e.Handled = true; menu(Numero); };
         }
 
         /// <summary>Acerta com o botão guardado. "Aceso": 1 tocando, menos se pausado, 0 fora da vez.</summary>
@@ -97,10 +103,17 @@ namespace Utilo.Addons.Sound
                 _aceso = aceso;
                 _toca.BeginAnimation(OpacityProperty, new DoubleAnimation(aceso, Hover.Duracao) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
-            if (b == _b) return;
-            _b = b;
-            Tag = b.Vazio ? "vazio" : null;
-            ToolTip = b.Vazio ? "Clique direito para configurar" : b.Audio == null ? b.Nome + "\nSem áudio: clique direito para configurar" : b.Nome;
+            if (b == _b && b.Quebrado == _quebrado) return;
+            _b = b; _quebrado = b.Quebrado;
+            _fundo = CorDoBotao.Ler(b.Cor);
+            _cor.Background = _fundo is { } f ? Tokens.Pincel(f) : null;
+            // o azul some numa cor parecida com ele: ali o contorno é o da letra
+            if (_fundo is { } c && CorDoBotao.Contraste(c, Cores.Da(Tokens.Acento)) < 1.7) _toca.BorderBrush = Tokens.Pincel(CorDoBotao.Letra(c));
+            else Cores.Pintar(_toca, Border.BorderBrushProperty, Tokens.Acento);
+            if (_fundo != null) _toca.Background = null; else Cores.Pintar(_toca, Border.BackgroundProperty, Color.FromArgb(0x1F, 0x4C, 0xC2, 0xFF));
+            Tag = b.Vazio ? "vazio" : _fundo != null ? "cor" : null;
+            const string Como = "Clique com o botão direito e escolha Editar";
+            ToolTip = b.Vazio ? Como : MidiaDoDeck.Sumiu(b.Audio) ? b.Nome + "\nO áudio não foi encontrado. " + Como : b.Audio == null ? b.Nome + "\nSem áudio. " + Como : b.Nome;
             if (b.Imagem != null && ImagensDoDeck.Pronta(b.Imagem) == null) { Desenhar(null); _ = Esperar(b); }
             else Desenhar(ImagensDoDeck.Pronta(b.Imagem));
         }
@@ -116,7 +129,8 @@ namespace Utilo.Addons.Sound
             _g.Children.Clear();
             if (_b.Vazio) { var mais = Kit.Glifo(Icone.Mais, 14); mais.Opacity = 0.45; _g.Children.Add(mais); return; }
             // sem texto escrito, a imagem fala sozinha; sem as duas coisas, o nome do arquivo
-            string texto = i == null ? _b.Nome : _b.Texto;
+            // e um botão só com a cor escolhida fica liso
+            string texto = i != null || _b.Texto == null && _b.Imagem == null && _b.Audio == null ? _b.Texto : _b.Nome;
             if (i != null)
             {
                 var q = Quadro(i, Raio, 8);
@@ -124,19 +138,27 @@ namespace Utilo.Addons.Sound
                 if (texto != null && i.Vazada) q.Margin = new Thickness(6, 5, 6, 27);
                 _g.Children.Add(q);
             }
+            Escrever(texto, i);
+            if (!_quebrado) return;
+            var falta = Kit.Glifo("\uE7BA", 10); falta.Foreground = Atencao;
+            _g.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), Background = Faixa, Margin = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = falta });
+        }
+
+        void Escrever(string texto, ImagensDoDeck.Imagem i)
+        {
             if (texto == null) return;
             var t = new TextBlock
             {
                 Text = texto, FontSize = 12, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 3, 7, 4),
             };
-            if (i == null) { t.TextWrapping = TextWrapping.Wrap; _g.Children.Add(t); return; }
+            if (i == null) { t.TextWrapping = TextWrapping.Wrap; if (_fundo is { } f) t.Foreground = Tokens.Pincel(CorDoBotao.Letra(f)); _g.Children.Add(t); return; }
             // por cima da imagem a faixa é sempre escura e a letra sempre branca, nos dois temas
             t.Foreground = Brushes.White;
             _g.Children.Add(new Border { Background = Faixa, CornerRadius = new CornerRadius(0, 0, Raio, Raio), VerticalAlignment = VerticalAlignment.Bottom, Child = t });
         }
 
-        static readonly Brush Faixa = Tokens.Pincel(Color.FromArgb(0xA6, 0, 0, 0));
+        static readonly Brush Faixa = Tokens.Pincel(Color.FromArgb(0xA6, 0, 0, 0)), Atencao = Tokens.Pincel(Color.FromRgb(0xF2, 0xC6, 0x61));
 
         /// <summary>A imagem com os cantos arredondados, sem esticar: as com transparência aparecem inteiras, as outras cobrem o lugar.</summary>
         internal static Border Quadro(ImagensDoDeck.Imagem i, double raio, double folga)

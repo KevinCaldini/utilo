@@ -62,6 +62,7 @@ namespace Utilo.Addons.Prateleira
                 SetWindowLong(h, -16, GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000));
                 _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
             };
+            SemSombra.Painel(this, Tokens.Cantos);
             MouseEnter += (s, e) => { _peek.Visibility = Visibility.Visible; global::Utilo.Addons.Hover.Fundo(_surface, Lighter(true)); Dispatcher.BeginInvoke(new Action(Place), System.Windows.Threading.DispatcherPriority.Loaded); };
             MouseLeave += (s, e) => { _peek.Visibility = Visibility.Collapsed; global::Utilo.Addons.Hover.Fundo(_surface, Lighter(false)); Dispatcher.BeginInvoke(new Action(Place), System.Windows.Threading.DispatcherPriority.Loaded); };
             MouseLeftButtonUp += (s, e) => Opened?.Invoke();
