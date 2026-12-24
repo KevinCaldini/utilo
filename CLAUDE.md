@@ -102,7 +102,7 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
 - O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
   cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
-  e o **Utilo Sound**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
+  e o **Utilo Sound** e o **Utilo Faixas**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
   sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
@@ -233,6 +233,35 @@ janela; o atalho fixado chama `Utilo.exe --open-utilo-sound`, que passa o pedido
 sai do desenho do catálogo (`node tools/icones/extensao.js sound src/Addons/Sound/Assets/utilo-sound.ico`; mudou lá, gere de novo)
 e é copiado para `%LocalAppData%\Utilo\assets\utilo-sound.ico`, porque o Explorador só lê arquivo de verdade. Não mande `WM_SETICON`
 nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WPF estoura uma conta.
+
+**Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
+`Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. Quem mexer nessas peças compila as **duas** extensões.
+- **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
+  de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
+- **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
+  menos as outras, então a soma das faixas devolve a música. Volume por faixa de 0 a 300% (`VolumeSlider`: o 100% fica no meio da barra); a soma passa sempre
+  pelo `Limitador`, tocando e exportando.
+- **Motor** (`Motor/`, `WorkerProcess`): a separação roda no `Utilo.Faixas.Motor.exe`, nunca no processo do Utilo. Motivo: o Utilo se reabre sozinho quando passa de
+  3 GB, e uma falha nativa do driver derrubaria tudo. O ONNX Runtime só é referenciado no projeto do motor. Fala por linhas na saída (`P`, `E`, `L`, `R`, `F`); a
+  entrada fechada encerra o processo. Morreu sem dizer `F`: no Automático recomeça no processador; nos outros, aviso com "Tentar novamente (modo CPU)".
+- **Recorte do modelo** (`Motor/ModelCut.cs`): os HT-Demucs em ONNX trazem a transformada de volta desenrolada, com mais de 3 GB de tabelas (era o `8007000E` da
+  DirectML e a memória que reabria o Utilo). O recorte tira essa parte na memória e o `Separator.cs` faz as transformadas. Os nomes dos três tensores são
+  destes arquivos: trocou o modelo, confira de novo contra o original.
+- **Onde roda** (`Preferencias.Motor`): `auto` (a placa e, se falhar, o processador), `gpu` (só a placa, com aviso se falhar) e `cpu`. 2 faixas tenta a placa com e sem
+  fusão de operações. O registro diz placa, memória dela, tamanho do pedaço, quem rodou e o motivo de cada troca.
+- **HT-Demucs nunca com a fusão da DirectML** (`Separador`, `funde: false`, que é `ep.dml.disable_graph_fusion`): com ela a placa responde **sem erro** e devolve ruído de até
+  100000 no lugar de som de até 1 (RTX 3050, ORT 1.24.4; nível de otimização e metacomandos não mudam nada). Sem ela bate com o processador (erro 0,0001), no mesmo tempo. "Rodou na
+  placa" não prova nada: confira os números contra o processador. Por isso `Demucs.Bate` confere, a cada pedaço, se a soma das faixas é a música, antes de gravar.
+- **Versão do cache** (`StemSeparationService.Versao`), por modo: mudou o som de um modo, suba a dele. As pastas da versão antiga são apagadas na separação seguinte.
+- **Edição não destrutiva**: corte e deslocamento só existem em `FaixasModel`; os arquivos das faixas nunca mudam. Exportar uma faixa leva a faixa inteira, no
+  volume dela; exportar a mixagem leva o que se ouve (sem a repetição A-B).
+- **Avanço das setas**: só 1, 10, 100 ou 1000 ms (`Preferencias.Passos`). A posição é contada em amostras, nunca em segundos arredondados.
+- **Modelos** (`ModelDownloadService`): nunca no pacote, no instalador ou no Git. Baixam no pedido, com SHA-256 conferido, para `%LocalAppData%\Utilo\Faixas\Modelos`;
+  o cache das separações fica ao lado, em `Cache`. São três: 2, 4 e 6 faixas (`Modos`). Só uma separação por vez (`StemSeparationService`).
+- **Pacotes**: NAudio e NVorbis na mesma versão do Sound (as duas vivem no mesmo processo). O alvo `PacoteEnxuto` tira a DirectML de depuração e põe as licenças;
+  trocou a versão de um pacote, troque o caminho lá e o `LICENCAS.txt`.
+- **Barra de tarefas**: identidade `Utilo.Faixas`, `--open-utilo-faixas` (tabela `Fixaveis` do `App.xaml.cs`), ícone de
+  `node tools/icones/extensao.js faixas src/Addons/Faixas/Assets/utilo-faixas.ico`.
 
 | Token | Valor |
 |---|---|

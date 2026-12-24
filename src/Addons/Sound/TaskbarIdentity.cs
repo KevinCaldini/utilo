@@ -10,22 +10,21 @@ using System.Windows.Threading;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// O Utilo Sound na barra de tarefas como um programa próprio: ícone, nome, grupo separado do Utilo e, fixado, um atalho que
-    /// abre direto a mesa. O ícone é o do catálogo (tools/icones/extensao.js) e vem dentro da DLL.
+    /// A mesa na barra de tarefas como um programa próprio: ícone, nome, grupo separado do Utilo e, fixado, um atalho que abre direto
+    /// a janela. O ícone é o do catálogo (tools/icones/extensao.js) e vem dentro da DLL. Quem ela é (Id, Argumento, Nome e Icone) cada
+    /// extensão diz no seu lado da classe: SoundIdentity.cs aqui, FaixasIdentity.cs no Utilo Faixas.
     /// </summary>
-    sealed class NaBarraDeTarefas : IDisposable
+    sealed partial class NaBarraDeTarefas : IDisposable
     {
-        public const string Id = "Utilo.Sound", Argumento = "--open-utilo-sound", Nome = "Utilo Sound";
-
         /// <summary>
         /// O atalho fixado é do Explorador, que só lê ícone de um arquivo de verdade, também com o Utilo fechado: fica fora da pasta
         /// da extensão, que troca a cada atualização.
         /// </summary>
-        public static readonly string Arquivo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "assets", "utilo-sound.ico");
+        public static readonly string Arquivo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "assets", Icone);
 
         static readonly Lazy<byte[]> _ico = new(() =>
         {
-            using var s = typeof(NaBarraDeTarefas).Assembly.GetManifestResourceStream("utilo-sound.ico");
+            using var s = typeof(NaBarraDeTarefas).Assembly.GetManifestResourceStream(Icone);
             var b = new byte[s.Length];
             s.ReadExactly(b);
             return b;

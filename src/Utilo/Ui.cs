@@ -131,7 +131,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -296,6 +296,13 @@ namespace Utilo
                         case "sound": // o dial gira até o mínimo e o máximo, e o líquido desce e sobe junto com ele
                             Keys(Part(3, 10, 10.2).r, RotateTransform.AngleProperty, (0, 0), (260, -120), (640, 92), (900, 0));
                             Keys(Part(2, 10, 15.8).s, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.4), (680, 1.2), (960, 1));
+                            break;
+                        case "faixas": // cada faixa desliza para o lado e volta para o lugar, uma depois da outra
+                            for (int i = 1; i < canvas.Children.Count; i++)
+                            {
+                                double d = (i - 1) * 70, lado = i % 2 == 1 ? 1.9 : -1.9;
+                                Keys(Part(i, 10, 10).m, TranslateTransform.XProperty, (0, 0), (d, 0), (d + 190, lado), (d + 430, 0));
+                            }
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));

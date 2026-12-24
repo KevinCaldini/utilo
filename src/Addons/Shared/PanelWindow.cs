@@ -40,6 +40,8 @@ namespace Utilo.Addons
         public bool Centralizado { get; set; }
         /// <summary>Preso pela pessoa (alfinete): perder o foco não fecha.</summary>
         public bool Fixo { get; set; }
+        /// <summary>Janela de outro programa que pode ficar na frente sem fechar o painel (ex.: o Explorador, de onde se arrasta um arquivo).</summary>
+        public Func<IntPtr, bool> Tolera { get; set; }
         readonly bool _solta, _mica;
 
         public PanelWindow() : this(false) { }
@@ -291,6 +293,7 @@ namespace Utilo.Addons
         // uma janelinha nossa (lista suspensa, escolher arquivo) na frente não conta como perder o foco
         bool OwnsWindow(IntPtr h)
         {
+            if (Tolera?.Invoke(h) == true) return true;
             GetWindowThreadProcessId(h, out uint pid);
             return pid == (uint)Environment.ProcessId && GetWindow(h, 4 /*GW_OWNER*/) == Handle;
         }

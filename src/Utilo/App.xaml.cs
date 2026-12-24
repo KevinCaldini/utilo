@@ -20,8 +20,14 @@ namespace Utilo
         const string FlyoutMutex = "Local\\Utilo.Flyout.5C1E";
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
-        // o atalho do Utilo Sound fixado na barra de tarefas (o argumento é escrito pela extensão: TaskbarIdentity.cs)
-        const string SoundArg = "--open-utilo-sound", SoundEvent = "Local\\Utilo.Sound.Abrir.5C1E";
+        // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
+        // SoundIdentity.cs e FaixasIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        sealed record Fixavel(string Id, string Arg, string Evento);
+        static readonly Fixavel[] Fixaveis =
+        {
+            new("sound", "--open-utilo-sound", "Local\\Utilo.Sound.Abrir.5C1E"),
+            new("faixas", "--open-utilo-faixas", "Local\\Utilo.Faixas.Abrir.5C1E"),
+        };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -100,14 +106,14 @@ namespace Utilo
             bool fresh = args.Remove("--fresh");
             bool tray = args.Remove("--tray") | args.Remove("--agent");
             bool restart = args.Remove("--restart");
-            bool sound = args.Remove(SoundArg);
+            var fixavel = Fixaveis.FirstOrDefault(f => args.Remove(f.Arg));
             string page = null;
             int hi = args.IndexOf("--hub");
             if (hi >= 0) { if (hi + 1 < args.Count) { page = args[hi + 1]; args.RemoveAt(hi + 1); } args.RemoveAt(hi); }
             var paths = ReadPaths(args);
 
             // sem arquivos: é o Utilo de sempre, que fica na bandeja
-            if (paths.Count == 0) { RunResident(!tray && !sound, restart, page, sound); return; }
+            if (paths.Count == 0) { RunResident(!tray && fixavel == null, restart, page, fixavel); return; }
 
             // com arquivos (botão direito > Quem está usando?): painel só para isso
             _mutex = new Mutex(true, FlyoutMutex, out bool created);
@@ -235,7 +241,7 @@ namespace Utilo
 
         public AddonHost Host => _host;
 
-        void RunResident(bool showNow, bool restart, string page, bool sound)
+        void RunResident(bool showNow, bool restart, string page, Fixavel fixavel)
         {
             _mutex = new Mutex(true, ResidentMutex, out bool created);
             if (!created && restart)
@@ -247,7 +253,7 @@ namespace Utilo
             {
                 // já está rodando: só pede para abrir a janela
                 if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                if (sound) PedirSound();
+                if (fixavel != null) PedirFixavel(fixavel);
                 Shutdown();
                 return;
             }
@@ -271,9 +277,12 @@ namespace Utilo
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
             new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => ShowHub(null))); }) { IsBackground = true }.Start();
 
-            _abrirSound = sound;
-            var abrirSound = new EventWaitHandle(false, EventResetMode.AutoReset, SoundEvent);
-            new Thread(() => { while (abrirSound.WaitOne()) Dispatcher.BeginInvoke(new Action(AbrirSound)); }) { IsBackground = true }.Start();
+            _abrirDepois = fixavel;
+            foreach (var f in Fixaveis)
+            {
+                var aviso = new EventWaitHandle(false, EventResetMode.AutoReset, f.Evento);
+                new Thread(() => { while (aviso.WaitOne()) Dispatcher.BeginInvoke(new Action(() => AbrirFixavel(f))); }) { IsBackground = true }.Start();
+            }
 
             CreateTray();
             SetupUpdates();
@@ -301,32 +310,32 @@ namespace Utilo
             Addon.Settling = false;
             _hub?.CatalogChanged();
             ApplySettings();
-            if (_abrirSound) { _abrirSound = false; AbrirSound(); }
+            if (_abrirDepois is { } f) { _abrirDepois = null; AbrirFixavel(f); }
             await Addon.RefreshCatalogAsync();
         }
 
-        // ---------------- o Utilo Sound fixado na barra de tarefas ----------------
+        // ---------------- extensões fixadas na barra de tarefas (Utilo Sound e Utilo Faixas) ----------------
 
-        bool _abrirSound;
+        Fixavel _abrirDepois;
 
-        /// <summary>Abre (ou traz para a frente) a mesa. Com as extensões ainda carregando, abre assim que terminarem.</summary>
-        void AbrirSound()
+        /// <summary>Abre (ou traz para a frente) a janela da extensão. Com as extensões ainda carregando, abre assim que terminarem.</summary>
+        void AbrirFixavel(Fixavel f)
         {
-            if (Addon.Settling) { _abrirSound = true; return; }
+            if (Addon.Settling) { _abrirDepois = f; return; }
             // removida, ou de fora por segurança: a janela do Utilo mostra o que houve
-            if (Addon.Find("sound") is not { } a || !LaunchAddon(a)) ShowHub("meusapps");
+            if (Addon.Find(f.Id) is not { } a || !LaunchAddon(a)) ShowHub("meusapps");
         }
 
         /// <summary>O Utilo já está aberto: passa o pedido (e o direito de vir para a frente) e sai.</summary>
-        static void PedirSound()
+        static void PedirFixavel(Fixavel f)
         {
             AllowSetForegroundWindow(-1);
             // ele pode ter acabado de começar: o aviso só existe alguns instantes depois
             try
             {
                 for (int i = 0; i < 40; i++, Thread.Sleep(100))
-                    if (EventWaitHandle.TryOpenExisting(SoundEvent, out var ev)) { using (ev) ev.Set(); return; }
-                Log.Write("abrir o Utilo Sound: o Utilo aberto não respondeu");
+                    if (EventWaitHandle.TryOpenExisting(f.Evento, out var ev)) { using (ev) ev.Set(); return; }
+                Log.Write("abrir " + f.Id + ": o Utilo aberto não respondeu");
             }
             catch (UnauthorizedAccessException ex) { global::Utilo.Addons.Falha.Registrar(ex); }   // aberto como administrador
         }

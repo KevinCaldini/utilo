@@ -24,6 +24,9 @@ namespace Utilo.Addons.Sound
         double _alvo;
         long _soltou = -10000;
 
+        // a HoverBorder guarda a cor que está mostrando e não percebe a troca do tema sozinha
+        static readonly DependencyProperty TemaProperty = DependencyProperty.Register("Tema", typeof(object), typeof(BarraDeTempo), new PropertyMetadata(null, (d, _) => ((BarraDeTempo)d).Acender()));
+
         /// <summary>A pessoa escolheu um ponto, em segundos.</summary>
         public event Action<double> Ir;
         /// <summary>O ponto à mostra agora: o do som ou, arrastando, o do mouse.</summary>
@@ -37,6 +40,7 @@ namespace Utilo.Addons.Sound
             Children.Add(Cores.Pintar(new Border { CornerRadius = new CornerRadius(Risco / 2), Height = Risco }, Border.BackgroundProperty, Color.FromArgb(0x2C, 0xFF, 0xFF, 0xFF)));
             Children.Add(_cheio); Children.Add(_bola);
             SizeChanged += (_, __) => { _parte = -1; Desenhar(); };
+            SetResourceReference(TemaProperty, Cores.TemaDaVez);
         }
 
         /// <summary>Onde o som está. Duração zero: ainda não se sabe o tamanho, e a barra não recebe cliques.</summary>
