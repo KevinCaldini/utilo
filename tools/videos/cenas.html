@@ -988,6 +988,58 @@ SC.sound={dur:8.4,cam:[640,330,1.0],build(){
   caps(t,[[.15,2.75,'Microfone, programas e saídas em um painel só'],[2.9,4.85,'Um clique manda para o microfone virtual'],[5.0,8.25,'Gire qualquer dial com a roda do mouse']]);
 }};
 
+// ---------- Utilo Faixas: a música vira quatro faixas, mudo na voz e o corte de uma ponta ----------
+const FX={
+  // ondas inventadas, sempre as mesmas: uma altura a cada 3 px
+  sorte(n){const x=Math.sin(n*127.1+n*n*.013)*43758.5453;return x-Math.floor(x);},
+  alt:[
+    i=>{const f=Math.sin(i*.045)+.55*Math.sin(i*.013+1);return f<-.35?.02:(.42+.4*FX.sorte(i))*(.75+.25*Math.sin(i*.31));},
+    i=>{const b=i%9;return b===0?.75+.25*FX.sorte(i):b===1?.42:b===4?.3+.2*FX.sorte(i):.05;},
+    i=>.2+.16*Math.abs(Math.sin(i*.09))+.07*FX.sorte(i+7),
+    i=>.24+.26*FX.sorte(i+31)*(.6+.4*Math.sin(i*.05))],
+  onda(k,x,y,w,h,cor,op,junta=0){let d='';const n=Math.floor(w/3);for(let i=0;i<n;i++){const a=FX.alt[k](i),tudo=Math.min(1,.35+.6*Math.max(FX.alt[0](i),FX.alt[1](i)*.9)),v=lerp(a,tudo,junta)*h*.43+.5;d+=`M${(x+i*3+1.5).toFixed(1)},${(y+h/2-v).toFixed(1)}v${(v*2).toFixed(1)}`;}return `<path d="${d}" stroke="${cor}" stroke-width="2.6" opacity="${op}"/>`;},
+  tx:(x,y,s,t=12,c='#F2F2F2',a='start',p=400)=>`<text x="${x}" y="${y}" font-size="${t}" fill="${c}" text-anchor="${a}" font-weight="${p}" style="font-variant-numeric:tabular-nums">${s}</text>`,
+  bt:(x,y,w,h,s,on=0,sob=0)=>`<rect x="${x+.5}" y="${y+.5}" width="${w-1}" height="${h-1}" rx="4" fill="${on>.5?'#4CC2FF':`rgba(255,255,255,${.06+.07*sob})`}" stroke="#ffffff1a"/>${s?FX.tx(x+w/2,y+h/2+4,s,11.5,on>.5?'#000':'#F2F2F2','middle',600):''}`,
+  tempo(s){const m=Math.floor(s/60),r=s-m*60;return `${String(m).padStart(2,'0')}:${String(Math.floor(r)).padStart(2,'0')},${String(Math.floor(r%1*1000)).padStart(3,'0')}`;},
+  faixas:[['Voz','#4CC2FF'],['Bateria','#FF9F45'],['Baixo','#5FD38D'],['Outros','#B48CFF']],
+};
+SC.faixas={dur:9,cam:[640,330,1.0],build(){
+  $('scene').innerHTML=`<div class="fly" style="left:190px;top:58px;width:900px;height:566px;border-radius:4px;background:rgba(27,32,48,.985);box-shadow:0 0 8px rgba(0,0,0,.16)"><svg id="fxs" width="900" height="566" style="font-family:inherit"></svg></div>`;
+},render(t){
+  const F=FX,X=190,Y=58,L=182,W=694,T0=170,R=92;       // L: começo das ondas; T0: topo da primeira faixa; R: altura de cada uma
+  const volta=E(P(t,8.2,8.8)),abre=E(P(t,.7,1.7))*(1-volta);       // 0: uma onda só; 1: as quatro separadas
+  const mudo=t>3.15&&t<8.0?1:0,mu=E(P(t,3.15,3.35))*(1-E(P(t,7.9,8.1)));
+  const corte=190*E(P(t,5.4,6.6))*(1-E(P(t,7.7,8.1))),sel=E(P(t,5.05,5.2))*(1-E(P(t,7.7,7.9)));
+  const K=[[0,700,610],[2.2,700,610],[2.9,X+36,Y+T0+61],[4.2,X+36,Y+T0+61],[4.95,X+L+4,Y+T0+R+46],[5.35,X+L+4,Y+T0+R+46],[6.6,X+L+194,Y+T0+R+46],[7.3,X+L+194,Y+T0+R+46],[9,700,610]];
+  const [cx,cy]=t>=5.35&&t<=6.6?[X+L+4+190*E(P(t,5.4,6.6)),Y+T0+R+46]:curPath(t,K);setCur(cx,cy,press(t,[3.12,5.05]));
+  const seg=41.2+t,px=L+22+(seg-20)*17.2;            // a mesma escala da régua
+  let s=`<path d="M0,0H900V42H0Z" fill="#ffffff16"/><path d="M0,41.500H900" stroke="#ffffff18"/>${F.tx(450,26,'Utilo Faixas',14.5,'#FFF','middle',600)}
+  <circle cx="26" cy="21" r="5.500" fill="none" stroke="#F2F2F2" stroke-width="2.400" stroke-dasharray="2.600 1.720"/><circle cx="26" cy="21" r="4" fill="none" stroke="#F2F2F2"/>
+  <path d="M802,16h8v8h-8z M806,16v-2.500h6.500v6.500h-2.500 M832,21h9 M864,17l8,8 M872,17l-8,8" stroke="#E0E0E0" stroke-width="1.200" fill="none"/>
+  <rect x="12.500" y="54.500" width="875" height="64" rx="8" fill="#ffffff0c" stroke="#ffffff17"/>${F.tx(28,81,'minha música.mp3',12.5,'#F2F2F2','start',600)}${F.tx(28,102,F.tempo(seg)+' / 03:45,000',11.5,'#A8A8A8')}`;
+  s+=F.bt(388,69,34,34,'')+F.bt(428,66,44,40,'')+F.bt(478,69,34,34,'')+`<path d="M404,81l-6,5l6,5z M412,81l-6,5l6,5z M488,81l6,5l-6,5z M496,81l6,5l-6,5z" fill="#F2F2F2"/><path d="M446,79v14 M454,79v14" stroke="#F2F2F2" stroke-width="2.400"/>`;
+  s+=F.bt(668,70,66,32,'2 faixas',1-abre)+F.bt(736,70,66,32,'4 faixas',abre)+F.bt(810,70,66,32,'Exportar');
+  s+=`<rect x="12.500" y="130.500" width="875" height="409" rx="8" fill="#ffffff0c" stroke="#ffffff17"/>${F.tx(96,157,F.tempo(seg),17,'#FFF','middle',600)}<path d="M12,169.500H888 M${L-.5},130V539" stroke="#ffffff14"/>`;
+  for(let i=0;i<8;i++){const x=L+8+i*86;s+=F.tx(x+14,150,`0:${String(20+i*5).padStart(2,'0')}`,10.500,'#A8A8A8','middle');for(let j=0;j<5;j++)s+=`<path d="M${x+14+j*17.2},${j?164:160}V169" stroke="#ffffff${j?'30':'70'}"/>`;}
+  F.faixas.forEach(([n,c],k)=>{
+    const y=lerp(T0+R*1.5,T0+k*R,abre),op=clamp(abre*2-.4),calada=k===0?1-.68*mu:1,cort=k===1?corte:0,esc=k===1?sel:0;
+    if(k)s+=`<path d="M12,${T0+k*R+.5}H888" stroke="#ffffff14" opacity="${op}"/>`;
+    if(esc)s+=`<rect x="13" y="${y+1}" width="${L-14}" height="${R-1}" fill="rgba(255,255,255,${.08*esc})"/><rect x="15" y="${y+34}" width="3" height="24" rx="1.500" fill="#4CC2FF" opacity="${esc}"/>`;
+    s+=`<g opacity="${op}"><circle cx="34" cy="${y+30}" r="5" fill="${c}"/>${F.tx(48,y+34,n,12.5,'#F2F2F2','start',600)}${F.bt(24,y+50,24,22,'M',k===0?mudo:0,k===0&&t>2.8&&t<4.4?1:0)}${F.bt(52,y+50,24,22,'S')}<path d="M88,${y+61}H162" stroke="#ffffff2c" stroke-width="3" stroke-linecap="round"/><path d="M88,${y+61}H148" stroke="#E2E2E2" stroke-width="3" stroke-linecap="round"/><circle cx="148" cy="${y+61}" r="5" fill="#E2E2E2"/></g>`;
+    if(k&&abre<.02)return;
+    const cor=abre<.02?'#D8DCE6':c;
+    s+=`<g opacity="${k?clamp(abre*1.6):1}"><rect x="${L+cort+.5}" y="${y+5.5}" width="${W-cort-1}" height="${R-11}" rx="4" fill="${cor}" fill-opacity="${(.11+.07*esc)*calada}" stroke="${cor}" stroke-opacity="${(.3+.5*esc)*calada}"/>`;
+    s+=`<clipPath id="fa${k}"><rect x="${L}" y="${y}" width="${cort}" height="${R}"/></clipPath><clipPath id="fb${k}"><rect x="${L+cort}" y="${y}" width="${W-cort}" height="${R}"/></clipPath>`;
+    if(cort>.5)s+=`<g clip-path="url(#fa${k})">${F.onda(k,L,y+5,W,R-10,cor,.22)}</g>`;
+    s+=`<g clip-path="url(#fb${k})">${F.onda(k,L,y+5,W,R-10,cor,.92*calada,1-abre)}</g>`;
+    if(esc)s+=`<rect x="${L+cort}" y="${y+6}" width="6" height="${R-12}" rx="3" fill="#FFF" opacity="${esc}"/><rect x="${L+W-6}" y="${y+6}" width="6" height="${R-12}" rx="3" fill="${c}" opacity="${esc}"/>`;
+    s+='</g>';
+  });
+  s+=`<path d="M${px},168V${T0+4*R}" stroke="#FFF" stroke-width="1.600"/><path d="M${px-6.5},153a3,3 0 0 1 3,-3h7a3,3 0 0 1 3,3v10a6.500,6.500 0 0 1 -13,0z" fill="#FFF"/>`;
+  $('fxs').innerHTML=s;
+  caps(t,[[.1,2.7,'Separe qualquer música em faixas, no seu PC'],[2.85,4.85,'Tire a voz ou ouça só um instrumento'],[5.0,8.1,'Corte e mova cada faixa sem perder nada']]);
+}};
+
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}
 </script>

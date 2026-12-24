@@ -7,23 +7,25 @@ using System.Windows.Media.Animation;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// Gaveta que entra pela direita por cima dos cartões: título, "Fechar" e o conteúdo de quem herda. A tela garante que só
-    /// uma fica aberta por vez.
+    /// Gaveta que entra pela direita (ou pela esquerda, se o botão dela está lá) por cima dos cartões: título, "Fechar" e o
+    /// conteúdo de quem herda. A tela garante que só uma fica aberta por vez.
     /// </summary>
     abstract class Gaveta : Border
     {
         const double Largo = 316;
-        readonly TranslateTransform _t = new(Largo, 0);
+        readonly double _fora;
+        readonly TranslateTransform _t;
 
         /// <summary>A pessoa fechou pelo X de dentro.</summary>
         public event Action Fechou;
         public bool Aberta { get; private set; }
 
-        protected Gaveta()
+        protected Gaveta(bool esquerda = false)
         {
-            Width = Largo; HorizontalAlignment = HorizontalAlignment.Right; Visibility = Visibility.Collapsed;
+            _t = new TranslateTransform(_fora = esquerda ? -Largo : Largo, 0);
+            Width = Largo; HorizontalAlignment = esquerda ? HorizontalAlignment.Left : HorizontalAlignment.Right; Visibility = Visibility.Collapsed;
             Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
-            BorderThickness = new Thickness(1, 1, 0, 0); CornerRadius = new CornerRadius(8, 0, 0, 0);
+            BorderThickness = new Thickness(esquerda ? 0 : 1, 1, esquerda ? 1 : 0, 0); CornerRadius = new CornerRadius(esquerda ? 0 : 8, esquerda ? 8 : 0, 0, 0);
             RenderTransform = _t;
         }
 
@@ -50,7 +52,7 @@ namespace Utilo.Addons.Sound
             // trocando uma gaveta pela outra, a que entra passa por cima da que sai
             Panel.SetZIndex(this, sim ? 1 : 0);
             if (sim) { Visibility = Visibility.Visible; Abrindo(); }
-            var a = new DoubleAnimation(sim ? 0 : Largo, TimeSpan.FromMilliseconds(sim ? Tokens.Abrir : Tokens.Fechar)) { EasingFunction = new CubicEase { EasingMode = sim ? EasingMode.EaseOut : EasingMode.EaseIn } };
+            var a = new DoubleAnimation(sim ? 0 : _fora, TimeSpan.FromMilliseconds(sim ? Tokens.Abrir : Tokens.Fechar)) { EasingFunction = new CubicEase { EasingMode = sim ? EasingMode.EaseOut : EasingMode.EaseIn } };
             if (!sim) a.Completed += (_, __) => { if (!Aberta) Visibility = Visibility.Collapsed; };
             _t.BeginAnimation(TranslateTransform.XProperty, a);
         }

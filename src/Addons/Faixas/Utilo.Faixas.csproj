@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Faixas</RootNamespace>
+    <AssemblyName>Utilo.Faixas</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <!-- as peças de tela do Utilo Sound: a mesma aparência nas duas mesas, sem copiar código. Nada do som dele vem junto -->
+    <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
+    <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
+    <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
+    <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="FaixasTheme.xaml" LogicalName="FaixasTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-faixas.ico" LogicalName="utilo-faixas.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- NAudio e NVorbis: as mesmas versões do Utilo Sound. As duas extensões vivem no mesmo processo, que só carrega uma de cada -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- tom e velocidade (LGPL 2.1), em código gerenciado -->
+    <PackageReference Include="SoundTouch.Net" Version="2.3.2" />
+    <!-- roda os modelos de IA na placa de vídeo (DirectML) ou no processador. Os modelos em si não vão no pacote: ModelDownloadService -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+  </ItemGroup>
+  <!-- o pacote do ONNX Runtime traz a DirectML de depuração, símbolos e a biblioteca de compilar: nada disso roda no PC de quem usa.
+       As licenças de terceiros vão junto, ao lado das DLLs -->
+  <Target Name="PacoteEnxuto" AfterTargets="Publish">
+    <ItemGroup>
+      <Sobra Include="$(PublishDir)DirectML.Debug.*;$(PublishDir)*.pdb;$(PublishDir)*.lib" />
+    </ItemGroup>
+    <Delete Files="@(Sobra)" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ml.onnxruntime.directml\1.24.4\LICENSE" DestinationFiles="$(PublishDir)licencas\onnxruntime.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ml.onnxruntime.directml\1.24.4\ThirdPartyNotices.txt" DestinationFiles="$(PublishDir)licencas\onnxruntime-terceiros.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ai.directml\1.15.4\LICENSE.txt" DestinationFiles="$(PublishDir)licencas\directml.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ai.directml\1.15.4\ThirdPartyNotices.txt" DestinationFiles="$(PublishDir)licencas\directml-terceiros.txt" />
+    <Copy SourceFiles="LICENCAS.txt" DestinationFolder="$(PublishDir)licencas" />
+    <Copy SourceFiles="$(NuGetPackageRoot)soundtouch.net\2.3.2\LICENSE\LICENSE" DestinationFiles="$(PublishDir)licencas\soundtouch.txt" />
+  </Target>
+</Project>

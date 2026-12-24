@@ -1,0 +1,14 @@
+Utilo Faixas: programas e modelos de terceiros
+
+No pacote da extensão
+- SoundTouch.Net 2.3.2 (tom e velocidade), de Olli Parviainen e Olaf Woudenberg. Licença LGPL 2.1, texto em soundtouch.txt.
+  A biblioteca vai sem alterações, na SoundTouch.Net.dll, e pode ser trocada por outra versão compatível.
+  Código-fonte: https://github.com/owoudenberg/soundtouch.net (versão 2.3.2)
+- ONNX Runtime 1.24.4, da Microsoft. Licença MIT, texto em onnxruntime.txt e onnxruntime-terceiros.txt.
+- DirectML 1.15.4, da Microsoft. Termos em directml.txt e directml-terceiros.txt.
+- NAudio, de Mark Heath e colaboradores. Licença MIT. https://github.com/naudio/NAudio
+- NVorbis, de Andrew Ward. Licença MIT. https://github.com/NVorbis/NVorbis
+
+Baixados só quando a pessoa pede (não vão no pacote nem no instalador)
+- HT-Demucs (4 faixas), da Meta. Licença MIT. https://github.com/facebookresearch/demucs
+- UVR-MDX-NET 9482 (2 faixas), do projeto Ultimate Vocal Remover. https://github.com/Anjok07/ultimatevocalremovergui

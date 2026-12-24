@@ -40,16 +40,21 @@ namespace Utilo.Addons
         public bool Centralizado { get; set; }
         /// <summary>Preso pela pessoa (alfinete): perder o foco não fecha.</summary>
         public bool Fixo { get; set; }
+        /// <summary>Janela de outro programa que pode ficar na frente sem fechar o painel (ex.: o Explorador, de onde se arrasta um arquivo).</summary>
+        public Func<IntPtr, bool> Tolera { get; set; }
         readonly bool _solta, _mica;
+        readonly int _cantos;
 
         public PanelWindow() : this(false) { }
 
         /// <param name="solta">Janela solta, com botão na barra de tarefas (minimiza e restaura): não desce ao perder o foco
         /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
         /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do acrílico com véu.</param>
-        public PanelWindow(bool solta, bool mica = false)
+        /// <param name="cantos">Os cantos do Windows, que trazem a sombra junto (<see cref="Tokens.Cantos"/>). Sem dizer: os grandes no
+        /// Mica e os pequenos no resto.</param>
+        public PanelWindow(bool solta, bool mica = false, int? cantos = null)
         {
-            _solta = solta; _mica = mica;
+            _solta = solta; _mica = mica; _cantos = cantos ?? (mica ? Tokens.CantosGrandes : Tokens.Cantos);
             WindowStyle = WindowStyle.SingleBorderWindow;
             AllowsTransparency = false;
             Background = Brushes.Transparent;
@@ -75,7 +80,7 @@ namespace Utilo.Addons
                 var h = new WindowInteropHelper(this).Handle;
                 if (!solta) SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
                 ApplyBackdrop(h);
-                SemSombra.Painel(this, _mica ? Tokens.CantosGrandes : Tokens.Cantos);
+                SemSombra.Painel(this, _cantos);
                 // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
                 RenderKit.AplicarModo(this);
             };
@@ -291,6 +296,7 @@ namespace Utilo.Addons
         // uma janelinha nossa (lista suspensa, escolher arquivo) na frente não conta como perder o foco
         bool OwnsWindow(IntPtr h)
         {
+            if (Tolera?.Invoke(h) == true) return true;
             GetWindowThreadProcessId(h, out uint pid);
             return pid == (uint)Environment.ProcessId && GetWindow(h, 4 /*GW_OWNER*/) == Handle;
         }
@@ -433,7 +439,7 @@ namespace Utilo.Addons
             try
             {
                 int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int cantos = _mica ? Tokens.CantosGrandes : Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref cantos, 4);
+                int cantos = _cantos; DwmSetWindowAttribute(h, 33, ref cantos, 4);
                 if (Environment.OSVersion.Version.Build >= 22621)
                 {
                     var src = HwndSource.FromHwnd(h);

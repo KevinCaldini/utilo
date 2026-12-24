@@ -234,6 +234,22 @@ sai do desenho do catálogo (`node tools/icones/extensao.js sound src/Addons/Sou
 e é copiado para `%LocalAppData%\Utilo\assets\utilo-sound.ico`, porque o Explorador só lê arquivo de verdade. Não mande `WM_SETICON`
 nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WPF estoura uma conta.
 
+**Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
+`Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. Quem mexer nessas peças compila as **duas** extensões.
+- **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica, com
+  `Tokens.Cantos` (3). Escondida, pausa a música; a separação em andamento continua.
+- **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
+  menos as outras, então a soma das faixas devolve a música.
+- **Edição não destrutiva**: corte e deslocamento só existem em `FaixasModel`; os arquivos das faixas nunca mudam. Exportar uma faixa leva a faixa inteira, exportar
+  a mixagem leva o que se ouve (sem a repetição A-B).
+- **Avanço das setas**: só 1, 10, 100 ou 1000 ms (`Preferencias.Passos`). A posição é contada em amostras, nunca em segundos arredondados.
+- **Modelos** (`ModelDownloadService`): nunca no pacote, no instalador ou no Git. Baixam no pedido, com SHA-256 conferido, para `%LocalAppData%\Utilo\Faixas\Modelos`;
+  o cache das separações fica ao lado, em `Cache`. DirectML primeiro, processador se a placa falhar. Só uma separação por vez (`StemSeparationService`).
+- **Pacotes**: NAudio e NVorbis na mesma versão do Sound (as duas vivem no mesmo processo). O alvo `PacoteEnxuto` tira a DirectML de depuração e põe as licenças;
+  trocou a versão de um pacote, troque o caminho lá e o `LICENCAS.txt`.
+- **Barra de tarefas**: identidade `Utilo.Faixas`, `--open-utilo-faixas` (tabela `Fixaveis` do `App.xaml.cs`), ícone de
+  `node tools/icones/extensao.js faixas src/Addons/Faixas/Assets/utilo-faixas.ico`.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
