@@ -5,14 +5,17 @@
 #   UTILO_CERT       caminho do .pfx, guardado fora da pasta do projeto
 #   UTILO_CERT_PASS  senha do .pfx
 # Use ./build.sh --teste [nome.exe] para incluir as extensões (e o catálogo) dentro do instalador.
+# Use --so-utilo quando nenhuma extensão mudou: aproveita os pacotes já publicados (lancamento/extensoes), com os mesmos
+# hashes do catálogo. Empacotar de novo a mesma versão daria outro hash, e o Utilo recusaria o pacote.
 # Use --sem-assinatura só para testar no próprio PC: o Windows recusa o pacote sem assinatura, então o Utilo fica apenas
 # em "Mostrar mais opções". Só funciona junto com --teste.
 set -euo pipefail
-TESTE=; NAME=; ASSINAR=1
+TESTE=; NAME=; ASSINAR=1; SO_UTILO=
 while [ $# -gt 0 ]; do
   case "$1" in
     --teste) TESTE=1; case "${2:-}" in ""|--*) ;; *) NAME=$2; shift ;; esac ;;
     --sem-assinatura) ASSINAR= ;;
+    --so-utilo) SO_UTILO=1 ;;
     *) echo "Opção desconhecida: $1" >&2; exit 2 ;;
   esac
   shift
@@ -48,6 +51,13 @@ rm -rf publish && mkdir -p publish/complementos publish/extensoes
 # cada extensão tem a própria versão (<Version> do .csproj dela); o catálogo é acertado antes de entrar no Utilo
 EXTS=$(python3 tools/catalogo.py)
 
+if [ -n "$SO_UTILO" ]; then
+  python3 tools/catalogo.py --conferir lancamento/extensoes
+  while read -r id dir ver; do
+    cp "lancamento/extensoes/Utilo-$id-$ver.zip" publish/extensoes/
+    cp "lancamento/extensoes/Utilo-$id-$ver.zip" "publish/complementos/Utilo-$id.zip"
+  done <<< "$EXTS"
+else
 # o supressor de ruído do Utilo Sound, que vai no pacote dele
 ./terceiros/rnnoise/construir.sh
 
@@ -61,6 +71,7 @@ while read -r id dir ver; do
   cp "publish/complementos/Utilo-$id.zip" "publish/extensoes/Utilo-$id-$ver.zip"
   rm -rf "$out"
 done <<< "$EXTS"
+fi
 # o peso e o SHA-256 de cada pacote entram no catálogo antes de ele ir para dentro do Utilo. O catálogo do repositório é
 # o que os Utilos instalados leem do GitHub e só pode ter os hashes do que está publicado: teste não mexe nele. Na versão
 # de verdade ele muda, e os pacotes de publish/extensoes vão para lancamento/extensoes no mesmo commit.

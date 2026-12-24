@@ -35,6 +35,7 @@ namespace Utilo
         async Task UpdateOne(Addon a, Button b, TextBlock status)
         {
             void Label(string t) { if (b?.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = t; }
+            if (_todosEstado != null) { Toast("As extensões já estão sendo atualizadas."); return; }
             if (b != null) b.IsEnabled = false;
             Label("Baixando...");
             var err = await _app.UpdateAddon(a);
@@ -81,7 +82,7 @@ namespace Utilo
                 return Page("Meus Apps", list);
             }
             foreach (var (cat, itens) in Categoria.Agrupar(mine)) list.Children.Add(Folder(cat, itens));
-            return Page("Meus Apps", list);
+            return Page("Meus Apps", list, UpdateAllButton("Atualizar todos"));
         }
 
         /// <summary>Pasta de uma categoria: o retângulo abre e fecha para baixo mostrando as extensões dela.</summary>
@@ -574,8 +575,7 @@ namespace Utilo
                 n.Margin = new Thickness(0, 2, 12, 0);
                 names.Children.Add(n);
                 eg.Children.Add(names);
-                var all = Ui.Button("Atualizar tudo", "\uE896", "accent");
-                all.Click += async (_, __) => await UpdateAll(all);
+                var all = UpdateAllButton("Atualizar todos");
                 Grid.SetColumn(all, 1); eg.Children.Add(all);
                 sp.Children.Add(Ui.Card(eg));
             }
@@ -728,24 +728,64 @@ namespace Utilo
             finally { _checking = false; if (_page == "config") Refresh(); }
         }
 
-        async Task UpdateAll(Button b)
+        /// <summary>O que o "Atualizar todos" está fazendo agora (null: parado). Vale para a janela nova quando o tema troca no meio.</summary>
+        static string _todosEstado;
+        Button _todosBtn;
+
+        /// <summary>
+        /// Um botão só para todas as extensões: em destaque quando há versão nova (ou já baixada, esperando reabrir).
+        /// Sem nada pendente, o clique procura versões novas.
+        /// </summary>
+        Button UpdateAllButton(string text)
         {
-            void Label(string t) { if (b?.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = t; }
-            if (b != null) b.IsEnabled = false;
-            Label("Baixando...");
-            bool restart = false;
+            bool pending = Addon.All.Any(a => a.ShowUpdate || (a.Installed && a.Staged));
+            var b = Ui.Button(_todosEstado ?? text, "\uE896", pending ? "accent" : null, async (_, __) => await UpdateAll());
+            b.IsEnabled = _todosEstado == null && !Addon.Settling;
+            return _todosBtn = b;
+        }
+
+        void UpdateAllState(string text)
+        {
+            _todosEstado = text;
+            if (text == null || _todosBtn == null) return; // ao terminar, a tela é refeita
+            _todosBtn.IsEnabled = false;
+            if (_todosBtn.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = text;
+        }
+
+        /// <summary>Baixa todas as versões novas e só então reabre o Utilo, uma vez, para as que estavam em uso.</summary>
+        async Task UpdateAll()
+        {
+            if (_todosEstado != null || Addon.Settling) return;
+            bool online = false;
+            int done = 0;
             var errors = new List<string>();
-            foreach (var a in Addon.All.Where(a => a.ShowUpdate).ToList())
+            UpdateAllState("Procurando...");
+            try
             {
-                bool loaded = _app.Host.IsLoaded(a.Id);
-                var err = await a.InstallAsync(staged: loaded);
-                if (err != null) errors.Add(a.Title);
-                else if (loaded) restart = true;
+                online = await Addon.RefreshCatalogAsync();
+                var list = Addon.All.Where(a => a.UpdateAvailable).OrderBy(a => a.Title, StringComparer.CurrentCulture).ToList();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var a = list[i];
+                    UpdateAllState($"Atualizando {i + 1} de {list.Count}...");
+                    var err = await a.UpdateAsync(staged: _app.Host.IsLoaded(a.Id));
+                    Log.Write("atualizar todos, " + a.Id + ": " + (err ?? "ok"));
+                    if (err == null) done++; else errors.Add(a.Title);
+                }
+                if (done > 0) _app.ApplySettings();
             }
-            if (restart) { _app.Restart("config"); return; }
-            _app.ApplySettings();
-            _updateStatus = errors.Count == 0 ? "Extensões atualizadas." : "Não consegui atualizar: " + string.Join(", ", errors) + ".";
-            Refresh();
+            finally { UpdateAllState(null); }
+
+            bool staged = Addon.All.Any(a => a.Installed && a.Staged);
+            string result = errors.Count > 2 ? $"Não consegui atualizar {errors.Count} extensões. Tente de novo."
+                : errors.Count > 0 ? "Não consegui atualizar: " + string.Join(", ", errors) + "."
+                : done > 0 || staged ? "Extensões atualizadas."
+                : online ? "Todas as extensões estão em dia." : "Sem conexão com a internet. Tente de novo mais tarde.";
+            _updateStatus = result;
+            _app.RefreshHub();
+            // com falha não reabre: o recado sumiria, e as que baixaram já mostram "Reabrir"
+            if (staged && errors.Count == 0 && _app.HubVisible) { _app.Restart(_page == "config" ? "config" : "meusapps"); return; }
+            Toast(result);
         }
 
         // ======================= Sobre =======================

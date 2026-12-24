@@ -240,6 +240,8 @@ namespace Utilo
         HubWindow _hub;
 
         public AddonHost Host => _host;
+        public bool HubVisible => _hub?.IsVisible == true;
+        public void RefreshHub() => _hub?.CatalogChanged();
 
         void RunResident(bool showNow, bool restart, string page, Fixavel fixavel)
         {
@@ -467,7 +469,7 @@ namespace Utilo
                 // removida nesta sessão e instalada de novo: a DLL ainda está aqui, só volta a rodar
                 a.Removed = false;
                 Config.PendingRemoval.Remove(a.Id);
-                if (a.UpdateAvailable) { var e = await a.InstallAsync(staged: true); if (e != null) return e; }
+                if (a.UpdateAvailable) { var e = await a.UpdateAsync(staged: true); if (e != null) return e; }
                 ApplySettings();
                 return null;
             }
@@ -483,7 +485,7 @@ namespace Utilo
         public async System.Threading.Tasks.Task<string> UpdateAddon(Addon a)
         {
             bool loaded = _host.IsLoaded(a.Id);
-            var err = await a.InstallAsync(staged: loaded);
+            var err = await a.UpdateAsync(staged: loaded);
             if (err != null) return err;
             if (loaded) Restart("meusapps");
             else ApplySettings();
@@ -621,7 +623,7 @@ namespace Utilo
                 bool changed = false;
                 foreach (var a in Addon.All.Where(a => a.UpdateAvailable).ToList())
                 {
-                    var err = await a.InstallAsync(staged: _host.IsLoaded(a.Id));
+                    var err = await a.UpdateAsync(staged: _host.IsLoaded(a.Id));
                     Log.Write("atualizar extensão " + a.Id + " sozinho: " + (err ?? "ok"));
                     changed |= err == null;
                 }
