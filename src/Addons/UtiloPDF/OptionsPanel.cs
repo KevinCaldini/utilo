@@ -152,7 +152,7 @@ namespace Utilo.Addons.Pdf
                     if (_quieto || c.Text == havia || Medida.Ler(c.Text) is not { } v || v <= 0 || _m.Escolhido is not { Preso: false } i || _m.Folha is not { } f) return;
                     var r = Forma.Caixa(i, f); _m.MudarItem(i, Forma.Dimensionar(i, f, largura ? v : r.Width, largura ? r.Height : v), "tamanho"); havia = c.Text = Medida.Numero(Agora());
                 }
-                c = Kit.Estilo(new TextBox { Width = 60, Height = 26, MaxLength = 7, FontSize = 12, Padding = new Thickness(7, 2, 6, 3), TextAlignment = TextAlignment.Right }, "FieldBox"); System.Windows.Documents.Typography.SetNumeralAlignment(c, FontNumeralAlignment.Tabular);
+                c = Kit.Estilo(new TextBox { Height = 32, MaxLength = 7, FontSize = 12, Padding = new Thickness(8, 2, 28, 3) }, "FieldBox"); System.Windows.Documents.Typography.SetNumeralAlignment(c, FontNumeralAlignment.Tabular);
                 c.PreviewKeyDown += (_, e) =>
                 {
                     if (e.Key == Key.Enter) { e.Handled = true; Usar(); c.SelectAll(); }
@@ -161,8 +161,13 @@ namespace Utilo.Addons.Pdf
                 c.GotKeyboardFocus += (_, __) => { havia = c.Text; c.Dispatcher.BeginInvoke(c.SelectAll); }; c.LostKeyboardFocus += (_, __) => { Usar(); Valores(); };
                 _situar.Add(() => { Escrever(c, Medida.Numero(Agora())); c.IsEnabled = _m.Escolhido?.Preso != true; }); return c;
             }
-            FrameworkElement Par(string nome, bool largura) => new StackPanel { Children = { Com(new TextBlock { Text = nome, FontSize = 12 }, 0), Com(Kit.Fila(Medida_(largura), Unidade_()), 5) } };
-            var g = Kit.Colunas("*", "*"); g.Children.Add(Par("Largura", true)); g.Children.Add(Kit.Em(Par("Altura", false), 1));
+            // duas metades iguais, da mesma ponta à outra que as listas de baixo; a unidade fica dentro da caixa, à direita
+            FrameworkElement Par(string nome, bool largura)
+            {
+                var u = Unidade_(); u.HorizontalAlignment = HorizontalAlignment.Right; u.Margin = new Thickness(0, 0, 10, 1); u.IsHitTestVisible = false;
+                return new StackPanel { Children = { new TextBlock { Text = nome, FontSize = 12 }, Com(new Grid { Children = { Medida_(largura), u } }, 5) } };
+            }
+            var g = Kit.Colunas("*", "8", "*"); g.Children.Add(Par("Largura", true)); g.Children.Add(Kit.Em(Par("Altura", false), 2));
             return Peca.Cartao(g);
         }
 

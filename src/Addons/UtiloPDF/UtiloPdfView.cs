@@ -87,7 +87,7 @@ namespace Utilo.Addons.Pdf
         void Ligar()
         {
             _documento.Salvar += b => Suspensa.Abrir(b, b.ActualWidth, s => { s.LetraNormal(); s.Item("Salvar arquivo único", false, () => SalvarUnico(), icone: Kit.Glifo("\uEA90", 14)); s.Item("Salvar cada folha separadamente", false, SalvarSeparado, icone: Kit.Glifo(Icone.Copiar, 14)); });
-            _documento.Sair += () => Concluir(false); _documento.Descartar += Descartar; _documento.NovoRascunho += NovoRascunho; _documento.ExcluirRascunho += r => DraftSnapshotStore.Apagar(new[] { r }); _documento.NomeDoRascunho += r => { if (r.NoDisco) Gravar(r); };
+            _documento.Sair += () => Concluir(false); _documento.Remover += Remover; _documento.Descartar += Descartar; _documento.NovoRascunho += NovoRascunho; _documento.ExcluirRascunho += r => DraftSnapshotStore.Apagar(new[] { r }); _documento.NomeDoRascunho += r => { if (r.NoDisco) Gravar(r); };
             _paginas.Mais += EscolherArquivos; _paginas.Excluir += Excluir;
             _vista.PedirArquivo += EscolherArquivos; _vista.Recuperar += Recuperar; _vista.Editor.Capturou += Capturou;
             _opcoes.Problema += t => _recado.Dizer(t, true);

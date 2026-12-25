@@ -9,10 +9,14 @@ namespace Utilo.Addons.Pdf
     /// <summary>Papel de fundo e marca d'água: onde cada coisa cai na folha. A prévia, a página na tela e o arquivo usam esta mesma conta.</summary>
     static class PdfWatermarkService
     {
-        /// <summary>O lugar de uma figura na folha, sempre no meio: inteira (sobra dos lados) ou cobrindo tudo (corta o que passa).</summary>
-        public static Rect Lugar(double w, double h, Folha f, bool cobrir)
+        /// <summary>
+        /// O lugar de uma figura na folha, sempre no meio: inteira (sobra dos lados) ou cobrindo tudo (corta o que passa). Girada, a conta é com
+        /// ela já de lado: inteira continua sem cortar nenhuma ponta, e cobrindo continua sem deixar canto vazio. O lugar é o de antes do giro.
+        /// </summary>
+        public static Rect Lugar(double w, double h, Folha f, bool cobrir, double giro = 0)
         {
-            double k = cobrir ? Math.Max(f.W / w, f.H / h) : Math.Min(f.W / w, f.H / h);
+            double a = giro * Math.PI / 180, c = Math.Abs(Math.Cos(a)), s = Math.Abs(Math.Sin(a));
+            double k = cobrir ? Math.Max((f.W * c + f.H * s) / w, (f.W * s + f.H * c) / h) : Math.Min(f.W / (w * c + h * s), f.H / (w * s + h * c));
             return new((f.W - w * k) / 2, (f.H - h * k) / 2, w * k, h * k);
         }
 
@@ -25,7 +29,8 @@ namespace Utilo.Addons.Pdf
                 case FonteDoFundo.Cor: return (new[] { new Caminho(Forma.Reta(new Rect(0, 0, f.W, f.H)), cor) }, m);
                 case FonteDoFundo.Imagem:
                     if (Midia.Tela(u.Chave) is not { } b) return (Array.Empty<Parte>(), m);
-                    return (new[] { new Figura(u.Chave, null, Lugar(b.PixelWidth, b.PixelHeight, f, u.Encaixe == Encaixe.Preencher)) }, m);
+                    if (u.Giro % 360 != 0) m.RotateAt(u.Giro, f.W / 2, f.H / 2);
+                    return (new[] { new Figura(u.Chave, null, Lugar(b.PixelWidth, b.PixelHeight, f, u.Encaixe == Encaixe.Preencher, u.Giro)) }, m);
                 case FonteDoFundo.Texto:
                     var l = Linhas.De(u.Texto, new Estilo { Fonte = u.Letra, Negrito = u.Negrito, Corpo = u.Corpo }, double.PositiveInfinity);
                     m.RotateAt(-u.Angulo, f.W / 2, f.H / 2);

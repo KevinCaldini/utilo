@@ -38,6 +38,7 @@ namespace Utilo.Addons.Pdf
         public static T Fundo<T>(T el) where T : FrameworkElement => D(el, "Fundo / Marca d'água", "Papel timbrado atrás do conteúdo, ou um texto, imagem ou cor por cima dele.");
         public static T Trava<T>(T el) where T : FrameworkElement => D(el, "Raio fixo", "Ligado, esticar a caixa não muda a curva dos cantos. Desligado, o raio cresce junto com ela.");
         public static T GuardarPadrao<T>(T el) where T : FrameworkElement => D(el, "Salvar como padrão", "Guarda a aparência de agora com um nome, para usar de novo em qualquer documento.");
+        public static T Remover<T>(T el) where T : FrameworkElement => D(el, "Remover arquivo", "Fechar e remover o arquivo atual para abrir outro. O PDF no computador não é apagado.");
         public static T Rascunho<T>(T el) where T : FrameworkElement => D(el, "Salvar rascunho", "Guarda este momento do documento. Depois, um clique volta a ele, e o que havia continua no Desfazer.");
         public static T Grupo<T>(T el) where T : FrameworkElement => D(el, "Grupo", "Botões com o mesmo grupo trabalham juntos: marcar um desmarca os outros.");
         public static T Olho<T>(T el) where T : FrameworkElement => D(el, "Visualizando", "É a página aberta no meio da tela. A barra azul é outra coisa: marca a página que você escolheu com um clique, e aí o Desfazer vale só para ela. Clique de novo para soltar.");

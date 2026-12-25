@@ -502,14 +502,29 @@ namespace Utilo.Addons
             {
                 if (src.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
                 src.AddHook((IntPtr j, int msg, IntPtr w, IntPtr l, ref bool tratada) => { if (msg == 0x031E /*WM_DWMCOMPOSITIONCHANGED*/) PorPixel(j); return IntPtr.Zero; });
+                if (_solta) src.AddHook(SemBarraDeTitulo);
             }
             PorPixel(h);
-            // sem título nem borda não há moldura, e sem moldura não há sombra. Solta: o clique no botão da barra minimiza e restaura
+            // sem moldura não há sombra. A solta tem menu do sistema e minimizar (o clique no botão da barra) e também WS_CAPTION: é por esse estilo
+            // que o DWM decide se anima o minimizar e o restaurar; sem ele a janela some e volta num quadro só. O título não ocupa lugar nem é
+            // desenhado (SemBarraDeTitulo), e sem área de moldura o DWM não tem em volta do que fazer sombra
             int style = GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000) | unchecked((int)0x80000000);
-            if (_solta) style |= 0x00080000 | 0x00020000;
+            if (_solta) style |= 0x00080000 | 0x00020000 | 0x00C00000;
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             Fundo();
+        }
+
+        /// <summary>O WS_CAPTION da janela solta sem moldura: a tela é a janela inteira, e o Windows não pinta título nem borda.</summary>
+        static IntPtr SemBarraDeTitulo(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
+        {
+            switch (msg)
+            {
+                case 0x0083 /*WM_NCCALCSIZE*/ when w != IntPtr.Zero && !IsIconic(h): tratada = true; break;
+                case 0x0085 /*WM_NCPAINT*/ or 0x00AE /*WM_NCUAHDRAWCAPTION*/ or 0x00AF /*WM_NCUAHDRAWFRAME*/: tratada = true; break;
+                case 0x0086 /*WM_NCACTIVATE*/: tratada = true; return DefWindowProc(h, msg, w, new IntPtr(-1));      // -1: troca o estado sem repintar
+            }
+            return IntPtr.Zero;
         }
 
         /// <summary>A transparência do WPF passa a valer na tela, sem desfoque nenhum (região vazia) e sem o preço de uma janela em camadas.</summary>
@@ -579,6 +594,7 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll", EntryPoint = "DefWindowProcW")] static extern IntPtr DefWindowProc(IntPtr h, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);

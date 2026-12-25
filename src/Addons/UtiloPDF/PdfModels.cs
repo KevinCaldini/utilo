@@ -128,6 +128,8 @@ namespace Utilo.Addons.Pdf
         public int Pagina { get; init; }
         public string Texto { get; init; } = "MODELO";
         public double Angulo { get; init; } = 45;
+        /// <summary>Giro da imagem em graus, de -360 a 360; positivo é no sentido do relógio.</summary>
+        public double Giro { get; init; }
         public string Letra { get; init; } = Base14.Helvetica;
         public bool Negrito { get; init; } = true;
         public double Corpo { get; init; } = 96;

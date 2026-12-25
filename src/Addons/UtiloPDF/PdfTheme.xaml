@@ -158,6 +158,9 @@
         </Setter>
     </Style>
 
+    <!-- o foco do teclado nos botões das perguntas: um contorno fino, no lugar do pontilhado do WPF. O cinza serve aos dois temas -->
+    <Style x:Key="FocoDoBotao"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="6" RadiusY="6" StrokeThickness="1.5" Stroke="#8A8A8A"/></ControlTemplate></Setter.Value></Setter></Style>
+
     <!-- as setinhas por cima da miniatura -->
     <Style x:Key="SetaDaPagina" TargetType="Button">
         <Setter Property="Foreground" Value="#F2F2F2"/>

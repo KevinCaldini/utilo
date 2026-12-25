@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Utilo.Addons.Docs;
 using Utilo.Addons.Sound;
@@ -14,7 +15,7 @@ namespace Utilo.Addons.Pdf
     sealed class WatermarkDialog : InnerDialog
     {
         readonly UtiloPdfViewModel _m; readonly PageImages _imagens; readonly PageVisual _previa;
-        readonly StackPanel _lado = new(); readonly Folha _folha;
+        readonly StackPanel _lado = new(); readonly Folha _folha; readonly FrameworkElement _rotacao;
         readonly Func<bool, string> _escolher; readonly Func<string, Task<Origem>> _abrirPdf;
         Fundo _u; Fundo _daImagem, _doPdf; bool _todas, _cabe;
 
@@ -34,7 +35,8 @@ namespace Utilo.Addons.Pdf
             var camada = Peca.Partes<bool>("Pdf.Camada", 2, v => Mudar(_u with { Atras = v }), (true, "Atrás do conteúdo", null), (false, "Por cima", null)); Peca.Marcar(camada, _u.Atras);
             var op = Peca.Barra("Opacidade", 0, 100, v => Mudar(_u with { Opacidade = v / 100 }), out var opacidade, v => Math.Round(v) + "%"); Peca.Por(op, _u.Opacidade * 100); opacidade.Margin = new Thickness(0, 12, 0, 0);
             var onde = Peca.Partes<bool>("Pdf.Onde", 2, v => { _todas = v; }, (false, "Página atual", null), (true, "Todas as páginas", null)); Peca.Marcar(onde, _todas);
-            var direita = new StackPanel { Children = { fonte, _lado, Rotulo("Camada"), camada, opacidade, Rotulo("Onde"), onde } };
+            _rotacao = Rotacao();
+            var direita = new StackPanel { Children = { fonte, _lado, Rotulo("Camada"), camada, opacidade, _rotacao, Rotulo("Onde"), onde } };
             var g = Kit.Colunas("Auto", "16", "*"); g.Children.Add(mesa); g.Children.Add(Kit.Em(direita, 2)); Corpo.Children.Add(g);
             if (ha) Botao("Tirar o fundo", false, () => { _u = null; Sair("ok"); });
             Botao("Cancelar", false, () => Sair(null));
@@ -61,6 +63,7 @@ namespace Utilo.Addons.Pdf
 
         void Lado()
         {
+            _rotacao.Visibility = Peca.Se(_u.Fonte == FonteDoFundo.Imagem);
             _lado.Children.Clear(); void P(params UIElement[] l) { foreach (var x in l) _lado.Children.Add(x); }
             switch (_u.Fonte)
             {
@@ -83,6 +86,36 @@ namespace Utilo.Addons.Pdf
                     var encaixe = Peca.Partes<Encaixe>("Pdf.Encaixe", 1, v => Mudar(_u with { Encaixe = v }), (Encaixe.Ajustar, "Ajustar sem cortar", null), (Encaixe.Preencher, "Preencher", null), (Encaixe.A4, "Padronizar em A4", null)); Peca.Marcar(encaixe, _u.Encaixe); P(Rotulo("Encaixe"), encaixe); break;
             }
         }
+        /// <summary>
+        /// O giro da imagem, de -360° a 360°, com o zero no meio da barra. A roda em qualquer ponto da linha anda 5° por vez (com Shift, 1°). Dois
+        /// cliques na bolinha, ou um no número, voltam ao zero.
+        /// </summary>
+        FrameworkElement Rotacao()
+        {
+            const double Fim = 360;
+            var graus = Kit.Fixos(Peca.Fraco()); graus.VerticalAlignment = VerticalAlignment.Center; graus.TextAlignment = TextAlignment.Right; graus.MinWidth = 34;
+            var volta = Kit.Glifo("\uE7A7", 11); volta.Margin = new Thickness(6, 0, 0, 0);
+            var s = Kit.Estilo(new Slider { Minimum = -Fim, Maximum = Fim, SmallChange = 1, LargeChange = 15, TickFrequency = 1, IsSnapToTickEnabled = true, Margin = new Thickness(-1, 2, -1, 0) }, "Deslizante");
+            var zerar = Kit.Botao("BotaoTexto", Kit.Fila(graus, volta), "Voltar a 0°", () => s.Value = 0); zerar.Height = 22; zerar.Margin = new Thickness(0, -3, -6, -3);
+            void Escrever() { double v = Math.Round(s.Value); graus.Text = v + "°"; volta.Opacity = v == 0 ? 0 : 1; zerar.IsHitTestVisible = v != 0; }
+            s.ValueChanged += (_, e) => { Escrever(); double v = Math.Round(e.NewValue); if (v != _u.Giro) Mudar(_u with { Giro = v }); };
+            s.MouseDoubleClick += (_, e) => { if (e.ChangedButton != MouseButton.Left) return; e.Handled = true; s.Value = 0; };
+            s.Value = _u.Giro; Escrever();
+            var icone = Kit.Glifo("\uE7AD", 13); icone.Margin = new Thickness(0, 0, 8, 0);
+            var topo = Kit.Colunas("*", "Auto"); topo.Children.Add(Kit.Fila(icone, new TextBlock { Text = "Rotação", FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center })); topo.Children.Add(Kit.Em(zerar, 1));
+            var zero = new Border { Width = 1, Height = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 0), IsHitTestVisible = false }; Cores.Pintar(zero, Border.BackgroundProperty, Color.FromArgb(0x58, 0xFF, 0xFF, 0xFF));
+            var linha = new StackPanel { Background = Brushes.Transparent, Margin = new Thickness(0, 12, 0, 0), Children = { topo, new Grid { Children = { zero, s } } } };
+            // a roda é desta linha: nada atrás dela rola junto. O touchpad manda pedaços de volta, que se somam
+            double resto = 0; SmoothWheel.SetOwnWheel(linha, true);
+            linha.MouseWheel += (_, e) =>
+            {
+                e.Handled = true; resto += e.Delta / 120.0 * (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 1 : 5);
+                double anda = Math.Truncate(resto); if (anda == 0) return;
+                resto -= anda; s.Value = Math.Clamp(s.Value + anda, -Fim, Fim);
+            };
+            return linha;
+        }
+
         static FrameworkElement Espaco(FrameworkElement el, double cima = 8) { el.Margin = new Thickness(0, cima, 0, 0); return el; }
         FrameworkElement Cor(string nome) { var c = new ColorPickerPopup(false); c.Por(_u.Cor); c.Mudou += x => Mudar(_u with { Cor = x }); return new StackPanel { Children = { Rotulo(nome), c } }; }
 
