@@ -34,6 +34,7 @@ namespace Utilo.Addons.Fotos
         void Abrir(bool placa)
         {
             _s?.Dispose(); _s = null; var t = Stopwatch.StartNew(); using var o = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_FATAL };
+            o.AddFreeDimensionOverrideByName("batch", 1);     // uma foto por vez: as contas de tamanho da LaMa são resolvidas ao abrir
             // sem a fusão de operações: com ela a DirectML já devolveu ruído sem acusar erro
             if (placa) { o.EnableMemoryPattern = false; o.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL; o.AddSessionConfigEntry("ep.dml.disable_graph_fusion", "1"); o.AppendExecutionProvider_DML(_placa.Numero); }
             else { o.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2); o.AddSessionConfigEntry("session.intra_op.allow_spinning", "0"); }

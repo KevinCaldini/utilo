@@ -391,7 +391,8 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
   o desfoque pesa cada pixel pelo mapa, senão a pessoa vaza para o fundo e vira halo. Trocar o fundo cria uma Moldura de verdade embaixo (`Camada.FundoDe`), que acompanha a foto (`Composicao.Seguir`).
 - **Placa de vídeo** (`IA/Aparelho.cs`): a mesma pergunta decide o aviso da gaveta e das Configurações e o modo que nasce escolhido. No processador o modelo de 16 bits é convertido para 32 na memória
   (`FloatModel`) e só roda com 7,5 GB livres; sem isso, passa para o Leve e a tela diz.
-- **Apagador** (`Trabalhos.Apagar`): LaMa de 32 bits em janelas em volta do que foi pintado, sempre na resolução da foto. Módulo trocado por um melhor: o antigo continua valendo até o novo chegar (`Velhos`).
+- **Apagador** (`Trabalhos.Apagar`): LaMa de 32 bits em janelas em volta do que foi pintado, sempre na resolução da foto. A DirectML recusa as contas de matriz
+  em 5 dimensões dela (`80070057`): o `LamaModel` as refaz em 4 na memória, com o mesmo resultado (diferença de no máximo 1 em 255). Módulo trocado por um melhor: o antigo continua valendo até o novo chegar (`Velhos`).
 - **Escolha** (`Vizinha`): excluir escolhe a Moldura vizinha; "Opções — Projeto" só no clique no vazio. A primeira foto de um projeto vazio faz a tela do tamanho dela, em (0,0).
 - **Recorte** (`CropDrawer.cs`, `Proporcao`): preso numa proporção, os dois lados são múltiplos exatos dela em pixels inteiros (`EmPixels`), e a pílula na foto mostra o que vai sair.
 - **Censura na tela:** enquanto o traço é feito ele fica tingido de azul (`Cobertura`) e some ao soltar; "Mostrar área censurada" mantém. Só na tela, nunca no arquivo.

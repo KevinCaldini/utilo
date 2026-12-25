@@ -60,16 +60,21 @@ namespace Utilo.Addons.Fotos
             using var s = new MemoryStream(m.Length);
             Ler(m, (f, w, v, x) =>
             {
-                if (f == menos) return; if (w == 0) { PorVarint(s, (ulong)f << 3); PorVarint(s, numero == null ? x : numero(f, x)); return; }
+                if (f == menos) return; if (w == 0) { Copiar(s, f, w, v, numero == null ? x : numero(f, x)); return; }
                 if (w == 2) { Escrever(s, f, troca(f, w, v) is { } n ? n : v.Span); return; }
-                PorVarint(s, (ulong)f << 3 | (uint)w); s.Write(v.Span);
+                Copiar(s, f, w, v, x);
             });
             return s.ToArray();
         }
-        static void Escrever(Stream s, int f, ReadOnlySpan<byte> v) { PorVarint(s, (ulong)f << 3 | 2); PorVarint(s, (ulong)v.Length); s.Write(v); }
+        /// <summary>Um campo como veio.</summary>
+        public static void Copiar(Stream s, int f, int w, ReadOnlyMemory<byte> v, ulong x)
+        {
+            if (w == 2) { Escrever(s, f, v.Span); return; } PorVarint(s, (ulong)f << 3 | (uint)w); if (w == 0) PorVarint(s, x); else s.Write(v.Span);
+        }
+        public static void Escrever(Stream s, int f, ReadOnlySpan<byte> v) { PorVarint(s, (ulong)f << 3 | 2); PorVarint(s, (ulong)v.Length); s.Write(v); }
         static void PorVarint(Stream s, ulong x) { while (x > 127) { s.WriteByte((byte)(x | 128)); x >>= 7; } s.WriteByte((byte)x); }
 
-        static void Ler(ReadOnlyMemory<byte> m, Action<int, int, ReadOnlyMemory<byte>, ulong> ver)
+        public static void Ler(ReadOnlyMemory<byte> m, Action<int, int, ReadOnlyMemory<byte>, ulong> ver)
         {
             int p = 0;
             while (p < m.Length)

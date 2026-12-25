@@ -41,7 +41,7 @@ namespace Utilo.Addons.Fotos
     {
         public static void Fazer(string qual, byte[] modelo, string motor, string entrada, string mascara, string saida, int fator)
         {
-            var q = Quadro.Ler(entrada, 4); using var r = new Rede(modelo, motor, qual == "Fundo"); GC.Collect();
+            var q = Quadro.Ler(entrada, 4); using var r = new Rede(qual == "Apagador" ? LamaModel.De(modelo) : modelo, motor, qual == "Fundo"); GC.Collect();
             switch (qual)
             {
                 case "Fundo": case "FundoLeve": Fundo(q, r, qual == "FundoLeve").Gravar(saida); break;
