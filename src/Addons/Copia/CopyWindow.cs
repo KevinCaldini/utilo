@@ -26,7 +26,7 @@ namespace Utilo.Addons.Copia
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/><Setter Property='MinWidth' Value='96'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -38,7 +38,7 @@ namespace Utilo.Addons.Copia
     <Style x:Key='Accent' TargetType='Button' BasedOn='{StaticResource Pill}'>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#4CC2FF' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#4CC2FF' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#000000' TextElement.FontSize='12' HorizontalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>

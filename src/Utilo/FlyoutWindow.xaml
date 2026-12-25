@@ -43,7 +43,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bg" CornerRadius="4" Background="Transparent">
+                        <u:HoverBorder x:Name="Bg" CornerRadius="8" Background="Transparent">
                             <Path Data="M1,1 L5,5 L1,9" Stroke="#A8A8A8" StrokeThickness="1.4" HorizontalAlignment="Center" VerticalAlignment="Center"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                         </u:HoverBorder>
@@ -100,7 +100,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#C42B1C" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#C42B1C" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#FFFFFF" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -118,7 +118,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -147,7 +147,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,5">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="8,5">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -225,7 +225,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#F2F2F2" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -240,7 +240,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#4CC2FF" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#4CC2FF" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#000000" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>

@@ -552,7 +552,7 @@ namespace Utilo
             for (int i = 0; i < options.Length; i++)
             {
                 int idx = i;
-                var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
+                var it = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
                 it.MouseEnter += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, B("#12FFFFFF")); };
                 it.MouseLeave += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, Brushes.Transparent); };
                 it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };

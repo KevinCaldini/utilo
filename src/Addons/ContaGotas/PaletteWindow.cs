@@ -634,7 +634,7 @@ namespace Utilo.Addons.ContaGotas
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = K.B("#E0E0E0") });
                 row.Children.Add(new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = K.B("#F2F2F2"), MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis });
-                var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                 b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, K.B("#14FFFFFF"));
                 b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
                 var a = act;
@@ -900,7 +900,7 @@ namespace Utilo.Addons.ContaGotas
         void Toast(string text, FrameworkElement near)
         {
             _toast ??= new Popup { AllowsTransparency = true, Placement = PlacementMode.Top, StaysOpen = true, IsHitTestVisible = false };
-            var b = new Border { Background = K.B("#2B2B2B"), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 5, 8, 6), Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 12 } };
+            var b = new Border { Background = K.B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 5, 8, 6), Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 12 } };
             var tt = new TranslateTransform(0, 4);
             b.RenderTransform = tt;
             _toast.Child = b;

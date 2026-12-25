@@ -12,7 +12,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="Transparent">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent">
                         <Grid>
                             <ContentPresenter VerticalAlignment="Center" Margin="12,0,12,1"/>
                             <Border x:Name="Risco" Height="3" Width="18" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Center" VerticalAlignment="Bottom" Opacity="0"/>
@@ -42,7 +42,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="Transparent" Height="26" Margin="2,0,2,0">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent" Height="26" Margin="2,0,2,0">
                         <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" Margin="10,0,10,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -73,7 +73,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#4CC2FF">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#4CC2FF">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="14,0,14,1">
                             <ContentPresenter VerticalAlignment="Center"/>
                             <Path x:Name="Seta" Data="M0,0 L4,4 L8,0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" Margin="9,2,0,0" VerticalAlignment="Center"
@@ -101,7 +101,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,10,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>

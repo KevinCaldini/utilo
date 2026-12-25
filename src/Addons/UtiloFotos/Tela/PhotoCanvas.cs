@@ -50,7 +50,7 @@ namespace Utilo.Addons.Fotos
             _selos = new Border { IsHitTestVisible = false, Visibility = Visibility.Collapsed, Margin = new Thickness(10), VerticalAlignment = VerticalAlignment.Top, Child = new Grid { Children = { Selo("Antes", HorizontalAlignment.Left), Selo("Depois", HorizontalAlignment.Right) } } };
             var icone = Cores.Pintar(Kit.Glifo("\uEB9F", 44), TextBlock.ForegroundProperty, Tokens.Acento); icone.Margin = new Thickness(0, 0, 0, 16);
             var frase = new TextBlock { Text = "Arraste uma ou mais fotos aqui\nou clique para abrir", FontSize = 15, TextAlignment = TextAlignment.Center, LineHeight = 22 };
-            var abre = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(18, 8, 18, 9), Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "Abrir foto", FontSize = 12.5, FontWeight = FontWeights.SemiBold } };
+            var abre = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 8, 18, 9), Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "Abrir foto", FontSize = 12.5, FontWeight = FontWeights.SemiBold } };
             Cores.Pintar(abre, BackgroundProperty, Tokens.Acento); Cores.Pintar((TextBlock)abre.Child, TextBlock.ForegroundProperty, Color.FromRgb(0, 0, 0));
             _vazio = Kit.Botao("ZonaDeSoltar", new StackPanel { Children = { icone, frase, abre } }, null, () => PedirArquivo?.Invoke()); _vazio.Margin = new Thickness(Tokens.Respiro);
 

@@ -41,7 +41,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <u:HoverBorder x:Name="Bd" CornerRadius="4" Height="26" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="8,0,8,1">
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="26" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="8,0,8,1">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="12"/>
                                     <Path Data="M0,0 L4,4 L8,0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Margin="7,1,0,0" VerticalAlignment="Center"
@@ -65,7 +65,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="12"/>
                             </u:HoverBorder>
                             <ControlTemplate.Triggers>

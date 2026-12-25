@@ -536,7 +536,7 @@ namespace Utilo.Addons.HistoricoPC
                 sp.Children.Add(x);
                 IgnoredChips.Children.Add(new Border
                 {
-                    CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)),
+                    CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)), BorderThickness = new Thickness(1),
                     Padding = new Thickness(9, 3, 6, 4), Margin = new Thickness(0, 0, 6, 6), Child = sp
                 });

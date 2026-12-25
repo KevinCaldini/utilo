@@ -654,7 +654,7 @@ namespace Utilo.Addons.MesaLimpa
             Grid.SetColumn(fora, 2); g.Children.Add(fora);
             var b = new Border
             {
-                Child = g, Background = normal, CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 0, 10, 0),
+                Child = g, Background = normal, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 0, 10, 0),
                 Margin = new Thickness(0, 8, 0, 0), Cursor = Cursors.Hand,
             };
             b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, hover);

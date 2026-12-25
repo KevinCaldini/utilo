@@ -56,7 +56,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#C42B1C" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#C42B1C" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="White" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -74,7 +74,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -103,7 +103,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,5">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="8,5">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -182,7 +182,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#F2F2F2" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -198,7 +198,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#4CC2FF" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#4CC2FF" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#000000" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -414,7 +414,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -442,7 +442,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Height="28" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="9,0,9,1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="28" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="9,0,9,1">
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" TextElement.FontSize="12"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -527,7 +527,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="Transparent" Padding="10,7,10,8">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent" Padding="10,7,10,8">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="13"/>

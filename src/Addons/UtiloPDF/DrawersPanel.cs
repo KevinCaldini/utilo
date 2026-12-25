@@ -145,7 +145,7 @@ namespace Utilo.Addons.Pdf
                 if (a.Guardada && !certeza) { certeza = true; diz.Text = "Excluir do PC?"; diz.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); return; }
                 SignatureService.Excluir(a); Listar();
             }); x.Height = 24; x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top;
-            var caixa = new Border { Child = x, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), CornerRadius = new CornerRadius(4), Opacity = 0, IsHitTestVisible = false }; Cores.Pintar(caixa, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C));
+            var caixa = new Border { Child = x, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), CornerRadius = new CornerRadius(8), Opacity = 0, IsHitTestVisible = false }; Cores.Pintar(caixa, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C));
             g.Children.Add(papel); g.Children.Add(caixa); g.MouseEnter += (_, __) => DocumentPanel.Surgir(caixa, true); g.MouseLeave += (_, __) => { DocumentPanel.Surgir(caixa, false); if (certeza) { certeza = false; diz.Text = Icone.Lixeira; diz.FontFamily = Icone.Fonte; } };
             return g;
         }

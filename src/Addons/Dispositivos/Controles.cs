@@ -199,7 +199,7 @@ namespace Utilo.Addons.Dispositivos
             }
             foreach (var (id, text) in items)
             {
-                var c = new Border { Padding = new Thickness(11, 0, 11, 1), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(4), Margin = new Thickness(1), Child = new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } };
+                var c = new Border { Padding = new Thickness(11, 0, 11, 1), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(6), Margin = new Thickness(1), Child = new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } };
                 c.MouseEnter += (_, __) => { if (c.Background is SolidColorBrush b && b.Color.A == 0) global::Utilo.Addons.Hover.Fundo(c, Tema.B("#14FFFFFF")); };
                 c.MouseLeave += (_, __) => Paint(SegmentValue(outer));
                 c.MouseLeftButtonUp += (_, __) => { outer.Tag = id; Paint(id); pick(id); };
@@ -402,7 +402,7 @@ namespace Utilo.Addons.Dispositivos
                     Grid.SetColumn(res, 1); g.Children.Add(res);
                     var accentBar = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Tema.Accent, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-8, 0, 0, 0), Visibility = on ? Visibility.Visible : Visibility.Collapsed };
                     g.Children.Add(accentBar);
-                    var row = new Border { Padding = new Thickness(12, 6, 10, 7), CornerRadius = new CornerRadius(4), Child = g, Cursor = Cursors.Hand, Background = on ? Tema.B("#14FFFFFF") : Brushes.Transparent };
+                    var row = new Border { Padding = new Thickness(12, 6, 10, 7), CornerRadius = new CornerRadius(8), Child = g, Cursor = Cursors.Hand, Background = on ? Tema.B("#14FFFFFF") : Brushes.Transparent };
                     row.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(row, Tema.B("#1AFFFFFF"));
                     row.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(row, on ? Tema.B("#14FFFFFF") : Brushes.Transparent);
                     var id = a.Id;

@@ -480,7 +480,7 @@ namespace Utilo.Addons.Caixas
                 bool on = sz == N;
                 var chip = new Border
                 {
-                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
                     Background = new SolidColorBrush(on ? Color.FromArgb(0x30, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x10, 255, 255, 255)),
                     BorderBrush = new SolidColorBrush(on ? Color.FromArgb(0x90, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x18, 255, 255, 255)), BorderThickness = new Thickness(1),
                     Child = new TextBlock { Text = sz + " × " + sz, FontSize = 13, Foreground = Brushes.White }
@@ -550,7 +550,7 @@ namespace Utilo.Addons.Caixas
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)) });
             row.Children.Add(new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White });
-            var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             var sobre = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255));
             b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, sobre);
             b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
@@ -639,7 +639,7 @@ namespace Utilo.Addons.Caixas
             _tint = Color.FromRgb(M(0x2E, c.R), M(0x2E, c.G), M(0x2E, c.B));
             _panel = new Border
             {
-                CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)),
+                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)),
                 BorderThickness = new Thickness(1), Child = body, RenderTransform = _slide, Opacity = 0
             };
             Content = _panel;

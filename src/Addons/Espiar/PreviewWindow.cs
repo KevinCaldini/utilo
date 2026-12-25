@@ -30,7 +30,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center' VerticalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -44,7 +44,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Foreground' Value='#D0D0D0'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></u:HoverBorder>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14FFFFFF'/><Setter Property='Foreground' Value='#FFFFFF'/></Trigger>
           </ControlTemplate.Triggers>

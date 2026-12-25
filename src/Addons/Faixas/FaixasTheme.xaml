@@ -67,7 +67,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="Transparent" Height="26" Margin="2,0,2,0">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent" Height="26" Margin="2,0,2,0">
                         <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0,12,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -99,7 +99,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>

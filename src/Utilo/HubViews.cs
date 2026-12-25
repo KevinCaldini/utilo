@@ -385,7 +385,7 @@ namespace Utilo
         /// <summary>Ícone "i": ao passar o mouse, abre um vídeo curto mostrando a diferença entre as opções.</summary>
         static FrameworkElement InfoVideo(string file)
         {
-            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
+            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
             var path = System.IO.Path.Combine(AppContext.BaseDirectory, "videos", file);
             if (!System.IO.File.Exists(path)) return icon;
             MediaElement media = null;

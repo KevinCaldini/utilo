@@ -147,7 +147,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
@@ -171,7 +171,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#454545"/></Trigger>
                     </ControlTemplate.Triggers>
@@ -205,7 +205,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Grid>
-                        <u:HoverBorder CornerRadius="4" Background="#1E1E1E" BorderBrush="#33FFFFFF" BorderThickness="1"/>
+                        <u:HoverBorder CornerRadius="8" Background="#1E1E1E" BorderBrush="#33FFFFFF" BorderThickness="1"/>
                         <Border Height="2" CornerRadius="0,0,4,4" VerticalAlignment="Bottom" Background="#4CC2FF" Margin="1,0"/>
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="5,0,5,1" VerticalAlignment="Center"/>
                     </Grid>

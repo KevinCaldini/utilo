@@ -126,7 +126,7 @@ namespace Utilo.Addons.Prateleira
             _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var dragAll = new Border
             {
-                Height = 30, CornerRadius = new CornerRadius(4), Background = Visuals.Gray(0xFF, 0x12), BorderBrush = Visuals.Gray(0xFF, 0x1A),
+                Height = 30, CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x12), BorderBrush = Visuals.Gray(0xFF, 0x1A),
                 BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.SizeAll, ToolTip = "Arraste para levar tudo de uma vez"
             };
             var da = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };

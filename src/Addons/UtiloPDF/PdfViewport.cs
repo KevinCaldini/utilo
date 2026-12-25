@@ -60,7 +60,7 @@ namespace Utilo.Addons.Pdf
 
             var icone = Cores.Pintar(Kit.Glifo("\uEA90", 44), TextBlock.ForegroundProperty, UtiloPdfView.Vermelho); icone.Margin = new Thickness(0, 0, 0, 16);
             var frase = new TextBlock { Text = "Arraste um ou mais PDFs aqui\nou clique para abrir", FontSize = 15, TextAlignment = TextAlignment.Center, LineHeight = 22 };
-            var abre = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(18, 8, 18, 9), Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "Abrir PDF", FontSize = 12.5, FontWeight = FontWeights.SemiBold } };
+            var abre = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 8, 18, 9), Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "Abrir PDF", FontSize = 12.5, FontWeight = FontWeights.SemiBold } };
             Cores.Pintar(abre, BackgroundProperty, Tokens.Acento); Cores.Pintar((TextBlock)abre.Child, TextBlock.ForegroundProperty, Color.FromRgb(0, 0, 0));
             _vazio = Kit.Botao("ZonaDeSoltar", new StackPanel { Children = { icone, frase, abre, _sobras } }, null, () => PedirArquivo?.Invoke()); _vazio.Margin = new Thickness(Tokens.Respiro);
 

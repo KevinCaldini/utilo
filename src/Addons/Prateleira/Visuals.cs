@@ -108,7 +108,7 @@ namespace Utilo.Addons.Prateleira
         {
             var box = new Border
             {
-                Width = w, Height = h, CornerRadius = new CornerRadius(4), BorderBrush = Gray(0xFF, 0x40), BorderThickness = new Thickness(1),
+                Width = w, Height = h, CornerRadius = new CornerRadius(8), BorderBrush = Gray(0xFF, 0x40), BorderThickness = new Thickness(1),
                 Background = Gray(0xFF, 0x0F)
             };
             var key = "t:" + path;

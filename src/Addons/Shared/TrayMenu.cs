@@ -58,7 +58,7 @@ namespace Utilo.Addons
                 row.Children.Add(new TextBlock { Text = it.Glyph ?? "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = fg, VerticalAlignment = VerticalAlignment.Center });
                 var t = new TextBlock { Text = it.Text, Foreground = fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
                 Grid.SetColumn(t, 1); row.Children.Add(t);
-                var b = new Border { Child = row, Padding = new Thickness(10, 5, 22, 6), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
+                var b = new Border { Child = row, Padding = new Thickness(10, 5, 22, 6), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
                 b.MouseEnter += (_, __) => Hover.Fundo(b, hover);
                 b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.Transparent);
                 var act = it.Act;

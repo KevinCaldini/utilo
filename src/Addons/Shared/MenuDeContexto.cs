@@ -50,7 +50,7 @@ namespace Utilo.Addons
                 if (i.Perigo) icone.Foreground = Tokens.Pincel(claro ? Color.FromRgb(0xC4, 0x2B, 0x1C) : Color.FromRgb(0xFF, 0x6B, 0x62));
                 linha.Children.Add(icone);
                 linha.Children.Add(new TextBlock { Text = i.Texto, FontSize = 13, Margin = new Thickness(12, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
-                var b = new Border { Child = linha, MinHeight = 32, Padding = new Thickness(10, 0, 24, 0), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, IsEnabled = i.Pode };
+                var b = new Border { Child = linha, MinHeight = 32, Padding = new Thickness(10, 0, 24, 0), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, IsEnabled = i.Pode };
                 b.MouseEnter += (_, __) => Hover.Fundo(b, sobre);
                 b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.Transparent);
                 b.MouseLeftButtonUp += (_, e) =>

@@ -38,7 +38,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="8,0,8,0"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -70,7 +70,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <StackPanel Orientation="Horizontal" Margin="10,0,8,0">
                             <TextBlock Text="&#xF0E2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <ContentPresenter VerticalAlignment="Center"/>
@@ -113,7 +113,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <ContentPresenter VerticalAlignment="Center" Margin="10,0,12,0"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -134,7 +134,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,8,0"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -212,7 +212,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="7,0,7,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -234,7 +234,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#1CFF6B6B" BorderBrush="#2EFF6B6B" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1CFF6B6B" BorderBrush="#2EFF6B6B" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,11,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -256,7 +256,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="Transparent">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,10,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -283,7 +283,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#F52B2B2B" BorderBrush="#33FFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#F52B2B2B" BorderBrush="#33FFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -307,7 +307,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -328,7 +328,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -357,7 +357,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -383,7 +383,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -430,7 +430,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="6,0,6,0">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="6,0,6,0">
                         <ContentPresenter VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -451,7 +451,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="4">
+                    <u:HoverBorder x:Name="Bd" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="8">
                         <Grid Margin="10,0,9,0">
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <ContentPresenter VerticalAlignment="Center"/>
@@ -507,7 +507,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="10,6,10,7">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="10,6,10,7">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <ContentPresenter VerticalAlignment="Center"/>
@@ -533,7 +533,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,5,8,6">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="8,5,8,6">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
                             <Grid Width="12" Height="12" VerticalAlignment="Center" Margin="0,1,9,0">

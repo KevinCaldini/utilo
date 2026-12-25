@@ -149,7 +149,7 @@ namespace Utilo.Addons.Sound
         {
             var b = new Border
             {
-                Width = Barra, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, VaoDoSelo, 0), ToolTip = dica,
+                Width = Barra, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, VaoDoSelo, 0), ToolTip = dica,
                 Child = new TextBlock { Text = letra, FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             Cores.Pintar(b, BackgroundProperty, Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)); Cores.Pintar(b, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));

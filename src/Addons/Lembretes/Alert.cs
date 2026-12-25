@@ -245,7 +245,7 @@ namespace Utilo.Addons.Lembretes
             var b = new Button { Width = 28, Height = 28, Margin = new Thickness(0, -4, -2, -4), Focusable = false, Cursor = Cursors.Hand, Foreground = normal };
             var bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "Bd";
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
             var tb = new FrameworkElementFactory(typeof(TextBlock));
             tb.SetValue(TextBlock.TextProperty, glyph);
@@ -273,7 +273,7 @@ namespace Utilo.Addons.Lembretes
             var b = new Button { Height = 32, Focusable = false, Cursor = Cursors.Hand, Foreground = fg };
             var bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "Bd";
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.BackgroundProperty, bg);
             bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             bd.SetValue(Border.BorderBrushProperty, accent ? new SolidColorBrush(accentBg) : new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x17, 255, 255, 255)));

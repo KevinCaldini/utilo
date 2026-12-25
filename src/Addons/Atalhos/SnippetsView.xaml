@@ -193,7 +193,7 @@
                     <Border x:Name="ImageCard" Style="{StaticResource Card}" Padding="8" Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Border CornerRadius="4" ClipToBounds="True" HorizontalAlignment="Left" BorderBrush="#17FFFFFF" BorderThickness="1">
+                            <Border CornerRadius="8" ClipToBounds="True" HorizontalAlignment="Left" BorderBrush="#17FFFFFF" BorderThickness="1">
                                 <Image x:Name="ImagePreview" MaxHeight="140" MaxWidth="240" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Top">

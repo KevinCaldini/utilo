@@ -185,7 +185,7 @@ namespace Utilo.Addons.Docs
                 Children.Add(_b); Children.Add(_pontos);
                 Button B(string g, double t, string dica, Action faz) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g, t), dica, faz); b.Width = 20; b.Height = 20; return b; }
                 _esq = B(Icone.Antes, 8, "Passar para antes", () => Mover?.Invoke(-1)); _dir = B(Icone.Depois, 8, "Passar para depois", () => Mover?.Invoke(1));
-                _botoes = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0), Opacity = 0, IsHitTestVisible = false, Child = Kit.Fila(_esq, B(Icone.Fechar, 8, "Tirar da fila", () => Tirar?.Invoke()), _dir) };
+                _botoes = new Border { CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0), Opacity = 0, IsHitTestVisible = false, Child = Kit.Fila(_esq, B(Icone.Fechar, 8, "Tirar da fila", () => Tirar?.Invoke()), _dir) };
                 Cores.Pintar(_botoes, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C));
                 Children.Add(_botoes);
                 MouseEnter += (_, __) => Surgir(true); MouseLeave += (_, __) => Surgir(false);
