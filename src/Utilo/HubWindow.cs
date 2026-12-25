@@ -201,12 +201,12 @@ namespace Utilo
         /// <summary>Janela à vista (nem escondida nem minimizada): só assim os vídeos tocam.</summary>
         internal bool VideosAtivos => IsVisible && WindowState != WindowState.Minimized;
 
-        /// <summary>Pausa os vídeos da tela atual ou continua os que ainda estão nela.</summary>
+        /// <summary>Fecha os vídeos da tela atual (memória e decodificador voltam na hora) ou abre de novo os que ainda estão nela.</summary>
         void AtualizarVideos()
         {
             bool tocar = VideosAtivos;
             foreach (var v in new[] { _expandVideo, _cfgVideo })
-                if (tocar) v?.Play(); else v?.Pause();
+                if (tocar) v?.Tocar(); else v?.Soltar();
             _carrossel?.Ativar(tocar);
         }
 
@@ -412,7 +412,7 @@ namespace Utilo
             var old = _view;
             _view = view;
             _host.Children.Add(view);
-            if (!VideosAtivos) _cfgVideo?.Pause(); // tela montada com a janela minimizada
+            if (!VideosAtivos) _cfgVideo?.Soltar(); // tela montada com a janela minimizada
             if (!animate || old == null)
             {
                 if (old != null) _host.Children.Remove(old);

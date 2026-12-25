@@ -8,23 +8,41 @@ using System.Windows.Threading;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// "Como usar o Utilo Sound" (ou o Utilo Docs): o vídeo do tutorial dentro da própria janela, com tocar, som e andamento. O vídeo só é
-    /// aberto aqui e é solto ao voltar; o arquivo vem com o instalador (pasta videos).
+    /// "Como usar o Utilo Sound" (ou o PDF, o Docs, o Fotos): o vídeo do tutorial dentro da própria janela, com tocar, som e andamento. O vídeo só é
+    /// aberto aqui e é solto ao voltar, ao esconder e ao fechar a janela; nada vem da internet.
     /// </summary>
     sealed class Tutorial : Border
     {
-        const string NaInternet = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/installer/videos/";
         readonly string _arquivo;
+
+        /// <summary>O vídeo vem no pacote da extensão, ao lado da DLL dela (só baixa quem usa o app); o do Utilo Sound vem com o Utilo.</summary>
+        static string NoPc(string arquivo)
+        {
+            var aoLado = Path.Combine(Path.GetDirectoryName(typeof(Tutorial).Assembly.Location) ?? "", arquivo);
+            return File.Exists(aoLado) ? aoLado : Path.Combine(AppContext.BaseDirectory, "videos", arquivo);
+        }
+
+        /// <summary>
+        /// O botão Tutorial do cabeçalho. Só aparece quando o vídeo está no PC: nunca há um botão que não abre nada.
+        /// </summary>
+        public static Button Botao(string app, string arquivo, Action abrir)
+        {
+            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
+            var b = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do " + app, abrir);
+            ((FrameworkElement)b.Content).Height = 30;      // o texto na mesma altura do dos vizinhos
+            b.Visibility = File.Exists(NoPc(arquivo)) ? Visibility.Visible : Visibility.Collapsed;
+            return b;
+        }
         readonly MediaElement _video = new() { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Close, Stretch = Stretch.Uniform, Volume = 0.6, ScrubbingEnabled = true };
         readonly BarraDeTempo _barra = new() { VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock _tempo, _falhou;
         readonly Button _tocar, _som;
         readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
-        bool _tocando, _acabou;
+        bool _tocando, _acabou; TimeSpan? _parouEm;
 
         public Tutorial(Action voltar, string titulo = "Como usar o Utilo Sound", string arquivo = "sound-tutorial.mp4")
         {
-            _arquivo = arquivo;
+            _arquivo = arquivo; CornerRadius = new CornerRadius(0, 0, 8, 8);      // nas janelas sem moldura, o que chega aos cantos acompanha a curva
             Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida);
             var g = new Grid { Margin = new Thickness(12, 10, 12, 12) };
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.RowDefinitions.Add(new RowDefinition { Height = h });
@@ -61,27 +79,36 @@ namespace Utilo.Addons.Sound
                 _video.Position = TimeSpan.FromSeconds(s);
                 if (_acabou) { _acabou = false; Continuar(true); }
             };
-            _video.MediaOpened += (_, __) => Andar();
+            _video.MediaOpened += (_, __) => { if (_parouEm is { } s) { _parouEm = null; _video.Position = s; } Andar(); };
+            // a janela se escondeu ou trocou de lugar (acoplada e solta): nada fica decodificando, e na volta continua de onde estava
+            IsVisibleChanged += (_, __) =>
+            {
+                if (IsVisible) { if (_parouEm != null) Tocar(); }
+                else if (_video.Source != null) { _parouEm = _video.Position; Soltar(); }
+            };
             _video.MediaEnded += (_, __) => { _acabou = true; Continuar(false); };
             _video.MediaFailed += (_, e) =>
             {
                 Falha.Registrar(e.ErrorException);
-                // sem o arquivo no PC, ele viria da internet: pode ainda não existir ou faltar conexão
-                if (_video.Source?.IsFile != true) _falhou.Text = "O vídeo do tutorial não está disponível agora.";
                 _falhou.Visibility = Visibility.Visible; Continuar(false);
             };
             _anda.Tick += (_, __) => Andar();
+
+            // Esc volta, em qualquer uma das janelas
+            Window w = null; System.Windows.Input.KeyEventHandler esc = (_, e) => { if (e.Key == System.Windows.Input.Key.Escape && IsHitTestVisible) { e.Handled = true; voltar(); } };
+            Loaded += (_, __) => { if (w != null) w.PreviewKeyDown -= esc; w = Window.GetWindow(this); if (w != null) w.PreviewKeyDown += esc; };
+            Unloaded += (_, __) => { if (w != null) w.PreviewKeyDown -= esc; w = null; };
         }
 
         /// <summary>Abre o vídeo e começa (chamado depois da animação de entrada, para ela não engasgar).</summary>
         public void Tocar()
         {
-            var aqui = Path.Combine(AppContext.BaseDirectory, "videos", _arquivo);
-            _video.Source = new Uri(File.Exists(aqui) ? aqui : NaInternet + _arquivo);
+            _video.Source = new Uri(NoPc(_arquivo));
             Continuar(true);
         }
 
-        public void Soltar() { _anda.Stop(); _video.Close(); _video.Source = null; }
+        /// <summary>Para e fecha o arquivo na hora: o decodificador e os quadros saem da memória.</summary>
+        public void Soltar() { _tocando = false; _anda.Stop(); _video.Stop(); _video.Close(); _video.Source = null; }
 
         void Alternar()
         {

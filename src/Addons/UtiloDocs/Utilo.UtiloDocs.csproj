@@ -46,6 +46,8 @@
     <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
     <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
     <EmbeddedResource Include="DocsTheme.xaml" LogicalName="DocsTheme.xaml.txt" />
+    <!-- o vídeo do botão Tutorial, ao lado da DLL -->
+    <None Include="..\..\..\installer\tutoriais\docs-tutorial.mp4" Link="docs-tutorial.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets\utilo-docs.ico" LogicalName="utilo-docs.ico" />
   </ItemGroup>
   <ItemGroup>

@@ -84,9 +84,7 @@ namespace Utilo.Addons.Sound
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); _configurar.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
-            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
-            var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do Utilo Sound", () => Ajudar(true));
-            ((FrameworkElement)ajuda.Content).Height = 30;       // idem ao Gravador: o texto na mesma altura do de "Modo avançado"
+            var ajuda = Tutorial.Botao("Utilo Sound", "sound-tutorial.mp4", () => Ajudar(true));
             ajuda.Margin = new Thickness(8, 0, 0, 0);
             var esquerda = Kit.Fila(_avancado, ajuda);
             esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(12, 0, 0, 0);
@@ -234,7 +232,8 @@ namespace Utilo.Addons.Sound
             double w = Math.Max(1, ActualWidth);
             var move = new TranslateTransform(sim ? w : 0, 0); t.RenderTransform = move;
             var a = new DoubleAnimation(sim ? w : 0, sim ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            a.Completed += (_, __) => { if (sim) t.Tocar(); else { t.Soltar(); Children.Remove(t); } };
+            // fechado antes de a entrada terminar: o vídeo nem começa
+            a.Completed += (_, __) => { if (!sim) { t.Soltar(); Children.Remove(t); } else if (_tutorial == t) t.Tocar(); };
             move.BeginAnimation(TranslateTransform.XProperty, a);
         }
 

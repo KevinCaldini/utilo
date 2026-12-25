@@ -38,7 +38,7 @@ namespace Utilo.Addons.Fotos
             // ---- cabeçalho: modo, tutorial e engrenagem | ícone e nome | botões da janela ----
             var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent; cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _avancado = Dicas.Avancado(Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center }, "ChaveDeModo")); _avancado.Click += (_, __) => { P.Avancado = _avancado.IsChecked == true; UtiloFotosSettings.Touch(); Modo(); };
-            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0); var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do Utilo Fotos", () => Ajudar(true));
+            var ajuda = Tutorial.Botao("Utilo Fotos", "fotos-tutorial.mp4", () => Ajudar(true));
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", Gaveta); _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
             var esquerda = Kit.Fila(_avancado, ajuda, _configurar); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); ajuda.Margin = _configurar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             var icone = Cores.Pintar(Kit.Glifo("\uEB9F", 18), TextBlock.ForegroundProperty, Tokens.Acento); icone.Name = "HeadIcon"; icone.Width = 18; var titulo = Kit.Texto("Utilo Fotos", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
@@ -96,7 +96,7 @@ namespace Utilo.Addons.Fotos
         /// <summary>A janela sumiu: nenhuma foto, animação ou linha de trabalho fica na memória. O projeto continua, e uma exportação em andamento termina.</summary>
         public void Escondida()
         {
-            if (Trocando) return; Suspensa.Fechar(); MenuDeContexto.Fechar(); Espaco(false); if (_configuracoes.Aberta) Gaveta(false); if (_tutorial != null) Ajudar(false); _parada = true; _canvas.Parar(); _minis.Parar(); _gavetas.Parar(true); _gavetas.Filtros_.Soltar(); if (_ocupado == null) SoltarMemoria();
+            if (Trocando) return; Suspensa.Fechar(); MenuDeContexto.Fechar(); Espaco(false); if (_configuracoes.Aberta) Gaveta(false); if (_tutorial is { } t) { _tutorial = null; t.Soltar(); Children.Remove(t); } _parada = true; _canvas.Parar(); _minis.Parar(); _gavetas.Parar(true); _gavetas.Filtros_.Soltar(); if (_ocupado == null) SoltarMemoria();
         }
         void SoltarMemoria() { _m.Fotos.SoltarPixels(); _m.Apoio.Limpar(); GC.Collect(2, GCCollectionMode.Optimized, false); }
 

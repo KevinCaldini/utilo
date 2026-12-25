@@ -21,7 +21,7 @@ namespace Utilo
     public sealed partial class HubWindow
     {
         readonly Grid _expandLayer = new() { Visibility = Visibility.Collapsed };
-        MediaElement _expandVideo;
+        VideoDePrevia _expandVideo;
         Carousel _carrossel;   // o que está na tela, para pausar com a janela minimizada
         Action _expandClose;
 
@@ -176,7 +176,18 @@ namespace Utilo
         }
 
         /// <summary>Capa da extensão: um quadro do vídeo; sem imagem, um fundo na cor dela com o ícone grande.</summary>
-        static FrameworkElement Poster(Addon a, double glyph)
+        /// <summary>
+        /// Num lugar mais largo que 16:9 a imagem é cortada, e o WPF mostra o alto dela. Com sobra, mostra a parte de baixo, deixando de fora só
+        /// essa fração do fim (0,1 é um décimo da altura do vídeo), em qualquer largura de janela.
+        /// </summary>
+        static void Enquadrar(FrameworkElement e, double? sobra)
+        {
+            if (sobra is not { } s) return;
+            e.VerticalAlignment = VerticalAlignment.Bottom;
+            if (s > 0) e.SizeChanged += (_, n) => e.Margin = new Thickness(0, 0, 0, -Math.Round(n.NewSize.Width * 9 / 16 * s));
+        }
+
+        static FrameworkElement Poster(Addon a, double glyph, double? sobra = null)
         {
             var c = ((SolidColorBrush)a.Color).Color;
             var bg = new LinearGradientBrush(Ui.C("#1A1A1A"), Color.FromArgb(0x50, c.R, c.G, c.B), 45);
@@ -192,6 +203,7 @@ namespace Utilo
                 bi.CacheOption = BitmapCacheOption.OnLoad;
                 bi.EndInit();
                 var img = new Image { Source = bi, Stretch = Stretch.UniformToFill, Opacity = 0 };
+                Enquadrar(img, sobra);
                 void Show() { ic.Visibility = Visibility.Collapsed; img.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))); }
                 if (bi.IsDownloading) { bi.DownloadCompleted += (_, __) => Show(); bi.DownloadFailed += (_, __) => g.Children.Remove(img); }
                 else if (bi.PixelWidth > 0) { img.Opacity = 1; ic.Visibility = Visibility.Collapsed; }
@@ -246,15 +258,7 @@ namespace Utilo
             return sp;
         }
 
-        static MediaElement Video(Addon a, Grid host, UIElement poster)
-        {
-            var v = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Close, IsMuted = true, Stretch = Stretch.UniformToFill, Opacity = 0 };
-            v.MediaEnded += (_, __) => { v.Position = TimeSpan.Zero; v.Play(); };
-            v.MediaOpened += (_, __) => v.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(250)));
-            v.MediaFailed += (_, e) => Log.Write("vídeo " + a.Id + ": " + e.ErrorException?.Message);
-            host.Children.Add(v);
-            return v;
-        }
+        static VideoDePrevia Video(Addon a, Grid host) { var v = new VideoDePrevia(a); host.Children.Add(v); return v; }
 
         // ---------------- vídeo que cresce a partir do card ----------------
 
@@ -271,7 +275,7 @@ namespace Utilo
             var videoGrid = new Grid { Height = w * 9 / 16 };
             var poster = Poster(a, 64);
             videoGrid.Children.Add(poster);
-            var v = Video(a, videoGrid, poster);
+            var v = Video(a, videoGrid);
             var close = Ui.IconButton("", "Fechar", (_, __) => CloseExpand(false), 12);
             close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new Thickness(0, 10, 10, 0);
             close.Background = Ui.B("#99202020");
@@ -318,7 +322,7 @@ namespace Utilo
             tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(src.Y - target.Y, 0, dur) { EasingFunction = ease });
             box.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(160)));
             dim.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
-            try { v.Source = new Uri(a.VideoSource); v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            v.Tocar();
             _expandVideo = v;
 
             _expandClose = () =>
@@ -341,7 +345,7 @@ namespace Utilo
         bool CloseExpand(bool now)
         {
             if (_expandLayer.Visibility != Visibility.Visible) return false;
-            try { _expandVideo?.Stop(); _expandVideo?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _expandVideo?.Soltar();
             _expandVideo = null;
             var close = _expandClose;
             _expandClose = null;
@@ -358,7 +362,7 @@ namespace Utilo
             readonly HubWindow _hub;
             readonly List<Addon> _items;
             readonly Grid _stage = new() { Height = CardH + 8, ClipToBounds = true };
-            readonly List<(Border card, ScaleTransform s, TranslateTransform t, MediaElement v, Addon a)> _cards = new();
+            readonly List<(Border card, ScaleTransform s, TranslateTransform t, VideoDePrevia v, Addon a)> _cards = new();
             readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 4) };
             readonly DispatcherTimer _auto = new() { Interval = TimeSpan.FromSeconds(6) };
             readonly List<Border> _frames = new();
@@ -381,11 +385,11 @@ namespace Utilo
                 _stage.SizeChanged += (_, __) => Layout(false);
                 _auto.Tick += (_, __) => { if (!_stage.IsMouseOver) GoTo(_index + 1); };
                 Loaded += (_, __) => { _hub._carrossel = this; if (_hub.VideosAtivos) _auto.Start(); Layout(false); };
-                Unloaded += (_, __) => { if (_hub._carrossel == this) _hub._carrossel = null; _auto.Stop(); foreach (var c in _cards) { try { c.v.Stop(); c.v.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } };
+                Unloaded += (_, __) => { if (_hub._carrossel == this) _hub._carrossel = null; _auto.Stop(); foreach (var c in _cards) c.v.Soltar(); };
                 IsVisibleChanged += (_, __) => Ativar(IsVisible && _hub.VideosAtivos);
             }
 
-            (Border, ScaleTransform, TranslateTransform, MediaElement, Addon) Build(Addon a, int i)
+            (Border, ScaleTransform, TranslateTransform, VideoDePrevia, Addon) Build(Addon a, int i)
             {
                 var g = new Grid();
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58, GridUnitType.Star) });
@@ -393,7 +397,7 @@ namespace Utilo
                 // vídeo numa moldura arredondada com borda fina, dentro do card cinza
                 var frame = MediaFrame(a, 56, out var media, out var poster, play: false);
                 frame.Margin = new Thickness(12);
-                var v = Video(a, media, poster);
+                var v = Video(a, media);
                 AddPlay(frame, media);
                 _frames.Add(frame);
                 g.Children.Add(frame);
@@ -435,7 +439,7 @@ namespace Utilo
             public void Ativar(bool ativo)
             {
                 if (ativo) { _auto.Start(); PlayCenter(); }
-                else { _auto.Stop(); foreach (var c in _cards) c.v.Pause(); }
+                else { _auto.Stop(); foreach (var c in _cards) c.v.Soltar(); }
             }
 
             void GoTo(int i)
@@ -537,11 +541,8 @@ namespace Utilo
                 for (int i = 0; i < _cards.Count; i++)
                 {
                     var c = _cards[i];
-                    if (Rel(i) == 0 && _hub.VideosAtivos)
-                    {
-                        try { if (c.v.Source == null) c.v.Source = new Uri(c.a.VideoSource); c.v.Play(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                    }
-                    else c.v.Pause();
+                    // só o do meio fica aberto: os que saem dele devolvem o decodificador
+                    if (Rel(i) == 0 && _hub.VideosAtivos) c.v.Tocar(); else c.v.Soltar(true);
                 }
             }
         }

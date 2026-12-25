@@ -243,7 +243,7 @@ namespace Utilo
         // ======================= tela da extensão (entra pela direita) =======================
 
         Addon _cfgFor;
-        MediaElement _cfgVideo;
+        VideoDePrevia _cfgVideo;
 
         /// <summary>Abre a tela da extensão (pedido de fora, como a engrenagem do painel dela).</summary>
         public void ShowConfig(Addon a)
@@ -270,7 +270,7 @@ namespace Utilo
 
         void StopConfigVideo()
         {
-            try { _cfgVideo?.Stop(); _cfgVideo?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _cfgVideo?.Soltar();
             _cfgVideo = null;
         }
 
@@ -295,22 +295,15 @@ namespace Utilo
             sp.Children.Add(head);
 
             // prévia: o vídeo da extensão em loop (sem vídeo, a capa com o ícone dela)
+            // a faixa é larga e corta o vídeo: nestas duas, o que importa (a neve em cima da barra, o relógio) não fica no alto
+            (double altura, double? sobra) = a.Id switch { "clima" => (240, 0), "mesalimpa" => (288, .128), _ => (240, (double?)null) };
             var inner = new Grid();
-            inner.Children.Add(Poster(a, 54));
-            var frame = new Border { Height = 240, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            inner.Children.Add(Poster(a, 54, sobra));
+            var frame = new Border { Height = altura, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
             frame.SizeChanged += (_, e) => inner.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
-            try
-            {
-                var v = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Close, IsMuted = true, Stretch = Stretch.UniformToFill, Opacity = 0 };
-                v.MediaOpened += (_, __) => v.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
-                v.MediaEnded += (_, __) => { v.Position = TimeSpan.Zero; v.Play(); };
-                v.MediaFailed += (_, __) => inner.Children.Remove(v);
-                inner.Children.Add(v);
-                v.Source = new Uri(a.VideoSource);
-                v.Play();
-                _cfgVideo = v;
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            inner.Children.Add(_cfgVideo = new VideoDePrevia(a));
+            Enquadrar(_cfgVideo, sobra);
+            _cfgVideo.Tocar();
             sp.Children.Add(frame);
 
             // o que ela faz e como usar
@@ -380,7 +373,9 @@ namespace Utilo
             sp.Children.Add(foot);
 
             var sv = new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
-            sv.Unloaded += (_, __) => { if (_cfgVideo != null && !_host.Children.Contains(sv)) StopConfigVideo(); };
+            // só o vídeo desta tela: a que entrou no lugar já tem o dela tocando
+            var video = _cfgVideo;
+            sv.Unloaded += (_, __) => { if (_host.Children.Contains(sv)) return; video.Soltar(); if (_cfgVideo == video) _cfgVideo = null; };
             return sv;
         }
 
@@ -417,13 +412,16 @@ namespace Utilo
                 holder.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
                 shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
             };
-            icon.MouseLeave += (_, __) =>
+            void Sair()
             {
                 Utilo.Addons.Hover.Fundo(icon, Brushes.Transparent);
                 pop.IsOpen = false;
                 try { media?.Stop(); media?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 frame.Child = null; media = null;
-            };
+            }
+            icon.MouseLeave += (_, __) => Sair();
+            // a tela trocou ou a janela sumiu com o mouse ainda em cima: o MouseLeave não vem
+            icon.IsVisibleChanged += (_, __) => { if (!icon.IsVisible && media != null) Sair(); };
             return icon;
         }
 

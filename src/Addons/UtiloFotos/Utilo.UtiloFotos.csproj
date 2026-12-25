@@ -59,6 +59,8 @@
     <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
     <EmbeddedResource Include="..\UtiloPDF\PdfTheme.xaml" Link="PdfTheme.xaml.txt" LogicalName="PdfTheme.xaml.txt" />
     <EmbeddedResource Include="FotosTheme.xaml" LogicalName="FotosTheme.xaml.txt" />
+    <!-- o vídeo do botão Tutorial, ao lado da DLL -->
+    <None Include="..\..\..\installer\tutoriais\fotos-tutorial.mp4" Link="fotos-tutorial.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets\utilo-fotos.ico" LogicalName="utilo-fotos.ico" />
   </ItemGroup>
   <ItemGroup>

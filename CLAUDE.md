@@ -375,7 +375,7 @@ Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de for
 **Utilo PDF** (`src/Addons/UtiloPDF`, `Utilo.PDF.dll`): desenha, anota, tarja, monta formulários, organiza páginas e exporta PDF. É separado do Utilo Docs (sem OCR e sem endireitar
 foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a `InspectorDrawer`/`SignatureDialog` do Docs.
 - **Janela** (`UtiloPdfWindow`): 76 % da largura e a altura toda da área de trabalho menos o vão da `PanelWindow` em cima e embaixo, centralizada, sem redimensionar e sem Maximizar. Cantos de 8 px sem sombra
-  (veja "Sombra zero"). Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar.
+  (veja "Sombra zero"). Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar; Tutorial e a engrenagem ficam à esquerda.
 - **Estado** (`PdfModels.cs`): `Estado`, `Folha` e `Item` são registros que nunca mudam. Desfazer, refazer e os rascunhos guardam referências; os bytes dos PDFs ficam uma vez só na `PdfDocumentSession`.
   "Sujo" é o atual ser outro objeto que o salvo. Posições em frações da página (0 a 1) e medidas em pontos; "px" nas Configurações é só como a tela mostra.
 - **Régua da folha** (`Folha.Regua`): um escaneado pode dizer que tem um metro de largura. Fora da faixa do A5 ao A3, o lado menor da página conta como o de um A4: é a régua da tela, das letras e das medidas
@@ -523,7 +523,8 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 
 **Visual e componentes**
 - `PanelWindow` + tokens acima; cabeçalho com ícone e título centralizados na altura; cartões com no máximo 4 linhas de
-  descrição; hover animado; tooltips do Utilo; rolagem `SmoothWheel`; vídeo de prévia no padrão da seção de vídeos.
+  descrição; hover animado; tooltips do Utilo; rolagem `SmoothWheel`; vídeo de prévia no padrão da seção de vídeos (botão Tutorial só nas
+  extensões da tabela de lá).
 - Reaproveite os componentes: `FiltroDeData` (datas), gravador de atalho com Esc/clique fora para cancelar
   (`HotkeyKit`), `EvenPanel` para grades equilibradas (até 7 por linha), `PanelWindow`/`RenderKit` para abrir painéis.
 
@@ -602,25 +603,49 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Toda versão lançada ganha notas de atualização (corrigido, adicionado, visual) no histórico do app (`CHANGELOG.md`) e no GitHub.
 - Entrega de teste: instalador `.exe` (`./build.sh --teste NOME.exe`) na pasta Downloads do Kevin.
 
-## Vídeos de prévia dentro do app (cards e cabeçalho da extensão)
+## Vídeos de prévia da Loja (cards, carrossel e cabeçalho da extensão)
 
-> Escopo: vale **só** para os vídeos curtos de prévia que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho
-> da tela da extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para vídeos externos de redes sociais,
-> que seguem outro formato.
+> Escopo: vale **só** para os vídeos curtos que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho da tela da
+> extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para os vídeos de redes sociais e de divulgação, que
+> seguem outro formato.
 
-- **Só depois do ok do Kevin:** vídeo de prévia e tutorial são os últimos a ser feitos, e só quando o Kevin disser que o app está estável. Até lá a extensão sai sem eles: o card
-  mostra o ícone, e o Tutorial avisa que o vídeo não está disponível.
-- Direto ao ponto: o vídeo já começa mostrando a função principal da extensão. Nada de abrir menus, telas de
-  configurações ou painéis de opções antes (a não ser que o painel seja a própria função).
-- Mostrar só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo.
-- Enquadramento igual em todos: área de trabalho 1280x720 renderizada por `tools/videos/cenas.html` (`node render.js <cena>
+- **Só depois do ok do Kevin:** prévia e tutorial são os últimos a ser feitos, quando ele disser que o app está estável (ou pedir). Até lá a extensão
+  sai sem eles: o card mostra o ícone e o botão Tutorial nem aparece.
+- Direto ao ponto: o vídeo já começa mostrando a função principal. Nada de abrir menus, configurações ou painéis de opções antes, a não ser que o
+  painel seja a própria função (o do Clima na Tela, por exemplo).
+- Só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo, em português natural. Visual escuro do Windows 11.
+- Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
-- Ritmo: de 4 a 10 s, pensado para repetir em loop (termina num estado parecido com o do começo). Arquivo compacto
-  (de preferência abaixo de ~350 KB).
-- Exceção: `sound-tutorial.mp4` (tutorial aberto pelo botão Tutorial do Utilo Sound) tem 1280x720, música calma e sem narração, texto na tela
-  no tempo de uma leitura calma e a tela flutuando de leve. Cena em `tools/videos/tutorial-sound.js`, música em `tutorial-sound.py`.
+- Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
-- Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
+- **Topo das configurações:** a faixa é mais larga que 16:9 e corta o vídeo pelo alto. Se o principal fica embaixo (a neve na barra do Clima, os widgets da Tela de Descanso), diga em
+  `ConfigView` quanto do fim fica de fora (`Enquadrar`) e confira nas duas larguras da janela.
+- **Quem toca é sempre a `VideoDePrevia`** (`src/Utilo/VideoDePrevia.cs`), nunca um `MediaElement` solto: `Tocar()` abre o arquivo só na hora e `Soltar()` para, fecha e
+  solta o decodificador, com a capa de volta no lugar. Um vídeo por vez: no carrossel, só o card do meio; nos cards, só o que está sob o mouse ou aberto. Trocar de
+  aba, sair da tela, minimizar ou esconder o Utilo solta. Pausar não basta: o decodificador e a memória dele continuam presos.
+
+## Vídeos de tutorial (botão Tutorial)
+
+- **Sem narração.** Só texto na tela e uma música calma e baixa, composta por código (`tools/videos/tutorial-musica.py` e `tutorial-sound.py`), diferente em cada tutorial.
+- **Uma ideia por capítulo:** título curto e uma ou duas frases em português natural, com as palavras que estão nos botões. O que se explica fica claro e o resto escurece.
+- **Tempo de leitura:** `máximo(6 s, letras / 15 + 2,4 s)`, contando título e texto. Ninguém pode precisar pausar para ler. Texto novo não muda essa conta: divida o capítulo.
+- **Moldura flutuando:** a janela sobe e desce de leve (6 px, volta de 5,2 s) durante a leitura, com o mesmo fundo dos outros vídeos.
+- **Telas de verdade:** as imagens saem do próprio programa em 2x, com o lugar de cada botão num `.json`; nada de tela redesenhada à mão. O roteiro fica em
+  `tools/videos/tutorial-<id>.js`, o motor em `tutorial-telas.js`, e a gravação em `node render-tutorial.js tutorial_<id> <telas> <quadros> 30`. O do Sound é mais antigo e tem a cena desenhada
+  (`tutorial-sound.js`). Exemplos só com dados inventados, fotos livres e nenhuma pessoa real.
+- **Arquivo:** `installer/tutoriais/<id>-tutorial.mp4`, 1280x720, 30 fps, H.264 CRF 28, yuv420p, AAC 128 kb/s, `+faststart`, música por volta de −20 LUFS. Vai no **pacote da extensão**, ao lado da
+  DLL (`None Include` no `.csproj`): só baixa quem usa o app, e o instalador do Utilo não cresce. O do Sound é o único que continua em `installer/videos`, com o Utilo, porque é onde as
+  versões já instaladas o procuram.
+- **Botão só onde precisa** (`Tutorial.Botao`, `src/Addons/Sound/Tutorial.cs`): ele só aparece se o arquivo existir, então não há botão morto. `Tutorial.Soltar` para, fecha e solta o vídeo ao
+  sair dele, com Esc e quando a janela se esconde. Nada é aberto no início do Windows.
+
+| Tem Tutorial | Não tem, de propósito |
+|---|---|
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+
+- **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
+  mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.
+- Mudou uma tela que aparece num tutorial: o vídeo daquele app precisa ser refeito.
 
 ## Model & Effort Advisory
 
