@@ -27,6 +27,10 @@ namespace Utilo.Addons.Docs
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho) e pelo ícone fixado na barra de tarefas.</summary>
-        public static void Launch() => (_janela ??= new UtiloDocsWindow()).Abrir();
+        public static void Launch()
+        {
+            Nativas.Preparar();
+            (_janela ??= new UtiloDocsWindow()).Abrir();
+        }
     }
 }

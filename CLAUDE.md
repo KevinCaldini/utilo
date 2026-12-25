@@ -302,6 +302,8 @@ Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de for
   (`CurrentUser`) e gravadas com `.tmp` e troca. As outras só existem na memória. O aviso de que não substitui o certificado digital não sai da tela.
 - **Exportar** (`ExportService`, `PdfWriter`, `WordWriter`, `SheetWriter`): sempre num `.tmp` que só toma o lugar do arquivo no fim; nunca por cima de um original aberto. O texto do PDF é
   invisível, por cima da imagem.
+- **DLL nativa** (`Nativas`, em `NativeLibraries.cs`): o OpenCvSharp só procura a `OpenCvSharpExtern.dll` na pasta do Utilo e no System32, e a extensão mora em outra. `Nativas.Preparar`
+  aponta para a pasta da extensão. Extensão nova com DLL nativa: teste carregada por `Assembly.LoadFrom` de outra pasta, como o Utilo faz, nunca só com tudo ao lado do `.exe`.
 - **Pacotes:** `OpenCvSharp4` e `OpenCvSharp4.runtime.win.slim` (a `OpenCvSharpExtern.dll` tem 56 MB, 14 no pacote) e `DocumentFormat.OpenXml`. Licenças em `LICENCAS.txt`. No Windows N, o
   OpenCV precisa do Pacote de Recursos de Mídia.
 - **Barra de tarefas:** identidade `Utilo.Docs`, `--open-utilo-docs` (tabela `Fixaveis` do `App.xaml.cs`), ícone `src/Addons/UtiloDocs/Assets/utilo-docs.ico`, copiado para
