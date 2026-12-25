@@ -542,7 +542,7 @@ namespace Utilo.Addons
         {
             switch (msg)
             {
-                // o clique no botão da barra de tarefas, o Win+M e o menu dela
+                // o clique no botão da barra de tarefas e o menu dela
                 case 0x0112 /*WM_SYSCOMMAND*/ when (w.ToInt64() & 0xFFF0) is 0xF020 /*SC_MINIMIZE*/ or 0xF120 /*SC_RESTORE*/: Legenda(h, true); break;
                 case 0x0005 /*WM_SIZE*/ when w == IntPtr.Zero && (GetWindowLong(h, -16) & 0x00C00000) != 0:
                     if (_semLegenda == null) { _semLegenda = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; _semLegenda.Tick += (_, __) => { _semLegenda.Stop(); var j = new WindowInteropHelper(this).Handle; if (j != IntPtr.Zero && !IsIconic(j)) Legenda(j, false); }; }
