@@ -99,12 +99,10 @@ namespace Utilo.Addons.Docs
             await Task.Run(() => TableDetectionService.ApagarRiscos(letras), fim).ConfigureAwait(false);
             var palavras = await Motor.Ler(letras, idioma, fim).ConfigureAwait(false);
             fim.ThrowIfCancellationRequested();
-            return await Task.Run(() =>
-            {
-                double pr = (double)reta.Height / reta.Width;
-                var t = TableDetectionService.Detectar(limpa, palavras, pr);
-                return new Leitura { Idioma = idioma, Proporcao = pr, Tabelas = t, Linhas = TextLayout.Ordenar(palavras, t, pr) };
-            }, fim).ConfigureAwait(false);
+            double pr = (double)reta.Height / reta.Width;
+            var t = await Task.Run(() => TableDetectionService.Detectar(limpa, palavras, pr), fim).ConfigureAwait(false);
+            palavras.AddRange(await EmptyCellReader.Ler(Motor, letras, t, palavras, idioma, fim).ConfigureAwait(false));
+            return await Task.Run(() => new Leitura { Idioma = idioma, Proporcao = pr, Tabelas = t, Linhas = TextLayout.Ordenar(palavras, t, pr) }, fim).ConfigureAwait(false);
         }
     }
 }

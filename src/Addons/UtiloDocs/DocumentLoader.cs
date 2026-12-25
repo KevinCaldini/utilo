@@ -90,9 +90,11 @@ namespace Utilo.Addons.Docs
             Mat m; int giro = 1;
             try
             {
+                // antes do decodificador: ele lê o arquivo aos poucos, e mexer na posição dele no meio cortaria a foto
+                var doJpeg = DoJpeg(s); s.Position = 0;
                 var q = Decodificar(p.Arquivo, s).Frames[p.Indice];
                 if ((long)q.PixelWidth * q.PixelHeight > MaiorFoto) throw new ErroDeArquivo("A imagem é grande demais para abrir.");
-                giro = DoJpeg(s) ?? Orientacao(q);
+                giro = doJpeg ?? Orientacao(q);
                 m = EmBgr(q);
             }
             // sem o codec de WebP instalado no Windows, o do OpenCV resolve
