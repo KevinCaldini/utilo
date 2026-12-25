@@ -42,6 +42,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Microfone na barra de tarefas | Volume, mudo e troca da entrada de áudio perto do relógio. |
 | Utilo Sound | Mesa de som: microfones, programas, arquivos ou todo o áudio do computador saindo onde você quiser, com gravador. |
 | Utilo Faixas | Separe a voz, a bateria, o baixo e o resto de qualquer música, no próprio PC, e exporte como quiser. |
+| Utilo Docs | Endireite fotos de documentos, leia o texto (OCR do Windows), assine e salve em PDF pesquisável, Word ou Excel, sem internet. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |
@@ -109,3 +110,5 @@ Sem certificado, `./build.sh --teste --sem-assinatura` gera um instalador só pa
 O supressor de ruído do Utilo Sound é o [RNNoise](https://github.com/xiph/rnnoise), da Xiph.Org e autores, com licença BSD de 3 cláusulas ([texto](terceiros/rnnoise/LICENCA.txt)). O código original está em `terceiros/rnnoise`.
 
 O Utilo Faixas usa o [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com DirectML, da Microsoft, e o [SoundTouch.Net](https://github.com/owoudenberg/soundtouch.net) (LGPL 2.1), sem alterações. Os modelos de separação são o [HT-Demucs](https://github.com/facebookresearch/demucs), da Meta (MIT), de quatro e de seis faixas, e o UVR-MDX-NET 9482, do [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui): não vão no instalador e só baixam quando a pessoa pede. A lista completa está em [LICENCAS.txt](src/Addons/Faixas/LICENCAS.txt).
+
+O Utilo Docs usa o [OpenCvSharp](https://github.com/shimat/opencvsharp) com o [OpenCV](https://opencv.org) (Apache 2.0) e o [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) (MIT). A lista está em [LICENCAS.txt](src/Addons/UtiloDocs/LICENCAS.txt).
