@@ -13,7 +13,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid>
-                        <u:HoverBorder x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,1,1"/>
                         </u:HoverBorder>
                         <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,13,0,13" Opacity="0"/>
@@ -40,7 +40,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid>
-                        <u:HoverBorder x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,6,1"/>
                         </u:HoverBorder>
                         <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,9,0,9" Opacity="0"/>
@@ -99,7 +99,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid Background="Transparent">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                         <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,10,0,10" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
@@ -121,7 +121,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid Background="Transparent">
-                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                         <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,9,0,9" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
@@ -159,7 +159,7 @@
     </Style>
 
     <!-- o foco do teclado nos botões das perguntas: um contorno fino, no lugar do pontilhado do WPF. O cinza serve aos dois temas -->
-    <Style x:Key="FocoDoBotao"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="6" RadiusY="6" StrokeThickness="1.5" Stroke="#8A8A8A"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="FocoDoBotao"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="11" RadiusY="11" StrokeThickness="1.5" Stroke="#8A8A8A"/></ControlTemplate></Setter.Value></Setter></Style>
 
     <!-- as setinhas por cima da miniatura -->
     <Style x:Key="SetaDaPagina" TargetType="Button">
@@ -206,7 +206,7 @@
                 <ControlTemplate TargetType="TextBox">
                     <Grid>
                         <u:HoverBorder CornerRadius="8" Background="#1E1E1E" BorderBrush="#33FFFFFF" BorderThickness="1"/>
-                        <Border Height="2" CornerRadius="0,0,4,4" VerticalAlignment="Bottom" Background="#4CC2FF" Margin="1,0"/>
+                        <Border Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Margin="3,0"/>
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="5,0,5,1" VerticalAlignment="Center"/>
                     </Grid>
                 </ControlTemplate>

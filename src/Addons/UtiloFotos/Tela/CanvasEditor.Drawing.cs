@@ -72,7 +72,7 @@ namespace Utilo.Addons.Fotos
         {
             var t = new FormattedText(texto, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 12, Branco, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             double w = Math.Ceiling(t.Width) + 20, h = 26, x = (q.Min(p => p.X) + q.Max(p => p.X)) / 2 - w / 2, cima = q.Min(p => p.Y), y = cima - h - 10 >= 4 ? cima - h - 10 : cima + 12; x = Math.Clamp(x, 4, Math.Max(4, ActualWidth - w - 4)); y = Math.Clamp(y, 4, Math.Max(4, ActualHeight - h - 70));
-            g.DrawRoundedRectangle(Pilula, null, new Rect(Math.Round(x), Math.Round(y), w, h), 6, 6); g.DrawText(t, new Point(Math.Round(x) + 10, Math.Round(y) + (h - t.Height) / 2));
+            g.DrawRoundedRectangle(Pilula, null, new Rect(Math.Round(x), Math.Round(y), w, h), 8, 8); g.DrawText(t, new Point(Math.Round(x) + 10, Math.Round(y) + (h - t.Height) / 2));
         }
 
         void DaMascara(DrawingContext g, Camada c, Mascara k)

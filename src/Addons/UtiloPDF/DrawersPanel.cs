@@ -136,7 +136,7 @@ namespace Utilo.Addons.Pdf
         Grid Papel(Assinatura a)
         {
             var img = new Image { Source = a.Tela, Stretch = Stretch.Uniform, MaxHeight = 42, Margin = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Center }; RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            var papel = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Height = 56, Background = Brushes.White, Child = img, Cursor = Cursors.Hand, ToolTip = "Pôr nesta página" }; Cores.Pintar(papel, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var papel = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Height = 56, Background = Brushes.White, Child = img, Cursor = Cursors.Hand, ToolTip = "Pôr nesta página" }; Cores.Pintar(papel, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
             papel.MouseEnter += (_, __) => Hover.Fundo(papel, SignPanel.PapelNoHover); papel.MouseLeave += (_, __) => Hover.Fundo(papel, Brushes.White); papel.MouseLeftButtonUp += (_, e) => { e.Handled = true; Assinar?.Invoke(a); };
             var g = new Grid { Margin = new Thickness(0, 0, 0, Tokens.Respiro) }; bool certeza = false; TextBlock diz = null; Button x = null;
             x = Kit.Botao("PilulaCurta", diz = new TextBlock { Text = Icone.Lixeira, FontFamily = Icone.Fonte, FontSize = 12 }, "Excluir assinatura", () =>

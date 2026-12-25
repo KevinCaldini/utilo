@@ -50,7 +50,7 @@ namespace Utilo.Addons.Sound
             _p.Closed += (_, __) => { _fechou = Environment.TickCount64; _fechouDe = alvo; if (_aberta == this) _aberta = null; Fechou?.Invoke(); };
         }
 
-        const double Raio = 6, Maior = 330;
+        const double Raio = 8, Maior = 330;
         static readonly Color Fundo = Color.FromRgb(0x2C, 0x2C, 0x2C);
 
         /// <summary>Com as linhas montadas: a que cabe inteira é transparente e a que rola, opaca. O Popup só aceita a escolha antes de abrir.</summary>

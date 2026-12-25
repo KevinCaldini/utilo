@@ -107,7 +107,7 @@ namespace Utilo.Addons.Docs
                 r.Click += (_, __) => escolheu(v);
                 g.Children.Add(dica == null ? r : dica(r));
             }
-            var b = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = g };
+            var b = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = g };
             Cores.Pintar(b, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(b, Border.BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
             return b;
         }

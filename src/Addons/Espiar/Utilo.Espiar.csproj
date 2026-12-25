@@ -23,6 +23,10 @@
     <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
     <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />

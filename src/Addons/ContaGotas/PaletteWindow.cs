@@ -732,7 +732,7 @@ namespace Utilo.Addons.ContaGotas
         {
             var c = Rgb.Parse(sc.Hex);
             var sp = new StackPanel();
-            sp.Children.Add(new Border { Height = 52, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(c.Wpf), BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(1) });
+            sp.Children.Add(new Border { Height = 52, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(c.Wpf), BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(1) });
             sp.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(sc.Title) ? ColorMath.Name(c) : sc.Title, FontSize = 12, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             sp.Children.Add(new TextBlock { Text = c.Hex, FontSize = 11, Foreground = K.B("#9A9A9A"), Margin = new Thickness(2, 1, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") });
             var card = K.Card(sp, true, new Thickness(6));
@@ -945,7 +945,7 @@ namespace Utilo.Addons.ContaGotas
             var c = color.Color;
             return new Border
             {
-                Width = size, Height = size, CornerRadius = new CornerRadius(6),
+                Width = size, Height = size, CornerRadius = new CornerRadius(8),
                 Background = new SolidColorBrush(Color.FromArgb(0x22, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
                 Child = Glyph(glyph, color, size * 0.52, 1.5), VerticalAlignment = VerticalAlignment.Center
             };
@@ -953,7 +953,7 @@ namespace Utilo.Addons.ContaGotas
 
         public static Border Swatch(Rgb c, double size) => new()
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(c.Wpf),
+            Width = size, Height = size, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(c.Wpf),
             BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -963,7 +963,7 @@ namespace Utilo.Addons.ContaGotas
         {
             var bg = new SolidColorBrush(Color.FromArgb(0x0D, 255, 255, 255));
             var bd = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
-            var b = new Border { CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1), Padding = pad, Child = child, Margin = new Thickness(0, 0, 0, 6) };
+            var b = new Border { CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1), Padding = pad, Child = child, Margin = new Thickness(0, 0, 0, 6) };
             if (clickable)
             {
                 b.Cursor = Cursors.Hand;

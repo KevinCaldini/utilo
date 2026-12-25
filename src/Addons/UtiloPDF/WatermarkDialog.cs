@@ -28,7 +28,7 @@ namespace Utilo.Addons.Pdf
             _m = m; _imagens = imagens; _escolher = escolher; _abrirPdf = abrirPdf; _folha = m.Folha; bool ha = _folha.Fundo != null; _todas = m.Atual.Folhas.Length > 1 && !ha; _cabe = !ha;
             _u = _folha.Fundo ?? new Fundo(); if (_cabe) _u = _u with { Corpo = PdfWatermarkService.CorpoQueCabe(_u, _folha) };
             if (_u.Fonte == FonteDoFundo.Imagem) _daImagem = _u; if (_u.Fonte == FonteDoFundo.Pdf) _doPdf = _u;
-            _previa = new PageVisual(imagens.Tela) { Width = 316, Height = 446 }; var mesa = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = _previa, Width = 344, MinHeight = 472 }; Cores.Pintar(mesa, Border.BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(mesa, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            _previa = new PageVisual(imagens.Tela) { Width = 316, Height = 446 }; var mesa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = _previa, Width = 344, MinHeight = 472 }; Cores.Pintar(mesa, Border.BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(mesa, Border.BorderBrushProperty, Tokens.CartaoBorda);
             imagens.Chegou += Chegou; Unloaded += (_, __) => imagens.Chegou -= Chegou;
 
             var fonte = Peca.Partes<FonteDoFundo>("Pdf.Fonte", 4, Fonte, (FonteDoFundo.Texto, "Texto", null), (FonteDoFundo.Imagem, "Imagem", null), (FonteDoFundo.Pdf, "Outro PDF", null), (FonteDoFundo.Cor, "Cor", null)); Peca.Marcar(fonte, _u.Fonte);

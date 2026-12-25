@@ -115,7 +115,7 @@ namespace Utilo.Addons.Sound
     /// </summary>
     sealed class BotaoNaGrade : Button
     {
-        const double Raio = 5;      // por dentro da borda de 1 px do botão, que tem raio 6
+        const double Raio = 7;      // por dentro da borda de 1 px do botão, que tem raio 8
         readonly Grid _g = new();
         readonly Border _toca, _cor, _sobre;
         BotaoDoDeck _b;

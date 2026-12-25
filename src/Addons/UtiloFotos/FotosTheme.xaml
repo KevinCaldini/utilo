@@ -12,7 +12,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid Background="Transparent">
-                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                         <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,10,0,10" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
@@ -38,7 +38,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -66,9 +66,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="4,0,0,4" Background="#4CC2FF"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,8,1"/></u:HoverBorder>
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8,0,0,8" Background="#4CC2FF"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,8,1"/></u:HoverBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="Tag" Value="seta"><Setter TargetName="Bd" Property="CornerRadius" Value="0,4,4,0"/></Trigger>
+                        <Trigger Property="Tag" Value="seta"><Setter TargetName="Bd" Property="CornerRadius" Value="0,8,8,0"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#62CBFF"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#43ABE1"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>

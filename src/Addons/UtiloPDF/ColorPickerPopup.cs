@@ -52,7 +52,7 @@ namespace Utilo.Addons.Pdf
 
         void Abrir() => Suspensa.Abrir(_rgb, 332, s =>
         {
-            var previa = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var previa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
             var sel = new SeletorDeCor(previa) { Height = 158 }; var de = CorDoBotao.Ler(_cor) ?? Color.FromRgb(0x17, 0x69, 0xC4);
             sel.Por(de); previa.Background = Tokens.Pincel(de);
             sel.Mudou += c => { previa.Background = Tokens.Pincel(c); Escolher(CorDoBotao.Texto(c)); };

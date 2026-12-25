@@ -14,7 +14,7 @@ namespace Utilo.Addons
     /// Agora a área visível é um retângulo arredondado que acompanha o conteúdo de verdade:
     /// - nas laterais, recua a mesma margem que a página do conteúdo usa (lida do <c>Margin</c>/<c>Padding</c> dele);
     /// - embaixo, recua essa mesma medida (respiro igual ao das laterais);
-    /// - os cantos têm o raio dos cartões (Tokens.Raio, 6), então o cartão que passa da borda some numa curva,
+    /// - os cantos têm o raio dos cartões (Tokens.Raio, 8), então o cartão que passa da borda some numa curva,
     ///   e o último cartão, no fim da rolagem, para exatamente no recorte, com o mesmo respiro das laterais.
     /// O recorte é refeito a cada mudança de tamanho (nada fixo) e a margem de baixo do conteúdo é ajustada sozinha para o
     /// fim da rolagem cair no recorte, sem que cada tela precise lembrar disso.
@@ -23,7 +23,7 @@ namespace Utilo.Addons
     {
         public static readonly DependencyProperty RaioProperty =
             DependencyProperty.Register(nameof(Raio), typeof(double), typeof(RecorteArredondado),
-                new FrameworkPropertyMetadata(6.0 /* Tokens.Raio */, FrameworkPropertyMetadataOptions.AffectsArrange));
+                new FrameworkPropertyMetadata(8.0 /* Tokens.Raio */, FrameworkPropertyMetadataOptions.AffectsArrange));
 
         /// <summary>Raio dos cantos da área visível (o dos cartões).</summary>
         public double Raio { get => (double)GetValue(RaioProperty); set => SetValue(RaioProperty, value); }

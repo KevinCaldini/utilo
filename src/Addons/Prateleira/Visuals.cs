@@ -53,7 +53,7 @@ namespace Utilo.Addons.Prateleira
         {
             return new Border
             {
-                Width = size, Height = size, CornerRadius = new CornerRadius(6),
+                Width = size, Height = size, CornerRadius = new CornerRadius(8),
                 Background = Brush(c, 0x1F), BorderBrush = Brush(c, 0x40), BorderThickness = new Thickness(1),
                 Child = Glyph(glyph, Brush(c), size * 0.52)
             };

@@ -50,7 +50,7 @@ namespace Utilo.Addons.Fotos
     {
         public const double Largura = 248, Altura = 140; const double Volta = 3.8;
         static readonly DependencyProperty HoraProperty = DependencyProperty.Register("Hora", typeof(double), typeof(CenaDaMascara), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
-        readonly TipoDeMascara _tipo; readonly Drawing _antes, _depois; static readonly Rect Tudo = new(0, 0, Largura, Altura); static readonly Geometry Curva = new RectangleGeometry(Tudo, 6, 6);
+        readonly TipoDeMascara _tipo; readonly Drawing _antes, _depois; static readonly Rect Tudo = new(0, 0, Largura, Altura); static readonly Geometry Curva = new RectangleGeometry(Tudo, 8, 8);
 
         public CenaDaMascara(TipoDeMascara t) { _tipo = t; _antes = Paisagem(0); _depois = Paisagem(t switch { TipoDeMascara.Linear => 2, TipoDeMascara.Radial => 3, _ => 1 }); }
         public void Tocar() { var a = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(Volta)) { RepeatBehavior = RepeatBehavior.Forever }; Timeline.SetDesiredFrameRate(a, 60); BeginAnimation(HoraProperty, a); }

@@ -32,6 +32,8 @@ namespace Utilo.Addons.Prateleira
         public bool DroppedSinceShow;
 
         readonly Border _surface = new();
+        readonly FrameworkElement _corpo;
+        SemMoldura _moldura;
         readonly TextBlock _count = new() { FontSize = 11.5, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
         readonly StackPanel _list = new();
         readonly ScrollViewer _scroll;
@@ -58,7 +60,7 @@ namespace Utilo.Addons.Prateleira
             Title = "Prateleira";
             Icon = Visuals.AppIcon(64);
             TaskbarItemInfo = new TaskbarItemInfo();
-            WindowStyle = WindowStyle.SingleBorderWindow;
+            WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.CanMinimize;
             Background = Brushes.Transparent;
             Topmost = Entry.Settings?.Pinned ?? false;
@@ -71,12 +73,6 @@ namespace Utilo.Addons.Prateleira
             FontSize = 12;
             Foreground = Visuals.Gray(0xF2);
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            WindowChrome.SetWindowChrome(this, new WindowChrome
-            {
-                CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1),
-                CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
-            });
-
             // ---- cabeçalho: arrasta a janela; fixar, minimizar e fechar ----
             var head = new Grid { Height = 40, Background = Brushes.Transparent, Margin = new Thickness(14, 0, 6, 0) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -108,7 +104,7 @@ namespace Utilo.Addons.Prateleira
 
             // ---- área de soltar ----
             _drop = new Grid { Height = 150, Margin = new Thickness(0, 0, 0, 6) };
-            _dropFrame = new Rectangle { RadiusX = 6, RadiusY = 6, StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 } };
+            _dropFrame = new Rectangle { RadiusX = 8, RadiusY = 8, StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 } };
             _drop.Children.Add(_dropFrame);
             var dz = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             _dropIcon = Visuals.Glyph(Visuals.ShelfGlyph, Dim, 26);
@@ -152,10 +148,12 @@ namespace Utilo.Addons.Prateleira
             var root = new StackPanel();
             root.Children.Add(head);
             root.Children.Add(body);
+            _corpo = root;
             _surface.Child = root;
             Content = _surface;
 
-            SourceInitialized += (s, e) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
+            SemMoldura.Riscar(_surface);
+            SourceInitialized += (s, e) => { _moldura = new SemMoldura(this, true); Vidro.Vestir(this, _surface); };
             SemSombra.Painel(this, Tokens.Cantos);
             DragEnter += OnDragEnter;
             DragOver += OnDragOver;
@@ -301,7 +299,7 @@ namespace Utilo.Addons.Prateleira
             var (tag, color, name, sub) = Describe(it);
             var bd = new Border
             {
-                CornerRadius = new CornerRadius(6), Background = Visuals.Gray(0xFF, 0x0F), BorderBrush = Visuals.Gray(0xFF, 0x17),
+                CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x0F), BorderBrush = Visuals.Gray(0xFF, 0x17),
                 BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(10, 7, 8, 7), DataContext = it
             };
             var g = new Grid();
@@ -642,7 +640,7 @@ namespace Utilo.Addons.Prateleira
             SetWindowPos(Handle, new IntPtr(-1) /*TOPMOST*/, px, py, 0, 0, 0x1 | 0x10 /*NOSIZE|NOACTIVATE*/);
             if (!Entry.Settings.Pinned) Topmost = false;
             // aparece crescendo um pouquinho, como os painéis do Windows 11
-            var c = (FrameworkElement)Content;
+            var c = _corpo;      // só o conteúdo: o fundo e o vidro ficam parados
             var st = new ScaleTransform(0.94, 0.94);
             c.RenderTransformOrigin = new Point(0.5, 0.5);
             c.RenderTransform = st;
@@ -671,40 +669,13 @@ namespace Utilo.Addons.Prateleira
             SetWindowLong(h, -20, ex);
         }
 
-        // ---------------- fundo acrílico (igual ao do Utilo) ----------------
-
-        void ApplyBackdrop(IntPtr h)
-        {
-            bool ok = false;
-            try
-            {
-                int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int round = Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref round, 4);   // o grande espalhava uma sombra de ~70 px por cima da barra
-                if (Environment.OSVersion.Version.Build >= 22621)
-                {
-                    var src = HwndSource.FromHwnd(h);
-                    if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
-                    var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-                    DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = 3;
-                    ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
-                }
-            }
-            catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
-            int style = GetWindowLong(h, -16);
-            // sem menu de sistema nem maximizar: o DWM deixa de desenhar os botões do Windows atrás dos nossos
-            // (o minimizar continua, para o botão da barra de tarefas funcionar)
-            SetWindowLong(h, -16, style & ~(0x00080000 | 0x00010000));
-            _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
-        }
+        /// <summary>Minimiza com a animação do Windows.</summary>
+        public void Minimizar() => _moldura.Minimizar();
 
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
-        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
-        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }

@@ -99,7 +99,7 @@ namespace Utilo.Addons.Docs
 
         static Border Flutuante(UIElement dentro)
         {
-            var b = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(3), Child = dentro, UseLayoutRounding = true };
+            var b = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(3), Child = dentro, UseLayoutRounding = true };
             Cores.Pintar(b, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(b, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
             return b;
         }

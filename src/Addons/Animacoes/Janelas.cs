@@ -348,12 +348,12 @@ namespace Utilo.Addons.Animacoes
                 var card = new SolidColorBrush(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
                 var line = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
                 var acc = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
-                dc.DrawRoundedRectangle(card, null, new Rect(16, 44, w * 0.28, h - 60), 6, 6);
+                dc.DrawRoundedRectangle(card, null, new Rect(16, 44, w * 0.28, h - 60), 8, 8);
                 for (int i = 0; i < 5; i++) dc.DrawRoundedRectangle(i == 0 ? acc : line, null, new Rect(28, 60 + i * 26, w * 0.28 - 24 - (i % 2) * 20, 8), 4, 4);
                 double cx = 16 + w * 0.28 + 12, cw = w - cx - 16;
-                dc.DrawRoundedRectangle(card, null, new Rect(cx, 44, cw, (h - 60) * 0.45), 6, 6);
-                dc.DrawRoundedRectangle(card, null, new Rect(cx, 44 + (h - 60) * 0.45 + 12, (cw - 12) / 2, (h - 60) * 0.55 - 12), 6, 6);
-                dc.DrawRoundedRectangle(card, null, new Rect(cx + (cw - 12) / 2 + 12, 44 + (h - 60) * 0.45 + 12, (cw - 12) / 2, (h - 60) * 0.55 - 12), 6, 6);
+                dc.DrawRoundedRectangle(card, null, new Rect(cx, 44, cw, (h - 60) * 0.45), 8, 8);
+                dc.DrawRoundedRectangle(card, null, new Rect(cx, 44 + (h - 60) * 0.45 + 12, (cw - 12) / 2, (h - 60) * 0.55 - 12), 8, 8);
+                dc.DrawRoundedRectangle(card, null, new Rect(cx + (cw - 12) / 2 + 12, 44 + (h - 60) * 0.45 + 12, (cw - 12) / 2, (h - 60) * 0.55 - 12), 8, 8);
                 for (int i = 0; i < 3; i++) dc.DrawRoundedRectangle(line, null, new Rect(cx + 14, 62 + i * 22, cw * (0.7 - i * 0.15), 8), 4, 4);
             }
             var bmp = new RenderTargetBitmap((int)Math.Ceiling(w * scale), (int)Math.Ceiling(h * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);

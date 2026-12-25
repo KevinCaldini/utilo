@@ -489,7 +489,7 @@ namespace Utilo
             var border = new SolidColorBrush(C("#16FFFFFF"));
             var b = new Border
             {
-                CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
                 Padding = pad ?? new Thickness(16, 14, 16, 14), Child = child, Margin = new Thickness(0, 0, 0, 6)
             };
             if (clickable)
@@ -537,7 +537,7 @@ namespace Utilo
         public static Border Segmented(string[] options, int selected, Action<int> changed)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var box = new Border { CornerRadius = new CornerRadius(5), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
+            var box = new Border { CornerRadius = new CornerRadius(8), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
             var items = new Border[options.Length];
             void Paint(int sel)
             {

@@ -24,7 +24,7 @@ namespace Utilo.Addons.Sound
         public MiniPlayer(SoundView v, Canal c)
         {
             _v = v; _c = c; _deck = c.Tipo == TipoCanal.Deck;
-            Height = _deck ? 88 : 68; CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1); Padding = new Thickness(6, 3, 10, 6);
+            Height = _deck ? 88 : 68; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Padding = new Thickness(6, 3, 10, 6);
             Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
 
             Button B(string icone, double tam, string dica, Action clique) => Kit.Botao("BotaoIcone", Kit.Glifo(icone, tam), dica, clique);

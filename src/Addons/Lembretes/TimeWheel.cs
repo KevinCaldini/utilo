@@ -233,7 +233,7 @@ namespace Utilo.Addons.Lembretes
 
         public TimePicker()
         {
-            CornerRadius = new CornerRadius(6);
+            CornerRadius = new CornerRadius(8);
             Background = new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255));
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255));
             BorderThickness = new Thickness(1);

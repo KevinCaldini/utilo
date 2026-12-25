@@ -85,14 +85,7 @@ namespace Utilo.Addons
         {
             if (h == IntPtr.Zero) return;
             int v = on ? 1 : 0;
-            try { DwmSetWindowAttribute(h, 13 /*DWMWA_CLOAK*/, ref v, 4); }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Falha.Registrar(ex); }
-        }
-
-        /// <summary>O arredondamento que o Windows dá à janela (e, com ele, a sombra): <see cref="Tokens.Cantos"/>.</summary>
-        public static void Cantos(IntPtr h, int cantos)
-        {
-            try { DwmSetWindowAttribute(h, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, ref cantos, 4); }
+            try { Vidro.Esconder(h, on); DwmSetWindowAttribute(h, 13 /*DWMWA_CLOAK*/, ref v, 4); }
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { Falha.Registrar(ex); }
         }
 

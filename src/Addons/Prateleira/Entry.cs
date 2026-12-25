@@ -175,7 +175,7 @@ namespace Utilo.Addons.Prateleira
             if (Settings.MinimizeTo == "barra")
             {
                 Win().SetTaskbarMode(true);
-                _win.WindowState = WindowState.Minimized;
+                _win.Minimizar();
                 _state = State.Minimized;
             }
             else

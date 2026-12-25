@@ -39,7 +39,7 @@ namespace Utilo.Addons.Pdf
             }
             _aro = new Ellipse { Width = 48, Height = 48, Fill = Tokens.Pincel(Color.FromArgb(0x38, Azul.R, Azul.G, Azul.B)), RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { _onda, _mouse } } }; Por(_aro, -24, -24);
             Por(new Path { Data = Geometry.Parse("M0,0 L0,19 L4.6,14.8 L7.6,21.6 L10.6,20.3 L7.7,13.6 L13.8,13.6 Z"), Fill = Brushes.White, Stroke = Brushes.Black, StrokeThickness = 1.1, StrokeLineJoin = PenLineJoin.Round, RenderTransform = new TransformGroup { Children = { _dedo, _mouse } } }, 0, 0);
-            var papel = new Border { CornerRadius = new CornerRadius(6), Background = Tokens.Pincel(Papel), Child = c };
+            var papel = new Border { CornerRadius = new CornerRadius(8), Background = Tokens.Pincel(Papel), Child = c };
             var frase = new TextBlock { Text = "No mesmo grupo, marcar um desmarca o outro. Para perguntas separadas, use grupos com nomes diferentes.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Width = 252, Margin = new Thickness(0, Tokens.Respiro, 0, 0) };
             var caixa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(Tokens.Respiro), Child = new StackPanel { Children = { papel, frase } }, UseLayoutRounding = true, IsHitTestVisible = false };
             Cores.Vestir(caixa); Cores.Pintar(caixa, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(caixa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));

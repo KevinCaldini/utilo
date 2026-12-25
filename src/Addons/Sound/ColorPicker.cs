@@ -186,7 +186,7 @@ namespace Utilo.Addons.Sound
         /// <summary>Uma área que responde ao arrasto, também quando o mouse sai dela.</summary>
         abstract class Arrasto : FrameworkElement
         {
-            protected const double Raio = 5;
+            protected const double Raio = 8;
             protected static readonly Pen Contorno = Risco(Color.FromArgb(0x60, 0, 0, 0), 1), Fora = Risco(Color.FromArgb(0x73, 0, 0, 0), 4), Dentro = Risco(Colors.White, 2);
             static Pen Risco(Color c, double e) { var p = new Pen(Tokens.Pincel(c), e); p.Freeze(); return p; }
 

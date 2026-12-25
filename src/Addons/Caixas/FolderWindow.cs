@@ -639,9 +639,9 @@ namespace Utilo.Addons.Caixas
             _tint = Color.FromRgb(M(0x2E, c.R), M(0x2E, c.G), M(0x2E, c.B));
             _panel = new Border
             {
-                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)),
-                BorderThickness = new Thickness(1), Child = body, RenderTransform = _slide, Opacity = 0
+                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), Child = body, RenderTransform = _slide, Opacity = 0
             };
+            SemMoldura.Riscar(_panel);
             Content = _panel;
             Opacity = 0; // só aparece depois de posicionado (sem piscar no lugar errado)
             SmoothWheel.Attach(this);
@@ -654,9 +654,7 @@ namespace Utilo.Addons.Caixas
             {
                 var h = new WindowInteropHelper(this).Handle;
                 HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
-                int v = Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref v, 4); // o vidro acompanha os cantos do Windows: os pequenos, da sombra quase nula
-                v = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref v, 4);
-                Glass(h);
+                Vidro.Vestir(this, _panel, Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B), _tint);
                 SemSombra.Painel(this, Tokens.Cantos);
                 Position();
             };
@@ -719,27 +717,6 @@ namespace Utilo.Addons.Caixas
             Activate();
         }
 
-        /// <summary>Desfoque atrás do painel que continua mesmo sem foco (o mesmo do Lumo).</summary>
-        static void Glass(IntPtr h)
-        {
-            var accent = new AccentPolicy { State = 4 /*ACRYLICBLURBEHIND*/, Flags = 2, Gradient = 0x01000000 };
-            int size = Marshal.SizeOf(accent);
-            var ptr = Marshal.AllocHGlobal(size);
-            try
-            {
-                Marshal.StructureToPtr(accent, ptr, false);
-                var data = new WinCompData { Attribute = 19, Data = ptr, Size = size };
-                SetWindowCompositionAttribute(h, ref data);
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            finally { Marshal.FreeHGlobal(ptr); }
-        }
-
-        [StructLayout(LayoutKind.Sequential)] struct AccentPolicy { public int State, Flags; public uint Gradient; public int Animation; }
-        [StructLayout(LayoutKind.Sequential)] struct WinCompData { public int Attribute; public IntPtr Data; public int Size; }
-        [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref WinCompData d);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
-
         public void Retract()
         {
             if (_closing) return;
@@ -761,7 +738,7 @@ namespace Utilo.Addons.Caixas
             var name = Store.Display(path);
             var text = new TextBlock { Text = name, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32, Margin = new Thickness(4, 0, 4, 0) };
             var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(6), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
+            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(8), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
             b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x16, 255, 255, 255);
             b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
             b.MouseLeftButtonDown += (_, e) => { _dragStart = e.GetPosition(this); _dragPath = path; bg.Color = Color.FromArgb(0x30, 0x4C, 0xC2, 0xFF); };

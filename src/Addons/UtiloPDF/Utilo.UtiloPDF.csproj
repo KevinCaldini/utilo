@@ -28,6 +28,8 @@
     <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
     <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
     <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\MicaProprio.cs" Link="MicaProprio.cs" />
     <Compile Include="..\Shared\Cofre.cs" Link="Cofre.cs" />

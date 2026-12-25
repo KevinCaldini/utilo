@@ -65,7 +65,7 @@ namespace Utilo.Addons.Sound
             var dentro = new Grid { MaxHeight = Alto };
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) dentro.RowDefinitions.Add(new RowDefinition { Height = h });
             dentro.Children.Add(_estado); dentro.Children.Add(Kit.Em(barras, 0, 1)); dentro.Children.Add(Kit.Em(rodape, 0, 2));
-            var nivel = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 14), Margin = new Thickness(20, 0, 20, 0), MaxHeight = Alto + 26, Child = dentro };
+            var nivel = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 14), Margin = new Thickness(20, 0, 20, 0), MaxHeight = Alto + 26, Child = dentro };
             Cores.Pintar(nivel, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(nivel, BorderBrushProperty, Tokens.CartaoBorda);
 
             // três círculos iguais, encostados na direita como o dial de ganho na esquerda

@@ -26,7 +26,7 @@ namespace Utilo.Addons.Animacoes
         public Mini(string preset)
         {
             Width = W; Height = H;
-            CornerRadius = new CornerRadius(6);
+            CornerRadius = new CornerRadius(8);
             BorderThickness = new Thickness(1);
             BorderBrush = Cor(0x17, 0xFF, 0xFF, 0xFF);
             Background = Cor(0x26, 0x00, 0x00, 0x00);
@@ -34,7 +34,7 @@ namespace Utilo.Addons.Animacoes
             IsHitTestVisible = false;
             VerticalAlignment = VerticalAlignment.Center;
             // recorte arredondado (o ClipToBounds sozinho deixaria os cantos retos)
-            var clip = new RectangleGeometry(new Rect(0, 0, W - 2, H - 2), 5, 5); clip.Freeze();
+            var clip = new RectangleGeometry(new Rect(0, 0, W - 2, H - 2), 7, 7); clip.Freeze();
             _cv.Clip = clip;
             Child = _cv;
 

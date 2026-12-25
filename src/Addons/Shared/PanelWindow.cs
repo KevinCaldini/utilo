@@ -12,7 +12,7 @@ using System.Windows.Threading;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// Painel no mesmo padrão do Utilo: fundo acrílico escuro do Windows 11, sem botões de janela,
+    /// Painel no mesmo padrão do Utilo: vidro escuro com cantos de 8 px e sombra nenhuma (Vidro.cs), sem botões de janela,
     /// sobe de dentro da barra de tarefas e desce de volta quando perde o foco.
     /// Aberto pelo card do Utilo, aparece exatamente no lugar dele (mesmo tamanho).
     /// </summary>
@@ -46,20 +46,21 @@ namespace Utilo.Addons
         public Func<IntPtr, bool> Tolera { get; set; }
         /// <summary>O conteúdo que chega depois da janela (a foto, a página, o material) já está na tela? Até lá ela espera escondida (RenderKit.Revelar).</summary>
         public Func<bool> Pronta { get; set; }
-        readonly bool _solta, _mica, _semMoldura; readonly int _cantos;
+        readonly bool _solta, _mica, _semMoldura, _deVidro; readonly int _cantos;
         readonly Border _risco;
+        SemMoldura _moldura; Vidro _vidro;
 
         public PanelWindow() : this(false) { }
 
         /// <param name="solta">Janela solta, com botão na barra de tarefas (minimiza e restaura): não desce ao perder o foco
         /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
-        /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do acrílico com véu.</param>
-        /// <param name="cantos">O arredondamento do Windows, que é também quem escolhe a sombra (0: o do tipo de fundo).</param>
-        /// <param name="semMoldura">Sem a moldura do Windows, que com cantos de 8 px traz sempre a sombra pesada: a janela é transparente por pixel, e os
-        /// cantos, a borda e o fundo (<see cref="Material"/>) são desenhados aqui. Sombra nenhuma.</param>
-        public PanelWindow(bool solta, bool mica = false, int cantos = 0, bool semMoldura = false)
+        /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do vidro com véu.</param>
+        /// <param name="semMoldura">Com fundo próprio (<see cref="Material"/>) em vez do vidro. A janela com Mica é a única com a moldura do Windows, que com
+        /// cantos de 8 px traz sempre a sombra pesada; todas as outras são transparentes por pixel, e a curva, o risco e o fundo são desenhados aqui.
+        /// Sombra nenhuma.</param>
+        public PanelWindow(bool solta, bool mica = false, bool semMoldura = false)
         {
-            _solta = solta; _mica = mica && !semMoldura; _semMoldura = semMoldura; _cantos = semMoldura ? 1 /*DWMWCP_DONOTROUND*/ : cantos != 0 ? cantos : mica ? Tokens.CantosGrandes : Tokens.Cantos;
+            _solta = solta; _mica = mica && !semMoldura; _deVidro = !mica && !semMoldura; semMoldura = _semMoldura = !_mica; _cantos = semMoldura ? Tokens.Cantos : Tokens.CantosGrandes;
             WindowStyle = semMoldura ? WindowStyle.None : WindowStyle.SingleBorderWindow;
             AllowsTransparency = false;
             Background = Brushes.Transparent;
@@ -81,18 +82,16 @@ namespace Utilo.Addons
             _surface.Child = _host;
             if (semMoldura)
             {
-                // o risco vai por cima do fundo: posto na própria borda, ele clarearia o que está atrás da janela em vez do fundo dela
-                _surface.CornerRadius = new CornerRadius(Raio); _surface.Child = null;
-                _risco = new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), IsHitTestVisible = false };
-                _surface.Child = new Grid { Children = { _host, _risco } };
-                SizeChanged += (_, __) => RecortarSemPlaca();
+                _risco = SemMoldura.Riscar(_surface);
             }
             Content = _surface;
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 if (!solta) SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
-                if (_semMoldura) SemAMoldura(h); else ApplyBackdrop(h);
+                if (_semMoldura) _moldura = new SemMoldura(this, _solta); else ApplyBackdrop(h);
+                if (_deVidro) _vidro = Vidro.Vestir(this, _surface);
+                Fundo();
                 SemSombra.Painel(this, _cantos);
                 // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
                 RenderKit.AplicarModo(this);
@@ -463,7 +462,7 @@ namespace Utilo.Addons
             return d as T;
         }
 
-        // ---------------- fundo, cantos e sombra ----------------
+        // ---------------- fundo, cantos e sombra da janela com Mica ----------------
 
         void ApplyBackdrop(IntPtr h)
         {
@@ -478,122 +477,40 @@ namespace Utilo.Addons
                     if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
                     var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
                     DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = _mica ? Tokens.BackdropMica : Tokens.Backdrop;
+                    int type = Tokens.BackdropMica;
                     ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
                 }
             }
             catch (Exception ex) { Shell.Log("backdrop: " + ex.Message); }
-            // a sombra vem do arredondamento (Tokens.Cantos): o pequeno, dos menus do sistema, some antes de chegar à barra
-            // de tarefas; o grande (só na janela com Mica) desenha uma de ~70 px, que passa por trás da barra porque o painel fica
-            // abaixo dela. O estilo da janela não muda isso.
-            int style = GetWindowLong(h, -16);
-            style &= ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
             // solta: com menu do sistema e minimizar (o clique no botão da barra minimiza e restaura) e sem WS_POPUP, que
             // estoura uma conta do WindowChrome do WPF ao minimizar
-            style |= _solta ? 0x00080000 | 0x00020000 : unchecked((int)0x80000000);
-            if (_mica)
-            {
-                // o Windows só pinta o Mica de verdade em janela com WS_CAPTION (sem ele fica um cinza chapado #202020). A
-                // barra de título não existe: o WindowChrome estica o conteúdo até a borda, e sem o menu do sistema o
-                // Windows não desenha os botões dele por baixo do conteúdo
-                style = (style | 0x00C00000) & ~0x00080000;
-                HwndSource.FromHwnd(h)?.AddHook(SempreAtiva);
-                // com WS_CAPTION e a moldura esticada, o Windows também escreve o título da janela (preto) e o ícone no canto de
-                // cima, por trás do nosso cabeçalho translúcido
-                var opcoes = new WTA_OPTIONS { Flags = 0x3 /*WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON*/, Mask = 0x3 };
-                SetWindowThemeAttribute(h, 1 /*WTA_NONCLIENT*/, ref opcoes, Marshal.SizeOf<WTA_OPTIONS>());
-            }
+            int style = GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000);
+            style |= _solta ? 0x00020000 : unchecked((int)0x80000000);
+            // o Windows só pinta o Mica de verdade em janela com WS_CAPTION (sem ele fica um cinza chapado #202020). A
+            // barra de título não existe: o WindowChrome estica o conteúdo até a borda, e sem o menu do sistema o
+            // Windows não desenha os botões dele por baixo do conteúdo
+            style |= 0x00C00000;
+            HwndSource.FromHwnd(h)?.AddHook(SempreAtiva);
+            // com WS_CAPTION e a moldura esticada, o Windows também escreve o título da janela (preto) e o ícone no canto de
+            // cima, por trás do nosso cabeçalho translúcido
+            var opcoes = new WTA_OPTIONS { Flags = 0x3 /*WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON*/, Mask = 0x3 };
+            SetWindowThemeAttribute(h, 1 /*WTA_NONCLIENT*/, ref opcoes, Marshal.SizeOf<WTA_OPTIONS>());
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
-            _acrilico = ok;
-            Fundo();
+            _micaPronto = ok;
         }
 
-        // ---------------- sem a moldura do Windows ----------------
-
-        /// <summary>O canto das janelas do Windows 11.</summary>
-        const double Raio = 8;
+        // ---------------- sem a moldura do Windows (SemMoldura.cs) ----------------
 
         /// <summary>O fundo de uma janela sem moldura (nulo: ainda não está pronto, ou não há; vale a cor sólida).</summary>
         protected virtual Brush Material => null;
         /// <summary>O material chegou ou mudou.</summary>
         protected void MudouMaterial() => Fundo();
 
-        void SemAMoldura(IntPtr h)
-        {
-            if (HwndSource.FromHwnd(h) is { } src)
-            {
-                if (src.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
-                src.AddHook((IntPtr j, int msg, IntPtr w, IntPtr l, ref bool tratada) => { if (msg == 0x031E /*WM_DWMCOMPOSITIONCHANGED*/) PorPixel(j); return IntPtr.Zero; });
-                if (_solta) src.AddHook(SemBarraDeTitulo);
-            }
-            PorPixel(h);
-            // sem título nem borda não há moldura, e sem moldura não há sombra. A solta tem menu do sistema e minimizar (o clique no botão da barra);
-            // o WS_CAPTION, que o DWM exige para animar, só existe enquanto ela minimiza e volta (Legenda)
-            int style = GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000) | unchecked((int)0x80000000);
-            if (_solta) style |= 0x00080000 | 0x00020000;
-            SetWindowLong(h, -16, style);
-            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
-            Fundo();
-        }
-
-        DispatcherTimer _semLegenda;
-
-        /// <summary>
-        /// O DWM só anima o minimizar e o restaurar de quem tem WS_CAPTION. Parada na tela com esse estilo, a janela ganha a moldura cinza do
-        /// Windows 7: a DefWindowProc a pinta por cima do conteúdo, com os botões antigos, em vários avisos (mouse, foco, uma janela de abrir
-        /// arquivo). Então ele entra logo antes de minimizar e sai quando a animação da volta termina.
-        /// </summary>
-        void Legenda(IntPtr h, bool sim)
-        {
-            _semLegenda?.Stop();
-            int s = GetWindowLong(h, -16), novo = sim ? s | 0x00C00000 : s & ~0x00C00000;
-            if (novo == s) return;
-            SetWindowLong(h, -16, novo);
-            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
-        }
-
         /// <summary>Minimiza com a animação do Windows. Numa janela sem moldura, mudar só o WindowState a faria sumir num quadro.</summary>
-        public void Minimizar()
-        {
-            if (_semMoldura && _solta) Legenda(Handle, true);
-            WindowState = WindowState.Minimized;
-        }
+        public void Minimizar() { if (_moldura != null) _moldura.Minimizar(); else WindowState = WindowState.Minimized; }
 
-        /// <summary>A janela solta sem moldura: a tela é a janela inteira, e o Windows não pinta nem reconhece título, borda ou botões dele.</summary>
-        IntPtr SemBarraDeTitulo(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
-        {
-            switch (msg)
-            {
-                // o clique no botão da barra de tarefas e o menu dela
-                case 0x0112 /*WM_SYSCOMMAND*/ when (w.ToInt64() & 0xFFF0) is 0xF020 /*SC_MINIMIZE*/ or 0xF120 /*SC_RESTORE*/: Legenda(h, true); break;
-                case 0x0005 /*WM_SIZE*/ when w == IntPtr.Zero && (GetWindowLong(h, -16) & 0x00C00000) != 0:
-                    if (_semLegenda == null) { _semLegenda = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; _semLegenda.Tick += (_, __) => { _semLegenda.Stop(); var j = new WindowInteropHelper(this).Handle; if (j != IntPtr.Zero && !IsIconic(j)) Legenda(j, false); }; }
-                    _semLegenda.Stop(); _semLegenda.Start(); break;
-                case 0x0084 /*WM_NCHITTEST*/: tratada = true; return new IntPtr(1 /*HTCLIENT*/);      // nunca os botões do Windows: passar o mouse neles os desenharia
-                case 0x0083 /*WM_NCCALCSIZE*/ when w != IntPtr.Zero && !IsIconic(h): tratada = true; break;
-                case 0x0085 /*WM_NCPAINT*/ or 0x00AE /*WM_NCUAHDRAWCAPTION*/ or 0x00AF /*WM_NCUAHDRAWFRAME*/: tratada = true; break;
-                case 0x0086 /*WM_NCACTIVATE*/: tratada = true; return new IntPtr(1);      // aceita a troca de foco sem deixar repintar nada
-            }
-            return IntPtr.Zero;
-        }
-
-        /// <summary>A transparência do WPF passa a valer na tela, sem desfoque nenhum (região vazia) e sem o preço de uma janela em camadas.</summary>
-        static void PorPixel(IntPtr h)
-        {
-            var nada = CreateRectRgn(0, 0, -1, -1);
-            try { var b = new BLURBEHIND { Flags = 3 /*ENABLE | BLURREGION*/, Enable = 1, Region = nada }; DwmEnableBlurBehindWindow(h, ref b); }
-            finally { DeleteObject(nada); }
-        }
-
-        /// <summary>Desenhada pelo processador a janela não tem transparência: os cantos saem de um recorte, como nas listas.</summary>
-        void RecortarSemPlaca()
-        {
-            var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero || RenderKit.Modo == RenderMode.Default) return;
-            SemSombra.Recortar(h, ActualWidth, ActualHeight, Raio, VisualTreeHelper.GetDpi(this).DpiScaleX);
-        }
-
-        bool _acrilico;
+        bool _micaPronto;
 
         // o Mica vira cinza chapado quando a janela perde o foco: um painel fixado ou solto continua com o tom de ativo
         static IntPtr SempreAtiva(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
@@ -614,20 +531,21 @@ namespace Utilo.Addons
             if (IsVisible && WindowState == WindowState.Normal) RenderKit.RefazerSuperficie(h);
         }
 
-        // pelo processador o WPF não desenha transparência sobre o acrílico: aí o fundo é o sólido (com o conteúdo por cima)
+        // pelo processador o WPF não desenha transparência sobre o Mica: aí o fundo é o sólido (com o conteúdo por cima)
         // só mexe quando muda: no tema claro o Utilo já converteu esta cor, e pintar de novo a cada abertura a escureceria
         Color? _corFundo;
-        /// <summary>O fundo sem acrílico de uma janela que cuida do próprio tema (nulo: o do Utilo, que ele converte).</summary>
+        /// <summary>O fundo sólido de uma janela que cuida do próprio tema (nulo: o do Utilo, que ele converte).</summary>
         protected virtual Color? SolidaPropria => null;
         void Fundo()
         {
+            if (_deVidro) { _vidro?.Conferir(); _moldura?.RecortarSemPlaca(); return; }
             if (_semMoldura)
             {
                 _risco.BorderBrush = Tokens.Pincel(ThemeKit.Light ? Color.FromArgb(0x2B, 0, 0, 0) : Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
                 _surface.Background = Material ?? Tokens.Pincel(SolidaPropria ?? Tokens.SuperficieSolida);
-                RecortarSemPlaca(); return;
+                _moldura?.RecortarSemPlaca(); return;
             }
-            var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? (_mica ? Colors.Transparent : Tokens.Superficie) : SolidaPropria ?? Tokens.SuperficieSolida;
+            var c = _micaPronto && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? Colors.Transparent : SolidaPropria ?? Tokens.SuperficieSolida;
             if (_corFundo == c) return;
             _corFundo = c;
             _surface.Background = Tokens.Pincel(c);
@@ -637,7 +555,6 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct WTA_OPTIONS { public uint Flags, Mask; }
-        [StructLayout(LayoutKind.Sequential)] struct BLURBEHIND { public uint Flags; public int Enable; public IntPtr Region; public int Maximizado; }
         const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
         const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
@@ -645,7 +562,6 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll", EntryPoint = "DefWindowProcW")] static extern IntPtr DefWindowProc(IntPtr h, int msg, IntPtr w, IntPtr l);
-        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -656,9 +572,6 @@ namespace Utilo.Addons
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
         [DllImport("uxtheme.dll")] static extern int SetWindowThemeAttribute(IntPtr h, int tipo, ref WTA_OPTIONS o, int tamanho);
-        [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref BLURBEHIND b);
-        [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
-        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }

@@ -20,7 +20,7 @@ namespace Utilo.Addons.Sound
 
         public FaixaDoCabo()
         {
-            Margin = new Thickness(12, 0, 12, 6); CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1);
+            Margin = new Thickness(12, 0, 12, 6); CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
             Visibility = Visibility.Collapsed; ClipToBounds = true;
             Cores.Pintar(_texto, TextBlock.ForegroundProperty, Tokens.TextoFraco);

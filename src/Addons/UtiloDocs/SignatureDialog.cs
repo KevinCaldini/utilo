@@ -105,7 +105,7 @@ namespace Utilo.Addons.Docs
         public Task<Assinatura> Resultado => _fim.Task;
 
         static StackPanel Empilhar(params UIElement[] o) { var s = new StackPanel(); foreach (var x in o) s.Children.Add(x); return s; }
-        static Border Papel(UIElement dentro) { var b = new Border { Background = Brushes.White, Height = AlturaDoPapel, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = dentro }; return Cores.Pintar(b, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); }
+        static Border Papel(UIElement dentro) { var b = new Border { Background = Brushes.White, Height = AlturaDoPapel, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = dentro }; return Cores.Pintar(b, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); }
 
         // ---------------- cor e traço ----------------
 
@@ -147,7 +147,7 @@ namespace Utilo.Addons.Docs
             {
                 var t = new TextBlock { Text = nome == "" ? "Seu nome" : nome, FontFamily = f, FontSize = 26, Foreground = Tokens.Pincel(nome == "" ? Color.FromRgb(0xB4, 0xB4, 0xB4) : _cor), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
                 bool esta = f.Source == _letra.Source;
-                var b = new Border { Height = 92, CornerRadius = new CornerRadius(6), Background = Brushes.White, BorderThickness = new Thickness(esta ? 2 : 1), Margin = new Thickness(4), Child = t, Cursor = Cursors.Hand };
+                var b = new Border { Height = 92, CornerRadius = new CornerRadius(8), Background = Brushes.White, BorderThickness = new Thickness(esta ? 2 : 1), Margin = new Thickness(4), Child = t, Cursor = Cursors.Hand };
                 Cores.Pintar(b, Border.BorderBrushProperty, esta ? Tokens.Acento : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
                 b.MouseEnter += (_, __) => Hover.Fundo(b, SignPanel.PapelNoHover); b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.White);
                 b.MouseLeftButtonUp += (_, __) => { _letra = f; Letras(); };

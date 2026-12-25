@@ -7,7 +7,7 @@ using System.Windows.Threading;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// Desliza uma janela (o fundo acrílico vai junto), igual ao Vitals 1.2: numa linha própria, um passo por quadro
+    /// Desliza uma janela (o vidro de trás vai junto), igual ao Vitals 1.2: numa linha própria, um passo por quadro
     /// da tela (DwmFlush), assim não engasga quando a interface está ocupada. Por baixo da barra de tarefas.
     /// Tem uma trava: se a animação não terminar a tempo, vai direto para o fim (nunca fica parada no meio).
     /// </summary>
@@ -77,7 +77,7 @@ namespace Utilo.Addons
         {
             if (h == IntPtr.Zero) return;
             int v = on ? 1 : 0;
-            try { DwmSetWindowAttribute(h, 13 /*DWMWA_CLOAK*/, ref v, 4); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { Vidro.Esconder(h, on); DwmSetWindowAttribute(h, 13 /*DWMWA_CLOAK*/, ref v, 4); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (on) ShowWindow(h, 0 /*SW_HIDE*/);
         }
 

@@ -27,7 +27,7 @@ namespace Utilo.Addons.Prateleira
 
         public HandleWindow()
         {
-            WindowStyle = WindowStyle.SingleBorderWindow;
+            WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;
             ShowActivated = false;
@@ -38,29 +38,15 @@ namespace Utilo.Addons.Prateleira
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             Foreground = Visuals.Gray(0xDA);
             Cursor = Cursors.Hand;
-            WindowChrome.SetWindowChrome(this, new WindowChrome
-            {
-                CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1),
-                CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
-            });
             _surface.Child = _root;
+            SemMoldura.Riscar(_surface);
             Content = _surface;
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80 /*TOOLWINDOW*/ | 0x08000000 /*NOACTIVATE*/);
-                int dark = Utilo.Addons.ThemeKit.Light ? 0 : 1; DwmSetWindowAttribute(h, 20, ref dark, 4);
-                int round = 3; DwmSetWindowAttribute(h, 33, ref round, 4);   // cantos levemente arredondados
-                bool ok = false;
-                if (Environment.OSVersion.Version.Build >= 22621)
-                {
-                    HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
-                    var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-                    DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = 3; ok = DwmSetWindowAttribute(h, 38, ref type, 4) == 0;
-                }
-                SetWindowLong(h, -16, GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000));
-                _surface.Background = ok ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24)) : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
+                new SemMoldura(this, false);
+                Vidro.Vestir(this, _surface);
             };
             SemSombra.Painel(this, Tokens.Cantos);
             MouseEnter += (s, e) => { _peek.Visibility = Visibility.Visible; global::Utilo.Addons.Hover.Fundo(_surface, Lighter(true)); Dispatcher.BeginInvoke(new Action(Place), System.Windows.Threading.DispatcherPriority.Loaded); };
@@ -141,11 +127,8 @@ namespace Utilo.Addons.Prateleira
             SetWindowPos(h, new IntPtr(-1), x, y, 0, 0, 0x1 | 0x10);
         }
 
-        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
-        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }

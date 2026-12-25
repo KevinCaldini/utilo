@@ -44,7 +44,7 @@ namespace Utilo.Addons.Pdf
             _conta = Peca.Fraco(); _conta.VerticalAlignment = VerticalAlignment.Center; _conta.Margin = new Thickness(8, 1, 0, 0);
             var grade = Kit.Estilo(new RadioButton { Content = Kit.Glifo("\uE80A", 13), GroupName = "Utilo.Pdf.Paginas", ToolTip = "Grade", Tag = false }, "Parte"); var lista = Kit.Estilo(new RadioButton { Content = Kit.Glifo("\uE8FD", 13), GroupName = "Utilo.Pdf.Paginas", ToolTip = "Lista", Tag = true }, "Parte");
             foreach (var r in new[] { grade, lista }) r.Click += (_, __) => Modo((bool)r.Tag);
-            _modo = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = Kit.Fila(grade, lista) }; Cores.Pintar(_modo, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            _modo = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = Kit.Fila(grade, lista) }; Cores.Pintar(_modo, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
             var mais = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Mais, 13), "Juntar outro PDF", () => Mais?.Invoke()); mais.Width = mais.Height = 30; mais.Margin = new Thickness(4, 0, 0, 0);
             var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 0);
             topo.Children.Add(new TextBlock { Text = "Páginas", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); topo.Children.Add(Kit.Em(_conta, 1)); topo.Children.Add(Kit.Em(Kit.Fila(_modo, mais), 2));

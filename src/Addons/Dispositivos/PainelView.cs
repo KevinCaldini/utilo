@@ -146,7 +146,7 @@ namespace Utilo.Addons.Dispositivos
             warn.Margin = new Thickness(0, 0, 10, 0); warn.VerticalAlignment = VerticalAlignment.Top;
             ag.Children.Add(warn);
             Grid.SetColumn(_avisoText, 1); ag.Children.Add(_avisoText);
-            _aviso = new Border { CornerRadius = new CornerRadius(6), Background = Tema.B("#1AFCE100", "#FFF4CE"), BorderBrush = Tema.B("#33FCE100", "#33000000"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 0, 8), Child = ag, Visibility = Visibility.Collapsed };
+            _aviso = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#1AFCE100", "#FFF4CE"), BorderBrush = Tema.B("#33FCE100", "#33000000"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 0, 8), Child = ag, Visibility = Visibility.Collapsed };
             page.Children.Add(_aviso);
 
             page.Children.Add(Section("Dispositivos salvos"));
@@ -320,7 +320,7 @@ namespace Utilo.Addons.Dispositivos
             hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             hg.ColumnDefinitions.Add(new ColumnDefinition());
             hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _detailCard = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(6), Background = Tema.B("#08FFFFFF"), VerticalAlignment = VerticalAlignment.Center };
+            _detailCard = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(8), Background = Tema.B("#08FFFFFF"), VerticalAlignment = VerticalAlignment.Center };
             hg.Children.Add(_detailCard);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 10, 0) };
             _detailNome = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -388,7 +388,7 @@ namespace Utilo.Addons.Dispositivos
             g.Children.Add(ic);
             var t = new TextBlock { Text = "Excluir dispositivo", FontSize = 13, Foreground = red, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
             Grid.SetColumn(t, 1); g.Children.Add(t);
-            var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Tema.B("#14FFFFFF"));
             b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
             bool armed = false;

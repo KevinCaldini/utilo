@@ -602,7 +602,7 @@ namespace Utilo
         {
             var b = new Border
             {
-                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14, 9, 14, 10),
+                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 9, 14, 10),
                 BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20),
                 Child = new TextBlock { Text = text, FontSize = 12.5 }, IsHitTestVisible = false

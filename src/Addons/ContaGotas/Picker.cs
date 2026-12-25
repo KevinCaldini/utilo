@@ -24,7 +24,7 @@ namespace Utilo.Addons.ContaGotas
         readonly Image _zoom = new() { Width = GridW * Zoom, Height = GridH * Zoom, Stretch = Stretch.Fill };
         readonly Rectangle _pixelMark = new() { Width = Zoom + 2, Height = Zoom + 2, Stroke = Brushes.White, StrokeThickness = 1.5 };
         readonly Ellipse _radiusMark = new() { Stroke = Brushes.White, StrokeThickness = 1.5 };
-        readonly Border _swatch = new() { Width = 30, Height = 30, CornerRadius = new CornerRadius(6), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1) };
+        readonly Border _swatch = new() { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1) };
         readonly TextBlock _hex = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, FontFamily = new FontFamily("Cascadia Mono, Consolas") };
         readonly TextBlock _mode = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)) };
         bool _smart;

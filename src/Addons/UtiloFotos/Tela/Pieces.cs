@@ -69,7 +69,7 @@ namespace Utilo.Addons.Fotos
         {
             var s = Suspensa.Abrir(_b, 332, s =>
             {
-                var previa = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); var de = CorDoBotao.Ler(_cor) ?? Color.FromRgb(0x17, 0x69, 0xC4);
+                var previa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); var de = CorDoBotao.Ler(_cor) ?? Color.FromRgb(0x17, 0x69, 0xC4);
                 CoresProntas prontas = null; var sel = new SeletorDeCor(previa) { Height = 158, Margin = new Thickness(8, 4, 8, 8) }; sel.Por(de); previa.Background = Tokens.Pincel(de);
                 sel.Mudou += c => { previa.Background = Tokens.Pincel(c); prontas.Marcar(c); Escolher(CorDoBotao.Texto(c)); };
                 prontas = new CoresProntas(c => { sel.Por(c); previa.Background = Tokens.Pincel(c); prontas.Marcar(c); Escolher(CorDoBotao.Texto(c)); Regua_(); }) { Margin = new Thickness(5.5, 8, 0, 6) }; prontas.Marcar(CorDoBotao.Ler(_cor));
@@ -118,7 +118,7 @@ namespace Utilo.Addons.Fotos
     sealed class Miniatura : Border
     {
         readonly Image _i = new() { Stretch = Stretch.Uniform };
-        public Miniatura(double raio = 4) { CornerRadius = new CornerRadius(raio); BorderThickness = new Thickness(1); Cores.Pintar(this, BorderBrushProperty, Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)); RenderOptions.SetBitmapScalingMode(_i, BitmapScalingMode.HighQuality); Child = _i; Refazer(); ClipToBounds = true; Cores.Mudou += Refazer; Unloaded += (_, __) => Cores.Mudou -= Refazer; Loaded += (_, __) => { Cores.Mudou -= Refazer; Cores.Mudou += Refazer; Refazer(); }; }
+        public Miniatura(double raio = 8) { CornerRadius = new CornerRadius(raio); BorderThickness = new Thickness(1); Cores.Pintar(this, BorderBrushProperty, Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)); RenderOptions.SetBitmapScalingMode(_i, BitmapScalingMode.HighQuality); Child = _i; Refazer(); ClipToBounds = true; Cores.Mudou += Refazer; Unloaded += (_, __) => Cores.Mudou -= Refazer; Loaded += (_, __) => { Cores.Mudou -= Refazer; Cores.Mudou += Refazer; Refazer(); }; }
         void Refazer() => Background = Xadrez.Pincel;
         public ImageSource Foto { set { if (_i.Source != value) _i.Source = value; } }
     }

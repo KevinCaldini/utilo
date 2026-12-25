@@ -140,9 +140,9 @@ namespace Utilo
             inner = new Grid();
             poster = Poster(a, glyph);
             inner.Children.Add(poster);
-            var frame = new Border { CornerRadius = new CornerRadius(6), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            var frame = new Border { CornerRadius = new CornerRadius(8), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
             var i = inner;
-            frame.SizeChanged += (_, e) => i.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 5, 5);
+            frame.SizeChanged += (_, e) => i.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
             if (play) AddPlay(frame, inner);
             return frame;
         }
@@ -415,7 +415,7 @@ namespace Utilo
                 var bd = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
                 var card = new Border
                 {
-                    Height = CardH, CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1),
+                    Height = CardH, CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1),
                     Child = g, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand
                 };
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
