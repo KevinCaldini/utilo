@@ -68,8 +68,8 @@ namespace Utilo.Addons.Pdf
         /// <summary>Uma pergunta em que o sim perde trabalho: o foco começa no Cancelar, e o Enter é dele. Tab passa de um botão ao outro.</summary>
         public static InnerDialog Cuidado(string titulo, string texto, string acao)
         {
-            var d = new InnerDialog(titulo, 420); d.Corpo.Children.Add(new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, FontSize = 12.5, LineHeight = 18 });
-            var nao = d._padrao = d.Botao("Cancelar", true, () => d.Sair(null)); var sim = Kit.Botao("BotaoDescartar", Kit.Meio(acao), null, () => d.Sair(acao)); sim.MinWidth = 92; sim.Height = 32; sim.Margin = new Thickness(8, 0, 0, 0); d.Pe.Children.Add(sim);
+            var d = new InnerDialog(titulo, 400); d.Corpo.Children.Add(new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, FontSize = 12.5, LineHeight = 18 });
+            var nao = d._padrao = d.Botao("Cancelar", false, () => d.Sair(null)); var sim = Kit.Botao("BotaoDescartar", Kit.Meio(acao), null, () => d.Sair(acao)); sim.MinWidth = 92; sim.Height = 32; sim.Margin = new Thickness(8, 0, 0, 0); d.Pe.Children.Add(sim);
             foreach (var b in new[] { nao, sim }) { b.Focusable = true; b.SetResourceReference(FocusVisualStyleProperty, "FocoDoBotao"); b.GotKeyboardFocus += (_, __) => d._padrao = b; }
             KeyboardNavigation.SetTabNavigation(d, KeyboardNavigationMode.Cycle); KeyboardNavigation.SetDirectionalNavigation(d, KeyboardNavigationMode.Cycle);
             d.Loaded += (_, __) => nao.Focus();

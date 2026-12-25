@@ -505,24 +505,52 @@ namespace Utilo.Addons
                 if (_solta) src.AddHook(SemBarraDeTitulo);
             }
             PorPixel(h);
-            // sem moldura não há sombra. A solta tem menu do sistema e minimizar (o clique no botão da barra) e também WS_CAPTION: é por esse estilo
-            // que o DWM decide se anima o minimizar e o restaurar; sem ele a janela some e volta num quadro só. O título não ocupa lugar nem é
-            // desenhado (SemBarraDeTitulo), e sem área de moldura o DWM não tem em volta do que fazer sombra
+            // sem título nem borda não há moldura, e sem moldura não há sombra. A solta tem menu do sistema e minimizar (o clique no botão da barra);
+            // o WS_CAPTION, que o DWM exige para animar, só existe enquanto ela minimiza e volta (Legenda)
             int style = GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000) | unchecked((int)0x80000000);
-            if (_solta) style |= 0x00080000 | 0x00020000 | 0x00C00000;
+            if (_solta) style |= 0x00080000 | 0x00020000;
             SetWindowLong(h, -16, style);
             SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
             Fundo();
         }
 
-        /// <summary>O WS_CAPTION da janela solta sem moldura: a tela é a janela inteira, e o Windows não pinta título nem borda.</summary>
-        static IntPtr SemBarraDeTitulo(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
+        DispatcherTimer _semLegenda;
+
+        /// <summary>
+        /// O DWM só anima o minimizar e o restaurar de quem tem WS_CAPTION. Parada na tela com esse estilo, a janela ganha a moldura cinza do
+        /// Windows 7: a DefWindowProc a pinta por cima do conteúdo, com os botões antigos, em vários avisos (mouse, foco, uma janela de abrir
+        /// arquivo). Então ele entra logo antes de minimizar e sai quando a animação da volta termina.
+        /// </summary>
+        void Legenda(IntPtr h, bool sim)
+        {
+            _semLegenda?.Stop();
+            int s = GetWindowLong(h, -16), novo = sim ? s | 0x00C00000 : s & ~0x00C00000;
+            if (novo == s) return;
+            SetWindowLong(h, -16, novo);
+            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+        }
+
+        /// <summary>Minimiza com a animação do Windows. Numa janela sem moldura, mudar só o WindowState a faria sumir num quadro.</summary>
+        public void Minimizar()
+        {
+            if (_semMoldura && _solta) Legenda(Handle, true);
+            WindowState = WindowState.Minimized;
+        }
+
+        /// <summary>A janela solta sem moldura: a tela é a janela inteira, e o Windows não pinta nem reconhece título, borda ou botões dele.</summary>
+        IntPtr SemBarraDeTitulo(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
         {
             switch (msg)
             {
+                // o clique no botão da barra de tarefas, o Win+M e o menu dela
+                case 0x0112 /*WM_SYSCOMMAND*/ when (w.ToInt64() & 0xFFF0) is 0xF020 /*SC_MINIMIZE*/ or 0xF120 /*SC_RESTORE*/: Legenda(h, true); break;
+                case 0x0005 /*WM_SIZE*/ when w == IntPtr.Zero && (GetWindowLong(h, -16) & 0x00C00000) != 0:
+                    if (_semLegenda == null) { _semLegenda = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; _semLegenda.Tick += (_, __) => { _semLegenda.Stop(); var j = new WindowInteropHelper(this).Handle; if (j != IntPtr.Zero && !IsIconic(j)) Legenda(j, false); }; }
+                    _semLegenda.Stop(); _semLegenda.Start(); break;
+                case 0x0084 /*WM_NCHITTEST*/: tratada = true; return new IntPtr(1 /*HTCLIENT*/);      // nunca os botões do Windows: passar o mouse neles os desenharia
                 case 0x0083 /*WM_NCCALCSIZE*/ when w != IntPtr.Zero && !IsIconic(h): tratada = true; break;
                 case 0x0085 /*WM_NCPAINT*/ or 0x00AE /*WM_NCUAHDRAWCAPTION*/ or 0x00AF /*WM_NCUAHDRAWFRAME*/: tratada = true; break;
-                case 0x0086 /*WM_NCACTIVATE*/: tratada = true; return DefWindowProc(h, msg, w, new IntPtr(-1));      // -1: troca o estado sem repintar
+                case 0x0086 /*WM_NCACTIVATE*/: tratada = true; return new IntPtr(1);      // aceita a troca de foco sem deixar repintar nada
             }
             return IntPtr.Zero;
         }

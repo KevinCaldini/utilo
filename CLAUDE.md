@@ -136,10 +136,11 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   desfoque de 120 px, matiz dele com luminosidade fixa (32 no escuro, 243 no claro), misturado ao cinza em 20 % e 50 %; diferença para o Mica de verdade de no máximo 1 em 255. O papel de parede é lido
   fora da linha da interface e guardado; troca de papel de parede ou de monitor refaz. O que chega aos cantos da janela (barra de cima, véu das perguntas, gaveta) tem de acompanhar a curva. Pelo
   processador, sem transparência, os cantos saem de um recorte.
-- **Animação de minimizar numa janela sem moldura:** o DWM só anima o minimizar e o restaurar de quem tem `WS_CAPTION`; sem ele a janela some e volta num quadro só (medido no PC do Kevin: 0 quadros no
-  meio do caminho sem, 11 em uns 140 ms com, igual ao Utilo Faixas). A solta com `semMoldura` tem `WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX` e o `PanelWindow.SemBarraDeTitulo` responde `WM_NCCALCSIZE` com a janela
-  inteira, não pinta a moldura e responde `WM_NCACTIVATE` com -1. A sombra continua zero porque não há área de moldura, o canto do DWM é o 1 (`DONOTROUND`) e a moldura não é esticada. Nunca tire o
-  `WS_CAPTION` para sumir com sombra, nem troque o minimizar por `Hide`.
+- **Animação de minimizar numa janela sem moldura:** o DWM só anima o minimizar e o restaurar de quem tem `WS_CAPTION` (medido no PC do Kevin: 0 quadros no meio do caminho sem, 11 em uns 140 ms com, igual ao
+  Utilo Faixas). Mas uma janela dessas **parada na tela** com `WS_CAPTION` ganha a moldura cinza do Windows 7, com os botões antigos: a `DefWindowProc` a pinta por cima do conteúdo em vários avisos (mouse, foco,
+  título, janela de abrir arquivo), não só no `WM_NCPAINT`. Então o estilo é passageiro (`PanelWindow.Legenda`): entra logo antes de minimizar (`PanelWindow.Minimizar` ou `WM_SYSCOMMAND`) e sai 400 ms depois
+  da volta. Minimize sempre por `Minimizar()`, nunca mudando o `WindowState` direto nem com `Hide`. O `SemBarraDeTitulo` ainda responde `WM_NCHITTEST` com `HTCLIENT`, `WM_NCPAINT` com 0, `WM_NCACTIVATE` com 1 sem
+  chamar a `DefWindowProc`, e `WM_NCCALCSIZE` com a janela inteira. A sombra é zero: não há área de moldura e o canto do DWM é o 1 (`DONOTROUND`).
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -342,10 +343,10 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
   fundo mais claro e a barra azul são só da camada escolhida (estilo `LinhaDeCamada`).
 - **Tudo o que rola** passa por `Rolavel.De` (`ScrollPage.cs`): 8 px dos quatro lados **por dentro** da rolagem e recorte arredondado também em cima (`RecorteArredondado.EmCima`). O cabeçalho de cima da
   rolagem não tem margem de baixo: os 8 px já estão dentro.
-- **Ações do documento** em duas linhas: desfazer e refazer quadrados (só ícone) e Salvar no resto; embaixo, Sair (ou Descartar alterações). Refazer é Ctrl+Y e Ctrl+Shift+Z. Com o foco numa caixa das
-  opções que não tem nada a voltar, os dois valem para o documento.
-- **Remover arquivo** (`UtiloPdfView.Remover`, ao lado de Sair ou de Descartar alterações): solta o documento e volta à tela de abrir, com a janela aberta. Sem mudança não pergunta; com mudança,
-  `InnerDialog.Cuidado`, em que o foco e o Enter começam no Cancelar. Pergunta nova em que o sim perde trabalho usa a mesma.
+- **Ações do documento:** desfazer e refazer quadrados (só ícone) e Salvar no resto; embaixo, **Remover arquivo** na largura toda; com mudanças, Descartar alterações entra numa terceira linha. Não há botão Sair. Refazer é
+  Ctrl+Y e Ctrl+Shift+Z. Com o foco numa caixa das opções que não tem nada a voltar, os dois valem para o documento.
+- **Remover arquivo** (`UtiloPdfView.Remover`): sempre à vista e no mesmo lugar, apagado sem documento. Solta o documento e volta à tela de abrir, com a janela aberta. **Sempre pergunta**, com ou sem mudanças
+  (`InnerDialog.Cuidado`: o foco e o Enter começam no Cancelar). Pergunta nova em que o sim perde trabalho usa a mesma.
 - **Rascunhos vazio**: desenho de 96 px e a frase embaixo, os dois no meio da área (`DocumentPanel.Nenhum`).
 - **Largura e Altura** (e todo par de medidas): duas colunas iguais com 8 px no meio, da mesma ponta à outra que as listas do cartão, com a unidade dentro da caixa, à direita.
 - **Rotação da imagem de fundo** (`Fundo.Giro`): de -360° a 360°, zero no meio, positivo no sentido do relógio. O tamanho é refeito com a imagem já girada (`PdfWatermarkService.Lugar`): "Ajustar sem cortar" nunca
@@ -367,7 +368,7 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
 - **PDFsharp travado na `[6.2.4]`**, a última MIT: da 6.5 em diante a licença é AGPL. Nunca subir. Cifra AES de 256 bits (PDF 2.0, revisão 6).
 - **Fontes**: só as 14 padrão do PDF, sem embutir nada (`Base14`). O raio dos cantos é sempre em pontos, limitado à metade do lado menor; esticar não o distorce.
 - **Guardado em** `%AppData%\Utilo\UtiloPDF`: `config.json`, `presets.json`, `signatures\*.sig` e `drafts\*.utilodraft` (os dois últimos com DPAPI, `CurrentUser`). Senha de PDF nunca vai para o disco. Os
-  rascunhos somem ao salvar, descartar ou sair do documento.
+  rascunhos somem ao salvar, descartar ou remover o documento.
 - **Barra de tarefas:** identidade `Utilo.PDF`, `--open-utilo-pdf` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js pdf src/Addons/UtiloPDF/Assets/utilo-pdf.ico`.
 
 | Token | Valor |

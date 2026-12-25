@@ -212,7 +212,7 @@ namespace Utilo.Addons.Pdf
             Mostrar(Garantir(Solta));
         }
 
-        public void Minimizar() { if (Solta) _solta.WindowState = WindowState.Minimized; else _acoplada?.HidePanel(); }
+        public void Minimizar() { if (Solta) _solta?.Minimizar(); else _acoplada?.HidePanel(); }
         /// <summary>Some da tela; quem pergunta pelas alterações antes é a <see cref="UtiloPdfView.FecharJanela"/>.</summary>
         public void Fechar() { if (Solta) _solta?.HideNow(); else _acoplada?.HidePanel(); }
 

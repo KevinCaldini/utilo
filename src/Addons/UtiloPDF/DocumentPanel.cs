@@ -9,18 +9,18 @@ using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Pdf
 {
-    /// <summary>Em cima, à esquerda: o nome do arquivo, desfazer, salvar, sair e os rascunhos.</summary>
+    /// <summary>Em cima, à esquerda: o nome do arquivo, desfazer, salvar, remover e os rascunhos.</summary>
     sealed class DocumentPanel : Border
     {
         readonly UtiloPdfViewModel _m; readonly PageImages _imagens;
         readonly InlineName _nome = new();
-        readonly Button _lapis, _desfazer, _refazer, _salvar, _sair, _descartar, _remover, _novo;
+        readonly Button _lapis, _desfazer, _refazer, _salvar, _descartar, _remover, _novo;
         readonly StackPanel _lista = new();
         readonly FrameworkElement _nenhum = Nenhum();
         readonly ScrollViewer _rolagem;
 
         public event Action<FrameworkElement> Salvar;
-        public event Action Sair, Descartar, Remover, NovoRascunho;
+        public event Action Descartar, Remover, NovoRascunho;
         public event Action<Rascunho> ExcluirRascunho, NomeDoRascunho;
 
         public DocumentPanel(UtiloPdfViewModel m, PageImages imagens)
@@ -33,13 +33,11 @@ namespace Utilo.Addons.Pdf
 
             _desfazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A7", 14), null, _m.Desfazer); _refazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A6", 14), "Refazer (Ctrl+Y)", _m.Refazer);
             _salvar = Kit.Botao("BotaoPrincipal", Kit.Meio("Salvar"), "Salvar (Ctrl+S)", () => Salvar?.Invoke(_salvar)); _salvar.Tag = "lista"; _salvar.HorizontalContentAlignment = HorizontalAlignment.Center;
-            _sair = Peca.Botao("BotaoLargo", "Sair", "Fechar o documento", () => Sair?.Invoke());
-            _descartar = Kit.Botao("BotaoDescartar", Kit.Meio("Descartar alterações"), "Voltar ao último salvo", () => Descartar?.Invoke()); _descartar.Height = 32;
-            _remover = UtiloPdfTooltips.Remover(Kit.Botao("BotaoLargo", null, null, () => Remover?.Invoke())); ToolTipService.SetShowOnDisabled(_remover, true);
-            var fim = Kit.Colunas("*", "8", "Auto"); fim.Children.Add(_sair); fim.Children.Add(_descartar); fim.Children.Add(Kit.Em(_remover, 2));
+            _descartar = Kit.Botao("BotaoDescartar", Peca.ComIcone(Icone.Lixeira, "Descartar alterações", 13), "Voltar ao último salvo", () => Descartar?.Invoke()); _descartar.Height = 32;
+            _remover = UtiloPdfTooltips.Remover(Kit.Botao("BotaoLargo", Peca.ComIcone("\uE711", "Remover arquivo", 11), null, () => Remover?.Invoke())); ToolTipService.SetShowOnDisabled(_remover, true);
             var linha = Kit.Colunas("Auto", "8", "Auto", "8", "*"); linha.Children.Add(_desfazer); linha.Children.Add(Kit.Em(_refazer, 2)); linha.Children.Add(Kit.Em(_salvar, 4));
             var acoes = new StackPanel { Margin = new Thickness(8, 0, 8, 8) };
-            foreach (var x in new FrameworkElement[] { linha, fim }) { x.Margin = new Thickness(0, acoes.Children.Count == 0 ? 0 : Tokens.Respiro, 0, 0); acoes.Children.Add(x); }
+            foreach (var x in new FrameworkElement[] { linha, _remover, _descartar }) { x.Margin = new Thickness(0, acoes.Children.Count == 0 ? 0 : Tokens.Respiro, 0, 0); acoes.Children.Add(x); }
 
             _novo = UtiloPdfTooltips.Rascunho(Peca.Botao("PilulaCurta", "+ Salvar rascunho", null, () => NovoRascunho?.Invoke())); _novo.Height = 26;
             var titulo = Kit.Colunas("*", "Auto"); titulo.Margin = new Thickness(14, 8, 8, 0);
@@ -78,8 +76,7 @@ namespace Utilo.Addons.Pdf
             var quem = _m.Escolhido is { } i ? "deste objeto (" + OptionsPanel.Nome(i.Tipo) + ")" : _m.Marcada is { } p ? "da página marcada (" + _m.Atual.NomeDe(_m.Atual.Onde(p)) + ")" : null;
             _desfazer.ToolTip = "Desfazer (Ctrl+Z)" + (quem == null ? "" : _m.PodeDesfazer ? "\nSó as mudanças " + quem + "." : "\nNada mais para desfazer " + quem + ". Solte a escolha para desfazer o resto.");
             _salvar.Content = sujo ? Peca.ComIcone(Icone.Salvar, "Salvar", 13) : Kit.Meio("Salvar");
-            _sair.Visibility = Peca.Se(!sujo); _sair.IsEnabled = ha; _descartar.Visibility = Peca.Se(sujo);
-            _remover.IsEnabled = ha; if (!Equals(_remover.Tag, sujo)) { _remover.Tag = sujo; _remover.Content = Peca.ComIcone("\uE711", sujo ? "Remover" : "Remover arquivo", 11); }
+            _remover.IsEnabled = ha; _descartar.Visibility = Peca.Se(sujo);      // o Remover fica sempre no mesmo lugar; o Descartar entra embaixo dele
         }
 
         public void Listar()

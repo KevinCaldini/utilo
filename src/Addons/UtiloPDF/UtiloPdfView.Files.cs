@@ -222,20 +222,16 @@ namespace Utilo.Addons.Pdf
             _copiado = null; _m.Fechar(); _imagens.Parar(); if (!_parada) _imagens.Voltar(); _documento.Listar(); ProcurarSobras();
         }
 
-        /// <summary>Tira o documento da tela para abrir outro, sem fechar o Utilo PDF. Só pergunta se houver o que perder.</summary>
+        /// <summary>Tira o documento da tela para abrir outro, sem fechar o Utilo PDF. Sempre pergunta, com ou sem alterações.</summary>
         async void Remover()
         {
             try
             {
                 if (!_m.Aberto || _dialogo != null || _nova != null) return; _vista.Editor.Concluir();
                 if (_exporta != null) { _recado.Lembrar(); return; }
-                if (_m.Sujo)
-                {
-                    int n = _m.Rascunhos.Count;
-                    var texto = $"“{_m.Atual.Nome}” tem alterações que ainda não foram salvas. Se remover o arquivo agora, elas serão descartadas" + (n == 0 ? "." : n == 1 ? ", junto com o rascunho." : $", junto com os {n} rascunhos.") + " O PDF original no computador não muda.";
-                    if (await Perguntar(InnerDialog.Cuidado("Remover o arquivo sem salvar?", texto, "Remover")) == null) return;
-                }
-                _recado.Fechar(); Concluir(false); _vista.Focus();
+                bool sim = await Perguntar(InnerDialog.Cuidado("Remover arquivo?", "Tem certeza de que deseja remover este arquivo do editor? Todas as alterações não salvas serão perdidas. O PDF original no computador não será apagado.", "Remover")) != null;
+                if (sim) { _recado.Fechar(); Concluir(false); }
+                _vista.Focus();
             }
             catch (Exception ex) { Falha.Registrar(ex); }
         }
