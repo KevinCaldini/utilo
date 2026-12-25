@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Pdf</RootNamespace>
+    <AssemblyName>Utilo.PDF</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\Cofre.cs" Link="Cofre.cs" />
+    <!-- as peças de tela do Utilo Sound, a linha de recado do Utilo Faixas e os cartões e a janela de assinatura do Utilo Docs -->
+    <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
+    <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
+    <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
+    <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
+    <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
+    <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
+    <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
+    <Compile Include="..\UtiloDocs\SignatureDialog.cs" Link="Mesa\SignatureDialog.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
+    <EmbeddedResource Include="PdfTheme.xaml" LogicalName="PdfTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-pdf.ico" LogicalName="utilo-pdf.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- desenhar e ler PDF (PDFium do Google, BSD/Apache 2.0): a pdfium.dll nativa -->
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="162.0.8230" />
+    <!-- gravar PDF. Fixo na 6.2.4, a última MIT: da 6.5 em diante a licença passou a ser AGPL. Nunca subir sem conferir a licença -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+  </ItemGroup>
+  <Target Name="PacoteEnxuto" AfterTargets="Publish">
+    <!-- do PDFsharp só o núcleo é usado: códigos de barras, gráficos, exemplos e fontes ficam de fora -->
+    <ItemGroup><Sobra Include="$(PublishDir)PdfSharp.BarCodes.dll;$(PublishDir)PdfSharp.Charting.dll;$(PublishDir)PdfSharp.Quality.dll;$(PublishDir)PdfSharp.Snippets.dll;$(PublishDir)PdfSharp.WPFonts.dll;$(PublishDir)PdfSharp.Cryptography.dll" /></ItemGroup>
+    <Delete Files="@(Sobra)" />
+    <Copy SourceFiles="LICENCAS.txt" DestinationFolder="$(PublishDir)licencas" />
+  </Target>
+</Project>

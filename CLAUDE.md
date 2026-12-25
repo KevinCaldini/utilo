@@ -124,7 +124,7 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
 - O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
   cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
-  e o **Utilo Sound**, o **Utilo Faixas** e o **Utilo Docs**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
+  e o **Utilo Sound**, o **Utilo Faixas**, o **Utilo Docs** e o **Utilo PDF**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
   sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
@@ -258,7 +258,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **três** extensões.
+  mexer nelas compila as **quatro** extensões (também o Utilo PDF).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -308,6 +308,23 @@ Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de for
   OpenCV precisa do Pacote de Recursos de Mídia.
 - **Barra de tarefas:** identidade `Utilo.Docs`, `--open-utilo-docs` (tabela `Fixaveis` do `App.xaml.cs`), ícone `src/Addons/UtiloDocs/Assets/utilo-docs.ico`, copiado para
   `%LocalAppData%\Utilo\assets\utilo-docs.ico`.
+
+**Utilo PDF** (`src/Addons/UtiloPDF`, `Utilo.PDF.dll`): desenha, anota, tarja, monta formulários, organiza páginas e exporta PDF. É separado do Utilo Docs (sem OCR e sem endireitar
+foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a `InspectorDrawer`/`SignatureDialog` do Docs.
+- **Janela** (`UtiloPdfWindow`): 76 % da largura e a altura toda da área de trabalho menos o vão da `PanelWindow` em cima e embaixo, centralizada, sem redimensionar e sem Maximizar. Mica e cantos de 8 px
+  como no Sound. Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar.
+- **Estado** (`PdfModels.cs`): `Estado`, `Folha` e `Item` são registros que nunca mudam. Desfazer, refazer e os rascunhos guardam referências; os bytes dos PDFs ficam uma vez só na `PdfDocumentSession`.
+  "Sujo" é o atual ser outro objeto que o salvo. Posições em frações da página (0 a 1) e medidas em pontos; "px" nas Configurações é só como a tela mostra.
+- **Um desenho só** (`Desenho.De`, em `ItemDrawing.cs`): a tela, as miniaturas, a prévia e o arquivo saem dos mesmos pedaços. Ferramenta nova entra ali, nunca em dois lugares.
+- **Tarja** (`PdfRedactionService`): a página tarjada vira imagem a 250 dpi com a barra queimada, e a original dela não é copiada para o arquivo. Nunca troque por um retângulo por cima. Mexeu aqui, confira
+  com o PdfPig e no arquivo aberto que o texto não existe mais. As outras páginas continuam vetoriais.
+- **Setas trocam, arrastar desloca** (`Estado.TrocarLugar` e `Estado.Mover`): são duas contas diferentes, de propósito.
+- **pdfium**: um documento por vez na linha dela (`lock (Pdfium.Vez)`); a `pdfium.dll` é achada na pasta da extensão. Escondida, a janela devolve a memória com `SoltarNativos`.
+- **PDFsharp travado na `[6.2.4]`**, a última MIT: da 6.5 em diante a licença é AGPL. Nunca subir. Cifra AES de 256 bits (PDF 2.0, revisão 6).
+- **Fontes**: só as 14 padrão do PDF, sem embutir nada (`Base14`). O raio dos cantos é sempre em pontos, limitado à metade do lado menor; esticar não o distorce.
+- **Guardado em** `%AppData%\Utilo\UtiloPDF`: `config.json`, `presets.json`, `signatures\*.sig` e `drafts\*.utilodraft` (os dois últimos com DPAPI, `CurrentUser`). Senha de PDF nunca vai para o disco. Os
+  rascunhos somem ao salvar, descartar ou sair do documento.
+- **Barra de tarefas:** identidade `Utilo.PDF`, `--open-utilo-pdf` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js pdf src/Addons/UtiloPDF/Assets/utilo-pdf.ico`.
 
 | Token | Valor |
 |---|---|
