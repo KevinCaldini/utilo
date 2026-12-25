@@ -24,7 +24,7 @@ namespace Utilo.Addons.Sound
         public MiniPlayer(SoundView v, Canal c)
         {
             _v = v; _c = c; _deck = c.Tipo == TipoCanal.Deck;
-            Height = _deck ? 88 : 68; CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1); Padding = new Thickness(6, 3, 10, 6);
+            Height = _deck ? 88 : 68; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Padding = new Thickness(6, 3, 10, 6);
             Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
 
             Button B(string icone, double tam, string dica, Action clique) => Kit.Botao("BotaoIcone", Kit.Glifo(icone, tam), dica, clique);
@@ -102,10 +102,6 @@ namespace Utilo.Addons.Sound
 
         static void Escrever(TextBlock t, string s) { if (t.Text != s) t.Text = s; }
 
-        internal static string Relogio(double s)
-        {
-            var t = TimeSpan.FromSeconds(Math.Max(0, s));
-            return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
-        }
+        internal static string Relogio(double s) => Kit.Relogio(s);
     }
 }

@@ -1,0 +1,89 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Fotos</RootNamespace>
+    <AssemblyName>Utilo.Fotos</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <!-- as contas de cor rodam em todos os pixels a cada movimento: o código já nasce otimizado -->
+    <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- o motor da IA é um programa à parte, com o projeto dele -->
+    <Compile Remove="Motor\**" /><Page Remove="Motor\**" /><None Remove="Motor\**" />
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="RecorteArredondado.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\MicaProprio.cs" Link="MicaProprio.cs" />
+    <!-- as peças de tela do Utilo Sound, a linha de recado do Utilo Faixas, os cartões do Utilo Docs e o nome no lugar, a rolagem e a cor do Utilo PDF -->
+    <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
+    <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
+    <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
+    <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\Tutorial.cs" Link="Mesa\Tutorial.cs" />
+    <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
+    <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
+    <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
+    <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\Faixas\Motor\VideoCard.cs" Link="IA\VideoCard.cs" />
+    <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
+    <Compile Include="..\UtiloPDF\InlineName.cs" Link="Mesa\InlineName.cs" />
+    <Compile Include="..\UtiloPDF\ScrollPage.cs" Link="Mesa\ScrollPage.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <Page Remove="FotosTheme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
+    <EmbeddedResource Include="..\UtiloPDF\PdfTheme.xaml" Link="PdfTheme.xaml.txt" LogicalName="PdfTheme.xaml.txt" />
+    <EmbeddedResource Include="FotosTheme.xaml" LogicalName="FotosTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-fotos.ico" LogicalName="utilo-fotos.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- abrir, gravar e escrever texto em imagens (Skia do Google, BSD; a ligação para .NET é MIT): traz a libSkiaSharp.dll -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
+  </ItemGroup>
+  <!-- o programa que roda a IA (Motor/), com o ONNX Runtime e a DirectML, sai na mesma pasta -->
+  <Target Name="Motor" AfterTargets="Publish">
+    <MSBuild Projects="Motor/Utilo.Fotos.Motor.csproj" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" RemoveProperties="PublishDir" />
+    <MSBuild Projects="Motor/Utilo.Fotos.Motor.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'))" />
+  </Target>
+  <!-- o pacote do ONNX Runtime traz a DirectML de depuração, símbolos e a biblioteca de compilar: nada disso roda no PC de quem usa.
+       As licenças de terceiros vão junto, ao lado das DLLs -->
+  <Target Name="PacoteEnxuto" AfterTargets="Motor">
+    <ItemGroup>
+      <Sobra Include="$(PublishDir)DirectML.Debug.*;$(PublishDir)*.pdb;$(PublishDir)*.lib" />
+    </ItemGroup>
+    <Delete Files="@(Sobra)" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ml.onnxruntime.directml\1.24.4\LICENSE" DestinationFiles="$(PublishDir)licencas\onnxruntime.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ml.onnxruntime.directml\1.24.4\ThirdPartyNotices.txt" DestinationFiles="$(PublishDir)licencas\onnxruntime-terceiros.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ai.directml\1.15.4\LICENSE.txt" DestinationFiles="$(PublishDir)licencas\directml.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)microsoft.ai.directml\1.15.4\ThirdPartyNotices.txt" DestinationFiles="$(PublishDir)licencas\directml-terceiros.txt" />
+    <Copy SourceFiles="LICENCAS.txt" DestinationFolder="$(PublishDir)licencas" />
+    <Copy SourceFiles="$(NuGetPackageRoot)skiasharp\4.159.0\LICENSE.txt" DestinationFiles="$(PublishDir)licencas\skiasharp.txt" />
+    <Copy SourceFiles="$(NuGetPackageRoot)skiasharp.nativeassets.win32\4.159.0\THIRD-PARTY-NOTICES.txt" DestinationFiles="$(PublishDir)licencas\skiasharp-terceiros.txt" />
+  </Target>
+</Project>
+

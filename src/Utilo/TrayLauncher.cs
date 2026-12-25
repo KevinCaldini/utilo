@@ -199,7 +199,7 @@ namespace Utilo
             var tile = Ui.AppIcon(a, 34);
             tile.HorizontalAlignment = HorizontalAlignment.Center;
             var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = tile, Background = bg, CornerRadius = new CornerRadius(6), Margin = new Thickness(2), Cursor = Cursors.Hand, ToolTip = a.Title };
+            var b = new Border { Child = tile, Background = bg, CornerRadius = new CornerRadius(8), Margin = new Thickness(2), Cursor = Cursors.Hand, ToolTip = a.Title };
             b.MouseEnter += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x14, 255, 255, 255), TimeSpan.FromMilliseconds(100)));
             b.MouseLeave += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Colors.Transparent, TimeSpan.FromMilliseconds(180)));
             b.MouseLeftButtonDown += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0A, 255, 255, 255), TimeSpan.FromMilliseconds(60)));

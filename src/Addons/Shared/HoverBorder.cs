@@ -14,18 +14,26 @@ namespace Utilo.Addons
     /// </summary>
     public class HoverBorder : Border
     {
-        SolidColorBrush _brush;
-        bool _guard;
+        SolidColorBrush _brush, _risco;
+
+        /// <summary>Anima também a cor da borda: o hover que clareia só o contorno (gavetas e camadas do Utilo PDF).</summary>
+        public bool AnimaBorda { get; set; }
 
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
         {
             base.OnPropertyChanged(e);
-            if (e.Property != BackgroundProperty || _guard) return;
-            if (e.NewValue is not SolidColorBrush sb || ReferenceEquals(sb, _brush)) return;
-            _brush = Hover.Animar(_brush, sb.Color, IsLoaded);
-            _guard = true;
-            try { SetCurrentValue(BackgroundProperty, _brush); }
-            finally { _guard = false; }
+            if (e.Property == BackgroundProperty) Passar(e, ref _brush);
+            else if (e.Property == BorderBrushProperty && AnimaBorda) Passar(e, ref _risco);
+        }
+
+        void Passar(DependencyPropertyChangedEventArgs e, ref SolidColorBrush meu)
+        {
+            if (e.NewValue is not SolidColorBrush novo || ReferenceEquals(novo, meu)) return;
+            // no tema claro o Utilo já trocou esta cor pela clara, dentro do próprio aviso de mudança: vale a dela
+            if (!ReferenceEquals(GetValue(e.Property), novo)) return;
+            meu = Hover.Animar(meu ?? (e.OldValue is SolidColorBrush v ? new SolidColorBrush(v.Color) : null), novo.Color, IsLoaded);
+            Hover.Pedido(meu, novo);
+            SetCurrentValue(e.Property, meu);
         }
     }
 
@@ -54,9 +62,29 @@ namespace Utilo.Addons
             b.BeginAnimation(SolidColorBrush.ColorProperty, null);
             b.Color = atual;
             if (!animar || Pausado || atual == para) { b.Color = para; return b; }
-            b.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(atual, para, Duracao) { EasingFunction = Ease });
+            b.BeginAnimation(SolidColorBrush.ColorProperty, new Transicao { De = atual, Ate = para, Duration = Duracao, Curva = Ease });
             return b;
         }
+
+        // o Utilo converte as cores das extensões no tema claro (AddonTheme) e precisa saber que cor foi pedida: a do pincel animado muda no
+        // caminho, e guardá-la como a original deixava botões com o azul do tema claro depois de voltar ao escuro. Um só para o processo
+        const string ChavePedidos = "Utilo.Hover.Pedidos", ChaveCor = "Utilo.Hover.Cor";
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Brush, Brush> Pedidos = Um();
+        static System.Runtime.CompilerServices.ConditionalWeakTable<Brush, Brush> Um()
+        {
+            var d = AppDomain.CurrentDomain;
+            lock (typeof(AppDomain))
+            {
+                if (d.GetData(ChavePedidos) is not System.Runtime.CompilerServices.ConditionalWeakTable<Brush, Brush> t) d.SetData(ChavePedidos, t = new());
+                return t;
+            }
+        }
+
+        internal static void Pedido(SolidColorBrush animado, Brush cor) => Pedidos.AddOrUpdate(animado, cor);
+        /// <summary>A cor que foi pedida a um pincel animado; os outros pincéis, eles mesmos.</summary>
+        internal static Brush Fonte(Brush b) => b != null && Pedidos.TryGetValue(b, out var cor) ? cor : b;
+        /// <summary>Quem converte as cores de <see cref="Fundo"/> no tema claro (só o Utilo define).</summary>
+        internal static void Converter(Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> por) => AppDomain.CurrentDomain.SetData(ChaveCor, por);
 
         /// <summary>Troca o fundo de um elemento (Border, Panel ou Control) com a transição suave.</summary>
         public static void Fundo(FrameworkElement el, Brush alvo)
@@ -70,15 +98,43 @@ namespace Utilo.Addons
             };
             if (p == null) return;
             if (alvo is not SolidColorBrush to) { el.SetValue(p, alvo); return; }
+            if (AppDomain.CurrentDomain.GetData(ChaveCor) is Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> cor) to = cor(el, p, to);
             var b = (SolidColorBrush)el.GetValue(PincelProperty);
             if (b == null || !ReferenceEquals(el.GetValue(p), b))
             {
                 var cur = el.GetValue(p) as SolidColorBrush;
                 b = new SolidColorBrush(cur?.Color ?? Color.FromArgb(0, to.Color.R, to.Color.G, to.Color.B));
                 el.SetValue(PincelProperty, b);
+                Pedido(b, to);
                 el.SetValue(p, b);
             }
+            Pedido(b, to);
             Animar(b, to.Color, el.IsLoaded);
+        }
+    }
+
+    /// <summary>
+    /// De uma cor a outra passando pelo que se vê, com a transparência na conta. A ColorAnimation do WPF mistura os canais sem ela: de um branco
+    /// quase transparente para um cinza escuro sólido, o meio do caminho é um clarão (era a piscada das caixas de texto ao ganhar o foco).
+    /// </summary>
+    sealed class Transicao : ColorAnimationBase
+    {
+        public static readonly DependencyProperty DeProperty = DependencyProperty.Register(nameof(De), typeof(Color), typeof(Transicao));
+        public static readonly DependencyProperty AteProperty = DependencyProperty.Register(nameof(Ate), typeof(Color), typeof(Transicao));
+        public static readonly DependencyProperty CurvaProperty = DependencyProperty.Register(nameof(Curva), typeof(IEasingFunction), typeof(Transicao));
+        public Color De { get => (Color)GetValue(DeProperty); set => SetValue(DeProperty, value); }
+        public Color Ate { get => (Color)GetValue(AteProperty); set => SetValue(AteProperty, value); }
+        public IEasingFunction Curva { get => (IEasingFunction)GetValue(CurvaProperty); set => SetValue(CurvaProperty, value); }
+
+        protected override Freezable CreateInstanceCore() => new Transicao();
+        protected override Color GetCurrentValueCore(Color origem, Color destino, AnimationClock relogio) => Meio(De, Ate, Curva?.Ease(relogio.CurrentProgress ?? 0) ?? relogio.CurrentProgress ?? 0);
+
+        internal static Color Meio(Color a, Color b, double t)
+        {
+            if (t <= 0) return a; if (t >= 1) return b;
+            double alfa = a.A + (b.A - a.A) * t; if (alfa < 0.5) return Color.FromArgb(0, b.R, b.G, b.B);
+            byte C(byte x, byte y) => (byte)Math.Clamp(Math.Round((x * a.A * (1 - t) + y * b.A * t) / alfa), 0, 255);
+            return Color.FromArgb((byte)Math.Round(alfa), C(a.R, b.R), C(a.G, b.G), C(a.B, b.B));
         }
     }
 

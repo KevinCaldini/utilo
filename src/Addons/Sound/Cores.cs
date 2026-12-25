@@ -54,8 +54,8 @@ namespace Utilo.Addons.Sound
         {
             if (_prontos.TryGetValue(claro, out var d)) return d;
             d = new ResourceDictionary { [TemaDaVez] = claro };
-            // o último só existe no Utilo Faixas, que usa estas mesmas cores
-            foreach (var n in new[] { "Theme.xaml.txt", "SoundTheme.xaml.txt", "FaixasTheme.xaml.txt" })
+            // os últimos só existem no Utilo Faixas, no Utilo Docs, no Utilo PDF e no Utilo Fotos, que usam estas mesmas cores
+            foreach (var n in new[] { "Theme.xaml.txt", "SoundTheme.xaml.txt", "FaixasTheme.xaml.txt", "DocsTheme.xaml.txt", "PdfTheme.xaml.txt", "FotosTheme.xaml.txt" })
                 if (typeof(Cores).Assembly.GetManifestResourceInfo(n) != null) d.MergedDictionaries.Add(Carregar(n, claro));
             foreach (var u in _usadas) d[Chave(u.Cor, u.Borda)] = Tokens.Pincel(claro ? NoClaro(u.Cor, u.Borda) : u.Cor);
             return _prontos[claro] = d;
@@ -116,6 +116,7 @@ namespace Utilo.Addons.Sound
                 0x0CFFFFFF => Hex(0x0D000000),              // véu do cabeçalho
                 0x0AFFFFFE => Hex(0x0D000000),              // véu do cabeçalho dos cartões (VeuDoCartao)
                 0x0DFFFFFF => Hex(0xB3FFFFFF),              // fundo do cabeçalho
+                0x40000001 => Hex(0x12000000),              // a mesa em volta da foto (Utilo Fotos)
                 0x07FFFFFF => Hex(0x73FFFFFF),              // cartão vazio
                 0x0FFFFFFF => Hex(0xB3FFFFFF),              // cartão e botão parados
                 0x13FFFFFF => Hex(0xE0FFFFFF),              // cartão com o mouse

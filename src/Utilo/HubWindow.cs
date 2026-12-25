@@ -60,7 +60,7 @@ namespace Utilo
             FontFamily = Ui.Font; FontSize = 13; Foreground = Ui.B("#F2F2F2");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch { }
+            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
 
             _frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
@@ -165,7 +165,7 @@ namespace Utilo
             ShowActivated = true;
             Show();
             Activate();
-            Topmost = true; Topmost = false;
+            Utilo.Addons.RenderKit.Frente(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         }
 
         /// <summary>Troca de tema com o Utilo aberto: a janela nova aparece no lugar da antiga sem roubar o foco
@@ -602,7 +602,7 @@ namespace Utilo
         {
             var b = new Border
             {
-                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14, 9, 14, 10),
+                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 9, 14, 10),
                 BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20),
                 Child = new TextBlock { Text = text, FontSize = 12.5 }, IsHitTestVisible = false

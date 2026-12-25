@@ -39,7 +39,7 @@ namespace Utilo.Addons.MesaLimpa
             _count = count; _volta = volta;
             Width = 40; Height = 28;
             ClipToBounds = false;
-            _box = new Border { CornerRadius = new CornerRadius(5), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
+            _box = new Border { CornerRadius = new CornerRadius(8), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
             var clip = new Grid { ClipToBounds = true };
             _txt = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1), RenderTransform = _rola };
             clip.Children.Add(_txt);

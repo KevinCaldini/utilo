@@ -276,7 +276,7 @@ namespace Utilo.Addons
                 var normal = escolhido ? Acento : Brushes.Transparent;
                 var cel = new HoverBorder
                 {
-                    Height = 32, Margin = new Thickness(1), CornerRadius = new CornerRadius(5), Background = normal,
+                    Height = 32, Margin = new Thickness(1), CornerRadius = new CornerRadius(8), Background = normal,
                     BorderThickness = new Thickness(dia == hoje && !escolhido ? 1 : 0), BorderBrush = Acento,
                     Cursor = futuro ? null : Cursors.Hand,
                 };

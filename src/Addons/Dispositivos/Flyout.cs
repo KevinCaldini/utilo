@@ -27,6 +27,7 @@ namespace Utilo.Addons.Dispositivos
         {
             _d = d;
             Title = "Opções do aparelho";
+            Tema.Propria(this);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;

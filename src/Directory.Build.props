@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- código já traduzido para a máquina: no logon, com o PC todo ocupado, compilar na hora era o que mais atrasava o Utilo -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- só usada ao exportar Word e Excel no Utilo Docs: traduzida, triplica de tamanho -->
+    <PublishReadyToRunExclude Include="DocumentFormat.OpenXml.dll;DocumentFormat.OpenXml.Framework.dll" />
+  </ItemGroup>
+</Project>

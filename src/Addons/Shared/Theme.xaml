@@ -3,7 +3,7 @@
 
         <SolidColorBrush x:Key="Accent" Color="#4CC2FF"/>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Background" Value="#0FFFFFFF"/>
             <Setter Property="BorderBrush" Value="#17FFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -32,7 +32,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -56,7 +56,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#C42B1C" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#C42B1C" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="White" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -74,7 +74,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -103,7 +103,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,5">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="8,5">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -182,7 +182,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#F2F2F2" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -198,7 +198,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#4CC2FF" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#4CC2FF" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#000000" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -218,6 +218,28 @@
                                 <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}"/>
                             </u:RecorteArredondado>
                             <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScroll}" HorizontalAlignment="Right"
+                                       Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- a mesma rolagem para as telas de 8 px (CLAUDE.md, "Regra dos 8 px"): a barrinha fica centrada nos 8 px da direita, por cima da
+             margem da página, e o conteúdo não anda quando ela aparece -->
+        <Style x:Key="ThinScroll8" TargetType="ScrollBar" BasedOn="{StaticResource ThinScroll}">
+            <Setter Property="Width" Value="8"/>
+        </Style>
+        <Style x:Key="OverlayScroll8" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <!-- recorte de baixo arredondado: o que rola some atrás de cantos suaves, nunca num corte reto -->
+                            <u:RecorteArredondado>
+                                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                            </u:RecorteArredondado>
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScroll8}" HorizontalAlignment="Right"
                                        Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}"
                                        ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
                         </Grid>
@@ -291,8 +313,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Grid>
-                            <u:HoverBorder x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
-                            <Border x:Name="Line" Height="2" CornerRadius="0,0,5,5" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="1,0"/>
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                            <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                             <TextBlock x:Name="Ph" Text="{TemplateBinding Tag}" Foreground="#8A8A8A" IsHitTestVisible="False" Visibility="Collapsed"
                                        Margin="11,0,8,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                             <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Style="{StaticResource BothScroll}" Margin="1"
@@ -321,8 +343,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Grid>
-                            <u:HoverBorder x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
-                            <Border x:Name="Line" Height="2" CornerRadius="0,0,5,5" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="1,0"/>
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                            <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                             <Path Width="13" Height="13" Stretch="Uniform" Stroke="#A8A8A8" StrokeThickness="1.4" HorizontalAlignment="Left" Margin="11,0,0,0"
                                   VerticalAlignment="Center" IsHitTestVisible="False" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Data="M12.5,8 A5,5 0 1 1 2.5,8 A5,5 0 1 1 12.5,8 Z M11.6,11.6 L16,16"/>
@@ -353,8 +375,8 @@
                                 <ControlTemplate TargetType="ScrollViewer">
                                     <Grid>
                                         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                        <u:HoverBorder x:Name="Bd" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
-                                        <Border x:Name="Line" Height="2" CornerRadius="0,0,5,5" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="1,0"/>
+                                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                                        <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                                         <!-- espaço por dentro em cima, embaixo e na esquerda; na direita não, para mostrar que o texto continua -->
                                         <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="11,9,1,10" CanContentScroll="{TemplateBinding CanContentScroll}"/>
                                         <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScroll}" HorizontalAlignment="Right" Margin="0,2,0,2"
@@ -392,7 +414,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="4">
+                        <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -420,7 +442,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Height="28" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="9,0,9,1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="28" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="9,0,9,1">
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" TextElement.FontSize="12"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -444,7 +466,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="5" Height="32" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="10,0,10,1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="32" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="10,0,10,1">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Width="13" Height="13" Stretch="Uniform" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Margin="0,1,8,0" VerticalAlignment="Center"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
@@ -476,7 +498,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -505,7 +527,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="Transparent" Padding="10,7,10,8">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent" Padding="10,7,10,8">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="13"/>

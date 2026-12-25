@@ -18,7 +18,7 @@ namespace Utilo.Addons.Faixas
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
         const double LarguraMinima = 1000, AlturaMinima = 668, LarguraBoa = 1360, AlturaBoa = 790;
-        const double AlturaCabecalho = 53, Respiro = 12, VaoDosBotoes = 2;
+        const double Respiro = 12, VaoDosBotoes = 2;
 
         readonly UtiloFaixasWindow _j;
         readonly ToolsCard _ferramentas = new();
@@ -43,7 +43,7 @@ namespace Utilo.Addons.Faixas
             _j = j;
             Cores.Vestir(this);
             UseLayoutRounding = true; SnapsToDevicePixels = true; AllowDrop = true;
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho) });
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) });
             RowDefinitions.Add(new RowDefinition());
 
             // ---- cabeçalho: engrenagem | ícone e nome | botões da janela ----

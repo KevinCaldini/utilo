@@ -54,6 +54,7 @@ namespace Utilo
         public static void Install()
         {
             _light = ThemeKit.Light;
+            Hover.Converter(NoHover);
             EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => Attach(s as Window)), true);
             var scan = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             scan.Tick += (_, __) => { foreach (Window w in Application.Current.Windows) Attach(w); };
@@ -75,13 +76,32 @@ namespace Utilo
                     HeadIcons(w);
                     if (Proprio(w) != null) return;
                     if (_light || States.TryGetValue(w, out _)) Walk(w);
+                    Popups(true);
                 }), System.Windows.Threading.DispatcherPriority.Background);
             }
-            w.LayoutUpdated += (_, __) => Later();
+            w.LayoutUpdated += (_, __) => { Popups(false); Later(); };
             w.SourceInitialized += (_, __) => Frame(w);
             w.IsVisibleChanged += (_, __) => { if (w.IsVisible) Frame(w); };
             Frame(w);
             Later();
+        }
+
+        /// <summary>
+        /// As opções de uma extensão mostradas dentro de uma janela do Utilo (Clima, Tela de Descanso, Scroll Suave): também são desenhadas nas
+        /// cores escuras, e a varredura das janelas de extensão não passa por elas (no tema claro ficava texto branco no fundo branco).
+        /// </summary>
+        public static void Parte(FrameworkElement el)
+        {
+            bool pending = false;
+            void Passar() { if (_light || States.TryGetValue(el, out _)) Walk(el); }
+            EventHandler mudou = (_, __) =>
+            {
+                if (pending) return;
+                pending = true;
+                el.Dispatcher.BeginInvoke(new Action(() => { pending = false; Passar(); }), System.Windows.Threading.DispatcherPriority.Background);
+            };
+            el.Loaded += (_, __) => { Passar(); el.LayoutUpdated -= mudou; el.LayoutUpdated += mudou; };
+            el.Unloaded += (_, __) => el.LayoutUpdated -= mudou;
         }
 
         static readonly ConditionalWeakTable<FrameworkElement, object> Swapped = new();
@@ -165,7 +185,8 @@ namespace Utilo
             while (stack.Count > 0)
             {
                 var d = stack.Pop();
-                if (d is FrameworkElement sk && Skip.TryGetValue(sk, out _)) continue; // ícone colorido: já vem pronto
+                // ícone colorido: já vem pronto. "cor-fixa": a cor é o assunto (amostra), não a pele da tela
+                if (d is FrameworkElement sk && (sk.Tag is "cor-fixa" || Skip.TryGetValue(sk, out _))) continue;
                 Apply(d);
                 int n = 0;
                 try { n = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
@@ -183,8 +204,9 @@ namespace Utilo
                 var src = DependencyPropertyHelper.GetValueSource(d, p);
                 if (src.BaseValueSource == BaseValueSource.Default || src.BaseValueSource == BaseValueSource.Inherited) continue;
                 if (src.IsExpression && src.BaseValueSource == BaseValueSource.Local) continue; // ligado a outra coisa
-                if (d.GetValue(p) is not Brush cur) continue;
-                if (!Ours.TryGetValue(cur, out _) && !st.Original.ContainsKey(p)) st.Original[p] = cur;
+                if (Hover.Fonte(d.GetValue(p) as Brush) is not { } cur) continue;
+                // a cor de agora, se não é uma das convertidas: a guardada pode ser de outro estado (a aba era a escolhida e deixou de ser)
+                if (!Ours.TryGetValue(cur, out _) && (!st.Original.ContainsKey(p) || src.BaseValueSource != BaseValueSource.DefaultStyle)) st.Original[p] = cur;
                 Set(d, p, st, src.BaseValueSource == BaseValueSource.Local && !src.IsAnimated);
                 if (src.BaseValueSource != BaseValueSource.Local && !st.Watches.Any(x => x.d.DependencyProperty == p)) Watch(d, p, st);
             }
@@ -194,8 +216,16 @@ namespace Utilo
         {
             if (!st.Original.TryGetValue(p, out var orig)) return;
             var want = _light ? Mapped(orig) : orig;
-            if (ReferenceEquals(d.GetValue(p), want)) return;
+            if (ReferenceEquals(Hover.Fonte(d.GetValue(p) as Brush), want)) return;
             if (local) d.SetValue(p, want); else d.SetCurrentValue(p, want);
+        }
+
+        // o hover feito no código (Hover.Fundo) pede sempre a cor do tema escuro. Janela com tema próprio não tem estado: fica como veio
+        static SolidColorBrush NoHover(DependencyObject d, DependencyProperty p, SolidColorBrush b)
+        {
+            if (Ours.TryGetValue(b, out _) || !States.TryGetValue(d, out var st) || st.Version == 0) return b;
+            st.Original[p] = b;
+            return _light ? (SolidColorBrush)Mapped(b) : b;
         }
 
         // gatilhos (passar o mouse, selecionado) trocam a cor depois: converte a nova também
@@ -208,7 +238,7 @@ namespace Utilo
             h = (_, __) =>
             {
                 if (!wr.TryGetTarget(out var o) || !_light) return;
-                if (o.GetValue(p) is not Brush b || Ours.TryGetValue(b, out _)) return;
+                if (Hover.Fonte(o.GetValue(p) as Brush) is not { } b || Ours.TryGetValue(b, out _)) return;
                 // fora da janela (página guardada) o elemento perde o estilo dele e cai no padrão do WPF, de texto preto: essa cor
                 // não é a original. Guardá-la deixava o texto preto depois de voltar ao tema escuro
                 if (st.Original.ContainsKey(p) && DependencyPropertyHelper.GetValueSource(o, p).BaseValueSource is BaseValueSource.DefaultStyle or BaseValueSource.Default) return;
@@ -230,6 +260,7 @@ namespace Utilo
 
         static Brush Mapped(Brush b)
         {
+            if (ThemeKit.EhFixa(b)) return b;
             Brush r;
             switch (b)
             {
@@ -303,21 +334,30 @@ namespace Utilo
 
         static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast" or "AlertWindow"); // o menu da bandeja já nasce no tema
 
-        static bool IsAddon(DependencyObject e)
+        // listas, calendários e dicas abertos por uma janela de extensão: cada um é uma árvore à parte, que a varredura da janela não alcança
+        // (a lista ficava escura com o texto do tema claro, preto no preto). Convertidos antes do primeiro quadro
+        static void Popups(bool todos)
         {
-            for (int guard = 0; e != null && guard < 8; guard++)
+            foreach (PresentationSource fonte in PresentationSource.CurrentSources)
             {
-                var w = e as Window ?? Window.GetWindow(e);
-                if (w != null) return IsAddonWindow(w);
-                // menus e dicas: a janela de quem abriu
-                DependencyObject root = e;
-                for (var p = VisualTreeHelper.GetParent(root); p != null; p = VisualTreeHelper.GetParent(root)) root = p;
-                var popup = (root as FrameworkElement)?.Parent as Popup;
-                if (popup == null) return false;
-                e = popup.PlacementTarget ?? (popup.Child as ToolTip)?.PlacementTarget ?? LogicalTreeHelper.GetParent(popup);
-                if (e == null && popup.Child is ToolTip tt) e = tt.PlacementTarget;
+                if (fonte.RootVisual is not FrameworkElement { Parent: Popup { Child: { } filho } popup }) continue;
+                bool antigo = States.TryGetValue(filho, out var st);
+                if (!_light && !antigo || !todos && antigo && st.Version == _version) continue;
+                var w = Dona(popup, filho);
+                if (IsAddonWindow(w) && Proprio(w) == null) Walk(filho);
             }
-            return false;
+        }
+
+        static Window Dona(Popup popup, UIElement filho)
+        {
+            DependencyObject e = popup;
+            for (int guard = 0; e != null && guard < 64; guard++)
+            {
+                if (e is Window w || (w = Window.GetWindow(e)) != null) return w;
+                e = e is Popup p ? p.PlacementTarget ?? (filho as ToolTip)?.PlacementTarget ?? LogicalTreeHelper.GetParent(p)
+                    : (e is Visual ? VisualTreeHelper.GetParent(e) : null) ?? LogicalTreeHelper.GetParent(e);
+            }
+            return null;
         }
     }
 }

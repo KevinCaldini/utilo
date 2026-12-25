@@ -17,18 +17,18 @@ namespace Utilo.Addons.Dispositivos
     static class Tema
     {
         static Dispatcher _ui;
-        static bool _lastSystem;
+        static bool _era;
         static ResourceDictionary _dark, _light;
 
         public static event Action Mudou;
 
         public static string Escolha => Settings.Current.Tema;
-        public static bool Light => Escolha == "claro" || (Escolha == "auto" && ThemeKit.SystemLight());
+        public static bool Light => Escolha == "claro" || (Escolha == "auto" && ThemeKit.Light);
 
         public static void Start()
         {
             _ui = Dispatcher.CurrentDispatcher;
-            _lastSystem = ThemeKit.SystemLight();
+            _era = Light;
             SystemEvents.UserPreferenceChanged += OnPref;
         }
 
@@ -41,23 +41,31 @@ namespace Utilo.Addons.Dispositivos
         public static void Escolher(string tema)
         {
             if (Settings.Current.Tema == tema) return;
-            bool before = Light;
             Settings.Current.Tema = tema;
             Settings.Touch();
-            if (before != Light) Mudou?.Invoke();
+            Conferir();
         }
+
+        /// <summary>Troca tudo na hora se o tema que vale agora é outro (escolha daqui, do Utilo ou do Windows).</summary>
+        static void Conferir()
+        {
+            bool now = Light;
+            if (now == _era) return;
+            _era = now;
+            Mudou?.Invoke();
+        }
+
+        /// <summary>
+        /// A janela já nasce nas cores do tema: o Utilo não converte as cores dela e chama aqui quando o tema dele muda. Sem isto o
+        /// painel era convertido duas vezes quando o tema do Utilo não era o do Windows: texto escuro no fundo escuro.
+        /// </summary>
+        public static void Propria(Window w) => w.Resources["Utilo.TemaProprio"] = new Action(Conferir);
 
         // tema do Windows mudou: no automático, troca tudo na hora (sem reiniciar o Utilo)
         static void OnPref(object s, UserPreferenceChangedEventArgs e)
         {
             if (e.Category != UserPreferenceCategory.General && e.Category != UserPreferenceCategory.Color && e.Category != UserPreferenceCategory.VisualStyle) return;
-            _ui?.BeginInvoke(new Action(() =>
-            {
-                bool now = ThemeKit.SystemLight();
-                if (now == _lastSystem) return;
-                _lastSystem = now;
-                if (Escolha == "auto") Mudou?.Invoke();
-            }));
+            _ui?.BeginInvoke(new Action(Conferir));
         }
 
         public static Color C(string hex)

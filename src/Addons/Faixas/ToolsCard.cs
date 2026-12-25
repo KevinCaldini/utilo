@@ -38,7 +38,7 @@ namespace Utilo.Addons.Faixas
             _trocar = Kit.Botao("BotaoDoCabecalho", null, null, () => PedirArquivo?.Invoke());
             _remover = FaixasTooltips.Remover(Kit.Botao("BotaoDoCabecalho", Kit.Meio("Remover"), null, () => Remover?.Invoke())); _remover.Margin = new Thickness(6, 0, 0, 0); ((FrameworkElement)_remover.Content).Height = double.NaN;
             _duas = FaixasTooltips.Duas(Metade("2 faixas", 2)); _quatro = FaixasTooltips.Quatro(Metade("4 faixas", 4)); _seis = FaixasTooltips.Seis(Metade("6 faixas", 6));
-            var modos = new Border { Child = Kit.Fila(_duas, _quatro, _seis), CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Height = 32, Margin = new Thickness(0, 0, 8, 0) };
+            var modos = new Border { Child = Kit.Fila(_duas, _quatro, _seis), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Height = 32, Margin = new Thickness(0, 0, 8, 0) };
             Cores.Pintar(modos, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(modos, Border.BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
             _exportar = FaixasTooltips.Exportar(Kit.Botao("Caixa", Kit.Fila(Margem(Kit.Glifo("\uE896", 13), 0, 8), Kit.Meio("Exportar")), null, () => Exportar?.Invoke(_exportar)));
             var nota = Kit.Glifo("\uE8D6", 16); Cores.Pintar(nota, TextBlock.ForegroundProperty, Tokens.Acento);

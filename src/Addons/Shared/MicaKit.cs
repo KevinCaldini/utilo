@@ -86,8 +86,7 @@ namespace Utilo.Addons
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             if (!first)
             {
-                Activate();
-                if (!Topmost) { Topmost = true; Topmost = false; }
+                Activate(); RenderKit.Frente(new WindowInteropHelper(this).Handle);
                 return;
             }
             _cancelarRevelar?.Invoke();
@@ -106,10 +105,8 @@ namespace Utilo.Addons
                 _cancelarRevelar = null;
                 _falhou = atrasou;
                 if (!IsVisible) return;
-                Activate();
-                if (!Topmost) { Topmost = true; Topmost = false; }
                 U.Rise(_root);
-            });
+            }, antes: () => { if (IsVisible) { Activate(); RenderKit.Frente(h); } });
         }
 
         void ApplyBackdrop(IntPtr h)
@@ -250,7 +247,7 @@ namespace Utilo.Addons
         {
             var b = new Border
             {
-                Background = B("#2B2B2B"), CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 7, 12, 8), BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1),
+                Background = B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 8), BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = text, Foreground = B("#FFFFFF"), FontSize = 12 },
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20), IsHitTestVisible = false
             };

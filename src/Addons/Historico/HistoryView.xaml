@@ -98,7 +98,7 @@
                             <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Preview}" Visibility="{Binding TextVisibility}" Foreground="{Binding TextBrush}" FontSize="13"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="58" LineHeight="19"/>
-                                <Border CornerRadius="4" ClipToBounds="True" HorizontalAlignment="Left" Visibility="{Binding ThumbVisibility}"
+                                <Border CornerRadius="8" ClipToBounds="True" HorizontalAlignment="Left" Visibility="{Binding ThumbVisibility}"
                                         BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,1,0,0">
                                     <Image Source="{Binding Thumb}" MaxHeight="120" MaxWidth="260" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                                 </Border>

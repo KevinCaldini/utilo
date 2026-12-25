@@ -131,7 +131,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -303,6 +303,17 @@ namespace Utilo
                                 double d = (i - 1) * 70, lado = i % 2 == 1 ? 1.9 : -1.9;
                                 Keys(Part(i, 10, 10).m, TranslateTransform.XProperty, (0, 0), (d, 0), (d + 190, lado), (d + 430, 0));
                             }
+                            break;
+                        case "docs": // as linhas são escritas e a assinatura entra por último
+                            Write(6.5, 2, 4, 130);
+                            break;
+                        case "pdf": // a tarja corre por cima da linha e o lápis vem atrás
+                            Keys(Part(3, 5.6, 10.1).s, ScaleTransform.ScaleXProperty, (0, 0), (420, 1));
+                            Keys(Part(4, 10, 10).m, TranslateTransform.XProperty, (0, -3.4), (420, 0)); Keys(Part(5, 10, 10).m, TranslateTransform.XProperty, (0, -3.4), (420, 0));
+                            break;
+                        case "fotos": // a foto de trás sai de debaixo da frente e o sol nasce atrás das montanhas
+                            Keys(Part(0, 10, 10).m, TranslateTransform.XProperty, (0, -2.6), (380, 0)); Keys(Part(0, 10, 10).m, TranslateTransform.YProperty, (0, 3), (380, 0));
+                            Keys(Part(4, 12, 8.7).m, TranslateTransform.YProperty, (0, 4.5), (120, 4.5), (540, 0));
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
@@ -478,7 +489,7 @@ namespace Utilo
             var border = new SolidColorBrush(C("#16FFFFFF"));
             var b = new Border
             {
-                CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
                 Padding = pad ?? new Thickness(16, 14, 16, 14), Child = child, Margin = new Thickness(0, 0, 0, 6)
             };
             if (clickable)
@@ -526,7 +537,7 @@ namespace Utilo
         public static Border Segmented(string[] options, int selected, Action<int> changed)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var box = new Border { CornerRadius = new CornerRadius(5), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
+            var box = new Border { CornerRadius = new CornerRadius(8), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
             var items = new Border[options.Length];
             void Paint(int sel)
             {
@@ -541,7 +552,7 @@ namespace Utilo
             for (int i = 0; i < options.Length; i++)
             {
                 int idx = i;
-                var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
+                var it = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
                 it.MouseEnter += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, B("#12FFFFFF")); };
                 it.MouseLeave += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, Brushes.Transparent); };
                 it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };
@@ -573,7 +584,7 @@ namespace Utilo
         public static Image Logo(double size)
         {
             var img = new Image { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch { }
+            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             return img;
         }

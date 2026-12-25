@@ -275,7 +275,7 @@ namespace Utilo.Addons.MesaLimpa
             var hover = new SolidColorBrush(on ? Color.FromArgb(0x2B, 0x4C, 0xC2, 0xFF) : Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF));
             var b = new Border
             {
-                Margin = new Thickness(3), MinHeight = 62, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                Margin = new Thickness(3), MinHeight = 62, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
                 Background = normal.Clone(),
                 BorderBrush = new SolidColorBrush(on ? Color.FromRgb(0x4C, 0xC2, 0xFF) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
                 Padding = new Thickness(8, 9, 8, 9),
@@ -502,7 +502,7 @@ namespace Utilo.Addons.MesaLimpa
             }
             return new Border
             {
-                Child = ug, Padding = new Thickness(3), CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+                Child = ug, Padding = new Thickness(3), CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
             };
@@ -654,7 +654,7 @@ namespace Utilo.Addons.MesaLimpa
             Grid.SetColumn(fora, 2); g.Children.Add(fora);
             var b = new Border
             {
-                Child = g, Background = normal, CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 0, 10, 0),
+                Child = g, Background = normal, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 0, 10, 0),
                 Margin = new Thickness(0, 8, 0, 0), Cursor = Cursors.Hand,
             };
             b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, hover);

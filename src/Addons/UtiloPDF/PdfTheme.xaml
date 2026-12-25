@@ -1,0 +1,216 @@
+<ResourceDictionary xmlns:u="clr-namespace:Utilo.Addons" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Estilos só do Utilo PDF; o resto vem do Theme.xaml, do SoundTheme.xaml e do DocsTheme.xaml. Todo fundo que muda é HoverBorder. -->
+
+    <!-- ferramenta das gavetas: ícone em cima do nome. No hover só o fundo muda; a barra azul da esquerda é só da ferramenta na mão -->
+    <Style x:Key="Peca" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="#E6E6E6"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Height" Value="56"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,1,1"/>
+                        </u:HoverBorder>
+                        <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,13,0,13" Opacity="0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                            <Setter TargetName="Marca" Property="Opacity" Value="1"/>
+                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a mesma, em linha: ícone ao lado do nome -->
+    <Style x:Key="PecaEmLinha" TargetType="ToggleButton" BasedOn="{StaticResource Peca}">
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,6,1"/>
+                        </u:HoverBorder>
+                        <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,9,0,9" Opacity="0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                            <Setter TargetName="Marca" Property="Opacity" Value="1"/>
+                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a linha que abre e fecha uma gaveta. No hover, quem clareia é o contorno da gaveta inteira (DrawersPanel.Gaveta): um fundo aqui riscava a borda -->
+    <Style x:Key="TopoDaGaveta" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="Transparent">
+                        <Grid>
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,34,1"/>
+                            <Path Data="M0,0 L4.5,4.5 L9,0" Width="9" Height="5" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5"><Path.RenderTransform><RotateTransform x:Name="Volta"/></Path.RenderTransform></Path>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Volta" Storyboard.TargetProperty="Angle" To="180" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Volta" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- página na grade ou na lista, e rascunho. Tag "on": a escolhida com um clique, com a barra azul na esquerda -->
+    <Style x:Key="LinhaDePagina" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid Background="Transparent">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"/>
+                        <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,10,0,10" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="Tag" Value="on">
+                            <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                            <Setter TargetName="Marca" Property="Opacity" Value="1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- uma camada: no hover só o contorno clareia; o fundo e a barra azul são da escolhida -->
+    <Style x:Key="LinhaDeCamada" TargetType="ContentControl" BasedOn="{StaticResource LinhaDePagina}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid Background="Transparent">
+                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"/>
+                        <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,9,0,9" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#58FFFFFF"/></Trigger>
+                        <Trigger Property="Tag" Value="on">
+                            <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                            <Setter TargetName="Marca" Property="Opacity" Value="1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- botão quadrado só com o ícone, do tamanho dos botões largos (desfazer e refazer) -->
+    <Style x:Key="BotaoQuadrado" TargetType="Button">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- o foco do teclado nos botões das perguntas: um contorno fino, no lugar do pontilhado do WPF. O cinza serve aos dois temas -->
+    <Style x:Key="FocoDoBotao"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="11" RadiusY="11" StrokeThickness="1.5" Stroke="#8A8A8A"/></ControlTemplate></Setter.Value></Setter></Style>
+
+    <!-- as setinhas por cima da miniatura -->
+    <Style x:Key="SetaDaPagina" TargetType="Button">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#2C2C2C" BorderBrush="#33FFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#454545"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- o texto que se escreve direto na página: só as letras, sem caixa -->
+    <Style x:Key="EditorNaPagina" TargetType="TextBox">
+        <Setter Property="AcceptsReturn" Value="True"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="UseLayoutRounding" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="-2,0,-2,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- nome que vira caixa de texto no lugar: página, rascunho, documento e padrão -->
+    <Style x:Key="NomeNoLugar" TargetType="TextBox">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="CaretBrush" Value="#F2F2F2"/>
+        <Setter Property="SelectionBrush" Value="#4CC2FF"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid>
+                        <u:HoverBorder CornerRadius="8" Background="#1E1E1E" BorderBrush="#33FFFFFF" BorderThickness="1"/>
+                        <Border Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Margin="3,0"/>
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="5,0,5,1" VerticalAlignment="Center"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

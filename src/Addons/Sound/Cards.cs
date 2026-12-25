@@ -104,7 +104,7 @@ namespace Utilo.Addons.Sound
             var p = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16) };
             p.Children.Add(titulo); p.Children.Add(qual); p.Children.Add(botoes);
             // tampa o cartão inteiro: nada embaixo recebe o clique enquanto a pergunta está aberta
-            _pergunta = Cores.Pintar(new Border { CornerRadius = new CornerRadius(7), Child = p, Opacity = 0 }, Border.BackgroundProperty, Tampa);
+            _pergunta = Cores.Pintar(new Border { CornerRadius = new CornerRadius(8), Child = p, Opacity = 0 }, Border.BackgroundProperty, Tampa);
             _tudo.Children.Add(_pergunta);
             _pergunta.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(Tokens.Hover)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }

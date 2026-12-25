@@ -48,8 +48,10 @@ namespace Utilo
             {
                 var h = new WindowInteropHelper(this).Handle;
                 Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
-                ApplyBackdrop(h);
-                Utilo.Addons.SemSombra.Painel(this, DWMWCP_ROUNDSMALL);
+                new Utilo.Addons.SemMoldura(this, false);
+                Utilo.Addons.SemMoldura.Riscar(Surface);
+                Utilo.Addons.Vidro.Vestir(this, Surface);
+                Utilo.Addons.SemSombra.Painel(this, Utilo.Addons.Tokens.Cantos);
             };
             SizeChanged += (s, e) => { if (IsVisible && !_animating) { ComputeTarget(); MoveTo(_ty); } };
             if (App.IsElevated) Title = "Utilo (administrador)";
@@ -66,6 +68,7 @@ namespace Utilo
         int _tx, _ty;          // posição final (pixels)
         int _animGen;          // cada animação nova invalida a anterior
         bool _animating, _closing;
+        Action _cancelarRevelar;
         DateTime _shownAt;
         IntPtr _dialog;        // aviso "Arquivo em Uso" do Windows (modo Attached)
         System.Windows.Threading.DispatcherTimer _follow;
@@ -100,12 +103,14 @@ namespace Utilo
             catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _closing = false;
             _shownAt = DateTime.Now;
+            var h = new WindowInteropHelper(this).EnsureHandle();
+            if (!wasVisible) { _cancelarRevelar?.Invoke(); _cancelarRevelar = null; _slide.Stop(); Utilo.Addons.RenderKit.Esconder(h, true); }
             if (!IsVisible)
             {
                 Left = -32000; Top = -32000;
                 Show();
             }
-            Utilo.Addons.SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, false);
+            if (wasVisible) Utilo.Addons.SlideAnimator.Cloak(h, false);
             UpdateLayout();
             double scale = Native.GetMonitorScale(_anchor);
             int from;
@@ -115,20 +120,25 @@ namespace Utilo
                 int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * scale);
                 from = TaskbarOnTop() ? -px : px;
             }
-            if (!wasVisible) { ComputeTarget(); MoveTo(_ty + from); }
+            // espera, escondida e já no lugar final (fora do monitor o WPF não desenha), o primeiro quadro pronto
+            if (!wasVisible) { ComputeTarget(); MoveTo(_ty); }
             if (_mode != FlyoutMode.Attached)
             {
                 Activate();
-                Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+                Native.SetForegroundWindow(h);
                 Focus();
             }
-            if (!wasVisible && instant)
+            if (!wasVisible)
             {
-                ++_animGen; _slide.Stop(); _animating = false;
-                ComputeTarget(); MoveTo(_ty);
-                PageIn(Root);
+                ++_animGen; _animating = false;
+                _cancelarRevelar = Utilo.Addons.RenderKit.Revelar(this, h, false, _ =>
+                {
+                    _cancelarRevelar = null;
+                    if (!IsVisible || _closing) return;
+                    _shownAt = DateTime.Now;
+                    if (instant) PageIn(Root); else StartSlide(true, from, 0, _mode == FlyoutMode.Attached ? 180 : 230);
+                }, null, () => { ComputeTarget(); MoveTo(instant ? _ty : _ty + from); });
             }
-            else if (!wasVisible) StartSlide(true, from, 0, _mode == FlyoutMode.Attached ? 180 : 230);
             if (_mode != FlyoutMode.Attached) StartGuard();
         }
 
@@ -176,7 +186,8 @@ namespace Utilo
             LastHidden = DateTime.Now;
             _cts?.Cancel();
             _follow?.Stop();
-            if (_mode == FlyoutMode.Attached) { FinishHide(); return; }
+            // ainda escondida, esperando o primeiro quadro: some direto
+            if (_mode == FlyoutMode.Attached || _cancelarRevelar != null) { FinishHide(); return; }
             double scale = Native.GetMonitorScale(_anchor);
             // fecha descendo o painel inteiro para trás da barra (com a altura de agora, lista aberta ou não)
             int px = (int)Math.Round((ActualHeight + Gap) * scale);
@@ -204,6 +215,7 @@ namespace Utilo
         void FinishHide()
         {
             ++_animGen;
+            _cancelarRevelar?.Invoke(); _cancelarRevelar = null;
             _slide.Stop();
             _animating = false;
             Utilo.Addons.SlideAnimator.Cloak(new WindowInteropHelper(this).Handle, true);
@@ -224,7 +236,7 @@ namespace Utilo
             var h = new WindowInteropHelper(this).Handle;
             int startY = opening ? _ty + fromOffset : CurrentY(h);
             Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
-            _slide.Start(h, InsertAfter(), _tx, startY, _ty + toOffset, ms, opening, () =>
+            _slide.Start(h, InsertAfter(!opening), _tx, startY, _ty + toOffset, ms, opening, () =>
             {
                 _animating = false;
                 Trace($"animação {(opening ? "abrir" : "fechar")} terminou");
@@ -234,12 +246,14 @@ namespace Utilo
         }
 
         // Na frente de tudo, mas logo abaixo da barra de tarefas: assim o painel "sai" de dentro dela.
-        IntPtr InsertAfter()
+        IntPtr InsertAfter(bool descendo = false)
         {
             if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
             // só abaixo da barra se ela estiver "sempre por cima" (senão o painel sairia da faixa de cima)
             var tray = FindWindow("Shell_TrayWnd", null);
-            return tray != IntPtr.Zero && (Native.GetWindowLong(tray, -20) & 0x8) != 0 ? tray : Native.HWND_TOPMOST;
+            if (tray != IntPtr.Zero && (Native.GetWindowLong(tray, -20) & 0x8) != 0) return tray;
+            // descendo, é atrás dela de qualquer jeito: "na frente de tudo" faria o painel passar por cima da barra
+            return !descendo ? Native.HWND_TOPMOST : tray != IntPtr.Zero ? tray : new IntPtr(1 /*HWND_BOTTOM*/);
         }
 
         // Aberto pela setinha dos ocultos: a janelinha dela ainda some devagar e voltaria por cima do painel.
@@ -391,46 +405,8 @@ namespace Utilo
             return d as T;
         }
 
-        // ---------------- fundo acrílico (igual ao painel do Windows 11 e ao Vitals) ----------------
-
-        void ApplyBackdrop(IntPtr h)
-        {
-            bool ok = false;
-            try
-            {
-                int dark = 1;
-                DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-                int round = DWMWCP_ROUNDSMALL;   // canto pequeno = sombra quase nula, que não chega à barra de tarefas (CLAUDE.md)
-                DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-                if (Environment.OSVersion.Version.Build >= 22621)
-                {
-                    var src = HwndSource.FromHwnd(h);
-                    if (src?.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
-                    var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-                    DwmExtendFrameIntoClientArea(h, ref m);
-                    int type = DWMSBT_TRANSIENTWINDOW;
-                    ok = DwmSetWindowAttribute(h, DWMWA_SYSTEMBACKDROP_TYPE, ref type, sizeof(int)) == 0;
-                }
-            }
-            catch (Exception ex) { Log.Write("backdrop: " + ex.Message); }
-            // Sem botões de janela (o "X" que o Windows desenharia no canto).
-            int style = Native.GetWindowLong(h, GWL_STYLE);
-            Native.SetWindowLong(h, GWL_STYLE, (style & ~(WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | 0x00C00000 | 0x00040000)) | unchecked((int)0x80000000)); // popup: sombra leve como a dos painéis do Windows
-            // Tom escuro forte por cima do acrílico: só um toque leve da cor do papel de parede passa.
-            Surface.Background = ok
-                ? new SolidColorBrush(Color.FromArgb(0xD6, 0x24, 0x24, 0x24))
-                : new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
-        }
-
-        const int GWL_STYLE = -16, WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
-        const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_SYSTEMBACKDROP_TYPE = 38;
-        const int DWMWCP_ROUNDSMALL = 3, DWMSBT_TRANSIENTWINDOW = 3;
         const uint SWP_NOACTIVATE = 0x0010, SWP_ASYNCWINDOWPOS = 0x4000;
-        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS m);
-        [DllImport("dwmapi.dll")] static extern int DwmFlush();
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

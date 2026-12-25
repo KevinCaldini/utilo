@@ -47,7 +47,7 @@ namespace Utilo.Addons.Lembretes
             // faixa do escolhido
             var band = new Border
             {
-                Height = ItemH, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255)),
+                Height = ItemH, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255)),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 2, 0), IsHitTestVisible = false
             };
             SetRow(band, 1); Children.Add(band);
@@ -97,7 +97,7 @@ namespace Utilo.Addons.Lembretes
         {
             var b = new Border
             {
-                Background = Brushes.Transparent, Cursor = Cursors.Hand, Opacity = 0, CornerRadius = new CornerRadius(4), Margin = new Thickness(2, 0, 2, 0),
+                Background = Brushes.Transparent, Cursor = Cursors.Hand, Opacity = 0, CornerRadius = new CornerRadius(8), Margin = new Thickness(2, 0, 2, 0),
                 Child = new TextBlock
                 {
                     Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 9,
@@ -233,7 +233,7 @@ namespace Utilo.Addons.Lembretes
 
         public TimePicker()
         {
-            CornerRadius = new CornerRadius(6);
+            CornerRadius = new CornerRadius(8);
             Background = new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255));
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255));
             BorderThickness = new Thickness(1);

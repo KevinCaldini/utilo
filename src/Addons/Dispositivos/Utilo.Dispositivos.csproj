@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Utilo.Addons.Dispositivos</RootNamespace>
     <AssemblyName>Utilo.Dispositivos</AssemblyName>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
@@ -25,6 +25,8 @@
     <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
     <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
     <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
     <EmbeddedResource Include="aparelhos.json" LogicalName="aparelhos.json" />

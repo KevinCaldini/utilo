@@ -33,7 +33,7 @@ namespace Utilo.Addons.Notas
                 var r = new RadioButton
                 {
                     Style = (Style)FindResource("ColorDot"), GroupName = "cor", Tag = id, ToolTip = name,
-                    Background = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb))
+                    Background = ThemeKit.Fixa(new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)))
                 };
                 r.Checked += (s, e) => _color = id;
                 Colors.Children.Add(r);

@@ -111,7 +111,7 @@ namespace Utilo.Addons.Cartao
                 var box = new Border
                 {
                     Margin = new Thickness(0, 10, 0, 0),
-                    CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(0x14, col.R, col.G, col.B)),
+                    CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x14, col.R, col.G, col.B)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, col.R, col.G, col.B)), BorderThickness = new Thickness(1)
                 };
                 var inner = new Grid();
@@ -162,7 +162,7 @@ namespace Utilo.Addons.Cartao
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 var bubble = new Border
                 {
-                    Width = 30, Height = 30, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center,
+                    Width = 30, Height = 30, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(Color.FromArgb(0x22, oc.R, oc.G, oc.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x44, oc.R, oc.G, oc.B)), BorderThickness = new Thickness(1),
                     Child = Glyph(glyph, oc, 16)
                 };

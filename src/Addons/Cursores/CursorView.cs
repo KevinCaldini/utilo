@@ -173,8 +173,8 @@ namespace Utilo.Addons.Cursores
             bool lightCursor = Tint.Luma(pal.Fill) > 0.5;
             return new Border
             {
-                CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 12, 8, 12), Child = child,
-                Background = new SolidColorBrush(lightCursor ? Tint.Parse("#202329") : Tint.Parse("#E9ECF1")),
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 12, 8, 12), Child = child,
+                Background = ThemeKit.Fixa(new SolidColorBrush(lightCursor ? Tint.Parse("#202329") : Tint.Parse("#E9ECF1"))),
             };
         }
 
@@ -196,7 +196,7 @@ namespace Utilo.Addons.Cursores
             var idle = Hex("#17FFFFFF");
             var tile = new Border
             {
-                CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 8, 8, 9), Margin = new Thickness(3), Cursor = Cursors.Hand, Child = body,
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 8, 9), Margin = new Thickness(3), Cursor = Cursors.Hand, Child = body,
                 Background = Hex("#0FFFFFFF"), BorderBrush = on ? accent : idle, BorderThickness = new Thickness(on ? 1.5 : 1),
             };
             tile.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(tile, Hex("#17FFFFFF"));
@@ -318,7 +318,7 @@ namespace Utilo.Addons.Cursores
             // a seta no tamanho de cada opção, no lugar do quadradinho de cor
             var shot = Shot("Arrow", c.Style, Painter.Effective(c.Style, Entry.CurrentPalette()), 24, 24, k, c.OutlineWidth);
             var stage = Stage(shot, Painter.Effective(c.Style, Entry.CurrentPalette()));
-            stage.Padding = new Thickness(3); stage.CornerRadius = new CornerRadius(5);
+            stage.Padding = new Thickness(3); stage.CornerRadius = new CornerRadius(8);
             stage.Margin = new Thickness(0, 0, 12, 0);
             sp.Children.Add(stage);
             sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
@@ -335,7 +335,7 @@ namespace Utilo.Addons.Cursores
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             // a seta com esse contorno, num fundo claro (onde o contorno faz diferença)
             var shot = Shot("Arrow", c.Style, Entry.CurrentPalette(), 24, 24, c.Shrink, Config.OutlineOf(id));
-            var stage = new Border { Child = shot, Padding = new Thickness(3), CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 12, 0), Background = new SolidColorBrush(Tint.Parse("#F3F4F6")) };
+            var stage = new Border { Child = shot, Padding = new Thickness(3), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 12, 0), Background = ThemeKit.Fixa(new SolidColorBrush(Tint.Parse("#F3F4F6"))) };
             sp.Children.Add(stage);
             sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
             rb.Content = sp;
@@ -357,7 +357,7 @@ namespace Utilo.Addons.Cursores
             return rb;
         }
 
-        static FrameworkElement Swatch(Brush b) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = b, BorderBrush = Hex("#40FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        static FrameworkElement Swatch(Brush b) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = ThemeKit.Fixa(b), BorderBrush = Hex("#40FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
 
         static Border Card(UIElement child)
         {

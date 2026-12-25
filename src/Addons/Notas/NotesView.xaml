@@ -51,7 +51,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <u:HoverBorder x:Name="Bd" Width="34" Height="28" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                            <u:HoverBorder x:Name="Bd" Width="34" Height="28" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </u:HoverBorder>
                             <ControlTemplate.Triggers>

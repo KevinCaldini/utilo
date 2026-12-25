@@ -119,7 +119,7 @@ namespace Utilo.Addons.Caixas
             ShowInTaskbar = false; ShowActivated = false; Title = box.Name;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Brushes.White;
             WindowStartupLocation = WindowStartupLocation.Manual; UseLayoutRounding = true;
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             _hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Opacity = 0, IsHitTestVisible = false };
             _tile = new Border { BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = true };
@@ -140,6 +140,9 @@ namespace Utilo.Addons.Caixas
             _root.Children.Add(_halo);
             _root.Children.Add(_label);
             _root.Background = Brushes.Transparent;
+            // na área de trabalho a cor é a da pasta e o nome é branco com sombra, como nos ícones do Windows, nos dois temas
+            _root.Tag = "cor-fixa";
+            TextElement.SetForeground(_root, Brushes.White);
             Content = _root;
 
             _tile.MouseEnter += (_, __) => _hover.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
@@ -480,7 +483,7 @@ namespace Utilo.Addons.Caixas
                 bool on = sz == N;
                 var chip = new Border
                 {
-                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
                     Background = new SolidColorBrush(on ? Color.FromArgb(0x30, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x10, 255, 255, 255)),
                     BorderBrush = new SolidColorBrush(on ? Color.FromArgb(0x90, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x18, 255, 255, 255)), BorderThickness = new Thickness(1),
                     Child = new TextBlock { Text = sz + " × " + sz, FontSize = 13, Foreground = Brushes.White }
@@ -496,7 +499,7 @@ namespace Utilo.Addons.Caixas
             foreach (var (hex, name) in Palette)
             {
                 var c = Parse(hex);
-                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
+                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = ThemeKit.Fixa(new SolidColorBrush(c)), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
                     BorderThickness = new Thickness(2), BorderBrush = string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase) ? new SolidColorBrush(Accent) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)) };
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) =>
@@ -550,7 +553,7 @@ namespace Utilo.Addons.Caixas
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)) });
             row.Children.Add(new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White });
-            var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             var sobre = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255));
             b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, sobre);
             b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
@@ -619,7 +622,7 @@ namespace Utilo.Addons.Caixas
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; Title = box.Name; FontFamily = owner.FontFamily; Foreground = Brushes.White; UseLayoutRounding = true;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             var head = new DockPanel { Height = HeadH, Margin = new Thickness(Pad + 4, 0, Pad, 0) };
             var glyph = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
@@ -639,9 +642,9 @@ namespace Utilo.Addons.Caixas
             _tint = Color.FromRgb(M(0x2E, c.R), M(0x2E, c.G), M(0x2E, c.B));
             _panel = new Border
             {
-                CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)),
-                BorderThickness = new Thickness(1), Child = body, RenderTransform = _slide, Opacity = 0
+                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), Child = body, RenderTransform = _slide, Opacity = 0
             };
+            SemMoldura.Riscar(_panel);
             Content = _panel;
             Opacity = 0; // só aparece depois de posicionado (sem piscar no lugar errado)
             SmoothWheel.Attach(this);
@@ -654,9 +657,7 @@ namespace Utilo.Addons.Caixas
             {
                 var h = new WindowInteropHelper(this).Handle;
                 HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
-                int v = Tokens.Cantos; DwmSetWindowAttribute(h, 33, ref v, 4); // o vidro acompanha os cantos do Windows: os pequenos, da sombra quase nula
-                v = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref v, 4);
-                Glass(h);
+                Vidro.Vestir(this, _panel, Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B), _tint);
                 SemSombra.Painel(this, Tokens.Cantos);
                 Position();
             };
@@ -719,27 +720,6 @@ namespace Utilo.Addons.Caixas
             Activate();
         }
 
-        /// <summary>Desfoque atrás do painel que continua mesmo sem foco (o mesmo do Lumo).</summary>
-        static void Glass(IntPtr h)
-        {
-            var accent = new AccentPolicy { State = 4 /*ACRYLICBLURBEHIND*/, Flags = 2, Gradient = 0x01000000 };
-            int size = Marshal.SizeOf(accent);
-            var ptr = Marshal.AllocHGlobal(size);
-            try
-            {
-                Marshal.StructureToPtr(accent, ptr, false);
-                var data = new WinCompData { Attribute = 19, Data = ptr, Size = size };
-                SetWindowCompositionAttribute(h, ref data);
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            finally { Marshal.FreeHGlobal(ptr); }
-        }
-
-        [StructLayout(LayoutKind.Sequential)] struct AccentPolicy { public int State, Flags; public uint Gradient; public int Animation; }
-        [StructLayout(LayoutKind.Sequential)] struct WinCompData { public int Attribute; public IntPtr Data; public int Size; }
-        [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref WinCompData d);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
-
         public void Retract()
         {
             if (_closing) return;
@@ -761,7 +741,7 @@ namespace Utilo.Addons.Caixas
             var name = Store.Display(path);
             var text = new TextBlock { Text = name, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32, Margin = new Thickness(4, 0, 4, 0) };
             var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(6), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
+            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(8), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
             b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x16, 255, 255, 255);
             b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
             b.MouseLeftButtonDown += (_, e) => { _dragStart = e.GetPosition(this); _dragPath = path; bg.Color = Color.FromArgb(0x30, 0x4C, 0xC2, 0xFF); };

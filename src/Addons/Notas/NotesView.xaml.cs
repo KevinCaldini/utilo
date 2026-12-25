@@ -39,7 +39,7 @@ namespace Utilo.Addons.Notas
                 var t = new ToggleButton
                 {
                     Style = (Style)FindResource("ColorFilter"), Tag = id, ToolTip = name, Margin = new Thickness(2),
-                    Background = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb))
+                    Background = ThemeKit.Fixa(new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)))
                 };
                 t.Click += OnColorFilter;
                 ColorFilters.Children.Add(t);
@@ -190,7 +190,7 @@ namespace Utilo.Addons.Notas
             uint[] c = { 0xFFC83D, 0x4CC2FF, 0x6CCB5F, 0xFF7A7A, 0xC9A0FF };
             for (int i = 0; i < c.Length; i++) g.GradientStops.Add(new GradientStop(Color.FromRgb((byte)(c[i] >> 16), (byte)(c[i] >> 8), (byte)c[i]), i / (double)(c.Length - 1)));
             g.Freeze();
-            return g;
+            return ThemeKit.Fixa(g);
         }
 
         // o botão mostra a cor escolhida (ou as cores todas, misturadas)
@@ -200,7 +200,7 @@ namespace Utilo.Addons.Notas
             if (_color != null)
             {
                 uint c = NoteStream.ColorRgb(_color);
-                fill = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c));
+                fill = ThemeKit.Fixa(new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)));
             }
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, Fill = fill, VerticalAlignment = VerticalAlignment.Center });
@@ -386,7 +386,7 @@ namespace Utilo.Addons.Notas
                 uint c = NoteStream.ColorRgb(Item.Color);
                 var b = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c));
                 b.Freeze();
-                return b;
+                return ThemeKit.Fixa(b);
             }
         }
         public string When

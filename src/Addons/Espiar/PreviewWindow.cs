@@ -14,7 +14,6 @@ using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shell;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -30,7 +29,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center' VerticalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -44,7 +43,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Foreground' Value='#D0D0D0'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></u:HoverBorder>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></u:HoverBorder>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#14FFFFFF'/><Setter Property='Foreground' Value='#FFFFFF'/></Trigger>
           </ControlTemplate.Triggers>
@@ -102,12 +101,12 @@ namespace Utilo.Addons.Espiar
 
   <Grid x:Name='Body' Grid.Row='1'>
     <Image x:Name='Picture' Margin='12,0,12,12' Stretch='Uniform' StretchDirection='DownOnly' RenderOptions.BitmapScalingMode='HighQuality' Visibility='Collapsed'/>
-    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='6' Background='#33000000' BorderBrush='#14FFFFFF' BorderThickness='1' Visibility='Collapsed'>
+    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='8' Background='#33000000' BorderBrush='#14FFFFFF' BorderThickness='1' Visibility='Collapsed'>
       <TextBox x:Name='TextView' IsReadOnly='True' Background='Transparent' BorderThickness='0' Foreground='#E6E6E6' Padding='10,8'
                FontFamily='Cascadia Mono, Consolas' FontSize='12.5' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Auto'
                CaretBrush='Transparent' SelectionBrush='#4CC2FF' IsUndoEnabled='False'/>
     </Border>
-    <Border x:Name='WebHost' Visibility='Collapsed'/>
+    <Border x:Name='WebHost' Margin='8,0,8,8' Visibility='Collapsed'/>
     <StackPanel x:Name='InfoCard' VerticalAlignment='Center' HorizontalAlignment='Center' Margin='24,0,24,28' Visibility='Collapsed'>
       <Image x:Name='BigIcon' Width='128' Height='128' RenderOptions.BitmapScalingMode='HighQuality'/>
       <TextBlock x:Name='BigName' FontSize='16' FontWeight='SemiBold' Foreground='#F2F2F2' HorizontalAlignment='Center' Margin='0,14,0,0' TextTrimming='CharacterEllipsis' MaxWidth='440'/>
@@ -137,21 +136,17 @@ namespace Utilo.Addons.Espiar
         {
             Title = "Espiar";
             SmoothWheel.Attach(this);
-            WindowStyle = WindowStyle.SingleBorderWindow;
+            WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.CanResize;
             ShowInTaskbar = false;
             Background = Brushes.Transparent;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             UseLayoutRounding = true;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            WindowChrome.SetWindowChrome(this, new WindowChrome
-            {
-                CaptionHeight = 44, GlassFrameThickness = new Thickness(-1), ResizeBorderThickness = new Thickness(6),
-                CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
-            });
-
             _root = (Grid)XamlReader.Parse(Ui);
-            Content = _root;
+            var fundo = new Border { Child = _root };
+            SemMoldura.Riscar(fundo);
+            Content = fundo;
             T F<T>(string n) where T : class => (T)_root.FindName(n);
             _smallIcon = F<Image>("SmallIcon"); _picture = F<Image>("Picture"); _bigIcon = F<Image>("BigIcon");
             _name = F<TextBlock>("NameText"); _info = F<TextBlock>("InfoText");
@@ -159,20 +154,18 @@ namespace Utilo.Addons.Espiar
             _open = F<Button>("OpenButton"); _textHost = F<Border>("TextHost"); _webHost = F<Border>("WebHost");
             _text = F<TextBox>("TextView"); _infoCard = F<StackPanel>("InfoCard");
             var close = F<Button>("CloseButton");
-            foreach (var b in new[] { _open, close }) WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             _open.Click += (s, e) => OpenCurrent();
             close.Click += (s, e) => HidePreview(true);
+
+            // o navegador é uma janela do Windows por dentro desta: a curva dele sai de um recorte
+            _webHost.SizeChanged += (s, e) => RecortarWeb();
 
             SourceInitialized += (s, e) =>
             {
                 Handle = new WindowInteropHelper(this).Handle;
-                int on = Utilo.Addons.ThemeKit.Light ? 0 : 1, round = 3, acrylic = 3;
-                DwmSetWindowAttribute(Handle, 20, ref on, 4);     // modo escuro
-                DwmSetWindowAttribute(Handle, 33, ref round, 4);  // canto pequeno = sombra quase nula (CLAUDE.md)
-                if (DwmSetWindowAttribute(Handle, 38, ref acrylic, 4) != 0) // fundo Acrylic (Windows 11)
-                    Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
-                // sem os botões do Windows (minimizar, maximizar, X) que apareciam por cima dos nossos e não funcionavam
-                SetWindowLong(Handle, -16, GetWindowLong(Handle, -16) & ~(0x00080000 | 0x00020000 | 0x00010000));
+                new SemMoldura(this, false);
+                Vidro.Vestir(this, fundo);
+                HwndSource.FromHwnd(Handle)?.AddHook(Bordas);
             };
             PreviewKeyDown += (s, e) =>
             {
@@ -220,6 +213,30 @@ namespace Utilo.Addons.Espiar
             _picture.Source = null;
             _text.Text = "";
             if (backToExplorer && _explorer != IntPtr.Zero) Shell.SetForegroundWindow(_explorer);
+        }
+
+        /// <summary>Sem a moldura do Windows, quem diz onde a janela estica (6 px da borda) e onde ela é arrastada (o cabeçalho) é ela mesma.</summary>
+        IntPtr Bordas(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool tratada)
+        {
+            if (msg != 0x0084 /*WM_NCHITTEST*/) return IntPtr.Zero;
+            var p = PointFromScreen(new Point((short)(l.ToInt64() & 0xFFFF), (short)((l.ToInt64() >> 16) & 0xFFFF)));
+            const double b = 6;
+            int x = p.X < b ? 1 : p.X >= ActualWidth - b ? 2 : 0, y = p.Y < b ? 3 : p.Y >= ActualHeight - b ? 6 : 0;
+            int onde = x + y > 0 ? 9 + x + y /*HTLEFT 10 … HTBOTTOMRIGHT 17*/ : p.Y < 44 && !NoBotao(p) ? 2 /*HTCAPTION*/ : 1 /*HTCLIENT*/;
+            tratada = true;
+            return new IntPtr(onde);
+        }
+
+        bool NoBotao(Point p)
+        {
+            for (var d = InputHitTest(p) as DependencyObject; d != null; d = System.Windows.Media.VisualTreeHelper.GetParent(d)) if (d is Button) return true;
+            return false;
+        }
+
+        void RecortarWeb()
+        {
+            if (_web is not { ActualWidth: > 0 } || _web.Handle == IntPtr.Zero) return;
+            SemSombra.Recortar(_web.Handle, _web.ActualWidth, _web.ActualHeight, SemMoldura.Raio, System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX);
         }
 
         enum Kind { Image, Web, Text, Info }
@@ -286,7 +303,7 @@ namespace Utilo.Addons.Espiar
                     w = Math.Max(420, iw * k + 24); h = Math.Max(300, ih * k + 56);
                     break;
                 case Kind.Web when AudioExt.Contains(ext): w = 640; h = 200; break;
-                case Kind.Web when VideoExt.Contains(ext): w = Math.Min(1100, maxW); h = Math.Min(w * 9 / 16 + 44, maxH); break;
+                case Kind.Web when VideoExt.Contains(ext): w = Math.Min(1100, maxW); h = Math.Min((w - 16) * 9 / 16 + 52, maxH); break;
                 case Kind.Web: w = Math.Min(980, maxW); h = Math.Min(860, maxH); break;
                 case Kind.Text: w = Math.Min(900, maxW); h = Math.Min(720, maxH); break;
                 default: w = 520; h = 380; break;
@@ -334,8 +351,6 @@ namespace Utilo.Addons.Espiar
             if (GetForegroundWindow() != me) Shell.Log("prévia: o Windows não deixou vir para a frente");
         }
 
-        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
-        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -521,7 +536,6 @@ namespace Utilo.Addons.Espiar
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
     }
 
     /// <summary>Miniatura / ícone do Windows para um arquivo (IShellItemImageFactory), com transparência.</summary>

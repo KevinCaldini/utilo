@@ -14,7 +14,7 @@
     <Product>Utilo Faixas</Product>
     <Company>Utilo</Company>
     <Description>Utilo Faixas (separação da música)</Description>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>

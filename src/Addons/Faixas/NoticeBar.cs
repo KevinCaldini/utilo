@@ -22,7 +22,7 @@ namespace Utilo.Addons.Faixas
         public NoticeBar()
         {
             VerticalAlignment = VerticalAlignment.Bottom; HorizontalAlignment = HorizontalAlignment.Center; Margin = new Thickness(16, 0, 16, 26);
-            CornerRadius = new CornerRadius(6); BorderThickness = new Thickness(1); Padding = new Thickness(14, 5, 6, 5); MinHeight = 38; Visibility = Visibility.Collapsed;
+            CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Padding = new Thickness(14, 5, 6, 5); MinHeight = 38; Visibility = Visibility.Collapsed;
             Cores.Pintar(this, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(this, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
             _texto = Kit.Estilo(new TextBlock { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560 }, "ValorDoLimitador");
             _texto.TextTrimming = TextTrimming.CharacterEllipsis;

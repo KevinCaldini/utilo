@@ -187,7 +187,7 @@ namespace Utilo.Addons.TempoReverso
             if (icon is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
             var tile = new Border
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1), Child = icon
             };
             var d = new DockPanel();

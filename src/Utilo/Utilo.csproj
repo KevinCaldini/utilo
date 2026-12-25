@@ -11,7 +11,7 @@
     <AssemblyName>Utilo</AssemblyName>
     <ApplicationIcon>Assets\utilo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.7.1</Version>
+    <Version>1.8.0</Version>
     <Product>Utilo</Product>
     <Company>Utilo</Company>
     <Description>Utilo - descubra quem está usando um arquivo</Description>
@@ -37,6 +37,8 @@
     <Compile Include="..\Addons\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
     <Compile Include="..\Addons\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
     <Compile Include="..\Addons\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Addons\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Addons\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Addons\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Addons\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
     <Compile Include="..\Addons\Shared\TrayMenu.cs" Link="TrayMenu.cs" />

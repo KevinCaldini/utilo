@@ -302,7 +302,7 @@ namespace Utilo.Addons.Pip
         Border BarButton(UIElement content, string tip, Action click)
         {
             var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Width = 32, Height = 30, CornerRadius = new CornerRadius(5), Background = bg, Child = content, ToolTip = tip, Cursor = Cursors.Hand };
+            var b = new Border { Width = 32, Height = 30, CornerRadius = new CornerRadius(8), Background = bg, Child = content, ToolTip = tip, Cursor = Cursors.Hand };
             if (content is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
             b.MouseEnter += (_, __) => { if (b != _toggle || !_interactive) global::Utilo.Addons.Hover.Fundo(b, new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255))); };
             b.MouseLeave += (_, __) => { if (b == _toggle) PaintToggle(); else global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent); };

@@ -8,12 +8,13 @@ using System.Windows.Threading;
 namespace Utilo.Addons.Sound
 {
     /// <summary>
-    /// "Como usar o Utilo Sound": o vídeo do tutorial dentro da própria janela, com tocar, som e andamento. O vídeo só é aberto
-    /// aqui e é solto ao voltar; o arquivo vem com o instalador (pasta videos).
+    /// "Como usar o Utilo Sound" (ou o Utilo Docs): o vídeo do tutorial dentro da própria janela, com tocar, som e andamento. O vídeo só é
+    /// aberto aqui e é solto ao voltar; o arquivo vem com o instalador (pasta videos).
     /// </summary>
     sealed class Tutorial : Border
     {
-        const string Arquivo = "sound-tutorial.mp4", NaInternet = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/installer/videos/" + Arquivo;
+        const string NaInternet = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/installer/videos/";
+        readonly string _arquivo;
         readonly MediaElement _video = new() { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Close, Stretch = Stretch.Uniform, Volume = 0.6, ScrubbingEnabled = true };
         readonly BarraDeTempo _barra = new() { VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock _tempo, _falhou;
@@ -21,14 +22,15 @@ namespace Utilo.Addons.Sound
         readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
         bool _tocando, _acabou;
 
-        public Tutorial(Action voltar)
+        public Tutorial(Action voltar, string titulo = "Como usar o Utilo Sound", string arquivo = "sound-tutorial.mp4")
         {
+            _arquivo = arquivo;
             Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida);
             var g = new Grid { Margin = new Thickness(12, 10, 12, 12) };
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.RowDefinitions.Add(new RowDefinition { Height = h });
 
             var topo = Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar, 13), "Voltar", voltar),
-                new TextBlock { Text = "Como usar o Utilo Sound", FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+                new TextBlock { Text = titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
             topo.Margin = new Thickness(0, 0, 0, 10);
             g.Children.Add(topo);
 
@@ -61,15 +63,21 @@ namespace Utilo.Addons.Sound
             };
             _video.MediaOpened += (_, __) => Andar();
             _video.MediaEnded += (_, __) => { _acabou = true; Continuar(false); };
-            _video.MediaFailed += (_, e) => { Falha.Registrar(e.ErrorException); _falhou.Visibility = Visibility.Visible; Continuar(false); };
+            _video.MediaFailed += (_, e) =>
+            {
+                Falha.Registrar(e.ErrorException);
+                // sem o arquivo no PC, ele viria da internet: pode ainda não existir ou faltar conexão
+                if (_video.Source?.IsFile != true) _falhou.Text = "O vídeo do tutorial não está disponível agora.";
+                _falhou.Visibility = Visibility.Visible; Continuar(false);
+            };
             _anda.Tick += (_, __) => Andar();
         }
 
         /// <summary>Abre o vídeo e começa (chamado depois da animação de entrada, para ela não engasgar).</summary>
         public void Tocar()
         {
-            var aqui = Path.Combine(AppContext.BaseDirectory, "videos", Arquivo);
-            _video.Source = new Uri(File.Exists(aqui) ? aqui : NaInternet);
+            var aqui = Path.Combine(AppContext.BaseDirectory, "videos", _arquivo);
+            _video.Source = new Uri(File.Exists(aqui) ? aqui : NaInternet + _arquivo);
             Continuar(true);
         }
 
@@ -94,7 +102,7 @@ namespace Utilo.Addons.Sound
         {
             double dur = _video.NaturalDuration.HasTimeSpan ? _video.NaturalDuration.TimeSpan.TotalSeconds : 0;
             _barra.Andar(_video.Position.TotalSeconds, dur);
-            _tempo.Text = dur > 0 ? MiniPlayer.Relogio(_barra.Ponto) + " / " + MiniPlayer.Relogio(dur) : "";
+            _tempo.Text = dur > 0 ? Kit.Relogio(_barra.Ponto) + " / " + Kit.Relogio(dur) : "";
         }
     }
 }

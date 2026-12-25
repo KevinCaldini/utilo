@@ -26,7 +26,7 @@ namespace Utilo.Addons.Copia
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/><Setter Property='MinWidth' Value='96'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -38,7 +38,7 @@ namespace Utilo.Addons.Copia
     <Style x:Key='Accent' TargetType='Button' BasedOn='{StaticResource Pill}'>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='4' Background='#4CC2FF' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#4CC2FF' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#000000' TextElement.FontSize='12' HorizontalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -67,7 +67,7 @@ namespace Utilo.Addons.Copia
     <TextBlock x:Name='Sub' FontSize='12' Foreground='#A8A8A8' Margin='0,3,0,0' TextTrimming='CharacterEllipsis'/>
 
     <!-- arquivos que já existem -->
-    <Border x:Name='ConflictBox' CornerRadius='6' Background='#0FFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Padding='14,11,14,12' Margin='0,14,0,0' Visibility='Collapsed'>
+    <Border x:Name='ConflictBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Padding='14,11,14,12' Margin='0,14,0,0' Visibility='Collapsed'>
       <StackPanel>
         <TextBlock x:Name='ConflictText' FontSize='13' Foreground='#F2F2F2' TextWrapping='Wrap'/>
         <WrapPanel Margin='0,10,0,0'>
@@ -93,7 +93,7 @@ namespace Utilo.Addons.Copia
     </StackPanel>
 
     <!-- erros -->
-    <Border x:Name='ErrorBox' CornerRadius='6' Background='#0FFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Margin='0,12,0,0' Visibility='Collapsed'>
+    <Border x:Name='ErrorBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Margin='0,12,0,0' Visibility='Collapsed'>
       <ScrollViewer MaxHeight='160' VerticalScrollBarVisibility='Auto'>
         <StackPanel x:Name='ErrorList' Margin='12,8,12,8'/>
       </ScrollViewer>

@@ -82,7 +82,7 @@ namespace Utilo.Addons.Caixas
             var col = Parse(b.Color);
             var tile = new Border
             {
-                Width = 36, Height = 36, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+                Width = 36, Height = 36, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Foreground = new SolidColorBrush(col), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
@@ -126,7 +126,7 @@ namespace Utilo.Addons.Caixas
             foreach (var hex in FolderWindow.Palette.Select(x => x.hex))
             {
                 var c = Parse(hex);
-                var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2),
+                var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = ThemeKit.Fixa(new SolidColorBrush(c)), Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2),
                     BorderBrush = string.Equals(hex, b.Color, StringComparison.OrdinalIgnoreCase) ? Brushes.White : Brushes.Transparent };
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) => { b.Color = h; Entry.Apply(b); foreach (Border o in colors.Children) o.BorderBrush = Brushes.Transparent; dot.BorderBrush = Brushes.White; };

@@ -159,7 +159,7 @@ namespace Utilo.Addons.Faixas
             if (b > a)
             {
                 var borda = new Pen(Tokens.Pincel(Paleta.Fraca(cor, (byte)((_escolhida ? 0xC8 : 0x40) * forca))), 1); borda.Freeze();
-                dc.DrawRoundedRectangle(Tokens.Pincel(Paleta.Fraca(cor, (byte)((_escolhida ? 0x2C : 0x18) * forca))), borda, new Rect(a + 0.5, Folga + 0.5, Math.Max(1, b - a - 1), h - 2 * Folga - 1), 4, 4);
+                dc.DrawRoundedRectangle(Tokens.Pincel(Paleta.Fraca(cor, (byte)((_escolhida ? 0x2C : 0x18) * forca))), borda, new Rect(a + 0.5, Folga + 0.5, Math.Max(1, b - a - 1), h - 2 * Folga - 1), 8, 8);
             }
             if (fim <= ini) return;
             var onda = Onda(ini, fim, h);

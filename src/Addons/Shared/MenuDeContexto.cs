@@ -17,8 +17,8 @@ namespace Utilo.Addons
     /// </summary>
     public sealed class MenuDeContexto
     {
-        /// <summary>Uma linha. Sem "Pode", fica apagada e não responde.</summary>
-        public sealed record Item(string Glifo, string Texto, Action Acao, bool Pode = true);
+        /// <summary>Uma linha. Sem "Pode", fica apagada e não responde. "Perigo": o ícone é vermelho (excluir).</summary>
+        public sealed record Item(string Glifo, string Texto, Action Acao, bool Pode = true, bool Perigo = false);
 
         static readonly FontFamily Icones = new("Segoe Fluent Icons, Segoe MDL2 Assets"), Letra = new("Segoe UI Variable Text, Segoe UI");
         static MenuDeContexto _aberto;
@@ -46,9 +46,11 @@ namespace Utilo.Addons
             foreach (var i in itens)
             {
                 var linha = new StackPanel { Orientation = Orientation.Horizontal, Opacity = i.Pode ? 1 : 0.4 };
-                linha.Children.Add(new TextBlock { Text = i.Glifo, FontFamily = Icones, FontSize = 14, Width = 16, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+                var icone = new TextBlock { Text = i.Glifo, FontFamily = Icones, FontSize = 14, Width = 16, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                if (i.Perigo) icone.Foreground = Tokens.Pincel(claro ? Color.FromRgb(0xC4, 0x2B, 0x1C) : Color.FromRgb(0xFF, 0x6B, 0x62));
+                linha.Children.Add(icone);
                 linha.Children.Add(new TextBlock { Text = i.Texto, FontSize = 13, Margin = new Thickness(12, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
-                var b = new Border { Child = linha, MinHeight = 32, Padding = new Thickness(10, 0, 24, 0), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, IsEnabled = i.Pode };
+                var b = new Border { Child = linha, MinHeight = 32, Padding = new Thickness(10, 0, 24, 0), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, IsEnabled = i.Pode };
                 b.MouseEnter += (_, __) => Hover.Fundo(b, sobre);
                 b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.Transparent);
                 b.MouseLeftButtonUp += (_, e) =>
@@ -62,6 +64,7 @@ namespace Utilo.Addons
             var entra = new TranslateTransform();
             var caixa = new Border
             {
+                Tag = "cor-fixa",       // já nasce nas cores do tema: o Utilo não converte
                 Child = lista, MinWidth = 148, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), UseLayoutRounding = true, SnapsToDevicePixels = true, RenderTransform = entra, Opacity = 0,
                 Background = Tokens.Pincel(claro ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C)),
                 BorderBrush = Tokens.Pincel(claro ? Color.FromArgb(0x24, 0, 0, 0) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
