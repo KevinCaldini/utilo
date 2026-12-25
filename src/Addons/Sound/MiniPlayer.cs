@@ -102,10 +102,6 @@ namespace Utilo.Addons.Sound
 
         static void Escrever(TextBlock t, string s) { if (t.Text != s) t.Text = s; }
 
-        internal static string Relogio(double s)
-        {
-            var t = TimeSpan.FromSeconds(Math.Max(0, s));
-            return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
-        }
+        internal static string Relogio(double s) => Kit.Relogio(s);
     }
 }

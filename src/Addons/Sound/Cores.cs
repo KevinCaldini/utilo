@@ -54,8 +54,8 @@ namespace Utilo.Addons.Sound
         {
             if (_prontos.TryGetValue(claro, out var d)) return d;
             d = new ResourceDictionary { [TemaDaVez] = claro };
-            // o último só existe no Utilo Faixas, que usa estas mesmas cores
-            foreach (var n in new[] { "Theme.xaml.txt", "SoundTheme.xaml.txt", "FaixasTheme.xaml.txt" })
+            // os últimos só existem no Utilo Faixas e no Utilo Docs, que usam estas mesmas cores
+            foreach (var n in new[] { "Theme.xaml.txt", "SoundTheme.xaml.txt", "FaixasTheme.xaml.txt", "DocsTheme.xaml.txt" })
                 if (typeof(Cores).Assembly.GetManifestResourceInfo(n) != null) d.MergedDictionaries.Add(Carregar(n, claro));
             foreach (var u in _usadas) d[Chave(u.Cor, u.Borda)] = Tokens.Pincel(claro ? NoClaro(u.Cor, u.Borda) : u.Cor);
             return _prontos[claro] = d;

@@ -35,6 +35,27 @@ Como fazer:
   item escolhido pelo teclado). No hover a linha só clareia o fundo (animado, `HoverBorder`), **sem** barra azul.
 - Em C#, o mesmo: `MouseEnter` muda o fundo com `Hover.Fundo`, nunca mostra a marca; a marca acompanha a seleção.
 
+## Regra dos 8 px: a borda de todo menu (obrigatória)
+
+Todo menu, painel, janela, gaveta e popup do Utilo tem **8 px iguais dos quatro lados** entre a borda de fora e os cartões ou grupos
+de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda interna, `padding` e calha de todo módulo novo.
+
+- **Simetria:** `esquerda == direita` e `em cima == embaixo`, sempre 8. O total da esquerda é igual ao da direita **com ou sem barra de
+  rolagem**: a barra flutua dentro dos 8 px da direita e nunca reserva coluna nem empurra o conteúdo.
+- **Como fazer:** `Tokens.Respiro` (8), `Tokens.Pagina8` (`8,0,8,8`) na página que rola e o estilo **`OverlayScroll8`** (`Theme.xaml`), que é o
+  `OverlayScroll` com a barra fina centrada numa faixa de 8 px. O `RecorteArredondado` lê a margem lateral da página e refaz sozinho o respiro
+  de baixo, então o último cartão também para a 8 px da borda.
+- **Uma camada só:** os 8 px são a **soma** de tudo entre a borda e o cartão (margem da página + `Padding` do painel + margem do cartão). Não
+  some duas camadas de 8.
+- **Não confunda com o risco de 1 px** (`BorderThickness="1"`, borda fina de cartão, janela e popup): aquele é um traço, este é espaço. O traço
+  continua com 1 px.
+- **Não mexe nos raios:** janela 8 (`Tokens.CantosGrandes`) ou 4 (`Tokens.Cantos`), cartão 6 (8 nas mesas grandes), botão 4. Os 8 px são distância,
+  não curva.
+- **Hover e selecionado não mudam a conta:** a barra azul do selecionado fica por cima do cartão, sem reservar coluna; no hover só o fundo muda,
+  animado e sem barra.
+- **Onde ainda há 12:** as telas feitas antes desta regra (tabela "Simetria lateral" abaixo). Passam para 8 quando o Kevin pedir ou quando a tela
+  for refeita, a tela inteira de uma vez, nunca só um lado. Tela nova nasce em 8. Referência pronta: **Utilo Docs**.
+
 ## Respiro e recorte embaixo das listas (`RecorteArredondado`)
 
 - Toda rolagem de painel/extensão usa o estilo `OverlayScroll` (`Theme.xaml` e `FlyoutWindow.xaml`), que embrulha o
@@ -57,7 +78,8 @@ Como fazer:
 
 ## Simetria lateral (conferida pixel a pixel, dez/2026)
 
-Distância da borda da janela até a borda do cartão: **12 px dos dois lados**, com ou sem barra de rolagem.
+Tela nova: **8 px dos dois lados** (veja "Regra dos 8 px"). Nas telas feitas antes dela, a distância da borda da janela até a borda do
+cartão é **12 px dos dois lados**, com ou sem barra de rolagem. A tabela é a dessas telas; numa tela de 8, leia 8 onde está 12:
 
 | Camada | Esquerda | Direita |
 |---|---|---|
@@ -102,7 +124,7 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
 - O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
   cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
-  e o **Utilo Sound** e o **Utilo Faixas**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
+  e o **Utilo Sound**, o **Utilo Faixas** e o **Utilo Docs**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
   sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
@@ -235,7 +257,8 @@ e é copiado para `%LocalAppData%\Utilo\assets\utilo-sound.ico`, porque o Explor
 nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WPF estoura uma conta.
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
-`Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. Quem mexer nessas peças compila as **duas** extensões.
+`Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
+  mexer nelas compila as **três** extensões.
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -274,7 +297,8 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
-| Página | margem `12,0,12,24` dentro do `OverlayScroll` |
+| Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
+| Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
 | Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8 (6 nas listas do Sound), **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 

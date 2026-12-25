@@ -43,6 +43,13 @@ namespace Utilo.Addons
         // ---- página ----
         public static readonly Thickness Cabecalho = new(18, 14, 14, 10);
         public static readonly Thickness Pagina = new(12, 0, 12, 24);
+        /// <summary>
+        /// Regra dos 8 px (CLAUDE.md): da borda de todo menu novo até os cartões, dos quatro lados, e entre um cartão e outro. É espaço:
+        /// não tem a ver com o risco de 1 px das bordas nem com os raios.
+        /// </summary>
+        public const double Respiro = 8;
+        /// <summary>A margem da página que rola numa tela de 8 px, com o estilo OverlayScroll8. A de baixo é refeita pelo RecorteArredondado.</summary>
+        public static readonly Thickness Pagina8 = new(Respiro, 0, Respiro, Respiro);
 
         // ---- tempos ----
         public const double Hover = 150;        // cor de fundo no hover, ease-out (HoverBorder / Hover.Fundo)

@@ -144,6 +144,13 @@ namespace Utilo.Addons.Sound
         /// <summary>Algarismos todos da mesma largura, para um número que muda não empurrar nada.</summary>
         public static TextBlock Fixos(TextBlock t) { System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular); return t; }
 
+        /// <summary>Segundos como 1:05 ou 1:02:03.</summary>
+        public static string Relogio(double s)
+        {
+            var t = TimeSpan.FromSeconds(Math.Max(0, s));
+            return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
+        }
+
         /// <summary>Texto de botão centralizado na altura (as pílulas esticadas deixam o texto em cima).</summary>
         public static TextBlock Meio(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };
 

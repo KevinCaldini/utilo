@@ -21,12 +21,13 @@ namespace Utilo
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
-        // SoundIdentity.cs e FaixasIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        // SoundIdentity.cs, FaixasIdentity.cs e UtiloDocsIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
         sealed record Fixavel(string Id, string Arg, string Evento);
         static readonly Fixavel[] Fixaveis =
         {
             new("sound", "--open-utilo-sound", "Local\\Utilo.Sound.Abrir.5C1E"),
             new("faixas", "--open-utilo-faixas", "Local\\Utilo.Faixas.Abrir.5C1E"),
+            new("docs", "--open-utilo-docs", "Local\\Utilo.Docs.Abrir.5C1E"),
         };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";

@@ -450,6 +450,40 @@
       "sha256": "3af2b84600cb6b81cda0f3e09e7edbde5dd7709901427e61d6b12a9f48b82d1a"
     },
     {
+      "id": "docs",
+      "assembly": "Utilo.Docs.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Utilo Docs",
+      "resumo": "Endireite fotos de documentos, leia o texto, assine e salve em PDF, Word ou Excel.",
+      "detalhes": "Abra fotos de documentos (JPG, PNG, WebP, TIFF ou HEIC), PDFs escaneados ou uma pasta inteira. O Utilo Docs acha as bordas do papel, corrige a inclinação e tira a sombra, com o original e o resultado lado a lado. Depois lê o texto com o OCR do próprio Windows, reconhece tabelas e deixa você corrigir tudo antes de salvar. Assine desenhando, digitando com letra de mão ou a partir de uma foto da sua assinatura: as que você guarda ficam cifradas neste PC. Exporte em PDF pesquisável, Word, Excel, CSV, imagem ou texto, uma página ou todas. Nada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
+      "glyph": "M5.4,2.6 H11.6 L15.4,6.4 V17.4 H5.4 Z M11.4,2.8 V6.6 H15.2 M7.6,9.4 H13.2 M7.6,12 H11 M7.6,15 C8.8,13.4 9.4,16 10.6,14.6 C11.4,13.8 12,15 13.2,14.6",
+      "icone": [
+        [
+          "M5.6,1.4 H11.9 L16.9,6.4 V16.2 A2.4,2.4 0 0 1 14.5,18.6 H5.6 A2.4,2.4 0 0 1 3.2,16.2 V3.8 A2.4,2.4 0 0 1 5.6,1.4 Z",
+          "g"
+        ],
+        [
+          "M11.9,1.4 L16.9,6.4 H13.5 A1.6,1.6 0 0 1 11.9,4.8 Z",
+          "w5"
+        ],
+        [
+          "S:M6.5,8.1 L10.6,8.1",
+          "w"
+        ],
+        [
+          "S:M6.5,11.1 L13.5,11.1",
+          "w8"
+        ],
+        [
+          "S:M6.5,15 C7.6,13.2 8.5,13.5 8.4,14.7 C8.3,15.9 9.9,15.5 10.6,14.3 C11.2,13.4 11.7,15.4 13.6,14.4",
+          "#A9E4FF"
+        ]
+      ],
+      "cor": "#2478E0",
+      "categoria": "ferramentas"
+    },
+    {
       "id": "contagotas",
       "assembly": "Utilo.ContaGotas.dll",
       "versao": "1.0.4",

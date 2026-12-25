@@ -225,6 +225,28 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- a mesma rolagem para as telas de 8 px (CLAUDE.md, "Regra dos 8 px"): a barrinha fica centrada nos 8 px da direita, por cima da
+             margem da página, e o conteúdo não anda quando ela aparece -->
+        <Style x:Key="ThinScroll8" TargetType="ScrollBar" BasedOn="{StaticResource ThinScroll}">
+            <Setter Property="Width" Value="8"/>
+        </Style>
+        <Style x:Key="OverlayScroll8" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <!-- recorte de baixo arredondado: o que rola some atrás de cantos suaves, nunca num corte reto -->
+                            <u:RecorteArredondado>
+                                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                            </u:RecorteArredondado>
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScroll8}" HorizontalAlignment="Right"
+                                       Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     
         <!-- caixa de pesquisa / campo de texto no padrão do Windows 11: linha de acento embaixo quando está com foco -->
         <Style x:Key="ThinScrollH" TargetType="ScrollBar">

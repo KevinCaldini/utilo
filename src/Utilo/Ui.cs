@@ -131,7 +131,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -303,6 +303,9 @@ namespace Utilo
                                 double d = (i - 1) * 70, lado = i % 2 == 1 ? 1.9 : -1.9;
                                 Keys(Part(i, 10, 10).m, TranslateTransform.XProperty, (0, 0), (d, 0), (d + 190, lado), (d + 430, 0));
                             }
+                            break;
+                        case "docs": // as linhas são escritas e a assinatura entra por último
+                            Write(6.5, 2, 4, 130);
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));

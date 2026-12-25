@@ -22,7 +22,9 @@ namespace Utilo.Addons.Sound
         static long _fechou, _apertou;
         readonly Popup _p;
         readonly FrameworkElement _alvo;
-        readonly StackPanel _itens = new() { Margin = new Thickness(4, 4, 4, 0) };
+        /// <summary>O espaço da borda da lista até as linhas. Cada extensão tem o seu: 8 nas telas da regra dos 8 px (CLAUDE.md).</summary>
+        public static double Borda { get; set; } = 4;
+        readonly StackPanel _itens = new() { Margin = new Thickness(Borda, Borda, Borda, Borda == Tokens.Respiro ? Borda : 0) };
         readonly Border _caixa, _borda;
 
         /// <summary>A lista vai crescer depois de aberta: já nasce opaca, para rolar lisa.</summary>
@@ -32,7 +34,7 @@ namespace Utilo.Addons.Sound
         {
             _alvo = alvo;
             alvo.PreviewMouseLeftButtonDown -= Apertou; alvo.PreviewMouseLeftButtonDown += Apertou;
-            var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = Maior, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, "OverlayScroll");
+            var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = Maior, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, Borda == Tokens.Respiro ? "OverlayScroll8" : "OverlayScroll");
             var borda = _borda = Cores.Pintar(new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), Child = rolagem }, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
             var caixa = _caixa = new Border { Width = largura, Child = borda, UseLayoutRounding = true, SnapsToDevicePixels = true };
             Cores.Vestir(caixa);      // fica fora da árvore da janela
@@ -105,6 +107,12 @@ namespace Utilo.Addons.Sound
         }
 
         public void Nota(string t) => _itens.Children.Add(Fraco(new TextBlock { Text = t, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 4, 10, 8) }));
+
+        /// <summary>O botão que a abriu tem letra grossa: a lista não herda.</summary>
+        public void LetraNormal() => System.Windows.Documents.TextElement.SetFontWeight(_caixa, FontWeights.Normal);
+
+        /// <summary>Qualquer outra peça no meio das linhas.</summary>
+        public void Por(UIElement peca) => _itens.Children.Add(peca);
 
         /// <summary>Linha de leitura, em duas colunas: o nome na tela e o que ele é no Windows.</summary>
         public void Par(string de, string para)
