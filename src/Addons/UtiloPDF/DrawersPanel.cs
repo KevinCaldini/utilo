@@ -46,8 +46,7 @@ namespace Utilo.Addons.Pdf
                 Gaveta("Formulários", true, Grade(2, C(Tipo.CampoTexto, "\uE8AC"), C(Tipo.CampoLista, "\uE70D"), C(Tipo.CampoMarcar, "\uE73A"), C(Tipo.CampoOpcao, "\uECCB"), C(Tipo.CampoArea, "\uE8E4"), C(Tipo.CampoMultipla, "\uE8FD"), C(Tipo.CampoData, "\uE787"), C(Tipo.CampoBotao, "\uE815"))),
                 Gaveta("Assinaturas", false, new StackPanel { Children = { _nada, _assinaturas, nova, data, aviso } }, Listar),
                 Gaveta("Ferramentas", true, ferramentas));
-            p.Margin = new Thickness(Tokens.Respiro);
-            Child = Peca.Rolagem(p);
+            Child = Rolavel.De(p);
             _m.Escolheu += Situar; _m.Mudou += _ => Situar(); Situar();
         }
 
@@ -56,24 +55,26 @@ namespace Utilo.Addons.Pdf
 
         // ---------------- gavetas ----------------
 
+        /// <summary>O contorno com o mouse em cima; o mesmo da LinhaDeCamada.</summary>
+        static readonly Color NoHover = Color.FromArgb(0x58, 0xFF, 0xFF, 0xFF);
+
         static UIElement Gaveta(string nome, bool aberta, FrameworkElement dentro, Action abriu = null)
         {
             dentro.Margin = new Thickness(8, 0, 8, 8);
             var corpo = new Border { ClipToBounds = true, Child = new Grid { VerticalAlignment = VerticalAlignment.Top, Children = { dentro } }, Height = aberta ? double.NaN : 0 };
             var topo = Kit.Estilo(new ToggleButton { Content = nome, IsChecked = aberta }, "TopoDaGaveta");
-            // aberta, só os cantos de cima são da borda do cartão; fechada, os quatro
-            void Cantos(bool sim) => topo.Tag = sim ? new CornerRadius(6, 6, 0, 0) : new CornerRadius(6); Cantos(aberta);
             topo.Click += (_, __) =>
             {
-                bool sim = topo.IsChecked == true; if (sim) { Cantos(true); abriu?.Invoke(); }
+                bool sim = topo.IsChecked == true; if (sim) abriu?.Invoke();
                 dentro.Measure(new Size(Math.Max(0, corpo.ActualWidth), double.PositiveInfinity)); double de = corpo.ActualHeight, ate = sim ? dentro.DesiredSize.Height : 0;
                 var a = new DoubleAnimation(de, ate, TimeSpan.FromMilliseconds(sim ? Tokens.TrocaDePagina : 160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
                 // aberta, a altura volta a ser a do conteúdo: ele pode crescer (uma assinatura nova)
-                a.Completed += (_, __) => { if (topo.IsChecked != sim) return; corpo.BeginAnimation(HeightProperty, null); corpo.Height = sim ? double.NaN : 0; if (!sim) Cantos(false); };
+                a.Completed += (_, __) => { if (topo.IsChecked != sim) return; corpo.BeginAnimation(HeightProperty, null); corpo.Height = sim ? double.NaN : 0; };
                 corpo.BeginAnimation(HeightProperty, a);
             };
-            // o risco de 1 px é uma peça à parte, por cima: o fundo do hover vai até a beirada sem apagá-lo
-            var risco = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            // o contorno é uma peça à parte, por cima, e é só ele que clareia com o mouse no título
+            var risco = new HoverBorder { AnimaBorda = true, CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            topo.MouseEnter += (_, __) => Cores.Pintar(risco, Border.BorderBrushProperty, NoHover); topo.MouseLeave += (_, __) => Cores.Pintar(risco, Border.BorderBrushProperty, Tokens.CartaoBorda);
             var c = new Border { CornerRadius = Tokens.Raio, Margin = new Thickness(0, 0, 0, Tokens.Respiro), Child = new Grid { Children = { new StackPanel { Children = { topo, corpo } }, risco } } };
             Cores.Pintar(c, Border.BackgroundProperty, Tokens.Cartao); return c;
         }

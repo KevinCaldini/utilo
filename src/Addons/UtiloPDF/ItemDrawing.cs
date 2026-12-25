@@ -81,9 +81,21 @@ namespace Utilo.Addons.Pdf
         }
         static Rect Quadrado(Rect r) { double l = Math.Min(r.Width, r.Height); return new(r.X + (r.Width - l) / 2, r.Y + (r.Height - l) / 2, l, l); }
 
+        // o que os leitores de PDF (o do Chrome e o Acrobat) usam nas linhas de uma lista: as nossas caem no mesmo lugar, e nada anda ao clicar
+        const double LinhaDaLista = 1.117, SubidaDaLista = 0.905;
+        /// <summary>
+        /// A letra que cabe no campo. Maior que a caixa, o leitor não escreve nada com o campo parado e corta a letra ao meio quando se clica nele: numa
+        /// lista têm de caber pelo menos duas linhas; nos outros, uma.
+        /// </summary>
+        public static double Corpo(Item i, Rect r)
+        {
+            int n = i.Tipo == Tipo.CampoMultipla ? Math.Clamp(Forma.Itens(i.E.Itens).Length, 1, 2) : 1;
+            return Math.Min(i.E.Corpo, Math.Max(4, Math.Floor((r.Height - 2 * i.E.Espessura) / (n * LinhaDaLista) * 100) / 100));
+        }
+
         public static IEnumerable<Parte> Conteudo(Item i, Rect r, bool marcado)
         {
-            var e = i.E; var cor = Forma.Cor(e.Letra) ?? Colors.Black; double m = e.Espessura + 3;
+            var e = i.E with { Corpo = Corpo(i, r) }; var cor = Forma.Cor(e.Letra) ?? Colors.Black; double m = e.Espessura + 3;
             if (i.Tipo is Tipo.CampoMarcar or Tipo.CampoOpcao)
             {
                 if (!marcado) yield break;
@@ -94,15 +106,15 @@ namespace Utilo.Addons.Pdf
             var d = new Rect(r.X + m, r.Y + m, Math.Max(1, r.Width - 2 * m), Math.Max(1, r.Height - 2 * m));
             if (i.Tipo == Tipo.CampoMultipla)
             {
-                var todos = Forma.Itens(e.Itens); double passo = e.Corpo * Linhas.Entrelinha, y = d.Y;
+                var todos = Forma.Itens(e.Itens); double passo = e.Corpo * LinhaDaLista, y = r.Y + e.Espessura;
                 var escolhidos = Forma.Itens(i.C?.Valor);
                 foreach (var item in todos)
                 {
-                    if (y + passo > d.Bottom + 0.5) break;
+                    if (y + passo > r.Bottom - e.Espessura + 0.5) break;
                     bool este = escolhidos.Contains(item);
                     if (este) yield return new Caminho(Forma.Reta(new Rect(r.X + e.Espessura, y, r.Width - 2 * e.Espessura, passo)), Color.FromRgb(0x99, 0xC1, 0xDA));
                     var l = Linhas.De(item, e, double.PositiveInfinity);
-                    yield return new Letras(l, 0, d.X, l.Base(0, y), cor);
+                    yield return new Letras(l, 0, r.X + e.Espessura + 2, y + e.Corpo * SubidaDaLista, cor);
                     y += passo;
                 }
                 yield break;

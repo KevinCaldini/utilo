@@ -14,12 +14,23 @@ namespace Utilo.Addons
     /// </summary>
     public class HoverBorder : Border
     {
-        SolidColorBrush _brush;
+        SolidColorBrush _brush, _risco;
         bool _guard;
+
+        /// <summary>Anima também a cor da borda: o hover que clareia só o contorno (gavetas e camadas do Utilo PDF).</summary>
+        public bool AnimaBorda { get; set; }
 
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
         {
             base.OnPropertyChanged(e);
+            if (e.Property == BorderBrushProperty && AnimaBorda && !_guard && e.NewValue is SolidColorBrush r && !ReferenceEquals(r, _risco))
+            {
+                _risco = Hover.Animar(_risco ?? (e.OldValue is SolidColorBrush v ? new SolidColorBrush(v.Color) : null), r.Color, IsLoaded);
+                _guard = true;
+                try { SetCurrentValue(BorderBrushProperty, _risco); }
+                finally { _guard = false; }
+                return;
+            }
             if (e.Property != BackgroundProperty || _guard) return;
             if (e.NewValue is not SolidColorBrush sb || ReferenceEquals(sb, _brush)) return;
             _brush = Hover.Animar(_brush, sb.Color, IsLoaded);

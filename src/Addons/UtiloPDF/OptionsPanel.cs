@@ -19,7 +19,7 @@ namespace Utilo.Addons.Pdf
     {
         readonly UtiloPdfViewModel _m;
         readonly TextBlock _titulo = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        readonly ToggleButton _cadeado; readonly RadioDemo _demo = new();
+        readonly RadioDemo _demo = new();
         readonly ContentControl _dentro = new() { Focusable = false };
         readonly List<Action> _situar = new();
         (Tipo?, bool Objeto, bool Captura, bool Aberto)? _montado;
@@ -31,9 +31,8 @@ namespace Utilo.Addons.Pdf
         {
             _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
-            _cadeado = UtiloPdfTooltips.Cadeado(Kit.Chave("ChaveIcone", null, null, _ => _m.Travar()));
-            _titulo.Margin = new Thickness(14, 0, 8, 0); var topo = Kit.Colunas("*", "Auto"); topo.Children.Add(_titulo); var direita = Kit.Fila(_demo.Botao, _cadeado); direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0); topo.Children.Add(Kit.Em(direita, 1)); topo.Children.Add(_demo.Cartao);
-            var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) }); g.RowDefinitions.Add(new RowDefinition());
+            _titulo.Margin = new Thickness(14, 0, 8, 0); var topo = Kit.Colunas("*", "Auto"); topo.Children.Add(_titulo); _demo.Botao.Margin = new Thickness(0, 0, Tokens.Respiro, 0); topo.Children.Add(Kit.Em(_demo.Botao, 1)); topo.Children.Add(_demo.Cartao);
+            var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) }); g.RowDefinitions.Add(new RowDefinition());
             g.Children.Add(topo); g.Children.Add(Kit.Em(_dentro, 0, 1)); Child = g;
             _m.Escolheu += Atualizar; _m.EstiloMudou += Valores; _m.Mudou += _ => Atualizar(); Atualizar();
         }
@@ -58,7 +57,6 @@ namespace Utilo.Addons.Pdf
 
         void Valores()
         {
-            var i = _m.Escolhido; _cadeado.Visibility = Peca.Se(i != null); _cadeado.IsChecked = i?.Preso == true; _cadeado.Content = Kit.Glifo(i?.Preso == true ? "\uE72E" : "\uE785", 14);
             _demo.Botao.Visibility = Peca.Se(_m.Alvo == Tipo.CampoOpcao); Ajustes();
         }
         void Ajustes() { if (_m.Alvo == null) return; _quieto = true; try { foreach (var a in _situar) a(); } finally { _quieto = false; } }
@@ -69,7 +67,7 @@ namespace Utilo.Addons.Pdf
             if (_m.Alvo is not { } t)
             {
                 _titulo.Text = _m.Capturando ? "Opções — Capturar fonte" : "Opções";
-                var x = Peca.Fraco(_m.Capturando ? "Clique num texto do PDF." : _m.Aberto ? "Escolha uma ferramenta embaixo ou clique num objeto da página." : "Abra um PDF para começar."); x.Margin = new Thickness(14, 0, 14, 0); x.VerticalAlignment = VerticalAlignment.Top; _dentro.Content = x;
+                var x = Peca.Fraco(_m.Capturando ? "Clique num texto do PDF." : _m.Aberto ? "Escolha uma ferramenta embaixo ou clique num objeto da página." : "Abra um PDF para começar."); x.Margin = new Thickness(14, Tokens.Respiro, 14, 0); x.VerticalAlignment = VerticalAlignment.Top; _dentro.Content = x;
                 return;
             }
             _titulo.Text = "Opções — " + Nome(t);
@@ -83,7 +81,7 @@ namespace Utilo.Addons.Pdf
             if (t != Tipo.Imagem) l.Add(Cor(t));
             if (t is not (Tipo.Tarja or Tipo.Texto or Tipo.Imagem)) l.Add(Traco(t));
             if (t == Tipo.Tarja) l.Add(Peca.Cartao(Peca.Fraco("O que a tarja cobre é apagado de verdade ao salvar: a página vira imagem e o texto dela deixa de existir no arquivo.")));
-            _dentro.Content = Peca.Rolagem(Peca.Pagina(l.ToArray()));
+            _dentro.Content = Rolavel.De(Peca.Pagina(l.ToArray()));
         }
 
         // ---------------- peças ----------------
@@ -133,8 +131,11 @@ namespace Utilo.Addons.Pdf
         FrameworkElement Acoes()
         {
             var lixo = Icone_(Icone.Lixeira, "Excluir (Delete)", _m.Tirar); _situar.Add(() => lixo.IsEnabled = _m.Escolhido?.Preso != true);
-            var f = Kit.Fila(Icone_("\uE746", "Trazer para a frente", () => _m.Ordem(true)), Icone_("\uE747", "Mandar para trás", () => _m.Ordem(false)), Icone_(Icone.Copiar, "Duplicar (Ctrl+D)", () => _m.Duplicar(_m.Escolhido)), lixo);
-            var b = Peca.Cartao(f); b.Padding = new Thickness(6, 4, 6, 4); return b;
+            var f = Kit.Fila(Icone_("\uE746", "Trazer para a frente", () => _m.Ordem(true)), Icone_("\uE747", "Enviar para trás", () => _m.Ordem(false)), Icone_(Icone.Copiar, "Duplicar (Ctrl+D)", () => _m.Duplicar(_m.Escolhido)), lixo);
+            var trava = UtiloPdfTooltips.Cadeado(Kit.Chave("ChaveIcone", null, null, _ => _m.Travar())); trava.Width = trava.Height = 30;
+            _situar.Add(() => { bool preso = _m.Escolhido?.Preso == true; trava.IsChecked = preso; trava.Content = Kit.Glifo(preso ? "\uE72E" : "\uE785", 13); });
+            var g = Kit.Colunas("*", "Auto"); g.Children.Add(f); g.Children.Add(Kit.Em(trava, 1));
+            var b = Peca.Cartao(g); b.Padding = new Thickness(6, 4, 6, 4); return b;
         }
 
         // ---- tamanho ----

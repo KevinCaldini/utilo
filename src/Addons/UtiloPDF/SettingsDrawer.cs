@@ -41,7 +41,7 @@ namespace Utilo.Addons.Pdf
                 Peca.Cartao(desfazer),
                 Peca.Cartao(Peca.Titulo("Limpeza"), _limpeza));
             var tudo = new Grid(); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); tudo.RowDefinitions.Add(new RowDefinition());
-            var topo = Topo("Configurações"); topo.Margin = new Thickness(16, 8, 8, 8); tudo.Children.Add(topo); tudo.Children.Add(Kit.Em(Peca.Rolagem(p), 0, 1)); Child = tudo;
+            var topo = Topo("Configurações"); topo.Margin = new Thickness(16, 8, 8, 0); tudo.Children.Add(topo); tudo.Children.Add(Kit.Em(Rolavel.De(p), 0, 1)); Child = tudo; CornerRadius = new CornerRadius(0, 8, 0, 8);
         }
 
         static TextBlock Rotulo(string t) { var x = Peca.Titulo(t); x.Margin = new Thickness(0, 12, 0, 8); return x; }

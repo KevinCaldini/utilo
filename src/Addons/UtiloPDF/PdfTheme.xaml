@@ -60,7 +60,7 @@
         </Setter>
     </Style>
 
-    <!-- a linha que abre e fecha uma gaveta -->
+    <!-- a linha que abre e fecha uma gaveta. No hover, quem clareia é o contorno da gaveta inteira (DrawersPanel.Gaveta): um fundo aqui riscava a borda -->
     <Style x:Key="TopoDaGaveta" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="12.5"/>
@@ -71,16 +71,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Background="Transparent">
+                    <Border Background="Transparent">
                         <Grid>
                             <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,34,1"/>
                             <Path Data="M0,0 L4.5,4.5 L9,0" Width="9" Height="5" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5"><Path.RenderTransform><RotateTransform x:Name="Volta"/></Path.RenderTransform></Path>
                         </Grid>
-                    </u:HoverBorder>
+                    </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0AFFFFFF"/></Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Volta" Storyboard.TargetProperty="Angle" To="180" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
                             <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Volta" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
@@ -111,6 +109,49 @@
                             <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
                             <Setter TargetName="Marca" Property="Opacity" Value="1"/>
                         </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- uma camada: no hover só o contorno clareia; o fundo e a barra azul são da escolhida -->
+    <Style x:Key="LinhaDeCamada" TargetType="ContentControl" BasedOn="{StaticResource LinhaDePagina}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid Background="Transparent">
+                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"/>
+                        <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,9,0,9" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#58FFFFFF"/></Trigger>
+                        <Trigger Property="Tag" Value="on">
+                            <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                            <Setter TargetName="Marca" Property="Opacity" Value="1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- botão quadrado só com o ícone, do tamanho dos botões largos (desfazer e refazer) -->
+    <Style x:Key="BotaoQuadrado" TargetType="Button">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="4" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

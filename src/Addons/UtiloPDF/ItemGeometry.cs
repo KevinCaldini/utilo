@@ -177,6 +177,12 @@ namespace Utilo.Addons.Pdf
                 if (i.Livre && l.Largura > max) l = Linhas.De(i.Texto, i.E, max);
                 return i with { W = i.Livre ? Math.Max(l.Largura, i.E.Corpo * 0.5) / f.W : i.W, H = l.Altura / f.H };
             }
+            if (i.Tipo is Tipo.CampoMultipla or Tipo.CampoLista)
+            {
+                // menor que isto, nem uma letra pequena caberia: a lista abre com duas linhas à vista, e o dropdown com uma
+                double menor = (i.Tipo == Tipo.CampoMultipla ? Math.Clamp(Itens(i.E.Itens).Length, 1, 2) : 1) * Math.Min(i.E.Corpo, 8) * 1.12 + 2 * i.E.Espessura; if (i.H * f.H >= menor - 0.01) return i;
+                return i with { H = menor / f.H, Y = Math.Min(i.Y, Math.Max(0, 1 - menor / f.H)) };
+            }
             if (i.Tipo != Tipo.Anotacao) return i;
             var c = Caixa(i, f); var d = Dentro(c, i.E);
             double falta = Linhas.De(i.Texto, i.E, d.Width).Altura - d.Height;

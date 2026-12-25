@@ -48,8 +48,9 @@ namespace Utilo.Addons.Pdf
             var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", FecharJanela));
             for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0); direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             cab.Children.Add(_configurar); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
-            var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
+            // a janela é transparente nos cantos: o que chega até eles acompanha a curva
+            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Children.Add(Cores.Pintar(new Border { Child = faixa, CornerRadius = new CornerRadius(8, 8, 0, 0) }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- as três colunas, com 8 px dos quatro lados e entre os cartões; a gaveta passa por cima ----
             static string N(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -66,6 +67,9 @@ namespace Utilo.Addons.Pdf
 
             Ligar(); Kit.FecharDicas(this); Cores.Mudou += Repintar; Janela();
         }
+
+        /// <summary>O véu das perguntas vai até os cantos de baixo da janela.</summary>
+        public static readonly CornerRadius CantosDeBaixo = new(0, 0, 8, 8);
 
         static bool Dentro(DependencyObject o, TextBox t)
         {
@@ -166,7 +170,7 @@ namespace Utilo.Addons.Pdf
         async void NovaAssinatura()
         {
             if (_nova != null || _dialogo != null) return;
-            var d = _nova = new SignatureDialog(() => Arquivo("Imagem da assinatura", "Imagens|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tif;*.tiff;*.heic;*.heif")); SetRow(d, 1); Children.Add(d);
+            var d = _nova = new SignatureDialog(() => Arquivo("Imagem da assinatura", "Imagens|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tif;*.tiff;*.heic;*.heif")); ((Border)d.Children[0]).CornerRadius = CantosDeBaixo; SetRow(d, 1); Children.Add(d);
             try { if (await d.Resultado is { } a) { _gavetas.Listar(); if (_m.Aberto) Assinar(a); } } finally { _nova = null; }
         }
 
@@ -201,7 +205,13 @@ namespace Utilo.Addons.Pdf
             if (_nova != null) { if (k == Key.Escape) { _nova.Sair(null); return true; } if (k == Key.Z && m == ModifierKeys.Control && !emTexto) { _nova.Desfazer(); return true; } return false; }
             if (_dialogo != null) { if (k != Key.Escape) return false; _dialogo.Sair(null); return true; }
             bool ha = _m.Aberto; var ctrl = m == ModifierKeys.Control;
-            if (emTexto && ctrl && k is Key.Z or Key.Y or Key.C or Key.V or Key.D) return false;       // dentro de uma caixa, desfazer é o dela
+            if (emTexto && ctrl && k is Key.C or Key.V or Key.D) return false;
+            if (emTexto && (ctrl && k is Key.Z or Key.Y || m == (ModifierKeys.Control | ModifierKeys.Shift) && k == Key.Z) && Keyboard.FocusedElement is TextBox caixa)
+            {
+                // dentro de uma caixa, desfazer e refazer são os dela; numa caixa das opções sem nada a voltar, são os do documento
+                bool refaz = k == Key.Y || m.HasFlag(ModifierKeys.Shift);
+                if (!_opcoes.IsAncestorOf(caixa) || (refaz ? caixa.CanRedo : caixa.CanUndo)) { if (refaz) caixa.Redo(); else caixa.Undo(); return true; }
+            }
             if (ctrl || m == (ModifierKeys.Control | ModifierKeys.Shift) && k == Key.Z)
                 switch (k)
                 {

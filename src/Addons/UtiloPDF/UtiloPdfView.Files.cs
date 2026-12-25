@@ -53,7 +53,7 @@ namespace Utilo.Addons.Pdf
                     {
                         if (await AbrirUm(sessao, pdfs[i], c.Token, espera) is not { } o) continue;
                         nome ??= Path.GetFileNameWithoutExtension(o.Nome); assinado |= o.Assinado;
-                        junto.AddRange(o.Paginas.Select((p, n) => new Folha { Origem = o.Id, Indice = n, De = p.W, DeAltura = p.H }));
+                        junto.AddRange(PdfDocumentSession.Folhas(o));
                     }
                     catch (PdfNaoAbriu ex) { erros.Add(ex.Message); }
                     _recado.Andar((i + 1.0) / pdfs.Count);

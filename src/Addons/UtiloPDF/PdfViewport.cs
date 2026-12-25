@@ -46,9 +46,9 @@ namespace Utilo.Addons.Pdf
             CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); ClipToBounds = true; Focusable = true; FocusVisualStyle = null;
             Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
             Editor = new PageEditor(m, this);
-            _barra = Kit.Estilo(new ScrollBar { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 4, 0, 4) }, "ThinScroll8");
+            _barra = Kit.Estilo(new ScrollBar { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) }, "ThinScroll8");
             _barra.Scroll += (_, e) => { _ancora = null; _y = _paraY = e.NewValue; Situar(); };
-            _deitada = Kit.Estilo(new ScrollBar { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(4, 0, 12, 0) }, "ThinScrollH");
+            _deitada = Kit.Estilo(new ScrollBar { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed, Margin = new Thickness(4, 0, 12, 0) }, "ThinScrollH");
             _deitada.Scroll += (_, e) => { _ancora = null; _x = _paraX = e.NewValue; Situar(); };
 
             _porcento = Kit.Fixos(new TextBlock { FontSize = 12, Width = 46, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
@@ -104,7 +104,7 @@ namespace Utilo.Addons.Pdf
         {
             var l = _m.Atual.Folhas; _topos = new double[l.Length + 1]; _maisLarga = 1;
             for (int i = 0; i < l.Length; i++) { _topos[i + 1] = _topos[i] + l[i].H; _maisLarga = Math.Max(_maisLarga, l[i].W); }
-            _vazio.Visibility = Peca.Se(l.Length == 0); _pilula.Visibility = Peca.Se(l.Length > 0);
+            _vazio.Visibility = Peca.Se(l.Length == 0); _pilula.Visibility = Peca.Se(l.Length > 0); if (l.Length == 0) _barra.Visibility = _deitada.Visibility = Visibility.Collapsed;
             foreach (var id in _vivas.Keys.Where(k => _m.Atual.Onde(k) < 0).ToList()) { _folhas.Children.Remove(_vivas[id]); _vivas.Remove(id); }
             if (abriu) { _ultima = _m.FolhaId; _ajustado = true; Ajustar(false); _y = _paraY = 0; }
             Limitar(); _y = _paraY = Math.Min(_y, MaxY); Situar();

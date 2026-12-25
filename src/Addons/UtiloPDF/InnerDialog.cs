@@ -23,7 +23,7 @@ namespace Utilo.Addons.Pdf
 
         public InnerDialog(string titulo, double largura)
         {
-            Children.Add(new Border { Background = Tokens.Pincel(Color.FromArgb(0x80, 0, 0, 0)) });
+            Children.Add(new Border { Background = Tokens.Pincel(Color.FromArgb(0x80, 0, 0, 0)), CornerRadius = UtiloPdfView.CantosDeBaixo });
             _erro = Kit.Estilo(new TextBlock { Tag = "atencao", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed }, "Aviso");
             var t = new TextBlock { Text = titulo, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
             _cartao = new Border { Width = largura, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(16), Child = new StackPanel { Children = { t, Corpo, _erro, Pe } }, RenderTransform = new TranslateTransform() };

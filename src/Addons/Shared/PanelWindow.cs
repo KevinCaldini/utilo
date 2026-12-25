@@ -42,7 +42,8 @@ namespace Utilo.Addons
         public bool Fixo { get; set; }
         /// <summary>Janela de outro programa que pode ficar na frente sem fechar o painel (ex.: o Explorador, de onde se arrasta um arquivo).</summary>
         public Func<IntPtr, bool> Tolera { get; set; }
-        readonly bool _solta, _mica; readonly int _cantos;
+        readonly bool _solta, _mica, _semMoldura; readonly int _cantos;
+        readonly Border _risco;
 
         public PanelWindow() : this(false) { }
 
@@ -50,10 +51,12 @@ namespace Utilo.Addons
         /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
         /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do acrílico com véu.</param>
         /// <param name="cantos">O arredondamento do Windows, que é também quem escolhe a sombra (0: o do tipo de fundo).</param>
-        public PanelWindow(bool solta, bool mica = false, int cantos = 0)
+        /// <param name="semMoldura">Sem a moldura do Windows, que com cantos de 8 px traz sempre a sombra pesada: a janela é transparente por pixel, e os
+        /// cantos, a borda e o fundo (<see cref="Material"/>) são desenhados aqui. Sombra nenhuma.</param>
+        public PanelWindow(bool solta, bool mica = false, int cantos = 0, bool semMoldura = false)
         {
-            _solta = solta; _mica = mica; _cantos = cantos != 0 ? cantos : mica ? Tokens.CantosGrandes : Tokens.Cantos;
-            WindowStyle = WindowStyle.SingleBorderWindow;
+            _solta = solta; _mica = mica && !semMoldura; _semMoldura = semMoldura; _cantos = semMoldura ? 1 /*DWMWCP_DONOTROUND*/ : cantos != 0 ? cantos : mica ? Tokens.CantosGrandes : Tokens.Cantos;
+            WindowStyle = semMoldura ? WindowStyle.None : WindowStyle.SingleBorderWindow;
             AllowsTransparency = false;
             Background = Brushes.Transparent;
             ShowInTaskbar = solta;
@@ -66,18 +69,26 @@ namespace Utilo.Addons
             FontSize = 12;
             Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            WindowChrome.SetWindowChrome(this, new WindowChrome
+            if (!semMoldura) WindowChrome.SetWindowChrome(this, new WindowChrome
             {
                 CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1),
                 CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
             });
             _surface.Child = _host;
+            if (semMoldura)
+            {
+                // o risco vai por cima do fundo: posto na própria borda, ele clarearia o que está atrás da janela em vez do fundo dela
+                _surface.CornerRadius = new CornerRadius(Raio); _surface.Child = null;
+                _risco = new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), IsHitTestVisible = false };
+                _surface.Child = new Grid { Children = { _host, _risco } };
+                SizeChanged += (_, __) => RecortarSemPlaca();
+            }
             Content = _surface;
             SourceInitialized += (s, e) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 if (!solta) SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
-                ApplyBackdrop(h);
+                if (_semMoldura) SemAMoldura(h); else ApplyBackdrop(h);
                 SemSombra.Painel(this, _cantos);
                 // placa de vídeo primeiro; processador só sem placa ou depois de uma falha dela (RenderKit)
                 RenderKit.AplicarModo(this);
@@ -475,6 +486,47 @@ namespace Utilo.Addons
             Fundo();
         }
 
+        // ---------------- sem a moldura do Windows ----------------
+
+        /// <summary>O canto das janelas do Windows 11.</summary>
+        const double Raio = 8;
+
+        /// <summary>O fundo de uma janela sem moldura (nulo: ainda não está pronto, ou não há; vale a cor sólida).</summary>
+        protected virtual Brush Material => null;
+        /// <summary>O material chegou ou mudou.</summary>
+        protected void MudouMaterial() => Fundo();
+
+        void SemAMoldura(IntPtr h)
+        {
+            if (HwndSource.FromHwnd(h) is { } src)
+            {
+                if (src.CompositionTarget != null) src.CompositionTarget.BackgroundColor = Colors.Transparent;
+                src.AddHook((IntPtr j, int msg, IntPtr w, IntPtr l, ref bool tratada) => { if (msg == 0x031E /*WM_DWMCOMPOSITIONCHANGED*/) PorPixel(j); return IntPtr.Zero; });
+            }
+            PorPixel(h);
+            // sem título nem borda não há moldura, e sem moldura não há sombra. Solta: o clique no botão da barra minimiza e restaura
+            int style = GetWindowLong(h, -16) & ~(0x00080000 | 0x00020000 | 0x00010000 | 0x00C00000 | 0x00040000) | unchecked((int)0x80000000);
+            if (_solta) style |= 0x00080000 | 0x00020000;
+            SetWindowLong(h, -16, style);
+            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+            Fundo();
+        }
+
+        /// <summary>A transparência do WPF passa a valer na tela, sem desfoque nenhum (região vazia) e sem o preço de uma janela em camadas.</summary>
+        static void PorPixel(IntPtr h)
+        {
+            var nada = CreateRectRgn(0, 0, -1, -1);
+            try { var b = new BLURBEHIND { Flags = 3 /*ENABLE | BLURREGION*/, Enable = 1, Region = nada }; DwmEnableBlurBehindWindow(h, ref b); }
+            finally { DeleteObject(nada); }
+        }
+
+        /// <summary>Desenhada pelo processador a janela não tem transparência: os cantos saem de um recorte, como nas listas.</summary>
+        void RecortarSemPlaca()
+        {
+            var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero || RenderKit.Modo == RenderMode.Default) return;
+            SemSombra.Recortar(h, ActualWidth, ActualHeight, Raio, VisualTreeHelper.GetDpi(this).DpiScaleX);
+        }
+
         bool _acrilico;
 
         // o Mica vira cinza chapado quando a janela perde o foco: um painel fixado ou solto continua com o tom de ativo
@@ -503,6 +555,12 @@ namespace Utilo.Addons
         protected virtual Color? SolidaPropria => null;
         void Fundo()
         {
+            if (_semMoldura)
+            {
+                _risco.BorderBrush = Tokens.Pincel(ThemeKit.Light ? Color.FromArgb(0x2B, 0, 0, 0) : Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
+                _surface.Background = Material ?? Tokens.Pincel(SolidaPropria ?? Tokens.SuperficieSolida);
+                RecortarSemPlaca(); return;
+            }
             var c = _acrilico && RenderKit.Modo == System.Windows.Interop.RenderMode.Default ? (_mica ? Colors.Transparent : Tokens.Superficie) : SolidaPropria ?? Tokens.SuperficieSolida;
             if (_corFundo == c) return;
             _corFundo = c;
@@ -513,6 +571,7 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct WTA_OPTIONS { public uint Flags, Mask; }
+        [StructLayout(LayoutKind.Sequential)] struct BLURBEHIND { public uint Flags; public int Enable; public IntPtr Region; public int Maximizado; }
         const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
         const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
@@ -532,6 +591,9 @@ namespace Utilo.Addons
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
         [DllImport("uxtheme.dll")] static extern int SetWindowThemeAttribute(IntPtr h, int tipo, ref WTA_OPTIONS o, int tamanho);
+        [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref BLURBEHIND b);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     }
 }

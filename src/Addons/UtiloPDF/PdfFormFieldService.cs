@@ -46,7 +46,7 @@ namespace Utilo.Addons.Pdf
         /// <param name="m">Da folha na tela para o sistema da página.</param>
         public PdfReference Por(Item i, Folha f, PdfDictionary pagina, Matrix m, int giro)
         {
-            var c = i.C ?? new Campo(); var r = Forma.Caixa(i, f); var e = i.E;
+            var c = i.C ?? new Campo(); var r = Forma.Caixa(i, f); var e = i.E with { Corpo = Desenho.Corpo(i, r) };
             var a = m.Transform(r.TopLeft); var b = m.Transform(r.BottomRight);
             // a régua da folha: o leitor refaz o campo nas medidas do arquivo quando a pessoa digita, então letra e borda vão nelas
             double k = m.Transform(new Vector(1, 0)).Length; if (!(k > 0)) k = 1;
@@ -64,6 +64,7 @@ namespace Utilo.Addons.Pdf
             int ff = (c.SoLeitura ? 1 : 0) | (c.Obrigatorio && i.Tipo != Tipo.CampoBotao ? 2 : 0);
             var fonte = Base14.Nome(e.Fonte, e.Negrito, e.Italico); var apelido = RecursosDoPdf.Apelido(fonte);
             if (i.Tipo is not (Tipo.CampoMarcar or Tipo.CampoOpcao)) { _fontes.Elements["/" + apelido] = _r.Fonte(fonte); w.Elements["/DA"] = Obj.T($"/{apelido} {PdfContentWriter.F(e.Corpo * k)} Tf {PdfContentWriter.Tinta(Forma.Cor(e.Letra) ?? Colors.Black)} rg"); }
+            w.Elements["/" + PdfFormReader.Chave] = PdfFormReader.Marca(i);
             if (c.Dica != "") w.Elements["/TU"] = Obj.T(c.Dica);
 
             if (i.Tipo == Tipo.CampoOpcao) { Opcao(i, c, w, rw, r, giro, ff, k); return rw; }

@@ -36,6 +36,7 @@ namespace Utilo.Addons.Pdf
         [DllImport(D)] public static extern int FPDF_GetSecurityHandlerRevision(IntPtr doc);
         [DllImport(D)] public static extern int FPDF_GetSignatureCount(IntPtr doc);
         [DllImport(D)] public static extern int FPDF_GetFormType(IntPtr doc);
+        [DllImport(D)] public static extern uint FPDF_GetMetaText(IntPtr doc, byte[] qual, byte[] texto, uint tamanho);
         [DllImport(D)] public static extern IntPtr FPDF_LoadPage(IntPtr doc, int i);
         [DllImport(D)] public static extern void FPDF_ClosePage(IntPtr p);
         [DllImport(D)] public static extern float FPDF_GetPageWidthF(IntPtr p);
@@ -79,6 +80,9 @@ namespace Utilo.Addons.Pdf
             }
             finally { h.Free(); }
         }
+
+        /// <summary>O programa que o arquivo diz que o fez.</summary>
+        public static string Criador(IntPtr doc) { var b = new byte[256]; uint n = FPDF_GetMetaText(doc, Texto("Creator"), b, 256); return n is > 2 and <= 256 ? Encoding.Unicode.GetString(b, 0, (int)n - 2) : ""; }
 
         public static byte[] Texto(string s) => s == null ? null : Encoding.UTF8.GetBytes(s + "\0");
         /// <summary>O número de caracteres da página, sem contar espaços e quebras: 0 numa página escaneada.</summary>

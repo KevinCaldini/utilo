@@ -17,7 +17,7 @@ namespace Utilo.Addons.Pdf
     /// </summary>
     sealed class LayersPanel : Grid
     {
-        const double Alto = 32, Entre = 4;
+        const double Alto = 34, Entre = 4;
 
         readonly UtiloPdfViewModel _m;
         readonly StackPanel _linhas = new(); readonly TextBlock _nada = Peca.Fraco("Nada foi posto nesta página ainda.");
@@ -34,11 +34,6 @@ namespace Utilo.Addons.Pdf
         }
 
         static string Categoria(Tipo t) => t switch { >= Tipo.CampoTexto => "Formulários", Tipo.Imagem => "Assinaturas", Tipo.Texto or Tipo.Anotacao => "Textos", _ => "Contornos" };
-        static string Glifo(Tipo t) => t switch
-        {
-            Tipo.Lapis => "\uE76D", Tipo.Retangulo or Tipo.Arredondado => "\uE739", Tipo.Circulo => "\uEA3A", Tipo.Linha => "\uE738", Tipo.Tarja => "\uE73B", Tipo.Texto => "\uE8D2", Tipo.Anotacao => "\uE70B", Tipo.Imagem => "\uEE56",
-            Tipo.CampoTexto => "\uE8AC", Tipo.CampoLista => "\uE70D", Tipo.CampoMarcar => "\uE73A", Tipo.CampoOpcao => "\uECCB", Tipo.CampoArea => "\uE8E4", Tipo.CampoMultipla => "\uE8FD", Tipo.CampoData => "\uE787", _ => "\uE815",
-        };
         static string Nome(Item i)
         {
             var t = (i.Tipo is Tipo.Texto or Tipo.Anotacao or Tipo.CampoBotao ? i.Texto : i.C?.Nome ?? "").ReplaceLineEndings(" ").Trim();
@@ -59,7 +54,7 @@ namespace Utilo.Addons.Pdf
                 }
                 _nada.Visibility = Peca.Se(itens.Count == 0);
             }
-            foreach (var l in _todas) l.Tag = l.Id == _m.ItemId ? "on" : null;
+            for (int n = 0; n < _todas.Count; n++) { _todas[n].Tag = _todas[n].Id == _m.ItemId ? "on" : null; _todas[n].Mini.Mostrar(itens[n], _m.Folha); }
         }
 
         // ---------------- arrastar ----------------
@@ -95,15 +90,15 @@ namespace Utilo.Addons.Pdf
 
         sealed class Linha : ContentControl
         {
-            public string Id { get; } public bool Campo { get; }
+            public string Id { get; } public bool Campo { get; } public LayerPreview Mini { get; } = new();
 
             public Linha(LayersPanel dono, Item i)
             {
-                Id = i.Id; Campo = i.EhCampo; SetResourceReference(StyleProperty, "LinhaDePagina"); Height = Alto; Margin = new Thickness(0, 0, 0, Entre); Padding = new Thickness(10, 0, 4, 0);
-                var g = Kit.Glifo(Glifo(i.Tipo), 13); g.Width = 16; var nome = Kit.Meio(LayersPanel.Nome(i)); nome.TextTrimming = TextTrimming.CharacterEllipsis; nome.Margin = new Thickness(8, 0, 4, 1);
+                Id = i.Id; Campo = i.EhCampo; SetResourceReference(StyleProperty, "LinhaDeCamada"); Height = Alto; Margin = new Thickness(0, 0, 0, Entre); Padding = new Thickness(8, 0, 4, 0);
+                var nome = Kit.Meio(LayersPanel.Nome(i)); nome.TextTrimming = TextTrimming.CharacterEllipsis; nome.Margin = new Thickness(8, 0, 4, 1);
                 var trava = Kit.Chave("ChaveIcone", Kit.Glifo(i.Preso ? "\uE72E" : "\uE785", 12), i.Preso ? "Destravar" : "Travar no lugar", _ => dono._m.Travar(Id)); trava.IsChecked = i.Preso; trava.Width = trava.Height = 24;
                 if (!i.Preso) { trava.Opacity = 0; trava.IsHitTestVisible = false; MouseEnter += (_, __) => DocumentPanel.Surgir(trava, dono._arrasta == null); MouseLeave += (_, __) => DocumentPanel.Surgir(trava, false); }
-                var c = Kit.Colunas("Auto", "*", "Auto"); c.Children.Add(g); c.Children.Add(Kit.Em(nome, 1)); c.Children.Add(Kit.Em(trava, 2)); Content = c;
+                var c = Kit.Colunas("Auto", "*", "Auto"); c.Children.Add(Mini); c.Children.Add(Kit.Em(nome, 1)); c.Children.Add(Kit.Em(trava, 2)); Content = c;
                 MouseLeftButtonDown += (_, e) => { e.Handled = true; dono._arrasta = this; dono._andou = false; dono._de = e.GetPosition(dono); CaptureMouse(); };
                 MouseMove += (_, e) => { if (dono._arrasta == this) dono.Levar(e); }; MouseLeftButtonUp += (_, e) => { if (dono._arrasta == this) { e.Handled = true; dono.Soltar(); } };
                 LostMouseCapture += (_, __) => { if (dono._arrasta == this) dono.Largar(); };

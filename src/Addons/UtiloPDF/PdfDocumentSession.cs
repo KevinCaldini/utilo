@@ -42,6 +42,8 @@ namespace Utilo.Addons.Pdf
         public (double W, double H)[] Paginas { get; init; }
         public bool Protegido { get; init; }
         public bool Assinado { get; init; }
+        /// <summary>Os campos que o Utilo tinha posto neste arquivo, por página: já não estão nos bytes. Nulo: nenhum.</summary>
+        public System.Collections.Immutable.ImmutableArray<Item>[] Campos { get; init; }
         public long Tamanho { get; init; }
         public DateTime Quando { get; init; }
         internal IntPtr Doc; internal GCHandle Preso;
@@ -78,7 +80,7 @@ namespace Utilo.Addons.Pdf
 
         public unsafe Origem DeBytes(byte[] b, string arquivo, string senha = null, DateTime quando = default)
         {
-            Origem o; long tamanho = b.LongLength;
+            long tamanho = b.LongLength; bool protegido, assinado, nosso; (double, double)[] paginas; System.Collections.Immutable.ImmutableArray<Item>[] campos = null;
             lock (Pdfium.Vez)
             {
                 Pdfium.Preparar();
@@ -87,16 +89,21 @@ namespace Utilo.Addons.Pdf
                 {
                     int n = Pdfium.FPDF_GetPageCount(doc);
                     if (n <= 0) throw new PdfNaoAbriu(Problema.Danificado, arquivo);
-                    bool protegido = Pdfium.FPDF_GetSecurityHandlerRevision(doc) >= 0;
+                    protegido = Pdfium.FPDF_GetSecurityHandlerRevision(doc) >= 0;
                     if (protegido && (Pdfium.FPDF_GetDocPermissions(doc) & 8) == 0) throw new PdfNaoAbriu(Problema.Restrito, arquivo);
-                    var paginas = new (double, double)[n]; float* wh = stackalloc float[2];
+                    paginas = new (double, double)[n]; float* wh = stackalloc float[2];
                     for (int i = 0; i < n; i++) paginas[i] = Pdfium.FPDF_GetPageSizeByIndexF(doc, i, wh) != 0 && wh[0] > 0 && wh[1] > 0 ? (wh[0], wh[1]) : (595.276, 841.89);
-                    bool assinado = Pdfium.FPDF_GetSignatureCount(doc) > 0;
+                    assinado = Pdfium.FPDF_GetSignatureCount(doc) > 0;
+                    nosso = !assinado && Pdfium.FPDF_GetFormType(doc) != 0 && Pdfium.Criador(doc) == PdfExportService.Criador;
                     if (protegido) b = Pdfium.Regravar(doc);
-                    o = new Origem { Id = Guid.NewGuid().ToString("N")[..10], Caminho = arquivo, Nome = Path.GetFileNameWithoutExtension(arquivo), Bytes = b, Paginas = paginas, Protegido = protegido, Assinado = assinado, Tamanho = tamanho, Quando = quando };
                 }
                 finally { Pdfium.FPDF_CloseDocument(doc); preso.Free(); }
             }
+            // um arquivo que saiu daqui: os campos dele voltam a ser objetos, em vez de ficarem presos embaixo dos novos
+            if (nosso)
+                try { if (PdfFormReader.Soltar(b, paginas) is { } s) (b, campos) = s; }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { Falha.Registrar(ex); }
+            var o = new Origem { Id = Guid.NewGuid().ToString("N")[..10], Caminho = arquivo, Nome = Path.GetFileNameWithoutExtension(arquivo), Bytes = b, Paginas = paginas, Protegido = protegido, Assinado = assinado, Campos = campos, Tamanho = tamanho, Quando = quando };
             _origens[o.Id] = o;
             return o;
         }
@@ -117,6 +124,9 @@ namespace Utilo.Addons.Pdf
             if (o.Doc == IntPtr.Zero) { Pdfium.Preparar(); o.Doc = Carregar(o.Bytes, null, o.Caminho, out o.Preso); }
             return o.Doc;
         }
+
+        /// <summary>As páginas de um PDF aberto, com os campos que o Utilo já tinha posto nele.</summary>
+        public static IEnumerable<Folha> Folhas(Origem o) => o.Paginas.Select((p, n) => new Folha { Origem = o.Id, Indice = n, De = p.W, DeAltura = p.H, Itens = o.Campos == null ? System.Collections.Immutable.ImmutableArray<Item>.Empty : System.Collections.Immutable.ImmutableArray.CreateRange(o.Campos[n], i => i with { Id = Guid.NewGuid().ToString("N")[..10] }) });
 
         public void SoltarNativos()
         {

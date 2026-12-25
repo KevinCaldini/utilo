@@ -23,20 +23,64 @@ namespace Utilo.Addons.Pdf
         bool _encerrando;
 
         /// <summary>
-        /// O Mica do Utilo Sound com os cantos dos painéis da barra (Tokens.Cantos, 4 px), acoplada e solta: o canto de 8 px traz a sombra pesada de
-        /// janela, que passa por baixo da barra de tarefas e aparece nela. Nada dentro dela tem sombra.
+        /// Cantos de 8 px, o tom do Mica e sombra nenhuma. O Windows não oferece os três juntos (o canto de 8 px dele traz a sombra pesada, que
+        /// aparece na barra de tarefas), então a janela não usa a moldura dele: o fundo vem do <see cref="MicaProprio"/>.
         /// </summary>
         sealed class Janela : PanelWindow
         {
-            readonly NaBarraDeTarefas _barra;
+            readonly NaBarraDeTarefas _barra; readonly bool _livre;
+            MicaProprio.Pronto _mica; ImageBrush _pincel; bool _claro, _pedindo, _denovo;
+            readonly DispatcherTimer _parou = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
             /// <summary>Passou para um monitor de outra escala.</summary>
             public Action MudouEscala;
 
-            public Janela(bool solta) : base(solta, mica: true, cantos: Tokens.Cantos)
+            public Janela(bool solta) : base(solta, semMoldura: true)
             {
+                _livre = solta;
+                _parou.Tick += (_, __) => { _parou.Stop(); Pedir(); };
+                IsVisibleChanged += (_, __) => { if (IsVisible) Pedir(); else _parou.Stop(); };
+                // subindo da barra a janela muda de lugar a cada quadro, e o fundo não precisa ir junto; arrastada, ele acompanha
+                LocationChanged += (_, __) => { if (!IsVisible) return; if (_livre) Acompanhar(); _parou.Stop(); _parou.Start(); }; SizeChanged += (_, __) => Acompanhar();
+                SourceInitialized += (_, __) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool t) =>
+                {
+                    // papel de parede ou transparência trocados nas Configurações do Windows; monitor ligado, desligado ou com outra resolução
+                    if (msg is 0x001A /*WM_SETTINGCHANGE*/ or 0x007E /*WM_DISPLAYCHANGE*/ && IsVisible) { _parou.Stop(); _parou.Start(); }
+                    return IntPtr.Zero;
+                });
                 Title = NaBarraDeTarefas.Nome; Centralizado = true;
                 _barra = new NaBarraDeTarefas(this);
                 Resources[Cores.Marca] = new Action(() => { Cores.Conferir(); Retemar(); });
+            }
+
+            protected override Brush Material
+            {
+                get
+                {
+                    if (_mica == null) { _pincel = null; return null; }
+                    if (_pincel == null || _claro != ThemeKit.Light) { _claro = ThemeKit.Light; _pincel = (ImageBrush)MicaProprio.Atras(_mica, _claro, Lugar()); }
+                    return _pincel;
+                }
+            }
+            Rect Lugar() { GetWindowRect(new WindowInteropHelper(this).Handle, out var r); return new Rect(r.L, r.T, Math.Max(1, r.R - r.L), Math.Max(1, r.B - r.T)); }
+            void Acompanhar() { if (_pincel == null || WindowState != WindowState.Normal) return; var v = MicaProprio.Pedaco(_mica, Lugar()); if ((v.TopLeft - _pincel.Viewbox.TopLeft).Length > 0.5 || v.Size != _pincel.Viewbox.Size) _pincel.Viewbox = v; }
+
+            /// <summary>Lê o papel de parede fora da linha da interface; se nada mudou, a resposta é a guardada.</summary>
+            async void Pedir()
+            {
+                if (_pedindo) { _denovo = true; return; }
+                _pedindo = true;
+                try
+                {
+                    do
+                    {
+                        _denovo = false; if (WindowState != WindowState.Normal) continue;
+                        var l = Lugar(); var p = await MicaProprio.De((int)(l.X + l.Width / 2), (int)(l.Y + l.Height / 2));
+                        if (p == _mica) { Acompanhar(); continue; }
+                        _mica = p; _pincel = null; MudouMaterial();
+                    } while (_denovo);
+                }
+                catch (Exception ex) { Falha.Registrar(ex); }
+                finally { _pedindo = false; }
             }
 
             protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -62,7 +106,10 @@ namespace Utilo.Addons.Pdf
 
             protected override void OnDpiChanged(DpiScale antes, DpiScale agora) { base.OnDpiChanged(antes, agora); Dispatcher.BeginInvoke(MudouEscala, DispatcherPriority.Loaded); }
 
-            protected override Color? SolidaPropria => Cores.NoTema(Tokens.SuperficieSolida);
+            protected override Color? SolidaPropria => ThemeKit.Light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20);
+
+            [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+            [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         }
 
         public bool Solta => UtiloPdfSettings.Valor.Solta;
@@ -71,6 +118,8 @@ namespace Utilo.Addons.Pdf
         public void Abrir()
         {
             Cores.Conferir();
+            // o papel de parede começa a ser lido já, enquanto a tela é montada: na primeira vez a janela aparece com o tom certo
+            if (_v == null) { var c = System.Windows.Forms.Cursor.Position; _ = MicaProprio.De(c.X, c.Y); }
             _v ??= new UtiloPdfView(this);
             var w = Garantir(Solta);
             if (!Solta && w.IsOpen) { w.BringToFront(); return; }

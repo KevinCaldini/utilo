@@ -23,7 +23,7 @@ namespace Utilo.Addons.Pdf
         const double Vao = Tokens.Respiro, AltoDaLinha = 58;
 
         readonly UtiloPdfViewModel _m; readonly PageImages _imagens;
-        readonly Canvas _faixa = new() { Margin = Tokens.Pagina8, VerticalAlignment = VerticalAlignment.Top };
+        readonly Canvas _faixa = new() { VerticalAlignment = VerticalAlignment.Top };
         readonly ScrollViewer _rola;
         readonly TextBlock _conta;
         readonly Border _modo;
@@ -46,9 +46,9 @@ namespace Utilo.Addons.Pdf
             foreach (var r in new[] { grade, lista }) r.Click += (_, __) => Modo((bool)r.Tag);
             _modo = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = Kit.Fila(grade, lista) }; Cores.Pintar(_modo, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
             var mais = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Mais, 13), "Juntar outro PDF", () => Mais?.Invoke()); mais.Width = mais.Height = 30; mais.Margin = new Thickness(4, 0, 0, 0);
-            var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 8);
+            var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 0);
             topo.Children.Add(new TextBlock { Text = "Páginas", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); topo.Children.Add(Kit.Em(_conta, 1)); topo.Children.Add(Kit.Em(Kit.Fila(_modo, mais), 2));
-            _rola = Peca.Rolagem(_faixa); _rola.ScrollChanged += (_, __) => Realizar(false); _rola.SizeChanged += (_, __) => Realizar(false);
+            _rola = Rolavel.De(_faixa); _rola.ScrollChanged += (_, __) => Realizar(false); _rola.SizeChanged += (_, __) => Realizar(false);
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition()); g.Children.Add(topo); g.Children.Add(Kit.Em(_rola, 0, 1)); Child = g;
             SmoothWheel.SetNoCache(_rola, true);
 
@@ -112,7 +112,7 @@ namespace Utilo.Addons.Pdf
         void ParaVer(int i)
         {
             if (i < 0 || _rola.ViewportHeight < 1 || _arrasta != null) return;
-            double y = Lugar(i).Y; double ate = y < _rola.VerticalOffset ? y : y + Alto + Vao > _rola.VerticalOffset + _rola.ViewportHeight ? y + Alto + Vao - _rola.ViewportHeight : -1;
+            double y = Lugar(i).Y; double ate = y < _rola.VerticalOffset ? y : y + Alto + 2 * Tokens.Respiro > _rola.VerticalOffset + _rola.ViewportHeight ? y + Alto + 2 * Tokens.Respiro - _rola.ViewportHeight : -1;
             if (ate >= 0) BeginAnimation(OndeProperty, new DoubleAnimation(_rola.VerticalOffset, ate, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
         }
         static readonly DependencyProperty OndeProperty = DependencyProperty.Register("Onde", typeof(double), typeof(PagesPanel), new PropertyMetadata(-1.0, (o, e) => { if ((double)e.NewValue >= 0) ((PagesPanel)o)._rola.ScrollToVerticalOffset((double)e.NewValue); }));
