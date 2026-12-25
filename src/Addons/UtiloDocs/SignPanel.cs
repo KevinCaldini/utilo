@@ -91,16 +91,18 @@ namespace Utilo.Addons.Docs
 
             Point? aperto = null;
             papel.MouseLeftButtonDown += (_, e) => aperto = e.GetPosition(papel);
-            papel.MouseLeave += (_, __) => { if (Mouse.LeftButton != MouseButtonState.Pressed) aperto = null; };
-            papel.MouseMove += (_, e) =>
+            void Puxar(MouseEventArgs e)
             {
-                if (aperto is not { } p || e.LeftButton != MouseButtonState.Pressed) return;
+                if (aperto is not { } p) return;
+                if (e.LeftButton != MouseButtonState.Pressed) { aperto = null; return; }
                 var v = e.GetPosition(papel) - p;
                 if (Math.Abs(v.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(v.Y) < SystemParameters.MinimumVerticalDragDistance) return;
                 aperto = null;
                 try { DragDrop.DoDragDrop(papel, new DataObject(Formato, a), DragDropEffects.Copy); }
                 catch (System.Runtime.InteropServices.COMException ex) { Falha.Registrar(ex); }
-            };
+            }
+            // o puxão rápido já sai do cartão sem passar por um MouseMove dentro dele
+            papel.MouseMove += (_, e) => Puxar(e); papel.MouseLeave += (_, e) => Puxar(e);
             papel.MouseLeftButtonUp += (_, __) => { if (aperto != null) Por(a); aperto = null; };
             return fora;
         }

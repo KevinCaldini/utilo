@@ -286,6 +286,27 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 - **Barra de tarefas**: identidade `Utilo.Faixas`, `--open-utilo-faixas` (tabela `Fixaveis` do `App.xaml.cs`), ícone de
   `node tools/icones/extensao.js faixas src/Addons/Faixas/Assets/utilo-faixas.ico`.
 
+**Utilo Docs** (`src/Addons/UtiloDocs`, `Utilo.Docs.dll`): resgata documentos fotografados ou escaneados (alinhar, limpar, OCR, assinar, exportar). É separado do
+Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de formulários de PDF aqui. Tudo roda no PC: sem internet, Python ou administrador.
+- **Janela** (`UtiloDocsWindow`): 76 % da largura e 75 % da altura da área de trabalho, centralizada em cima da barra, sem redimensionar, Mica e cantos de 8 px como no Sound.
+  Usa por link as peças do Sound (`Cores`, `SoundKit`, `DropdownList`, `Drawer`, `SeekBar`, `Tutorial`, `TaskbarIdentity`) e a `NoticeBar` do Faixas. Todas as margens são 8.
+- **Hover em C#:** `Hover.Fundo` recebe um `Brush` e só vale em `Border` comum. Numa `HoverBorder` ele estoura (ela já se anima sozinha).
+- **Página** (`DocumentPageModel`): a foto nunca muda. Cantos, giro, filtro, luz, selos e texto são só valores; `DocumentPipeline` refaz o resultado pequeno para a tela e o
+  `ExportService` refaz da foto inteira, uma página por vez. Escondida, a janela solta as imagens e guarda os modelos; OCR e exportação em andamento terminam.
+- **Ordem:** abrir (`DocumentLoader`, com EXIF, PDF por `Windows.Data.Pdf` e HEIC só com o codec do Windows), endireitar (`PerspectiveService`), limpar (`EnhanceService`), ler, assinar. O OCR
+  é sempre da página já endireitada, com os riscos das tabelas apagados antes.
+- **OCR** (`IOcrProvider`, `WindowsOcrService`): pt-BR, depois qualquer português, depois inglês com a faixa que ensina a instalar o idioma. Nunca instala nada.
+- **Tabelas** (`TableDetectionService`): primeiro pelos riscos, depois pelo alinhamento das palavras. Letra grossa também vira traço comprido: um risco vale pelo comprimento coberto,
+  nunca pela soma dos pedaços (criava linhas vazias na planilha).
+- **Assinaturas** (`SignatureService`): só desenhadas, digitadas ou importadas, nunca inventadas. As guardadas ficam em `%AppData%\Utilo\UtiloDocs\signatures\<id>.sig`, cifradas com DPAPI
+  (`CurrentUser`) e gravadas com `.tmp` e troca. As outras só existem na memória. O aviso de que não substitui o certificado digital não sai da tela.
+- **Exportar** (`ExportService`, `PdfWriter`, `WordWriter`, `SheetWriter`): sempre num `.tmp` que só toma o lugar do arquivo no fim; nunca por cima de um original aberto. O texto do PDF é
+  invisível, por cima da imagem.
+- **Pacotes:** `OpenCvSharp4` e `OpenCvSharp4.runtime.win.slim` (a `OpenCvSharpExtern.dll` tem 56 MB, 14 no pacote) e `DocumentFormat.OpenXml`. Licenças em `LICENCAS.txt`. No Windows N, o
+  OpenCV precisa do Pacote de Recursos de Mídia.
+- **Barra de tarefas:** identidade `Utilo.Docs`, `--open-utilo-docs` (tabela `Fixaveis` do `App.xaml.cs`), ícone `src/Addons/UtiloDocs/Assets/utilo-docs.ico`, copiado para
+  `%LocalAppData%\Utilo\assets\utilo-docs.ico`.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
@@ -424,6 +445,8 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 > da tela da extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para vídeos externos de redes sociais,
 > que seguem outro formato.
 
+- **Só depois do ok do Kevin:** vídeo de prévia e tutorial são os últimos a ser feitos, e só quando o Kevin disser que o app está estável. Até lá a extensão sai sem eles: o card
+  mostra o ícone, e o Tutorial avisa que o vídeo não está disponível.
 - Direto ao ponto: o vídeo já começa mostrando a função principal da extensão. Nada de abrir menus, telas de
   configurações ou painéis de opções antes (a não ser que o painel seja a própria função).
 - Mostrar só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo.

@@ -127,19 +127,28 @@ namespace Utilo.Addons.Docs
             using var marcas = new Mat(); using var dados = new Mat(); using var centros = new Mat();
             int n = Cv2.ConnectedComponentsWithStats(m, marcas, dados, centros);
             double total = deitados ? m.Width : m.Height;
-            var achados = new List<(double Onde, double Tamanho)>();
+            var achados = new List<(double Onde, double Tamanho, double De, double Ate)>();
             for (int i = 1; i < n; i++)
             {
-                double tam = dados.At<int>(i, deitados ? 2 : 3), grosso = dados.At<int>(i, deitados ? 3 : 2);
+                double tam = dados.At<int>(i, deitados ? 2 : 3), grosso = dados.At<int>(i, deitados ? 3 : 2), de = dados.At<int>(i, deitados ? 0 : 1);
                 if (tam < total * 0.06 || grosso > tam * 0.35) continue;
-                achados.Add((dados.At<int>(i, deitados ? 1 : 0) + grosso / 2, tam));
+                achados.Add((dados.At<int>(i, deitados ? 1 : 0) + grosso / 2, tam, de, de + tam));
             }
             achados.Sort((a, b) => a.Onde.CompareTo(b.Onde));
             double perto = Math.Max(7, (deitados ? m.Height : m.Width) * 0.006);
-            var grupos = new List<List<(double Onde, double Tamanho)>>();
+            var grupos = new List<List<(double Onde, double Tamanho, double De, double Ate)>>();
             foreach (var a in achados)
                 if (grupos.Count > 0 && a.Onde - grupos[^1][^1].Onde < perto) grupos[^1].Add(a); else grupos.Add(new() { a });
-            return grupos.Where(x => x.Sum(a => a.Tamanho) >= total * minimo).Select(x => x.Sum(a => a.Onde * a.Tamanho) / x.Sum(a => a.Tamanho)).ToList();
+            return grupos.Where(EhRisco).Select(x => x.Sum(a => a.Onde * a.Tamanho) / x.Sum(a => a.Tamanho)).ToList();
+
+            // palavras de letra grossa também viram traços, um em cima do outro (o pé, o meio e o alto das letras): conta só o comprimento
+            // coberto, e uma pilha de traços curtos não é um risco
+            bool EhRisco(List<(double Onde, double Tamanho, double De, double Ate)> x)
+            {
+                double coberto = 0, fim = double.MinValue;
+                foreach (var a in x.OrderBy(a => a.De)) { coberto += Math.Max(0, a.Ate - Math.Max(fim, a.De)); fim = Math.Max(fim, a.Ate); }
+                return coberto >= total * minimo && (x.Max(a => a.Tamanho) >= total * 0.5 || x.Sum(a => a.Tamanho) < 1.5 * coberto);
+            }
         }
 
         /// <summary>Quanto do trecho entre duas linhas tem um risco vertical em x (0 a 1).</summary>

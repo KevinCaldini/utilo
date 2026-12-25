@@ -63,7 +63,13 @@ namespace Utilo.Addons.Sound
             };
             _video.MediaOpened += (_, __) => Andar();
             _video.MediaEnded += (_, __) => { _acabou = true; Continuar(false); };
-            _video.MediaFailed += (_, e) => { Falha.Registrar(e.ErrorException); _falhou.Visibility = Visibility.Visible; Continuar(false); };
+            _video.MediaFailed += (_, e) =>
+            {
+                Falha.Registrar(e.ErrorException);
+                // sem o arquivo no PC, ele viria da internet: pode ainda não existir ou faltar conexão
+                if (_video.Source?.IsFile != true) _falhou.Text = "O vídeo do tutorial não está disponível agora.";
+                _falhou.Visibility = Visibility.Visible; Continuar(false);
+            };
             _anda.Tick += (_, __) => Andar();
         }
 

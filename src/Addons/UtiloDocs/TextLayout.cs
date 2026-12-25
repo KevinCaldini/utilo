@@ -134,19 +134,32 @@ namespace Utilo.Addons.Docs
         public static string Texto(LinhaLida l, double proporcao) =>
             l.Palavras.Count == 0 ? "" : string.Join("\t", EmPartes(l.Palavras, proporcao, 1.6).Select(p => string.Join(" ", p.Select(w => w.Texto))));
 
+        /// <summary>Uma linha de tabela, com uma tabulação entre as colunas também quando a célula está vazia.</summary>
+        static string Texto(LinhaLida l, Tabela t)
+        {
+            // a palavra de uma célula que ocupa várias colunas conta na primeira delas
+            int y = Math.Clamp(Array.FindLastIndex(t.Y, v => v <= l.Caixa.Cy), 0, t.Linhas - 1);
+            var c = Enumerable.Range(0, t.Colunas).Select(i => string.Join(" ", l.Palavras.Where(p => t.Ocupa[y, i] > 0 && p.Caixa.Cx >= t.X[i] && p.Caixa.Cx < t.X[Math.Min(t.Colunas, i + t.Ocupa[y, i])]).Select(p => p.Texto)));
+            return string.Join("\t", c).TrimEnd('\t');
+        }
+
         /// <summary>O texto da página inteira, com uma linha em branco entre blocos afastados.</summary>
         public static string Texto(Leitura r)
         {
             var s = new System.Text.StringBuilder();
+            Tabela antes = null;
             for (int i = 0; i < r.Linhas.Count; i++)
             {
+                var caixa = r.Linhas[i].Caixa; var tabela = r.Tabelas.FirstOrDefault(t => t.Caixa.Tem(caixa.Cx, caixa.Cy));
                 if (i > 0)
                 {
                     Ret a = r.Linhas[i - 1].Caixa, b = r.Linhas[i].Caixa;
                     s.Append('\n');
-                    if (b.Y - a.Embaixo > 1.25 * Math.Max(a.H, b.H) || b.Y < a.Y - a.H) s.Append('\n');
+                    // as linhas de uma mesma tabela ficam juntas, por mais altas que sejam
+                    if ((tabela == null || tabela != antes) && (b.Y - a.Embaixo > 1.25 * Math.Max(a.H, b.H) || b.Y < a.Y - a.H)) s.Append('\n');
                 }
-                s.Append(Texto(r.Linhas[i], r.Proporcao));
+                s.Append(tabela != null ? Texto(r.Linhas[i], tabela) : Texto(r.Linhas[i], r.Proporcao));
+                antes = tabela;
             }
             return s.ToString();
         }
