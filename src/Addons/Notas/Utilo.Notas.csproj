@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Utilo.Addons.Notas</RootNamespace>
     <AssemblyName>Utilo.Notas</AssemblyName>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>

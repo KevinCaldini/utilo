@@ -11,7 +11,7 @@
     <AssemblyName>Utilo</AssemblyName>
     <ApplicationIcon>Assets\utilo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.7.1</Version>
+    <Version>1.8.0</Version>
     <Product>Utilo</Product>
     <Company>Utilo</Company>
     <Description>Utilo - descubra quem está usando um arquivo</Description>
