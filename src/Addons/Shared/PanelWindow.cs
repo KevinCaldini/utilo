@@ -19,6 +19,8 @@ namespace Utilo.Addons
     public class PanelWindow : Window
     {
         public const double Gap = 12;
+        /// <summary>O vão desta janela até a barra de tarefas e até o alto da tela. Só o Utilo Fotos usa outro.</summary>
+        public double Vao { get; set; } = Gap;
         readonly SlideAnimator _slide = new();
         readonly Border _surface = new();
         readonly ContentControl _host = new() { Focusable = false };
@@ -133,7 +135,7 @@ namespace Utilo.Addons
             GetCursorPos(out _anchor);
             double sc = Scale(_anchor);
             var wa = WorkArea();
-            Height = Math.Max(320, Math.Min(height, wa.Height / sc - 2 * Gap));
+            Height = Math.Max(320, Math.Min(height, wa.Height / sc - 2 * Vao));
             bool novo = Abrir();
             UpdateLayout();
             ComputeTarget();
@@ -262,7 +264,7 @@ namespace Utilo.Addons
             if (_cancelarRevelar != null) { HideNow(); return; }
             _closing = true;
             double sc = Scale(_anchor);
-            int px = (int)Math.Round((ActualHeight + Gap) * sc);
+            int px = (int)Math.Round((ActualHeight + Vao) * sc);
             int startY = GetWindowRect(Handle, out var r) ? r.Top : _ty;
             _animating = true;
             _slide.Start(Handle, InsertAfter(), _tx, startY, startY + (TaskbarOnTop() ? -px : px), Tokens.Fechar, false, () =>
@@ -370,7 +372,7 @@ namespace Utilo.Addons
             var wa = screen.WorkingArea;
             var b = screen.Bounds;
             double sc = Scale(_anchor);
-            int w = (int)Math.Round(ActualWidth * sc), hgt = (int)Math.Round(ActualHeight * sc), gap = (int)Math.Round(Gap * sc);
+            int w = (int)Math.Round(ActualWidth * sc), hgt = (int)Math.Round(ActualHeight * sc), gap = (int)Math.Round(Vao * sc);
             int x = Centralizado ? wa.Left + (wa.Width - w) / 2 : wa.Right - gap - w;
             char edge = TaskbarEdge(screen);
             int y = edge == 'T' ? wa.Top + gap : wa.Bottom - gap - hgt;

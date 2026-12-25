@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O programa que roda a IA, à parte do Utilo: a memória da IA é dele, e uma falha nativa da placa de vídeo só derruba ele.
+       Sai no pacote da extensão, ao lado da Utilo.Fotos.dll (alvo "Motor" do Utilo.UtiloFotos.csproj). Não abre janela. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Fotos</RootNamespace>
+    <AssemblyName>Utilo.Fotos.Motor</AssemblyName>
+    <ApplicationIcon>..\Assets\utilo-fotos.ico</ApplicationIcon>
+    <Product>Utilo Fotos</Product>
+    <Company>Utilo</Company>
+    <Description>Utilo Fotos (IA no próprio PC)</Description>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Faixas\Motor\OnnxNative.cs" Link="OnnxNative.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- roda os modelos de IA na placa de vídeo (DirectML) ou no processador. Os modelos em si não vão no pacote: ModelDownloadService -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+  </ItemGroup>
+</Project>

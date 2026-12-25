@@ -131,7 +131,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -310,6 +310,10 @@ namespace Utilo
                         case "pdf": // a tarja corre por cima da linha e o lápis vem atrás
                             Keys(Part(3, 5.6, 10.1).s, ScaleTransform.ScaleXProperty, (0, 0), (420, 1));
                             Keys(Part(4, 10, 10).m, TranslateTransform.XProperty, (0, -3.4), (420, 0)); Keys(Part(5, 10, 10).m, TranslateTransform.XProperty, (0, -3.4), (420, 0));
+                            break;
+                        case "fotos": // a foto de trás sai de debaixo da frente e o sol nasce atrás das montanhas
+                            Keys(Part(0, 10, 10).m, TranslateTransform.XProperty, (0, -2.6), (380, 0)); Keys(Part(0, 10, 10).m, TranslateTransform.YProperty, (0, 3), (380, 0));
+                            Keys(Part(4, 12, 8.7).m, TranslateTransform.YProperty, (0, 4.5), (120, 4.5), (540, 0));
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));

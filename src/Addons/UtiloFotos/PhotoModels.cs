@@ -271,5 +271,5 @@ namespace Utilo.Addons.Fotos
     static class Ids { public static string Novo() => Guid.NewGuid().ToString("N")[..12]; }
 
     /// <summary>Um momento guardado do projeto: só os valores das edições.</summary>
-    sealed class Versao { public string Id { get; init; } = Ids.Novo(); public string Nome { get; set; } public Composicao Estado { get; init; } public DateTime Quando { get; init; } = DateTime.Now; public bool Original { get; init; } }
+    sealed class Versao { public string Id { get; init; } = Ids.Novo(); public string Nome { get; set; } public Composicao Estado { get; set; } public DateTime Quando { get; init; } = DateTime.Now; public bool Original { get; init; } }
 }

@@ -48,9 +48,9 @@ namespace Utilo.Addons.Fotos
     sealed class CacheDeCamadas
     {
         readonly LinkedList<(Camada C, Vista V, int W, int H, bool Fino, string M, Azulejo A)> _v = new(); long _peso;
-        public Azulejo Achar(Camada c, Vista v, int w, int h, bool fino, string m) { for (var n = _v.First; n != null; n = n.Next) if (n.Value.V == v && n.Value.W == w && n.Value.H == h && (n.Value.Fino || !fino) && n.Value.M == m && n.Value.C.Equals(c)) { _v.Remove(n); _v.AddFirst(n); return n.Value.A; } return null; }
-        public void Guardar(Camada c, Vista v, int w, int h, bool fino, string m, Azulejo a) { _v.AddFirst((c, v, w, h, fino, m, a)); _peso += a.P.LongLength; while (_v.Count > 1 && _peso * 16 > 160L << 20) { _peso -= _v.Last.Value.A.P.LongLength; _v.RemoveLast(); } }
-        public void Limpar() { _v.Clear(); _peso = 0; }
+        public Azulejo Achar(Camada c, Vista v, int w, int h, bool fino, string m) { lock (_v) for (var n = _v.First; n != null; n = n.Next) if (n.Value.V == v && n.Value.W == w && n.Value.H == h && (n.Value.Fino || !fino) && n.Value.M == m && n.Value.C.Equals(c)) { _v.Remove(n); _v.AddFirst(n); return n.Value.A; } return null; }
+        public void Guardar(Camada c, Vista v, int w, int h, bool fino, string m, Azulejo a) { lock (_v) { _v.AddFirst((c, v, w, h, fino, m, a)); _peso += a.P.LongLength; while (_v.Count > 1 && _peso * 16 > 160L << 20) { _peso -= _v.Last.Value.A.P.LongLength; _v.RemoveLast(); } } }
+        public void Limpar() { lock (_v) { _v.Clear(); _peso = 0; } }
     }
 
     /// <summary>
