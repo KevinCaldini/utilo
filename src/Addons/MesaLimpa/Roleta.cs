@@ -19,7 +19,6 @@ namespace Utilo.Addons.MesaLimpa
     {
         static readonly Brush Fundo = Congelar(new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)));
         static readonly Brush FundoHover = Congelar(new SolidColorBrush(Color.FromArgb(0x22, 255, 255, 255)));
-        static readonly Brush Borda = Congelar(new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)));
         static readonly Brush Vizinho = Congelar(new SolidColorBrush(Color.FromRgb(0xB0, 0xB0, 0xB0)));
 
         readonly int _count;
@@ -39,7 +38,7 @@ namespace Utilo.Addons.MesaLimpa
             _count = count; _volta = volta;
             Width = 40; Height = 28;
             ClipToBounds = false;
-            _box = new Border { CornerRadius = new CornerRadius(8), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
+            _box = new Border { CornerRadius = new CornerRadius(8), Background = Fundo, Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
             var clip = new Grid { ClipToBounds = true };
             _txt = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1), RenderTransform = _rola };
             clip.Children.Add(_txt);

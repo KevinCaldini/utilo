@@ -104,7 +104,7 @@ namespace Utilo.Addons.Dispositivos
             acts.Children.Add(Ui.IconButton("\uE711", "Fechar todos os aparelhos", () => Gerente.FecharTodos()));
             _bar.Children.Add(acts);
             _badge = new TextBlock { FontFamily = Ui.Mono, FontSize = 11.5, Foreground = Tema.B("#A8A8A8"), VerticalAlignment = VerticalAlignment.Center };
-            var badge = new Border { CornerRadius = new CornerRadius(10), Background = Tema.B("#0FFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(9, 2, 9, 3), Child = _badge, VerticalAlignment = VerticalAlignment.Center };
+            var badge = new Border { CornerRadius = new CornerRadius(10), Background = Tema.B("#0FFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(9, 2, 9, 3), Child = _badge, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(badge, 2); _bar.Children.Add(badge);
             Grid.SetRow(_bar, 1); root.Children.Add(_bar);
 
@@ -146,7 +146,7 @@ namespace Utilo.Addons.Dispositivos
             warn.Margin = new Thickness(0, 0, 10, 0); warn.VerticalAlignment = VerticalAlignment.Top;
             ag.Children.Add(warn);
             Grid.SetColumn(_avisoText, 1); ag.Children.Add(_avisoText);
-            _aviso = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#1AFCE100", "#FFF4CE"), BorderBrush = Tema.B("#33FCE100", "#33000000"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 0, 8), Child = ag, Visibility = Visibility.Collapsed };
+            _aviso = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#1AFCE100", "#FFF4CE"), BorderBrush = Tema.B("#22FCE100", "#18000000"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 0, 8), Child = ag, Visibility = Visibility.Collapsed };
             page.Children.Add(_aviso);
 
             page.Children.Add(Section("Dispositivos salvos"));
@@ -238,31 +238,31 @@ namespace Utilo.Addons.Dispositivos
             sp.Children.Add(Ui.Glyph("\uE710", 20, Tema.B("#A8A8A8")));
             sp.Children.Add(new TextBlock { Text = "Criar dispositivo", FontSize = 12.5, Foreground = Tema.B("#A8A8A8"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
             // borda tracejada no lugar da borda comum
-            var dash = new System.Windows.Shapes.Rectangle { RadiusX = 8, RadiusY = 8, Stroke = Tema.B("#40FFFFFF"), StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false };
+            var dash = new System.Windows.Shapes.Rectangle { RadiusX = 8, RadiusY = 8, Contorno = Bordas.Tracejada, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false };
             var holder = new Grid();
             holder.Children.Add(dash);
             holder.Children.Add(sp);
             var b = Tile(holder);
             b.BorderThickness = new Thickness(0);
             b.Padding = new Thickness(0);
-            b.MouseEnter += (_, __) => dash.Stroke = Tema.Accent;
-            b.MouseLeave += (_, __) => dash.Stroke = Tema.B("#40FFFFFF");
+            b.MouseEnter += (_, __) => dash.Contorno = Bordas.Destaque;
+            b.MouseLeave += (_, __) => dash.Contorno = Bordas.Tracejada;
             b.MouseLeftButtonUp += (_, __) => Novo();
             return b;
         }
 
         Border Tile(UIElement child)
         {
-            var b = new Border
+            var b = new HoverBorder
             {
-                Height = CardSize, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8),
-                Background = Tema.B("#0DFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1),
+                AnimaBorda = true, Height = CardSize, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8),
+                Background = Tema.B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                 Padding = new Thickness(12, 11, 12, 10), Child = child, Cursor = Cursors.Hand
             };
             // sempre quadrado, na largura que a coluna der
             b.SizeChanged += (_, e) => { if (e.WidthChanged && e.NewSize.Width > 40 && Math.Abs(b.Height - e.NewSize.Width) > 0.5) b.Height = e.NewSize.Width; };
-            b.MouseEnter += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.Accent; global::Utilo.Addons.Hover.Fundo(b, Tema.B("#15FFFFFF")); };
-            b.MouseLeave += (_, __) => { if (b.BorderThickness.Left > 0) b.BorderBrush = Tema.B("#17FFFFFF"); global::Utilo.Addons.Hover.Fundo(b, Tema.B("#0DFFFFFF")); };
+            b.MouseEnter += (_, __) => { if (b.BorderThickness.Left > 0) b.Borda = Bordas.Destaque; b.Background = Tema.B("#15FFFFFF"); };
+            b.MouseLeave += (_, __) => { if (b.BorderThickness.Left > 0) b.Borda = Bordas.Cartao; b.Background = Tema.B("#0DFFFFFF"); };
             return b;
         }
 
@@ -315,7 +315,7 @@ namespace Utilo.Addons.Dispositivos
             var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
 
             // resumo: miniatura, nome, aparelho e estado, com um único botão neutro
-            var head = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#0DFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(12) };
+            var head = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(12) };
             var hg = new Grid();
             hg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             hg.ColumnDefinitions.Add(new ColumnDefinition());

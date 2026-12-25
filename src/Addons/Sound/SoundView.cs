@@ -99,7 +99,7 @@ namespace Utilo.Addons.Sound
             // duas camadas, como lá: o fundo de cartão e, por cima, o véu do cabeçalho com a linha fina embaixo. Os cantos quem
             // arredonda é a janela
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
-            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Height = Tokens.BarraDoTopo, VerticalAlignment = VerticalAlignment.Top, Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- barra lateral e páginas ----

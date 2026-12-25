@@ -23,7 +23,6 @@ namespace Utilo.Addons
         static readonly CultureInfo PtBr = new("pt-BR");
         static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         static readonly Brush Fundo = Tokens.Pincel(Color.FromRgb(0x2C, 0x2C, 0x2C));
-        static readonly Brush Borda = Tokens.Pincel(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
         static readonly Brush Acento = Tokens.Pincel(Tokens.Acento);
         static readonly Brush AcentoHover = Tokens.Pincel(Tokens.AcentoHover);
         static readonly Brush Hover = Tokens.Pincel(Tokens.CartaoHover);
@@ -60,7 +59,7 @@ namespace Utilo.Addons
             _botao = botao; _texto = texto; _dias = diasComRegistro;
             var caixa = new Border
             {
-                CornerRadius = new CornerRadius(8), Background = Fundo, BorderBrush = Borda, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Background = Fundo, Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 Padding = new Thickness(4), Width = 268, Child = _palco
             };
             _palco.Children.Add(_lista);
@@ -132,7 +131,7 @@ namespace Utilo.Addons
             Opcao("7", "Últimos 7 dias", hoje.AddDays(-6), null);
             Opcao("15", "Últimos 15 dias", hoje.AddDays(-14), null);
             Opcao("30", "Últimos 30 dias", hoje.AddDays(-29), null);
-            _lista.Children.Add(new Border { Height = 1, Background = Tokens.Pincel(Tokens.Divisor), Margin = new Thickness(8, 4, 8, 4) });
+            _lista.Children.Add(new Border { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(8, 4, 8, 4) });
             var escolher = new RadioButton { GroupName = "Utilo.FiltroDeData", IsChecked = _preset == "dia" };
             escolher.SetResourceReference(FrameworkElement.StyleProperty, "OptionRow");
             var g = new Grid();

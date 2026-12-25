@@ -28,5 +28,6 @@
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
   </ItemGroup>
 </Project>

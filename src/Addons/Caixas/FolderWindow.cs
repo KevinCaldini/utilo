@@ -259,7 +259,7 @@ namespace Utilo.Addons.Caixas
             double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
             byte a = lum > 0.8 ? (byte)0x2A : lum < 0.25 ? (byte)0x70 : (byte)0x5C;
             _tile.Background = new LinearGradientBrush(Color.FromArgb((byte)Math.Min(255, a + 0x10), c.R, c.G, c.B), Color.FromArgb(a, c.R, c.G, c.B), 90);
-            _tile.BorderBrush = new LinearGradientBrush(Color.FromArgb(0x48, 255, 255, 255), Color.FromArgb(0x16, 255, 255, 255), 90);
+            _tile.BorderBrush = new LinearGradientBrush(Color.FromArgb(0x2C, 255, 255, 255), Color.FromArgb(0x12, 255, 255, 255), 90);
             _label.Text = _halo.Text = Box.Name;
             _label.Visibility = _halo.Visibility = Box.HideName ? Visibility.Hidden : Visibility.Visible;
             Title = Box.Name;
@@ -485,7 +485,7 @@ namespace Utilo.Addons.Caixas
                 {
                     Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
                     Background = new SolidColorBrush(on ? Color.FromArgb(0x30, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x10, 255, 255, 255)),
-                    BorderBrush = new SolidColorBrush(on ? Color.FromArgb(0x90, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x18, 255, 255, 255)), BorderThickness = new Thickness(1),
+                    Borda = on ? Bordas.Escolhida : Bordas.Cartao, BorderThickness = new Thickness(1),
                     Child = new TextBlock { Text = sz + " × " + sz, FontSize = 13, Foreground = Brushes.White }
                 };
                 int v = sz;
@@ -496,17 +496,19 @@ namespace Utilo.Addons.Caixas
             list.Children.Add(Sep());
             list.Children.Add(new TextBlock { Text = "Cor", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(10, 4, 0, 6) });
             var colors = new WrapPanel { Margin = new Thickness(10, 0, 6, 6), MaxWidth = 230 };
+            static void Escolher(Border o) { o.Borda = Bordas.Escolhida; o.BorderThickness = new Thickness(2); }
             foreach (var (hex, name) in Palette)
             {
                 var c = Parse(hex);
                 var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = ThemeKit.Fixa(new SolidColorBrush(c)), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
-                    BorderThickness = new Thickness(2), BorderBrush = string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase) ? new SolidColorBrush(Accent) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)) };
+                    BorderThickness = new Thickness(1) };
+                if (string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase)) Escolher(dot); else dot.Borda = Bordas.Destaque;
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) =>
                 {
                     Box.Color = h; Entry.Changed(Box); Paint();
-                    foreach (Border o in colors.Children) o.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255));
-                    dot.BorderBrush = new SolidColorBrush(Accent);
+                    foreach (Border o in colors.Children) { o.Borda = Bordas.Destaque; o.BorderThickness = new Thickness(1); }
+                    Escolher(dot);
                 };
                 colors.Children.Add(dot);
             }
@@ -528,7 +530,7 @@ namespace Utilo.Addons.Caixas
             var box = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2C)), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), Child = list
+                Borda = Bordas.Janela, Child = list
             };
             TextElement.SetFontFamily(box, FontFamily);
             pop.Child = box;
@@ -546,7 +548,7 @@ namespace Utilo.Addons.Caixas
             Entry.Evict();
         }
 
-        static Border Sep() => new() { Height = 1, Margin = new Thickness(4), Background = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)) };
+        static Border Sep() => new() { Height = 1, Margin = new Thickness(4), Risco = Bordas.Divisor };
 
         static Border MenuRow(string glyph, string text, Action act)
         {

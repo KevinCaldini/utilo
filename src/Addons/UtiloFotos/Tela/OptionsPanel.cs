@@ -23,7 +23,7 @@ namespace Utilo.Addons.Fotos
 
         public OptionsPanel(UtiloFotosViewModel m, LayerThumbs minis)
         {
-            _m = m; _minis = minis; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            _m = m; _minis = minis; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) }); g.RowDefinitions.Add(new RowDefinition()); g.Children.Add(_titulo); g.Children.Add(Kit.Em(_dentro, 0, 1)); Child = g;
             _m.Escolheu += Atualizar; _m.Mudou += _ => Atualizar(); _minis.Chegou += id => { if (id == _m.CamadaId) Contar(); }; Atualizar();
         }

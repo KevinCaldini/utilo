@@ -39,7 +39,7 @@ namespace Utilo.Addons.Clima
             Monte = m;
             var a = new SolidColorBrush(Color.FromArgb(150, 80, 165, 235)); a.Freeze();
             Agua = a;
-            Contorno = new Pen(new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)), 1); Contorno.Freeze();
+            Contorno = new Pen(new SolidColorBrush(Color.FromArgb(0x1A, 255, 255, 255)), 1); Contorno.Freeze();
             Inclina.Freeze();
         }
 

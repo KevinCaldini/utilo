@@ -72,7 +72,7 @@ namespace Utilo.Addons.Docs
             var img = new Image { Source = a.Tela, Stretch = Stretch.Uniform, MaxHeight = 52, Margin = new Thickness(12, 8, 12, 8), HorizontalAlignment = HorizontalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             var papel = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Height = 70, Background = Brushes.White, Child = img, Cursor = Cursors.Hand };
-            Cores.Pintar(papel, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(papel, Border.BorderBrushProperty, Bordas.Janela);
             var normal = new Grid(); var pergunta = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
             var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lixeira, 12), "Excluir", () => { normal.Visibility = Visibility.Collapsed; pergunta.Visibility = Visibility.Visible; }); x.Width = x.Height = 26;
             // em cima do papel, que é sempre branco, o botão tem fundo próprio

@@ -14,7 +14,7 @@
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Background" Value="#0FFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#17FFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Utilo.Borda.Cartao}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,11,14,12"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
@@ -74,7 +74,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -167,7 +167,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <Grid Width="40" Height="20">
-                            <u:HoverBorder x:Name="Track" CornerRadius="10" Background="Transparent" BorderBrush="#9A9A9A" BorderThickness="1"/>
+                            <u:HoverBorder x:Name="Track" CornerRadius="10" Background="Transparent" BorderBrush="{DynamicResource Utilo.Borda.Controle}" BorderThickness="1"/>
                             <Ellipse x:Name="Knob" Width="12" Height="12" Fill="#CFCFCF" HorizontalAlignment="Left" Margin="4,0,0,0"/>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -222,7 +222,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#F2F2F2" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -402,7 +402,7 @@
 
 
                 <!-- rodapé da lista -->
-                <Border Grid.Row="2" Background="#26000000" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0"
+                <Border Grid.Row="2" Background="#26000000" BorderBrush="{DynamicResource Utilo.Borda.Divisor}" BorderThickness="0,1,0,0"
                         Visibility="{Binding FooterVisibility}">
                     <Grid Margin="10,8">
                         <Button Style="{StaticResource FooterLink}" Content="Abrir Gerenciador de Tarefas" HorizontalAlignment="Left" Click="OnTaskManager"/>

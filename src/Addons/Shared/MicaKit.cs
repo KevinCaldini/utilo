@@ -209,7 +209,7 @@ namespace Utilo.Addons
         public static Border Card(UIElement child) => new()
         {
             CornerRadius = Tokens.Raio, Background = new SolidColorBrush(Map(Tokens.Cartao)),
-            BorderBrush = new SolidColorBrush(Map(Tokens.CartaoBorda)), BorderThickness = new Thickness(1),
+            Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
             Padding = new Thickness(16, 12, 16, 12), Child = child, Margin = new Thickness(0, 0, 0, 6)
         };
 
@@ -247,7 +247,7 @@ namespace Utilo.Addons
         {
             var b = new Border
             {
-                Background = B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 8), BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1),
+                Background = B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 8), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = text, Foreground = B("#FFFFFF"), FontSize = 12 },
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20), IsHitTestVisible = false
             };

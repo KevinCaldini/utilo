@@ -41,7 +41,6 @@ namespace Utilo.Addons
             var bgc = light ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C);
             var fg = new SolidColorBrush(light ? Color.FromRgb(0x2B, 0x2B, 0x2B) : Color.FromRgb(0xF2, 0xF2, 0xF2));
             var hover = new SolidColorBrush(light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x14, 255, 255, 255));
-            var line = new SolidColorBrush(light ? Color.FromArgb(0x14, 0, 0, 0) : Color.FromArgb(0x1A, 255, 255, 255));
 
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; SizeToContent = SizeToContent.WidthAndHeight; UseLayoutRounding = true;
@@ -51,7 +50,7 @@ namespace Utilo.Addons
             var list = new StackPanel { Margin = new Thickness(4, 3, 4, 3) };
             foreach (var it in items)
             {
-                if (it.Separator) { list.Children.Add(new Border { Height = 1, Background = line, Margin = new Thickness(-4, 3, -4, 3) }); continue; }
+                if (it.Separator) { list.Children.Add(new Border { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(-4, 3, -4, 3) }); continue; }
                 var row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
@@ -68,7 +67,7 @@ namespace Utilo.Addons
             _box = new Border
             {
                 Background = new SolidColorBrush(bgc), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1F, 0, 0, 0) : Color.FromArgb(0x24, 255, 255, 255)),
+                Borda = Bordas.Janela,
                 Child = list, Margin = new Thickness(0, 0, 0, Sobe), MinWidth = 150, RenderTransform = _shift, Opacity = 0
             };
             Content = _box;

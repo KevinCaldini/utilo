@@ -49,7 +49,7 @@ namespace Utilo.Addons.Pdf
             for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0); direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             cab.Children.Add(_configurar); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
             // a janela é transparente nos cantos: o que chega até eles acompanha a curva
-            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Child = faixa, CornerRadius = new CornerRadius(8, 8, 0, 0) }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- as três colunas, com 8 px dos quatro lados e entre os cartões; a gaveta passa por cima ----

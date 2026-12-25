@@ -192,12 +192,10 @@ namespace Utilo.Addons.Cursores
             var body = new StackPanel();
             body.Children.Add(Stage(row, Painter.Effective(s.Id, pal)));
             body.Children.Add(new TextBlock { Text = s.Name, FontSize = 12.5, Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-            var accent = Hex("#4CC2FF");
-            var idle = Hex("#17FFFFFF");
             var tile = new Border
             {
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 8, 9), Margin = new Thickness(3), Cursor = Cursors.Hand, Child = body,
-                Background = Hex("#0FFFFFFF"), BorderBrush = on ? accent : idle, BorderThickness = new Thickness(on ? 1.5 : 1),
+                Background = Hex("#0FFFFFFF"), Borda = on ? Bordas.Escolhida : Bordas.Cartao, BorderThickness = new Thickness(on ? 1.5 : 1),
             };
             tile.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(tile, Hex("#17FFFFFF"));
             tile.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(tile, Hex("#0FFFFFFF"));
@@ -239,7 +237,7 @@ namespace Utilo.Addons.Cursores
                     grid.ToolTip = "Guardar a cor atual";
                     grid.Children.Add(new Ellipse
                     {
-                        Width = 30, Height = 30, Stroke = Hex("#40FFFFFF"), StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 2.5, 2.5 },
+                        Width = 30, Height = 30, Contorno = Bordas.Tracejada, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 2.5, 2.5 },
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     });
                     grid.Children.Add(Glyph("\uE710", 11));
@@ -262,7 +260,7 @@ namespace Utilo.Addons.Cursores
                     // x pequeno no canto (aparece ao passar o mouse) tira a favorita
                     var x = new Border
                     {
-                        Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Hex("#3A3F47"), BorderBrush = Hex("#30FFFFFF"), BorderThickness = new Thickness(1),
+                        Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Hex("#3A3F47"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, Child = Glyph("\uE711", 7),
                     };
                     x.MouseLeftButtonUp += (_, e) => { e.Handled = true; c.Favorites[slot] = null; Changed(); };
@@ -286,7 +284,7 @@ namespace Utilo.Addons.Cursores
                 var b = new Border
                 {
                     Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Hex(h), Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand,
-                    BorderBrush = on ? Hex("#4CC2FF") : Hex("#30FFFFFF"), BorderThickness = new Thickness(on ? 2 : 1),
+                    Borda = on ? Bordas.Escolhida : Bordas.Destaque, BorderThickness = new Thickness(on ? 2 : 1),
                 };
                 b.MouseLeftButtonUp += (_, __) => pick(h);
                 row.Children.Add(b);
@@ -357,7 +355,7 @@ namespace Utilo.Addons.Cursores
             return rb;
         }
 
-        static FrameworkElement Swatch(Brush b) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = ThemeKit.Fixa(b), BorderBrush = Hex("#40FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        static FrameworkElement Swatch(Brush b) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = ThemeKit.Fixa(b), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
 
         static Border Card(UIElement child)
         {

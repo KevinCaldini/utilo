@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Utilo.Addons;
 
 namespace Utilo
 {
@@ -140,7 +141,7 @@ namespace Utilo
             inner = new Grid();
             poster = Poster(a, glyph);
             inner.Children.Add(poster);
-            var frame = new Border { CornerRadius = new CornerRadius(8), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            var frame = new Border { CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
             var i = inner;
             frame.SizeChanged += (_, e) => i.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
             if (play) AddPlay(frame, inner);
@@ -152,7 +153,7 @@ namespace Utilo
             var veil = new Border { Background = Ui.Fixed("#40000000") };
             var circle = new Border
             {
-                Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.Fixed("#B0202020"), BorderBrush = Ui.Fixed("#40FFFFFF"), BorderThickness = new Thickness(1),
+                Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.Fixed("#B0202020"), BorderBrush = Ui.Fixed("#2CFFFFFF"), BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = "\uF5B0", FontFamily = Ui.IconFont, FontSize = 16, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) },
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(0.85, 0.85)
@@ -293,7 +294,7 @@ namespace Utilo
 
             var box = new Border
             {
-                Width = w, CornerRadius = new CornerRadius(10), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
+                Width = w, CornerRadius = new CornerRadius(10), Background = Ui.B("#2B2B2B"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Child = new StackPanel { Children = { videoGrid, info } }
             };
@@ -411,24 +412,14 @@ namespace Utilo
                 Grid.SetColumn(right, 1); g.Children.Add(right);
 
                 // a mesma superfície de vidro e a mesma borda fina dos cards das categorias (Ui.Card), com o mesmo hover suave
-                var bg = new SolidColorBrush(Color.FromArgb(0x0D, 255, 255, 255));
-                var bd = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
-                var card = new Border
+                Brush parado = Ui.B("#0DFFFFFF"), claro = Ui.B("#17FFFFFF");
+                var card = new HoverBorder
                 {
-                    Height = CardH, CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1),
+                    Height = CardH, CornerRadius = new CornerRadius(8), AnimaBorda = true, Background = parado, Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                     Child = g, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand
                 };
-                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                card.MouseEnter += (_, __) =>
-                {
-                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x17, 255, 255, 255), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
-                    bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x3A, 0x4C, 0xC2, 0xFF), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
-                };
-                card.MouseLeave += (_, __) =>
-                {
-                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0D, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-                    bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x16, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-                };
+                card.MouseEnter += (_, __) => { card.Background = claro; card.Borda = Bordas.Destaque; };
+                card.MouseLeave += (_, __) => { card.Background = parado; card.Borda = Bordas.Cartao; };
                 var s = new ScaleTransform(1, 1); var t = new TranslateTransform();
                 card.RenderTransformOrigin = new Point(0.5, 0.5);
                 card.RenderTransform = new TransformGroup { Children = { s, t } };

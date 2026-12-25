@@ -47,7 +47,7 @@ namespace Utilo.Addons.Microfone
                 <Thumb Width='20' Height='20' Focusable='False'>
                   <Thumb.Template><ControlTemplate TargetType='Thumb'>
                     <Grid>
-                      <Ellipse Fill='#454545' Stroke='#505050' StrokeThickness='1'/>
+                      <Ellipse Fill='#454545' Stroke='{DynamicResource Utilo.Borda.Cartao}' StrokeThickness='1'/>
                       <Ellipse x:Name='Dot' Width='10' Height='10' Fill='{StaticResource Accent}'/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -78,7 +78,7 @@ namespace Utilo.Addons.Microfone
       <Setter Property='Focusable' Value='False'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='{TemplateBinding Background}' BorderBrush='#12FFFFFF' BorderThickness='1' Margin='0,0,0,4'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='{TemplateBinding Background}' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Margin='0,0,0,4'>
             <Grid>
               <Border x:Name='Mark' Width='3' Height='16' CornerRadius='1.5' Background='{StaticResource Accent}' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='-1,0,0,0' Visibility='{TemplateBinding Tag}'/>
               <ContentPresenter Margin='13,10,12,11'/>
@@ -109,7 +109,7 @@ namespace Utilo.Addons.Microfone
         </Grid>
 
         <!-- volume e nível da voz -->
-        <Border Margin='12,0,12,0' CornerRadius='8' Background='#0DFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Padding='12,10,14,12'>
+        <Border Margin='12,0,12,0' CornerRadius='8' Background='#0DFFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='12,10,14,12'>
           <StackPanel>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>

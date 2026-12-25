@@ -24,7 +24,7 @@ namespace Utilo.Addons.Sound
         {
             _t = new TranslateTransform(_fora = esquerda ? -Largo : Largo, 0);
             Width = Largo; HorizontalAlignment = esquerda ? HorizontalAlignment.Left : HorizontalAlignment.Right; Visibility = Visibility.Collapsed;
-            Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             BorderThickness = new Thickness(esquerda ? 0 : 1, 1, esquerda ? 1 : 0, 0); CornerRadius = new CornerRadius(esquerda ? 0 : 8, esquerda ? 8 : 0, 0, 0);
             RenderTransform = _t;
         }

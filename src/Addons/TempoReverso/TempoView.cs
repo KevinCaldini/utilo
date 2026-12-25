@@ -188,7 +188,7 @@ namespace Utilo.Addons.TempoReverso
             var tile = new Border
             {
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, col.R, col.G, col.B)), BorderThickness = new Thickness(1), Child = icon
+                Background = new SolidColorBrush(Color.FromArgb(0x22, col.R, col.G, col.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, col.R, col.G, col.B)), BorderThickness = new Thickness(1), Child = icon
             };
             var d = new DockPanel();
             var time = new TextBlock { Text = Ago(e.Time), FontSize = 11.5, Foreground = U.B("#8A8A8A"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };

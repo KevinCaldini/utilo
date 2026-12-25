@@ -12,12 +12,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid Background="Transparent">
-                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                         <Border x:Name="Marca" Width="3" CornerRadius="1.5" Background="#4CC2FF" HorizontalAlignment="Left" Margin="0,10,0,10" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#58FFFFFF"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Utilo.Borda.Destaque}"/></Trigger>
                         <Trigger Property="Tag" Value="on">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/>
                             <Setter TargetName="Marca" Property="Opacity" Value="1"/>
@@ -38,11 +38,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#58FFFFFF"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Utilo.Borda.Destaque}"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/>
@@ -97,7 +97,7 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid>
-                                                <Ellipse Fill="#454545" Stroke="#24FFFFFF" StrokeThickness="1"/>
+                                                <Ellipse Fill="#454545" Stroke="{DynamicResource Utilo.Borda.Cartao}" StrokeThickness="1"/>
                                                 <Ellipse x:Name="Miolo" Fill="#E2E2E2" Width="10" Height="10" RenderTransformOrigin="0.5,0.5"><Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform></Ellipse>
                                             </Grid>
                                             <ControlTemplate.Triggers>

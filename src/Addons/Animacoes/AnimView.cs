@@ -219,7 +219,7 @@ namespace Utilo.Addons.Animacoes
             var card = new Border
             {
                 CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-                Background = normal.Clone(), BorderBrush = new SolidColorBrush(Tokens.CartaoBorda),
+                Background = normal.Clone(), Borda = Bordas.Cartao,
                 Padding = new Thickness(10, 10, 14, 10), Margin = Tokens.CartaoMargem,
             };
             var grid = new Grid();

@@ -29,7 +29,7 @@ namespace Utilo.Addons.Pdf
         public DrawersPanel(UtiloPdfViewModel m)
         {
             _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _captura = UtiloPdfTooltips.Capturar(Peca3("\uEF3C", "Capturar fonte", v => _m.Capturar(v)));
             _proteger = UtiloPdfTooltips.Proteger(Linha("Proteger", () => Proteger?.Invoke(), "\uE72E")); _comprimir = UtiloPdfTooltips.Comprimir(Linha("Comprimir", MenuDeComprimir, "\uE73F")); _fundo = UtiloPdfTooltips.Fundo(Linha("Fundo / Marca d'água", () => Fundo?.Invoke(), "\uE7B8"));
 
@@ -56,7 +56,7 @@ namespace Utilo.Addons.Pdf
         // ---------------- gavetas ----------------
 
         /// <summary>O contorno com o mouse em cima; o mesmo da LinhaDeCamada.</summary>
-        static readonly Color NoHover = Color.FromArgb(0x58, 0xFF, 0xFF, 0xFF);
+        const string NoHover = Bordas.Destaque;
 
         static UIElement Gaveta(string nome, bool aberta, FrameworkElement dentro, Action abriu = null)
         {
@@ -73,8 +73,8 @@ namespace Utilo.Addons.Pdf
                 corpo.BeginAnimation(HeightProperty, a);
             };
             // o contorno é uma peça à parte, por cima, e é só ele que clareia com o mouse no título
-            var risco = new HoverBorder { AnimaBorda = true, CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, Border.BorderBrushProperty, Tokens.CartaoBorda);
-            topo.MouseEnter += (_, __) => Cores.Pintar(risco, Border.BorderBrushProperty, NoHover); topo.MouseLeave += (_, __) => Cores.Pintar(risco, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            var risco = new HoverBorder { AnimaBorda = true, CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, Border.BorderBrushProperty, Bordas.Cartao);
+            topo.MouseEnter += (_, __) => Cores.Pintar(risco, Border.BorderBrushProperty, NoHover); topo.MouseLeave += (_, __) => Cores.Pintar(risco, Border.BorderBrushProperty, Bordas.Cartao);
             var c = new Border { CornerRadius = Tokens.Raio, Margin = new Thickness(0, 0, 0, Tokens.Respiro), Child = new Grid { Children = { new StackPanel { Children = { topo, corpo } }, risco } } };
             Cores.Pintar(c, Border.BackgroundProperty, Tokens.Cartao); return c;
         }
@@ -136,7 +136,7 @@ namespace Utilo.Addons.Pdf
         Grid Papel(Assinatura a)
         {
             var img = new Image { Source = a.Tela, Stretch = Stretch.Uniform, MaxHeight = 42, Margin = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Center }; RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            var papel = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Height = 56, Background = Brushes.White, Child = img, Cursor = Cursors.Hand, ToolTip = "Pôr nesta página" }; Cores.Pintar(papel, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var papel = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Height = 56, Background = Brushes.White, Child = img, Cursor = Cursors.Hand, ToolTip = "Pôr nesta página" }; Cores.Pintar(papel, BorderBrushProperty, Bordas.Janela);
             papel.MouseEnter += (_, __) => Hover.Fundo(papel, SignPanel.PapelNoHover); papel.MouseLeave += (_, __) => Hover.Fundo(papel, Brushes.White); papel.MouseLeftButtonUp += (_, e) => { e.Handled = true; Assinar?.Invoke(a); };
             var g = new Grid { Margin = new Thickness(0, 0, 0, Tokens.Respiro) }; bool certeza = false; TextBlock diz = null; Button x = null;
             x = Kit.Botao("PilulaCurta", diz = new TextBlock { Text = Icone.Lixeira, FontFamily = Icone.Fonte, FontSize = 12 }, "Excluir assinatura", () =>

@@ -82,7 +82,6 @@ namespace Utilo.Addons.Dispositivos
                 surface.Background = new SolidColorBrush(light
                     ? (acrylic ? Color.FromArgb(0xE0, 0xF3, 0xF3, 0xF3) : Color.FromRgb(0xF3, 0xF3, 0xF3))
                     : (acrylic ? Tokens.Superficie : Tokens.SuperficieSolida));
-                if (surface.Child is Grid g && g.Children[^1] is Border risco) risco.BorderBrush = Tema.B("#30FFFFFF");
             }
             try { Native.Dwm(_panel.Handle, 20, light ? 0 : 1); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }

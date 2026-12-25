@@ -60,7 +60,7 @@ namespace Utilo.Addons.ContaGotas
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
             root.ColumnDefinitions.Add(new ColumnDefinition());
             var railScroll = new ScrollViewer { Content = _rail, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            var railBox = new Border { Background = K.B("#0AFFFFFF"), BorderBrush = K.B("#12FFFFFF"), BorderThickness = new Thickness(0, 0, 1, 0), Child = railScroll };
+            var railBox = new Border { Background = K.B("#0AFFFFFF"), Borda = Bordas.Divisor, BorderThickness = new Thickness(0, 0, 1, 0), Child = railScroll };
             root.Children.Add(railBox);
 
             var main = new Grid();
@@ -194,7 +194,7 @@ namespace Utilo.Addons.ContaGotas
                 _targets.Add((b, f));
                 _rail.Children.Add(b);
             }
-            var plus = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), BorderBrush = K.B("#40FFFFFF"), BorderThickness = new Thickness(1.2), Child = K.Icon("\uE710", 12, "#C8C8C8") };
+            var plus = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Child = K.Icon("\uE710", 12, "#C8C8C8") };
             var add = RailButton(plus, "Nova pasta", false);
             add.MouseLeftButtonUp += (_, __) => { GoRail("home", null); NewFolder(null); };
             _rail.Children.Add(add);
@@ -220,7 +220,7 @@ namespace Utilo.Addons.ContaGotas
             };
             WindowChrome.SetIsHitTestVisibleInChrome(b, true); // o primeiro botão fica na altura da barra de título
             var idle = ring.Color;
-            b.MouseEnter += (_, __) => { if (!selected) ring.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x40, 255, 255, 255), TimeSpan.FromMilliseconds(110))); };
+            b.MouseEnter += (_, __) => { if (!selected) ring.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x2C, 255, 255, 255), TimeSpan.FromMilliseconds(110))); };
             b.MouseLeave += (_, __) => { if (!selected) ring.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(idle, TimeSpan.FromMilliseconds(200))); };
             b.Tag = ring;
             return b;
@@ -231,7 +231,7 @@ namespace Utilo.Addons.ContaGotas
         {
             var cols = Store.ColorsIn(f.Id).Take(4).Select(c => Rgb.Parse(c.Hex)).ToList();
             if (cols.Count == 0)
-                return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderBrush = K.B("#50FFC83D"), BorderThickness = new Thickness(1.2), Child = K.Icon("\uE8B7", 13, "#FFC83D") };
+                return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderBrush = K.B("#40FFC83D"), BorderThickness = new Thickness(1), Child = K.Icon("\uE8B7", 13, "#FFC83D") };
             var canvas = new Canvas { Width = size, Height = size, Clip = new EllipseGeometry(new Point(size / 2, size / 2), size / 2, size / 2) };
             double r = size / 2, step = 360.0 / cols.Count;
             for (int i = 0; i < cols.Count; i++)
@@ -247,7 +247,7 @@ namespace Utilo.Addons.ContaGotas
                 });
                 canvas.Children.Add(new Path { Data = g, Fill = ThemeKit.Fixa(new SolidColorBrush(cols[i].Wpf)) });
             }
-            canvas.Children.Add(new Ellipse { Width = size, Height = size, Stroke = K.B("#30FFFFFF"), StrokeThickness = 1 });
+            canvas.Children.Add(new Ellipse { Width = size, Height = size, Contorno = Bordas.Destaque, StrokeThickness = 1 });
             return canvas;
         }
 
@@ -344,7 +344,7 @@ namespace Utilo.Addons.ContaGotas
             dock.Children.Add(head);
             if (bottom != null)
             {
-                var bar = new Border { BorderBrush = K.B("#12FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10, 16, 12), Child = bottom };
+                var bar = new Border { Borda = Bordas.Divisor, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10, 16, 12), Child = bottom };
                 DockPanel.SetDock(bar, Dock.Bottom);
                 dock.Children.Add(bar);
             }
@@ -377,7 +377,7 @@ namespace Utilo.Addons.ContaGotas
 
             if (_current is not Rgb current)
             {
-                sp.Children.Add(new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(36), BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 60, 0, 14), Child = K.Glyph(Eyedropper, K.B("#80FFFFFF"), 30) });
+                sp.Children.Add(new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(36), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Margin = new Thickness(0, 60, 0, 14), Child = K.Glyph(Eyedropper, K.B("#80FFFFFF"), 30) });
                 sp.Children.Add(new TextBlock { Text = "Nenhuma cor ainda", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
                 var go = K.Pill("Capturar cor", "accent", (_, __) => PickRequested?.Invoke(false));
                 go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 16, 0, 0);
@@ -395,7 +395,8 @@ namespace Utilo.Addons.ContaGotas
             {
                 var c = Rgb.Parse(r.Hex);
                 bool on = c.Hex == current.Hex;
-                var dot = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)), BorderBrush = on ? K.B("#F2F2F2") : K.B("#30FFFFFF"), BorderThickness = new Thickness(on ? 2 : 1), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, ToolTip = c.Hex + "  ·  " + ColorMath.Name(c) };
+                var dot = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)), Borda = Bordas.Destaque, BorderThickness = new Thickness(on ? 2 : 1), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, ToolTip = c.Hex + "  ·  " + ColorMath.Name(c) };
+                if (on) dot.BorderBrush = K.B("#F2F2F2");
                 dot.MouseLeftButtonUp += (_, __) => { if (_justDragged) return; _current = c; Go("home", null, null, false); };
                 ColorSource(dot, () => c, null);
                 row.Children.Add(dot);
@@ -426,7 +427,7 @@ namespace Utilo.Addons.ContaGotas
 
             var name = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"), TextTrimming = TextTrimming.CharacterEllipsis };
             var hex = new TextBlock { FontSize = 13, FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 2, 0, 0) };
-            var chip = new Border { Height = 132, CornerRadius = new CornerRadius(12), BorderBrush = K.B("#24FFFFFF"), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = "Arraste até uma pasta para guardar" };
+            var chip = new Border { Height = 132, CornerRadius = new CornerRadius(12), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = "Arraste até uma pasta para guardar" };
             chip.Child = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 14), Children = { name, hex } };
             void Paint()
             {
@@ -447,13 +448,13 @@ namespace Utilo.Addons.ContaGotas
             for (int i = -3; i <= 3; i++)
             {
                 var shade = ColorMath.Shade(main, i);
-                var d = new Border { Width = i == 0 ? 30 : 24, Height = i == 0 ? 30 : 24, CornerRadius = new CornerRadius(i == 0 ? 15 : 12), Background = ThemeKit.Fixa(new SolidColorBrush(shade.Wpf)), BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = shade.Hex, HorizontalAlignment = HorizontalAlignment.Center };
+                var d = new Border { Width = i == 0 ? 30 : 24, Height = i == 0 ? 30 : 24, CornerRadius = new CornerRadius(i == 0 ? 15 : 12), Background = ThemeKit.Fixa(new SolidColorBrush(shade.Wpf)), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = shade.Hex, HorizontalAlignment = HorizontalAlignment.Center };
                 int step = i;
                 d.MouseLeftButtonUp += (_, __) =>
                 {
                     if (_justDragged) return;
                     current = ColorMath.Shade(main, step);
-                    foreach (var x in dropEls) { x.BorderBrush = K.B("#30FFFFFF"); x.BorderThickness = new Thickness(1); }
+                    foreach (var x in dropEls) { x.Borda = Bordas.Destaque; x.BorderThickness = new Thickness(1); }
                     d.BorderBrush = K.B("#F2F2F2"); d.BorderThickness = new Thickness(2);
                     changed?.Invoke(current);
                     Paint(); Fill();
@@ -466,7 +467,7 @@ namespace Utilo.Addons.ContaGotas
             sp.Children.Add(drops);
 
             // abas em pílula
-            var tabs = new Border { CornerRadius = new CornerRadius(16), Background = K.B("#0DFFFFFF"), BorderBrush = K.B("#14FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 10) };
+            var tabs = new Border { CornerRadius = new CornerRadius(16), Background = K.B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 10) };
             var tabRow = new StackPanel { Orientation = Orientation.Horizontal };
             tabs.Child = tabRow;
             var tabButtons = new List<(string, Border, TextBlock)>();
@@ -550,7 +551,7 @@ namespace Utilo.Addons.ContaGotas
                         AllowsTransparency = true, Placement = PlacementMode.Relative, PlacementTarget = this, IsHitTestVisible = false,
                         Child = new Border
                         {
-                            Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)), BorderBrush = K.B("#60FFFFFF"), BorderThickness = new Thickness(1.5), Margin = new Thickness(3),      // para a inclinação não ser cortada
+                            Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Margin = new Thickness(3),      // para a inclinação não ser cortada
                             RenderTransform = new RotateTransform(-6, 17, 17)
                         }
                     };
@@ -643,7 +644,7 @@ namespace Utilo.Addons.ContaGotas
             }
             pop.Child = new Border
             {
-                Background = K.B("#2C2C2C"), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = K.B("#30FFFFFF"),
+                Background = K.B("#2C2C2C"), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Borda = Bordas.Janela,
                 Child = new ScrollViewer { Content = list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Style = (Style)TryFindResource("OverlayScroll") },
             };
             ((Border)pop.Child).SetValue(TextElement.FontFamilyProperty, FontFamily);
@@ -732,7 +733,7 @@ namespace Utilo.Addons.ContaGotas
         {
             var c = Rgb.Parse(sc.Hex);
             var sp = new StackPanel();
-            sp.Children.Add(new Border { Height = 52, CornerRadius = new CornerRadius(8), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)), BorderBrush = K.B("#30FFFFFF"), BorderThickness = new Thickness(1) });
+            sp.Children.Add(new Border { Height = 52, CornerRadius = new CornerRadius(8), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)), Borda = Bordas.Destaque, BorderThickness = new Thickness(1) });
             sp.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(sc.Title) ? ColorMath.Name(c) : sc.Title, FontSize = 12, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             sp.Children.Add(new TextBlock { Text = c.Hex, FontSize = 11, Foreground = K.B("#9A9A9A"), Margin = new Thickness(2, 1, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") });
             var card = K.Card(sp, true, new Thickness(6));
@@ -946,7 +947,7 @@ namespace Utilo.Addons.ContaGotas
             return new Border
             {
                 Width = size, Height = size, CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(Color.FromArgb(0x22, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x48, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromArgb(0x22, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
                 Child = Glyph(glyph, color, size * 0.52, 1.5), VerticalAlignment = VerticalAlignment.Center
             };
         }
@@ -954,7 +955,7 @@ namespace Utilo.Addons.ContaGotas
         public static Border Swatch(Rgb c, double size) => new()
         {
             Width = size, Height = size, CornerRadius = new CornerRadius(8), Background = ThemeKit.Fixa(new SolidColorBrush(c.Wpf)),
-            BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
+            Borda = Bordas.Destaque, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
         };
 
         public static TextBlock Section(string text) => new() { Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 16, 0, 8) };

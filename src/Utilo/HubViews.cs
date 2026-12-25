@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Utilo.Addons;
 
 namespace Utilo
 {
@@ -296,7 +297,7 @@ namespace Utilo
             // prévia: o vídeo da extensão em loop (sem vídeo, a capa com o ícone dela)
             var inner = new Grid();
             inner.Children.Add(Poster(a, 54));
-            var frame = new Border { Height = 240, CornerRadius = new CornerRadius(8), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            var frame = new Border { Height = 240, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
             frame.SizeChanged += (_, e) => inner.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
             try
             {
@@ -393,7 +394,7 @@ namespace Utilo
             var frame = new Border
             {
                 Width = 360, Height = 202, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.B("#202020"),
-                BorderBrush = Ui.B("#22FFFFFF"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10)      // o espaço em que ele sobe ao aparecer
+                Borda = Bordas.Janela, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10)      // o espaço em que ele sobe ao aparecer
             };
             var shift = new TranslateTransform();
             var holder = new Grid { Children = { frame }, RenderTransform = shift, Opacity = 0 };

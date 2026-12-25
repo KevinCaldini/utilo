@@ -28,7 +28,7 @@ Como fazer:
   (`ThemeKit.Load` já acrescenta o assembly sozinho nos dicionários de tema).
 - **A cor do meio do caminho** leva a transparência em conta (`Transicao`, no `HoverBorder.cs`). Nunca use a `ColorAnimation` do WPF entre um branco quase transparente e uma cor sólida: ela passa por um clarão
   (era a piscada das caixas de texto ao ganhar o foco).
-- **Hover só pelo contorno:** `HoverBorder` com `AnimaBorda="True"` anima também o `BorderBrush`, no mesmo tempo.
+- **Hover só pelo contorno:** `HoverBorder` com `AnimaBorda="True"` anima também o `BorderBrush`, no mesmo tempo (cores em "Bordas finas do Windows 11").
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
@@ -79,6 +79,33 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
   deslizante (2), barra de rolagem (3), barras de progresso e de nível, amostras de cor pequenas, os botões dentro de um grupo (6, por dentro do contorno de 8) e o ícone do Microfone, que imita o botão da
   barra do Windows (4).
 - **Curva dentro de curva:** quem encosta por dentro numa borda de 1 px usa 7. Raio que é dado da pessoa (objeto do PDF, moldura, aparelho) não entra na regra.
+
+## Bordas finas do Windows 11 (`Bordas`, obrigatório)
+
+Toda borda do Utilo e das extensões tem **1 px** e é quase imperceptível: branco (no escuro) ou preto (no claro) bem translúcido, nunca cinza opaco nem branco forte. As cores moram num lugar só,
+`src/Addons/Shared/Bordas.cs`, e valem para o Hub, os painéis da barra, os popups e todas as extensões. Junto com elas continuam valendo os **cantos de 8 px**, os **8 px de respiro**, o recorte
+arredondado do que rola e a **sombra zero**: a borda fina é o que separa um popup do fundo, então não compense com sombra nem com traço mais grosso.
+
+| Recurso (`Utilo.Borda.*`) | Para quê | Escuro | Claro |
+|---|---|---|---|
+| `Janela` | contorno de fora: janela, painel, menu, lista, dica, aviso, popup, pergunta | `#1AFFFFFF` | `#18000000` |
+| `Cartao` | contorno parado do que fica dentro: cartão, linha, botão, campo, etiqueta | `#12FFFFFF` | `#10000000` |
+| `Divisor` | risco entre partes | `#10FFFFFF` | `#0E000000` |
+| `Tracejada` | lugar vazio ou de soltar ("Criar dispositivo", Prateleira, Docs, Faixas) | `#2AFFFFFF` | `#28000000` |
+| `Destaque` | contorno com o mouse em cima (150 ms, ease-out) e anel em volta de uma amostra de cor | `#2CFFFFFF` | `#26000000` |
+| `Controle` | só chave, caixinha e bolinha **desligadas**: sem fundo, o contorno é tudo o que se vê delas (o mesmo do Windows) | `#8BFFFFFF` | `#72000000` |
+| `Escolhida` | selecionado, ativo e foco | `#4CC2FF` | `#005FB8` |
+
+- **XAML:** `BorderBrush="{DynamicResource Utilo.Borda.Cartao}"`, também nos gatilhos e nos estilos lidos como texto. Nunca `StaticResource` nem a cor escrita ali.
+- **C#:** `Borda = Bordas.Cartao` (contorno de um `Border`), `Risco = Bordas.Divisor` (a peça de 1 px que faz a linha) e `Contorno = Bordas.Tracejada` (traço de uma forma). Na família do Utilo Sound,
+  `Cores.Pintar(x, Border.BorderBrushProperty, Bordas.Cartao)`. Quem desenha à mão usa `Bordas.Cor(...)` e redesenha quando o tema muda.
+- **Hover que clareia o contorno:** `HoverBorder` com `AnimaBorda`, trocando de `Cartao` para `Destaque`. O pincel animado entra na leitura do valor (`HoverBorder.Ler`), nunca com `SetCurrentValue` por
+  cima do recurso: assim o WPF guardava a cor do tema antigo, e o contorno ficava preso depois de trocar o tema. O mesmo vale para fundo que vem de recurso (`FundoPorRecurso`, que o `Cores.Pintar` liga).
+- **Troca de tema:** `App.ApplyTheme` chama `Bordas.Aplicar`, que troca o dicionário nos recursos do programa; cada borda acompanha na hora. Os pincéis são `ThemeKit.Fixa`, então o `AddonTheme` não os
+  converte. Janela com tema próprio (Dispositivos) põe `Bordas.DoTema` nos recursos dela.
+- **Ficam de fora:** o azul do escolhido, o vermelho e o amarelo de aviso, a etiqueta colorida (a cor dela em `0x2A`), o papel e os aparelhos desenhados, o que fica sempre no escuro (vidro na área de
+  trabalho, ícone da pasta das Caixas) e o risco que é desenho de ícone. Anel do escolhido numa amostra de cor pode ter 2 px.
+- Mexeu em borda: confira escuro, claro e escuro de novo, com a janela aberta. Nenhum contorno pode sobrar branco no claro nem preto no escuro.
 
 ## Respiro e recorte embaixo das listas (`RecorteArredondado`)
 
@@ -360,7 +387,7 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
   rolar (`_pedida`): era a página maior vizinha que roubava a escolha.
 - **Camadas** (`LayersPanel.cs`): a pilha de verdade da página, a de cima primeiro. Campo de formulário fica sempre por cima dos desenhos (`Folha.Faixa`), como em todo leitor de PDF.
   Cada linha traz o objeto em miniatura (`LayerPreview`): cor, borda, forma e letra de verdade, pelo mesmo `Desenho`, refeita quando algo que se vê muda. Nunca um ícone genérico por tipo.
-- **Hover pelo contorno** nos títulos das gavetas e nas linhas de Camadas: só a borda clareia (`#17FFFFFF` para `#58FFFFFF`, `HoverBorder` com `AnimaBorda="True"`). Fundo de hover ali riscava a borda. O
+- **Hover pelo contorno** nos títulos das gavetas e nas linhas de Camadas: só a borda clareia (`Bordas.Cartao` para `Bordas.Destaque`, `HoverBorder` com `AnimaBorda="True"`). Fundo de hover ali riscava a borda. O
   fundo mais claro e a barra azul são só da camada escolhida (estilo `LinhaDeCamada`).
 - **Tudo o que rola** passa por `Rolavel.De` (`ScrollPage.cs`): 8 px dos quatro lados **por dentro** da rolagem e recorte arredondado também em cima (`RecorteArredondado.EmCima`). O cabeçalho de cima da
   rolagem não tem margem de baixo: os 8 px já estão dentro.
@@ -428,16 +455,16 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
 | Cantos / sombra da janela | 8 px desenhados pela janela (`SemMoldura.Raio`); `Tokens.Cantos` = 1 (`DONOTROUND`): sombra zero (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
-| Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 8, padding `14,11,14,12`, margem embaixo 6 |
+| Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
-| Divisor | `#14FFFFFF`, 1 px |
+| Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
-| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
+| Menus suspensos | fundo `#2C2C2C`, borda `Bordas.Janela` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)

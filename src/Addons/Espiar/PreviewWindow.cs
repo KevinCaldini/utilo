@@ -29,7 +29,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='12,4,12,5'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center' VerticalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -101,7 +101,7 @@ namespace Utilo.Addons.Espiar
 
   <Grid x:Name='Body' Grid.Row='1'>
     <Image x:Name='Picture' Margin='12,0,12,12' Stretch='Uniform' StretchDirection='DownOnly' RenderOptions.BitmapScalingMode='HighQuality' Visibility='Collapsed'/>
-    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='8' Background='#33000000' BorderBrush='#14FFFFFF' BorderThickness='1' Visibility='Collapsed'>
+    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='8' Background='#33000000' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Visibility='Collapsed'>
       <TextBox x:Name='TextView' IsReadOnly='True' Background='Transparent' BorderThickness='0' Foreground='#E6E6E6' Padding='10,8'
                FontFamily='Cascadia Mono, Consolas' FontSize='12.5' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Auto'
                CaretBrush='Transparent' SelectionBrush='#4CC2FF' IsUndoEnabled='False'/>

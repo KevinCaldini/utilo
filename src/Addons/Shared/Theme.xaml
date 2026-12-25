@@ -5,7 +5,7 @@
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Background" Value="#0FFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#17FFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Utilo.Borda.Cartao}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,11,14,12"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
@@ -32,7 +32,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -126,7 +126,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <Grid Width="40" Height="20">
-                            <u:HoverBorder x:Name="Track" CornerRadius="10" Background="Transparent" BorderBrush="#9A9A9A" BorderThickness="1"/>
+                            <u:HoverBorder x:Name="Track" CornerRadius="10" Background="Transparent" BorderBrush="{DynamicResource Utilo.Borda.Controle}" BorderThickness="1"/>
                             <Ellipse x:Name="Knob" Width="12" Height="12" Fill="#CFCFCF" HorizontalAlignment="Left" Margin="4,0,0,0"/>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -182,7 +182,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="12,5,12,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#1AFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Padding="12,5,12,6">
                             <ContentPresenter TextElement.Foreground="#F2F2F2" TextElement.FontSize="12" HorizontalAlignment="Center"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -313,7 +313,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Grid>
-                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1"/>
                             <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                             <TextBlock x:Name="Ph" Text="{TemplateBinding Tag}" Foreground="#8A8A8A" IsHitTestVisible="False" Visibility="Collapsed"
                                        Margin="11,0,8,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -343,7 +343,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Grid>
-                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1"/>
                             <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                             <Path Width="13" Height="13" Stretch="Uniform" Stroke="#A8A8A8" StrokeThickness="1.4" HorizontalAlignment="Left" Margin="11,0,0,0"
                                   VerticalAlignment="Center" IsHitTestVisible="False" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
@@ -375,7 +375,7 @@
                                 <ControlTemplate TargetType="ScrollViewer">
                                     <Grid>
                                         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1"/>
                                         <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                                         <!-- espaço por dentro em cima, embaixo e na esquerda; na direita não, para mostrar que o texto continua -->
                                         <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="11,9,1,10" CanContentScroll="{TemplateBinding CanContentScroll}"/>
@@ -442,7 +442,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="28" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="9,0,9,1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="28" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Padding="9,0,9,1">
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" TextElement.FontSize="12"/>
                         </u:HoverBorder>
                         <ControlTemplate.Triggers>
@@ -466,7 +466,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="32" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="10,0,10,1">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Height="32" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Padding="10,0,10,1">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Width="13" Height="13" Stretch="Uniform" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Margin="0,1,8,0" VerticalAlignment="Center"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
@@ -498,7 +498,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>

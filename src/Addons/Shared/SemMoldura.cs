@@ -52,16 +52,15 @@ namespace Utilo.Addons
         /// Arredonda a superfície e põe o risco de 1 px por cima de tudo. Posto na própria borda da superfície, ele clarearia o que está atrás da janela
         /// em vez do fundo dela.
         /// </summary>
-        public static Border Riscar(Border superficie)
+        public static void Riscar(Border superficie)
         {
             var dentro = superficie.Child; superficie.Child = null;
             superficie.CornerRadius = new CornerRadius(Raio);
-            var risco = new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), BorderBrush = Tokens.Pincel(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), IsHitTestVisible = false };
+            var risco = new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), Borda = Bordas.Janela, IsHitTestVisible = false };
             var g = new Grid();
             if (dentro != null) g.Children.Add(dentro);
             g.Children.Add(risco);
             superficie.Child = g;
-            return risco;
         }
 
         /// <summary>

@@ -44,7 +44,7 @@ namespace Utilo.Addons
             {
                 Margin = new Thickness(0, 10, 0, 10),      // o espaço em que ele sobe ao aparecer
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C)),
-                BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x14, 0, 0, 0) : Color.FromArgb(0x1A, 255, 255, 255)),
+                Borda = Bordas.Janela,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 10, 16, 11),
                 RenderTransform = _shift,
                 Child = row

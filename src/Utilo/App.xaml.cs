@@ -11,6 +11,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Utilo.Addons;
 using Forms = System.Windows.Forms;
 
 namespace Utilo
@@ -408,6 +409,7 @@ namespace Utilo
         {
             Utilo.Addons.ThemeKit.Choice = Config.Theme ?? "auto";
             bool light = Utilo.Addons.ThemeKit.Light;
+            if (_light != light) Bordas.Aplicar(light);     // antes das janelas: elas já se refazem com as bordas do tema novo
             AddonTheme.Refresh();
             if (_light == light) return;
             bool first = _light == null;
@@ -416,7 +418,7 @@ namespace Utilo
             try
             {
                 var dict = Utilo.Addons.ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt");
-                if (dict != null) { Resources.MergedDictionaries.Clear(); Resources.MergedDictionaries.Add(dict); }
+                if (dict != null) Resources.MergedDictionaries[0] = dict;
             }
             catch (Exception ex) { Log.Write("tema: " + ex.Message); }
             if (_hub == null) return;

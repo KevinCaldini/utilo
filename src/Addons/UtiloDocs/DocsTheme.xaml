@@ -101,7 +101,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,10,1"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -122,7 +122,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
                         <ContentPresenter Margin="4"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -147,7 +147,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid>
                         <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="Transparent"/>
-                        <Rectangle x:Name="Traco" RadiusX="8" RadiusY="8" Stroke="#9A9A9A" StrokeThickness="1" StrokeDashArray="5 4" Opacity="0.55"/>
+                        <Rectangle x:Name="Traco" RadiusX="8" RadiusY="8" Stroke="{DynamicResource Utilo.Borda.Tracejada}" StrokeThickness="1" StrokeDashArray="5 4"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -155,7 +155,6 @@
                         <Trigger Property="Tag" Value="soltar">
                             <Setter TargetName="Bd" Property="Background" Value="#1F4CC2FF"/>
                             <Setter TargetName="Traco" Property="Stroke" Value="#4CC2FF"/>
-                            <Setter TargetName="Traco" Property="Opacity" Value="1"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -190,7 +189,7 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid>
-                                                <Ellipse Fill="#454545" Stroke="#24FFFFFF" StrokeThickness="1"/>
+                                                <Ellipse Fill="#454545" Stroke="{DynamicResource Utilo.Borda.Cartao}" StrokeThickness="1"/>
                                                 <Ellipse x:Name="Miolo" Fill="#4CC2FF" Width="10" Height="10" RenderTransformOrigin="0.5,0.5"><Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform></Ellipse>
                                             </Grid>
                                             <ControlTemplate.Triggers>
@@ -231,7 +230,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Grid>
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1"/>
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1"/>
                         <Border x:Name="Line" Height="2" CornerRadius="0,0,8,8" VerticalAlignment="Bottom" Background="#4CC2FF" Opacity="0" Margin="3,0"/>
                         <TextBlock x:Name="Ph" Text="{TemplateBinding Tag}" Foreground="#8A8A8A" IsHitTestVisible="False" Visibility="Collapsed" TextWrapping="Wrap" Margin="11,9,11,0"/>
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="1,1,1,2">

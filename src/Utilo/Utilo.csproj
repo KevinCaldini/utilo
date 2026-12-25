@@ -41,6 +41,7 @@
     <Compile Include="..\Addons\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Addons\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Addons\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Addons\Shared\Bordas.cs" Link="Bordas.cs" />
     <Compile Include="..\Addons\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
     <Compile Include="..\Addons\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
     <Compile Include="..\Addons\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />

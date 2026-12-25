@@ -40,7 +40,7 @@ namespace Utilo.Addons.Faixas
             _pegaIni = Pega(); _pegaFim = Pega();
             _conta = Kit.Fixos(new TextBlock { FontSize = 11.5 });
             _balao = new Border { Child = _conta, CornerRadius = new CornerRadius(4), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(8), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            Cores.Pintar(_balao, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_balao, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(_balao, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_balao, Border.BorderBrushProperty, Bordas.Janela);
             Children.Add(_pegaIni); Children.Add(_pegaFim); Children.Add(_balao);
             _v.Mudou += Refazer;
             SizeChanged += (_, __) => Refazer();

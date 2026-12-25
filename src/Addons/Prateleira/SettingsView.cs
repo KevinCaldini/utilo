@@ -140,7 +140,7 @@ namespace Utilo.Addons.Prateleira
 
         static Border Key(string k) => new()
         {
-            CornerRadius = new CornerRadius(4), Background = Visuals.Gray(0xFF, 0x14), BorderBrush = Visuals.Gray(0xFF, 0x1F),
+            CornerRadius = new CornerRadius(4), Background = Visuals.Gray(0xFF, 0x14), Borda = Bordas.Cartao,
             BorderThickness = new Thickness(1, 1, 1, 2), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(4, 0, 0, 0),
             Child = new TextBlock { Text = k, FontSize = 11.5, Foreground = Visuals.Gray(0xE6) }
         };

@@ -76,9 +76,13 @@ namespace Utilo.Addons.Sound
         /// <summary>Pinta com a cor (do tema escuro) e acompanha o tema.</summary>
         public static T Pintar<T>(T el, DependencyProperty p, Color c) where T : FrameworkElement
         {
+            if (el is HoverBorder { FundoPorRecurso: false } h && p == System.Windows.Controls.Border.BackgroundProperty) h.FundoPorRecurso = true;
             el.SetResourceReference(p, Recurso(c, p == System.Windows.Controls.Border.BorderBrushProperty));
             return el;
         }
+
+        /// <summary>O mesmo com uma das <see cref="Bordas"/>.</summary>
+        public static T Pintar<T>(T el, DependencyProperty p, string borda) where T : FrameworkElement { el.SetResourceReference(p, borda); return el; }
 
         public static T Pintar<T>(T el, Color texto) where T : FrameworkContentElement
         {

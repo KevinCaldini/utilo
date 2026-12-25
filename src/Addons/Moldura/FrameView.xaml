@@ -41,7 +41,7 @@
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
                                                     <Grid>
-                                                        <Ellipse Fill="#454545" Stroke="#505050" StrokeThickness="1"/>
+                                                        <Ellipse Fill="#454545" Stroke="{DynamicResource Utilo.Borda.Cartao}" StrokeThickness="1"/>
                                                         <Ellipse x:Name="Dot" Width="10" Height="10" Fill="#4CC2FF"/>
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
@@ -152,7 +152,7 @@
                                 <Slider x:Name="RightSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" Margin="0,4,0,0" ValueChanged="OnSide"/>
                             </StackPanel>
                         </StackPanel>
-                        <Border Height="1" Background="#14FFFFFF" Margin="0,12,0,10"/>
+                        <Border Height="1" Background="{DynamicResource Utilo.Borda.Divisor}" Margin="0,12,0,10"/>
                         <Grid>
                             <TextBlock Text="Mesma espessura nos 4 lados" FontSize="13" VerticalAlignment="Center"/>
                             <CheckBox x:Name="SideLink" Style="{StaticResource Switch}" HorizontalAlignment="Right" Checked="OnSideLink" Unchecked="OnSideLink"/>
@@ -208,7 +208,7 @@
                                 <Slider x:Name="BRSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" Margin="0,4,0,0" ValueChanged="OnCorner"/>
                             </StackPanel>
                         </StackPanel>
-                        <Border Height="1" Background="#14FFFFFF" Margin="0,12,0,10"/>
+                        <Border Height="1" Background="{DynamicResource Utilo.Borda.Divisor}" Margin="0,12,0,10"/>
                         <Grid>
                             <TextBlock Text="Mesmo raio nos 4 cantos" FontSize="13" VerticalAlignment="Center"/>
                             <CheckBox x:Name="LinkSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" Checked="OnLink" Unchecked="OnLink"/>
@@ -221,7 +221,7 @@
                     <StackPanel>
                         <RadioButton x:Name="StyleMica" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="mica">
                             <StackPanel Orientation="Horizontal">
-                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" BorderBrush="#40808080" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                             <GradientStop Color="#3A4250" Offset="0"/>
@@ -236,20 +236,20 @@
                         </RadioButton>
                         <RadioButton x:Name="StyleBlack" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="preto">
                             <StackPanel Orientation="Horizontal">
-                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="#181A1F" BorderBrush="#40808080" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="#181A1F" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Preto" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="StyleWhite" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="branco">
                             <StackPanel Orientation="Horizontal">
-                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="White" BorderBrush="#40808080" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="White" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Branco" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="StyleClear" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="transparente" Margin="0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <Border CornerRadius="5" BorderBrush="#80FFFFFF" BorderThickness="1" Background="Transparent"/>
+                                    <Border CornerRadius="5" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Background="Transparent"/>
                                     <Path Data="M5,13 L13,5" Stroke="#80FFFFFF" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 </Grid>
                                 <TextBlock Text="Transparente" VerticalAlignment="Center"/>

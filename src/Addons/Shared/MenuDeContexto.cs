@@ -67,7 +67,7 @@ namespace Utilo.Addons
                 Tag = "cor-fixa",       // já nasce nas cores do tema: o Utilo não converte
                 Child = lista, MinWidth = 148, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), UseLayoutRounding = true, SnapsToDevicePixels = true, RenderTransform = entra, Opacity = 0,
                 Background = Tokens.Pincel(claro ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C)),
-                BorderBrush = Tokens.Pincel(claro ? Color.FromArgb(0x24, 0, 0, 0) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                Borda = Bordas.Janela,
             };
             TextElement.SetForeground(caixa, texto); TextElement.SetFontFamily(caixa, Letra);
             _p = SemSombra.Vestir(new Popup

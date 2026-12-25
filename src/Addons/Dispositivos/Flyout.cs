@@ -60,7 +60,7 @@ namespace Utilo.Addons.Dispositivos
             _card.Padding = new Thickness(16, 12, 16, 14);
             _card.CornerRadius = new CornerRadius(8);
             _card.Background = Tema.B("#F72C2C2C", "#FAF9F9F9");
-            _card.BorderBrush = Tema.B("#1FFFFFFF", "#14000000");
+            _card.Borda = Bordas.Janela;
             _card.BorderThickness = new Thickness(1);
 
             var sp = new StackPanel();

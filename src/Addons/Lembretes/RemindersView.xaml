@@ -17,7 +17,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                            <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </u:HoverBorder>
                             <ControlTemplate.Triggers>
@@ -41,7 +41,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <u:HoverBorder x:Name="Bd" CornerRadius="17" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                            <u:HoverBorder x:Name="Bd" CornerRadius="17" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" TextElement.FontSize="12"/>
                             </u:HoverBorder>
                             <ControlTemplate.Triggers>
@@ -103,7 +103,7 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1" Margin="0,0,0,6">
+                                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
                                         <Grid>
                                             <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -267,7 +267,7 @@
                     </Border>
                 </StackPanel>
             </ScrollViewer>
-            <Border Grid.Row="1" Background="#26000000" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0">
+            <Border Grid.Row="1" Background="#26000000" BorderBrush="{DynamicResource Utilo.Borda.Divisor}" BorderThickness="0,1,0,0">
                 <StackPanel>
                     <TextBlock x:Name="ErrorText" Foreground="#FFB04C" FontSize="12" TextWrapping="Wrap" Margin="14,10,14,0" Visibility="Collapsed"/>
                     <Grid Margin="12,10">
@@ -285,7 +285,7 @@
         <Grid x:Name="Confirm" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="10">
             <Border x:Name="ConfirmDim" Background="#99000000" MouseLeftButtonUp="OnConfirmDim"/>
             <Border x:Name="ConfirmSheet" VerticalAlignment="Bottom" Margin="12,0,12,12" CornerRadius="8" Background="#2C2C2C"
-                    BorderBrush="#26FFFFFF" BorderThickness="1" Padding="16,14,16,14">
+                    BorderBrush="{DynamicResource Utilo.Borda.Janela}" BorderThickness="1" Padding="16,14,16,14">
                 <Border.RenderTransform><TranslateTransform x:Name="ConfirmSlide"/></Border.RenderTransform>
                 <StackPanel>
                     <TextBlock Text="Apagar este lembrete?" FontSize="14" FontWeight="SemiBold"/>

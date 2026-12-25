@@ -44,7 +44,7 @@ namespace Utilo.Addons.Pdf
         {
             _m = m; _imagens = imagens;
             CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); ClipToBounds = true; Focusable = true; FocusVisualStyle = null;
-            Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             Editor = new PageEditor(m, this);
             _barra = Kit.Estilo(new ScrollBar { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) }, "ThinScroll8");
             _barra.Scroll += (_, e) => { _ancora = null; _y = _paraY = e.NewValue; Situar(); };
@@ -56,7 +56,7 @@ namespace Utilo.Addons.Pdf
             var ajusta = Peca.Botao("PilulaCurta", "Ajustar", "Mostrar a página inteira (Ctrl+0)", () => Ajustar()); ajusta.Height = 26; ajusta.Margin = new Thickness(4, 0, 0, 0);
             Button B(string g, string dica, double k) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g, 11), dica, () => Zoom(_paraS * k)); b.Width = b.Height = 28; return b; }
             _pilula = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4, 3, 4, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 14), Child = Kit.Fila(B("\uE738", "Afastar (Ctrl+roda do mouse)", 1 / 1.25), cem, B(Icone.Mais, "Aproximar (Ctrl+roda do mouse)", 1.25), ajusta) };
-            Cores.Pintar(_pilula, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_pilula, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(_pilula, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_pilula, BorderBrushProperty, Bordas.Janela);
 
             var icone = Cores.Pintar(Kit.Glifo("\uEA90", 44), TextBlock.ForegroundProperty, UtiloPdfView.Vermelho); icone.Margin = new Thickness(0, 0, 0, 16);
             var frase = new TextBlock { Text = "Arraste um ou mais PDFs aqui\nou clique para abrir", FontSize = 15, TextAlignment = TextAlignment.Center, LineHeight = 22 };

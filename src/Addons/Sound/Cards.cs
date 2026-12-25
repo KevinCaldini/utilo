@@ -66,7 +66,7 @@ namespace Utilo.Addons.Sound
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) }) g.RowDefinitions.Add(new RowDefinition { Height = h });
             // o mesmo tom e a mesma linha da faixa de cima da janela; raio 7: por dentro da borda de 1 px do cartão
             var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(7, 7, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) };
-            Cores.Pintar(faixa, Border.BackgroundProperty, Cores.VeuDoCartao); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(faixa, Border.BackgroundProperty, Cores.VeuDoCartao); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             g.Children.Add(faixa);
             g.Children.Add(Kit.Em(new Border { Padding = new Thickness(16), Child = corpo }, 0, 1));
             _tudo.Children.Add(g);

@@ -221,7 +221,7 @@ namespace Utilo.Addons.Lembretes
             {
                 Margin = new Thickness(0, 0, Vao, Vao),
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x2B, 0x2B, 0x2B)),
-                BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x1F, 255, 255, 255)),
+                Borda = Bordas.Janela,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 12, 14),
                 RenderTransform = _shift, Cursor = Cursors.Hand,
                 Child = body
@@ -276,7 +276,7 @@ namespace Utilo.Addons.Lembretes
             bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.BackgroundProperty, bg);
             bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            bd.SetValue(Border.BorderBrushProperty, accent ? new SolidColorBrush(accentBg) : new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x17, 255, 255, 255)));
+            if (accent) bd.SetValue(Border.BorderBrushProperty, new SolidColorBrush(accentBg)); else bd.SetResourceReference(Border.BorderBrushProperty, Bordas.Cartao);
             var tb = new FrameworkElementFactory(typeof(TextBlock));
             tb.SetValue(TextBlock.TextProperty, text);
             tb.SetValue(TextBlock.FontSizeProperty, 13.0);

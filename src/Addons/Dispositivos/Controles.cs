@@ -91,7 +91,7 @@ namespace Utilo.Addons.Dispositivos
         }
 
         public static FrameworkElement Divider() =>
-            new Border { Height = 1, Background = Tema.B("#14FFFFFF"), Margin = new Thickness(0, 14, 0, 6) };
+            new Border { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(0, 14, 0, 6) };
 
         /// <summary>Linha clicável no jeito dos menus do Windows 11 (ícone, texto, seta).</summary>
         public static FrameworkElement MenuRow(string glyph, string text, Action click)
@@ -183,7 +183,7 @@ namespace Utilo.Addons.Dispositivos
         /// <summary>Claro / Escuro / Automático lado a lado.</summary>
         public static FrameworkElement Segment((string id, string text)[] items, string current, Action<string> pick, double height = 30)
         {
-            var outer = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Tema.B("#1FFFFFFF"), Background = Tema.B("#0FFFFFFF"), Height = height, ClipToBounds = true };
+            var outer = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Borda = Bordas.Cartao, Background = Tema.B("#0FFFFFFF"), Height = height, ClipToBounds = true };
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             outer.Child = sp;
             var cells = new List<Border>();
@@ -272,7 +272,7 @@ namespace Utilo.Addons.Dispositivos
             _track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Tema.B("#8A8A8A"), Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center };
             _fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Tema.Accent, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             _thumb = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-            _thumb.Children.Add(new Ellipse { Fill = Tema.B("#454545", "#FFFFFF"), Stroke = Tema.B("#1FFFFFFF"), StrokeThickness = 1 });
+            _thumb.Children.Add(new Ellipse { Fill = Tema.B("#454545", "#FFFFFF"), Contorno = Bordas.Cartao, StrokeThickness = 1 });
             _dot = new Ellipse { Width = 10, Height = 10, Fill = Tema.Accent };
             _thumb.Children.Add(_dot);
             bar.Children.Add(_track); bar.Children.Add(_fill); bar.Children.Add(_thumb);
@@ -357,14 +357,14 @@ namespace Utilo.Addons.Dispositivos
             Grid.SetColumn(_chev, 1); g.Children.Add(_chev);
             _head = new Border
             {
-                CornerRadius = new CornerRadius(8), Background = Tema.B("#0FFFFFFF"), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Background = Tema.B("#0FFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                 Padding = new Thickness(11, 0, 11, 0), Height = 32, Child = g, Cursor = Cursors.Hand
             };
             _head.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(_head, Tema.B("#15FFFFFF"));
             _head.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(_head, Tema.B("#0FFFFFFF"));
             _head.MouseLeftButtonUp += (_, __) => Toggle();
             Children.Add(_head);
-            _listHost = new Border { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0), CornerRadius = new CornerRadius(8), BorderBrush = Tema.B("#17FFFFFF"), BorderThickness = new Thickness(1), Background = Tema.B("#08FFFFFF") };
+            _listHost = new Border { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0), CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Background = Tema.B("#08FFFFFF") };
             Children.Add(_listHost);
             Show();
         }

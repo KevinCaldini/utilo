@@ -205,9 +205,11 @@ namespace Utilo
                 if (src.BaseValueSource == BaseValueSource.Default || src.BaseValueSource == BaseValueSource.Inherited) continue;
                 if (src.IsExpression && src.BaseValueSource == BaseValueSource.Local) continue; // ligado a outra coisa
                 if (Hover.Fonte(d.GetValue(p) as Brush) is not { } cur) continue;
+                bool pronta = ThemeKit.EhFixa(cur);    // cor que não se converte ou borda central (Bordas), que já é a do tema
                 // a cor de agora, se não é uma das convertidas: a guardada pode ser de outro estado (a aba era a escolhida e deixou de ser)
-                if (!Ours.TryGetValue(cur, out _) && (!st.Original.ContainsKey(p) || src.BaseValueSource != BaseValueSource.DefaultStyle)) st.Original[p] = cur;
-                Set(d, p, st, src.BaseValueSource == BaseValueSource.Local && !src.IsAnimated);
+                if (pronta) st.Original.Remove(p);
+                else if (!Ours.TryGetValue(cur, out _) && (!st.Original.ContainsKey(p) || src.BaseValueSource != BaseValueSource.DefaultStyle)) st.Original[p] = cur;
+                if (!pronta) Set(d, p, st, src.BaseValueSource == BaseValueSource.Local && !src.IsAnimated);
                 if (src.BaseValueSource != BaseValueSource.Local && !st.Watches.Any(x => x.d.DependencyProperty == p)) Watch(d, p, st);
             }
         }
@@ -224,6 +226,7 @@ namespace Utilo
         static SolidColorBrush NoHover(DependencyObject d, DependencyProperty p, SolidColorBrush b)
         {
             if (Ours.TryGetValue(b, out _) || !States.TryGetValue(d, out var st) || st.Version == 0) return b;
+            if (ThemeKit.EhFixa(b)) { st.Original.Remove(p); return b; }
             st.Original[p] = b;
             return _light ? (SolidColorBrush)Mapped(b) : b;
         }
@@ -239,6 +242,7 @@ namespace Utilo
             {
                 if (!wr.TryGetTarget(out var o) || !_light) return;
                 if (Hover.Fonte(o.GetValue(p) as Brush) is not { } b || Ours.TryGetValue(b, out _)) return;
+                if (ThemeKit.EhFixa(b)) { st.Original.Remove(p); return; }
                 // fora da janela (página guardada) o elemento perde o estilo dele e cai no padrão do WPF, de texto preto: essa cor
                 // não é a original. Guardá-la deixava o texto preto depois de voltar ao tema escuro
                 if (st.Original.ContainsKey(p) && DependencyPropertyHelper.GetValueSource(o, p).BaseValueSource is BaseValueSource.DefaultStyle or BaseValueSource.Default) return;

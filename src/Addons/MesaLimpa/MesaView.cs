@@ -277,7 +277,7 @@ namespace Utilo.Addons.MesaLimpa
             {
                 Margin = new Thickness(3), MinHeight = 62, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
                 Background = normal.Clone(),
-                BorderBrush = new SolidColorBrush(on ? Color.FromRgb(0x4C, 0xC2, 0xFF) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
+                Borda = on ? Bordas.Escolhida : Bordas.Cartao,
                 Padding = new Thickness(8, 9, 8, 9),
             };
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -504,7 +504,7 @@ namespace Utilo.Addons.MesaLimpa
             {
                 Child = ug, Padding = new Thickness(3), CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+                Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
             };
         }
 
@@ -685,7 +685,7 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>Refaz a tela depois do clique (nunca arranca da tela o interruptor que está disparando o evento).</summary>
         void MontarConfigDepois() => Dispatcher.BeginInvoke(new Action(MontarConfig), System.Windows.Threading.DispatcherPriority.Background);
 
-        static Border Divider() => new() { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 8, 0, 8) };
+        static Border Divider() => new() { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(0, 8, 0, 8) };
 
         static Button Pill(string text, string glyph, Action click)
         {

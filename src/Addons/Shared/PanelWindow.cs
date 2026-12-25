@@ -47,7 +47,6 @@ namespace Utilo.Addons
         /// <summary>O conteúdo que chega depois da janela (a foto, a página, o material) já está na tela? Até lá ela espera escondida (RenderKit.Revelar).</summary>
         public Func<bool> Pronta { get; set; }
         readonly bool _solta, _mica, _semMoldura, _deVidro; readonly int _cantos;
-        readonly Border _risco;
         SemMoldura _moldura; Vidro _vidro;
 
         public PanelWindow() : this(false) { }
@@ -82,7 +81,7 @@ namespace Utilo.Addons
             _surface.Child = _host;
             if (semMoldura)
             {
-                _risco = SemMoldura.Riscar(_surface);
+                SemMoldura.Riscar(_surface);
             }
             Content = _surface;
             SourceInitialized += (s, e) =>
@@ -541,7 +540,6 @@ namespace Utilo.Addons
             if (_deVidro) { _vidro?.Conferir(); _moldura?.RecortarSemPlaca(); return; }
             if (_semMoldura)
             {
-                _risco.BorderBrush = Tokens.Pincel(ThemeKit.Light ? Color.FromArgb(0x2B, 0, 0, 0) : Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
                 _surface.Background = Material ?? Tokens.Pincel(SolidaPropria ?? Tokens.SuperficieSolida);
                 _moldura?.RecortarSemPlaca(); return;
             }

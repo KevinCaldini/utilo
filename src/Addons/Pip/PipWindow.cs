@@ -260,7 +260,7 @@ namespace Utilo.Addons.Pip
             grip.Cursor = Cursors.SizeAll;
             grip.MouseLeftButtonDown += (_, e) => { Native.ReleaseCapture(); Native.SendMessage(Handle, 0xA1, new IntPtr(2), IntPtr.Zero); e.Handled = true; };
             row.Children.Add(grip);
-            row.Children.Add(new Border { Width = 1, Height = 16, Background = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)), Margin = new Thickness(4, 0, 4, 0) });
+            row.Children.Add(new Border { Width = 1, Height = 16, Risco = Bordas.Divisor, Margin = new Thickness(4, 0, 4, 0) });
             var pointer = new System.Windows.Shapes.Path { Data = Geometry.Parse(Pointer), Stroke = Brushes.White, StrokeThickness = 1.4, StrokeLineJoin = PenLineJoin.Round, Width = 20, Height = 20 };
             _toggle = BarButton(new Viewbox { Width = 15, Height = 15, Child = new Canvas { Width = 20, Height = 20, Children = { pointer } } }, "Cliques vão para a janela original", () =>
             {
@@ -279,7 +279,7 @@ namespace Utilo.Addons.Pip
             var pill = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)), CornerRadius = new CornerRadius(8), Padding = new Thickness(4),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1), Child = row,
+                Borda = Bordas.Janela, BorderThickness = new Thickness(1), Child = row,
                 Margin = new Thickness(8)
             };
             _bar = new Window

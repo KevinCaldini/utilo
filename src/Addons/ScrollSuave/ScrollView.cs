@@ -174,7 +174,7 @@ namespace Utilo.Addons.ScrollSuave
                 <Thumb.Template>
                   <ControlTemplate TargetType='Thumb'>
                     <Grid>
-                      <Ellipse Fill='#454545' Stroke='#505050' StrokeThickness='1'/>
+                      <Ellipse Fill='#454545' Stroke='{DynamicResource Utilo.Borda.Cartao}' StrokeThickness='1'/>
                       <Ellipse x:Name='Dot' Width='10' Height='10' Fill='#4CC2FF'/>
                     </Grid>
                     <ControlTemplate.Triggers>
