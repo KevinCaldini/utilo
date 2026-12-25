@@ -15,10 +15,11 @@ namespace Utilo.Addons.Fotos
     /// </summary>
     sealed class Rede : IDisposable
     {
-        readonly byte[] _modelo; readonly string _motor; InferenceSession _s; Placa _placa; bool _naPlaca;
-        public Rede(byte[] modelo, string motor)
+        readonly byte[] _modelo; readonly string _motor; readonly bool _meio; InferenceSession _s; Placa _placa; bool _naPlaca;
+        /// <param name="meio">O modelo é de 16 bits: na placa vai como está, e no processador passa antes para 32 (<see cref="FloatModel"/>).</param>
+        public Rede(byte[] modelo, string motor, bool meio = false)
         {
-            _modelo = modelo; _motor = motor; Nativas.Preparar(); if (motor == "cpu") { Abrir(false); return; }
+            _modelo = modelo; _motor = motor; _meio = meio; Nativas.Preparar(); if (motor == "cpu") { Abrir(false); return; }
             _placa = Placa.Melhor(); if (_placa == null) { Passar("nenhuma placa de vídeo com DirectX 12", null); return; }
             Program.Registro($"placa de vídeo: {_placa.Nome}, {_placa.MegaBytes} MB próprios"); try { Abrir(true); } catch (Exception ex) when (Recusa(ex)) { Passar(Motivo(ex), ex); }
         }
@@ -36,7 +37,8 @@ namespace Utilo.Addons.Fotos
             // sem a fusão de operações: com ela a DirectML já devolveu ruído sem acusar erro
             if (placa) { o.EnableMemoryPattern = false; o.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL; o.AddSessionConfigEntry("ep.dml.disable_graph_fusion", "1"); o.AppendExecutionProvider_DML(_placa.Numero); }
             else { o.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2); o.AddSessionConfigEntry("session.intra_op.allow_spinning", "0"); }
-            _s = new InferenceSession(_modelo, o); _naPlaca = placa; Program.Registro($"{(placa ? "placa de vídeo (DirectML)" : "processador")}: modelo aberto em {t.ElapsedMilliseconds} ms");
+            if (!placa && _meio) { FloatModel.CabeNaMemoria(); o.EnableCpuMemArena = false; o.EnableMemoryPattern = false; }
+            _s = new InferenceSession(!placa && _meio ? FloatModel.De(_modelo) : _modelo, o); _naPlaca = placa; Program.Registro($"{(placa ? "placa de vídeo (DirectML)" : "processador")}: modelo aberto em {t.ElapsedMilliseconds} ms");
         }
 
         /// <param name="serve">Confere os números; falso na placa refaz no processador.</param>

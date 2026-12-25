@@ -80,6 +80,8 @@ namespace Utilo.Addons.Fotos
             _comparar.PreviewMouseLeftButtonUp += (_, e) => { _segura.Stop(); if (!_espiando) return; Espiar(false); e.Handled = true; _comparar.ReleaseMouseCapture(); };
             _comparar.LostMouseCapture += (_, __) => { _segura.Stop(); if (_espiando) Espiar(false); }; _comparar.Click += (_, __) => { _corte = 0.5; Mostras(); Situar(); };
         }
+        /// <summary>Divide a tela agora: o original de um lado e o que acabou de ser feito do outro.</summary>
+        public void Comparar() { if (_m.Mao == Mao.Recortar) return; _comparar.IsChecked = true; _corte = 0.5; Mostras(); Situar(); }
         void Espiar(bool sim) { _espiando = sim; Mostras(); Situar(); }
         /// <summary>O x da linha que divide a tela, ou nulo.</summary>
         public double? Linha => Dividida && !_espiando && _m.Aberto ? NaTela(_m.Atual.Tela) is var r ? Math.Clamp(r.X, 0, Vw) + _corte * (Math.Clamp(r.Right, 0, Vw) - Math.Clamp(r.X, 0, Vw)) : null : null;
@@ -189,7 +191,7 @@ namespace Utilo.Addons.Fotos
         sealed class Pintura : FrameworkElement
         {
             readonly PhotoCanvas _d; public Pintura(PhotoCanvas d) { _d = d; ClipToBounds = true; }
-            public void Esquecer() { _d._depois = _d._original = _d._inteira = null; _d._cache.Limpar(); InvalidateVisual(); }
+            public void Esquecer(bool tudo = true) { _d._depois = _d._original = null; if (tudo) _d._inteira = null; _d._cache.Limpar(); InvalidateVisual(); }
             protected override void OnRender(DrawingContext g)
             {
                 if (!_d._m.Aberto) return; var r = _d.NaTela(_d.Area()); var visivel = Rect.Intersect(r, new Rect(RenderSize)); if (visivel.IsEmpty) return;
@@ -209,8 +211,13 @@ namespace Utilo.Addons.Fotos
 
         // ------------------------------------------------ ciclo de vida ------------------------------------------------
 
-        /// <summary>A janela sumiu: nada continua rodando e nenhuma imagem fica.</summary>
-        public void Parar() { _parado = true; Parado(); _assenta.Stop(); _segura.Stop(); _espiando = false; _corta?.Cancel(); Editor.Desistir(); _tela.Esquecer(); }
+        /// <summary>Há o que ver: nenhum projeto aberto, ou a imagem dele já desenhada, nem que seja a pequena.</summary>
+        public bool Pronto => !_m.Aberto || _depois != null || _inteira != null;
+        /// <summary>
+        /// A janela sumiu: nada continua rodando e as imagens saem da memória. Fica só a pequena (1 MB): ao voltar, a foto está lá desde o
+        /// primeiro quadro, e a definitiva entra por cima.
+        /// </summary>
+        public void Parar() { _parado = true; Parado(); _assenta.Stop(); _segura.Stop(); _espiando = false; _corta?.Cancel(); Editor.Desistir(); _tela.Esquecer(false); }
         public void Voltar() { _parado = false; if (!_m.Aberto) return; if (_ajustado) Ajustar(false); else Situar(); }
         public void Repintar() { _tela.InvalidateVisual(); Editor.InvalidateVisual(); }
         public void Atualizar() => Situar();

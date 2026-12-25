@@ -65,7 +65,7 @@ namespace Utilo.Addons.Fotos
         {
             void Erro(string t) => _recado.Dizer(t, true); _projeto.Remover += Remover; _projeto.Exportar += Exportar; _molduras.PedirFoto += EscolherFotos; _molduras.Criar += Criar;
             _canvas.PedirArquivo += EscolherFotos; _canvas.Automatico += Automatico; _canvas.Problema += Erro; _canvas.Assentou += _gavetas.Filtros_.Assentou; _canvas.Editor.Diz += Erro; _canvas.Editor.EditarTexto += id => { _m.Escolher(id); _opcoes.EscreverTexto(); };
-            _gavetas.Texto.NovoTexto += () => { Criar(TipoDeCamada.Texto); _opcoes.EscreverTexto(); }; _gavetas.Filtros_.Importar += ImportarLut; _gavetas.IA.Rodar += Inteligencia; _gavetas.IA.Problema += Erro;
+            _gavetas.Texto.NovoTexto += () => { Criar(TipoDeCamada.Texto); _opcoes.EscreverTexto(); }; _gavetas.Filtros_.Importar += ImportarLut; _gavetas.IA.Rodar += (q, n) => Inteligencia(q, n); _gavetas.IA.Fundo += Fundo; _gavetas.IA.FotoDeFundo += FotoDeFundo; _gavetas.Texto.FundoComIA += () => { _m.Pegar(Mao.Mover); DrawersPanel.Abrir(_gavetas.IA); }; _configuracoes.MudouIA += _gavetas.IA.Trocou; _gavetas.IA.Problema += Erro;
             _configuracoes.EscolherPasta = () => Pasta("Pasta para exportar", P.Pasta); _configuracoes.MudouModo += Modo; _configuracoes.MudaramMolduras += _molduras.ModoMudou; _configuracoes.MudaramPadroes += _opcoes.Refazer; _configuracoes.MudouDesfazer += () => _m.Historico.Limite = P.MaxDesfazer;
             _configuracoes.LimparMiniaturas += () => { _minis.Limpar(); _gavetas.Filtros_.Soltar(); _molduras.ModoMudou(); _gavetas.Filtros_.Assentou(); _recado.Dizer("Miniaturas apagadas da memória.", false); };
         }
@@ -86,6 +86,9 @@ namespace Utilo.Addons.Fotos
         {
             double k = Math.Min(1, Math.Min(w / LarguraMinima, h / AlturaMinima)); if (k == 1) k = Math.Clamp(Math.Min(w / LarguraBoa, h / AlturaBoa), 1, 1.35); LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
         }
+
+        /// <summary>A foto (ou a tela de abrir) já está desenhada: a janela pode aparecer.</summary>
+        public bool Pronta => _canvas.Pronto;
 
         /// <summary>De volta à vista: o projeto continua onde estava e as imagens são feitas de novo.</summary>
         public void Mostrada() { if (!_parada) return; _parada = false; _minis.Voltar(); _canvas.Voltar(); _molduras.ModoMudou(); _opcoes.Refazer(); _gavetas.Parar(false); _gavetas.Filtros_.Assentou(); }

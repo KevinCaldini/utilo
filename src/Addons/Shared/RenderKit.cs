@@ -14,8 +14,8 @@ namespace Utilo.Addons
     /// Como os painéis do Utilo são desenhados: pela placa de vídeo sempre que ela existe e está saudável; pelo
     /// processador só quando não há placa (nível 0 / WARP) ou depois de uma falha de verdade da placa (o Utilo avisa).
     ///
-    /// Nenhum painel aparece antes de ter um quadro pronto: ele abre escondido (DWM cloak), espera dois quadros desenhados
-    /// e só então aparece. Isso acaba com o "cinza por um instante" ao abrir e com o painel "vazio" depois de uma troca de
+    /// Nenhum painel aparece antes de ter um quadro pronto: ele abre escondido (DWM cloak), espera três quadros desenhados
+    /// e o conteúdo, ganha o foco e o lugar atrás da barra de tarefas, e só então aparece. Isso acaba com o "cinza por um instante" ao abrir e com o painel "vazio" depois de uma troca de
     /// área de trabalho (bloqueio, pedido de administrador, Tela de Descanso), quando a superfície antiga da placa de vídeo
     /// pode ter sido perdida: nesse caso a superfície é refeita (redimensionamento, nunca troca de modo) ainda escondida.
     ///
@@ -68,6 +68,19 @@ namespace Utilo.Addons
                 src.CompositionTarget.RenderMode = Modo;
         }
 
+        /// <summary>
+        /// Traz a janela para a frente das outras e dá o foco a ela, juntando-se por um instante à linha de quem está na frente. Nunca passa por
+        /// "sempre por cima": ligar e desligar o Topmost punha a janela na frente da barra de tarefas por um momento.
+        /// </summary>
+        public static void Frente(IntPtr h)
+        {
+            var fg = GetForegroundWindow();
+            uint dele = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out _) : 0, meu = GetCurrentThreadId();
+            bool junto = dele != 0 && dele != meu && AttachThreadInput(meu, dele, true);
+            try { BringWindowToTop(h); SetForegroundWindow(h); }
+            finally { if (junto) AttachThreadInput(meu, dele, false); }
+        }
+
         public static void Esconder(IntPtr h, bool on)
         {
             if (h == IntPtr.Zero) return;
@@ -101,20 +114,28 @@ namespace Utilo.Addons
         /// desenho de todas as janelas do processo): é registrada e a janela aparece assim mesmo.
         /// Devolve um cancelamento (a janela fechou antes de aparecer).
         /// </summary>
-        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto) =>
-            Revelar(PresentationSource.FromVisual(w) as HwndSource, h, w, $"{w.GetType().Name} \"{w.Title}\"", refazer, pronto);
+        /// <param name="espera">O conteúdo que chega de outra linha (a foto, a página, o material) já está na tela? Enquanto não, ela continua
+        /// escondida, por no máximo <see cref="EsperaMaxima"/> desde o pedido.</param>
+        /// <param name="antes">Roda com tudo desenhado e a janela ainda escondida: é aqui que ela ganha o foco e o lugar na pilha das janelas. Feito
+        /// depois de aparecer, ela ficava parada por uns 60 ms na frente da barra de tarefas.</param>
+        public static Action Revelar(Window w, IntPtr h, bool refazer, Action<bool> pronto, Func<bool> espera = null, Action antes = null) =>
+            Revelar(PresentationSource.FromVisual(w) as HwndSource, h, w, $"{w.GetType().Name} \"{w.Title}\"", refazer, pronto, espera, antes);
+
+        /// <summary>Quanto uma janela espera, escondida, pelo conteúdo dela (ms). O esqueleto desenhado aparece depois disso.</summary>
+        const double EsperaMaxima = 450;
 
         /// <summary>O mesmo para uma janelinha sem Window (lista suspensa opaca). "Conteudo" é o que ela desenha.</summary>
         public static Action Revelar(HwndSource j, UIElement conteudo, string nome, bool refazer, Action<bool> pronto) => Revelar(j, j.Handle, conteudo, nome, refazer, pronto);
 
-        static Action Revelar(HwndSource src, IntPtr h, UIElement w, string nome, bool refazer, Action<bool> pronto)
+        static Action Revelar(HwndSource src, IntPtr h, UIElement w, string nome, bool refazer, Action<bool> pronto, Func<bool> espera = null, Action antes = null)
         {
             var alvo = src?.CompositionTarget;
             // só muda se o Utilo já passou para o processador por uma falha real da placa (uma vez, sem volta)
             if (alvo != null && alvo.RenderMode != Modo) alvo.RenderMode = Modo;
             if (refazer) RefazerSuperficie(h);
-            int quadros = 0, voltas = 0;
+            int quadros = 0, voltas = 0, desde = 0;
             bool fim = false;
+            var relogio = System.Diagnostics.Stopwatch.StartNew();
             DispatcherTimer guarda = null;
             EventHandler tick = null;
             void Terminar(bool atrasou)
@@ -124,13 +145,27 @@ namespace Utilo.Addons
                 CompositionTarget.Rendering -= tick;
                 guarda?.Stop();
                 if (atrasou) Falha.Registrar(new TimeoutException($"{nome}: o primeiro quadro não chegou em {400 * (voltas + 1)} ms (modo {alvo?.RenderMode}, {quadros} quadro(s))"));
+                try { antes?.Invoke(); }
+                catch (Exception ex) { Falha.Registrar(ex); }
                 Esconder(h, false);
                 try { pronto?.Invoke(atrasou); }
                 catch (Exception ex) { Falha.Registrar(ex); }
             }
             tick = (_, __) =>
             {
-                try { if (++quadros >= 3) Terminar(false); }
+                try
+                {
+                    if (++quadros < 3) return;
+                    if (espera != null && desde == 0)
+                    {
+                        bool chegou = espera();
+                        if (!chegou && relogio.ElapsedMilliseconds < EsperaMaxima) return;
+                        desde = chegou ? quadros : -1;
+                    }
+                    // o que acabou de chegar ainda vai ser desenhado: aparece dois quadros depois
+                    if (desde > 0 && quadros < desde + 2) return;
+                    Terminar(false);
+                }
                 catch (Exception ex) { Falha.Registrar(ex); }
             };
             CompositionTarget.Rendering += tick;
@@ -140,6 +175,8 @@ namespace Utilo.Addons
                 // a primeira abertura pode levar mais de 400 ms para desenhar (código ainda sendo compilado): aparecer sem
                 // quadro mostraria o material do Windows cru, a faixa cinza que às vezes surgia ao abrir. Espera até 1,2 s
                 if (quadros < 2 && ++voltas < 3) { w.InvalidateVisual(); return; }
+                // os quadros chegam, e quem falta é o conteúdo: a espera por ele tem o próprio limite
+                if (quadros >= 2 && espera != null && relogio.ElapsedMilliseconds < EsperaMaxima + 150) return;
                 Terminar(true);
             };
             guarda.Start();
@@ -199,6 +236,12 @@ namespace Utilo.Addons
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool junta);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
     }
 }

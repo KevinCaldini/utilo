@@ -133,7 +133,7 @@ namespace Utilo.Addons.ContaGotas
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Show();
             Activate();
-            if (!Topmost) { Topmost = true; Topmost = false; }
+            Utilo.Addons.RenderKit.Frente(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         }
 
         void ApplyBackdrop(IntPtr h)

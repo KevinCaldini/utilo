@@ -224,7 +224,7 @@ namespace Utilo
             var h = new WindowInteropHelper(this).Handle;
             int startY = opening ? _ty + fromOffset : CurrentY(h);
             Trace($"animação {(opening ? "abrir" : "fechar")} de {startY} até {_ty + toOffset}");
-            _slide.Start(h, InsertAfter(), _tx, startY, _ty + toOffset, ms, opening, () =>
+            _slide.Start(h, InsertAfter(!opening), _tx, startY, _ty + toOffset, ms, opening, () =>
             {
                 _animating = false;
                 Trace($"animação {(opening ? "abrir" : "fechar")} terminou");
@@ -234,12 +234,14 @@ namespace Utilo
         }
 
         // Na frente de tudo, mas logo abaixo da barra de tarefas: assim o painel "sai" de dentro dela.
-        IntPtr InsertAfter()
+        IntPtr InsertAfter(bool descendo = false)
         {
             if (_mode == FlyoutMode.Attached) return Native.HWND_TOPMOST;
             // só abaixo da barra se ela estiver "sempre por cima" (senão o painel sairia da faixa de cima)
             var tray = FindWindow("Shell_TrayWnd", null);
-            return tray != IntPtr.Zero && (Native.GetWindowLong(tray, -20) & 0x8) != 0 ? tray : Native.HWND_TOPMOST;
+            if (tray != IntPtr.Zero && (Native.GetWindowLong(tray, -20) & 0x8) != 0) return tray;
+            // descendo, é atrás dela de qualquer jeito: "na frente de tudo" faria o painel passar por cima da barra
+            return !descendo ? Native.HWND_TOPMOST : tray != IntPtr.Zero ? tray : new IntPtr(1 /*HWND_BOTTOM*/);
         }
 
         // Aberto pela setinha dos ocultos: a janelinha dela ainda some devagar e voltaria por cima do painel.

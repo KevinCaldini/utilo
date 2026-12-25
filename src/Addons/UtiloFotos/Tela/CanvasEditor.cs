@@ -26,6 +26,8 @@ namespace Utilo.Addons.Fotos
         public bool CensuraComPincel { get; set; }
         public double Forca { get; set; } = 50; public string CorDaTarja { get; set; } = "#000000";
         public bool PincelApaga { get; set; }
+        bool _censurada; /// <summary>Pinta de leve tudo o que está censurado na foto escolhida. Só na tela.</summary>
+        public bool MostrarCensura { get => _censurada; set { _censurada = value; InvalidateVisual(); } }
         bool _mostra = true; public bool MostrarMascara { get => _mostra; set { _mostra = value; _tela.Atualizar(); } }
         public event Action<string> Diz; public event Action<string> EditarTexto;
 
@@ -190,7 +192,7 @@ namespace Utilo.Addons.Fotos
             if (_g == Gesto.MoverRecorte) { _m.Rascunhar(r with { X = Math.Clamp(r.X + dx, 0, 1 - r.W), Y = Math.Clamp(r.Y + dy, 0, 1 - r.H) }); return; }
             var (px, py) = Pontos[_qual]; double x0 = r.X, y0 = r.Y, x1 = r.X + r.W, y1 = r.Y + r.H, mw = 8 / s.W, mh = 8 / s.H;
             if (px == 0) x0 = Math.Clamp(x0 + dx, 0, x1 - mw); else if (px == 1) x1 = Math.Clamp(x1 + dx, x0 + mw, 1); if (py == 0) y0 = Math.Clamp(y0 + dy, 0, y1 - mh); else if (py == 1) y1 = Math.Clamp(y1 + dy, y0 + mh, 1);
-            double? prop = _m.Proporcao ?? (shift ? r.W * s.W / (r.H * s.H) : null);
+            double? prop = _m.Proporcao is var (pa, pb) ? (double)pa / pb : (shift ? r.W * s.W / (r.H * s.H) : null);
             if (prop is { } k)
             {
                 // em frações: a largura que corresponde a esta altura

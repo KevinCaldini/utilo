@@ -47,8 +47,10 @@ namespace Utilo.Addons.Fotos
             var pasta = p.SubPasta ? Path.Combine(p.Pasta, NomeLimpo(c.Nome, "Projeto")) : p.Pasta; Directory.CreateDirectory(pasta); var feitos = new List<string>(); var apoio = Apoio(fotos); int casas = Math.Max(2, quais.Count.ToString().Length);
             for (int i = 0; i < quais.Count; i++)
             {
-                var q = quais[i] with { Visivel = true, Mistura = Mistura.Normal }; var area = p.ManterTela ? c.Tela : Fora(q.Contorno()); int n = i;
-                var a = Desenhar(c with { Camadas = new(q) }, area, p, apoio, fotos, q.EhFoto ? fotos.De(q.Imagem)?.Exif : null, x => anda?.Report((n + x) / quais.Count), t);
+                var q = quais[i] with { Visivel = true, Mistura = Mistura.Normal }; int n = i;
+                // sozinha, uma foto sai com todos os pixels que tem, mesmo que no projeto ela apareça menor
+                var area = p.ManterTela ? c.Tela : q.Giro == 0 ? new Caixa(q.X, q.Y, q.W, q.H) : Fora(q.Contorno()); double cheia = !p.ManterTela && q.EhFoto && fotos.De(q.Imagem) is { } f ? Math.Max(1, Geometria.ParaFoto(q, f.W, f.H).Tamanho) : 1;
+                var a = Desenhar(c with { Camadas = new(q) }, area, p with { Escala = p.Escala * cheia }, apoio, fotos, q.EhFoto ? fotos.De(q.Imagem)?.Exif : null, x => anda?.Report((n + x) / quais.Count), t);
                 var destino = Livre(pasta, (i + 1).ToString().PadLeft(casas, '0') + "_" + NomeLimpo(q.Nome, "Moldura").Replace(' ', '_'), ImageCodecs.Extensao(p.Formato)); Gravar(destino, a); feitos.Add(destino);
             }
             return feitos;
@@ -62,6 +64,8 @@ namespace Utilo.Addons.Fotos
         static byte[] Desenhar(Composicao c, Caixa area, PedidoDeSaida p, Apoio apoio, ImageStore fotos, ExifBlock exif, Action<double> anda, CancellationToken t)
         {
             var (w, h) = Tamanho(area, p.Escala); if ((long)w * h > 500_000_000) throw new ErroDeFoto("A imagem ficaria grande demais. Diminua o tamanho da saída."); var v = new byte[(long)w * h * 4]; Vector3? fundo = p.Formato == Formato.Jpg ? Tom.Cor(p.Fundo) : null; double e = w / area.W;
+            // a altura arredondada para pixels inteiros: sem este acerto de menos de um pixel, a última linha sairia meio transparente
+            double ky = h / e / area.H; if (Math.Abs(ky - 1) > 1e-12) c = c with { Camadas = Serie.De(c.Camadas.Select(x => x.Giro != 0 || x.Tipo == TipoDeCamada.Texto ? x : x with { Y = area.Y + (x.Y - area.Y) * ky, H = x.H * ky })) };
             for (int y = 0; y < h; y += Faixa)
             {
                 t.ThrowIfCancellationRequested(); int n = Math.Min(Faixa, h - y); var f = Compositor.Compor(c, new Vista(area.X, area.Y + y / e, e), w, n, true, apoio, t); Compositor.ParaArquivo(f, w, n, v, y * w * 4, fundo); anda(0.85 * (y + n) / h);

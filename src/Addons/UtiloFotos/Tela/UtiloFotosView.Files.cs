@@ -80,27 +80,42 @@ namespace Utilo.Addons.Fotos
 
         // ---------------- IA ----------------
 
-        async void Inteligencia(Modulo q, int fator)
+        /// <summary>O fundo da foto: com o recorte pronto, muda na hora; sem ele, a IA o faz antes.</summary>
+        void Fundo(UsoDoFundo uso)
+        {
+            if (_ocupado != null) { _recado.Lembrar(); _gavetas.Situar(); return; } if (_m.FotoPrincipal is not { } c) { _gavetas.Situar(); return; } _m.Escolher(c.Id); if (_m.Mao != Mao.Mover) _m.Pegar(Mao.Mover); var mapa = _m.Recortada(c, Aparelho.Leve) ?? (uso == UsoDoFundo.Nenhum ? c.SemFundo : null);
+            if (uso == UsoDoFundo.Nenhum || mapa != null) { _m.UsarFundo(c, mapa, uso); _gavetas.Situar(); } else Inteligencia(Modulo.Fundo, 1, uso);
+        }
+        async void FotoDeFundo()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Foto para o fundo", Filter = $"Imagens|{Lista(ImageCodecs.Comuns.Concat(ImageCodecs.DoWindows).Concat(ImageCodecs.Raw))}|Todos os arquivos|*.*" }; if (_m.NovoFundo(_m.FotoPrincipal) == null || !Dialogo(d)) return; var fotos = _m.Fotos; var a = d.FileName;
+            try { var f = await Task.Run(() => fotos.Importar(a, default)); if (fotos == _m.Fotos && _m.FotoPrincipal is { } c) { _m.Escolher(c.Id); _m.FotoNoFundo(f); } }
+            catch (ErroDeFoto ex) { if (ex.InnerException != null) Falha.Registrar(ex.InnerException); _recado.Dizer(ex.Message, true); } catch (Exception ex) { Falha.Registrar(ex); _recado.Dizer("Não deu para abrir esta foto.", true); }
+        }
+
+        async void Inteligencia(Modulo q, int fator, UsoDoFundo uso = UsoDoFundo.Remover)
         {
             if (_ocupado != null) { _recado.Lembrar(); return; } if (_m.FotoPrincipal is not { } c) return; var tracos = _m.Apagar; if (q == Modulo.Apagador && tracos.Count == 0) return;
-            var fim = _ocupado = new CancellationTokenSource(); var fotos = _m.Fotos; _gavetas.IA.Ocupada = true; _gavetas.Situar(); _recado.Andamento(q switch { Modulo.Fundo => "Removendo o fundo", Modulo.Apagador => "Apagando", _ => $"Ampliando {fator}x" }, fim.Cancel); var anda = new Progress<double>(x => { if (_ocupado == fim && !fim.IsCancellationRequested) _recado.Andar(x); });
+            var fim = _ocupado = new CancellationTokenSource(); var fotos = _m.Fotos; _gavetas.IA.Ocupada = true; _gavetas.Situar(); _recado.Andamento(q switch { Modulo.Fundo => "Separando o fundo", Modulo.Apagador => "Apagando", _ => $"Ampliando {fator}x" }, fim.Cancel); var anda = new Progress<double>(x => { if (_ocupado == fim && !fim.IsCancellationRequested) _recado.Andar(x); });
             try
             {
                 bool cpu; string mapa = null; ImageStore.Ficha foto = null;
-                if (q == Modulo.Fundo) (mapa, cpu) = await LocalAiService.Fundo(fotos, c.Imagem, P.IA, anda, fim.Token); else if (q == Modulo.Apagador) (foto, cpu) = await LocalAiService.Apagar(fotos, c.Imagem, tracos, P.IA, anda, fim.Token); else (foto, cpu) = await LocalAiService.Ampliar(fotos, c.Imagem, fator, P.IA, anda, fim.Token);
-                _ocupado = null; if (fotos != _m.Fotos) return; string feito; Action volta = null;
+                bool leve = Aparelho.Leve, pediuPreciso = !leve; if (q == Modulo.Fundo) { (mapa, cpu, leve) = await LocalAiService.Fundo(fotos, c.Imagem, leve, P.IA, anda, fim.Token); } else if (q == Modulo.Apagador) (foto, cpu) = await LocalAiService.Apagar(fotos, c.Imagem, tracos, P.IA, anda, fim.Token); else (foto, cpu) = await LocalAiService.Ampliar(fotos, c.Imagem, fator, P.IA, anda, fim.Token);
+                _ocupado = null; if (fotos != _m.Fotos) return; string feito, acao = "Comparar"; Action faz = _canvas.Comparar;
                 // a moldura pode ter mudado de lugar, de foto ou sumido enquanto a IA trabalhava
                 if (_m.Atual.De(c.Id) is not { } agora || agora.Imagem != c.Imagem) { _m.Enxugar(); _recado.Dizer("A foto mudou enquanto a IA trabalhava, e o resultado foi descartado.", true); return; }
                 switch (q)
                 {
-                    case Modulo.Fundo: _m.Mudar(agora, null, x => x with { SemFundo = mapa }); feito = "Fundo removido."; break;
-                    case Modulo.Apagador: _m.MarcarApagar(Serie<Traco>.Vazia); _m.Mudar(agora, null, x => x with { Imagem = foto.Chave }); feito = "Apagado."; break;
+                    case Modulo.Fundo:
+                        _m.Recortou(c.Imagem, leve, mapa); _m.Escolher(agora.Id); _m.UsarFundo(agora, mapa, uso); feito = uso switch { UsoDoFundo.Desfocar => "Fundo desfocado.", UsoDoFundo.Trocar => "Fundo trocado. Escolha a cor ou a foto na gaveta da IA.", _ => "Fundo removido." };
+                        if (leve && pediuPreciso) feito += " Faltou memória para o modo preciso, e o leve fez o trabalho."; break;
+                    case Modulo.Apagador: _m.MarcarApagar(Serie<Traco>.Vazia); _m.Mudar(agora, null, x => x with { Imagem = foto.Chave, Original = x.Original ?? x.Imagem }); feito = "Apagado."; break;
                     default:
-                        var nova = agora with { Imagem = foto.Chave }; bool toda = agora.Giro == 0 && UtiloFotosViewModel.Caixa(agora).Perto(_m.Atual.Tela, 1); var t = _m.Atual.Tela;
+                        var nova = agora with { Imagem = foto.Chave, Original = agora.Original ?? agora.Imagem }; bool toda = agora.Giro == 0 && UtiloFotosViewModel.Caixa(agora).Perto(_m.Atual.Tela, 1); var t = _m.Atual.Tela;
                         // a foto é o projeto: ele cresce junto, com tudo o que está em cima no lugar
-                        if (toda && Math.Max(t.W, t.H) * fator <= 30000) { _m.Historico.Trocar(_m.Atual.Com(nova).Escalar(fator)); var depois = _m.Atual; volta = () => { if (_m.Atual.Equals(depois)) _m.Historico.Desfazer(null); }; feito = $"Foto ampliada para {foto.W} × {foto.H}."; } else { _m.Mudar(agora, null, x => x with { Imagem = foto.Chave }); feito = $"Foto ampliada para {foto.W} × {foto.H}, no mesmo lugar do projeto."; } break;
+                        if (toda && Math.Max(t.W, t.H) * fator <= 30000) { nova = nova with { X = t.X, Y = t.Y, W = t.W, H = t.H }; _m.Historico.Trocar(_m.Atual.Com(nova).Seguir(agora, nova).Escalar(fator)); var depois = _m.Atual; acao = "Desfazer"; faz = () => { if (_m.Atual.Equals(depois)) _m.Historico.Desfazer(null); }; feito = $"Foto ampliada para {foto.W} × {foto.H}."; } else { _m.Mudar(agora, null, x => x with { Imagem = foto.Chave, Original = x.Original ?? x.Imagem }); feito = $"Foto ampliada para {foto.W} × {foto.H}, no mesmo lugar do projeto."; } break;
                 }
-                _m.Enxugar(); _recado.Dizer(cpu ? feito + " A placa de vídeo não deu conta, e o processador fez o trabalho." : feito, false, volta == null ? null : "Desfazer", volta);
+                _m.Enxugar(); _recado.Dizer(cpu ? feito + " A placa de vídeo não deu conta, e o processador fez o trabalho." : feito, false, acao, faz);
             }
             catch (Exception ex) when (ex is OperationCanceledException || fim.IsCancellationRequested) { _ocupado = null; _recado.Dizer("Cancelado. Nada mudou.", false); }
             catch (ErroDeFoto ex) { _ocupado = null; if (ex.InnerException != null) Falha.Registrar(ex.InnerException); _recado.Dizer(ex.Message, true); }

@@ -27,6 +27,7 @@ namespace Utilo.Addons.Fotos
             {
                 Trabalhos.Fazer(a[0], Conferido(a[1], a[2]), a[3], a[4], a[5] == "-" ? null : a[5], a[6], int.Parse(a[7], CultureInfo.InvariantCulture)); using var p = Process.GetCurrentProcess(); Registro($"pronto; pico de memória deste processo: {p.PeakPagedMemorySize64 >> 20} MB"); Dizer("R"); return 0;
             }
+            catch (SemMemoria) { return Falhar("leve", "sem memória para o preciso", null); }
             catch (ModeloRuim ex) { return Falhar("modelo", ex.Message, null); }
             catch (PlacaFalhou ex) { return Falhar("placa", ex.Message, null); }
             catch (IOException ex) when ((ex.HResult & 0xFFFF) is 112 or 39) { return Falhar("espaco", ex.Message, null); }

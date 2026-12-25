@@ -35,6 +35,8 @@ namespace Utilo.Addons.Fotos
         // ---- o resto ----
         public int MaxDesfazer { get; set; } = 50;
         public OndeAIA IA { get; set; }
+        /// <summary>O recorte do fundo pelo modelo leve; nulo: a escolha é do aparelho (<see cref="Aparelho"/>).</summary>
+        public bool? FundoLeve { get; set; }
         public bool Solta { get; set; }
         public bool Fixado { get; set; }
         /// <summary>A parte da coluna da direita que fica com as Opções.</summary>

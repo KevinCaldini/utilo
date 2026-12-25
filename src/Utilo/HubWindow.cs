@@ -165,7 +165,7 @@ namespace Utilo
             ShowActivated = true;
             Show();
             Activate();
-            Topmost = true; Topmost = false;
+            Utilo.Addons.RenderKit.Frente(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         }
 
         /// <summary>Troca de tema com o Utilo aberto: a janela nova aparece no lugar da antiga sem roubar o foco

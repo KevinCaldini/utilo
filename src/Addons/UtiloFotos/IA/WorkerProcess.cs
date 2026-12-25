@@ -9,6 +9,9 @@ using System.Threading.Tasks;
 
 namespace Utilo.Addons.Fotos
 {
+    /// <summary>Sem placa de vídeo, o recorte preciso não cabe na memória livre: é a vez do modo leve.</summary>
+    sealed class FaltaMemoria : Exception { }
+
     /// <summary>
     /// Chama o Utilo.Fotos.Motor.exe, que roda a IA à parte do Utilo, e traduz o que ele diz (ver Motor/Program.cs). Acabou, a memória da IA some
     /// com ele. Cancelar encerra o processo na hora; se o Utilo cair, a entrada dele se fecha e ele acaba sozinho.
@@ -49,6 +52,7 @@ namespace Utilo.Addons.Fotos
             {
                 case "espaco": throw new ErroDeFoto("Não há espaço livre no disco para a IA trabalhar.");
                 case "modelo": ModelDownloadService.Remover(m); throw new ErroDeFoto("O módulo estava danificado e foi apagado. Baixe de novo.");      // o disco estragou o arquivo
+                case "leve": throw new FaltaMemoria();
                 case "placa": throw new ErroDeFoto("A placa de vídeo não deu conta (" + texto + "). Em Configurações, escolha Automático ou Processador para a IA.");
                 case "memoria": throw new ErroDeFoto("Falta memória para a IA trabalhar nesta foto. Feche outros programas ou use uma foto menor.");
                 default: throw new ErroDeFoto("A IA não conseguiu terminar. O motivo ficou no registro do Utilo.");

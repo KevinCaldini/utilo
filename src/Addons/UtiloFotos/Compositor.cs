@@ -11,10 +11,24 @@ namespace Utilo.Addons.Fotos
     {
         readonly Func<string, Imagem> _imagem; readonly Func<string, Mapa> _mapa; readonly object _vez = new();
         readonly LinkedList<(string K, Serie<Censura> C, Lazy<Guia> G)> _guias = new(); readonly LinkedList<(string K, Serie<Censura> C, double F, CensorMap M)> _censuras = new();
+        readonly LinkedList<((string, Serie<Censura>, string, double) K, Lazy<Franja> V)> _franjas = new(); readonly LinkedList<((string, double) K, Lazy<Mapa> V)> _macios = new();
         public Apoio(Func<string, Imagem> imagem, Func<string, Mapa> mapa) { _imagem = imagem; _mapa = mapa; }
         public Imagem Imagem(string k) => k == null ? null : _imagem(k);
         public Mapa Mapa(string k) => k == null ? null : _mapa(k);
-        public void Limpar() { lock (_vez) { _guias.Clear(); _censuras.Clear(); } BrushRaster.Limpar(); }
+        public void Limpar() { lock (_vez) { _guias.Clear(); _censuras.Clear(); _franjas.Clear(); _macios.Clear(); } BrushRaster.Limpar(); }
+
+        /// <summary>O recorte do fundo desta camada, com a beirada na maciez pedida.</summary>
+        public Mapa Fundo(Camada c)
+        {
+            if (Mapa(c.SemFundo) is not { } m) return null; if (c.FundoBorda <= 0) return m; return Um(_macios, (c.SemFundo, c.FundoBorda), 3, () => Utilo.Addons.Fotos.Franja.Amaciar(m, c.FundoBorda));
+        }
+        /// <summary>As cores de cada lado da beirada do recorte.</summary>
+        public Franja Franja(Camada c, Imagem im) => Fundo(c) is { } m ? Um(_franjas, (c.Imagem, c.Censuras, c.SemFundo, c.FundoBorda), 6, () => new Franja(im, m, Censura(c, im, 2.0 * Math.Max(im.W, im.H) / Utilo.Addons.Fotos.Franja.Lado))) : null;
+        T Um<K, T>(LinkedList<(K K, Lazy<T> V)> l, K k, int teto, Func<T> faz)
+        {
+            Lazy<T> r = null; lock (_vez) { for (var n = l.First; n != null; n = n.Next) if (n.Value.K.Equals(k)) { r = n.Value.V; l.Remove(n); l.AddFirst(n); break; } if (r == null) { l.AddFirst((k, r = new(faz))); while (l.Count > teto) l.RemoveLast(); } }
+            return r.Value;
+        }
 
         public CensorMap Censura(Camada c, Imagem im, double folga)
         {
@@ -78,7 +92,7 @@ namespace Utilo.Addons.Fotos
             var b = c.Contorno(); int x0 = (int)Math.Clamp(Math.Floor((b.X - v.X) * v.Escala - 1), 0, w), y0 = (int)Math.Clamp(Math.Floor((b.Y - v.Y) * v.Escala - 1), 0, h);
             int x1 = (int)Math.Clamp(Math.Ceiling((b.Direita - v.X) * v.Escala + 1), 0, w), y1 = (int)Math.Clamp(Math.Ceiling((b.Embaixo - v.Y) * v.Escala + 1), 0, h); if (x1 <= x0 || y1 <= y0) return null;
             if (!c.EhFoto) return Formas.Pintar(c, v, x0, y0, x1 - x0, y1 - y0, t);
-            var im = apoio.Imagem(c.Imagem); return im == null ? null : PhotoPainter.Pintar(c, im, apoio.Mapa(c.SemFundo), v, x0, y0, x1 - x0, y1 - y0, fino, apoio, mascara, t);
+            var im = apoio.Imagem(c.Imagem); return im == null ? null : PhotoPainter.Pintar(c, im, apoio.Fundo(c), v, x0, y0, x1 - x0, y1 - y0, fino, apoio, mascara, t);
         }
 
         static void Juntar(Vector4[] r, int w, Azulejo a, Mistura m) => Parallel.For(0, a.H, y =>

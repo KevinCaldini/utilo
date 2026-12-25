@@ -274,6 +274,9 @@ namespace Utilo.Addons.Pdf
         /// <summary>Alguém começou ou acabou de mexer num objeto.</summary>
         public void Atualizar() { if (_topos.Length > 1) Situar(); }
 
+        /// <summary>Há o que ver: nenhum documento aberto, ou as páginas à vista já desenhadas, nem que seja em miniatura.</summary>
+        public bool Pronto => _topos.Length < 2 || _vivas.Count > 0 && _vivas.Values.All(v => PageImages.De(v.Folha).Take(1).All(k => _imagens.Tela(k) is not (null, null)));
+
         public void Parar() { Parado(); _assenta.Stop(); Editor.Desistir(); _folhas.Children.Clear(); _vivas.Clear(); }
         public void Voltar() { if (_topos.Length > 1) { if (_ajustado) Ajustar(false); Situar(); } }
 

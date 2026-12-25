@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Utilo.Addons.Docs;
@@ -10,12 +11,12 @@ namespace Utilo.Addons.Fotos
     /// <summary>Configurações: modo, molduras, exportar, desfazer, onde a IA roda e a limpeza do que fica guardado.</summary>
     sealed class SettingsDrawer : Gaveta
     {
-        readonly Button _pasta, _ia; readonly TextBlock _nomeDaPasta = Curto(), _nomeDaIA = Curto(); readonly Border _modo, _molduras, _formato; readonly Slider _jpg, _desfazer; readonly CheckBox _exif, _gps; readonly FrameworkElement _linhaGps; readonly BotaoDeCor _cor; readonly StackPanel _modulos = new(), _limpeza = new();
+        readonly Button _pasta, _ia; readonly TextBlock _nomeDaPasta = Curto(), _nomeDaIA = Curto(); readonly Border _modo, _molduras, _formato; readonly Slider _jpg, _desfazer; readonly CheckBox _exif, _gps; readonly FrameworkElement _linhaGps; readonly BotaoDeCor _cor; readonly AvisoDoAparelho _aviso = new(); readonly StackPanel _modulos = new(), _limpeza = new();
         static TextBlock Curto() => new() { TextTrimming = TextTrimming.CharacterEllipsis }; static Preferencias P => UtiloFotosSettings.Valor;
 
         /// <summary>Abre a janela de escolher pasta (nulo: desistiu).</summary>
         public Func<string> EscolherPasta;
-        public event Action MudouModo, MudaramMolduras, MudaramPadroes, MudouDesfazer, LimparMiniaturas;
+        public event Action MudouModo, MudaramMolduras, MudaramPadroes, MudouDesfazer, MudouIA, LimparMiniaturas;
 
         public SettingsDrawer() : base(esquerda: true)
         {
@@ -31,13 +32,13 @@ namespace Utilo.Addons.Fotos
             _desfazer = Peca.Barra("Passos do desfazer", 10, 200, v => { P.MaxDesfazer = (int)Math.Round(v / 5) * 5; UtiloFotosSettings.Touch(); MudouDesfazer?.Invoke(); }, out var desfazer, v => ((int)Math.Round(v / 5) * 5).ToString());
             _ia = Kit.Botao("Caixa", _nomeDaIA, null, () => Suspensa.Abrir(_ia, _ia.ActualWidth, s =>
             {
-                s.Item(Nome(OndeAIA.Automatico), P.IA == OndeAIA.Automatico, () => Mudar(() => P.IA = OndeAIA.Automatico), "A placa e, se ela falhar, o processador"); s.Item(Nome(OndeAIA.Placa), P.IA == OndeAIA.Placa, () => Mudar(() => P.IA = OndeAIA.Placa)); s.Item(Nome(OndeAIA.Processador), P.IA == OndeAIA.Processador, () => Mudar(() => P.IA = OndeAIA.Processador));
+                s.Item(Nome(OndeAIA.Automatico), P.IA == OndeAIA.Automatico, () => MudarIA(OndeAIA.Automatico), "A placa e, se ela falhar, o processador"); s.Item(Nome(OndeAIA.Placa), P.IA == OndeAIA.Placa, () => MudarIA(OndeAIA.Placa)); s.Item(Nome(OndeAIA.Processador), P.IA == OndeAIA.Processador, () => MudarIA(OndeAIA.Processador));
             }));
             var p = Peca.Pagina(
                 Peca.Cartao(Peca.Titulo("Modo"), _modo, Rotulo("Molduras"), _molduras),
                 Peca.Cartao(Peca.Titulo("Exportar para"), _pasta, Rotulo("Formato"), _formato, jpg, Montar.Linha("Fundo do JPG", _cor), Montar.Com(exif, 8), _linhaGps),
                 Peca.Cartao(desfazer),
-                Peca.Cartao(Peca.Titulo("IA local"), _ia, Montar.Com(_modulos, 12)),
+                Peca.Cartao(Peca.Titulo("IA local"), _ia, Montar.Com(_aviso, 10), Montar.Com(_modulos, 12)),
                 Peca.Cartao(Peca.Titulo("Limpeza"), _limpeza));
             var tudo = new Grid(); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); tudo.RowDefinitions.Add(new RowDefinition());
             var topo = Topo("Configurações"); topo.Margin = new Thickness(16, 8, 8, 0); tudo.Children.Add(topo); tudo.Children.Add(Kit.Em(Rolavel.De(p), 0, 1)); Child = tudo; CornerRadius = new CornerRadius(0, 8, 0, 8); ModelDownloadService.Mudou += Modulos;
@@ -47,6 +48,7 @@ namespace Utilo.Addons.Fotos
 
         static string Nome(OndeAIA o) => o switch { OndeAIA.Placa => "Placa de vídeo (GPU)", OndeAIA.Processador => "Processador + RAM (CPU)", _ => "Automático (Recomendado)" };
         static TextBlock Rotulo(string t) { var x = Peca.Titulo(t); x.Margin = new Thickness(0, 12, 0, 8); return x; }
+        void MudarIA(OndeAIA o) { Mudar(() => P.IA = o); _aviso.Atualizar(); MudouIA?.Invoke(); }
         void Mudar(Action a) { a(); UtiloFotosSettings.Touch(); Atualizar(); }
 
         /// <summary>O que a pessoa guardou ou baixou só some no segundo clique.</summary>
@@ -61,7 +63,7 @@ namespace Utilo.Addons.Fotos
         {
             _nomeDaPasta.Text = P.Pasta ?? "A mesma da foto"; _pasta.ToolTip = P.Pasta; _nomeDaIA.Text = Nome(P.IA); Peca.Marcar(_modo, P.Avancado); Peca.Marcar(_molduras, P.MoldurasEmLista); Peca.Marcar(_formato, P.Formato); Peca.Por(_jpg, P.Jpg); Peca.Por(_desfazer, P.MaxDesfazer); _cor.Por(P.FundoDoJpg);
             _exif.IsChecked = P.Exif; _gps.IsChecked = P.Gps; _linhaGps.IsEnabled = P.Exif; _linhaGps.Opacity = P.Exif ? 1 : 0.45;
-            _modulos.Children.Clear(); bool algum = false; foreach (var m in Modelo.Todos) if (m.Instalado) { algum = true; _modulos.Children.Add(Linha(m.Nome, m.Peso, "Apagar", true, true, () => ModelDownloadService.Remover(m))); }
+            _modulos.Children.Clear(); bool algum = false; foreach (var m in Modelo.Todos.Concat(Modelo.Velhos)) if (m.Instalado) { algum = true; _modulos.Children.Add(Linha(m.Nome, m.Peso, "Apagar", true, true, () => ModelDownloadService.Remover(m))); }
             _modulos.Children.Add(Peca.Fraco(algum ? "Módulos no disco: " + Montar.Tamanho(ModelDownloadService.EmDisco) : "Nenhum módulo baixado")); int n = PresetStore.Quantos; _limpeza.Children.Clear();
             _limpeza.Children.Add(Linha("Padrões salvos", n == 0 ? "Nenhum" : n.ToString(), "Limpar", n > 0, true, () => { PresetStore.ExcluirTodos(); Atualizar(); MudaramPadroes?.Invoke(); })); var x = Linha("Cache de miniaturas", "Refeitas quando precisar", "Limpar", true, false, () => LimparMiniaturas?.Invoke()); x.Margin = new Thickness(0); _limpeza.Children.Add(x);
         }

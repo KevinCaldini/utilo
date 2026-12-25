@@ -50,37 +50,11 @@ namespace Utilo.Addons.Fotos
         public void Parar(bool sim) { _parada = sim; if (!sim) Situar(); }
     }
 
-    sealed class CropDrawer : Dentro
-    {
-        static readonly (string Nome, double? Valor)[] Proporcoes = { ("Livre", null), ("Original", 0), ("1:1", 1), ("4:5\nInstagram", 0.8), ("9:16\nStory", 9 / 16.0), ("16:9\nYouTube", 16 / 9.0), ("3×4\nDocumento", 0.75) };
-        readonly Regua _angulo; readonly ToggleButton _recortar; readonly ToggleButton[] _props; readonly Grid _pe; int _qual = -1;
-        public CropDrawer(UtiloFotosViewModel m) : base(m)
-        {
-            var i = Kit.Glifo("\uE7A8", 14); i.Margin = new Thickness(0, 0, 8, 0); _recortar = Mais(Kit.Chave("PecaEmLinha", Kit.Fila(i, Kit.Meio("Recortar")), null, v => { if (v) Comecar(0); else M.Pegar(Mao.Mover); }));
-            _props = Proporcoes.Select((p, k) => { var t = new TextBlock { TextAlignment = TextAlignment.Center, FontSize = 11.5, LineHeight = 14 }; var l = p.Nome.Split('\n'); t.Inlines.Add(new System.Windows.Documents.Run(l[0]) { FontWeight = FontWeights.SemiBold }); if (l.Length > 1) { t.Inlines.Add(new System.Windows.Documents.LineBreak()); t.Inlines.Add(new System.Windows.Documents.Run(l[1]) { FontSize = 10.5 }); } var b = Kit.Chave("Peca", t, null, _ => Comecar(k)); b.Height = 44; return b; }).ToArray(); Mais(Montar.Grade(4, _props), 8);
-            _angulo = Mais(new Regua("Endireitar", -45, 45, 0, v => Girar(Math.Round(v * 2) / 2), v => CaixaDeNumero.Escrever(Math.Round(v * 2) / 2) + "°"), 10);
-            Button E(string texto, double giro, bool deitado) { var g = Kit.Glifo("\uE8AB", 13); g.Margin = new Thickness(0, 0, 8, 0); if (giro != 0) { g.RenderTransformOrigin = new Point(0.5, 0.5); g.RenderTransform = new RotateTransform(giro); } return Kit.Botao("BotaoLargo", Kit.Fila(g, Kit.Meio(texto)), deitado ? "Espelhar para os lados" : "Espelhar de cabeça para baixo", () => Espelhar(deitado)); }
-            Mais(Montar.Grade(2, E("Horizontal", 0, true), E("Vertical", 90, false)), 8);
-            _pe = Kit.Colunas("*", "8", "*"); _pe.Children.Add(Peca.Botao("BotaoLargo", "Cancelar", "Esc", () => M.Pegar(Mao.Mover))); var ok = Peca.Botao("BotaoPrincipal", "Aplicar", "Enter", M.AplicarRecorte); _pe.Children.Add(Kit.Em(ok, 2)); Mais(_pe, 10);
-        }
-        void Comecar(int k)
-        {
-            if (M.Mao != Mao.Recortar) M.Pegar(Mao.Recortar); if (M.Rascunho is not { } r || M.SemRecorte() is not { } s) { Situar(); return; } _qual = k; var v = Proporcoes[k].Valor; if (v == 0) { var f = M.Fotos.De(M.Camada.Imagem); var (w, h) = Geometria.Virada(r, f.W, f.H); v = w / h; } M.Proporcao = v;
-            if (v is { } p) { double fw = p * s.H / s.W, w = Math.Min(1, fw), h = Math.Min(1, 1 / fw); r = r with { X = (1 - w) / 2, Y = (1 - h) / 2, W = w, H = h }; } M.Rascunhar(r);
-        }
-        void Girar(double a) { if (M.Rascunho is { } r) { M.Rascunhar(r with { Angulo = a }); return; } if (Foto is { } c && M.Fotos.De(c.Imagem) is { } f) M.Mudar("endireitar", x => Geometria.Recortar(x, x.Recorte with { Angulo = a }, f.W, f.H)); }
-        void Espelhar(bool deitado) { if (M.Rascunho is { } r) M.Rascunhar(Geometria.Espelhar(r, deitado)); else M.Espelhar(deitado); }
-        protected override void Mostrar()
-        {
-            bool ja = M.Mao == Mao.Recortar; if (!ja) _qual = -1; Ligado(Foto is { Presa: false } || M.Camada == null && M.FotoPrincipal is { Presa: false }); _recortar.IsChecked = ja; for (int i = 0; i < _props.Length; i++) _props[i].IsChecked = ja && _qual == i; _angulo.Por((M.Rascunho ?? Foto?.Recorte)?.Angulo ?? 0); _pe.Visibility = Peca.Se(ja);
-        }
-    }
-
     sealed class TextDrawer : Dentro
     {
         readonly CanvasEditor _editor; readonly StackPanel _letra = new(), _censura = new(), _lista = new(); readonly Button _fonte, _peso; readonly TextBlock _nomeDaFonte = new() { TextTrimming = TextTrimming.CharacterEllipsis }, _nomeDoPeso = new(); readonly Regua _corpo, _raio, _tamanho, _forca; readonly ToggleButton[] _alinhar, _tipos; readonly ToggleButton _italico; readonly BotaoDeCor _cor, _fundo, _tinta; readonly CheckBox _pilula; readonly Border _jeito; readonly FrameworkElement _linhaDoRaio, _linhaDaTinta, _linhaDoFundo;
         static readonly (int V, string N)[] Pesos = { (300, "Leve"), (400, "Normal"), (600, "Seminegrito"), (700, "Negrito"), (900, "Extra negrito") };
-        static string[] _familias; public event Action NovoTexto;
+        static string[] _familias; public event Action NovoTexto, FundoComIA; readonly Button _ia; readonly CheckBox _mostra; readonly FrameworkElement _linhaDeMostrar;
 
         public TextDrawer(UtiloFotosViewModel m, CanvasEditor editor) : base(m)
         {
@@ -99,7 +73,7 @@ namespace Utilo.Addons.Fotos
             ToggleButton T(FrameworkElement i, string n, Mao mao) { var b = Montar.Ferramenta(i, n, v => M.Pegar(v ? mao : Mao.Mover)); b.Tag = mao; return b; } _tipos = new[] { Dicas.Tarja(T(Desenhos.Tarja(), "Tarja", Mao.Tarja)), Dicas.Desfoque(T(Desenhos.Gota(), "Desfoque", Mao.Desfocar)), Dicas.Pixelar(T(Desenhos.Pixels(), "Pixelar", Mao.Pixelar)) }; _censura.Children.Add(Montar.Grade(3, _tipos));
             _jeito = Peca.Partes<bool>("Fotos.Censura", 2, v => { _editor.CensuraComPincel = v; Situar(); _editor.InvalidateVisual(); }, (false, "Caixa", null), (true, "Pincel", null)); _censura.Children.Add(Montar.Com(_jeito, 8));
             _tamanho = new Regua("Tamanho do pincel", 1, 40, 6, v => _editor.Pincel = v / 100, Regua.Porcento); _censura.Children.Add(Regua.Junto(_tamanho, 8)); _forca = new Regua("Intensidade", 5, 100, 50, v => _editor.Forca = Math.Round(v), Regua.Porcento); _censura.Children.Add(Regua.Junto(_forca, 8));
-            _tinta = new BotaoDeCor("Cor da tarja"); _tinta.Mudou += c => _editor.CorDaTarja = c; _censura.Children.Add(_linhaDaTinta = Montar.Linha("Cor da tarja", _tinta, 6)); _censura.Children.Add(_lista); Mais(_censura);
+            _tinta = new BotaoDeCor("Cor da tarja"); _tinta.Mudou += c => _editor.CorDaTarja = c; _censura.Children.Add(_linhaDaTinta = Montar.Linha("Cor da tarja", _tinta, 6)); _mostra = Peca.Interruptor("Mostrar área censurada", false, v => _editor.MostrarCensura = v, out _linhaDeMostrar); _censura.Children.Add(Montar.Com(_linhaDeMostrar, 6)); _censura.Children.Add(_ia = Montar.Com(Kit.Botao("BotaoLargo", Kit.Fila(Desenhos.FundoDesfocado(), new TextBlock { Text = "Desfocar fundo com IA", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }), null, () => FundoComIA?.Invoke()), 8)); _censura.Children.Add(_lista); Mais(_censura);
         }
         // de 8 a 25% do lado menor do projeto, com mais curso para as pequenas
         double Teto => Math.Max(80, Math.Min(M.Atual.Tela.W, M.Atual.Tela.H) * 0.5); double Corpo(double v) => Math.Round(8 * Math.Pow(Teto / 8, v / 100)); double Volta(double c) => 100 * Math.Log(Math.Max(8, c) / 8) / Math.Log(Teto / 8);
@@ -107,7 +81,7 @@ namespace Utilo.Addons.Fotos
         {
             Ligado(M.Aberto); var l = M.Camada?.Letra; _letra.Visibility = Peca.Se(l != null);
             if (l != null) { _nomeDaFonte.Text = l.Fonte; _nomeDoPeso.Text = Pesos.MinBy(p => Math.Abs(p.V - l.Peso)).N; _italico.IsChecked = l.Italico; foreach (var b in _alinhar) b.IsChecked = (Alinhar)b.Tag == l.Alinhar; _corpo.Por(Volta(l.Corpo)); _cor.Por(l.Cor); _pilula.IsChecked = l.Fundo != null; _fundo.Por(l.Fundo); _raio.Por(l.Raio); _linhaDoRaio.Visibility = _linhaDoFundo.Visibility = Peca.Se(l.Fundo != null); }
-            bool mao = M.Mao is Mao.Tarja or Mao.Desfocar or Mao.Pixelar; _censura.IsEnabled = M.FotoPrincipal != null; _censura.Opacity = _censura.IsEnabled ? 1 : 0.45; foreach (var b in _tipos) b.IsChecked = (Mao)b.Tag == M.Mao; Peca.Marcar(_jeito, _editor.CensuraComPincel); _jeito.Visibility = Peca.Se(mao); _tamanho.Por(_editor.Pincel * 100); _tamanho.Visibility = Peca.Se(mao && _editor.CensuraComPincel); _forca.Por(_editor.Forca); _forca.Visibility = Peca.Se(M.Mao is Mao.Desfocar or Mao.Pixelar); _tinta.Por(_editor.CorDaTarja); _linhaDaTinta.Visibility = Peca.Se(M.Mao == Mao.Tarja);
+            bool mao = M.Mao is Mao.Tarja or Mao.Desfocar or Mao.Pixelar; _censura.IsEnabled = M.FotoPrincipal != null; _censura.Opacity = _censura.IsEnabled ? 1 : 0.45; foreach (var b in _tipos) b.IsChecked = (Mao)b.Tag == M.Mao; Peca.Marcar(_jeito, _editor.CensuraComPincel); _jeito.Visibility = Peca.Se(mao); _tamanho.Por(_editor.Pincel * 100); _tamanho.Visibility = Peca.Se(mao && _editor.CensuraComPincel); _forca.Por(_editor.Forca); _forca.Visibility = Peca.Se(M.Mao is Mao.Desfocar or Mao.Pixelar); _tinta.Por(_editor.CorDaTarja); _linhaDaTinta.Visibility = Peca.Se(M.Mao == Mao.Tarja); _ia.Visibility = Peca.Se(M.Mao == Mao.Desfocar); _mostra.IsChecked = _editor.MostrarCensura; _linhaDeMostrar.Visibility = Peca.Se(mao || Foto?.Censuras.Count > 0);
             _lista.Children.Clear(); if (Foto is not { } f) return; int n = 0;
             foreach (var c in f.Censuras) { n++; var nome = Kit.Meio($"{(c.Tipo == TipoDeCensura.Tarja ? "Tarja" : c.Tipo == TipoDeCensura.Desfoque ? "Desfoque" : "Pixelar")} {n}{(c.Traco != null ? "  ·  pincel" : "")}"); var g = Kit.Colunas("*", "Auto"); g.Children.Add(nome); g.Children.Add(Kit.Em(Montar.Icone(Icone.Lixeira, "Excluir", () => M.Mudar(null, x => x with { Censuras = Serie.De(x.Censuras.Where(y => y.Id != c.Id)) }), 24), 1)); _lista.Children.Add(Kit.Estilo(new ContentControl { Content = g, Height = 32, Padding = new Thickness(10, 0, 4, 0), Margin = new Thickness(0, n == 1 ? 8 : 4, 0, 0), Cursor = System.Windows.Input.Cursors.Arrow }, "LinhaDeCamada")); }
         }
@@ -179,11 +153,11 @@ namespace Utilo.Addons.Fotos
         readonly CanvasEditor _editor; readonly StackPanel _lista = new(), _dela = new(), _pincel = new(); readonly Regua _exp, _con, _tem, _sat, _des, _pena, _tamanho; readonly CheckBox _inverte, _mostra; readonly Border _jeito;
         public MaskDrawer(UtiloFotosViewModel m, CanvasEditor editor) : base(m)
         {
-            _editor = editor; Button N(object icone, string nome, TipoDeMascara t) { var i = icone as FrameworkElement ?? Kit.Glifo((string)icone, 14); i.Margin = new Thickness(0, 0, 0, 0); return Kit.Botao("BotaoLargo", Kit.Fila(i, new TextBlock { Text = nome, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }), nome == "Pincel" ? "Nova máscara pintada à mão" : "Nova máscara em gradiente " + nome.ToLowerInvariant(), () => Nova(t)); }
+            _editor = editor; Button N(object icone, string nome, TipoDeMascara t) { var i = icone as FrameworkElement ?? Kit.Glifo((string)icone, 14); i.Margin = new Thickness(0, 0, 0, 0); return MaskPreviews.Ligar(Kit.Botao("BotaoLargo", Kit.Fila(i, new TextBlock { Text = nome, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }), null, () => Nova(t)), t); }
             Mais(Montar.Grade(3, N("\uE771", "Pincel", TipoDeMascara.Pincel), N(Desenhos.Linear(), "Linear", TipoDeMascara.Linear), N(Desenhos.Radial(), "Radial", TipoDeMascara.Radial))); Mais(_lista); Mais(_dela);
             _jeito = Peca.Partes<bool>("Fotos.Pincel", 2, v => { _editor.PincelApaga = v; _editor.InvalidateVisual(); }, (false, "Pintar", null), (true, "Apagar", null)); _pincel.Children.Add(Montar.Com(_jeito, 10)); _tamanho = new Regua("Tamanho do pincel", 1, 60, 6, v => _editor.Pincel = v / 100, Regua.Porcento); _pincel.Children.Add(Regua.Junto(_tamanho, 8)); _dela.Children.Add(_pincel);
             Regua R(string n, string k, double de, double padrao, Func<Mascara, double, Mascara> poe) { var r = Regua.Junto(new Regua(n, de, 100, padrao, v => M.MudarMascara(k, x => poe(x, Math.Round(v)))), 6); _dela.Children.Add(r); return r; }
-            _pena = Dicas.Vazar(R("Pena", "pena", 0, 50, (x, v) => x with { Pena = v })); _exp = R("Exposição", "mExp", -100, 0, (x, v) => x with { Exposicao = v }); _con = R("Contraste", "mCon", -100, 0, (x, v) => x with { Contraste = v }); _tem = R("Temperatura", "mTem", -100, 0, (x, v) => x with { Temperatura = v }); _sat = R("Saturação", "mSat", -100, 0, (x, v) => x with { Saturacao = v }); _des = R("Desfoque", "mDes", 0, 0, (x, v) => x with { Desfoque = v });
+            _pena = Dicas.Vazar(R("Suavidade (Pena)", "pena", 0, 50, (x, v) => x with { Pena = v })); _exp = R("Exposição", "mExp", -100, 0, (x, v) => x with { Exposicao = v }); _con = R("Contraste", "mCon", -100, 0, (x, v) => x with { Contraste = v }); _tem = R("Temperatura", "mTem", -100, 0, (x, v) => x with { Temperatura = v }); _sat = R("Saturação", "mSat", -100, 0, (x, v) => x with { Saturacao = v }); _des = R("Desfoque", "mDes", 0, 0, (x, v) => x with { Desfoque = v });
             _inverte = Peca.Interruptor("Inverter", false, v => M.MudarMascara(null, x => x with { Inverter = v }), out var a); _dela.Children.Add(Montar.Com(a, 8)); _mostra = Peca.Interruptor("Mostrar a máscara", true, v => _editor.MostrarMascara = v, out var b); _dela.Children.Add(b);
         }
         void Nova(TipoDeMascara t)

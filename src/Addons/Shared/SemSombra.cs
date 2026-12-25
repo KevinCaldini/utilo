@@ -123,14 +123,15 @@ namespace Utilo.Addons
         /// A barra de tarefas do monitor da janela (ou a principal), se ela estiver "sempre por cima". Zero num jogo ou vídeo em tela
         /// cheia: o Windows a tira dessa faixa, e ficar abaixo dela esconderia o painel.
         /// </summary>
-        public static IntPtr Barra(IntPtr h)
+        /// <param name="qualquer">Devolve a barra mesmo fora dessa faixa.</param>
+        public static IntPtr Barra(IntPtr h, bool qualquer = false)
         {
             var principal = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
             var monitor = MonitorFromWindow(h, 2);
             if (principal != IntPtr.Zero && MonitorFromWindow(principal, 2) != monitor)
                 for (var x = IntPtr.Zero; (x = FindWindowEx(IntPtr.Zero, x, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero;)
-                    if (MonitorFromWindow(x, 2) == monitor && PorCima(x)) return x;
-            return principal != IntPtr.Zero && PorCima(principal) ? principal : IntPtr.Zero;
+                    if (MonitorFromWindow(x, 2) == monitor && (qualquer || PorCima(x))) return x;
+            return principal != IntPtr.Zero && (qualquer || PorCima(principal)) ? principal : IntPtr.Zero;
         }
 
         static void Dwm(IntPtr h, int atributo, int valor)

@@ -86,8 +86,7 @@ namespace Utilo.Addons
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             if (!first)
             {
-                Activate();
-                if (!Topmost) { Topmost = true; Topmost = false; }
+                Activate(); RenderKit.Frente(new WindowInteropHelper(this).Handle);
                 return;
             }
             _cancelarRevelar?.Invoke();
@@ -106,10 +105,8 @@ namespace Utilo.Addons
                 _cancelarRevelar = null;
                 _falhou = atrasou;
                 if (!IsVisible) return;
-                Activate();
-                if (!Topmost) { Topmost = true; Topmost = false; }
                 U.Rise(_root);
-            });
+            }, antes: () => { if (IsVisible) { Activate(); RenderKit.Frente(h); } });
         }
 
         void ApplyBackdrop(IntPtr h)

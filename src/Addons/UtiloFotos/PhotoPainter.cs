@@ -26,7 +26,9 @@ namespace Utilo.Addons.Fotos
             double reduz = paraFoto.Tamanho, s = Math.Min(8, 1 / reduz);
             double ruidoCor = a.RuidoCor > 0 ? 6 * s : 0, ruidoLuz = a.RuidoLuz > 0 ? 2.2 * s : 0, textura = a.Textura != 0 ? 3.2 * s : 0, nitidez = a.Nitidez > 0 ? 0.9 * s : 0, menor = Math.Min(im.W, im.H);
             double borrao = 0; foreach (var m in c.Mascaras) borrao = Math.Max(borrao, Borrao(m, menor) * s);
-            int margem = (int)Math.Ceiling(Math.Max(2 * ruidoCor, 2 * ruidoLuz) + 3 * Math.Max(textura, nitidez) + 3 * borrao); if (margem > 0) margem += 2;
+            // o fundo que a IA achou: transparente, ou fora de foco atrás do assunto
+            bool desfoca = fundo != null && c.Fundo == JeitoDoFundo.Desfocar; double foco = desfoca ? c.FundoForca / 100 * 0.03 * menor * s : 0; var franja = fundo != null && (!desfoca || foco > 0.25) ? apoio.Franja(c, im) : null;
+            int margem = (int)Math.Ceiling(Math.Max(2 * ruidoCor, 2 * ruidoLuz) + 3 * Math.Max(textura, nitidez) + 3 * borrao + 3 * foco); if (margem > 0) margem += 2;
             int tw = w + 2 * margem, th = h + 2 * margem, ox = x0 - margem, oy = y0 - margem; var p = new Vector4[tw * th]; var op = new ParallelOptions { CancellationToken = t };
 
             // 1. a foto, já no lugar e sem o que a censura esconde
@@ -54,6 +56,7 @@ namespace Utilo.Addons.Fotos
                             v.X = censura != null && censura.Em(r.X, r.Y, out var k1) != 0 ? k1.X : amostra.Em((float)r.X, (float)r.Y).X; v.Z = censura != null && censura.Em(b.X, b.Y, out var k2) != 0 ? k2.Z : amostra.Em((float)b.X, (float)b.Y).Z;
                         }
                     }
+                    if (franja != null && !desfoca && esconde == 0) { double u = q.X / im.W, z = q.Y / im.H; v = new(franja.Limpa(new(v.X, v.Y, v.Z), fundo.Em(u, z), u, z), v.W); }
                     p[o] = v; if (!vizinhos) p[o] = Cor(o, v, q);
                 }
             });
@@ -61,6 +64,7 @@ namespace Utilo.Addons.Fotos
             // 2. sem os grãos, antes de qualquer conta que os aumente; 3. a cor; 4. o que olha os vizinhos
             if (vizinhos)
             {
+                if (foco > 0.25) { ForaDeFoco(p, tw, th, foco, (i, j) => { var q = Foto(i, j); double u = q.X / im.W, z = q.Y / im.H; float a = fundo.Em(u, z); var k = p[j * tw + i]; return (a, a <= 0.001f ? default : franja.Limpa(new(k.X, k.Y, k.Z), a, u, z)); }); t.ThrowIfCancellationRequested(); }
                 if (ruidoLuz > 0.3 || ruidoCor > 0.3) SemGraos(p, tw, th, (float)ruidoLuz, (float)ruidoCor, a); t.ThrowIfCancellationRequested();
                 Parallel.For(0, th, op, j => { for (int i = 0, o = j * tw; i < tw; i++, o++) p[o] = Cor(o, p[o], Foto(i, j)); });
                 if (textura > 0.25 || nitidez > 0.25) Realcar(p, tw, th, textura, nitidez, a); t.ThrowIfCancellationRequested();
@@ -82,7 +86,7 @@ namespace Utilo.Addons.Fotos
                         cor = vin > 0 ? cor * (1 - 0.85f * (float)vin * d) : cor + (Vector3.One - cor) * (0.85f * (float)-vin * d);
                     }
                     if (campoAVista != null) cor += (new Vector3(0.93f, 0.16f, 0.2f) - cor) * (0.55f * campoAVista.Em(q.X / im.W, q.Y / im.H));
-                    float alfa = v.W * cobre * (float)c.Opacidade; if (fundo != null) alfa *= fundo.Em(q.X / im.W, q.Y / im.H);
+                    float alfa = v.W * cobre * (float)c.Opacidade; if (fundo != null && !desfoca) alfa *= fundo.Em(q.X / im.W, q.Y / im.H);
                     saida[j * w + i] = new(cor * alfa, alfa);
                 }
             });
@@ -138,6 +142,19 @@ namespace Utilo.Addons.Fotos
                     var c = Vector3.Clamp(new Vector3(p[i].X, p[i].Y, p[i].Z) + new Vector3(Math.Clamp(d, -0.35f, 0.35f)), Vector3.Zero, Vector3.One); p[i] = new(c, p[i].W);
                 }
             });
+        }
+
+        /// <summary>
+        /// Só o fundo desfocado, com o assunto por cima. Os pixels do assunto não entram na média: senão a cor dele vazaria em volta, como um
+        /// halo. A conta é na luz de verdade, e não na da tela, para os pontos claros abrirem como numa lente.
+        /// </summary>
+        static void ForaDeFoco(Vector4[] p, int w, int h, double sigma, Func<int, int, (float A, Vector3 Frente)> assunto)
+        {
+            var a = new float[w * h]; var frente = new Vector3[w * h]; Parallel.For(0, h, y => { for (int x = 0, i = y * w; x < w; x++, i++) (a[i], frente[i]) = assunto(x, y); });
+            var l = new float[4][]; for (int k = 0; k < 4; k++) l[k] = new float[w * h];
+            Parallel.For(0, w * h, i => { float m = (1 - a[i]) * (1 - a[i]) * p[i].W + 1e-5f; l[0][i] = p[i].X * p[i].X * m; l[1][i] = p[i].Y * p[i].Y * m; l[2][i] = p[i].Z * p[i].Z * m; l[3][i] = m; });
+            Parallel.For(0, 4, k => Planos.Desfocar(l[k], w, h, sigma));
+            Parallel.For(0, w * h, i => { float s = 1 / Math.Max(1e-7f, l[3][i]); var b = new Vector3(MathF.Sqrt(Math.Max(0, l[0][i] * s)), MathF.Sqrt(Math.Max(0, l[1][i] * s)), MathF.Sqrt(Math.Max(0, l[2][i] * s))); p[i] = new(a[i] <= 0.001f ? b : b + (frente[i] - b) * a[i], p[i].W); });
         }
 
         static void Embacar(Vector4[] p, int w, int h, double sigma, Func<int, int, float> quanto)

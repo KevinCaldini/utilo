@@ -29,7 +29,7 @@ namespace Utilo.Addons.Pdf
         sealed class Janela : PanelWindow
         {
             readonly NaBarraDeTarefas _barra; readonly bool _livre;
-            MicaProprio.Pronto _mica; ImageBrush _pincel; bool _claro, _pedindo, _denovo;
+            MicaProprio.Pronto _mica; ImageBrush _pincel; bool _claro, _pedindo, _denovo, _respondeu;
             readonly DispatcherTimer _parou = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
             /// <summary>Passou para um monitor de outra escala.</summary>
             public Action MudouEscala;
@@ -37,6 +37,8 @@ namespace Utilo.Addons.Pdf
             public Janela(bool solta) : base(solta, semMoldura: true)
             {
                 _livre = solta;
+                // escondida até o papel de parede ter sido lido e o que está aberto ter sido desenhado
+                Pronta = () => _respondeu && (Body as UtiloPdfView)?.Pronta != false;
                 _parou.Tick += (_, __) => { _parou.Stop(); Pedir(); };
                 IsVisibleChanged += (_, __) => { if (IsVisible) Pedir(); else _parou.Stop(); };
                 // subindo da barra a janela muda de lugar a cada quadro, e o fundo não precisa ir junto; arrastada, ele acompanha
@@ -75,7 +77,7 @@ namespace Utilo.Addons.Pdf
                     {
                         _denovo = false; if (WindowState != WindowState.Normal) continue;
                         var l = Lugar(); var p = await MicaProprio.De((int)(l.X + l.Width / 2), (int)(l.Y + l.Height / 2));
-                        if (p == _mica) { Acompanhar(); continue; }
+                        _respondeu = true; if (p == _mica) { Acompanhar(); continue; }
                         _mica = p; _pincel = null; MudouMaterial();
                     } while (_denovo);
                 }

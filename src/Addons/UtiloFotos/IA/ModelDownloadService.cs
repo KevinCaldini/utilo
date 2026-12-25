@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Utilo.Addons.Fotos
 {
-    enum Modulo { Fundo, Apagador, Nitidez }
+    enum Modulo { Fundo, FundoLeve, Apagador, Nitidez }
 
     /// <summary>
     /// Os módulos de IA. Não vão no instalador nem no pacote da extensão: cada um é baixado quando a pessoa pede e só é aceito se o SHA-256 for
@@ -16,15 +16,20 @@ namespace Utilo.Addons.Fotos
     /// </summary>
     sealed class Modelo
     {
-        public Modulo Qual { get; init; } public string Id { get; init; } public string Nome { get; init; } public string Sobre { get; init; } public string Url { get; init; } public string Sha256 { get; init; } public long Bytes { get; init; } public string Credito { get; init; }
+        public Modulo Qual { get; init; } public string Id { get; init; } public string Nome { get; init; } public string Url { get; init; } public string Sha256 { get; init; } public long Bytes { get; init; } public string Credito { get; init; }
 
         public static readonly Modelo[] Todos =
         {
-            new() { Qual = Modulo.Fundo, Id = "isnet-general-fp16", Nome = "Removedor de fundo", Sobre = "Recorta a pessoa ou o objeto e deixa o resto transparente.", Bytes = 88152708, Sha256 = "2eb4b5dda7ec41c617e59706e5aafa1f978c9a5f983d2518d9f0ae4d6eb04f20", Credito = "IS-Net (MIT)", Url = "https://huggingface.co/imgly/isnet-general-onnx/resolve/440dea96dd4a3b06bbbf5abec3e26569dd7ec49f/onnx/model_fp16.onnx" },
-            new() { Qual = Modulo.Apagador, Id = "lama-2025jan", Nome = "Apagador mágico", Sobre = "Pinte por cima do que quer tirar, e a foto é completada ali.", Bytes = 92591623, Sha256 = "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2", Credito = "LaMa (Apache 2.0)", Url = "https://huggingface.co/opencv/inpainting_lama/resolve/aee6d22f0a13e5e35af1c9a1c3afd62841fc6f3f/inpainting_lama_2025jan.onnx" },
-            new() { Qual = Modulo.Nitidez, Id = "realesr-general-x4v3", Nome = "Aumentar nitidez", Sobre = "Amplia a foto 2 ou 4 vezes, refazendo os detalhes.", Bytes = 4866420, Sha256 = "7b10e80021ec3e0ff35017ae5022791879d93a799b2e201e1010a37510202266", Credito = "Real-ESRGAN (BSD)", Url = "https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model.onnx" },
+            new() { Qual = Modulo.Fundo, Id = "birefnet-lite-fp16", Nome = "Fundo: modo preciso", Bytes = 114538221, Sha256 = "d39b897ceb16ae654c1731f3dba0cf9b368d9cae74b5a57459b455cc8bfec402", Credito = "BiRefNet Lite (MIT)", Url = "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model_fp16.onnx" },
+            new() { Qual = Modulo.FundoLeve, Id = "isnet-general-fp16", Nome = "Fundo: modo leve", Bytes = 88152708, Sha256 = "2eb4b5dda7ec41c617e59706e5aafa1f978c9a5f983d2518d9f0ae4d6eb04f20", Credito = "IS-Net (MIT)", Url = "https://huggingface.co/imgly/isnet-general-onnx/resolve/440dea96dd4a3b06bbbf5abec3e26569dd7ec49f/onnx/model_fp16.onnx" },
+            new() { Qual = Modulo.Apagador, Id = "lama-fp32", Nome = "Apagador mágico", Bytes = 208044816, Sha256 = "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6", Credito = "LaMa (Apache 2.0)", Url = "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx" },
+            new() { Qual = Modulo.Nitidez, Id = "realesr-general-x4v3", Nome = "Aumentar nitidez", Bytes = 4866420, Sha256 = "7b10e80021ec3e0ff35017ae5022791879d93a799b2e201e1010a37510202266", Credito = "Real-ESRGAN (BSD)", Url = "https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model.onnx" },
         };
+        /// <summary>Os de versões antigas. Quem já baixou continua usando até baixar o novo, e aí o arquivo velho é apagado.</summary>
+        public static readonly Modelo[] Velhos = { new() { Qual = Modulo.Apagador, Id = "lama-2025jan", Nome = "Apagador mágico (versão antiga)", Bytes = 92591623, Sha256 = "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2", Credito = "LaMa (Apache 2.0)" } };
         public static Modelo De(Modulo m) => Todos.First(x => x.Qual == m);
+        /// <summary>O que roda agora: o de hoje ou, na falta dele, o antigo que já está no disco. Nulo: nenhum.</summary>
+        public static Modelo EmUso(Modulo m) => De(m) is { Instalado: true } x ? x : Velhos.FirstOrDefault(v => v.Qual == m && v.Instalado);
         public static string Pasta => Path.Combine(UtiloFotosSettings.Local, "Modelos");
         public string Arquivo => Path.Combine(Pasta, Id + ".onnx");
         /// <summary>O arquivo só recebe este nome depois de conferido.</summary>
@@ -37,14 +42,14 @@ namespace Utilo.Addons.Fotos
         static readonly SemaphoreSlim _um = new(1, 1);
         /// <summary>Um módulo chegou ou foi apagado.</summary>
         public static event Action Mudou;
-        public static long EmDisco => Modelo.Todos.Where(m => m.Instalado).Sum(m => m.Bytes);
+        public static long EmDisco => Modelo.Todos.Concat(Modelo.Velhos).Where(m => m.Instalado).Sum(m => m.Bytes);
 
         public static async Task Baixar(Modelo m, IProgress<double> andamento, CancellationToken fim)
         {
             await _um.WaitAsync(fim);
             try
             {
-                if (m.Instalado) return; await Task.Run(() => Pegar(m, andamento, fim), fim); Mudou?.Invoke();
+                if (m.Instalado) return; await Task.Run(() => Pegar(m, andamento, fim), fim); foreach (var v in Modelo.Velhos) if (v.Qual == m.Qual) Apagar(v.Arquivo); Mudou?.Invoke();
             }
             finally { _um.Release(); }
         }

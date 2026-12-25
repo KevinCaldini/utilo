@@ -385,9 +385,20 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 - **Shift**: sem ele, esticar é livre; com ele, proporcional. Cadeado: não move, não gira, não estica e não é excluída. O ícone é sempre o último à direita e nunca vai no título das Opções.
 - **IA** (`IA/`, `Motor/`): roda no `Utilo.Fotos.Motor.exe`, um processo por trabalho; ele acaba e a memória volta. Fala por linhas, como o motor do Faixas, e usa a `OnnxNative.cs` dele. DirectML sempre com
   `ep.dml.disable_graph_fusion` e cada resultado conferido (`Rede.Rodar`); recusou ou devolveu ruído, o Automático passa para o processador e a tela diz. Módulos em `ModelDownloadService`: endereço de versão fixa,
-  tamanho e SHA-256, em `%LocalAppData%\Utilo\Fotos\Modelos`; nunca no pacote, no instalador ou no Git. Trocou o modelo: confira nomes, faixa de entrada e de saída (a LaMa devolve de 0 a 255).
+  tamanho e SHA-256 (só MIT, Apache ou BSD), em `%LocalAppData%\Utilo\Fotos\Modelos`; nunca no pacote, no instalador ou no Git. Trocou o modelo: confira nomes, faixa de entrada e de saída (a LaMa devolve de 0 a 255).
+- **Fundo** (`Trabalhos.Recortar`, `BackgroundEdge.cs`): BiRefNet Lite no modo Preciso (1024 px, mais uma segunda passada só em volta da pessoa) e IS-Net no Leve; a beirada é refeita na resolução da foto. O mapa
+  é um só por foto e modo, e serve aos três usos (`UsoDoFundo`: desfocar, remover, trocar); intensidade e borda são só números da `Camada`. A cor do fundo antigo sai do cabelo na hora de desenhar (`Franja`), e
+  o desfoque pesa cada pixel pelo mapa, senão a pessoa vaza para o fundo e vira halo. Trocar o fundo cria uma Moldura de verdade embaixo (`Camada.FundoDe`), que acompanha a foto (`Composicao.Seguir`).
+- **Placa de vídeo** (`IA/Aparelho.cs`): a mesma pergunta decide o aviso da gaveta e das Configurações e o modo que nasce escolhido. No processador o modelo de 16 bits é convertido para 32 na memória
+  (`FloatModel`) e só roda com 7,5 GB livres; sem isso, passa para o Leve e a tela diz.
+- **Apagador** (`Trabalhos.Apagar`): LaMa de 32 bits em janelas em volta do que foi pintado, sempre na resolução da foto. Módulo trocado por um melhor: o antigo continua valendo até o novo chegar (`Velhos`).
+- **Escolha** (`Vizinha`): excluir escolhe a Moldura vizinha; "Opções — Projeto" só no clique no vazio. A primeira foto de um projeto vazio faz a tela do tamanho dela, em (0,0).
+- **Recorte** (`CropDrawer.cs`, `Proporcao`): preso numa proporção, os dois lados são múltiplos exatos dela em pixels inteiros (`EmPixels`), e a pílula na foto mostra o que vai sair.
+- **Censura na tela:** enquanto o traço é feito ele fica tingido de azul (`Cobertura`) e some ao soltar; "Mostrar área censurada" mantém. Só na tela, nunca no arquivo.
+- **Prévias das máscaras** (`MaskPreviews.cs`): 2 s com o mouse parado; a cena é desenhada em vetores e só existe com o cartão aberto. Sair, clicar, rolar ou esconder fecha na hora.
 - **RAW e HEIC** (`WindowsCodecs`): só com o codec do Windows; sem ele, a mensagem diz qual instalar.
-- **Exportar** (`PhotoExportService`): imagem única ou um arquivo por Moldura (`01_Nome.png`, a de cima primeiro, sem passar por cima de nada), sempre por `.tmp`. EXIF e GPS são duas escolhas, e o GPS começa desligado.
+- **Exportar** (`PhotoExportService`): imagem única ou um arquivo por Moldura (`01_Nome.png`, a de cima primeiro, sem passar por cima de nada), sempre por `.tmp`. A foto separada sai na
+  resolução dela, não na do projeto; PNG sem perda e JPG em 95 de fábrica. EXIF e GPS são duas escolhas, e o GPS começa desligado.
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
 | Token | Valor |
@@ -420,6 +431,11 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
   antiga presa (2,5 GB); era o painel cinza em cascata. Guarda de 400 ms em prioridade `Background`: sem
   dois quadros prontos ela espera mais (até 1,2 s) e só então registra e mostra assim mesmo (nunca fica invisível; mostrar
   antes deixava uma faixa de acrílico sem véu, a barra cinza ao abrir); a janela que falhou refaz só a própria superfície na próxima abertura (isolamento).
+- **Ordem da abertura** (`PanelWindow.Revelar`): escondida, a janela já fica no lugar final, inteira dentro da tela (o WPF não desenha o que cai fora do monitor: a parte de baixo subia vazia); espera
+  o conteúdo que chega depois dela (`PanelWindow.Pronta`: o papel de parede do `MicaProprio`, a foto, a página; no máximo `RenderKit.EsperaMaxima`) e a janelinha dos ícones ocultos sair; toma o foco e o
+  lugar na pilha; e só então aparece. Foco ou z-order depois de aparecer era o clarão na frente da barra. Janela nova com conteúdo assíncrono define `Pronta`.
+- **Atrás da barra, sempre:** descendo, o painel fica logo atrás dela mesmo quando o Windows a tirou da faixa das "sempre por cima" (`PanelWindow.AtrasDaBarra`; gravação de tela ou programa em tela cheia).
+  Nunca `HWND_TOPMOST` ao fechar, nunca `Topmost = true; Topmost = false` para vir à frente: isso passa por cima da barra por um quadro. Use `RenderKit.Frente(hwnd)`.
 - **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
 - **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
   página antiga depois de refeita (cliques em controles invisíveis).

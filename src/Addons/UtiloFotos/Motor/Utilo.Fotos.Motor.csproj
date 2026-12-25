@@ -25,6 +25,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Faixas\Motor\OnnxNative.cs" Link="OnnxNative.cs" />
+    <Compile Include="..\..\Faixas\Motor\VideoCard.cs" Link="VideoCard.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- roda os modelos de IA na placa de vídeo (DirectML) ou no processador. Os modelos em si não vão no pacote: ModelDownloadService -->

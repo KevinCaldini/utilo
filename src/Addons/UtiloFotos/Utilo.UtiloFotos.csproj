@@ -45,6 +45,7 @@
     <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
     <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
     <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\Faixas\Motor\VideoCard.cs" Link="IA\VideoCard.cs" />
     <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
     <Compile Include="..\UtiloPDF\InlineName.cs" Link="Mesa\InlineName.cs" />
     <Compile Include="..\UtiloPDF\ScrollPage.cs" Link="Mesa\ScrollPage.cs" />

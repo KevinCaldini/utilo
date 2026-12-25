@@ -44,6 +44,8 @@ namespace Utilo.Addons
         public bool Fixo { get; set; }
         /// <summary>Janela de outro programa que pode ficar na frente sem fechar o painel (ex.: o Explorador, de onde se arrasta um arquivo).</summary>
         public Func<IntPtr, bool> Tolera { get; set; }
+        /// <summary>O conteúdo que chega depois da janela (a foto, a página, o material) já está na tela? Até lá ela espera escondida (RenderKit.Revelar).</summary>
+        public Func<bool> Pronta { get; set; }
         readonly bool _solta, _mica, _semMoldura; readonly int _cantos;
         readonly Border _risco;
 
@@ -119,13 +121,11 @@ namespace Utilo.Addons
             SetWindowPos(Handle, InsertAfter(), x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             void Entrar()
             {
-                Activate();
-                BringToFront();
                 _shownAt = DateTime.Now;
                 PageIn(_host, 1);
                 StartGuard();
             }
-            if (novo) Revelar(Entrar); else Entrar();
+            if (novo) Revelar(Entrar); else { Tomar(); Entrar(); }
         }
 
         /// <summary>Sobe da barra de tarefas, no canto do relógio, com a altura pedida (DIPs).</summary>
@@ -139,23 +139,27 @@ namespace Utilo.Addons
             bool novo = Abrir();
             UpdateLayout();
             ComputeTarget();
-            int px = (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * sc);
+            // sem a barra na faixa das "sempre por cima" não há como passar por trás dela: a janela aparece já no lugar
+            int px = SemSombra.Barra(Handle) == IntPtr.Zero ? 0 : (int)Math.Round(Math.Min(Math.Max(ActualHeight * 0.4, 90), 260) * sc);
             int from = TaskbarOnTop() ? -px : px;
-            SetWindowPos(Handle, InsertAfter(), _tx, _ty + from, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            // escondida, ela é desenhada no lugar final, inteira dentro da tela: o WPF não desenha o que fica para fora do monitor, e a parte de baixo
+            // subia vazia, com o fundo só chegando no fim da animação
+            SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             void Subir()
             {
-                Activate();
-                BringToFront();
                 _shownAt = DateTime.Now;
                 _animating = true;
                 _slide.Start(Handle, InsertAfter(), _tx, _ty + from, _ty, Tokens.Abrir, true, () =>
                 {
                     _animating = false;
-                    if (!_closing) SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+                    if (_closing) return;
+                    SetWindowPos(Handle, InsertAfter(), _tx, _ty, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+                    // o que mudou enquanto a parte de baixo estava fora do monitor
+                    InvalidateRect(Handle, IntPtr.Zero, false);
                 });
                 StartGuard();
             }
-            if (novo) Revelar(Subir); else Subir();
+            if (novo) Revelar(Subir, () => SetWindowPos(Handle, InsertAfter(), _tx, _ty + from, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)); else { Tomar(); Subir(); }
         }
 
         /// <summary>
@@ -188,12 +192,13 @@ namespace Utilo.Addons
             _host.RenderTransform = sobe;
             void Entrar()
             {
-                Activate();
-                BringToFront();
                 if (novo) sobe.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
-            if (novo) Revelar(Entrar); else Entrar();
+            if (novo) Revelar(Entrar); else { Tomar(); Entrar(); }
         }
+
+        /// <summary>O foco e o lugar na pilha das janelas: na abertura, sempre com ela ainda escondida.</summary>
+        void Tomar() { Activate(); BringToFront(); }
 
         /// <summary>Canto da janela agora, em pixels da tela (nulo: escondida ou minimizada).</summary>
         public (int X, int Y)? Canto => IsVisible && WindowState == WindowState.Normal && GetWindowRect(Handle, out var r) ? (r.Left, r.Top) : null;
@@ -209,13 +214,19 @@ namespace Utilo.Addons
             Preparar();
             _shownAt = DateTime.Now;
             RenderKit.Esconder(Handle, true);
+            // desceu atrás de uma barra fora da faixa das "sempre por cima" e saiu dela junto: volta, ainda escondida
+            if (Topmost && (GetWindowLong(Handle, GWL_EXSTYLE) & 0x8) == 0) SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
             if (!IsVisible) { Left = -32000; Top = -32000; Show(); }
             return true;
         }
 
         /// <summary>Espera o primeiro quadro (refazendo a superfície se a área de trabalho trocou) e só então aparece.</summary>
-        void Revelar(Action depois)
+        /// <param name="antes">O último ajuste de lugar antes de aparecer.</param>
+        void Revelar(Action depois, Action antes = null)
         {
+            // aberta pela setinha dos ocultos: a janelinha dela sai antes, senão fica por cima desta enquanto ela sobe
+            bool ocultos = SlideAnimator.OverflowOpen();
+            if (ocultos) Dispensar();
             // isolamento: só esta janela refaz a própria superfície (troca de área de trabalho ou falha dela mesma na
             // última abertura); as outras não são tocadas
             Fundo();
@@ -228,7 +239,16 @@ namespace Utilo.Addons
                 _falhou = atrasou;
                 if (!IsVisible) return;
                 depois();
-            });
+            }, Pronta == null && !ocultos ? null : () => Pronta?.Invoke() != false && !(ocultos && SlideAnimator.OverflowOpen()), () => { if (!IsVisible) return; Tomar(); antes?.Invoke(); });
+        }
+
+        /// <summary>Fecha a janelinha dos ocultos. Isso tira o foco do painel por um instante, e ele não desce por causa disso.</summary>
+        void Dispensar()
+        {
+            Hold++; SlideAnimator.DismissOverflow();
+            var volta = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+            volta.Tick += (_, __) => { volta.Stop(); Hold--; if (IsVisible && !_closing && !_solta) { Activate(); SetForegroundWindow(Handle); } };
+            volta.Start();
         }
 
         /// <summary>
@@ -267,7 +287,7 @@ namespace Utilo.Addons
             int px = (int)Math.Round((ActualHeight + Vao) * sc);
             int startY = GetWindowRect(Handle, out var r) ? r.Top : _ty;
             _animating = true;
-            _slide.Start(Handle, InsertAfter(), _tx, startY, startY + (TaskbarOnTop() ? -px : px), Tokens.Fechar, false, () =>
+            _slide.Start(Handle, AtrasDaBarra(), _tx, startY, startY + (TaskbarOnTop() ? -px : px), Tokens.Fechar, false, () =>
             {
                 _animating = false;
                 if (_closing) HideNow();
@@ -341,6 +361,16 @@ namespace Utilo.Addons
         }
 
         // ---------------- posição ----------------
+
+        /// <summary>
+        /// Descendo, sempre atrás da barra, mesmo que o Windows a tenha tirado da faixa das "sempre por cima" (uma gravação de tela, um programa
+        /// que ocupa o monitor inteiro). Pedir "por cima de tudo" aqui fazia o painel passar na frente dela.
+        /// </summary>
+        IntPtr AtrasDaBarra()
+        {
+            var barra = SemSombra.Barra(Handle, true);
+            return barra != IntPtr.Zero ? barra : new IntPtr(1 /*HWND_BOTTOM*/);
+        }
 
         IntPtr InsertAfter()
         {
@@ -419,17 +449,8 @@ namespace Utilo.Addons
         public void BringToFront()
         {
             var me = Handle;
-            var fg = GetForegroundWindow();
-            uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out _) : 0;
-            uint myThread = GetCurrentThreadId();
-            bool attached = fgThread != 0 && fgThread != myThread && AttachThreadInput(myThread, fgThread, true);
-            try
-            {
-                BringWindowToTop(me);
-                SetForegroundWindow(me);
-                Activate();
-            }
-            finally { if (attached) AttachThreadInput(myThread, fgThread, false); }
+            RenderKit.Frente(me);
+            Activate();
             // ativar põe a janela por cima da barra de tarefas, e aí a sombra dela cairia sobre a barra: volta para baixo
             if (!_solta) SetWindowPos(me, InsertAfter(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
         }
@@ -628,11 +649,9 @@ namespace Utilo.Addons
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("user32.dll")] static extern bool InvalidateRect(IntPtr h, IntPtr r, bool apaga);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);

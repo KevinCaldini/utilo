@@ -28,6 +28,33 @@
         </Setter>
     </Style>
 
+    <!-- uma proporção do recorte. No hover só o contorno clareia; a escolhida tem o contorno azul -->
+    <Style x:Key="Proporcao" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="#E6E6E6"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <u:HoverBorder x:Name="Bd" AnimaBorda="True" CornerRadius="5" Background="#0FFFFFFF" BorderBrush="#17FFFFFF" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#58FFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#4CC2FF"/>
+                            <Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/>
+                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- as duas metades do Exportar: a da esquerda exporta, a da direita abre a escolha -->
     <Style x:Key="MetadeDoPrincipal" TargetType="Button">
         <Setter Property="Foreground" Value="#000000"/>

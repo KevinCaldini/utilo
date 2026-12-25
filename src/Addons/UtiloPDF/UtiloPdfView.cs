@@ -112,6 +112,9 @@ namespace Utilo.Addons.Pdf
             LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
         }
 
+        /// <summary>O documento (ou a tela de abrir) já está desenhado: a janela pode aparecer.</summary>
+        public bool Pronta => _vista.Pronto;
+
         /// <summary>De volta à vista: o documento continua onde estava e as imagens são feitas de novo.</summary>
         public void Mostrada()
         {

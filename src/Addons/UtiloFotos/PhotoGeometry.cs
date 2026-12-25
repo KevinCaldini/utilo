@@ -67,6 +67,11 @@ namespace Utilo.Addons.Fotos
             return c with { Recorte = novo, X = p.X - lw / 2, Y = p.Y - lh / 2, W = lw, H = lh };
         }
 
+        /// <summary>O maior recorte com esta proporção no meio de uma foto de w x h: ela cobre a caixa inteira sem esticar.</summary>
+        public static Recorte Cobrir(double w, double h, double proporcao) { double f = proporcao * h / w; return f <= 1 ? Recorte.Inteiro with { X = (1 - f) / 2, W = f } : Recorte.Inteiro with { Y = (1 - 1 / f) / 2, H = 1 / f }; }
+        /// <summary>O mesmo, para uma moldura já recortada e que vai mudar de proporção.</summary>
+        public static Recorte Ajeitar(Camada c, double proporcao) { var r = c.Recorte; double foto = c.W / c.H * r.H / r.W; if (Math.Abs(proporcao - c.W / c.H) < 1e-6) return r; var n = Cobrir(foto, 1, proporcao); return r with { X = n.X, Y = n.Y, W = n.W, H = n.H }; }
+
         /// <summary>Um quarto de volta para a direita (1) ou para a esquerda (-1), em volta do centro da camada.</summary>
         public static Camada Virar(Camada c, int para, double w, double h)
         {

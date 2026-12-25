@@ -15,6 +15,8 @@ namespace Utilo.Addons.Fotos
     enum TipoDeMascara { Pincel, Linear, Radial }
     enum TipoDeCensura { Tarja, Desfoque, Pixelar }
     enum Alinhar { Esquerda, Centro, Direita }
+    /// <summary>O que se faz com o fundo que a IA achou.</summary>
+    enum JeitoDoFundo { Remover, Desfocar }
 
     /// <summary>Uma lista que não muda e que se compara pelo conteúdo, como o resto dos registros.</summary>
     [JsonConverter(typeof(ConversorDeSerie))]
@@ -205,8 +207,17 @@ namespace Utilo.Addons.Fotos
         // ---- foto ----
         /// <summary>A chave da imagem na ImageStore.</summary>
         public string Imagem { get; init; }
-        /// <summary>A chave do recorte do fundo feito pela IA, ou nula.</summary>
+        /// <summary>A chave da imagem como chegou, se o apagador ou a ampliação já a trocou por outra: o lado "Antes".</summary>
+        public string Original { get; init; }
+        /// <summary>A chave do recorte do fundo feito pela IA, ou nula. O mesmo recorte serve para remover, trocar e desfocar.</summary>
         public string SemFundo { get; init; }
+        public JeitoDoFundo Fundo { get; init; }
+        /// <summary>Quanto o fundo é desfocado, de 0 a 100.</summary>
+        public double FundoForca { get; init; } = 50;
+        /// <summary>Quanto a beirada do recorte é amaciada, de 0 a 100, sempre para dentro: nada do fundo volta.</summary>
+        public double FundoBorda { get; init; }
+        /// <summary>Esta moldura é o fundo novo daquela foto: anda e estica junto com ela.</summary>
+        public string FundoDe { get; init; }
         public Ajustes Ajustes { get; init; } = Ajustes.Nenhum;
         public Recorte Recorte { get; init; } = Recorte.Inteiro;
         public Serie<Mascara> Mascaras { get; init; } = Serie<Mascara>.Vazia;
@@ -257,8 +268,15 @@ namespace Utilo.Addons.Fotos
         /// <summary>As fotos como chegaram, no lugar em que estão agora: o lado "Antes".</summary>
         public Composicao SemEdicoes() => this with
         {
-            Camadas = Serie.De(Camadas.Where(c => c.EhFoto).Select(c => c with { Ajustes = Ajustes.Nenhum, Mascaras = Serie<Mascara>.Vazia, Censuras = Serie<Censura>.Vazia, SemFundo = null, Opacidade = 1, Mistura = Mistura.Normal })),
+            Camadas = Serie.De(Camadas.Where(c => c.EhFoto && c.FundoDe == null).Select(c => c with { Imagem = c.Original ?? c.Imagem, Original = null, Ajustes = Ajustes.Nenhum, Mascaras = Serie<Mascara>.Vazia, Censuras = Serie<Censura>.Vazia, SemFundo = null, Opacidade = 1, Mistura = Mistura.Normal })),
         };
+
+        /// <summary>O fundo novo de uma foto fica no lugar dela, se estava antes. Mexido à parte, ele é uma moldura como as outras.</summary>
+        public Composicao Seguir(Camada antes, Camada depois)
+        {
+            if (Camadas.All(c => c.FundoDe != depois.Id)) return this;
+            return this with { Camadas = Serie.De(Camadas.Select(c => c.FundoDe != depois.Id || c.Presa || c.Giro != antes.Giro || !new Caixa(c.X, c.Y, c.W, c.H).Perto(new(antes.X, antes.Y, antes.W, antes.H)) ? c : c with { X = depois.X, Y = depois.Y, W = depois.W, H = depois.H, Giro = depois.Giro, Recorte = c.EhFoto ? Geometria.Ajeitar(c, depois.W / depois.H) : c.Recorte })) };
+        }
 
         /// <summary>O projeto inteiro maior ou menor. Nenhuma foto perde pixels: muda só o tamanho em que cada uma é desenhada.</summary>
         public Composicao Escalar(double k) => this with
