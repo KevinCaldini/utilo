@@ -166,9 +166,9 @@ namespace Utilo.Addons.Dispositivos
             var box = Field(get(), "Endereço da página", v => go(v));
             g.Children.Add(box);
             var err = new TextBlock { Text = "Nenhuma aba de navegador aberta foi encontrada.", FontSize = 12, Foreground = Tema.B("#FF99A4"), Margin = new Thickness(2, 6, 0, 0), Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
-            var pick = IconButton("\uE71B", "Usar a aba aberta no navegador", () =>
+            var pick = IconButton("\uE71B", "Usar a aba aberta no navegador", async () =>
             {
-                if (Navegador.UrlDaAba(out var url)) { err.Visibility = Visibility.Collapsed; box.Text = url; go(url); }
+                if (await Navegador.UrlDaAba() is { } url) { err.Visibility = Visibility.Collapsed; box.Text = url; go(url); }
                 else err.Visibility = Visibility.Visible;
             });
             pick.Margin = new Thickness(6, 0, 0, 0);

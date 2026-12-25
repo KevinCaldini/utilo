@@ -32,6 +32,19 @@ Como fazer:
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
+## Tema claro nas extensões (`AddonTheme`)
+
+As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` converte cada pincel no claro (`ThemeKit.ToLight`): janelas, listas e dicas abertas por elas
+(`Popups`) e as opções mostradas dentro do Hub (`Parte`, chamada para todo `Embed()`).
+
+- **Cor que é dado, não pele** (amostra, cor capturada, cor de uma nota ou pasta): `ThemeKit.Fixa(pincel)` no C# ou `Tag="cor-fixa"` no elemento do XAML (vale para tudo dentro dele). Sem isso o "Preto" vira
+  branco e o Conta-gotas mostra uma cor que não é a capturada.
+- **Pincel animado não é a cor original:** a `HoverBorder` e o `Hover.Fundo` guardam a cor pedida (`Hover.Fonte`), e é ela que o `AddonTheme` converte. Guardar a cor do pincel no meio do caminho deixava
+  botões com o azul do tema claro depois de voltar ao escuro.
+- **Hover no C#:** passe sempre a cor do escuro; quem converte é o Utilo. Janela com tema próprio (Sound, Faixas, Docs, PDF, Fotos, Dispositivos) põe nos recursos dela `Utilo.TemaProprio` e o Utilo não mexe.
+- O tema que vale é `ThemeKit.Light` (a escolha do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
+- Mudou o conversor ou uma tela, confira escuro, claro e escuro de novo: a primeira e a última imagem têm de ser iguais.
+
 ## Barra azul lateral: só no selecionado
 
 - A barrinha azul à esquerda (`Mark` nos estilos `Row`/`ListRow`) marca **só** o item selecionado/ativo (página atual,
@@ -52,12 +65,20 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
   some duas camadas de 8.
 - **Não confunda com o risco de 1 px** (`BorderThickness="1"`, borda fina de cartão, janela e popup): aquele é um traço, este é espaço. O traço
   continua com 1 px.
-- **Não mexe nos raios:** janela 8 (`Tokens.CantosGrandes`) ou 4 (`Tokens.Cantos`), cartão 6 (8 nas mesas grandes), botão 4. Os 8 px são distância,
-  não curva.
+- **Não confunda com o raio:** o canto também é 8 (veja "Cantos de 8 px"), mas é outra conta. Os 8 px daqui são distância, não curva.
 - **Hover e selecionado não mudam a conta:** a barra azul do selecionado fica por cima do cartão, sem reservar coluna; no hover só o fundo muda,
   animado e sem barra (nas gavetas e em Camadas do Utilo PDF, só o contorno).
 - **Onde ainda há 12:** as telas feitas antes desta regra (tabela "Simetria lateral" abaixo). Passam para 8 quando o Kevin pedir ou quando a tela
   for refeita, a tela inteira de uma vez, nunca só um lado. Tela nova nasce em 8. Referência pronta: **Utilo Docs**.
+
+## Cantos de 8 px (obrigatório)
+
+**Tudo tem raio 8** (`Tokens.Raio`, `SemMoldura.Raio`): janela, painel, menu, lista, popup, dica, aviso, cartão, botão, campo, linha de lista e o recorte do que rola. O canto antigo de 4 px não existe mais.
+
+- **Ficam menores, de propósito**, porque com 8 virariam pílula torta: selos e etiquetas de até 22 px de altura, bolinhas, caixinha de marcar (3), barra azul do selecionado (1,5), trilho do controle
+  deslizante (2), barra de rolagem (3), barras de progresso e de nível, amostras de cor pequenas, os botões dentro de um grupo (6, por dentro do contorno de 8) e o ícone do Microfone, que imita o botão da
+  barra do Windows (4).
+- **Curva dentro de curva:** quem encosta por dentro numa borda de 1 px usa 7. Raio que é dado da pessoa (objeto do PDF, moldura, aparelho) não entra na regra.
 
 ## Respiro e recorte embaixo das listas (`RecorteArredondado`)
 
@@ -65,7 +86,7 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
   `ScrollContentPresenter` em `u:RecorteArredondado` (`src/Addons/Shared/Recorte.cs`).
   **Nunca** monte um `ScrollViewer` sem um desses estilos nem com modelo próprio.
 - O `RecorteArredondado` faz sozinho, a cada mudança de tamanho:
-  - **área visível arredondada** (`RectangleGeometry` com raio 6, o dos cartões) recuada nas laterais pela margem da
+  - **área visível arredondada** (`RectangleGeometry` com raio 8, o dos cartões) recuada nas laterais pela margem da
     página (lida do `Margin` do conteúdo, ou do `Padding` de uma `Border` que embrulha a página) e embaixo pela mesma
     medida: o cartão que passa da borda some numa curva, nunca num corte reto;
   - **respiro de baixo igual ao das laterais:** ajusta a margem de baixo da página (descontando a margem do último
@@ -120,15 +141,15 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
 - **Popup que rola:** opaco, com `RenderKit.Opaco(popup, raio)`. Transparente, o WPF copia a lista inteira da placa para a memória a cada quadro.
   Ele tira a moldura do DWM (e com ela a sombra), recorta os cantos com uma região e só mostra a janela já desenhada.
 - **Janela própria que faz papel de popup** (menu da bandeja, avisos): `SemSombra.Menu(hwnd)` no `SourceInitialized`.
-- **Painel de vidro** (os da barra, Notas, Microfone, Prateleira, pasta das Caixas): o acrílico vem da mesma moldura do DWM que a sombra; com ela
-  desligada o vidro some. O Kevin escolheu manter o vidro. Então o painel usa `Tokens.Cantos` (3, a sombra pequena) e **nunca fica por cima da
-  barra**: `SemSombra.Painel(janela, cantos)` em toda janela que possa ficar "sempre por cima". O Windows põe a janela acima da barra a cada
-  ativação (clique, volta do foco, lista que fecha), e era por isso que a sombra aparecia às vezes sim, às vezes não. A correção é feita dentro do
-  próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
-- O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
-  cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
-  e o **Utilo Sound**, o **Utilo Faixas** e o **Utilo Docs**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
-  sombra) ou 8 px (com a sombra normal de janela). Se o Kevin pedir estas três sem sombra, o caminho é o do Utilo PDF, abaixo.
+- **Painel de vidro** (todos os da barra, Notas, Microfone, Prateleira, Espiar, pasta das Caixas): cantos de 8 px, desfoque de verdade e **sombra zero**, com `SemMoldura` + `Vidro` (`src/Addons/Shared`), já dentro
+  da `PanelWindow`. O Windows não dá os três na mesma janela: o canto de 8 px do DWM traz a sombra pesada, o de 4 px ainda deixa a pequena, e o acrílico vem da mesma moldura que a sombra. Então a janela não tem
+  moldura (`WindowStyle.None`, transparente por pixel, desenha a própria curva e o risco de 1 px) e quem desfoca é outra, vazia e colada logo atrás (classe `UtiloVidro`, `HostBackdropBrush` do compositor
+  recortado na curva). As duas andam no mesmo aviso de mudança de lugar. Sem transparência no Windows, na economia de bateria ou sem placa, o fundo é o sólido, com os mesmos cantos.
+  Janela nova com `Vidro`: `WindowStyle.None`, sem `WindowChrome` e sem `AllowsTransparency`; para sumir na hora, `Vidro.Esconder`.
+- **Nunca por cima da barra:** `SemSombra.Painel(janela, cantos)` em toda janela que possa ficar "sempre por cima". O Windows põe a janela acima da barra a cada ativação (clique, volta do foco, lista que
+  fecha). A correção é feita dentro do próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
+- **Quem ainda tem a sombra do Windows:** só as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas) e o **Utilo Sound**, o **Utilo Faixas** e o **Utilo Docs**
+  (`Tokens.CantosGrandes`, 2), porque o Kevin escolheu assim. Medido no PC dele, o fundo cai de 230 para 130 na borda. Se ele pedir estas três sem sombra, o caminho é o do Utilo PDF, abaixo.
 - **Utilo PDF: cantos de 8 px, tom do Mica e sombra zero** (`new PanelWindow(solta, semMoldura: true)` + `src/Addons/Shared/MicaProprio.cs`), acoplado e solto. O Windows não dá os três juntos,
   medido no PC do Kevin sobre fundo branco (255): canto de 8 px do DWM, 104 na borda e 243 a 60 px; canto de 4 px, 229 na borda e 255 a 20 px; `NCRENDERING_POLICY` desligado e borda sem cor não mudam
   nada; recortar com `SetWindowRgn` tira a sombra, mas o Mica vira cinza chapado e o fundo dele ignora o recorte (canto reto). Então a janela não tem moldura nenhuma: `WindowStyle.None`, transparência
@@ -138,7 +159,7 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   processador, sem transparência, os cantos saem de um recorte.
 - **Animação de minimizar numa janela sem moldura:** o DWM só anima o minimizar e o restaurar de quem tem `WS_CAPTION` (medido no PC do Kevin: 0 quadros no meio do caminho sem, 11 em uns 140 ms com, igual ao
   Utilo Faixas). Mas uma janela dessas **parada na tela** com `WS_CAPTION` ganha a moldura cinza do Windows 7, com os botões antigos: a `DefWindowProc` a pinta por cima do conteúdo em vários avisos (mouse, foco,
-  título, janela de abrir arquivo), não só no `WM_NCPAINT`. Então o estilo é passageiro (`PanelWindow.Legenda`): entra logo antes de minimizar (`PanelWindow.Minimizar` ou `WM_SYSCOMMAND`) e sai 400 ms depois
+  título, janela de abrir arquivo), não só no `WM_NCPAINT`. Então o estilo é passageiro (`SemMoldura.Legenda`): entra logo antes de minimizar (`PanelWindow.Minimizar` ou `WM_SYSCOMMAND`) e sai 400 ms depois
   da volta. Minimize sempre por `Minimizar()`, nunca mudando o `WindowState` direto nem com `Hide`. O `SemBarraDeTitulo` ainda responde `WM_NCHITTEST` com `HTCLIENT`, `WM_NCPAINT` com 0, `WM_NCACTIVATE` com 1 sem
   chamar a `DefWindowProc`, e `WM_NCCALCSIZE` com a janela inteira. A sombra é zero: não há área de moldura e o canto do DWM é o 1 (`DONOTROUND`).
 
@@ -155,7 +176,7 @@ ele cai num cinza chapado (`#202020`). Por isso a `PanelWindow` com `mica` mant�
 desenha o X do Windows por cima), desliga o título que o Windows escreve em preto por trás do cabeçalho
 (`SetWindowThemeAttribute`, `WTNCA_NODRAWCAPTION`) e responde `WM_NCACTIVATE` sempre como ativa. Tamanho: 60 % da largura e 75 % da altura
 da área de trabalho, preso ou solto, em qualquer DPI (`SoundView.Ajustar` faz a escala do conteúdo). Só nela, o cartão tem
-raio 8 e padding 16. A borda e os cantos da janela são os do Windows (`Tokens.CantosGrandes`, 8 px): uma borda própria por dentro, com
+padding 16. A borda e os cantos da janela são os do Windows (`Tokens.CantosGrandes`, 8 px): uma borda própria por dentro, com
 raio maior que o do recorte do DWM, deixa um canto quadrado sobrando atrás do arredondado.
 Cores: o Sound cuida do próprio tema (`Cores.cs`). A tela é escrita nas cores escuras e pintada por recurso
 (`Cores.Pintar`), cada cor com o seu par claro; trocar o tema troca os recursos, inclusive nas páginas fora da tela. A
@@ -235,7 +256,7 @@ escolher o dele, ele vai para "Nenhum". Repetida em configuração antiga fica c
 Monitorar) só existe no Modo avançado; desligar com a aba dele aberta volta para os Favoritos. Os outros nem entram no plano do `Motor`: sem
 aparelho aberto, sem cabo, sem Solo, sem captura do HI-FI ou do PC por causa deles. Nada é apagado, e tudo volta ao ligar (a música fica
 pausada). Regra nova que olhe os cartões usa `Mesa.Ativos`, não `De`, a não ser que cuide do que está guardado.
-**Listas suspensas** (`DropdownList.cs`): a `Suspensa` curta é transparente e a que rola (mais de 330 px, ou `Comprida`) é opaca, as duas sem sombra e com raio 6.
+**Listas suspensas** (`DropdownList.cs`): a `Suspensa` curta é transparente e a que rola (mais de 330 px, ou `Comprida`) é opaca, as duas sem sombra e com raio 8.
 A lista de programas abre com o último resultado guardado, só é refeita se algo mudou e espera a roda parar; a de
 músicas mostra 30 por vez em volta da atual.
 **Stream Deck Virtual** (EDV1, EDV2…; `DeckModel.cs`, `DeckCard.cs`, `DeckGrid.cs`, `DeckEditor.cs`, `DeckImages.cs`): para o `Motor` é uma fonte de
@@ -404,10 +425,10 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 
 | Token | Valor |
 |---|---|
-| Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
-| Cantos / sombra da janela | `DWMWA_WINDOW_CORNER_PREFERENCE` = `Tokens.Cantos` (3, arredondado pequeno): sombra quase invisível (veja "Sombra zero") |
+| Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
+| Cantos / sombra da janela | 8 px desenhados pela janela (`SemMoldura.Raio`); `Tokens.Cantos` = 1 (`DONOTROUND`): sombra zero (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
-| Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 6, padding `14,11,14,12`, margem embaixo 6 |
+| Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 8, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
 | Divisor | `#14FFFFFF`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
@@ -416,7 +437,7 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
-| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8 (6 nas listas do Sound), **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
+| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
@@ -448,6 +469,20 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
   `SystemParametersInfo(... SPIF_SENDCHANGE)`, `SendMessage` em broadcast, `SHAppBarMessage(ABM_SETPOS)` ou leitura de
   disco ali congela todos os painéis. Rode numa `Task` e só quando o valor mudou.
 - Timers que redesenham coisas grandes ficam em prioridade `Background` (abaixo de `Input`), nunca `Render`.
+
+## Início com o Windows (`src/Utilo/Inicio.cs`)
+
+Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto depois, sem competir com o Windows entrando.
+
+- **Quem abre:** uma tarefa agendada da própria pessoa ("Utilo - Iniciar com o Windows <SID>", gatilho no logon, sem administrador, `IgnoreNew`), que não espera a fila dos programas de inicialização. Se o
+  Windows recusar, ou com "Inicialização rápida" desligada, vale a chave `Run` de sempre. **Nunca as duas.** Quem desativou o Utilo no Gerenciador de Tarefas continua sem ele, até ligar de novo pela tela.
+  Tudo passa por `Inicio.Acertar`; o desinstalador e o `--limpar` usam `Inicio.Desfazer`.
+- **`--background`** (e os antigos `--tray`, `--minimized`): sobe só na bandeja. Nenhuma tela, vídeo ou miniatura é criada.
+- **Ordem do `RunResident`:** avisos de instância única, `CreateTray`, atalhos globais, tema; só então as extensões (`AddonHost.SubirAsync`), uma por vez e em prioridade `Background`: primeiro as `DoTeclado`, as outras
+  quando a barra de tarefas existe. Memória, atualizações e catálogo ficam para 45 s depois. O registro diz "bandeja e atalhos prontos em X ms" e "extensões no ar em X ms".
+- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
+- **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
+- **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
 
 ## Filtro de datas padrão (`FiltroDeData`)
 

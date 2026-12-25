@@ -349,6 +349,7 @@ namespace Utilo
             {
                 sp.Children.Add(Ui.Section("Configurações da extensão"));
                 own.Margin = new Thickness(0);
+                AddonTheme.Parte(own);
                 sp.Children.Add(own);
             }
             else if (_app.Host.HasOwnSettings(a))
@@ -612,7 +613,15 @@ namespace Utilo
             sp.Children.Add(Ui.SettingRow("Iniciar com o Windows", null, Ui.Switch(App.Config.StartWithWindows, on =>
             {
                 App.Config.StartWithWindows = on; _app.ApplySettings();
+                Inicio.Acertar(App.Config, pelaPessoa: true);
+                Refresh();
             }), "\uE7E8"));
+            if (App.Config.StartWithWindows)
+                sp.Children.Add(Ui.SettingRow("Inicialização rápida com o Windows", "Abre assim que você entra no Windows, sem esperar a fila dos outros programas.", Ui.Switch(App.Config.InicioRapido, on =>
+                {
+                    App.Config.InicioRapido = on; _app.ApplySettings();
+                    Inicio.Acertar(App.Config, pelaPessoa: true);
+                }), "\uE945"));
             sp.Children.Add(Ui.SettingRow("Quem está usando?", "Aparece junto do aviso \"Arquivo em Uso\" do Windows para fechar o programa que está segurando.", Ui.Switch(App.Config.AvisoArquivoEmUso, on =>
             {
                 App.Config.AvisoArquivoEmUso = on; _app.ApplySettings();

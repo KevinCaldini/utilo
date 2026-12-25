@@ -126,7 +126,7 @@ namespace Utilo.Addons.Caixas
             foreach (var hex in FolderWindow.Palette.Select(x => x.hex))
             {
                 var c = Parse(hex);
-                var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2),
+                var dot = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = ThemeKit.Fixa(new SolidColorBrush(c)), Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2),
                     BorderBrush = string.Equals(hex, b.Color, StringComparison.OrdinalIgnoreCase) ? Brushes.White : Brushes.Transparent };
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) => { b.Color = h; Entry.Apply(b); foreach (Border o in colors.Children) o.BorderBrush = Brushes.Transparent; dot.BorderBrush = Brushes.White; };

@@ -14,7 +14,6 @@ using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shell;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -352,8 +351,6 @@ namespace Utilo.Addons.Espiar
             if (GetForegroundWindow() != me) Shell.Log("prévia: o Windows não deixou vir para a frente");
         }
 
-        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
-        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -539,7 +536,6 @@ namespace Utilo.Addons.Espiar
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
     }
 
     /// <summary>Miniatura / ícone do Windows para um arquivo (IShellItemImageFactory), com transparência.</summary>

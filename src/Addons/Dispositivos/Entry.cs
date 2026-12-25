@@ -48,6 +48,7 @@ namespace Utilo.Addons.Dispositivos
             if (_panel != null && _view != null) return;
             // se algo falhar no meio, a próxima tentativa começa do zero (não fica um painel pela metade)
             var panel = new PanelWindow { Title = "Prévia de Dispositivos" };
+            Tema.Propria(panel);
             try
             {
                 var view = new PainelView(panel);
@@ -80,7 +81,8 @@ namespace Utilo.Addons.Dispositivos
                 bool acrylic = surface.Background is SolidColorBrush b && b.Color.A < 255;
                 surface.Background = new SolidColorBrush(light
                     ? (acrylic ? Color.FromArgb(0xE0, 0xF3, 0xF3, 0xF3) : Color.FromRgb(0xF3, 0xF3, 0xF3))
-                    : (acrylic ? Color.FromArgb(0xD6, 0x24, 0x24, 0x24) : Color.FromRgb(0x2B, 0x2B, 0x2B)));
+                    : (acrylic ? Tokens.Superficie : Tokens.SuperficieSolida));
+                if (surface.Child is Grid g && g.Children[^1] is Border risco) risco.BorderBrush = Tema.B("#30FFFFFF");
             }
             try { Native.Dwm(_panel.Handle, 20, light ? 0 : 1); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }

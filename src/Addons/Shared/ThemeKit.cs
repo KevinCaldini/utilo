@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -36,6 +37,24 @@ namespace Utilo.Addons
                 return k?.GetValue("AppsUseLightTheme") is int v && v == 1;
             }
             catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
+        }
+
+        const string ChaveFixas = "Utilo.CoresFixas";
+
+        /// <summary>
+        /// Um pincel que o tema claro não converte: a cor é o assunto (amostra, cor capturada, cor de uma nota ou pasta), não a pele da tela.
+        /// No XAML, o mesmo com <c>Tag="cor-fixa"</c> no elemento.
+        /// </summary>
+        public static T Fixa<T>(T pincel) where T : Brush { Fixas().AddOrUpdate(pincel, pincel); return pincel; }
+        internal static bool EhFixa(Brush pincel) => Fixas().TryGetValue(pincel, out _);
+
+        // uma tabela só para o processo: cada extensão tem a sua cópia desta classe
+        static ConditionalWeakTable<Brush, Brush> Fixas()
+        {
+            var d = AppDomain.CurrentDomain;
+            if (d.GetData(ChaveFixas) is ConditionalWeakTable<Brush, Brush> t) return t;
+            d.SetData(ChaveFixas, t = new());
+            return t;
         }
 
         public static Color Map(Color c) => Light ? ToLight(c) : c;

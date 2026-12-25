@@ -60,7 +60,7 @@ namespace Utilo
             FontFamily = Ui.Font; FontSize = 13; Foreground = Ui.B("#F2F2F2");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch { }
+            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
 
             _frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });

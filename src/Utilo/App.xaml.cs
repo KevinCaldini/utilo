@@ -107,7 +107,9 @@ namespace Utilo
             }
 
             bool fresh = args.Remove("--fresh");
-            bool tray = args.Remove("--tray") | args.Remove("--agent");
+            // --background: aberto pelo Windows no logon (Inicio.cs). Os outros são os nomes antigos e o comum para a mesma coisa
+            bool logon = args.Remove(Inicio.Argumento) | args.Remove("--minimized");
+            bool tray = args.Remove("--tray") | args.Remove("--agent") | logon;
             bool restart = args.Remove("--restart");
             var fixavel = Fixaveis.FirstOrDefault(f => args.Remove(f.Arg));
             string page = null;
@@ -116,7 +118,7 @@ namespace Utilo
             var paths = ReadPaths(args);
 
             // sem arquivos: é o Utilo de sempre, que fica na bandeja
-            if (paths.Count == 0) { RunResident(!tray && fixavel == null, restart, page, fixavel); return; }
+            if (paths.Count == 0) { RunResident(!tray && fixavel == null, restart, page, fixavel, logon); return; }
 
             // com arquivos (botão direito > Quem está usando?): painel só para isso
             _mutex = new Mutex(true, FlyoutMutex, out bool created);
@@ -246,7 +248,7 @@ namespace Utilo
         public bool HubVisible => _hub?.IsVisible == true;
         public void RefreshHub() => _hub?.CatalogChanged();
 
-        void RunResident(bool showNow, bool restart, string page, Fixavel fixavel)
+        void RunResident(bool showNow, bool restart, string page, Fixavel fixavel, bool logon)
         {
             _mutex = new Mutex(true, ResidentMutex, out bool created);
             if (!created && restart)
@@ -257,90 +259,111 @@ namespace Utilo
             if (!created)
             {
                 // já está rodando: só pede para abrir a janela
-                if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-                if (fixavel != null) PedirFixavel(fixavel);
+                if (showNow) Pedir(ShowEvent);
+                if (fixavel != null) Pedir(fixavel.Evento);
                 Shutdown();
                 return;
             }
             Log.Write("Utilo " + VersionText + " na bandeja" + (IsElevated ? " (como administrador: extensões em pastas do usuário não são carregadas)" : ""));
             Config = Settings.Load();
+            _salvo = Config.Texto();
             // atalho padrão do menu rápido: Win + U (uma vez; quem já escolheu outro, ou tirou, fica como está)
             if (!Config.MenuHotkeyPadrao)
             {
                 Config.MenuHotkeyPadrao = true;
                 if (!Config.Hotkeys.ContainsKey(MenuHotkeyId)) { Config.Hotkeys[MenuHotkeyId] = "8:85"; Config.MenuHotkey = true; }
-                Config.Save();
             }
-            Addon.Housekeeping(Config);
-            Addon.Migrate(Config);
-            Config.Save();
-            EnsureStartup();
+
+            // primeiro o que a pessoa procura logo que entra no Windows: outro Utilo já consegue falar com este, o ícone
+            // aparece e os atalhos respondem. Tudo o que lê disco ou monta tela vem depois
+            Ouvir(ShowEvent, () => ShowHub(null));
+            _abrirDepois = fixavel?.Id;
+            foreach (var f in Fixaveis) Ouvir(f.Evento, () => AbrirFixavel(f.Id));
+            _host = new AddonHost();
+            CreateTray();
+            _hotkeys = new Hotkeys();
+            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
+            RegistrarAtalhos();
+            Log.Write($"bandeja e atalhos prontos em {DesdeQueAbriu()} ms");
+
             AddonTheme.Install();
             ApplyTheme();
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, __) => Dispatcher.BeginInvoke(new Action(ApplyTheme));
-
-            var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
-            new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => ShowHub(null))); }) { IsBackground = true }.Start();
-
-            _abrirDepois = fixavel;
-            foreach (var f in Fixaveis)
-            {
-                var aviso = new EventWaitHandle(false, EventResetMode.AutoReset, f.Evento);
-                new Thread(() => { while (aviso.WaitOne()) Dispatcher.BeginInvoke(new Action(() => AbrirFixavel(f))); }) { IsBackground = true }.Start();
-            }
-
-            CreateTray();
-            SetupUpdates();
-            StartMemoryGuard();
-            _host = new AddonHost();
-            _hotkeys = new Hotkeys();
-            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
-            _watcher = new FileInUseWatcher();
-            _watcher.Detected += OnFileInUse;
+            LigarPontes();
             Addon.CatalogChanged += () => Dispatcher.BeginInvoke(new Action(() => _hub?.CatalogChanged()));
-            _ = StartAddonsAsync();
+            _ = StartAddonsAsync(logon);
 
             if (showNow) Dispatcher.BeginInvoke(new Action(() => ShowHub(page)), DispatcherPriority.ApplicationIdle);
         }
 
-        // extensões que ficaram de uma versão anterior do formato são trocadas antes de carregar
-        async System.Threading.Tasks.Task StartAddonsAsync()
+        string _salvo;
+
+        static long DesdeQueAbriu()
         {
-            // antes de carregar: a cópia do instalador de teste e o formato antigo (até a 1.1) trocam sozinhos
-            foreach (var a in Addon.All.Where(a => a.Installed && a.UpdateAvailable && !_host.IsLoaded(a.Id) && (a.LocalUpdate || a.InstalledStamp.StartsWith("v"))))
+            using var p = Process.GetCurrentProcess();
+            return (long)(DateTime.Now - p.StartTime).TotalMilliseconds;
+        }
+
+        void Ouvir(string evento, Action feito)
+        {
+            var aviso = new EventWaitHandle(false, EventResetMode.AutoReset, evento);
+            new Thread(() => { while (aviso.WaitOne()) Dispatcher.BeginInvoke(feito); }) { IsBackground = true, Name = evento }.Start();
+        }
+
+        async System.Threading.Tasks.Task StartAddonsAsync(bool logon)
+        {
+            try
             {
-                var err = await a.InstallAsync();
-                Log.Write("atualizar extensão " + a.Id + ": " + (err ?? "ok"));
+                await Addon.Housekeeping(Config);
+                Addon.Migrate(Config);
+                // antes de carregar: a cópia do instalador de teste e o formato antigo (até a 1.1) trocam sozinhos
+                foreach (var a in Addon.All.Where(a => a.Installed && a.UpdateAvailable && !_host.IsLoaded(a.Id) && (a.LocalUpdate || a.InstalledStamp.StartsWith("v"))).ToList())
+                {
+                    var err = await a.InstallAsync();
+                    Log.Write("atualizar extensão " + a.Id + ": " + (err ?? "ok"));
+                }
             }
+            catch (Exception ex) { Log.Write("preparar as extensões: " + ex); }
             Addon.Settling = false;
+            if (Config.Texto() != _salvo) Config.Save();
+            Inicio.Acertar(Config);
             _hub?.CatalogChanged();
-            ApplySettings();
-            if (_abrirDepois is { } f) { _abrirDepois = null; AbrirFixavel(f); }
-            await Addon.RefreshCatalogAsync();
+            if (_abrirDepois is { } id) { _abrirDepois = null; AbrirFixavel(id); }
+            try
+            {
+                await _host.SubirAsync(Config);
+                ApplySettings(); // o que foi instalado, ligado ou trocado enquanto elas entravam
+                Log.Write($"extensões no ar em {DesdeQueAbriu()} ms");
+                // o resto espera o Windows terminar de abrir
+                if (logon) await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(45));
+                StartMemoryGuard();
+                SetupUpdates();
+                await Addon.RefreshCatalogAsync();
+            }
+            catch (Exception ex) { Log.Write("abrir as extensões: " + ex); }
         }
 
         // ---------------- extensões fixadas na barra de tarefas (Utilo Sound e Utilo Faixas) ----------------
 
-        Fixavel _abrirDepois;
+        string _abrirDepois;
 
-        /// <summary>Abre (ou traz para a frente) a janela da extensão. Com as extensões ainda carregando, abre assim que terminarem.</summary>
-        void AbrirFixavel(Fixavel f)
+        /// <summary>Abre (ou traz para a frente) a janela da extensão. Com o Utilo ainda trocando os arquivos delas, abre assim que terminar.</summary>
+        void AbrirFixavel(string id)
         {
-            if (Addon.Settling) { _abrirDepois = f; return; }
             // removida, ou de fora por segurança: a janela do Utilo mostra o que houve
-            if (Addon.Find(f.Id) is not { } a || !LaunchAddon(a)) ShowHub("meusapps");
+            if (Addon.Find(id) is not { } a || !LaunchAddon(a)) ShowHub("meusapps");
         }
 
         /// <summary>O Utilo já está aberto: passa o pedido (e o direito de vir para a frente) e sai.</summary>
-        static void PedirFixavel(Fixavel f)
+        static void Pedir(string evento)
         {
             AllowSetForegroundWindow(-1);
             // ele pode ter acabado de começar: o aviso só existe alguns instantes depois
             try
             {
                 for (int i = 0; i < 40; i++, Thread.Sleep(100))
-                    if (EventWaitHandle.TryOpenExisting(f.Evento, out var ev)) { using (ev) ev.Set(); return; }
-                Log.Write("abrir " + f.Id + ": o Utilo aberto não respondeu");
+                    if (EventWaitHandle.TryOpenExisting(evento, out var ev)) { using (ev) ev.Set(); return; }
+                Log.Write(evento + ": o Utilo aberto não respondeu");
             }
             catch (UnauthorizedAccessException ex) { global::Utilo.Addons.Falha.Registrar(ex); }   // aberto como administrador
         }
@@ -349,12 +372,19 @@ namespace Utilo
         public List<string> ApplySettings()
         {
             Config.Save();
-            EnsureStartup();
+            Inicio.Acertar(Config);
             _host.Apply(Config);
             NotifyBlocked();
+            var failed = RegistrarAtalhos();
+            if (_watcher == null) { _watcher = new FileInUseWatcher(); _watcher.Detected += OnFileInUse; }
+            _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
+            return failed;
+        }
+
+        List<string> RegistrarAtalhos()
+        {
             var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
-            _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
             return failed;
         }
 
@@ -460,8 +490,12 @@ namespace Utilo
         public bool LaunchAddon(Addon a)
         {
             if (!a.Installed) return false;
+            // logo depois de abrir, com os arquivos das extensões ainda sendo trocados: abre assim que terminar
+            if (Addon.Settling) { _abrirDepois = a.Id; return true; }
             if (Config.Paused.Remove(a.Id)) ApplySettings();
-            return _host.Launch(a);
+            if (_host.Launch(a)) return true;
+            NotifyBlocked();
+            return false;
         }
 
         /// <summary>Instala pela Loja e já deixa rodando.</summary>
@@ -531,18 +565,6 @@ namespace Utilo
             _attached.AttachTo(dialog, paths);
         }
 
-        /// <summary>Liga ou desliga o "Iniciar com o Windows" conforme a configuração.</summary>
-        public static void EnsureStartup()
-        {
-            try
-            {
-                using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-                if ((Config ?? Settings.Load()).StartWithWindows) k.SetValue("Utilo", $"\"{Environment.ProcessPath}\" --tray");
-                else k.DeleteValue("Utilo", false);
-            }
-            catch (Exception ex) { Log.Write("run key: " + ex.Message); }
-        }
-
         // ---------------- atualizações (pelos lançamentos do GitHub, igual ao Vitals) ----------------
 
         bool _updateBalloon;
@@ -551,12 +573,11 @@ namespace Utilo
         void SetupUpdates()
         {
             var cur = Updater.CurrentText;
-            var st = Settings.Load();
-            if (st.LastRunVersion != cur)
+            if (Config.LastRunVersion != cur)
             {
-                bool before = st.LastRunVersion != null;
-                st.LastRunVersion = cur;
-                st.Save();
+                bool before = Config.LastRunVersion != null;
+                Config.LastRunVersion = cur;
+                Config.Save();
                 if (before)
                     Dispatcher.BeginInvoke(new Action(() => Balloon($"Utilo atualizado para a versão {cur}", "Veja o que mudou em Notas de atualização.", false)), DispatcherPriority.ApplicationIdle);
             }
@@ -565,6 +586,25 @@ namespace Utilo
                 _hub?.RefreshUpdates();
                 Balloon($"Utilo {info.Version} está pronto", "Clique aqui para atualizar. Leva poucos segundos e o Utilo abre de novo sozinho.", true);
             }));
+            // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _updateTimer.Tick += async (s, e) =>
+            {
+                _updateTimer.Interval = TimeSpan.FromHours(1);
+                if (!Config.AutoUpdate) return;
+                if (Updater.Ready == null) await Updater.BackgroundCheckAsync();
+                await AutoUpdateAddonsAsync();
+            };
+            _updateTimer.Start();
+            // extensão em uso que já baixou a versão nova: troca quando ninguém estiver mexendo no PC
+            _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _quietTimer.Tick += (s, e) => TryQuietRestart();
+            _quietTimer.Start();
+        }
+
+        /// <summary>O que as extensões pedem ao Utilo, e o clique nas notificações.</summary>
+        void LigarPontes()
+        {
             // as extensões (Lembretes) avisam pela notificação do Windows saindo do ícone do Utilo
             AppDomain.CurrentDomain.SetData("Utilo.Notificar", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -600,20 +640,6 @@ namespace Utilo
                 else if (_updateBalloon) { if (!InstallUpdate() && Updater.Erro != null) Balloon("O Utilo não foi atualizado", Updater.Erro, false); }
                 else ShowHub(null);
             }));
-            // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
-            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-            _updateTimer.Tick += async (s, e) =>
-            {
-                _updateTimer.Interval = TimeSpan.FromHours(1);
-                if (!Config.AutoUpdate) return;
-                if (Updater.Ready == null) await Updater.BackgroundCheckAsync();
-                await AutoUpdateAddonsAsync();
-            };
-            _updateTimer.Start();
-            // extensão em uso que já baixou a versão nova: troca quando ninguém estiver mexendo no PC
-            _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            _quietTimer.Tick += (s, e) => TryQuietRestart();
-            _quietTimer.Start();
         }
 
         // extensões instaladas com versão nova: as que não estão carregadas trocam na hora,
@@ -732,7 +758,7 @@ namespace Utilo
         {
             try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _hotkeys?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            try { _watcher.Enabled = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { if (_watcher != null) _watcher.Enabled = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (_tray != null) { _tray.Dispose(); _tray = null; }
             Shutdown();
         }

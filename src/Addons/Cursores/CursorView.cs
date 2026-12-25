@@ -174,7 +174,7 @@ namespace Utilo.Addons.Cursores
             return new Border
             {
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 12, 8, 12), Child = child,
-                Background = new SolidColorBrush(lightCursor ? Tint.Parse("#202329") : Tint.Parse("#E9ECF1")),
+                Background = ThemeKit.Fixa(new SolidColorBrush(lightCursor ? Tint.Parse("#202329") : Tint.Parse("#E9ECF1"))),
             };
         }
 
@@ -335,7 +335,7 @@ namespace Utilo.Addons.Cursores
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             // a seta com esse contorno, num fundo claro (onde o contorno faz diferença)
             var shot = Shot("Arrow", c.Style, Entry.CurrentPalette(), 24, 24, c.Shrink, Config.OutlineOf(id));
-            var stage = new Border { Child = shot, Padding = new Thickness(3), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 12, 0), Background = new SolidColorBrush(Tint.Parse("#F3F4F6")) };
+            var stage = new Border { Child = shot, Padding = new Thickness(3), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 12, 0), Background = ThemeKit.Fixa(new SolidColorBrush(Tint.Parse("#F3F4F6"))) };
             sp.Children.Add(stage);
             sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
             rb.Content = sp;
@@ -357,7 +357,7 @@ namespace Utilo.Addons.Cursores
             return rb;
         }
 
-        static FrameworkElement Swatch(Brush b) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = b, BorderBrush = Hex("#40FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        static FrameworkElement Swatch(Brush b) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = ThemeKit.Fixa(b), BorderBrush = Hex("#40FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
 
         static Border Card(UIElement child)
         {

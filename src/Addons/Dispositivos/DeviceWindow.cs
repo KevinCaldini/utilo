@@ -85,6 +85,7 @@ namespace Utilo.Addons.Dispositivos
         public DeviceWindow(Salvo m)
         {
             M = m;
+            Tema.Propria(this);
             Title = "Prévia de Dispositivos";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;

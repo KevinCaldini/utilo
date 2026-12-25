@@ -584,7 +584,7 @@ namespace Utilo
         public static Image Logo(double size)
         {
             var img = new Image { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch { }
+            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             return img;
         }

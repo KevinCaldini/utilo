@@ -478,9 +478,17 @@ namespace Utilo.Addons.Dispositivos
             _panel.HideNow();
         }
 
-        void Novo()
+        bool _criando;
+
+        async void Novo()
         {
-            var s = Settings.Novo();
+            if (_criando) return;
+            _criando = true;
+            string aba;
+            var p = Settings.Current.Padroes;
+            try { aba = p.Ligado && p.PegarAba ? await Navegador.UrlDaAba() : null; }
+            finally { _criando = false; }
+            var s = Settings.Novo(aba);
             Cartoes();
             AbrirDetalhe(s);
         }

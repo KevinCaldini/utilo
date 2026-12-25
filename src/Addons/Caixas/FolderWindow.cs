@@ -119,7 +119,7 @@ namespace Utilo.Addons.Caixas
             ShowInTaskbar = false; ShowActivated = false; Title = box.Name;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Brushes.White;
             WindowStartupLocation = WindowStartupLocation.Manual; UseLayoutRounding = true;
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             _hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Opacity = 0, IsHitTestVisible = false };
             _tile = new Border { BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = true };
@@ -140,6 +140,9 @@ namespace Utilo.Addons.Caixas
             _root.Children.Add(_halo);
             _root.Children.Add(_label);
             _root.Background = Brushes.Transparent;
+            // na área de trabalho a cor é a da pasta e o nome é branco com sombra, como nos ícones do Windows, nos dois temas
+            _root.Tag = "cor-fixa";
+            TextElement.SetForeground(_root, Brushes.White);
             Content = _root;
 
             _tile.MouseEnter += (_, __) => _hover.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
@@ -496,7 +499,7 @@ namespace Utilo.Addons.Caixas
             foreach (var (hex, name) in Palette)
             {
                 var c = Parse(hex);
-                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
+                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = ThemeKit.Fixa(new SolidColorBrush(c)), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
                     BorderThickness = new Thickness(2), BorderBrush = string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase) ? new SolidColorBrush(Accent) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)) };
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) =>
@@ -619,7 +622,7 @@ namespace Utilo.Addons.Caixas
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; Title = box.Name; FontFamily = owner.FontFamily; Foreground = Brushes.White; UseLayoutRounding = true;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             var head = new DockPanel { Height = HeadH, Margin = new Thickness(Pad + 4, 0, Pad, 0) };
             var glyph = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };

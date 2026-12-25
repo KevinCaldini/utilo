@@ -15,7 +15,6 @@ namespace Utilo.Addons
     public class HoverBorder : Border
     {
         SolidColorBrush _brush, _risco;
-        bool _guard;
 
         /// <summary>Anima também a cor da borda: o hover que clareia só o contorno (gavetas e camadas do Utilo PDF).</summary>
         public bool AnimaBorda { get; set; }
@@ -23,20 +22,18 @@ namespace Utilo.Addons
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
         {
             base.OnPropertyChanged(e);
-            if (e.Property == BorderBrushProperty && AnimaBorda && !_guard && e.NewValue is SolidColorBrush r && !ReferenceEquals(r, _risco))
-            {
-                _risco = Hover.Animar(_risco ?? (e.OldValue is SolidColorBrush v ? new SolidColorBrush(v.Color) : null), r.Color, IsLoaded);
-                _guard = true;
-                try { SetCurrentValue(BorderBrushProperty, _risco); }
-                finally { _guard = false; }
-                return;
-            }
-            if (e.Property != BackgroundProperty || _guard) return;
-            if (e.NewValue is not SolidColorBrush sb || ReferenceEquals(sb, _brush)) return;
-            _brush = Hover.Animar(_brush, sb.Color, IsLoaded);
-            _guard = true;
-            try { SetCurrentValue(BackgroundProperty, _brush); }
-            finally { _guard = false; }
+            if (e.Property == BackgroundProperty) Passar(e, ref _brush);
+            else if (e.Property == BorderBrushProperty && AnimaBorda) Passar(e, ref _risco);
+        }
+
+        void Passar(DependencyPropertyChangedEventArgs e, ref SolidColorBrush meu)
+        {
+            if (e.NewValue is not SolidColorBrush novo || ReferenceEquals(novo, meu)) return;
+            // no tema claro o Utilo já trocou esta cor pela clara, dentro do próprio aviso de mudança: vale a dela
+            if (!ReferenceEquals(GetValue(e.Property), novo)) return;
+            meu = Hover.Animar(meu ?? (e.OldValue is SolidColorBrush v ? new SolidColorBrush(v.Color) : null), novo.Color, IsLoaded);
+            Hover.Pedido(meu, novo);
+            SetCurrentValue(e.Property, meu);
         }
     }
 
@@ -69,6 +66,26 @@ namespace Utilo.Addons
             return b;
         }
 
+        // o Utilo converte as cores das extensões no tema claro (AddonTheme) e precisa saber que cor foi pedida: a do pincel animado muda no
+        // caminho, e guardá-la como a original deixava botões com o azul do tema claro depois de voltar ao escuro. Um só para o processo
+        const string ChavePedidos = "Utilo.Hover.Pedidos", ChaveCor = "Utilo.Hover.Cor";
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Brush, Brush> Pedidos = Um();
+        static System.Runtime.CompilerServices.ConditionalWeakTable<Brush, Brush> Um()
+        {
+            var d = AppDomain.CurrentDomain;
+            lock (typeof(AppDomain))
+            {
+                if (d.GetData(ChavePedidos) is not System.Runtime.CompilerServices.ConditionalWeakTable<Brush, Brush> t) d.SetData(ChavePedidos, t = new());
+                return t;
+            }
+        }
+
+        internal static void Pedido(SolidColorBrush animado, Brush cor) => Pedidos.AddOrUpdate(animado, cor);
+        /// <summary>A cor que foi pedida a um pincel animado; os outros pincéis, eles mesmos.</summary>
+        internal static Brush Fonte(Brush b) => b != null && Pedidos.TryGetValue(b, out var cor) ? cor : b;
+        /// <summary>Quem converte as cores de <see cref="Fundo"/> no tema claro (só o Utilo define).</summary>
+        internal static void Converter(Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> por) => AppDomain.CurrentDomain.SetData(ChaveCor, por);
+
         /// <summary>Troca o fundo de um elemento (Border, Panel ou Control) com a transição suave.</summary>
         public static void Fundo(FrameworkElement el, Brush alvo)
         {
@@ -81,14 +98,17 @@ namespace Utilo.Addons
             };
             if (p == null) return;
             if (alvo is not SolidColorBrush to) { el.SetValue(p, alvo); return; }
+            if (AppDomain.CurrentDomain.GetData(ChaveCor) is Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> cor) to = cor(el, p, to);
             var b = (SolidColorBrush)el.GetValue(PincelProperty);
             if (b == null || !ReferenceEquals(el.GetValue(p), b))
             {
                 var cur = el.GetValue(p) as SolidColorBrush;
                 b = new SolidColorBrush(cur?.Color ?? Color.FromArgb(0, to.Color.R, to.Color.G, to.Color.B));
                 el.SetValue(PincelProperty, b);
+                Pedido(b, to);
                 el.SetValue(p, b);
             }
+            Pedido(b, to);
             Animar(b, to.Color, el.IsLoaded);
         }
     }
