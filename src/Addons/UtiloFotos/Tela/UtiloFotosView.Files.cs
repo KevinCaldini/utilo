@@ -88,7 +88,7 @@ namespace Utilo.Addons.Fotos
             {
                 bool cpu; string mapa = null; ImageStore.Ficha foto = null;
                 if (q == Modulo.Fundo) (mapa, cpu) = await LocalAiService.Fundo(fotos, c.Imagem, P.IA, anda, fim.Token); else if (q == Modulo.Apagador) (foto, cpu) = await LocalAiService.Apagar(fotos, c.Imagem, tracos, P.IA, anda, fim.Token); else (foto, cpu) = await LocalAiService.Ampliar(fotos, c.Imagem, fator, P.IA, anda, fim.Token);
-                _ocupado = null; if (fotos != _m.Fotos) return; string feito = "Pronto.";
+                _ocupado = null; if (fotos != _m.Fotos) return; string feito; Action volta = null;
                 // a moldura pode ter mudado de lugar, de foto ou sumido enquanto a IA trabalhava
                 if (_m.Atual.De(c.Id) is not { } agora || agora.Imagem != c.Imagem) { _m.Enxugar(); _recado.Dizer("A foto mudou enquanto a IA trabalhava, e o resultado foi descartado.", true); return; }
                 switch (q)
@@ -98,9 +98,9 @@ namespace Utilo.Addons.Fotos
                     default:
                         var nova = agora with { Imagem = foto.Chave }; bool toda = agora.Giro == 0 && UtiloFotosViewModel.Caixa(agora).Perto(_m.Atual.Tela, 1); var t = _m.Atual.Tela;
                         // a foto é o projeto: ele cresce junto, com tudo o que está em cima no lugar
-                        if (toda && Math.Max(t.W, t.H) * fator <= 30000) { _m.Historico.Trocar(_m.Atual.Com(nova).Escalar(fator)); feito = $"Foto ampliada para {foto.W} × {foto.H}."; } else { _m.Mudar(agora, null, x => x with { Imagem = foto.Chave }); feito = $"Foto ampliada para {foto.W} × {foto.H}, no mesmo lugar do projeto."; } break;
+                        if (toda && Math.Max(t.W, t.H) * fator <= 30000) { _m.Historico.Trocar(_m.Atual.Com(nova).Escalar(fator)); var depois = _m.Atual; volta = () => { if (_m.Atual.Equals(depois)) _m.Historico.Desfazer(null); }; feito = $"Foto ampliada para {foto.W} × {foto.H}."; } else { _m.Mudar(agora, null, x => x with { Imagem = foto.Chave }); feito = $"Foto ampliada para {foto.W} × {foto.H}, no mesmo lugar do projeto."; } break;
                 }
-                _m.Enxugar(); _recado.Dizer(cpu ? feito + " A placa de vídeo não deu conta, e o processador fez o trabalho." : feito, false);
+                _m.Enxugar(); _recado.Dizer(cpu ? feito + " A placa de vídeo não deu conta, e o processador fez o trabalho." : feito, false, volta == null ? null : "Desfazer", volta);
             }
             catch (Exception ex) when (ex is OperationCanceledException || fim.IsCancellationRequested) { _ocupado = null; _recado.Dizer("Cancelado. Nada mudou.", false); }
             catch (ErroDeFoto ex) { _ocupado = null; if (ex.InnerException != null) Falha.Registrar(ex.InnerException); _recado.Dizer(ex.Message, true); }

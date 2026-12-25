@@ -97,7 +97,7 @@ namespace Utilo.Addons.Fotos
         }
         void SoltarMemoria() { _m.Fotos.SoltarPixels(); _m.Apoio.Limpar(); GC.Collect(2, GCCollectionMode.Optimized, false); }
 
-        public void Soltar() { Cores.Mudou -= _canvas.Repintar; Regua.Largou -= _m.Historico.Fechar; _ocupado?.Cancel(); _abre?.Cancel(); _gavetas.IA.Desistir(); _canvas.Parar(); _minis.Parar(); _gavetas.Parar(true); _tutorial?.Soltar(); _m.Fotos.Dispose(); }
+        public void Soltar() { Cores.Mudou -= _canvas.Repintar; Regua.Largou -= _m.Historico.Fechar; _ocupado?.Cancel(); _abre?.Cancel(); _gavetas.IA.Soltar(); _configuracoes.Soltar(); _canvas.Parar(); _minis.Parar(); _gavetas.Parar(true); _tutorial?.Soltar(); _m.Fotos.Dispose(); }
 
         void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
 

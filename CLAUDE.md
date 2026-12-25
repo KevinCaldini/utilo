@@ -273,7 +273,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **quatro** extensões (também o Utilo PDF).
+  mexer nelas compila as **cinco** extensões (também o Utilo PDF e o Utilo Fotos).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -371,6 +371,25 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
   rascunhos somem ao salvar, descartar ou remover o documento.
 - **Barra de tarefas:** identidade `Utilo.PDF`, `--open-utilo-pdf` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js pdf src/Addons/UtiloPDF/Assets/utilo-pdf.ico`.
 
+**Utilo Fotos** (`src/Addons/UtiloFotos`, `Utilo.Fotos.dll`): edita fotos em camadas, sem mexer no original. Tudo no PC: sem internet (menos o download dos módulos de IA), Python ou administrador. Usa por link as
+peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `InlineName`/`ScrollPage` do PDF. A camada chama-se **Moldura** na tela. Não há lista de arquivos nem edição em lote.
+- **Janela** (`UtiloFotosWindow`): 76 % da largura e 96 % da altura da área de trabalho, centralizada, metade da sobra em cima e metade embaixo (`PanelWindow.Vao`), sem redimensionar e sem Maximizar. Cantos de 8 px
+  sem sombra e `MicaProprio`, como no Utilo PDF. Colunas fixas de 272 e 312; divisor só na da direita (mínimo de 128 px de cada lado).
+- **Motor** (arquivos da raiz, sem WPF: rodam num projeto de teste comum): `Composicao` e `Camada` são registros que nunca mudam (`PhotoModels`), então versão e desfazer guardam referências, nunca imagens. `Compositor`
+  desenha por faixas em ponto flutuante; a tela usa os níveis reduzidos de cada foto (`Imagem.Niveis`) e a exportação refaz do original. As contas são as mesmas nos dois casos. SkiaSharp só abre, grava e escreve texto.
+- **Fotos abertas** (`ImageStore`): cópia crua em `%LocalAppData%\Utilo\Fotos\Sessoes`, com teto de memória. O arquivo da pessoa nunca é regravado sem pergunta. Sessão que sobrou de uma queda é apagada na abertura.
+- **Desfazer** (`EditHistory`): com uma Moldura escolhida desfaz só o dela; sem nada escolhido, o do projeto. Mudança passa por `Mudar`/`Reformar` (dono é a camada) ou `Historico.Fazer`/`Trocar` (projeto). A mesma chave em
+  sequência é um passo só, e `Regua.Largou` fecha o passo.
+- **Tela segue a foto** (`Reformar`): recortar ou virar a foto que cobre o projeto inteiro recorta e vira o projeto, em pixels inteiros. Moldura menor não mexe nele.
+- **Censura** (`CensorMap`): tarja, desfoque e pixelar entram antes de qualquer conta de vizinhança (nitidez, clareza, redução). Dois originais que só diferem embaixo dela dão o mesmo arquivo; mexeu na ordem, confira isso.
+- **Shift**: sem ele, esticar é livre; com ele, proporcional. Cadeado: não move, não gira, não estica e não é excluída. O ícone é sempre o último à direita e nunca vai no título das Opções.
+- **IA** (`IA/`, `Motor/`): roda no `Utilo.Fotos.Motor.exe`, um processo por trabalho; ele acaba e a memória volta. Fala por linhas, como o motor do Faixas, e usa a `OnnxNative.cs` dele. DirectML sempre com
+  `ep.dml.disable_graph_fusion` e cada resultado conferido (`Rede.Rodar`); recusou ou devolveu ruído, o Automático passa para o processador e a tela diz. Módulos em `ModelDownloadService`: endereço de versão fixa,
+  tamanho e SHA-256, em `%LocalAppData%\Utilo\Fotos\Modelos`; nunca no pacote, no instalador ou no Git. Trocou o modelo: confira nomes, faixa de entrada e de saída (a LaMa devolve de 0 a 255).
+- **RAW e HEIC** (`WindowsCodecs`): só com o codec do Windows; sem ele, a mensagem diz qual instalar.
+- **Exportar** (`PhotoExportService`): imagem única ou um arquivo por Moldura (`01_Nome.png`, a de cima primeiro, sem passar por cima de nada), sempre por `.tmp`. EXIF e GPS são duas escolhas, e o GPS começa desligado.
+- **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | acrílico do Windows `DWMSBT_TRANSIENTWINDOW` (3) + véu `#D6242424`; sem acrílico: `#2B2B2B` sólido |
@@ -381,7 +400,7 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
 | Divisor | `#14FFFFFF`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |

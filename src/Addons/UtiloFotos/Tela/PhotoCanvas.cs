@@ -33,7 +33,7 @@ namespace Utilo.Addons.Fotos
 
         public PhotoCanvas(UtiloFotosViewModel m)
         {
-            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Focusable = true; FocusVisualStyle = null; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Focusable = true; FocusVisualStyle = null; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 1)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
             _tela = new Pintura(this); Editor = new CanvasEditor(m, this);
 
             _porcento = Kit.Fixos(new TextBlock { FontSize = 12, Width = 46, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
@@ -212,7 +212,7 @@ namespace Utilo.Addons.Fotos
         /// <summary>A janela sumiu: nada continua rodando e nenhuma imagem fica.</summary>
         public void Parar() { _parado = true; Parado(); _assenta.Stop(); _segura.Stop(); _espiando = false; _corta?.Cancel(); Editor.Desistir(); _tela.Esquecer(); }
         public void Voltar() { _parado = false; if (!_m.Aberto) return; if (_ajustado) Ajustar(false); else Situar(); }
-        public void Repintar() { Xadrez.Refazer(); _tela.InvalidateVisual(); Editor.InvalidateVisual(); }
+        public void Repintar() { _tela.InvalidateVisual(); Editor.InvalidateVisual(); }
         public void Atualizar() => Situar();
 
         // ------------------------------------------------ mouse ------------------------------------------------
@@ -240,9 +240,8 @@ namespace Utilo.Addons.Fotos
     /// <summary>O quadriculado de trás do que é transparente, no tom do tema.</summary>
     static class Xadrez
     {
-        static Brush _p;
-        public static Brush Pincel => _p ??= Fazer();
-        public static void Refazer() => _p = null;
+        static Brush _p; static bool _claro;
+        public static Brush Pincel { get { if (_p == null || _claro != Cores.Claro) { _claro = Cores.Claro; _p = Fazer(); } return _p; } }
         static Brush Fazer()
         {
             Color a = Cores.Claro ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x3A, 0x3A, 0x3A), b = Cores.Claro ? Color.FromRgb(0xE4, 0xE4, 0xE4) : Color.FromRgb(0x2C, 0x2C, 0x2C);

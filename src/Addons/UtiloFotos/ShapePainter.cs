@@ -64,7 +64,7 @@ namespace Utilo.Addons.Fotos
                 float f = (float)Math.Clamp(t, 0, 1) * 512; int i = Math.Min(511, (int)f); var v = Vector4.Lerp(_v[i], _v[i + 1], f - i); if (_lisa || v.W <= 0) return v;
                 // meio degrau de ruído fixo: sem ele uma passagem longa sai em faixas nos 8 bits do arquivo
                 uint n = (uint)px * 0x9E3779B1u ^ (uint)py * 0x85EBCA77u; n ^= n >> 15; n *= 0x2C1B3C6Du; n ^= n >> 13; float r = ((n & 0xFFFF) / 65535f - 0.5f) * 0.98f / 255; var q = v + new Vector4(r);
-                return new(Math.Clamp(q.X, 0, q.W), Math.Clamp(q.Y, 0, q.W), Math.Clamp(q.Z, 0, q.W), Math.Clamp(q.W, 0, 1));
+                q.W = Math.Clamp(q.W, 0, 1); return new(Math.Clamp(q.X, 0, q.W), Math.Clamp(q.Y, 0, q.W), Math.Clamp(q.Z, 0, q.W), q.W);
             }
         }
 

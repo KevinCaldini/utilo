@@ -20,6 +20,8 @@ namespace Utilo.Addons.Fotos
         /// <summary>A foto que estes controles mudam, ou nula.</summary>
         protected Camada Foto => M.Camada is { EhFoto: true } c ? c : null;
         protected abstract void Mostrar();
+        /// <summary>A gaveta foi aberta.</summary>
+        public virtual void Abriu() => Situar();
         public void Situar() { _quieto = true; try { Mostrar(); } finally { _quieto = false; } }
         protected void Ligado(bool sim) { IsEnabled = sim; Opacity = sim ? 1 : 0.45; }
         protected T Mais<T>(T el, double cima = 0) where T : FrameworkElement { if (cima > 0) el.Margin = new Thickness(el.Margin.Left, cima, el.Margin.Right, el.Margin.Bottom); Children.Add(el); return el; }
@@ -37,7 +39,7 @@ namespace Utilo.Addons.Fotos
         {
             _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
             Recorte = new(m); Texto = new(m, editor); Filtros_ = new(m, minis); IA = new(m, editor); Mascaras = new(m, editor); var cor = new ColorDrawer(m); var detalhe = new DetailDrawer(m);
-            (Sanfona, Dentro, bool) G(string n, Dentro d, bool aberta = false, bool av = false) { Sanfona s = null; s = new Sanfona(n, aberta, d, () => d.Situar(), av); d.Tag = s; return (s, d, av); }
+            (Sanfona, Dentro, bool) G(string n, Dentro d, bool aberta = false, bool av = false) { Sanfona s = null; s = new Sanfona(n, aberta, d, d.Abriu, av); d.Tag = s; return (s, d, av); }
             _todas = new[] { G("Recorte e Proporção", Recorte, true), G("Texto e Censura", Texto), G("Filtros e LUTs", Filtros_), G("IA Local (Fundo e Apagador)", IA), G("Cor Avançada (HSL e Curvas)", cor, av: true), G("Detalhe e Óptica", detalhe, av: true), G("Máscaras e Pincel", Mascaras, av: true) };
             Child = Rolavel.De(Peca.Pagina(_todas.Select(x => (UIElement)x.S).ToArray())); _m.Mudou += _ => Situar(); _m.Escolheu += Situar; Avancado();
         }
@@ -138,6 +140,7 @@ namespace Utilo.Addons.Fotos
             if (!_falta || Foto is not { } f || !IsVisible) return; _falta = false; f = f with { Mascaras = Serie<Mascara>.Vazia, Ajustes = f.Ajustes with { Filtro = null, Intensidade = 100, Nitidez = 0, Clareza = 0, Textura = 0, RuidoLuz = 0, RuidoCor = 0 }, Raio = 0 }; if (_feitas != null && _feitas with { X = f.X, Y = f.Y, Opacidade = f.Opacidade, Giro = f.Giro } == f) return; _feitas = f; int vez = ++_vez;
             try { foreach (var (id, x) in _todos.ToList()) { var b = await _minis.Avulsa(f with { Ajustes = f.Ajustes with { Filtro = id == "" ? null : id } }, 96); if (vez != _vez || b == null) return; x.Foto.Foto = b; } } catch (Exception ex) { Falha.Registrar(ex); }
         }
+        public override void Abriu() { base.Abriu(); Dispatcher.BeginInvoke(Assentou, System.Windows.Threading.DispatcherPriority.Background); }
         public void Soltar() { _vez++; _feitas = null; _falta = true; foreach (var x in _todos.Values) x.Foto.Foto = null; }
     }
 
@@ -149,7 +152,7 @@ namespace Utilo.Addons.Fotos
         {
             _aneis = Oito.Select((c, i) => { var a = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(2), Padding = new Thickness(2), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = c.Nome, Child = new Border { CornerRadius = new CornerRadius(9), Background = Tokens.Pincel(c.Cor) } }; a.MouseEnter += (_, __) => Hover.Fundo(a, Tokens.Pincel(Cores.Da(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)))); a.MouseLeave += (_, __) => Hover.Fundo(a, Brushes.Transparent); a.MouseLeftButtonUp += (_, e) => { e.Handled = true; _i = i; M.Historico.Fechar(); Situar(); }; return a; }).ToArray();
             var fila = new UniformGrid { Rows = 1 }; foreach (var a in _aneis) fila.Children.Add(a); Mais(fila); Mais(_nome, 8);
-            Regua R(string n, string k, Func<Banda, double, Banda> poe) => Mais(new Regua(n, -100, 100, 0, v => { int i = _i; M.Ajustar(k + i, a => { var h = a.Hsl ?? new Serie<Banda>(new Banda[8]); h = h.Em(i, poe(h[i], Math.Round(v))); return a with { Hsl = h.All(b => b == default) ? null : h }; }); }), 4); _matiz = R("Matiz", "matiz", (b, v) => b with { Matiz = v }); _sat = R("Saturação", "sat", (b, v) => b with { Saturacao = v }); _luz = R("Luminância", "lum", (b, v) => b with { Luz = v });
+            Regua R(string n, string k, Func<Banda, double, Banda> poe) => Mais(new Regua(n, -100, 100, 0, v => { int i = _i; M.Ajustar(k + i, a => { var h = a.Hsl ?? new Serie<Banda>(new Banda[8]); h = h.Em(i, poe(h[i], Math.Round(v))); return a with { Hsl = h.All(b => b == default) ? null : h }; }); }), 4); _matiz = R("Matiz", "matiz", (b, v) => b with { Matiz = v }); _matiz.Margin = new Thickness(0, 8, 0, 0); _sat = R("Saturação", "sat", (b, v) => b with { Saturacao = v }); _luz = R("Luminância", "lum", (b, v) => b with { Luz = v });
             Mais(Kit.Divisor(), 12); _canais = Peca.Partes<int>("Fotos.Curvas", 4, v => { _canal = v; Situar(); }, (0, "Luz", null), (1, "R", null), (2, "G", null), (3, "B", null)); Mais(_canais, 12); Mais(_curva, 8); _curva.Mudou += p => { int c = _canal; M.Ajustar("curva" + c, a => { var x = a.Curvas ?? new Curvas(); x = c switch { 1 => x with { R = p }, 2 => x with { G = p }, 3 => x with { B = p }, _ => x with { Luz = p } }; return a with { Curvas = x.Nenhuma ? null : x }; }); }; _curva.Largou += M.Historico.Fechar;
             _voltar = Peca.Botao("BotaoLargo", "Voltar as curvas à reta", null, () => M.Ajustar(null, a => a with { Curvas = null })); Mais(_voltar, 8);
         }

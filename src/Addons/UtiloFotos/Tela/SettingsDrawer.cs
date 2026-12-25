@@ -40,8 +40,10 @@ namespace Utilo.Addons.Fotos
                 Peca.Cartao(Peca.Titulo("IA local"), _ia, Montar.Com(_modulos, 12)),
                 Peca.Cartao(Peca.Titulo("Limpeza"), _limpeza));
             var tudo = new Grid(); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); tudo.RowDefinitions.Add(new RowDefinition());
-            var topo = Topo("Configurações"); topo.Margin = new Thickness(16, 8, 8, 0); tudo.Children.Add(topo); tudo.Children.Add(Kit.Em(Rolavel.De(p), 0, 1)); Child = tudo; CornerRadius = new CornerRadius(0, 8, 0, 8); ModelDownloadService.Mudou += () => Dispatcher.BeginInvoke(() => { if (Aberta) Atualizar(); });
+            var topo = Topo("Configurações"); topo.Margin = new Thickness(16, 8, 8, 0); tudo.Children.Add(topo); tudo.Children.Add(Kit.Em(Rolavel.De(p), 0, 1)); Child = tudo; CornerRadius = new CornerRadius(0, 8, 0, 8); ModelDownloadService.Mudou += Modulos;
         }
+        void Modulos() => Dispatcher.BeginInvoke(() => { if (Aberta) Atualizar(); });
+        public void Soltar() => ModelDownloadService.Mudou -= Modulos;
 
         static string Nome(OndeAIA o) => o switch { OndeAIA.Placa => "Placa de vídeo (GPU)", OndeAIA.Processador => "Processador + RAM (CPU)", _ => "Automático (Recomendado)" };
         static TextBlock Rotulo(string t) { var x = Peca.Titulo(t); x.Margin = new Thickness(0, 12, 0, 8); return x; }

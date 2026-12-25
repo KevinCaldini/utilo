@@ -24,8 +24,9 @@ namespace Utilo.Addons.Fotos
         public AiDrawer(UtiloFotosViewModel m, CanvasEditor editor) : base(m)
         {
             _editor = editor; foreach (var x in Modelo.Todos) { var c = _lugares[x.Qual] = new ContentControl { Focusable = false }; Children.Add(c); }
-            ModelDownloadService.Mudou += () => Dispatcher.BeginInvoke(() => { _montou = false; if (IsVisible) Situar(); });
+            ModelDownloadService.Mudou += Chegou;
         }
+        void Chegou() => Dispatcher.BeginInvoke(() => { _montou = false; if (IsVisible) Situar(); });
 
         static Border Cartao(Modelo m, bool ultimo, params UIElement[] mais)
         {
@@ -59,7 +60,8 @@ namespace Utilo.Addons.Fotos
             catch (OperationCanceledException) { } catch (ErroDeFoto ex) { if (ex.InnerException != null) Falha.Registrar(ex.InnerException); Problema?.Invoke(ex.Message); } catch (Exception ex) { Falha.Registrar(ex); Problema?.Invoke("Não deu para baixar o módulo. O motivo ficou no registro do Utilo."); }
             finally { _baixando.Remove(m.Qual); c.Dispose(); Refazer(m); if (IsVisible) Situar(); }
         }
-        public void Desistir() { foreach (var x in _baixando.Values.ToList()) x.C.Cancel(); }
+        /// <summary>A extensão vai parar: nenhum download continua.</summary>
+        public void Soltar() { ModelDownloadService.Mudou -= Chegou; foreach (var x in _baixando.Values.ToList()) x.C.Cancel(); }
 
         protected override void Mostrar()
         {

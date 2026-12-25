@@ -116,6 +116,7 @@ namespace Utilo.Addons.Sound
                 0x0CFFFFFF => Hex(0x0D000000),              // véu do cabeçalho
                 0x0AFFFFFE => Hex(0x0D000000),              // véu do cabeçalho dos cartões (VeuDoCartao)
                 0x0DFFFFFF => Hex(0xB3FFFFFF),              // fundo do cabeçalho
+                0x40000001 => Hex(0x12000000),              // a mesa em volta da foto (Utilo Fotos)
                 0x07FFFFFF => Hex(0x73FFFFFF),              // cartão vazio
                 0x0FFFFFFF => Hex(0xB3FFFFFF),              // cartão e botão parados
                 0x13FFFFFF => Hex(0xE0FFFFFF),              // cartão com o mouse

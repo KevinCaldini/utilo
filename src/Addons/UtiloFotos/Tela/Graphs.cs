@@ -13,7 +13,7 @@ namespace Utilo.Addons.Fotos
     sealed class Histograma : Border
     {
         readonly Desenho _d = new();
-        public Histograma() { Height = 84; CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(8, 8, 8, 6); Margin = new Thickness(0, 0, 0, Tokens.Respiro); Child = _d; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 0)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda); }
+        public Histograma() { Height = 84; CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(8, 8, 8, 6); Margin = new Thickness(0, 0, 0, Tokens.Respiro); Child = _d; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 1)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda); }
         LayerThumbs.Pronta _de;
         public void Mostrar(LayerThumbs.Pronta p)
         {
