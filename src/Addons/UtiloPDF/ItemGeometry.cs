@@ -183,6 +183,22 @@ namespace Utilo.Addons.Pdf
             return falta <= 0 ? i : i with { H = (c.Height + falta) / f.H };
         }
 
+        /// <summary>
+        /// O mesmo objeto noutra medida, com o canto de cima parado. No texto, a altura é o tamanho da letra; na anotação, a caixa nunca fica menor
+        /// que o que está escrito.
+        /// </summary>
+        public static Item Dimensionar(Item i, Folha f, double w, double h)
+        {
+            var c = Caixa(i, f); double menor = i.Tipo is Tipo.Linha or Tipo.Lapis ? 0.01 : 4; w = Math.Clamp(w, menor, f.W); h = Math.Clamp(h, menor, f.H);
+            if (i.Tipo == Tipo.Texto)
+            {
+                if (Math.Abs(h - c.Height) > 0.01 && c.Height > 0) { double k = Math.Clamp(i.E.Corpo * h / c.Height, 4, 200) / i.E.Corpo; return Medir(i with { W = i.W * k, E = i.E with { Corpo = i.E.Corpo * k } }, f); }
+                return Medir(i with { W = w / f.W, Livre = false }, f);
+            }
+            var e = i.E; if (!e.RaioFixo && i.Tipo is Tipo.Arredondado or Tipo.Anotacao) e = e with { Raio = Math.Clamp(e.Raio * Math.Min(w, h) / Math.Max(1, Math.Min(c.Width, c.Height)), 0, 400) };
+            return Medir(i with { W = w / f.W, H = h / f.H, X = Math.Min(i.X, Math.Max(0, 1 - w / f.W)), Y = Math.Min(i.Y, Math.Max(0, 1 - h / f.H)), E = e }, f);
+        }
+
         public static string[] Itens(string t) => (t ?? "").Split(new[] { ';', '\n' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     }
 }

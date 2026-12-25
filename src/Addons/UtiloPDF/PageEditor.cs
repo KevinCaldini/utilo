@@ -51,6 +51,8 @@ namespace Utilo.Addons.Pdf
         /// <summary>O objeto que a página não deve desenhar, porque está na mão.</summary>
         public (string Folha, string Item)? Mexendo => _temp != null && _velho != null ? (_folha, _velho.Id) : null;
         public bool Escrevendo => _escrevendo;
+        /// <summary>A caixa em que se escreve na página: trocar a cor no painel não a fecha.</summary>
+        public bool EhCaixa(object el) => el == _caixa;
 
         // ---------------- contas ----------------
 
@@ -70,7 +72,7 @@ namespace Utilo.Addons.Pdf
 
         (int X, int Y)? AlcaEm(Point p)
         {
-            if (_m.Escolhido is not { } i || _v.Onde(_m.FolhaId) is not { } pg) return null;
+            if (_m.Escolhido is not { Preso: false } i || _v.Onde(_m.FolhaId) is not { } pg) return null;
             var r = Tela(i, _m.Folha, pg);
             foreach (var a in Alcas(i)) if ((Lugar(i, r, a) - p).Length <= Alca + 4) return a;
             return null;
@@ -130,8 +132,9 @@ namespace Utilo.Addons.Pdf
             if (AlcaEm(p) is { } a) { _alca = a; _folha = _m.FolhaId; _velho = _temp = _m.Escolhido; CaptureMouse(); return; }
             var i = ItemEm(p, out _);
             _m.Escolher(f.Id, i?.Id);
-            if (i == null) return;
+            if (i == null) { _v.Agarrar(e); return; }       // no vazio, arrastar anda pela página
             if (e.ClickCount == 2 && i.Tipo is Tipo.Texto or Tipo.Anotacao or Tipo.CampoBotao) { if (i.Tipo != Tipo.CampoBotao) Escrever(i, f.Id, false); return; }
+            if (i.Preso) { _v.Agarrar(e); return; }
             _folha = f.Id; _velho = _temp = i; _movendo = true; CaptureMouse();
         }
 
@@ -147,7 +150,7 @@ namespace Utilo.Addons.Pdf
             bool reto = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
             if (_risco != null) { _risco.Add(u); _risco.Add(v); _temp = DoRisco(_temp); }
             else if (_movendo) _temp = _velho with { X = Math.Clamp(_velho.X + u - u0, Math.Min(0, 1 - _velho.W), Math.Max(0, 1 - _velho.W)), Y = Math.Clamp(_velho.Y + v - v0, Math.Min(0, 1 - _velho.H), Math.Max(0, 1 - _velho.H)) };
-            else if (_velho == null) _temp = _temp.Tipo == Tipo.Linha ? Linha(_temp, new Point(u0 * f.W, v0 * f.H), new Point(u * f.W, v * f.H), f, reto) : _temp.Tipo == Tipo.Texto ? _temp with { X = Math.Min(u, u0), Y = Math.Min(v, v0), W = Math.Abs(u - u0), H = Math.Abs(v - v0), Livre = false } : Caixa(_temp, Novo(new Point(u0 * f.W, v0 * f.H), new Point(u * f.W, v * f.H), reto || _temp.Tipo is Tipo.CampoMarcar or Tipo.CampoOpcao), f);
+            else if (_velho == null) _temp = _temp.Tipo == Tipo.Linha ? Linha(_temp, new Point(u0 * f.W, v0 * f.H), new Point(u * f.W, v * f.H), f, reto) : _temp.Tipo == Tipo.Texto ? _temp with { X = Math.Min(u, u0), Y = Math.Min(v, v0), W = Math.Abs(u - u0), H = Math.Abs(v - v0), Livre = false } : Caixa(_temp, Novo(new Point(u0 * f.W, v0 * f.H), new Point(u * f.W, v * f.H), reto), f);
             else _temp = Esticar(_velho, f, new Point(u * f.W, v * f.H), reto);
             if (primeiro) _v.Atualizar();       // a página para de desenhar o original
             InvalidateVisual();
@@ -192,7 +195,7 @@ namespace Utilo.Addons.Pdf
             _m.Escolher(f.Id, i.Id);
             var l = new List<MenuDeContexto.Item>();
             if (i.Tipo is Tipo.Texto or Tipo.Anotacao) l.Add(new(Icone.Lapis, "Editar texto", () => Escrever(i, f.Id, false)));
-            l.Add(new(Icone.Copiar, "Duplicar", () => _m.Duplicar(_m.Escolhido))); l.Add(new("\uE746", "Trazer para a frente", () => _m.Ordem(true), f.Itens.Length > 1)); l.Add(new("\uE747", "Enviar para trás", () => _m.Ordem(false), f.Itens.Length > 1)); l.Add(new(Icone.Lixeira, "Excluir", _m.Tirar));
+            l.Add(new(Icone.Copiar, "Duplicar", () => _m.Duplicar(_m.Escolhido))); l.Add(new("\uE746", "Trazer para a frente", () => _m.Ordem(true), f.Itens.Length > 1)); l.Add(new("\uE747", "Enviar para trás", () => _m.Ordem(false), f.Itens.Length > 1)); l.Add(new(i.Preso ? "\uE785" : "\uE72E", i.Preso ? "Destravar" : "Travar", _m.Travar)); l.Add(new(Icone.Lixeira, "Excluir", _m.Tirar, !i.Preso));
             MenuDeContexto.Abrir(this, l);
         }
 
@@ -208,7 +211,7 @@ namespace Utilo.Addons.Pdf
         {
             Cursor = !_m.Aberto ? null : _v.ComEspaco ? Cursors.ScrollAll : _m.Capturando ? Cursors.Cross : _m.Ferramenta is { } t ? t == Tipo.Texto ? Cursors.IBeam : t == Tipo.Lapis ? Cursors.Pen : Cursors.Cross
                 : AlcaEm(p) is { } a ? _m.Escolhido.Tipo == Tipo.Linha ? Cursors.SizeAll : (a.X, a.Y) switch { (0, _) => Cursors.SizeNS, (_, 0) => Cursors.SizeWE, var (x, y) when x == y => Cursors.SizeNWSE, _ => Cursors.SizeNESW }
-                : ItemEm(p, out _) != null ? Cursors.SizeAll : null;
+                : ItemEm(p, out _) is { Preso: false } ? Cursors.SizeAll : null;
         }
 
         // ---------------- contas de desenhar e esticar ----------------
@@ -234,6 +237,9 @@ namespace Utilo.Addons.Pdf
             return Caixa(i, new Rect(r.X, r.Y, w, h), f) with { Pontos = ImmutableArray.Create((a.X - r.X) / w, (a.Y - r.Y) / h, (b.X - r.X) / w, (b.Y - r.Y) / h) };
         }
 
+        /// <summary>A mesma linha com as pontas trocadas (a seta fica na segunda).</summary>
+        static Item Vira(Item i) => i with { Pontos = ImmutableArray.Create(i.Pontos[2], i.Pontos[3], i.Pontos[0], i.Pontos[1]) };
+
         static Item Padrao(Item i, Folha f)
         {
             var (w, h) = i.Tipo switch { Tipo.CampoMarcar or Tipo.CampoOpcao => (16.0, 16.0), Tipo.CampoArea => (240, 80), Tipo.CampoMultipla => (180, 64), Tipo.CampoData => (110, 24), Tipo.CampoBotao => (120, 28), Tipo.Anotacao => (180, 60), _ => (180, 24) };
@@ -241,18 +247,29 @@ namespace Utilo.Addons.Pdf
             return i with { W = w / f.W, H = h / f.H, X = Math.Clamp(i.X, 0, 1 - w / f.W), Y = Math.Clamp(i.Y, 0, 1 - h / f.H) };
         }
 
-        Item Esticar(Item i, Folha f, Point q, bool livre)
+        Item Esticar(Item i, Folha f, Point q, bool preso)
         {
             var r = Forma.Caixa(i, f);
-            if (i.Tipo == Tipo.Linha) { var p = Forma.Pontos(i, r); return _alca.X < 0 ? Linha(i, q, p[1], f, false) : Linha(i, p[0], q, f, false); }
+            if (i.Tipo == Tipo.Linha) { var p = Forma.Pontos(i, r); return _alca.X < 0 ? Vira(Linha(i, p[1], q, f, preso)) : Linha(i, p[0], q, f, preso); }
             // o lado ou canto oposto fica parado
             var fixo = new Point(_alca.X < 0 ? r.Right : r.X, _alca.Y < 0 ? r.Bottom : r.Y); double w = _alca.X == 0 ? r.Width : Math.Max(4, _alca.X < 0 ? fixo.X - q.X : q.X - fixo.X), h = _alca.Y == 0 ? r.Height : Math.Max(4, _alca.Y < 0 ? fixo.Y - q.Y : q.Y - fixo.Y);
             bool canto = _alca.X != 0 && _alca.Y != 0;
-            // imagem e texto mantêm a proporção no canto; nos outros, é o Shift que prende
-            if (canto && (i.Tipo is Tipo.Imagem or Tipo.Texto or Tipo.CampoMarcar or Tipo.CampoOpcao) != livre) { double k = Math.Max(w / r.Width, h / r.Height); w = r.Width * k; h = r.Height * k; }
-            var novo = new Rect(_alca.X < 0 ? fixo.X - w : fixo.X, _alca.Y < 0 ? fixo.Y - h : fixo.Y, w, h);
+            // livre; o Shift prende: quadrado no que é redondo ou de marcar, a proporção que tinha nos outros
+            if (preso && i.Tipo != Tipo.Texto)
+            {
+                double prop = i.Tipo is Tipo.CampoMarcar or Tipo.CampoOpcao or Tipo.Circulo ? 1 : r.Width / Math.Max(0.01, r.Height);
+                if (canto) h = Math.Max(h, w / prop); else if (_alca.Y == 0) h = w / prop;
+                w = h * prop;
+            }
+            // pelo lado, a outra medida cresce para os dois lados por igual
+            var novo = new Rect(_alca.X < 0 ? fixo.X - w : _alca.X == 0 ? r.X + (r.Width - w) / 2 : fixo.X, _alca.Y < 0 ? fixo.Y - h : _alca.Y == 0 ? r.Y + (r.Height - h) / 2 : fixo.Y, w, h);
             if (i.Tipo == Tipo.Texto)
-                return Forma.Medir(canto ? Caixa(i, novo, f) with { E = i.E with { Corpo = Math.Clamp(Math.Round(i.E.Corpo * w / r.Width * 2) / 2, 4, 200) } } : Caixa(i, novo, f) with { Livre = false }, f);
+            {
+                // a altura de um texto é a das linhas dele: livre, muda a largura; com Shift, a letra inteira
+                double k = Math.Max(w / r.Width, canto ? h / r.Height : 0), corpo = Math.Clamp(Math.Round(i.E.Corpo * k * 2) / 2, 4, 200);
+                var t = preso ? Forma.Medir(i with { W = i.W * corpo / i.E.Corpo, E = i.E with { Corpo = corpo } }, f) : Forma.Medir(i with { W = w / f.W, Livre = false }, f);
+                return t with { X = _alca.X < 0 ? i.X + i.W - t.W : i.X, Y = preso && _alca.Y < 0 ? i.Y + i.H - t.H : i.Y };
+            }
             var e = i.E; if (!e.RaioFixo && i.Tipo is Tipo.Arredondado or Tipo.Anotacao) e = e with { Raio = Math.Clamp(e.Raio * Math.Min(w, h) / Math.Max(1, Math.Min(r.Width, r.Height)), 0, 400) };
             return Forma.Medir(Caixa(i, novo, f) with { E = e }, f);
         }
@@ -333,7 +350,7 @@ namespace Utilo.Addons.Pdf
             if (_temp != null && _velho != null) e = _temp;
             var r = Tela(e, _m.Folha, p2);
             if (e.Tipo != Tipo.Linha) d.DrawRectangle(null, Risco(0xFF, 1), Rect.Inflate(r, 0.5, 0.5));
-            foreach (var a in Alcas(e))
+            if (!e.Preso) foreach (var a in Alcas(e))
             {
                 if (a.X == 0 && r.Width < 30 || a.Y == 0 && r.Height < 30 && e.Tipo != Tipo.Texto) continue;
                 d.DrawEllipse(Brushes.White, Risco(0xFF, 1.4), Lugar(e, r, a), Alca - 0.6, Alca - 0.6);

@@ -23,8 +23,8 @@ namespace Utilo.Addons.Pdf
         bool _encerrando;
 
         /// <summary>
-        /// Igual à do Utilo Sound: Mica e cantos de 8 px do Windows (Tokens.CantosGrandes), que recorta o conteúdo e traz a sombra normal de
-        /// janela. Nada dentro dela tem sombra.
+        /// O Mica do Utilo Sound com os cantos dos painéis da barra (Tokens.Cantos, 4 px), acoplada e solta: o canto de 8 px traz a sombra pesada de
+        /// janela, que passa por baixo da barra de tarefas e aparece nela. Nada dentro dela tem sombra.
         /// </summary>
         sealed class Janela : PanelWindow
         {
@@ -32,7 +32,7 @@ namespace Utilo.Addons.Pdf
             /// <summary>Passou para um monitor de outra escala.</summary>
             public Action MudouEscala;
 
-            public Janela(bool solta) : base(solta, mica: true)
+            public Janela(bool solta) : base(solta, mica: true, cantos: Tokens.Cantos)
             {
                 Title = NaBarraDeTarefas.Nome; Centralizado = true;
                 _barra = new NaBarraDeTarefas(this);

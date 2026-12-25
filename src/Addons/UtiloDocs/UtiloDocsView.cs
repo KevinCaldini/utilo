@@ -19,7 +19,7 @@ namespace Utilo.Addons.Docs
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
         const double LarguraMinima = 1010, AlturaMinima = 560, LarguraBoa = 1460, AlturaBoa = 774;
-        const double AlturaCabecalho = 53, VaoDosBotoes = 2;
+        const double VaoDosBotoes = 2;
 
         readonly UtiloDocsWindow _j;
         readonly UtiloDocsViewModel _m = new();
@@ -50,7 +50,7 @@ namespace Utilo.Addons.Docs
             _j = j;
             Cores.Vestir(this);
             UseLayoutRounding = true; SnapsToDevicePixels = true; AllowDrop = true;
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho) }); RowDefinitions.Add(new RowDefinition());
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) }); RowDefinitions.Add(new RowDefinition());
             _tira = new Filmstrip(_m); _alinhar = new AlignPanel(_m); _ocr = new OcrPanel(_m); _assinar = new SignPanel(_m, _vista.Resultado); _texto = new TextPanel(_m);
 
             // ---- cabeçalho: tutorial e engrenagem | ícone e nome | botões da janela ----

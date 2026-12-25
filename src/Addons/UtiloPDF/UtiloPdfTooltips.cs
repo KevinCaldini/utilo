@@ -40,6 +40,11 @@ namespace Utilo.Addons.Pdf
         public static T GuardarPadrao<T>(T el) where T : FrameworkElement => D(el, "Salvar como padrão", "Guarda a aparência de agora com um nome, para usar de novo em qualquer documento.");
         public static T Rascunho<T>(T el) where T : FrameworkElement => D(el, "Salvar rascunho", "Guarda este momento do documento. Depois, um clique volta a ele, e o que havia continua no Desfazer.");
         public static T Grupo<T>(T el) where T : FrameworkElement => D(el, "Grupo", "Botões com o mesmo grupo trabalham juntos: marcar um desmarca os outros.");
+        public static T Olho<T>(T el) where T : FrameworkElement => D(el, "Visualizando", "É a página aberta no meio da tela. A barra azul é outra coisa: marca a página que você escolheu com um clique, e aí o Desfazer vale só para ela. Clique de novo para soltar.");
+        public static T Cadeado<T>(T el) where T : FrameworkElement => D(el, "Cadeado", "Fechado, este objeto não se move, não muda de tamanho e não é excluído. Continua dando para clicar nele e trocar cor e texto.");
+        public static T Obrigatorio<T>(T el) where T : FrameworkElement => D(el, "Obrigatório", "O programa de PDF destaca o campo e avisa quem preenche se ele ficar vazio na hora de enviar.");
+        public static T SoLeitura<T>(T el) where T : FrameworkElement => D(el, "Somente leitura", "Quem abrir o PDF vê o valor, mas não consegue mudar.");
+        public static T Imprime<T>(T el) where T : FrameworkElement => D(el, "Aparece ao imprimir", "Desligado, o botão funciona na tela e some do papel.");
         public static T Itens<T>(T el) where T : FrameworkElement => D(el, "Itens", "Um por linha, ou separados por ponto e vírgula.");
         public static T Dica<T>(T el) where T : FrameworkElement => D(el, "Dica do campo", "Aparece para quem preenche ao passar o mouse, e é o que os leitores de tela falam.");
     }

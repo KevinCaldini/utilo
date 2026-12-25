@@ -31,7 +31,7 @@ namespace Utilo.Addons.Sound
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
         public const double LarguraMinima = 1000, AlturaMinima = 660;
-        const double LarguraBoa = 1240, AlturaBoa = 780, AlturaCabecalho = 53, Respiro = 12;
+        const double LarguraBoa = 1240, AlturaBoa = 780, Respiro = 12;
         // a página começa rente às abas: dali até o cartão é só a margem dela, a mesma que vai do cartão até a barra de rolagem
         const double Lateral = 52, FimDasAbas = 46, VaoDosBotoes = 2;
 
@@ -61,7 +61,7 @@ namespace Utilo.Addons.Sound
             _j = j;
             Cores.Vestir(this);
             UseLayoutRounding = true; SnapsToDevicePixels = true;
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho + Respiro) });
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo + Respiro) });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition());
 
@@ -100,7 +100,7 @@ namespace Utilo.Addons.Sound
             // arredonda é a janela
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
             Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            Children.Add(Cores.Pintar(new Border { Height = AlturaCabecalho, VerticalAlignment = VerticalAlignment.Top, Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
+            Children.Add(Cores.Pintar(new Border { Height = Tokens.BarraDoTopo, VerticalAlignment = VerticalAlignment.Top, Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- barra lateral e páginas ----
             (string, string)[] abas = Categorias.Select(Pagina.Rotulo).Prepend((Icone.Favoritos, "Favoritos")).ToArray();

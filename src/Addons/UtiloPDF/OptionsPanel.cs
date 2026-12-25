@@ -19,6 +19,7 @@ namespace Utilo.Addons.Pdf
     {
         readonly UtiloPdfViewModel _m;
         readonly TextBlock _titulo = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        readonly ToggleButton _cadeado; readonly RadioDemo _demo = new();
         readonly ContentControl _dentro = new() { Focusable = false };
         readonly List<Action> _situar = new();
         (Tipo?, bool Objeto, bool Captura, bool Aberto)? _montado;
@@ -30,8 +31,10 @@ namespace Utilo.Addons.Pdf
         {
             _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
-            _titulo.Margin = new Thickness(14, 0, 14, 0); var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) }); g.RowDefinitions.Add(new RowDefinition());
-            g.Children.Add(_titulo); g.Children.Add(Kit.Em(_dentro, 0, 1)); Child = g;
+            _cadeado = UtiloPdfTooltips.Cadeado(Kit.Chave("ChaveIcone", null, null, _ => _m.Travar()));
+            _titulo.Margin = new Thickness(14, 0, 8, 0); var topo = Kit.Colunas("*", "Auto"); topo.Children.Add(_titulo); var direita = Kit.Fila(_demo.Botao, _cadeado); direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0); topo.Children.Add(Kit.Em(direita, 1)); topo.Children.Add(_demo.Cartao);
+            var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) }); g.RowDefinitions.Add(new RowDefinition());
+            g.Children.Add(topo); g.Children.Add(Kit.Em(_dentro, 0, 1)); Child = g;
             _m.Escolheu += Atualizar; _m.EstiloMudou += Valores; _m.Mudou += _ => Atualizar(); Atualizar();
         }
 
@@ -53,7 +56,12 @@ namespace Utilo.Addons.Pdf
         /// <summary>A unidade mudou nas Configurações: os números são outros.</summary>
         public void Refazer() { _montado = null; Atualizar(); }
 
-        void Valores() { if (_m.Alvo == null) return; _quieto = true; try { foreach (var a in _situar) a(); } finally { _quieto = false; } }
+        void Valores()
+        {
+            var i = _m.Escolhido; _cadeado.Visibility = Peca.Se(i != null); _cadeado.IsChecked = i?.Preso == true; _cadeado.Content = Kit.Glifo(i?.Preso == true ? "\uE72E" : "\uE785", 14);
+            _demo.Botao.Visibility = Peca.Se(_m.Alvo == Tipo.CampoOpcao); Ajustes();
+        }
+        void Ajustes() { if (_m.Alvo == null) return; _quieto = true; try { foreach (var a in _situar) a(); } finally { _quieto = false; } }
 
         void Montar()
         {
@@ -66,7 +74,7 @@ namespace Utilo.Addons.Pdf
             }
             _titulo.Text = "Opções — " + Nome(t);
             var l = new List<UIElement>(); bool campo = t >= Tipo.CampoTexto;
-            if (_m.Escolhido != null) l.Add(Acoes());
+            if (_m.Escolhido != null) { l.Add(Acoes()); l.Add(Tamanho(t)); }
             if (t != Tipo.Imagem) l.Add(Padroes(t));
             if (campo) l.Add(DoCampo(t));
             if (t == Tipo.Lapis) l.Add(Peca.Cartao(Peca.Titulo("Pincel"), Partes("Pincel", 2, e => e.Pincel, (e, v) => e with { Pincel = v }, (Pincel.Solido, "Sólido"), (Pincel.Caligrafia, "Caligrafia"), (Pincel.Spray, "Spray"), (Pincel.Oleo, "Óleo"))));
@@ -124,8 +132,37 @@ namespace Utilo.Addons.Pdf
 
         FrameworkElement Acoes()
         {
-            var f = Kit.Fila(Icone_("\uE746", "Trazer para a frente", () => _m.Ordem(true)), Icone_("\uE747", "Mandar para trás", () => _m.Ordem(false)), Icone_(Icone.Copiar, "Duplicar (Ctrl+D)", () => _m.Duplicar(_m.Escolhido)), Icone_(Icone.Lixeira, "Excluir (Delete)", _m.Tirar));
+            var lixo = Icone_(Icone.Lixeira, "Excluir (Delete)", _m.Tirar); _situar.Add(() => lixo.IsEnabled = _m.Escolhido?.Preso != true);
+            var f = Kit.Fila(Icone_("\uE746", "Trazer para a frente", () => _m.Ordem(true)), Icone_("\uE747", "Mandar para trás", () => _m.Ordem(false)), Icone_(Icone.Copiar, "Duplicar (Ctrl+D)", () => _m.Duplicar(_m.Escolhido)), lixo);
             var b = Peca.Cartao(f); b.Padding = new Thickness(6, 4, 6, 4); return b;
+        }
+
+        // ---- tamanho ----
+
+        /// <summary>Largura e altura exatas. Só valem ao terminar de digitar: no meio do número, "120" passaria por 1 e por 12.</summary>
+        FrameworkElement Tamanho(Tipo t)
+        {
+            TextBox Medida_(bool largura)
+            {
+                TextBox c = null; string havia = null;
+                double Agora() => _m.Escolhido is { } i && _m.Folha is { } f ? largura ? i.W * f.W : i.H * f.H : 0;
+                void Usar()
+                {
+                    if (_quieto || c.Text == havia || Medida.Ler(c.Text) is not { } v || v <= 0 || _m.Escolhido is not { Preso: false } i || _m.Folha is not { } f) return;
+                    var r = Forma.Caixa(i, f); _m.MudarItem(i, Forma.Dimensionar(i, f, largura ? v : r.Width, largura ? r.Height : v), "tamanho"); havia = c.Text = Medida.Numero(Agora());
+                }
+                c = Kit.Estilo(new TextBox { Width = 60, Height = 26, MaxLength = 7, FontSize = 12, Padding = new Thickness(7, 2, 6, 3), TextAlignment = TextAlignment.Right }, "FieldBox"); System.Windows.Documents.Typography.SetNumeralAlignment(c, FontNumeralAlignment.Tabular);
+                c.PreviewKeyDown += (_, e) =>
+                {
+                    if (e.Key == Key.Enter) { e.Handled = true; Usar(); c.SelectAll(); }
+                    else if (e.Key is Key.Up or Key.Down && Medida.Ler(c.Text) != null) { e.Handled = true; c.Text = Medida.Numero(Math.Max(0, Agora()) + (e.Key == Key.Up ? 1 : -1) * Medida.Ler("1").Value); Usar(); c.SelectAll(); }
+                };
+                c.GotKeyboardFocus += (_, __) => { havia = c.Text; c.Dispatcher.BeginInvoke(c.SelectAll); }; c.LostKeyboardFocus += (_, __) => { Usar(); Valores(); };
+                _situar.Add(() => { Escrever(c, Medida.Numero(Agora())); c.IsEnabled = _m.Escolhido?.Preso != true; }); return c;
+            }
+            FrameworkElement Par(string nome, bool largura) => new StackPanel { Children = { Com(new TextBlock { Text = nome, FontSize = 12 }, 0), Com(Kit.Fila(Medida_(largura), Unidade_()), 5) } };
+            var g = Kit.Colunas("*", "*"); g.Children.Add(Par("Largura", true)); g.Children.Add(Kit.Em(Par("Altura", false), 1));
+            return Peca.Cartao(g);
         }
 
         // ---- padrões ----
@@ -268,7 +305,8 @@ namespace Utilo.Addons.Pdf
             if (t is Tipo.CampoTexto or Tipo.CampoArea or Tipo.CampoLista or Tipo.CampoMultipla or Tipo.CampoData) { c.Add(Rotulo("Valor inicial")); c.Add(Texto("Vazio", t == Tipo.CampoArea ? 3 : 1, () => C.Valor, v => Mudar("valor", x => x with { Valor = v }))); }
             c.Add(Rotulo("Dica ao passar o mouse")); c.Add(UtiloPdfTooltips.Dica(Texto("Nenhuma", 1, () => C.Dica, v => Mudar("dica", x => x with { Dica = v }))));
             if (objeto && t is Tipo.CampoMarcar or Tipo.CampoOpcao) c.Add(Com(Chave("Já vem marcado", x => x.Marcado, (x, v) => x with { Marcado = v }), 8));
-            if (t != Tipo.CampoBotao) { c.Add(Com(Chave("Obrigatório", x => x.Obrigatorio, (x, v) => x with { Obrigatorio = v }), 6)); c.Add(Chave("Somente leitura", x => x.SoLeitura, (x, v) => x with { SoLeitura = v })); }
+            if (t != Tipo.CampoBotao) { c.Add(UtiloPdfTooltips.Obrigatorio(Com(Chave("Obrigatório", x => x.Obrigatorio, (x, v) => x with { Obrigatorio = v }), 6))); c.Add(UtiloPdfTooltips.SoLeitura(Chave("Somente leitura", x => x.SoLeitura, (x, v) => x with { SoLeitura = v }))); }
+            else c.Add(UtiloPdfTooltips.Imprime(Com(Chave("Aparece ao imprimir", x => x.Imprime, (x, v) => x with { Imprime = v }), 6)));
             if (c[0] is FrameworkElement p) p.Margin = new Thickness(p.Margin.Left, 0, p.Margin.Right, p.Margin.Bottom);
             return Peca.Cartao(c.ToArray());
         }

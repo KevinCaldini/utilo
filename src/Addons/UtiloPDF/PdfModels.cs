@@ -84,6 +84,8 @@ namespace Utilo.Addons.Pdf
         public string Grupo { get; init; } = "";
         public AcaoDoBotao Acao { get; init; }
         public string Endereco { get; init; } = "";
+        /// <summary>Só no Botão de ação: desligado, ele existe na tela e some do papel.</summary>
+        public bool Imprime { get; init; }
     }
 
     /// <summary>
@@ -107,6 +109,8 @@ namespace Utilo.Addons.Pdf
         /// <summary>A chave da imagem na <see cref="Midia"/>.</summary>
         public string Imagem { get; init; }
         public Campo C { get; init; }
+        /// <summary>Com o cadeado: não se arrasta, não se estica e não sai com Delete.</summary>
+        public bool Preso { get; init; }
 
         [System.Text.Json.Serialization.JsonIgnore] public bool EhCampo => Tipo >= Tipo.CampoTexto;
     }
@@ -150,13 +154,19 @@ namespace Utilo.Addons.Pdf
         public ImmutableArray<Item> Itens { get; init; } = ImmutableArray<Item>.Empty;
 
         const double Menor = 595.276, Maior = 841.89;
-        [System.Text.Json.Serialization.JsonIgnore] public double W => !A4 ? De : De > DeAltura ? Maior : Menor;
-        [System.Text.Json.Serialization.JsonIgnore] public double H => !A4 ? DeAltura : De > DeAltura ? Menor : Maior;
+        /// <summary>
+        /// Quantos pontos do arquivo valem um ponto daqui. Um escaneado pode dizer que a página tem um metro de largura: ao lado de um A4 ele viraria
+        /// um gigante, e uma letra de 64 pt, uma formiga. Fora da faixa dos papéis de verdade (A5 a A3), o lado menor conta como o de um A4. É só a
+        /// régua da tela e das medidas: no arquivo a página sai do tamanho que veio.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore] public double Regua => A4 || Math.Min(De, DeAltura) is >= 400 and <= 860 or <= 0 ? 1 : Math.Min(De, DeAltura) / Menor;
+        [System.Text.Json.Serialization.JsonIgnore] public double W => !A4 ? De / Regua : De > DeAltura ? Maior : Menor;
+        [System.Text.Json.Serialization.JsonIgnore] public double H => !A4 ? DeAltura / Regua : De > DeAltura ? Menor : Maior;
 
         /// <summary>Onde a página de origem fica dentro da folha: escala e deslocamento, em pontos (de cima para baixo).</summary>
         public (double K, double X, double Y) Lugar()
         {
-            if (!A4) return (1, 0, 0);
+            if (!A4) return (1 / Regua, 0, 0);
             double k = Math.Min(W / De, H / DeAltura);
             return (k, (W - De * k) / 2, (H - DeAltura * k) / 2);
         }
@@ -166,7 +176,7 @@ namespace Utilo.Addons.Pdf
         {
             if (sim == A4) return this;
             var nova = this with { A4 = sim };
-            var (k, x, y) = (sim ? nova : this).Lugar();
+            var (k, x, y) = (sim ? nova : this).Lugar(); k *= (sim ? this : nova).Regua;       // da régua da folha solta para a do A4
             double e = sim ? k : 1 / k;
             Item Levar(Item i)
             {
@@ -176,6 +186,17 @@ namespace Utilo.Addons.Pdf
             }
             return nova with { Itens = Itens.Select(Levar).ToImmutableArray() };
         }
+
+        /// <summary>
+        /// A posição mais alta e a mais baixa que este item pode ter na pilha. Um campo de formulário fica sempre por cima do resto: em qualquer leitor
+        /// de PDF é assim, e a tela não pode mostrar outra coisa.
+        /// </summary>
+        public (int De, int Ate) Faixa(Item i) { int meio = Itens.Count(x => !x.EhCampo); return i.EhCampo ? (meio, Itens.Length) : (0, meio); }
+        public Folha Com(Item i) => this with { Itens = Itens.Insert(Faixa(i).Ate, i) };
+        /// <summary>O item no lugar "para" (contado sem ele) da pilha, de baixo para cima.</summary>
+        public Folha Empilhar(Item i, int para) { var sem = this with { Itens = Itens.Remove(i) }; var (de, ate) = sem.Faixa(i); return sem with { Itens = sem.Itens.Insert(Math.Clamp(para, de, ate), i) }; }
+        /// <summary>Um rascunho de uma versão antiga pode ter campos no meio dos desenhos.</summary>
+        public Folha NaOrdem() => this with { Itens = Itens.OrderBy(i => i.EhCampo).ToImmutableArray() };
 
         public Folha Trocar(Item velho, Item novo) { int n = Itens.IndexOf(velho); return n < 0 ? this : this with { Itens = novo == null ? Itens.RemoveAt(n) : Itens.SetItem(n, novo) }; }
     }

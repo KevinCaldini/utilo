@@ -54,7 +54,7 @@ namespace Utilo.Addons
             b.BeginAnimation(SolidColorBrush.ColorProperty, null);
             b.Color = atual;
             if (!animar || Pausado || atual == para) { b.Color = para; return b; }
-            b.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(atual, para, Duracao) { EasingFunction = Ease });
+            b.BeginAnimation(SolidColorBrush.ColorProperty, new Transicao { De = atual, Ate = para, Duration = Duracao, Curva = Ease });
             return b;
         }
 
@@ -79,6 +79,31 @@ namespace Utilo.Addons
                 el.SetValue(p, b);
             }
             Animar(b, to.Color, el.IsLoaded);
+        }
+    }
+
+    /// <summary>
+    /// De uma cor a outra passando pelo que se vê, com a transparência na conta. A ColorAnimation do WPF mistura os canais sem ela: de um branco
+    /// quase transparente para um cinza escuro sólido, o meio do caminho é um clarão (era a piscada das caixas de texto ao ganhar o foco).
+    /// </summary>
+    sealed class Transicao : ColorAnimationBase
+    {
+        public static readonly DependencyProperty DeProperty = DependencyProperty.Register(nameof(De), typeof(Color), typeof(Transicao));
+        public static readonly DependencyProperty AteProperty = DependencyProperty.Register(nameof(Ate), typeof(Color), typeof(Transicao));
+        public static readonly DependencyProperty CurvaProperty = DependencyProperty.Register(nameof(Curva), typeof(IEasingFunction), typeof(Transicao));
+        public Color De { get => (Color)GetValue(DeProperty); set => SetValue(DeProperty, value); }
+        public Color Ate { get => (Color)GetValue(AteProperty); set => SetValue(AteProperty, value); }
+        public IEasingFunction Curva { get => (IEasingFunction)GetValue(CurvaProperty); set => SetValue(CurvaProperty, value); }
+
+        protected override Freezable CreateInstanceCore() => new Transicao();
+        protected override Color GetCurrentValueCore(Color origem, Color destino, AnimationClock relogio) => Meio(De, Ate, Curva?.Ease(relogio.CurrentProgress ?? 0) ?? relogio.CurrentProgress ?? 0);
+
+        internal static Color Meio(Color a, Color b, double t)
+        {
+            if (t <= 0) return a; if (t >= 1) return b;
+            double alfa = a.A + (b.A - a.A) * t; if (alfa < 0.5) return Color.FromArgb(0, b.R, b.G, b.B);
+            byte C(byte x, byte y) => (byte)Math.Clamp(Math.Round((x * a.A * (1 - t) + y * b.A * t) / alfa), 0, 255);
+            return Color.FromArgb((byte)Math.Round(alfa), C(a.R, b.R), C(a.G, b.G), C(a.B, b.B));
         }
     }
 

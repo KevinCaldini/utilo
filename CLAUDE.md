@@ -26,6 +26,8 @@ Como fazer:
   `Border` (`xmlns:u="clr-namespace:Utilo.Addons"`). Os gatilhos continuam iguais; a `HoverBorder` anima sozinha.
   Em XAML montado por `XamlReader.Parse` dentro de string, use `xmlns:u='clr-namespace:Utilo.Addons;assembly=<NomeDoAssembly>'`
   (`ThemeKit.Load` já acrescenta o assembly sozinho nos dicionários de tema).
+- **A cor do meio do caminho** leva a transparência em conta (`Transicao`, no `HoverBorder.cs`). Nunca use a `ColorAnimation` do WPF entre um branco quase transparente e uma cor sólida: ela passa por um clarão
+  (era a piscada das caixas de texto ao ganhar o foco).
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
@@ -124,8 +126,12 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   próprio `WM_WINDOWPOSCHANGING`, antes de qualquer quadro. Nunca posicione com `HWND_TOPMOST` puro: use `SemSombra.Barra(hwnd)`.
 - O canto 2 (`ROUND`) dá a sombra pesada de janela: medido no PC do Kevin, o fundo cai de 230 para 130 na borda e a mancha vai até uns 70 px; com o 3
   cai só para 207 e some em 16 px. Só escapam as janelas de aplicativo de verdade (Hub, Cópia confiável, Picture-in-Picture, paleta do Conta-gotas)
-  e o **Utilo Sound**, o **Utilo Faixas**, o **Utilo Docs** e o **Utilo PDF**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
+  e o **Utilo Sound**, o **Utilo Faixas** e o **Utilo Docs**: o Kevin escolheu cantos de 8 px com a sombra do Windows (`Tokens.CantosGrandes`, 2). O Windows só oferece 4 px (quase sem
   sombra) ou 8 px (com a sombra normal de janela); não há como separar um do outro com o Mica de verdade.
+- **Utilo PDF**: Mica com os cantos de 4 px (`new PanelWindow(solta, mica: true, cantos: Tokens.Cantos)`), acoplado e solto. O Kevin não quer a sombra na barra. Medido no PC dele
+  (janela de 255 em volta): com 8 px, 144 na borda e 248 a 60 px; com 4 px, 229 na borda, 249 a 12 px e 255 a 20 px. `DWMWA_NCRENDERING_POLICY` desligado, borda sem cor e janela recortada
+  (`SetWindowRgn`) **não mudam a sombra** de uma janela arredondada; margem 0 no `DwmExtendFrameIntoClientArea` mata o Mica (fica preto). Sombra nenhuma com Mica só com canto reto (preferência 1 e
+  região). Não tente de novo sem medir.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -311,10 +317,23 @@ Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de for
 
 **Utilo PDF** (`src/Addons/UtiloPDF`, `Utilo.PDF.dll`): desenha, anota, tarja, monta formulários, organiza páginas e exporta PDF. É separado do Utilo Docs (sem OCR e sem endireitar
 foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a `InspectorDrawer`/`SignatureDialog` do Docs.
-- **Janela** (`UtiloPdfWindow`): 76 % da largura e a altura toda da área de trabalho menos o vão da `PanelWindow` em cima e embaixo, centralizada, sem redimensionar e sem Maximizar. Mica e cantos de 8 px
-  como no Sound. Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar.
+- **Janela** (`UtiloPdfWindow`): 76 % da largura e a altura toda da área de trabalho menos o vão da `PanelWindow` em cima e embaixo, centralizada, sem redimensionar e sem Maximizar. Mica com cantos de 4 px
+  (veja "Sombra zero"). Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar.
 - **Estado** (`PdfModels.cs`): `Estado`, `Folha` e `Item` são registros que nunca mudam. Desfazer, refazer e os rascunhos guardam referências; os bytes dos PDFs ficam uma vez só na `PdfDocumentSession`.
   "Sujo" é o atual ser outro objeto que o salvo. Posições em frações da página (0 a 1) e medidas em pontos; "px" nas Configurações é só como a tela mostra.
+- **Régua da folha** (`Folha.Regua`): um escaneado pode dizer que tem um metro de largura. Fora da faixa do A5 ao A3, o lado menor da página conta como o de um A4: é a régua da tela, das letras e das medidas
+  (`W`, `H`). O arquivo sai do tamanho que veio: o `PdfExportService` e o `PdfFormFieldService` multiplicam por ela (letra e borda dos campos também).
+- **Repetidos** (`PdfCompressionService.Juntar`): roda em todo salvamento, também sem compressão. O mesmo PDF aberto duas vezes não leva as imagens em dobro.
+- **Desfazer** (`EditHistory.cs`): cada passo sabe em que pedaços mexeu (objeto, lugar na pilha, página, ordem, nome). Com um objeto escolhido desfaz só o dele; com uma página marcada, só o dela; sem nada, tudo.
+  Criar conta como mudança do objeto. Mexer em outra coisa solta a escolha. Toda mudança nova passa por `Fazer` com o `dono`.
+- **Olho e barra azul** (`PagesPanel`): `FolhaId` é a página à vista (olho) e `Marcada` a escolhida com um clique (barra azul); nenhuma nasce marcada. O clique de novo solta. Quem pediu uma página fica nela até
+  rolar (`_pedida`): era a página maior vizinha que roubava a escolha.
+- **Camadas** (`LayersPanel.cs`): a pilha de verdade da página, a de cima primeiro. Campo de formulário fica sempre por cima dos desenhos (`Folha.Faixa`), como em todo leitor de PDF.
+- **Cadeado** (`Item.Preso`): não arrasta, não estica, não sai com Delete; continua clicável e com cor e texto editáveis.
+- **Shift**: sem ele, esticar é livre; com ele, proporcional (quadrado em caixa, opção e círculo). No texto, sem Shift muda a largura e com Shift a letra.
+- **Arrastar no vazio** (ou num objeto travado) anda pela página; Espaço e botão do meio também.
+- **Divisor da direita** (`SplitColumn`): mínimo de 128 px de cada lado, proporção guardada. A coluna da esquerda é fixa.
+- **Botão de ação** não imprime (`/F` sem o bit 4), a não ser com "Aparece ao imprimir" ligado.
 - **Um desenho só** (`Desenho.De`, em `ItemDrawing.cs`): a tela, as miniaturas, a prévia e o arquivo saem dos mesmos pedaços. Ferramenta nova entra ali, nunca em dois lugares.
 - **Tarja** (`PdfRedactionService`): a página tarjada vira imagem a 250 dpi com a barra queimada, e a original dela não é copiada para o arquivo. Nunca troque por um retângulo por cima. Mexeu aqui, confira
   com o PdfPig e no arquivo aberto que o texto não existe mais. As outras páginas continuam vetoriais.
@@ -336,6 +355,7 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
 | Divisor | `#14FFFFFF`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |

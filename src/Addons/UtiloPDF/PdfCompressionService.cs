@@ -44,7 +44,7 @@ namespace Utilo.Addons.Pdf
                 // imagem fora do padrão: fica como veio
                 catch (Exception ex) when (ex is NotSupportedException or System.IO.IOException or ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { Falha.Registrar(ex); }
             }
-            Repetidos(d, fluxos);
+            Juntar(d);
         }
 
         static void Imagem(PdfDictionary x, Size pt, double dpi, int qualidade)
@@ -115,8 +115,17 @@ namespace Utilo.Addons.Pdf
             return r;
         }
 
+        /// <summary>
+        /// Dois PDFs iguais (ou o mesmo aberto duas vezes) trazem tudo em dobro. Vale em qualquer nível, porque não muda nada do que se vê. A volta
+        /// de novo pega quem só ficou igual depois que a máscara dele virou uma só.
+        /// </summary>
+        public static void Juntar(PdfDocument d)
+        {
+            for (int volta = 0; volta < 3; volta++) if (!Repetidos(d, d.Internals.GetAllObjects().OfType<PdfDictionary>().Where(x => x.Stream != null).ToList())) return;
+        }
+
         /// <summary>O mesmo logotipo ou a mesma fonte gravados várias vezes passam a ser um só.</summary>
-        static void Repetidos(PdfDocument d, List<PdfDictionary> fluxos)
+        static bool Repetidos(PdfDocument d, List<PdfDictionary> fluxos)
         {
             var vistos = new Dictionary<string, PdfReference>(); var troca = new Dictionary<PdfReference, PdfReference>(ReferenceEqualityComparer.Instance);
             foreach (var x in fluxos.Where(x => x.Reference != null && x.Stream.Length > 256))
@@ -124,7 +133,7 @@ namespace Utilo.Addons.Pdf
                 var chave = Convert.ToHexString(SHA256.HashData(x.Stream.Value)) + string.Join("|", x.Elements.Where(e => e.Key != "/Length").OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => e.Key + "=" + (e.Value is PdfReference r ? (troca.GetValueOrDefault(r) ?? r).ObjectNumber + " R" : e.Value?.ToString())));
                 if (!vistos.TryAdd(chave, x.Reference)) troca[x.Reference] = vistos[chave];
             }
-            if (troca.Count == 0) return;
+            if (troca.Count == 0) return false;
             void Trocar(PdfItem i)
             {
                 if (i is PdfArray a) for (int n = 0; n < a.Elements.Count; n++) { if (a.Elements[n] is PdfReference r) { if (troca.TryGetValue(r, out var novo)) a.Elements[n] = novo; } else Trocar(a.Elements[n]); }
@@ -132,6 +141,7 @@ namespace Utilo.Addons.Pdf
             }
             foreach (var o in d.Internals.GetAllObjects()) Trocar(o);
             foreach (var r in troca.Keys) d.Internals.RemoveObject(r.Value);
+            return true;
         }
     }
 }

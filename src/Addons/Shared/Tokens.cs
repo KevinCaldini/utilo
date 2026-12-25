@@ -41,6 +41,8 @@ namespace Utilo.Addons
         public static readonly Thickness CartaoMargem = new(0, 0, 0, 6);
 
         // ---- página ----
+        /// <summary>A barra de cima das janelas grandes (Sound, Faixas, Docs e PDF): botões de 32 com 6 px em cima e embaixo, perto da barra de título do Windows 11.</summary>
+        public const double BarraDoTopo = 44;
         public static readonly Thickness Cabecalho = new(18, 14, 14, 10);
         public static readonly Thickness Pagina = new(12, 0, 12, 24);
         /// <summary>

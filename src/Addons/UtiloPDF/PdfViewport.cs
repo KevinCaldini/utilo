@@ -71,10 +71,11 @@ namespace Utilo.Addons.Pdf
             IsVisibleChanged += (_, __) => { if (!IsVisible) Parado(); };
             _imagens.Chegou += k => { foreach (var v in _vivas.Values) if (v.Folha != null && PageImages.De(v.Folha).Contains(k)) v.InvalidateVisual(); };
             _m.Mudou += antes => { if (antes.Folhas != _m.Atual.Folhas || _topos.Length != _m.Atual.Folhas.Length + 1) Refazer(antes.Folhas.Length == 0); };
-            _m.Escolheu += () => { if (!_quieto && _ultima != _m.FolhaId) Mostrar(_m.FolhaId); _ultima = _m.FolhaId; };
+            _m.Escolheu += () => { if (!_quieto && (_ultima != _m.FolhaId || _m.Marcada != null && _m.Marcada != _marca)) Mostrar(_m.FolhaId); _ultima = _m.FolhaId; _marca = _m.Marcada; ParaVer(); };
             Refazer(false);
         }
-        string _ultima;
+        string _ultima, _marca;
+        string _pedida;         // a página que a pessoa pediu: continua a da vez até ela rolar ou mudar o zoom
 
         // ---------------- vazio ----------------
 
@@ -138,7 +139,7 @@ namespace Utilo.Addons.Pdf
         public void Rolar(double dy, double dx = 0, bool suave = true)
         {
             if (_topos.Length < 2) return;
-            _ancora = null; _paraS = _s; _paraY += dy; _paraX += dx; Limitar();
+            _pedida = null; _ancora = null; _paraS = _s; _paraY += dy; _paraX += dx; Limitar();
             if (suave) Animar(); else { _x = _paraX; _y = _paraY; Situar(); }
         }
 
@@ -146,7 +147,7 @@ namespace Utilo.Addons.Pdf
         void Zoom(double s, Point? onde, bool suave)
         {
             if (_topos.Length < 2) return;
-            _ajustado = false; _paraS = Math.Clamp(s, Menor, Maior);
+            _pedida = null; _ajustado = false; _paraS = Math.Clamp(s, Menor, Maior);
             var p = onde ?? new Point(Vw / 2, Vh / 2); var (i, u, v, _) = Em(p); _ancora = (i, u, v, p);
             if (suave) Animar(); else { _s = _paraS; Prender(); Situar(); }
         }
@@ -165,8 +166,16 @@ namespace Utilo.Addons.Pdf
         public void Mostrar(string folha)
         {
             int i = _m.Atual.Onde(folha); if (i < 0 || _topos.Length < 2) return;
-            _ancora = null; _paraS = _s; double alto = _m.Atual.Folhas[i].H * _s, topo = Margem + _topos[i] * _s + i * Vao;
+            _pedida = folha; _ancora = null; _paraS = _s; double alto = _m.Atual.Folhas[i].H * _s, topo = Margem + _topos[i] * _s + i * Vao;
             _paraY = alto + 2 * Margem < Vh ? topo - (Vh - alto) / 2 : topo - Margem; Limitar(); Animar();
+        }
+
+        /// <summary>O objeto escolhido na lista de camadas pode estar fora da vista: rola só o que falta.</summary>
+        void ParaVer()
+        {
+            if (_m.Escolhido is not { } i || Editor.Mexendo != null || Onde(_m.FolhaId) is not { } r) return;
+            var o = new Rect(r.X + i.X * r.Width, r.Y + i.Y * r.Height, i.W * r.Width, i.H * r.Height); if (_anda || o.IntersectsWith(new Rect(20, 20, Math.Max(1, Vw - 40), Math.Max(1, Vh - 40)))) return;
+            Rolar(o.Y + o.Height / 2 - Vh / 2, o.X + o.Width / 2 - Vw / 2);
         }
 
         /// <summary>O ponto da âncora continua debaixo do mesmo lugar da tela enquanto o zoom muda.</summary>
@@ -256,6 +265,7 @@ namespace Utilo.Addons.Pdf
             }
             _imagens.SoEstas(chaves);
             // a página escolhida é a que mais aparece, a não ser que haja um objeto na mão
+            if (_pedida != null && _pedida == _m.FolhaId) return;
             if (melhor >= 0 && !_anda && _m.ItemId == null && Editor.Mexendo == null && _m.Atual.Folhas[melhor].Id is { } id && id != _m.FolhaId && (Onde(_m.FolhaId) is not { } atual || Rect.Intersect(tela, atual) is var a && (a.IsEmpty || a.Width * a.Height < maior * 0.98)))
             { _quieto = true; try { _m.Ir(id); } finally { _quieto = false; } }
         }
@@ -287,8 +297,10 @@ namespace Utilo.Addons.Pdf
             base.OnPreviewMouseDown(e);
             if (_topos.Length < 2 || _barra.IsMouseOver || _deitada.IsMouseOver || _pilula.IsMouseOver) return;
             if (e.ChangedButton != MouseButton.Middle && !(e.ChangedButton == MouseButton.Left && _espaco)) return;
-            e.Handled = true; _arrasta = e.GetPosition(this); CaptureMouse(); Cursor = Cursors.ScrollAll; Mouse.OverrideCursor = null;
+            e.Handled = true; Agarrar(e);
         }
+        /// <summary>Daqui até soltar, o mouse arrasta a vista e não o que está nas páginas.</summary>
+        public void Agarrar(MouseEventArgs e) { _arrasta = e.GetPosition(this); CaptureMouse(); Cursor = Cursors.ScrollAll; }
         protected override void OnPreviewMouseMove(MouseEventArgs e)
         {
             base.OnPreviewMouseMove(e);

@@ -32,7 +32,7 @@ namespace Utilo.Addons.Pdf
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 4); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_lapis, 1));
 
             Button Volta(string g, string n, string dica, Action faz) => Kit.Botao("BotaoLargo", Peca.ComIcone(g, n, 13), dica, faz);
-            _desfazer = Volta("\uE7A7", "Desfazer", "Ctrl+Z", _m.Desfazer); _refazer = Volta("\uE7A6", "Refazer", "Ctrl+Y", _m.Refazer);
+            _desfazer = Volta("\uE7A7", "Desfazer", null, _m.Desfazer); _refazer = Volta("\uE7A6", "Refazer", "Ctrl+Y", _m.Refazer);
             var historico = Kit.Colunas("*", "8", "*"); historico.Children.Add(_desfazer); historico.Children.Add(Kit.Em(_refazer, 2));
 
             _salvar = Kit.Botao("BotaoPrincipal", Kit.Meio("Salvar"), "Salvar (Ctrl+S)", () => Salvar?.Invoke(_salvar)); _salvar.Tag = "lista"; _salvar.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -49,7 +49,7 @@ namespace Utilo.Addons.Pdf
             var g = new Grid(); foreach (var h in new[] { "Auto", "Auto", "Auto", "Auto", "*" }) g.RowDefinitions.Add(new RowDefinition { Height = (GridLength)new GridLengthConverter().ConvertFromInvariantString(h) });
             int n = 0; foreach (var x in new UIElement[] { topo, acoes, Kit.Divisor(), titulo, new Grid { Children = { _nenhum, _rolagem } } }) g.Children.Add(Kit.Em(x, 0, n++));
             Child = g;
-            _m.Mudou += _ => Situar(); Situar(); Listar();
+            ToolTipService.SetShowOnDisabled(_desfazer, true); _m.Mudou += _ => Situar(); _m.Escolheu += Situar; Situar(); Listar();
             _imagens.Chegou += k => { foreach (var v in _lista.Children.OfType<FrameworkElement>().Select(x => x.DataContext as PageVisual)) if (v?.Folha != null && PageImages.De(v.Folha).Contains(k)) v.InvalidateVisual(); };
         }
 
@@ -58,6 +58,8 @@ namespace Utilo.Addons.Pdf
             bool ha = _m.Aberto, sujo = _m.Sujo;
             if (!_nome.Editando) { _nome.Rotulo.Text = ha ? _m.Atual.Nome : "Nenhum documento"; _nome.Rotulo.ToolTip = ha ? _m.Atual.Nome + ".pdf" : null; }
             _nome.Rotulo.Opacity = ha ? 1 : 0.6; _lapis.IsEnabled = ha; _desfazer.IsEnabled = _m.PodeDesfazer; _refazer.IsEnabled = _m.PodeRefazer; _salvar.IsEnabled = _novo.IsEnabled = ha;
+            var quem = _m.Escolhido is { } i ? "deste objeto (" + OptionsPanel.Nome(i.Tipo) + ")" : _m.Marcada is { } p ? "da página marcada (" + _m.Atual.NomeDe(_m.Atual.Onde(p)) + ")" : null;
+            _desfazer.ToolTip = quem == null ? "Ctrl+Z" : _m.PodeDesfazer ? "Só as mudanças " + quem + "  ·  Ctrl+Z" : "Nada mais para desfazer " + quem + ". Solte a escolha para desfazer o resto.";
             _salvar.Content = sujo ? Peca.ComIcone(Icone.Salvar, "Salvar", 13) : Kit.Meio("Salvar");
             _sair.Visibility = Peca.Se(!sujo); _sair.IsEnabled = ha; _descartar.Visibility = Peca.Se(sujo);
         }

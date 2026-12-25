@@ -48,23 +48,25 @@ namespace Utilo.Addons.Pdf
         {
             var c = i.C ?? new Campo(); var r = Forma.Caixa(i, f); var e = i.E;
             var a = m.Transform(r.TopLeft); var b = m.Transform(r.BottomRight);
+            // a régua da folha: o leitor refaz o campo nas medidas do arquivo quando a pessoa digita, então letra e borda vão nelas
+            double k = m.Transform(new Vector(1, 0)).Length; if (!(k > 0)) k = 1;
             var mk = Obj.Dic(_d);
             if (giro != 0) mk.Elements["/R"] = Obj.I(giro);
             PdfArray Cor(string cor) => Forma.Cor(cor) is { } x ? Obj.Numeros(_d, x.R / 255.0, x.G / 255.0, x.B / 255.0) : null;
             if (Cor(e.Traco) is { } bc && e.Espessura > 0) mk.Elements["/BC"] = bc;
             if (Cor(e.Fundo) is { } bg) mk.Elements["/BG"] = bg;
-            var w = Obj.Dic(_d, ("Type", Obj.N("Annot")), ("Subtype", Obj.N("Widget")), ("F", Obj.I(4)), ("P", Obj.Ref(_d, pagina)), ("MK", mk),
+            var w = Obj.Dic(_d, ("Type", Obj.N("Annot")), ("Subtype", Obj.N("Widget")), ("F", Obj.I(NoPapel(i) ? 4 : 0)), ("P", Obj.Ref(_d, pagina)), ("MK", mk),
                 ("Rect", Obj.Numeros(_d, Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y))),
-                ("BS", Obj.Dic(_d, ("W", Obj.N(e.Traco == null ? 0 : e.Espessura)), ("S", Obj.N("S")))));
+                ("BS", Obj.Dic(_d, ("W", Obj.N(e.Traco == null ? 0 : e.Espessura * k)), ("S", Obj.N("S")))));
             var rw = Obj.Ref(_d, w);
 
             // os sinais comuns: 1 só leitura, 2 obrigatório
             int ff = (c.SoLeitura ? 1 : 0) | (c.Obrigatorio && i.Tipo != Tipo.CampoBotao ? 2 : 0);
             var fonte = Base14.Nome(e.Fonte, e.Negrito, e.Italico); var apelido = RecursosDoPdf.Apelido(fonte);
-            if (i.Tipo is not (Tipo.CampoMarcar or Tipo.CampoOpcao)) { _fontes.Elements["/" + apelido] = _r.Fonte(fonte); w.Elements["/DA"] = Obj.T($"/{apelido} {PdfContentWriter.F(e.Corpo)} Tf {PdfContentWriter.Tinta(Forma.Cor(e.Letra) ?? Colors.Black)} rg"); }
+            if (i.Tipo is not (Tipo.CampoMarcar or Tipo.CampoOpcao)) { _fontes.Elements["/" + apelido] = _r.Fonte(fonte); w.Elements["/DA"] = Obj.T($"/{apelido} {PdfContentWriter.F(e.Corpo * k)} Tf {PdfContentWriter.Tinta(Forma.Cor(e.Letra) ?? Colors.Black)} rg"); }
             if (c.Dica != "") w.Elements["/TU"] = Obj.T(c.Dica);
 
-            if (i.Tipo == Tipo.CampoOpcao) { Opcao(i, c, w, rw, r, giro, ff); return rw; }
+            if (i.Tipo == Tipo.CampoOpcao) { Opcao(i, c, w, rw, r, giro, ff, k); return rw; }
 
             w.Elements["/T"] = Obj.T(Livre(c.Nome));
             _campos.Elements.Add(rw);
@@ -74,7 +76,7 @@ namespace Utilo.Addons.Pdf
                 case Tipo.CampoMarcar:
                     w.Elements["/FT"] = Obj.N("Btn");
                     w.Elements["/V"] = w.Elements["/DV"] = Obj.N(c.Marcado ? "Sim" : "Off"); w.Elements["/AS"] = Obj.N(c.Marcado ? "Sim" : "Off");
-                    Botoes(i, w, r, giro, "Sim"); break;
+                    Botoes(i, w, r, giro, "Sim", k); break;
                 case Tipo.CampoBotao:
                     w.Elements["/FT"] = Obj.N("Btn"); ff |= 1 << 16; w.Elements["/H"] = Obj.N("P");
                     mk.Elements["/CA"] = Obj.T(string.IsNullOrEmpty(i.Texto) ? "Botão" : i.Texto);
@@ -112,10 +114,13 @@ namespace Utilo.Addons.Pdf
             if (ff != 0) w.Elements["/Ff"] = Obj.I(ff);
             if (i.Tipo != Tipo.CampoMarcar)
             {
-                w.Elements["/AP"] = Obj.Dic(_d, ("N", Aparencia(i, r, giro, false)));
+                w.Elements["/AP"] = Obj.Dic(_d, ("N", Aparencia(i, r, giro, false, k)));
             }
             return rw;
         }
+
+        /// <summary>Um botão é para clicar: no papel ele não serve para nada, a não ser que a pessoa peça.</summary>
+        public static bool NoPapel(Item i) => i.Tipo != Tipo.CampoBotao || i.C?.Imprime == true;
 
         public static string Endereco(string s)
         {
@@ -125,7 +130,7 @@ namespace Utilo.Addons.Pdf
         }
 
         /// <summary>Os botões de um grupo são um campo só, com uma caixinha para cada opção.</summary>
-        void Opcao(Item i, Campo c, PdfDictionary w, PdfReference rw, Rect r, int giro, int ff)
+        void Opcao(Item i, Campo c, PdfDictionary w, PdfReference rw, Rect r, int giro, int ff, double k)
         {
             var grupo = string.IsNullOrWhiteSpace(c.Grupo) ? "Grupo" : c.Grupo.Trim();
             if (!_grupos.TryGetValue(grupo, out var g))
@@ -141,22 +146,22 @@ namespace Utilo.Addons.Pdf
             bool este = c.Marcado && g.Nome("V") == "Off";
             if (este) { g.Elements["/V"] = Obj.N(valor); g.Elements["/DV"] = Obj.N(valor); }
             w.Elements["/AS"] = Obj.N(este ? valor : "Off");
-            Botoes(i, w, r, giro, valor);
+            Botoes(i, w, r, giro, valor, k);
         }
 
-        void Botoes(Item i, PdfDictionary w, Rect r, int giro, string sim)
+        void Botoes(Item i, PdfDictionary w, Rect r, int giro, string sim, double k)
         {
             var mk = w.Dic("MK"); mk.Elements["/CA"] = Obj.T(i.E.Marca switch { Marca.Ponto => "l", Marca.X => "8", _ => "4" });
             var cor = Forma.Cor(i.E.Letra) ?? Colors.Black;
             _fontes.Elements["/ZaDb"] = _r.Fonte("ZapfDingbats"); w.Elements["/DA"] = Obj.T($"/ZaDb 0 Tf {PdfContentWriter.Tinta(cor)} rg");
-            w.Elements["/AP"] = Obj.Dic(_d, ("N", Obj.Dic(_d, (sim, Aparencia(i, r, giro, true)), ("Off", Aparencia(i, r, giro, false)))));
+            w.Elements["/AP"] = Obj.Dic(_d, ("N", Obj.Dic(_d, (sim, Aparencia(i, r, giro, true, k)), ("Off", Aparencia(i, r, giro, false, k)))));
         }
 
         /// <summary>O desenho do campo parado. O giro desfaz o da página: o campo fica em pé para quem lê.</summary>
-        PdfReference Aparencia(Item i, Rect r, int giro, bool marcado)
+        PdfReference Aparencia(Item i, Rect r, int giro, bool marcado, double k)
         {
-            var c = new PdfContentWriter(_r); var z = new Rect(0, 0, r.Width, r.Height);
-            c.Cru($"1 0 0 -1 0 {PdfContentWriter.F(r.Height)} cm");
+            var c = new PdfContentWriter(_r); var z = new Rect(0, 0, r.Width, r.Height); double w = r.Width * k, h = r.Height * k;
+            c.Cru($"{PdfContentWriter.F(k)} 0 0 {PdfContentWriter.F(-k)} 0 {PdfContentWriter.F(h)} cm");
             foreach (var p in Desenho.Moldura(i, z)) c.Parte(p);
             bool texto = i.Tipo is not (Tipo.CampoMarcar or Tipo.CampoOpcao);
             double m = i.E.Traco == null ? 0 : i.E.Espessura;
@@ -164,8 +169,8 @@ namespace Utilo.Addons.Pdf
             if (texto) c.Cru($"/Tx BMC q {PdfContentWriter.F(m)} {PdfContentWriter.F(m)} {PdfContentWriter.F(Math.Max(0, r.Width - 2 * m))} {PdfContentWriter.F(Math.Max(0, r.Height - 2 * m))} re W n");
             foreach (var p in Desenho.Conteudo(i, z, marcado)) c.Parte(p);
             if (texto) c.Cru("Q EMC");
-            Matrix? g = giro switch { 90 => new Matrix(0, 1, -1, 0, r.Height, 0), 180 => new Matrix(-1, 0, 0, -1, r.Width, r.Height), 270 => new Matrix(0, -1, 1, 0, 0, r.Width), _ => null };
-            return c.Forma(r.Width, r.Height, g);
+            Matrix? g = giro switch { 90 => new Matrix(0, 1, -1, 0, h, 0), 180 => new Matrix(-1, 0, 0, -1, w, h), 270 => new Matrix(0, -1, 1, 0, 0, w), _ => null };
+            return c.Forma(w, h, g);
         }
 
         public void Fechar()

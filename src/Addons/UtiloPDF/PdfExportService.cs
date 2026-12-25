@@ -25,6 +25,7 @@ namespace Utilo.Addons.Pdf
         public byte[] Montar(Estado e, IReadOnlyList<Folha> folhas, Nivel nivel, Protecao senha, Action<double> andamento, CancellationToken t)
         {
             using var d = Documento(e.Nome, folhas, x => andamento?.Invoke(x * (nivel == Nivel.Nenhum ? 0.95 : 0.6)), t);
+            PdfCompressionService.Juntar(d);      // o mesmo PDF aberto duas vezes não leva as imagens em dobro
             PdfCompressionService.Aplicar(d, nivel, x => andamento?.Invoke(0.6 + x * 0.35), t);
             PdfSecurityService.Aplicar(d, senha);
             t.ThrowIfCancellationRequested();
@@ -235,13 +236,14 @@ namespace Utilo.Addons.Pdf
         void Tarjada(PdfDocument d, RecursosDoPdf r, PdfFormFieldService formulario, PdfDictionary p, Folha f, CancellationToken t)
         {
             // as tarjas não entram na montagem: são queimadas depois, nos pixels
+            double rw = f.W * f.Regua, rh = f.H * f.Regua;      // a página sai do tamanho que veio
             var so = f with { Itens = f.Itens.RemoveAll(i => i.Tipo == Tipo.Tarja || i.EhCampo) };
             byte[] sozinha; using (var u = Documento("", new[] { so }, null, t)) { var m = new MemoryStream(); u.Save(m, false); sozinha = m.ToArray(); }
             var jpeg = PdfRedactionService.Queimar(sozinha, f, t);
-            p.Elements["/MediaBox"] = Obj.Numeros(d, 0, 0, f.W, f.H); p.Elements.Remove("/Rotate");
+            p.Elements["/MediaBox"] = Obj.Numeros(d, 0, 0, rw, rh); p.Elements.Remove("/Rotate");
             var img = r.Jpeg(jpeg);
             p.Elements["/Resources"] = Obj.Dic(d, ("XObject", Obj.Dic(d, ("Im", img))));
-            p.Elements["/Contents"] = Obj.Ref(d, Obj.Fluxo(d, System.Text.Encoding.Latin1.GetBytes($"q {PdfContentWriter.F(f.W)} 0 0 {PdfContentWriter.F(f.H)} 0 0 cm /Im Do Q")));
+            p.Elements["/Contents"] = Obj.Ref(d, Obj.Fluxo(d, System.Text.Encoding.Latin1.GetBytes($"q {PdfContentWriter.F(rw)} 0 0 {PdfContentWriter.F(rh)} 0 0 cm /Im Do Q")));
         }
 
         static void Campos(PdfDocument d, PdfFormFieldService formulario, PdfDictionary p, Folha f, Dictionary<string, PdfCopier> copias)
@@ -250,7 +252,7 @@ namespace Utilo.Addons.Pdf
             var campos = f.Itens.Where(i => i.EhCampo && !(tarja && PdfRedactionService.Cobre(f, i))).ToList(); if (campos.Count == 0) return;
             var c = tarja ? default : copias[f.Origem].Caixa(f.Indice);
             bool deitada = c.Giro is 90 or 270; double w = deitada ? f.H : f.W, h = deitada ? f.W : f.H;
-            var m = tarja || f.A4 ? PdfCopier.ParaArquivo((0, 0, w, h, c.Giro)) : new Matrix((deitada ? c.Y1 - c.Y0 : c.X1 - c.X0) / f.W, 0, 0, (deitada ? c.X1 - c.X0 : c.Y1 - c.Y0) / f.H, 0, 0) * PdfCopier.ParaArquivo(c);
+            var m = tarja ? new Matrix(f.Regua, 0, 0, f.Regua, 0, 0) * PdfCopier.ParaArquivo((0, 0, f.W * f.Regua, f.H * f.Regua, 0)) : f.A4 ? PdfCopier.ParaArquivo((0, 0, w, h, c.Giro)) : new Matrix((deitada ? c.Y1 - c.Y0 : c.X1 - c.X0) / f.W, 0, 0, (deitada ? c.X1 - c.X0 : c.Y1 - c.Y0) / f.H, 0, 0) * PdfCopier.ParaArquivo(c);
             var an = p.Arr("Annots"); if (an == null) p.Elements["/Annots"] = an = Obj.Lista(d);
             foreach (var i in campos) an.Elements.Add(formulario.Por(i, f, p, m, c.Giro));
         }

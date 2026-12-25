@@ -18,7 +18,7 @@ namespace Utilo.Addons.Pdf
     sealed partial class UtiloPdfView : Grid
     {
         const double LarguraMinima = 1080, AlturaMinima = 640, LarguraBoa = 1460, AlturaBoa = 1000;
-        const double AlturaCabecalho = 53, VaoDosBotoes = 2, Esquerda = 272, Direita = 312;
+        const double VaoDosBotoes = 2, Esquerda = 272, Direita = 312;
         public static readonly Color Vermelho = Color.FromRgb(0xE8, 0x5D, 0x54);
 
         readonly UtiloPdfWindow _j; readonly UtiloPdfViewModel _m = new(); readonly PageImages _imagens; readonly PdfViewport _vista;
@@ -35,7 +35,7 @@ namespace Utilo.Addons.Pdf
         public UtiloPdfView(UtiloPdfWindow j)
         {
             _j = j; Cores.Vestir(this); UseLayoutRounding = true; SnapsToDevicePixels = true; AllowDrop = true;
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(AlturaCabecalho) }); RowDefinitions.Add(new RowDefinition());
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) }); RowDefinitions.Add(new RowDefinition());
             _imagens = new PageImages(() => _m.Sessao); _vista = new PdfViewport(_m, _imagens); _documento = new DocumentPanel(_m, _imagens); _paginas = new PagesPanel(_m, _imagens); _opcoes = new OptionsPanel(_m); _gavetas = new DrawersPanel(_m);
 
             // ---- cabeçalho: engrenagem | ícone e nome | botões da janela ----
@@ -55,13 +55,22 @@ namespace Utilo.Addons.Pdf
             static string N(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var colunas = Kit.Colunas(N(Esquerda), "8", "*", "8", N(Direita)); colunas.Margin = new Thickness(Tokens.Respiro);
             _recado.Margin = new Thickness(16, 0, 16, 62);      // acima da pílula do zoom
-            colunas.Children.Add(Metades(_documento, _paginas)); colunas.Children.Add(Kit.Em(new Grid { Children = { _vista, _recado } }, 2)); colunas.Children.Add(Kit.Em(Metades(_opcoes, _gavetas), 4));
+            colunas.Children.Add(Metades(_documento, _paginas)); colunas.Children.Add(Kit.Em(new Grid { Children = { _vista, _recado } }, 2)); colunas.Children.Add(Kit.Em(new SplitColumn(_opcoes, _gavetas), 4));
             _configuracoes.Fechou += () => _configurar.IsChecked = false;
             Children.Add(Kit.Em(new Grid { ClipToBounds = true, Children = { colunas, _configuracoes } }, 0, 1));
             // um clique fora fecha a gaveta
             colunas.PreviewMouseLeftButtonDown += (_, e) => { if (_configuracoes.Aberta) { Gaveta(false); e.Handled = true; } };
 
+            // um clique fora de uma caixa de texto a solta, em qualquer lugar da janela; a de escrever na página se resolve sozinha
+            PreviewMouseDown += (_, e) => { if (Keyboard.FocusedElement is TextBox t && IsAncestorOf(t) && !_vista.Editor.EhCaixa(t) && !(e.OriginalSource is DependencyObject o && Dentro(o, t))) _vista.Focus(); };
+
             Ligar(); Kit.FecharDicas(this); Cores.Mudou += Repintar; Janela();
+        }
+
+        static bool Dentro(DependencyObject o, TextBox t)
+        {
+            for (; o != null; o = o is Visual ? VisualTreeHelper.GetParent(o) : LogicalTreeHelper.GetParent(o)) if (o == t || o is TextBoxBase) return true;
+            return false;
         }
 
         /// <summary>Duas metades iguais, uma em cima da outra.</summary>
@@ -147,8 +156,8 @@ namespace Utilo.Addons.Pdf
                 if (!_m.Capturando) return;
                 if (!texto) { _m.Capturar(false); _recado.Dizer("Esta página é uma imagem, sem texto para capturar. O Utilo Docs reconhece o texto de páginas escaneadas.", true); return; }
                 if (achada == null) { _recado.Dizer("Não há texto neste ponto. Clique em cima de uma palavra.", true); return; }
-                _m.Pegar(Tipo.Texto); _m.MudarEstilo(null, e => e with { Fonte = achada.Familia, Corpo = achada.Corpo, Negrito = achada.Negrito, Italico = achada.Italico, Letra = achada.Cor });
-                _recado.Dizer($"{achada.Nome}, {Medida.Escrever(achada.Corpo)}: usando {achada.Familia}. Clique na página para escrever.", false);
+                double corpo = achada.Corpo * f.Lugar().K; _m.Pegar(Tipo.Texto); _m.MudarEstilo(null, e => e with { Fonte = achada.Familia, Corpo = corpo, Negrito = achada.Negrito, Italico = achada.Italico, Letra = achada.Cor });
+                _recado.Dizer($"{achada.Nome}, {Medida.Escrever(corpo)}: usando {achada.Familia}. Clique na página para escrever.", false);
             }
             catch (ObjectDisposedException) { }
             catch (Exception ex) { Falha.Registrar(ex); _recado.Dizer("Não deu para ler a fonte desta página.", true); }
@@ -180,7 +189,7 @@ namespace Utilo.Addons.Pdf
             if (await Perguntar(d) != null) _m.PorFundo(d.Escolha, d.Todas);
         }
 
-        void Excluir(string folha) { if (_m.Excluir(folha)) _recado.Dizer("Página excluída.", false, "Desfazer", _m.Desfazer); else _recado.Dizer("Um PDF precisa de pelo menos uma página.", true); }
+        void Excluir(string folha) { if (_m.Excluir(folha)) _recado.Dizer("Página excluída.", false, "Desfazer", _m.DesfazerUltima); else _recado.Dizer("Um PDF precisa de pelo menos uma página.", true); }
 
         // ---------------- teclado ----------------
 
@@ -211,16 +220,19 @@ namespace Utilo.Addons.Pdf
                 }
             if (k == Key.Escape)
             {
-                if (_paginas.Desistir() || _vista.Editor.Desistir()) return true;
+                if (MenuDeContexto.Aberto) { MenuDeContexto.Fechar(); return true; }
+                if (_paginas.Desistir() || _gavetas.Desistir() || _vista.Editor.Desistir()) return true;
                 if (_configuracoes.Aberta) { Gaveta(false); return true; }
                 if (emTexto) { Keyboard.ClearFocus(); _vista.Focus(); return true; }
                 if (_m.Ferramenta != null || _m.Capturando) { _m.Pegar(null); return true; }
                 if (_m.ItemId != null) { _m.Escolher(_m.FolhaId, null); return true; }
+                if (_m.Marcada != null) { _m.Marcar(null); return true; }
                 return false;
             }
             if (emTexto || !ha) return false;
             if (k is Key.Left or Key.Right or Key.Up or Key.Down && _m.Escolhido is { } i && m is ModifierKeys.None or ModifierKeys.Shift)
             {
+                if (i.Preso) return true;
                 double p = m == ModifierKeys.Shift ? 10 : 1; var f = _m.Folha; double x = k == Key.Left ? -p : k == Key.Right ? p : 0, y = k == Key.Up ? -p : k == Key.Down ? p : 0;
                 _m.MudarItem(i, i with { X = Math.Clamp(i.X + x / f.W, -i.W * 0.8, 1 - i.W * 0.2), Y = Math.Clamp(i.Y + y / f.H, -i.H * 0.8, 1 - i.H * 0.2) }, "seta"); return true;
             }

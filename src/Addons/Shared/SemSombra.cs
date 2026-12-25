@@ -26,9 +26,7 @@ namespace Utilo.Addons
         public static void Menu(IntPtr h)
         {
             if (h == IntPtr.Zero) return;
-            const int CS_DROPSHADOW = 0x20000, GCL_STYLE = -26;
-            long classe = GetClassLongPtr(h, GCL_STYLE).ToInt64();
-            if ((classe & CS_DROPSHADOW) != 0) SetClassLongPtr(h, GCL_STYLE, new IntPtr(classe & ~CS_DROPSHADOW));
+            SemClasse(h);
             int v = 1; Dwm(h, 2 /*DWMWA_NCRENDERING_POLICY = DISABLED*/, v);
             v = 0; Dwm(h, 4 /*DWMWA_ALLOW_NCPAINT*/, v);
             v = 1; Dwm(h, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE = DONOTROUND*/, v);
@@ -37,6 +35,14 @@ namespace Utilo.Addons
             if ((GetWindowLongPtr(h, -20).ToInt64() & 0x80000 /*WS_EX_LAYERED*/) != 0) return;
             var m = new MARGINS();
             DwmExtendFrameIntoClientArea(h, ref m);
+        }
+
+        /// <summary>A sombra antiga do Windows (CS_DROPSHADOW), que é uma janela à parte atrás desta.</summary>
+        static void SemClasse(IntPtr h)
+        {
+            const int CS_DROPSHADOW = 0x20000, GCL_STYLE = -26;
+            long classe = GetClassLongPtr(h, GCL_STYLE).ToInt64();
+            if ((classe & CS_DROPSHADOW) != 0) SetClassLongPtr(h, GCL_STYLE, new IntPtr(classe & ~CS_DROPSHADOW));
         }
 
         /// <summary>O mesmo para a janela em que este elemento está (dica, conteúdo de um Popup).</summary>
@@ -68,9 +74,12 @@ namespace Utilo.Addons
         /// </summary>
         public static void Painel(Window w, int cantos)
         {
+            // a sombra sai só do arredondamento (medido: com NCRENDERING desligado, sem borda ou com a janela recortada ela continua igual)
+            void Reafirmar() { var h = new WindowInteropHelper(w).Handle; if (h != IntPtr.Zero) { SemClasse(h); Dwm(h, 33, cantos); } }
+            w.Loaded += (_, __) => Reafirmar(); w.IsVisibleChanged += (_, __) => Reafirmar(); w.Activated += (_, __) => Reafirmar(); w.Deactivated += (_, __) => Reafirmar();
             void Ligar(IntPtr h)
             {
-                Dwm(h, 33, cantos);
+                SemClasse(h); Dwm(h, 33, cantos);
                 HwndSource.FromHwnd(h)?.AddHook((IntPtr j, int msg, IntPtr wp, IntPtr lp, ref bool tratada) =>
                 {
                     switch (msg)

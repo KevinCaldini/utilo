@@ -53,7 +53,7 @@ namespace Utilo.Addons.Pdf
             SmoothWheel.SetNoCache(_rola, true);
 
             _m.Mudou += antes => { if (antes.Folhas != _m.Atual.Folhas || _ordem.Count != _m.Atual.Folhas.Length) Refazer(antes.Folhas.Length > 0); };
-            _m.Escolheu += () => { foreach (var (id, c) in _vivas) c.Tag = id == _m.FolhaId ? "on" : null; if (_seguia != _m.FolhaId) { _seguia = _m.FolhaId; ParaVer(_ordem.IndexOf(_seguia ?? "")); } };
+            _m.Escolheu += () => { foreach (var (id, c) in _vivas) c.Marcar(id == _m.Marcada, id == _m.FolhaId); if (_seguia != _m.FolhaId) { _seguia = _m.FolhaId; ParaVer(_ordem.IndexOf(_seguia ?? "")); } };
             _imagens.Chegou += k => { foreach (var c in _vivas.Values) if (c.Foto.Folha != null && PageImages.De(c.Foto.Folha).Contains(k)) c.Foto.InvalidateVisual(); };
             _beira.Tick += (_, __) => NaBeira();
             Marcar(); Refazer(false);
@@ -91,7 +91,7 @@ namespace Utilo.Addons.Pdf
                 var p = Lugar(i); if (p.Y + Alto < topo || p.Y > fim) continue;
                 var id = _ordem[i]; quer.Add(id); bool nova = !_vivas.TryGetValue(id, out var c);
                 if (nova) { _vivas[id] = c = new Celula(this, id, Lista); _faixa.Children.Add(c); }
-                int onde = _m.Atual.Onde(id); c.Width = Casa; c.Height = Alto; c.Tag = id == _m.FolhaId ? "on" : null; c.Situar(_m.Atual.Folhas[onde], _m.Atual.NomeDe(onde), i, n);
+                int onde = _m.Atual.Onde(id); c.Width = Casa; c.Height = Alto; c.Marcar(id == _m.Marcada, id == _m.FolhaId); c.Situar(_m.Atual.Folhas[onde], _m.Atual.NomeDe(onde), i, n);
                 foreach (var k in PageImages.De(c.Foto.Folha)) _imagens.PedirMini(k);
                 if (c != _arrasta) Por(c, p, desliza && !nova);
             }
@@ -151,7 +151,7 @@ namespace Utilo.Addons.Pdf
         {
             if (_arrasta is not { } c) return;
             bool andou = _andou; int de = _de, para = _ordem.IndexOf(c.Id); Largar(true);
-            if (!andou) _m.Ir(c.Id); else if (de != para) _m.Mover(de, para); else Realizar(true);
+            if (!andou) _m.Marcar(c.Id); else if (de != para) _m.Mover(de, para); else Realizar(true);
         }
         void Largar(bool desliza)
         {
@@ -176,7 +176,7 @@ namespace Utilo.Addons.Pdf
         sealed class Celula : ContentControl
         {
             readonly PagesPanel _dono; readonly bool _lista;
-            readonly Button _cima, _baixo, _esq, _dir; readonly TextBlock _numero;
+            readonly Button _cima, _baixo, _esq, _dir; readonly TextBlock _numero; readonly Border _olho;
             readonly Dictionary<DependencyProperty, double> _para = new();
             public string Id { get; } public PageVisual Foto { get; } public InlineName Nome { get; } = new() { MinHeight = 20 };
 
@@ -191,6 +191,7 @@ namespace Utilo.Addons.Pdf
                 {
                     var b = Kit.Botao("SetaDaPagina", Kit.Glifo(g, 9), dica, () => dono.Trocar(id, passo)); b.HorizontalAlignment = h; b.VerticalAlignment = v; b.Margin = new Thickness(2); return b;
                 }
+                _olho = UtiloPdfTooltips.Olho(new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Child = Kit.Glifo("\uE890", 13), Visibility = Visibility.Collapsed });
                 int col = dono.Colunas;
                 _cima = S(Icone.Cima, "Trocar com a de cima", -col, lista ? HorizontalAlignment.Right : HorizontalAlignment.Center, VerticalAlignment.Top); _baixo = S(Icone.Baixo, "Trocar com a de baixo", col, lista ? HorizontalAlignment.Right : HorizontalAlignment.Center, VerticalAlignment.Bottom);
                 _esq = S(Icone.Antes, "Trocar com a da esquerda", -1, HorizontalAlignment.Left, VerticalAlignment.Center); _dir = S(Icone.Depois, "Trocar com a da direita", 1, HorizontalAlignment.Right, VerticalAlignment.Center);
@@ -199,15 +200,17 @@ namespace Utilo.Addons.Pdf
                 {
                     Padding = new Thickness(8, 6, 6, 6); Foto.Width = 34;
                     foreach (var b in new[] { _cima, _baixo }) b.Margin = new Thickness(0); setas.Children.Add(_cima); setas.Children.Add(_baixo); setas.Width = 24;
-                    var g = Kit.Colunas("Auto", "*", "Auto"); var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0), Children = { Nome, _numero } };
-                    g.Children.Add(Foto); g.Children.Add(Kit.Em(t, 1)); g.Children.Add(Kit.Em(setas, 2)); Content = g;
+                    var g = Kit.Colunas("Auto", "*", "Auto", "Auto"); var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0), Children = { Nome, _numero } };
+                    g.Children.Add(Foto); g.Children.Add(Kit.Em(t, 1)); g.Children.Add(Kit.Em(_olho, 2)); g.Children.Add(Kit.Em(setas, 3)); Content = g;
                 }
                 else
                 {
                     Padding = new Thickness(8, 8, 8, 4); foreach (var b in new[] { _cima, _baixo, _esq, _dir }) setas.Children.Add(b);
                     Nome.Rotulo.TextAlignment = TextAlignment.Center; Nome.Rotulo.FontSize = 11.5;
                     var g = new Grid(); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
-                    g.Children.Add(Foto); g.Children.Add(setas); g.Children.Add(Kit.Em(Nome, 0, 1)); Content = g;
+                    g.Children.Add(Foto); g.Children.Add(setas); g.Children.Add(Kit.Em(Nome, 0, 1));
+                    // no canto da miniatura, com fundo próprio: a página pode ser branca ou preta
+                    _olho.HorizontalAlignment = HorizontalAlignment.Right; _olho.VerticalAlignment = VerticalAlignment.Top; _olho.Margin = new Thickness(2); _olho.BorderThickness = new Thickness(1); Cores.Pintar(_olho, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_olho, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); g.Children.Add(_olho); Content = g;
                 }
                 MouseEnter += (_, __) => DocumentPanel.Surgir(setas, dono._arrasta == null || !dono._andou); MouseLeave += (_, __) => DocumentPanel.Surgir(setas, false);
                 MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && Nome.IsMouseOver) { Nome.Editar(); e.Handled = true; } else if (!Nome.Editando) { e.Handled = true; dono.Pegar(this, e); } };
@@ -216,12 +219,15 @@ namespace Utilo.Addons.Pdf
                 MouseRightButtonUp += (_, e) => { e.Handled = true; dono.Menu(this); };
             }
 
+            /// <summary>A barra azul é a escolhida com um clique; o olho, a que está aberta no meio.</summary>
+            public void Marcar(bool escolhida, bool vista) { Tag = escolhida ? "on" : null; _olho.Visibility = Peca.Se(vista); }
+
             public void Situar(Folha f, string nome, int i, int n)
             {
                 Foto.Folha = f; if (!Nome.Editando) Nome.Rotulo.Text = nome; int col = _dono.Colunas;
                 // as setas sem vizinho somem: nas bordas não há com quem trocar
                 _cima.Visibility = Peca.Se(i - col >= 0); _baixo.Visibility = Peca.Se(i + col < n); _esq.Visibility = Peca.Se(col > 1 && i % col > 0); _dir.Visibility = Peca.Se(col > 1 && i % col < col - 1 && i + 1 < n);
-                _numero.Text = nome == "Página " + (i + 1) ? $"{Medida.Numero(f.W)} × {Medida.Escrever(f.H)}" : "Página " + (i + 1);
+                _numero.Text = nome == "Página " + (i + 1) ? $"{Medida.Numero(f.W * f.Regua)} × {Medida.Escrever(f.H * f.Regua)}" : "Página " + (i + 1);
             }
         }
     }

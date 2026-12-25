@@ -28,6 +28,8 @@ namespace Utilo.Addons.Pdf
         public int MaxDesfazer { get; set; } = 50;
         public bool Solta { get; set; }
         public bool Fixado { get; set; }
+        /// <summary>A parte da coluna da direita que fica com as Opções.</summary>
+        public double Divisao { get; set; } = 0.5;
         public int? X { get; set; }
         public int? Y { get; set; }
 
@@ -38,6 +40,7 @@ namespace Utilo.Addons.Pdf
             if (!Enum.IsDefined(Compressao)) Compressao = Nivel.Nenhum;
             if (!Enum.IsDefined(Unidade)) Unidade = Unidade.Pontos;
             Raio = double.IsFinite(Raio) ? Math.Clamp(Raio, 0, 100) : 12;
+            Divisao = double.IsFinite(Divisao) ? Math.Clamp(Divisao, 0.05, 0.95) : 0.5;
             MaxDesfazer = Math.Clamp(MaxDesfazer, 10, 500);
         }
     }

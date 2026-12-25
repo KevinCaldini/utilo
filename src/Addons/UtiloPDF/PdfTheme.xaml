@@ -71,7 +71,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="5" Background="Transparent">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Background="Transparent">
                         <Grid>
                             <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,34,1"/>
                             <Path Data="M0,0 L4.5,4.5 L9,0" Width="9" Height="5" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
@@ -91,7 +91,7 @@
         </Setter>
     </Style>
 
-    <!-- página na grade ou na lista, e rascunho. Tag "on": a página da vez, com a barra azul na esquerda -->
+    <!-- página na grade ou na lista, e rascunho. Tag "on": a escolhida com um clique, com a barra azul na esquerda -->
     <Style x:Key="LinhaDePagina" TargetType="ContentControl">
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="12"/>

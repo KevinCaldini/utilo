@@ -19,7 +19,7 @@ namespace Utilo.Addons.Pdf
     {
         readonly UtiloPdfViewModel _m;
         readonly Dictionary<Tipo, ToggleButton> _pecas = new(); readonly ToggleButton _captura, _proteger, _comprimir, _fundo;
-        readonly TextBlock _nivel = Peca.Fraco();
+        readonly TextBlock _nivel = Peca.Fraco(); readonly LayersPanel _camadas;
         readonly StackPanel _assinaturas = new(); readonly TextBlock _nada = Peca.Fraco("Nenhuma assinatura ainda."); readonly CheckBox _data;
         CancellationTokenSource _mede;
 
@@ -40,6 +40,7 @@ namespace Utilo.Addons.Pdf
 
             var ferramentas = new StackPanel { Children = { Grade(2, _proteger, _comprimir), _nivel, _fundo } }; _fundo.Margin = new Thickness(0, 6, 0, 0); _nivel.Margin = new Thickness(4, 6, 4, 0);
             var p = Peca.Pagina(
+                Gaveta("Camadas", true, _camadas = new LayersPanel(m)),
                 Gaveta("Contornos", true, Grade(3, F(Tipo.Lapis, "\uE76D"), F(Tipo.Retangulo, Caixa(0)), F(Tipo.Arredondado, Caixa(4.5)), F(Tipo.Circulo, Caixa(8)), F(Tipo.Linha, Risco()), F(Tipo.Tarja, Cheia()))),
                 Gaveta("Texto", true, Grade(3, F(Tipo.Texto, "\uE8D2", "Adicionar texto"), F(Tipo.Anotacao, "\uE70B"), _captura)),
                 Gaveta("Formulários", true, Grade(2, C(Tipo.CampoTexto, "\uE8AC"), C(Tipo.CampoLista, "\uE70D"), C(Tipo.CampoMarcar, "\uE73A"), C(Tipo.CampoOpcao, "\uECCB"), C(Tipo.CampoArea, "\uE8E4"), C(Tipo.CampoMultipla, "\uE8FD"), C(Tipo.CampoData, "\uE787"), C(Tipo.CampoBotao, "\uE815"))),
@@ -50,6 +51,9 @@ namespace Utilo.Addons.Pdf
             _m.Escolheu += Situar; _m.Mudou += _ => Situar(); Situar();
         }
 
+        /// <summary>O Esc no meio de um arrasto de camada.</summary>
+        public bool Desistir() => _camadas.Desistir();
+
         // ---------------- gavetas ----------------
 
         static UIElement Gaveta(string nome, bool aberta, FrameworkElement dentro, Action abriu = null)
@@ -57,17 +61,21 @@ namespace Utilo.Addons.Pdf
             dentro.Margin = new Thickness(8, 0, 8, 8);
             var corpo = new Border { ClipToBounds = true, Child = new Grid { VerticalAlignment = VerticalAlignment.Top, Children = { dentro } }, Height = aberta ? double.NaN : 0 };
             var topo = Kit.Estilo(new ToggleButton { Content = nome, IsChecked = aberta }, "TopoDaGaveta");
+            // aberta, só os cantos de cima são da borda do cartão; fechada, os quatro
+            void Cantos(bool sim) => topo.Tag = sim ? new CornerRadius(6, 6, 0, 0) : new CornerRadius(6); Cantos(aberta);
             topo.Click += (_, __) =>
             {
-                bool sim = topo.IsChecked == true; if (sim) abriu?.Invoke();
+                bool sim = topo.IsChecked == true; if (sim) { Cantos(true); abriu?.Invoke(); }
                 dentro.Measure(new Size(Math.Max(0, corpo.ActualWidth), double.PositiveInfinity)); double de = corpo.ActualHeight, ate = sim ? dentro.DesiredSize.Height : 0;
                 var a = new DoubleAnimation(de, ate, TimeSpan.FromMilliseconds(sim ? Tokens.TrocaDePagina : 160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
                 // aberta, a altura volta a ser a do conteúdo: ele pode crescer (uma assinatura nova)
-                a.Completed += (_, __) => { if (topo.IsChecked != sim) return; corpo.BeginAnimation(HeightProperty, null); corpo.Height = sim ? double.NaN : 0; };
+                a.Completed += (_, __) => { if (topo.IsChecked != sim) return; corpo.BeginAnimation(HeightProperty, null); corpo.Height = sim ? double.NaN : 0; if (!sim) Cantos(false); };
                 corpo.BeginAnimation(HeightProperty, a);
             };
-            var c = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, Tokens.Respiro), Child = new StackPanel { Children = { topo, corpo } } };
-            Cores.Pintar(c, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(c, Border.BorderBrushProperty, Tokens.CartaoBorda); return c;
+            // o risco de 1 px é uma peça à parte, por cima: o fundo do hover vai até a beirada sem apagá-lo
+            var risco = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            var c = new Border { CornerRadius = Tokens.Raio, Margin = new Thickness(0, 0, 0, Tokens.Respiro), Child = new Grid { Children = { new StackPanel { Children = { topo, corpo } }, risco } } };
+            Cores.Pintar(c, Border.BackgroundProperty, Tokens.Cartao); return c;
         }
 
         static DuasColunas Grade(int n, params UIElement[] l) { var g = new DuasColunas { Colunas = n }; foreach (var x in l) g.Children.Add(x); return g; }
