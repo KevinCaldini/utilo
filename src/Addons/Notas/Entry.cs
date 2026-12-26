@@ -111,7 +111,7 @@ namespace Utilo.Addons.Notas
             {
                 _panel = new PanelWindow { Title = "Notas" };
                 _view = new NotesView(_panel);
-                _panel.Body = _view;
+                _panel.Body = new PainelComConfiguracoes(_panel, _view);
             }
             _view.Prepare(null);
             _panel.ShowSliding(640);
@@ -124,7 +124,7 @@ namespace Utilo.Addons.Notas
             {
                 _panel = new PanelWindow { Title = "Notas" };
                 _view = new NotesView(_panel);
-                _panel.Body = _view;
+                _panel.Body = new PainelComConfiguracoes(_panel, _view);
             }
             _view.Prepare(back);
             _panel.ShowInPlace(x, y, w, h);
@@ -191,7 +191,10 @@ namespace Utilo.Addons.Notas
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = new Viewbox { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Child = NoteGlyph() };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var icon = PanelWindow.IconeDaLoja();
+            var engrenagem = Aparencia.Icone();
+            engrenagem.Margin = new Thickness(2, -4, 0, -4);
             _popupHeader = new TextBlock { Text = "Nota", FontSize = 14, Margin = new Thickness(12, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center };
             var x = new Button { Width = 28, Height = 28, Margin = new Thickness(2, -4, 0, -4), ToolTip = "Fechar" };
             x.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
@@ -201,26 +204,13 @@ namespace Utilo.Addons.Notas
                 Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
             };
             x.Click += (s, e) => close();
-            Grid.SetColumn(_popupHeader, 1); Grid.SetColumn(x, 2);
-            head.Children.Add(icon); head.Children.Add(_popupHeader); head.Children.Add(x);
+            Grid.SetColumn(_popupHeader, 1); Grid.SetColumn(engrenagem, 2); Grid.SetColumn(x, 3);
+            head.Children.Add(icon); head.Children.Add(_popupHeader); head.Children.Add(engrenagem); head.Children.Add(x);
             root.Children.Add(head);
             root.Children.Add(editor);
             // os estilos (IconButton etc.) vêm do tema do editor
             root.Resources.MergedDictionaries.Add(editor.Resources.MergedDictionaries[0]);
             return root;
-        }
-
-        public static Canvas NoteGlyph()
-        {
-            var c = new Canvas { Width = 20, Height = 20 };
-            c.Children.Add(new System.Windows.Shapes.Path { Fill = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), Data = Geometry.Parse("M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z") });
-            c.Children.Add(new System.Windows.Shapes.Path { Fill = new SolidColorBrush(Color.FromRgb(0xD9, 0xA9, 0x2A)), Data = Geometry.Parse("M17,12.5 H13.5 C12.9,12.5 12.5,12.9 12.5,13.5 V17 Z") });
-            c.Children.Add(new System.Windows.Shapes.Path
-            {
-                Stroke = new SolidColorBrush(Color.FromArgb(0x73, 0, 0, 0)), StrokeThickness = 1.3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-                Data = Geometry.Parse("M6,7 H14 M6,10 H11")
-            });
-            return c;
         }
 
         // ---------------- aviso do prazo ----------------
@@ -263,7 +253,7 @@ namespace Utilo.Addons.Notas
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new Viewbox { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Child = NoteGlyph() });
+            head.Children.Add(PanelWindow.IconeDaLoja());
             var app = new TextBlock { Text = "Utilo", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(app, 1); head.Children.Add(app);
             var x = new Button { Width = 26, Height = 26, Margin = new Thickness(0, -4, -4, -4), ToolTip = "Fechar" };

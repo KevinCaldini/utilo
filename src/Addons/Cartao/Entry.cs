@@ -258,7 +258,7 @@ namespace Utilo.Addons.Cartao
         {
             if (_card == null || !_card.IsShown) { _track.Stop(); _open = false; return; }
             GetCursorPos(out var p);
-            bool onCard = _card.Contains(p, 2);
+            bool onCard = _card.Contains(p, 2) || Aparencia.Aberta;      // a janelinha da engrenagem sai por baixo do cartão
             // clicou fora do cartão (ou começou a arrastar): some na hora
             bool button = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 0x8000) != 0;
             if (button && !onCard) { Close(); return; }

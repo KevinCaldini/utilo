@@ -74,7 +74,7 @@ namespace Utilo.Addons.Animacoes
         readonly StackPanel _sub = new() { Margin = new Thickness(12, 0, 12, 24) };
         readonly ScrollViewer _scroll, _subScroll;
         readonly Grid _host = new() { ClipToBounds = true };
-        readonly Button _back;
+        readonly Button _back, _engrenagem;
         readonly FrameworkElement _headIcon;
         readonly TextBlock _title = new() { Margin = new Thickness(12, 0, 8, 1) };
         readonly List<Mini> _minis = new();
@@ -94,7 +94,7 @@ namespace Utilo.Addons.Animacoes
             var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
-            _headIcon = AppIcon();
+            _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
             _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
             _back.SetResourceReference(StyleProperty, "IconButton");
@@ -103,6 +103,7 @@ namespace Utilo.Addons.Animacoes
             _title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(_title, 1);
             head.Children.Add(_title);
+            _engrenagem = PainelComConfiguracoes.Engrenagem(head, panel);
             root.Children.Add(head);
 
             _scroll = Rolagem(_page);
@@ -150,6 +151,7 @@ namespace Utilo.Addons.Animacoes
             bool voltar = _aberto != null || _backAct != null;
             _back.Visibility = voltar ? Visibility.Visible : Visibility.Collapsed;
             _headIcon.Visibility = voltar ? Visibility.Collapsed : Visibility.Visible;
+            _engrenagem.Visibility = _aberto == null && Aparencia.Tem ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>As miniaturas só andam com a lista na tela (painel aberto e fora da tela de um gatilho).</summary>
@@ -219,7 +221,7 @@ namespace Utilo.Addons.Animacoes
             var card = new Border
             {
                 CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-                Background = normal.Clone(), BorderBrush = new SolidColorBrush(Tokens.CartaoBorda),
+                Background = normal.Clone(), Borda = Bordas.Cartao,
                 Padding = new Thickness(10, 10, 14, 10), Margin = Tokens.CartaoMargem,
             };
             var grid = new Grid();
@@ -349,18 +351,6 @@ namespace Utilo.Addons.Animacoes
         }
 
         /// <summary>O mesmo ícone da extensão no Utilo (as duas estrelas do catálogo, na cor dela).</summary>
-        static FrameworkElement AppIcon()
-        {
-            var c = (Color)ColorConverter.ConvertFromString("#A78BFA");
-            Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
-            var g = new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90); g.Freeze();
-            var d = new SolidColorBrush(Mix(c, Colors.Black, 0.22)); d.Freeze();
-            var canvas = new Canvas { Width = 20, Height = 20 };
-            canvas.Children.Add(new Path { Data = Geometry.Parse("M9.5,2 Q10.5,7.8 16.2,9 Q10.5,10.2 9.5,16 Q8.5,10.2 2.8,9 Q8.5,7.8 9.5,2 Z"), Fill = g });
-            canvas.Children.Add(new Path { Data = Geometry.Parse("M15.6,12.6 Q16,14.8 18.2,15.3 Q16,15.8 15.6,18 Q15.2,15.8 13,15.3 Q15.2,14.8 15.6,12.6 Z"), Fill = d });
-            return new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
-        }
-
         static FrameworkElement HoleIcon()
         {
             var g = new Grid { Tag = "cor-fixa", Width = 20, Height = 20 };

@@ -30,7 +30,7 @@ namespace Utilo.Addons.Pdf
         public OptionsPanel(UtiloPdfViewModel m)
         {
             _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _titulo.Margin = new Thickness(14, 0, 8, 0); var topo = Kit.Colunas("*", "Auto"); topo.Children.Add(_titulo); _demo.Botao.Margin = new Thickness(0, 0, Tokens.Respiro, 0); topo.Children.Add(Kit.Em(_demo.Botao, 1)); topo.Children.Add(_demo.Cartao);
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) }); g.RowDefinitions.Add(new RowDefinition());
             g.Children.Add(topo); g.Children.Add(Kit.Em(_dentro, 0, 1)); Child = g;
@@ -269,7 +269,7 @@ namespace Utilo.Addons.Pdf
             var botoes = Kit.Fila(K("\uE8DD", "Negrito", e => e.Negrito, (e, v) => e with { Negrito = v }), K("\uE8DB", "Itálico", e => e.Italico, (e, v) => e with { Italico = v }));
             if (t is Tipo.Texto or Tipo.Anotacao or Tipo.CampoTexto or Tipo.CampoArea or Tipo.CampoData or Tipo.CampoBotao)
             {
-                var risco = new Border { Width = 1, Height = 16, Margin = new Thickness(6, 0, 6, 0) }; Cores.Pintar(risco, BackgroundProperty, Tokens.Divisor); botoes.Children.Add(risco);
+                var risco = new Border { Width = 1, Height = 16, Margin = new Thickness(6, 0, 6, 0) }; Cores.Pintar(risco, BackgroundProperty, Bordas.Divisor); botoes.Children.Add(risco);
                 foreach (var (a, g, d) in new[] { (Alinhar.Esquerda, "\uE8E4", "Alinhar à esquerda"), (Alinhar.Centro, "\uE8E3", "Centralizar"), (Alinhar.Direita, "\uE8E2", "Alinhar à direita") }) botoes.Children.Add(K(g, d, e => e.Alinhar == a, (e, _) => e with { Alinhar = a }));
             }
             linha.Children.Add(Kit.Em(botoes, 3));

@@ -20,6 +20,7 @@ namespace Utilo.Addons.Sound
         {
             _v = v;
             var p = new StackPanel { Margin = new Thickness(12, 0, 12, 0) };
+            if (ThemeKit.PodeEscolher) { p.Children.Add(Secao("Aparência")); p.Children.Add(Cartao(Temas())); }
             p.Children.Add(Secao("Dispositivos padrão do Windows"));
 
             p.Children.Add(Cartao(Linha(Icone.Microfone, "Entrada atual", _mic, _micPapel), Risco(), Linha(Icone.Saida, "Saída atual", _som, _somPapel)));

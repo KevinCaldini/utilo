@@ -15,6 +15,8 @@ namespace Utilo.Addons
     {
         protected readonly DockPanel Bar = new();
         protected readonly Grid Body = new();
+        /// <summary>Os botões da legenda (minimizar e fechar): a engrenagem da janela entra antes deles.</summary>
+        protected readonly StackPanel Botoes = new() { Orientation = Orientation.Horizontal };
         readonly Grid _root = new();
 
         /// <summary>
@@ -41,7 +43,7 @@ namespace Utilo.Addons
 
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
             _root.RowDefinitions.Add(new RowDefinition());
-            var caps = new StackPanel { Orientation = Orientation.Horizontal };
+            var caps = Botoes;
             DockPanel.SetDock(caps, Dock.Right);
             if (minimize) caps.Children.Add(Caption("", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
             var close = Caption("", "Fechar", (_, __) => Close());
@@ -209,7 +211,7 @@ namespace Utilo.Addons
         public static Border Card(UIElement child) => new()
         {
             CornerRadius = Tokens.Raio, Background = new SolidColorBrush(Map(Tokens.Cartao)),
-            BorderBrush = new SolidColorBrush(Map(Tokens.CartaoBorda)), BorderThickness = new Thickness(1),
+            Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
             Padding = new Thickness(16, 12, 16, 12), Child = child, Margin = new Thickness(0, 0, 0, 6)
         };
 
@@ -247,7 +249,7 @@ namespace Utilo.Addons
         {
             var b = new Border
             {
-                Background = B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 8), BorderBrush = B("#30FFFFFF"), BorderThickness = new Thickness(1),
+                Background = B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 8), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = text, Foreground = B("#FFFFFF"), FontSize = 12 },
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20), IsHitTestVisible = false
             };

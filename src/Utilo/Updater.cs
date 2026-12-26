@@ -21,6 +21,8 @@ namespace Utilo
 
     /// <summary>
     /// Procura versões novas nos Releases do GitHub, baixa o instalador e roda em modo silencioso.
+    /// O SHA-256 vem sempre da resposta do GitHub, nunca do disco: o instalador que já estava baixado só serve se bater com ela, e é conferido outra vez,
+    /// travado, na hora de abrir.
     /// O Windows pede permissão de administrador uma vez; no fim o Utilo abre sozinho de novo.
     /// </summary>
     public static class Updater
@@ -38,8 +40,13 @@ namespace Utilo
         }
         public static string CurrentText => $"{Current.Major}.{Current.Minor}.{Current.Build}";
 
-        public static UpdateInfo Ready { get; private set; }   // versão nova já baixada
+        public static UpdateInfo Ready { get; private set; }   // versão nova já baixada e conferida
+        public static UpdateInfo Disponivel { get; private set; }   // versão nova que o GitHub tem, baixada ou não
+        /// <summary>Terminou de baixar: a tela de configurações troca o botão.</summary>
         public static event Action<UpdateInfo> UpdateReady;
+
+        // não é a pasta temporária: a versão guardada para depois não pode sumir na limpeza do Windows
+        static string Pasta => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "Atualizacao");
 
         /// <summary>Por que a última tentativa falhou, para mostrar na tela. null: a pessoa clicou em "Não" no aviso do Windows.</summary>
         public static string Erro { get; private set; }
@@ -86,7 +93,10 @@ namespace Utilo
                         info.Sha256 = d.GetString().Substring(7);
                     break;
                 }
-                if (v <= Current || info.Url == null) return (Result.UpToDate, info);
+                if (v <= Current || info.Url == null) { Disponivel = null; _ = Task.Run(() => Varrer(null)); return (Result.UpToDate, info); }
+                if (Ready != null && (Ready.Version != v || Integridade.Normalizar(Ready.Sha256) != Integridade.Normalizar(info.Sha256))) Ready = null;    // saiu outra depois da que estava guardada
+                Disponivel = info;
+                if (Ready == null && await Task.Run(() => Guardado(info))) { info.LocalFile = Arquivo(info); Ready = info; Log.Write($"atualização {v}: já estava baixada e confere"); }
                 return (Result.Found, info);
             }
             catch (Exception ex)
@@ -96,10 +106,56 @@ namespace Utilo
             }
         }
 
-        /// <summary>Baixa o instalador para a pasta temporária.</summary>
-        public static async Task<bool> DownloadAsync(UpdateInfo info)
+        static string Arquivo(UpdateInfo info) => Path.Combine(Pasta, $"Utilo-Instalador-{info.Version}.exe");
+
+        /// <summary>O instalador desta versão já está no disco, inteiro e igual ao publicado?</summary>
+        static bool Guardado(UpdateInfo info)
+        {
+            try
+            {
+                if (!File.Exists(Arquivo(info))) return false;
+                using var fs = Integridade.AbrirConferido(Arquivo(info), info.Sha256);
+                return fs != null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("atualização: não consegui ler o instalador guardado (" + ex.Message + ")"); return false; }
+        }
+
+        /// <summary>Apaga os instaladores que não servem mais (o da versão já instalada, um download pela metade).</summary>
+        static void Varrer(string menos)
+        {
+            foreach (var pasta in new[] { Pasta, Path.Combine(Path.GetTempPath(), "Utilo-atualizacao") })
+            {
+                if (!Directory.Exists(pasta)) continue;
+                foreach (var f in Directory.GetFiles(pasta, "Utilo-Instalador-*"))
+                    if (!string.Equals(f, menos, StringComparison.OrdinalIgnoreCase))
+                        try { File.Delete(f); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("atualização: instalador antigo em uso, fica para depois (" + ex.Message + ")"); }
+            }
+        }
+
+        static Task<bool> _baixando;
+        static UpdateInfo _qual;
+        static Action<double> _andamento;
+
+        /// <summary>
+        /// Baixa e confere o instalador, ou aproveita o que já está pronto. Um download por vez: quem pede enquanto outro anda (o "Atualizar agora" no meio do
+        /// download em segundo plano) espera o mesmo e vê o andamento dele. Chamado da linha da interface.
+        /// </summary>
+        public static async Task<bool> DownloadAsync(UpdateInfo info, IProgress<double> andamento = null)
         {
             if (Ready != null && Ready.Version == info.Version) return true;
+            Action<double> ver = v => andamento?.Report(v);
+            _andamento += ver;
+            try
+            {
+                if (_baixando is { IsCompleted: false } && _qual.Version != info.Version) await _baixando;
+                if (_baixando is not { IsCompleted: false }) { _qual = info; _baixando = Baixar(info); }
+                return await _baixando;
+            }
+            finally { _andamento -= ver; }
+        }
+
+        static async Task<bool> Baixar(UpdateInfo info)
+        {
             Erro = null;
             if (Integridade.Normalizar(info.Sha256) == null)
             {
@@ -109,18 +165,28 @@ namespace Utilo
             }
             try
             {
-                var dir = Path.Combine(Path.GetTempPath(), "Utilo-atualizacao");
-                Directory.CreateDirectory(dir);
-                var file = Path.Combine(dir, $"Utilo-Instalador-{info.Version}.exe");
+                Directory.CreateDirectory(Pasta);
+                var file = Arquivo(info);
                 var tmp = file + ".baixando";
                 using (var resp = await Http.GetAsync(info.Url, HttpCompletionOption.ResponseHeadersRead))
                 {
                     resp.EnsureSuccessStatusCode();
+                    long total = resp.Content.Headers.ContentLength ?? 0, veio = 0; int dito = -1;
+                    using var de = await resp.Content.ReadAsStreamAsync();
                     using var fs = File.Create(tmp);
-                    await resp.Content.CopyToAsync(fs);
+                    var parte = new byte[81920];
+                    while (true)
+                    {
+                        // a conexão que para no meio não pode deixar o aviso preso em "Baixando"
+                        using var parou = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(60));
+                        int n = await de.ReadAsync(parte, parou.Token);
+                        if (n == 0) break;
+                        await fs.WriteAsync(parte.AsMemory(0, n));
+                        veio += n;
+                        if (total > 0 && (int)(veio * 100 / total) is var p && p != dito) { dito = p; _andamento?.Invoke(p / 100.0); }
+                    }
                 }
-                bool confere;
-                using (var fs = Integridade.AbrirConferido(tmp, info.Sha256)) confere = fs != null;
+                bool confere = await Task.Run(() => { using var fs = Integridade.AbrirConferido(tmp, info.Sha256); return fs != null; });
                 if (!confere)
                 {
                     Log.Write("atualização: arquivo baixado não confere, descartado");
@@ -128,8 +194,8 @@ namespace Utilo
                     File.Delete(tmp);
                     return false;
                 }
-                if (File.Exists(file)) File.Delete(file);
-                File.Move(tmp, file);
+                File.Move(tmp, file, true);
+                await Task.Run(() => Varrer(file));
                 info.LocalFile = file;
                 Ready = info;
                 Log.Write($"atualização {info.Version} baixada");
@@ -146,7 +212,7 @@ namespace Utilo
 
         /// <summary>
         /// Roda o instalador em modo silencioso. Ele fecha o Utilo, instala e abre de novo.
-        /// O arquivo fica na pasta temporária, onde qualquer programa do usuário grava: ele é travado, conferido de novo e
+        /// O arquivo fica numa pasta da pessoa, onde qualquer programa do usuário grava: ele é travado, conferido de novo e
         /// só então executado como administrador, ainda travado, para ninguém trocá-lo entre a conferência e a execução.
         /// O instalador não tem assinatura digital hoje; quando tiver, a assinatura (WinVerifyTrust) entra aqui, com o
         /// arquivo travado, além do SHA-256.
@@ -190,13 +256,6 @@ namespace Utilo
                 return false;
             }
             finally { trava?.Dispose(); }
-        }
-
-        /// <summary>Procura e baixa sozinho, sem incomodar. Avisa só quando a versão nova estiver pronta.</summary>
-        public static async Task BackgroundCheckAsync()
-        {
-            var (r, info) = await CheckAsync();
-            if (r == Result.Found) await DownloadAsync(info);
         }
     }
 }

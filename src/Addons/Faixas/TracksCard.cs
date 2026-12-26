@@ -73,7 +73,7 @@ namespace Utilo.Addons.Faixas
             _rolagem = Kit.Estilo(new ScrollBar { Orientation = Orientation.Horizontal, Focusable = false, VerticalAlignment = VerticalAlignment.Center }, "ThinScrollH");
             _rolagem.Scroll += (_, e) => { if (!_acertando) Vista.Rolar(e.NewValue); Rolou?.Invoke(); };
             var h = Kit.Divisor(); Grid.SetColumnSpan(h, 4);
-            var vert = Cores.Pintar(new Border { Width = 1 }, Border.BackgroundProperty, Tokens.Divisor); Grid.SetRowSpan(vert, 4);
+            var vert = Cores.Pintar(new Border { Width = 1 }, Border.BackgroundProperty, Bordas.Divisor); Grid.SetRowSpan(vert, 4);
             _mesa.Children.Add(_tempo); _mesa.Children.Add(Kit.Em(h, 0, 1)); _mesa.Children.Add(Kit.Em(vert, 1));
             _mesa.Children.Add(Kit.Em(_colunas, 0, 2)); _mesa.Children.Add(Kit.Em(_ondas, 2, 2));
             _mesa.Children.Add(Kit.Em(_ponteiro, 2, 2)); _mesa.Children.Add(Kit.Em(Regua, 2)); _mesa.Children.Add(Kit.Em(_rolagem, 2, 3));

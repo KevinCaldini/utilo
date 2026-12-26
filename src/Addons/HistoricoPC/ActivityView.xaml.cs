@@ -35,6 +35,7 @@ namespace Utilo.Addons.HistoricoPC
         public ActivityView(PanelWindow panel)
         {
             InitializeComponent();
+            Aparencia.Primeira(SettingsPage);
             _panel = panel;
             // filtro de datas padrão do Utilo (atalhos + calendário); a consulta roda fora da linha da interface
             _filtro = new FiltroDeData(DayButton, DayText, () => Store.Items.Select(i => i.Time).ToArray());
@@ -515,7 +516,7 @@ namespace Utilo.Addons.HistoricoPC
                 };
                 Grid.SetColumn(tb, 1); Grid.SetColumn(sw, 2);
                 g.Children.Add(icon); g.Children.Add(tb); g.Children.Add(sw);
-                if (i > 0) DriveList.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x10, 255, 255, 255)) });
+                if (i > 0) DriveList.Children.Add(new Border { Height = 1, Risco = Bordas.Divisor });
                 DriveList.Children.Add(g);
             }
         }
@@ -537,7 +538,7 @@ namespace Utilo.Addons.HistoricoPC
                 IgnoredChips.Children.Add(new Border
                 {
                     CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)), BorderThickness = new Thickness(1),
+                    Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                     Padding = new Thickness(9, 3, 6, 4), Margin = new Thickness(0, 0, 6, 6), Child = sp
                 });
             }

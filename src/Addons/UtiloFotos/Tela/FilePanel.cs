@@ -19,7 +19,7 @@ namespace Utilo.Addons.Fotos
 
         public FilePanel(UtiloFotosViewModel m)
         {
-            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _nome.Rotulo.FontSize = 13.5; _nome.Rotulo.FontWeight = FontWeights.SemiBold; _nome.Mudou += t => { if (t != "") _m.Batizar(t); }; _lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis, 12), "Renomear", _nome.Editar); _lapis.Width = _lapis.Height = 28;
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 4); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_lapis, 1));
             _desfazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A7", 14), "Desfazer (Ctrl+Z)", _m.Desfazer); _refazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A6", 14), "Refazer (Ctrl+Y)", _m.Refazer);
@@ -49,7 +49,7 @@ namespace Utilo.Addons.Fotos
         const double Alto = 34; readonly UtiloFotosViewModel _m; readonly StackPanel _lista = new(); readonly TextBlock _conta = Peca.Fraco();
         public VersionsPanel(UtiloFotosViewModel m)
         {
-            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda); _conta.VerticalAlignment = VerticalAlignment.Center; _conta.Margin = new Thickness(8, 1, 0, 0);
+            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao); _conta.VerticalAlignment = VerticalAlignment.Center; _conta.Margin = new Thickness(8, 1, 0, 0);
             var topo = Kit.Fila(new TextBlock { Text = "Versões", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _conta); topo.Margin = new Thickness(14, 8, 8, 0);
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition()); g.Children.Add(topo); g.Children.Add(Kit.Em(Rolavel.De(_lista), 0, 1)); Child = g; _m.MudaramVersoes += Listar; Listar();
         }

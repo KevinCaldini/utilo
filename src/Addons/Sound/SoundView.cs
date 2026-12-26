@@ -70,7 +70,7 @@ namespace Utilo.Addons.Sound
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center }, "ChaveDeModo");
             _avancado.Click += (_, __) => Alternar(_avancado.IsChecked == true);
-            var icone = Kit.Glifo(Icone.Som, 18); icone.Name = "HeadIcon"; icone.Width = 18;
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo Sound", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0);
             titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(icone, titulo); meio.HorizontalAlignment = HorizontalAlignment.Center; meio.IsHitTestVisible = false;
@@ -84,9 +84,7 @@ namespace Utilo.Addons.Sound
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); _configurar.Margin = new Thickness(0, 0, 8, 0);
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Store.Mesa.Fixado = sim; Store.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
-            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
-            var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do Utilo Sound", () => Ajudar(true));
-            ((FrameworkElement)ajuda.Content).Height = 30;       // idem ao Gravador: o texto na mesma altura do de "Modo avançado"
+            var ajuda = Tutorial.Botao("Utilo Sound", "sound-tutorial.mp4", () => Ajudar(true));
             ajuda.Margin = new Thickness(8, 0, 0, 0);
             var esquerda = Kit.Fila(_avancado, ajuda);
             esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(12, 0, 0, 0);
@@ -99,7 +97,7 @@ namespace Utilo.Addons.Sound
             // duas camadas, como lá: o fundo de cartão e, por cima, o véu do cabeçalho com a linha fina embaixo. Os cantos quem
             // arredonda é a janela
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
-            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Height = Tokens.BarraDoTopo, VerticalAlignment = VerticalAlignment.Top, Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- barra lateral e páginas ----
@@ -234,7 +232,8 @@ namespace Utilo.Addons.Sound
             double w = Math.Max(1, ActualWidth);
             var move = new TranslateTransform(sim ? w : 0, 0); t.RenderTransform = move;
             var a = new DoubleAnimation(sim ? w : 0, sim ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            a.Completed += (_, __) => { if (sim) t.Tocar(); else { t.Soltar(); Children.Remove(t); } };
+            // fechado antes de a entrada terminar: o vídeo nem começa
+            a.Completed += (_, __) => { if (!sim) { t.Soltar(); Children.Remove(t); } else if (_tutorial == t) t.Tocar(); };
             move.BeginAnimation(TranslateTransform.XProperty, a);
         }
 

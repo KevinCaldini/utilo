@@ -27,7 +27,7 @@ namespace Utilo.Addons.Pdf
             _erro = Kit.Estilo(new TextBlock { Tag = "atencao", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed }, "Aviso");
             var t = new TextBlock { Text = titulo, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
             _cartao = new Border { Width = largura, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(16), Child = new StackPanel { Children = { t, Corpo, _erro, Pe } }, RenderTransform = new TranslateTransform() };
-            Cores.Pintar(_cartao, Border.BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(_cartao, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(_cartao, Border.BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(_cartao, Border.BorderBrushProperty, Bordas.Janela);
             Children.Add(_cartao);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });

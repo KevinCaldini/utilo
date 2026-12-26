@@ -33,6 +33,7 @@ namespace Utilo
         {
             InitializeComponent();
             _mode = mode;
+            Engrenagem.Child = Utilo.Addons.Aparencia.Icone();
             vm.Attached = mode == FlyoutMode.Attached;
             vm.Page = "main";
             DataContext = vm;

@@ -28,7 +28,7 @@ namespace Utilo.Addons.Animacoes
             Width = W; Height = H;
             CornerRadius = new CornerRadius(8);
             BorderThickness = new Thickness(1);
-            BorderBrush = Cor(0x17, 0xFF, 0xFF, 0xFF);
+            this.Borda = Bordas.Cartao;
             Background = Cor(0x26, 0x00, 0x00, 0x00);
             ClipToBounds = true;
             IsHitTestVisible = false;

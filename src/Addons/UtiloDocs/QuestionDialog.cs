@@ -42,7 +42,7 @@ namespace Utilo.Addons.Docs
                     },
                 },
             };
-            Cores.Pintar(cartao, Border.BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(cartao, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(cartao, Border.BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(cartao, Border.BorderBrushProperty, Bordas.Janela);
             Children.Add(cartao);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });

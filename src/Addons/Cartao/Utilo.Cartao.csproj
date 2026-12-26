@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Utilo.Addons.Cartao</RootNamespace>
     <AssemblyName>Utilo.Cartao</AssemblyName>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
@@ -17,6 +17,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
+    <Compile Include="..\Shared\PecasDoPainel.cs" Link="PecasDoPainel.cs" />
+    <Compile Include="..\Shared\Aparencia.cs" Link="Aparencia.cs" />
     <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
     <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />

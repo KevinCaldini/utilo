@@ -54,7 +54,7 @@ namespace Utilo.Addons.Cartao
             var icon = new Image { Source = Utilo.Addons.HistoricoPC.FileIcons.For(f.Path, f.IsDir), Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
             var names = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            names.Children.Add(new TextBlock { Text = f.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
+            names.Children.Add(new TextBlock { Text = f.Name, Margin = new Thickness(0, 0, Aparencia.Tem ? 28 : 0, 0), FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
             // embaixo do nome: a pasta à esquerda e a data de criação à direita
             var sub = new DockPanel { Margin = new Thickness(0, 1, 0, 0), LastChildFill = true };
             // a data vem primeiro (encaixada à direita, sempre inteira); a pasta ocupa o resto e ganha "…" se faltar espaço
@@ -67,11 +67,17 @@ namespace Utilo.Addons.Cartao
             sub.Children.Add(new TextBlock { Text = f.Where ?? "", FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis });
             if (sub.Children.Count > 0) names.Children.Add(sub);
             Grid.SetColumn(names, 1);
-            head.Children.Add(icon); head.Children.Add(names);
+            // na linha do nome: a data, embaixo, continua indo até a borda
+            var engrenagem = Aparencia.Icone(26, 13);
+            engrenagem.Margin = new Thickness(0, -5, -6, 0);
+            engrenagem.HorizontalAlignment = HorizontalAlignment.Right;
+            engrenagem.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(engrenagem, 1);
+            head.Children.Add(icon); head.Children.Add(names); head.Children.Add(engrenagem);
             root.Children.Add(head);
 
             // ---- tipo, tamanho, autor, modificado: numa linha só ----
-            var line = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Margin = new Thickness(0, 10, 0, 0) };
+            var line = new Border { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(0, 10, 0, 0) };
             root.Children.Add(line);
             var grid = new Grid { Margin = new Thickness(0, 9, 0, 0) };
             // sem autor: o campo some e os outros ocupam o espaço.
@@ -112,7 +118,7 @@ namespace Utilo.Addons.Cartao
                 {
                     Margin = new Thickness(0, 10, 0, 0),
                     CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0x14, col.R, col.G, col.B)),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, col.R, col.G, col.B)), BorderThickness = new Thickness(1)
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, col.R, col.G, col.B)), BorderThickness = new Thickness(1)
                 };
                 var inner = new Grid();
                 inner.Children.Add(new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Background = new SolidColorBrush(col), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-1, 7, 0, 7) });
@@ -133,7 +139,7 @@ namespace Utilo.Addons.Cartao
                     var tag = new Border
                     {
                         CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 3), VerticalAlignment = VerticalAlignment.Center,
-                        Background = new SolidColorBrush(Color.FromArgb(0x26, bc.R, bc.G, bc.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, bc.R, bc.G, bc.B)), BorderThickness = new Thickness(1),
+                        Background = new SolidColorBrush(Color.FromArgb(0x26, bc.R, bc.G, bc.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, bc.R, bc.G, bc.B)), BorderThickness = new Thickness(1),
                         Child = new TextBlock { Text = badge, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(bc) }
                     };
                     Grid.SetColumn(tag, 1);
@@ -163,7 +169,7 @@ namespace Utilo.Addons.Cartao
                 var bubble = new Border
                 {
                     Width = 30, Height = 30, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
-                    Background = new SolidColorBrush(Color.FromArgb(0x22, oc.R, oc.G, oc.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x44, oc.R, oc.G, oc.B)), BorderThickness = new Thickness(1),
+                    Background = new SolidColorBrush(Color.FromArgb(0x22, oc.R, oc.G, oc.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2A, oc.R, oc.G, oc.B)), BorderThickness = new Thickness(1),
                     Child = Glyph(glyph, oc, 16)
                 };
                 var txt = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };

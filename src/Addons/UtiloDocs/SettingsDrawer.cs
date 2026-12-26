@@ -53,6 +53,7 @@ namespace Utilo.Addons.Docs
             _confirma.Children.Add(new TextBlock { Text = "Apagar todas as assinaturas guardadas? As que já estão nas páginas abertas ficam.", TextWrapping = TextWrapping.Wrap, FontSize = 12 }); _confirma.Children.Add(g);
 
             var p = Peca.Pagina(
+                Peca.Aparencia(),
                 Peca.Cartao(Peca.Titulo("Idioma do OCR"), _idioma),
                 Peca.Cartao(Peca.Titulo("Filtro das fotos ao abrir"), _filtros, bordas),
                 Peca.Cartao(Peca.Titulo("Pasta para exportar"), _pasta, rotulo, _formato, juntas),

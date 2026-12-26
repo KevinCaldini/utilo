@@ -13,7 +13,7 @@ namespace Utilo.Addons.Fotos
     sealed class Histograma : Border
     {
         readonly Desenho _d = new();
-        public Histograma() { Height = 84; CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(8, 8, 8, 6); Margin = new Thickness(0, 0, 0, Tokens.Respiro); Child = _d; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 1)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda); }
+        public Histograma() { Height = 84; CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(8, 8, 8, 6); Margin = new Thickness(0, 0, 0, Tokens.Respiro); Child = _d; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 1)); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao); }
         LayerThumbs.Pronta _de;
         public void Mostrar(LayerThumbs.Pronta p)
         {
@@ -94,7 +94,7 @@ namespace Utilo.Addons.Fotos
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { base.OnMouseLeftButtonUp(e); if (!IsMouseCaptured) return; e.Handled = true; ReleaseMouseCapture(); _i = -1; Largou?.Invoke(); }
         protected override void OnRender(DrawingContext g)
         {
-            g.DrawRoundedRectangle(Tokens.Pincel(Cores.Da(Color.FromArgb(0x33, 0, 0, 0))), new Pen(Tokens.Pincel(Cores.Da(Tokens.CartaoBorda)), 1), new Rect(RenderSize), 8, 8); var risco = new Pen(Tokens.Pincel(Cores.Da(Tokens.Divisor)), 1);
+            g.DrawRoundedRectangle(Tokens.Pincel(Cores.Da(Color.FromArgb(0x33, 0, 0, 0))), new Pen(Tokens.Pincel(Bordas.Cor(Bordas.Cartao)), 1), new Rect(RenderSize), 8, 8); var risco = new Pen(Tokens.Pincel(Bordas.Cor(Bordas.Divisor)), 1);
             for (int i = 1; i < 4; i++) { g.DrawLine(risco, Tela(new(i / 4.0, 0)), Tela(new(i / 4.0, 1))); g.DrawLine(risco, Tela(new(0, i / 4.0)), Tela(new(1, i / 4.0))); } g.DrawLine(risco, Tela(new(0, 0)), Tela(new(1, 1)));
             var f = Tabela.Spline(_p); var s = new StreamGeometry(); using (var o = s.Open()) for (int i = 0; i <= 96; i++) { var p = Tela(new(i / 96.0, Math.Clamp(f(i / 96.0), 0, 1))); if (i == 0) o.BeginFigure(p, false, false); else o.LineTo(p, true, true); }
             s.Freeze(); g.DrawGeometry(null, new Pen(Tokens.Pincel(_tinta), 2), s); foreach (var p in _p) g.DrawEllipse(Brushes.White, new Pen(Tokens.Pincel(_tinta), 2), Tela(p), Bola, Bola);

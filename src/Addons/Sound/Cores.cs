@@ -54,6 +54,7 @@ namespace Utilo.Addons.Sound
         {
             if (_prontos.TryGetValue(claro, out var d)) return d;
             d = new ResourceDictionary { [TemaDaVez] = claro };
+            d.MergedDictionaries.Add(Bordas.DoTema(claro));     // o tema desta extensão pode não ser o do Utilo
             // os últimos só existem no Utilo Faixas, no Utilo Docs, no Utilo PDF e no Utilo Fotos, que usam estas mesmas cores
             foreach (var n in new[] { "Theme.xaml.txt", "SoundTheme.xaml.txt", "FaixasTheme.xaml.txt", "DocsTheme.xaml.txt", "PdfTheme.xaml.txt", "FotosTheme.xaml.txt" })
                 if (typeof(Cores).Assembly.GetManifestResourceInfo(n) != null) d.MergedDictionaries.Add(Carregar(n, claro));
@@ -76,9 +77,13 @@ namespace Utilo.Addons.Sound
         /// <summary>Pinta com a cor (do tema escuro) e acompanha o tema.</summary>
         public static T Pintar<T>(T el, DependencyProperty p, Color c) where T : FrameworkElement
         {
+            if (el is HoverBorder { FundoPorRecurso: false } h && p == System.Windows.Controls.Border.BackgroundProperty) h.FundoPorRecurso = true;
             el.SetResourceReference(p, Recurso(c, p == System.Windows.Controls.Border.BorderBrushProperty));
             return el;
         }
+
+        /// <summary>O mesmo com uma das <see cref="Bordas"/>.</summary>
+        public static T Pintar<T>(T el, DependencyProperty p, string borda) where T : FrameworkElement { el.SetResourceReference(p, borda); return el; }
 
         public static T Pintar<T>(T el, Color texto) where T : FrameworkContentElement
         {

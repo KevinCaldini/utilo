@@ -47,7 +47,7 @@ namespace Utilo.Addons.MesaLimpa
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _headIcon = AppIcon();
+            _headIcon = PanelWindow.IconeDaLoja();
             _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
             _backBtn.SetResourceReference(StyleProperty, "IconButton");
             _backBtn.Click += (_, __) => GoBack();
@@ -229,6 +229,8 @@ namespace Utilo.Addons.MesaLimpa
             var c = Settings.Current;
             _cfg.Children.Clear();
 
+            if (_panel != null) _cfg.Children.Add(Aparencia.Secao(true));       // dentro do Utilo, o tema está na linha dele
+
             // "Quando aparece" em quatro cartões curtos, cada um com o seu título pequeno (antes era um cartão só com
             // tudo empilhado, difícil de ler)
             _cfg.Children.Add(Section("Quando aparece"));
@@ -277,7 +279,7 @@ namespace Utilo.Addons.MesaLimpa
             {
                 Margin = new Thickness(3), MinHeight = 62, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
                 Background = normal.Clone(),
-                BorderBrush = new SolidColorBrush(on ? Color.FromRgb(0x4C, 0xC2, 0xFF) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
+                Borda = on ? Bordas.Escolhida : Bordas.Cartao,
                 Padding = new Thickness(8, 9, 8, 9),
             };
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -504,7 +506,7 @@ namespace Utilo.Addons.MesaLimpa
             {
                 Child = ug, Padding = new Thickness(3), CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+                Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
             };
         }
 
@@ -685,7 +687,7 @@ namespace Utilo.Addons.MesaLimpa
         /// <summary>Refaz a tela depois do clique (nunca arranca da tela o interruptor que está disparando o evento).</summary>
         void MontarConfigDepois() => Dispatcher.BeginInvoke(new Action(MontarConfig), System.Windows.Threading.DispatcherPriority.Background);
 
-        static Border Divider() => new() { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 8, 0, 8) };
+        static Border Divider() => new() { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(0, 8, 0, 8) };
 
         static Button Pill(string text, string glyph, Action click)
         {
@@ -725,36 +727,6 @@ namespace Utilo.Addons.MesaLimpa
             var t = new TextBlock { Text = g, FontFamily = IconFont, FontSize = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
             if (color != null) t.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
             return t;
-        }
-
-        /// <summary>O ícone da extensão no Utilo (a mesa com o brilho), na cor dela.</summary>
-        public static FrameworkElement AppIcon()
-        {
-            var canvas = new Canvas { Width = 20, Height = 20 };
-            foreach (var (data, fill) in Icone.Camadas())
-                canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(data), Fill = fill });
-            return new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
-        }
-    }
-
-    /// <summary>O desenho do ícone (o mesmo do catálogo).</summary>
-    static class Icone
-    {
-        public const string Cor = "#7DD3FC";
-        public static (string, Brush)[] Camadas()
-        {
-            var c = (Color)ColorConverter.ConvertFromString(Cor);
-            Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
-            var g = new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90); g.Freeze();
-            var d = new SolidColorBrush(Mix(c, Colors.Black, 0.22)); d.Freeze();
-            var w = new SolidColorBrush(Color.FromArgb(0xD1, 255, 255, 255)); w.Freeze();
-            return new (string, Brush)[]
-            {
-                ("M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z", g),
-                ("M7.2,15.6 H12.8 L13.4,18 H6.6 Z", d),
-                ("M5.4,6.4 H9.8 A0.7,0.7 0 0 1 9.8,7.8 H5.4 A0.7,0.7 0 0 1 5.4,6.4 Z", w),
-                ("M14.2,8.6 Q14.5,10.2 16,10.5 Q14.5,10.8 14.2,12.4 Q13.9,10.8 12.4,10.5 Q13.9,10.2 14.2,8.6 Z", w),
-            };
         }
     }
 }

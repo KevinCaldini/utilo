@@ -35,7 +35,7 @@ namespace Utilo.Addons.Sound
             _alvo = alvo;
             alvo.PreviewMouseLeftButtonDown -= Apertou; alvo.PreviewMouseLeftButtonDown += Apertou;
             var rolagem = Kit.Estilo(new ScrollViewer { Content = _itens, MaxHeight = Maior, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, Borda == Tokens.Respiro ? "OverlayScroll8" : "OverlayScroll");
-            var borda = _borda = Cores.Pintar(new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), Child = rolagem }, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var borda = _borda = Cores.Pintar(new Border { CornerRadius = new CornerRadius(Raio), BorderThickness = new Thickness(1), Child = rolagem }, Border.BorderBrushProperty, Bordas.Janela);
             var caixa = _caixa = new Border { Width = largura, Child = borda, UseLayoutRounding = true, SnapsToDevicePixels = true };
             Cores.Vestir(caixa);      // fica fora da árvore da janela
             System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));

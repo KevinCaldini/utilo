@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Utilo.Addons;
 
 namespace Utilo
 {
@@ -408,7 +409,7 @@ namespace Utilo
                 Width = size, Height = size, CornerRadius = new CornerRadius(r), VerticalAlignment = VerticalAlignment.Center,
                 UseLayoutRounding = true, SnapsToDevicePixels = true,
                 Background = new LinearGradientBrush(A(Mix(c, Colors.White, 0.84), 0xF2), A(Mix(c, Colors.White, 0.72), 0xF2), 90),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)), BorderThickness = new Thickness(1),
                 Child = new Grid { Children = { frost, art } }
             };
         }
@@ -432,7 +433,7 @@ namespace Utilo
         public static Border Badge(string text, string color) => new()
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 1, 8, 2), Background = Alpha(B(color), 0x22),
-            BorderBrush = Alpha(B(color), 0x55), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
+            BorderBrush = Alpha(B(color), 0x2A), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = B(color) }
         };
 
@@ -485,27 +486,18 @@ namespace Utilo
 
         public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
         {
-            var bg = new SolidColorBrush(C("#0DFFFFFF"));
-            var border = new SolidColorBrush(C("#16FFFFFF"));
-            var b = new Border
+            var parado = B("#0DFFFFFF");
+            var b = new HoverBorder
             {
-                CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
+                AnimaBorda = true, CornerRadius = new CornerRadius(8), Background = parado, Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                 Padding = pad ?? new Thickness(16, 14, 16, 14), Child = child, Margin = new Thickness(0, 0, 0, 6)
             };
             if (clickable)
             {
+                var claro = B("#17FFFFFF");
                 b.Cursor = System.Windows.Input.Cursors.Hand;
-                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                b.MouseEnter += (_, __) =>
-                {
-                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#17FFFFFF"), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
-                    border.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#3A4CC2FF"), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
-                };
-                b.MouseLeave += (_, __) =>
-                {
-                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#0DFFFFFF"), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-                    border.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#16FFFFFF"), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-                };
+                b.MouseEnter += (_, __) => { b.Background = claro; b.Borda = Bordas.Destaque; };
+                b.MouseLeave += (_, __) => { b.Background = parado; b.Borda = Bordas.Cartao; };
             }
             return b;
         }
@@ -537,7 +529,7 @@ namespace Utilo
         public static Border Segmented(string[] options, int selected, Action<int> changed)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var box = new Border { CornerRadius = new CornerRadius(8), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
+            var box = new Border { CornerRadius = new CornerRadius(8), Background = B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
             var items = new Border[options.Length];
             void Paint(int sel)
             {

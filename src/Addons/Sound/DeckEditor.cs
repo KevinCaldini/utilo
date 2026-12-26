@@ -113,7 +113,7 @@ namespace Utilo.Addons.Sound
             var g = Linhas("Auto", "*");
             g.Children.Add(topo); g.Children.Add(Kit.Em(conteudo, 0, 1));
             var b = new Border { Child = g, Padding = new Thickness(10, 9, 10, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-            Cores.Pintar(b, Border.BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(b, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(b, Border.BackgroundProperty, Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); Cores.Pintar(b, Border.BorderBrushProperty, Bordas.Cartao);
             return b;
         }
 

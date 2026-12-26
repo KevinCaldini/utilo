@@ -783,7 +783,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
 
             _readout = new Border
             {
-                CornerRadius = new CornerRadius(12), Background = p.PillBg, BorderBrush = p.BtnLine, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12), Background = p.PillBg, Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 Padding = new Thickness(10, 3, 10, 4), Opacity = _drag == Drag.Resize ? 1 : 0, IsHitTestVisible = false,
                 Child = new TextBlock { Text = L.Leitura, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Foreground = p.PillFg }
             };
@@ -918,14 +918,14 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             };
             var b = new Border
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = p.BtnBg, BorderBrush = p.BtnLine, BorderThickness = new Thickness(1),
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = p.BtnBg, Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 Child = t, ToolTip = tip, Cursor = cursor ?? (muted ? Cursors.Arrow : Cursors.Hand)
             };
             Canvas.SetLeft(b, cx - 17); Canvas.SetTop(b, cy - 17);
             if (!muted)
             {
                 b.MouseEnter += (_, __) => { b.BorderBrush = p.Hot; t.Foreground = p.Hot; };
-                b.MouseLeave += (_, __) => { if (_drag != Drag.Move || press == null) { b.BorderBrush = p.BtnLine; t.Foreground = p.BtnFg; } };
+                b.MouseLeave += (_, __) => { if (_drag != Drag.Move || press == null) { b.Borda = Bordas.Janela; t.Foreground = p.BtnFg; } };
                 bool down = false;
                 b.MouseLeftButtonDown += (_, e) => { e.Handled = true; down = true; press?.Invoke(); };
                 b.MouseLeftButtonUp += (_, e) => { if (down && click != null) { e.Handled = true; click(); } down = false; };

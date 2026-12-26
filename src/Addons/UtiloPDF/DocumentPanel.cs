@@ -26,7 +26,7 @@ namespace Utilo.Addons.Pdf
         public DocumentPanel(UtiloPdfViewModel m, PageImages imagens)
         {
             _m = m; _imagens = imagens; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _nome.Rotulo.FontSize = 13.5; _nome.Rotulo.FontWeight = FontWeights.SemiBold; _nome.Mudou += t => { if (t != "") _m.Fazer(_m.Atual with { Nome = t }); };
             _lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis, 12), "Renomear", _nome.Editar); _lapis.Width = _lapis.Height = 28;
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 4); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_lapis, 1));

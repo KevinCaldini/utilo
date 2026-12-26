@@ -63,7 +63,7 @@ namespace Utilo.Addons.Cartao
                 Margin = new Thickness(Pad),
                 CornerRadius = new CornerRadius(8),
                 Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x2B, 0x2B, 0x2D)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)),
+                Borda = Bordas.Janela,
                 BorderThickness = new Thickness(1),
                 Child = _clip,
                 RenderTransformOrigin = new Point(0, 0),

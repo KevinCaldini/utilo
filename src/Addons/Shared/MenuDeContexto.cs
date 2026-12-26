@@ -22,6 +22,8 @@ namespace Utilo.Addons
 
         static readonly FontFamily Icones = new("Segoe Fluent Icons, Segoe MDL2 Assets"), Letra = new("Segoe UI Variable Text, Segoe UI");
         static MenuDeContexto _aberto;
+        /// <summary>O tema (claro ou não) da janela clicada. Só o Utilo põe: o menu das caixas de texto é dele e abre nas janelas de todas as extensões.</summary>
+        internal static Func<Window, bool> Tema { get; set; }
         readonly Popup _p;
         readonly Window _janela;
 
@@ -39,7 +41,7 @@ namespace Utilo.Addons
 
         MenuDeContexto(UIElement dono, IEnumerable<Item> itens, bool noPonteiro)
         {
-            bool claro = ThemeKit.Light;
+            bool claro = Tema?.Invoke(Window.GetWindow(dono)) ?? ThemeKit.Light;
             var texto = Tokens.Pincel(claro ? Color.FromRgb(0x2B, 0x2B, 0x2B) : Tokens.Texto);
             var sobre = Tokens.Pincel(claro ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
             var lista = new StackPanel { Margin = new Thickness(4) };
@@ -67,8 +69,9 @@ namespace Utilo.Addons
                 Tag = "cor-fixa",       // já nasce nas cores do tema: o Utilo não converte
                 Child = lista, MinWidth = 148, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), UseLayoutRounding = true, SnapsToDevicePixels = true, RenderTransform = entra, Opacity = 0,
                 Background = Tokens.Pincel(claro ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C)),
-                BorderBrush = Tokens.Pincel(claro ? Color.FromArgb(0x24, 0, 0, 0) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                Borda = Bordas.Janela,
             };
+            caixa.Resources.MergedDictionaries.Add(Bordas.DoTema(claro));
             TextElement.SetForeground(caixa, texto); TextElement.SetFontFamily(caixa, Letra);
             _p = SemSombra.Vestir(new Popup
             {

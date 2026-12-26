@@ -172,7 +172,7 @@ namespace Utilo.Addons.Sound
         }
 
         /// <summary>A linha fina de separação, de ponta a ponta.</summary>
-        public static Border Divisor() => Cores.Pintar(new Border { Height = 1, SnapsToDevicePixels = true }, Border.BackgroundProperty, Tokens.Divisor);
+        public static Border Divisor() => Cores.Pintar(new Border { Height = 1, SnapsToDevicePixels = true }, Border.BackgroundProperty, Bordas.Divisor);
     }
 
     /// <summary>

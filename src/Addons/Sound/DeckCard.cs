@@ -43,7 +43,7 @@ namespace Utilo.Addons.Sound
             // meio a meio, com o mesmo respiro dos dois lados da linha
             var corpo = Kit.Colunas("*", "16", "1", "16", "*");
             corpo.Children.Add(esquerda);
-            corpo.Children.Add(Kit.Em(Cores.Pintar(new Border(), BackgroundProperty, Tokens.Divisor), 2));
+            corpo.Children.Add(Kit.Em(Cores.Pintar(new Border(), BackgroundProperty, Bordas.Divisor), 2));
             corpo.Children.Add(Kit.Em(_lado, 4));
             _botoes = new Grid { Children = { _grade, _setas } };
             _lado.Trocar(_botoes, 0);

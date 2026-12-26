@@ -177,22 +177,18 @@ namespace Utilo.Addons.Lembretes
             var sub = new SolidColorBrush(light ? Color.FromRgb(0x5C, 0x5C, 0x5C) : Color.FromRgb(0xC8, 0xC8, 0xC8));
             var dim = new SolidColorBrush(light ? Color.FromRgb(0x70, 0x70, 0x70) : Color.FromRgb(0x9A, 0x9A, 0x9A));
 
+            Resources.MergedDictionaries.Add(Bordas.DoTema(light));
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; ShowActivated = false; Width = 360 + Vao; SizeToContent = SizeToContent.Height; UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg;
             WindowStartupLocation = WindowStartupLocation.Manual; Left = -32000; Top = -32000; Opacity = 0;
 
-            // cabeçalho: sino + "Lembrete · 14:30" + fechar
+            // cabeçalho: ícone + "Lembrete · 14:30" + fechar
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new TextBlock
-            {
-                Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14,
-                Foreground = new SolidColorBrush(light ? Color.FromRgb(0x9D, 0x5D, 0x00) : Color.FromRgb(0xFF, 0xC8, 0x3D)),
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 9, 0)
-            });
+            head.Children.Add(new Border { Name = "HeadIcon", Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) }); // o Utilo põe o ícone da Loja
             var cap = new TextBlock { Text = "Lembrete  ·  " + DateTime.Now.ToString("HH:mm"), FontSize = 12, Foreground = dim, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(cap, 1); head.Children.Add(cap);
             var close = IconButton("", light);
@@ -221,7 +217,7 @@ namespace Utilo.Addons.Lembretes
             {
                 Margin = new Thickness(0, 0, Vao, Vao),
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x2B, 0x2B, 0x2B)),
-                BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x1F, 255, 255, 255)),
+                Borda = Bordas.Janela,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 12, 14),
                 RenderTransform = _shift, Cursor = Cursors.Hand,
                 Child = body
@@ -276,7 +272,7 @@ namespace Utilo.Addons.Lembretes
             bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.BackgroundProperty, bg);
             bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            bd.SetValue(Border.BorderBrushProperty, accent ? new SolidColorBrush(accentBg) : new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x17, 255, 255, 255)));
+            if (accent) bd.SetValue(Border.BorderBrushProperty, new SolidColorBrush(accentBg)); else bd.SetResourceReference(Border.BorderBrushProperty, Bordas.Cartao);
             var tb = new FrameworkElementFactory(typeof(TextBlock));
             tb.SetValue(TextBlock.TextProperty, text);
             tb.SetValue(TextBlock.FontSizeProperty, 13.0);

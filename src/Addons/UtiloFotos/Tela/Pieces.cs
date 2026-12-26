@@ -60,7 +60,7 @@ namespace Utilo.Addons.Fotos
         public event Action Fechou;
         public BotaoDeCor(string dica, bool podeSem = false, double lado = 28)
         {
-            Focusable = false; _tinta = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Width = lado - 10, Height = lado - 10 }; Cores.Pintar(_tinta, Border.BorderBrushProperty, Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
+            Focusable = false; _tinta = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Width = lado - 10, Height = lado - 10 }; Cores.Pintar(_tinta, Border.BorderBrushProperty, Bordas.Destaque);
             _xadrez = new Border { CornerRadius = new CornerRadius(4), Margin = new Thickness(1) }; _b = Kit.Botao("BotaoQuadrado", new Grid { Children = { _xadrez, _tinta } }, dica, () => Abrir(podeSem)); _b.Width = _b.Height = lado; Content = _b;
         }
         public void Por(string cor) { _cor = cor; _xadrez.Background = Xadrez.Pincel; _tinta.Background = CorDoBotao.Ler(cor) is { } c ? Tokens.Pincel(c) : Brushes.Transparent; }
@@ -69,7 +69,7 @@ namespace Utilo.Addons.Fotos
         {
             var s = Suspensa.Abrir(_b, 332, s =>
             {
-                var previa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); var de = CorDoBotao.Ler(_cor) ?? Color.FromRgb(0x17, 0x69, 0xC4);
+                var previa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Bordas.Janela); var de = CorDoBotao.Ler(_cor) ?? Color.FromRgb(0x17, 0x69, 0xC4);
                 CoresProntas prontas = null; var sel = new SeletorDeCor(previa) { Height = 158, Margin = new Thickness(8, 4, 8, 8) }; sel.Por(de); previa.Background = Tokens.Pincel(de);
                 sel.Mudou += c => { previa.Background = Tokens.Pincel(c); prontas.Marcar(c); Escolher(CorDoBotao.Texto(c)); };
                 prontas = new CoresProntas(c => { sel.Por(c); previa.Background = Tokens.Pincel(c); prontas.Marcar(c); Escolher(CorDoBotao.Texto(c)); Regua_(); }) { Margin = new Thickness(5.5, 8, 0, 6) }; prontas.Marcar(CorDoBotao.Ler(_cor));
@@ -86,7 +86,7 @@ namespace Utilo.Addons.Fotos
     /// </summary>
     sealed class Sanfona : Border
     {
-        static readonly Color NoHover = Color.FromArgb(0x58, 0xFF, 0xFF, 0xFF); readonly ToggleButton _topo; readonly Border _corpo; readonly FrameworkElement _dentro; readonly Action _abriu; bool _crescendo;
+        const string NoHover = Bordas.Destaque; readonly ToggleButton _topo; readonly Border _corpo; readonly FrameworkElement _dentro; readonly Action _abriu; bool _crescendo;
         public bool Aberta => _topo.IsChecked == true;
 
         public Sanfona(string nome, bool aberta, FrameworkElement dentro, Action abriu = null, bool avancada = false)
@@ -99,10 +99,10 @@ namespace Utilo.Addons.Fotos
             }
             _topo = Kit.Estilo(new ToggleButton { Content = titulo, IsChecked = aberta }, "TopoDaGaveta"); _topo.Click += (_, __) => Andar(Aberta);
             // o contorno é uma peça à parte, por cima, e é só ele que clareia com o mouse no título
-            var risco = new HoverBorder { AnimaBorda = true, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, BorderBrushProperty, Tokens.CartaoBorda);
+            var risco = new HoverBorder { AnimaBorda = true, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), IsHitTestVisible = false }; Cores.Pintar(risco, BorderBrushProperty, Bordas.Cartao);
             // aberta perto do fim da lista, a rolagem acompanha o que vai aparecendo
             _corpo.SizeChanged += (_, __) => { if (_crescendo) BringIntoView(); };
-            _topo.MouseEnter += (_, __) => Cores.Pintar(risco, BorderBrushProperty, NoHover); _topo.MouseLeave += (_, __) => Cores.Pintar(risco, BorderBrushProperty, Tokens.CartaoBorda);
+            _topo.MouseEnter += (_, __) => Cores.Pintar(risco, BorderBrushProperty, NoHover); _topo.MouseLeave += (_, __) => Cores.Pintar(risco, BorderBrushProperty, Bordas.Cartao);
             CornerRadius = new CornerRadius(8); Margin = new Thickness(0, 0, 0, Tokens.Respiro); Child = new Grid { Children = { new StackPanel { Children = { _topo, _corpo } }, risco } }; Cores.Pintar(this, BackgroundProperty, Tokens.Cartao);
         }
         public void Abrir() { if (!Aberta) { _topo.IsChecked = true; Andar(true); } BringIntoView(); }
@@ -118,7 +118,7 @@ namespace Utilo.Addons.Fotos
     sealed class Miniatura : Border
     {
         readonly Image _i = new() { Stretch = Stretch.Uniform };
-        public Miniatura(double raio = 8) { CornerRadius = new CornerRadius(raio); BorderThickness = new Thickness(1); Cores.Pintar(this, BorderBrushProperty, Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)); RenderOptions.SetBitmapScalingMode(_i, BitmapScalingMode.HighQuality); Child = _i; Refazer(); ClipToBounds = true; Cores.Mudou += Refazer; Unloaded += (_, __) => Cores.Mudou -= Refazer; Loaded += (_, __) => { Cores.Mudou -= Refazer; Cores.Mudou += Refazer; Refazer(); }; }
+        public Miniatura(double raio = 8) { CornerRadius = new CornerRadius(raio); BorderThickness = new Thickness(1); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao); RenderOptions.SetBitmapScalingMode(_i, BitmapScalingMode.HighQuality); Child = _i; Refazer(); ClipToBounds = true; Cores.Mudou += Refazer; Unloaded += (_, __) => Cores.Mudou -= Refazer; Loaded += (_, __) => { Cores.Mudou -= Refazer; Cores.Mudou += Refazer; Refazer(); }; }
         void Refazer() => Background = Xadrez.Pincel;
         public ImageSource Foto { set { if (_i.Source != value) _i.Source = value; } }
     }

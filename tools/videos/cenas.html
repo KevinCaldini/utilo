@@ -772,97 +772,134 @@ SC.dispositivos={dur:26.5,cam:[640,330,1.0],build(){
   if(d1&&want==='p'){const r=d1.getBoundingClientRect();rd.style.left=(r.left+r.width/2-62)+'px';rd.style.top=(r.top-30)+'px';rd.textContent=`393x852px | ${pct}%`;rd.style.opacity=Math.min(P(t,12.8,13.0),1-P(t,14.5,14.7));}else rd.style.opacity=0;
 }};
 
+// Barra de tarefas com ícones de verdade, bandeja e relógio (cenas novas)
+function barraCheia(hora='14:32',bandeja=''){
+  const q=(c,d)=>`<svg width="24" height="24" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="${c}"/>${d}</svg>`;
+  const ini=`<svg width="24" height="24" viewBox="0 0 24 24"><g fill="#4CC2FF"><rect x="3" y="3" width="8.4" height="8.4" rx="1.2"/><rect x="12.6" y="3" width="8.4" height="8.4" rx="1.2"/><rect x="3" y="12.6" width="8.4" height="8.4" rx="1.2"/><rect x="12.6" y="12.6" width="8.4" height="8.4" rx="1.2"/></g></svg>`;
+  const ap=[ini,FOLDER(25),q('#2563eb','<path d="M7 12h10M12 7a7 7 0 0 1 0 10a7 7 0 0 1 0-10" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#fff" stroke-width="1.6"/>'),q('#16a34a','<path d="M7 9.5h10M7 12.5h10M7 15.5h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'),q('#7c3aed','<path d="M10 8l6 4-6 4z" fill="#fff"/>')];
+  $('taskbar').innerHTML=ap.map(a=>`<div style="width:34px;height:34px;display:flex;align-items:center;justify-content:center">${a}</div>`).join('')+
+   `<div style="position:absolute;right:14px;top:0;height:39px;display:flex;align-items:center;gap:12px;color:#e8ecf4;font-size:12px"><div id="bandeja" style="display:flex;gap:4px">${bandeja}</div><div style="text-align:right;line-height:1.25">${hora}<br>25/12/2026</div></div>`;
+}
+
 // ---------------------------------------------------------------- Tela de Descanso
-SC.mesalimpa={dur:8.0,cam:[640,330,1.0],build(){
-  const ring=`<svg width="78" height="78" viewBox="0 0 78 78"><circle cx="39" cy="39" r="35" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.22)" stroke-width="4"/><path id="arc" d="" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`;
+SC.mesalimpa={dur:9.0,cam:[640,330,1.0],build(){
+  barraCheia();
+  const ring=`<svg width="88" height="88" viewBox="0 0 78 78"><circle cx="39" cy="39" r="35" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.22)" stroke-width="4"/><path id="arc" d="" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`;
   const sh='text-shadow:0 0 3px rgba(0,0,0,.42)';
-  const glass='border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);padding:14px 18px';
-  $('scene').innerHTML=desk([['m1',FOLDER(),'Projetos'],['m2',DOCF('#2563eb','DOC'),'Relatório.docx']])+
-   explorer(300,90,640,360,'Documentos',FILES)+
-   `<div id="frost" class="abs" style="left:0;top:0;width:1280px;height:720px;z-index:50;backdrop-filter:blur(22px) saturate(1.1);background:rgba(20,30,50,.10);opacity:0">
-     <div class="abs" style="left:72px;bottom:72px;color:#fff;${sh}">
-       <div id="clk" style="font-size:96px;font-weight:600;line-height:1;margin-left:-4px;font-family:'Segoe UI Variable Display','Segoe UI',Inter,sans-serif">14:32</div>
-       <div style="font-size:20px;opacity:.9;margin-top:4px">Domingo, 20 de dezembro</div>
-       <div style="display:flex;align-items:center;margin-top:18px">
-         <div style="position:relative;width:78px;height:78px">${ring}<div id="sec" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:600;margin-top:-6px">12</div><div style="position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:11px;opacity:.7">s</div></div>
-         <div style="margin-left:16px"><div style="font-size:13px;opacity:.72">Parado há</div><div id="dur" style="font-size:20px;opacity:.95;margin-top:2px">5 min e 12 s</div></div>
+  const glass='border-radius:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.20);padding:16px 20px';
+  $('scene').innerHTML=desk([['m1',FOLDER(),'Projetos'],['m2',DOCF('#2563eb','DOC'),'Relatório.docx'],['m3',DOCF('#dc2626','PDF'),'Contrato.pdf']])+
+   explorer(230,70,600,360,'Documentos',FILES.slice(0,4))+
+   win('m9',620,230,480,320,'Anotações',`<div style="padding:18px 22px;font-size:14px;line-height:1.9;color:#ddd"><div style="font-size:17px;font-weight:600;color:#fff;margin-bottom:6px">Reunião de sexta</div>Fechar o orçamento de janeiro<br>Mandar a proposta para a Júlia<br>Separar as fotos do evento<br>Marcar a visita ao cliente</div>`)+
+   `<div id="frost" class="abs" style="left:0;top:0;width:1280px;height:720px;z-index:50">
+     <div class="abs" style="left:64px;bottom:104px;color:#fff;${sh}">
+       <div class="wd"><div style="font-size:96px;font-weight:600;line-height:1;margin-left:-5px;font-family:'Segoe UI Variable Display','Segoe UI',Inter,sans-serif">14:32</div>
+       <div style="font-size:23px;opacity:.9;margin-top:4px">Sexta-feira, 25 de dezembro</div></div>
+       <div class="wd" style="display:flex;align-items:center;margin-top:22px">
+         <div style="position:relative;width:88px;height:88px">${ring}<div id="sec" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:29px;font-weight:600;margin-top:-8px">12</div><div style="position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:12px;opacity:.7">s</div></div>
+         <div style="margin-left:18px"><div style="font-size:15px;opacity:.72">Parado há</div><div id="dur" style="font-size:23px;opacity:.95;margin-top:2px">5 min e 12 s</div></div>
        </div>
      </div>
-     <div class="abs" style="right:72px;bottom:72px;width:360px;color:#fff;${sh}">
-       <div style="${glass};display:flex;align-items:center;padding:12px 18px 12px 14px">
-         <div style="width:56px;height:56px;border-radius:8px;background:linear-gradient(135deg,#f472b6,#7c3aed 55%,#22d3ee);flex:none"></div>
-         <div style="margin-left:14px;flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Noite de verão</div><div style="font-size:13px;opacity:.75;margin-top:2px">Banda Aurora</div>
-           <div style="height:3px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:10px"><div id="mbar" style="height:3px;border-radius:2px;background:#fff;width:30%"></div></div></div>
+     <div class="abs" style="right:64px;bottom:104px;width:390px;color:#fff;${sh}">
+       <div class="wd" style="${glass};display:flex;align-items:center;padding:14px 20px 14px 16px">
+         <div style="width:62px;height:62px;border-radius:8px;background:linear-gradient(135deg,#f472b6,#7c3aed 55%,#22d3ee);flex:none"></div>
+         <div style="margin-left:16px;flex:1;min-width:0"><div style="font-size:17px;font-weight:600">Noite de verão</div><div style="font-size:15px;opacity:.75;margin-top:2px">Banda Aurora</div>
+           <div style="height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:11px"><div id="mbar" style="height:4px;border-radius:2px;background:#fff"></div></div></div>
        </div>
-       <div style="${glass};margin-top:18px">
-         <div style="font-size:14px;font-weight:600;opacity:.8;margin-bottom:10px">Downloads</div>
-         <div style="display:flex;font-size:13.5px"><span style="flex:1">Fotos das férias.zip</span><span id="dpc" style="opacity:.85">61%</span></div>
-         <div style="height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:7px 0 6px"><div id="dbar" style="height:4px;border-radius:2px;background:#4CC2FF;width:61%"></div></div>
-         <div id="dinf" style="font-size:12px;opacity:.7">734 MB de 1,2 GB · 12,4 MB/s</div>
+       <div class="wd" style="${glass};margin-top:16px">
+         <div style="font-size:15px;font-weight:600;opacity:.8;margin-bottom:10px">Downloads</div>
+         <div style="display:flex;font-size:15.5px"><span style="flex:1">Fotos das férias.zip</span><span id="dpc" style="opacity:.85"></span></div>
+         <div style="height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:9px 0 8px"><div id="dbar" style="height:5px;border-radius:3px;background:#4CC2FF"></div></div>
+         <div id="dinf" style="font-size:13.5px;opacity:.7"></div>
        </div>
      </div>
    </div>`;
+  this.wd=[...document.querySelectorAll('.wd')];
 },render(t){
-  const K=[[0,700,520],[0.3,700,520],[6.0,700,520],[6.5,560,430],[8,560,430]];
-  const [cx,cy]=curPath(t,K);setCur(cx,cy,0,t<0.5?1:t<6.0?0:1);
-  const o=EO(P(t,0.4,1.0))*(1-E(P(t,6.1,6.6)));
-  $('frost').style.opacity=o;
-  const s=312+Math.floor(t);const sec=s%60,m=Math.floor(s/60);
-  $('sec').textContent=sec;$('dur').textContent=`${m} min e ${sec} s`;
+  // o mouse para, a tela embaça devagar, os widgets chegam um depois do outro; no movimento do mouse tudo sai junto
+  const K=[[0,900,300],[0.55,860,470],[6.75,860,470],[7.35,900,300],[9,900,300]];
+  const [cx,cy]=curPath(t,K);
+  const sai=E(P(t,6.95,7.5)),entra=E(P(t,0.9,2.3)),v=entra*(1-sai);
+  setCur(cx,cy,0,t<4?1-P(t,0.9,1.3):P(t,6.7,6.85));
+  const f=$('frost');f.style.visibility=v>0?'visible':'hidden';
+  f.style.backdropFilter=`blur(${(26*v).toFixed(2)}px) saturate(${(1+.12*v).toFixed(3)})`;
+  f.style.backgroundColor=`rgba(20,30,50,${(.16*v).toFixed(3)})`;
+  this.wd.forEach((w,i)=>{const a=EO(P(t,1.35+i*.16,2.35+i*.16));w.style.opacity=a*(1-E(P(t,6.9,7.25)));w.style.transform=`translateY(${(1-a)*22}px)`;});
+  const s=308+Math.floor(t),sec=s%60;
+  $('sec').textContent=sec;$('dur').textContent=`${Math.floor(s/60)} min e ${sec} s`;
   const fr=((s%60)+(t%1))/60,a=fr*2*Math.PI,r=35;
   $('arc').setAttribute('d',`M39,4 A${r},${r} 0 ${fr>.5?1:0} 1 ${39+r*Math.sin(a)},${39-r*Math.cos(a)}`);
   $('mbar').style.width=(30+t*0.9)+'%';
-  const d=61+t*1.6;$('dbar').style.width=d+'%';$('dpc').textContent=Math.floor(d)+'%';
-  caps(t,[[0.5,5.9,'Uma tela calma quando o PC fica parado'],[6.1,7.9,'Mexeu o mouse, tudo volta']]);
+  const d=52+t*4.6;$('dbar').style.width=d+'%';$('dpc').textContent=Math.floor(d)+'%';
+  $('dinf').textContent=`${Math.round(d*12)} MB de 1,2 GB · 55,2 MB/s`;
+  caps(t,[[0.9,3.7,'Parou de usar o PC, a tela vira vidro fosco'],[3.9,6.6,'Relógio, timer, música e downloads à vista'],[6.9,8.9,'Mexeu o mouse, tudo volta']]);
 }};
 
 // ---------------------------------------------------------------- Clima na Tela
-const CL={};
+const CL={D:10};
 const RNG=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
-SC.clima={dur:9.0,cam:[640,330,1.0],build(){
+const NUVEM=(s,on)=>`<svg width="${s}" height="${s}" viewBox="0 0 20 20"><path d="M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z" fill="#60A5FA"/><path d="M6.2,13.6 L5.4,16 M10.3,14.4 L9.5,17 M14.4,13.6 L13.6,16" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+SC.clima={dur:CL.D,cam:[640,330,1.0],build(){
+  barraCheia('14:32',`<div id="ticl" style="width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center">${NUVEM(19)}</div>`);
+  const mini=(id)=>`<canvas id="mi_${id}" width="96" height="96" style="width:48px;height:48px;border-radius:8px;margin-right:14px;flex:none"></canvas>`;
+  const lin=(id,n,s)=>`<div id="ln_${id}" style="height:64px;display:flex;align-items:center;padding:0 12px 0 10px;border-radius:8px;margin-bottom:2px">${mini(id)}<div style="flex:1"><div style="font-size:16px">${n}</div><div style="font-size:13.5px;color:#a8a8a8;margin-top:2px">${s}</div></div><svg id="ck_${id}" width="18" height="18" viewBox="0 0 20 20" style="opacity:0"><path d="M4,10.5 L8,14.5 L16,5.5" fill="none" stroke="#4CC2FF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
   $('scene').innerHTML=desk([['k1',FOLDER(),'Projetos'],['k2',DOCF('#16a34a','XLS'),'Metas.xlsx']])+
-   `<div id="night" class="abs" style="left:0;top:0;width:1280px;height:720px;background:#020617;opacity:0;z-index:29"></div>
-    <canvas id="cv" width="1280" height="720" class="abs" style="left:0;top:0;z-index:31"></canvas>`;
-  const r=RNG(7);
-  CL.neve=[...Array(170)].map(()=>({x:r()*1280,y:r()*720,v:40+r()*50,s:1.2+r()*2.4,f:r()*6}));
-  CL.chuva=[...Array(220)].map(()=>({x:r()*1400,y:r()*720,v:900+r()*400,l:12+r()*10}));
-  CL.folhas=[...Array(36)].map(()=>({x:r()*1280,y:-40-r()*720,v:70+r()*50,a:r()*6,w:.8+r()*1.4,c:['#f59e0b','#ea580c','#dc2626','#facc15'][Math.floor(r()*4)],s:12+r()*8}));
-  CL.luz=[...Array(28)].map(()=>({x:80+r()*1120,y:220+r()*400,p:r()*6,q:r()*6,b:r()*6}));
-  CL.monte=[...Array(65)].map((_,i)=>.6+.4*Math.sin(i*.9)*Math.sin(i*.37)+r()*.25);
+   `<canvas id="cv" width="1280" height="720" class="abs" style="left:0;top:0;z-index:28"></canvas>
+    <div id="pn" class="abs" style="left:856px;top:228px;width:412px;height:440px;border-radius:8px;border:1px solid rgba(255,255,255,.10);background:rgba(36,36,38,.93);z-index:29;color:#f2f2f2;overflow:hidden">
+      <div style="height:58px;display:flex;align-items:center;padding:0 18px;font-size:18px;font-weight:600">${NUVEM(24)}<span style="margin-left:12px">Clima na Tela</span></div>
+      <div class="card" style="margin:0 8px;height:60px;border-radius:8px;display:flex;align-items:center;padding:0 16px;font-size:16px;border-color:rgba(255,255,255,.07)"><span style="flex:1">Mostrar o efeito na tela</span><div style="width:46px;height:23px;border-radius:12px;background:#4CC2FF;position:relative"><div style="position:absolute;right:4px;top:4px;width:15px;height:15px;border-radius:8px;background:#0b0b0b"></div></div></div>
+      <div class="card" style="margin:8px 8px 0;border-radius:8px;padding:6px 6px;border-color:rgba(255,255,255,.07)">${lin('neve','Neve','Flocos e monte na barra')}${lin('chuva','Chuva','Gotas, respingos e poça')}${lin('folhas','Folhas','Folhas caindo e girando')}${lin('luz','Vaga-lumes','Luzinhas piscando devagar')}</div>
+    </div>`;
+  const r=RNG(7),D=CL.D;
+  // cada floco dá um número inteiro de voltas em 10 s: o fim emenda no começo sem pulo
+  CL.neve=[...Array(165)].map((_,i)=>{const z=r();const H=(z>.86?560:760)+r()*260;return {x:r()*1330-20,y:r()*H,H,v:H*(z>.86?2:1)/D,s:z>.86?4.2+r()*2.2:1.4+r()*2.1,a:z>.86?.55:.65+r()*.35,f:r()*6.3,n:1+Math.floor(r()*3),am:8+r()*16};});
+  CL.chuva=[...Array(150)].map(()=>({x:r()*1420,y:r()*760,v:880+r()*340,l:16+r()*14,a:.25+r()*.4}));
+  CL.ping=[...Array(46)].map(()=>({x:r()*1280,p:r()*.55,k:.4+r()*.6}));
+  // relevo do monte: ondas largas e macias, sem pontas
+  CL.rel=(x,q)=>.56+.22*Math.sin(x*.0061+1.1+q*.5)+.15*Math.sin(x*.0137+q*.9+.4)+.07*Math.sin(x*.031+2.2-q*.6);
+  // o floco macio, desenhado uma vez
+  const fl=document.createElement('canvas');fl.width=fl.height=32;const g=fl.getContext('2d');const gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'#fff');gr.addColorStop(.45,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);CL.floco=fl;
+},mini(id,t){
+  const c=$('mi_'+id).getContext('2d');c.setTransform(2,0,0,2,0,0);const g=c.createLinearGradient(0,0,0,48);g.addColorStop(0,'#243145');g.addColorStop(1,'#121720');c.fillStyle=g;c.fillRect(0,0,48,48);const r=RNG(id.length*31+3);
+  if(id==='neve'){for(let i=0;i<14;i++)c.drawImage(CL.floco,r()*46-1+Math.sin(t+i)*1.5,(r()*48+t*9.6)%48-4,4.4,4.4);c.fillStyle='#eef4fb';c.beginPath();c.moveTo(0,48);for(let x=0;x<=48;x+=3)c.lineTo(x,42-1.8*Math.sin(x*.22+1));c.lineTo(48,48);c.fill();}
+  else if(id==='chuva'){c.strokeStyle='rgba(200,225,255,.6)';c.lineWidth=1;for(let i=0;i<16;i++){const x=r()*50,y=(r()*56+t*78)%56-8;c.beginPath();c.moveTo(x,y);c.lineTo(x-1,y+7);c.stroke();}c.fillStyle='rgba(80,165,235,.65)';c.beginPath();c.moveTo(0,48);for(let x=0;x<=48;x+=3)c.lineTo(x,43-.9*Math.sin(x*.5+t*4));c.lineTo(48,48);c.fill();}
+  else if(id==='folhas'){['#8a9a3c','#ea7a2c','#8a9a3c','#f59e0b','#ea7a2c'].forEach((k,i)=>{const x=r()*36+6,y=(r()*54+t*8.4)%54-3;c.save();c.translate(x+Math.sin(t*1.6+i)*3,y);c.rotate(Math.sin(t*1.6+i)*.6+i);c.fillStyle=k;c.beginPath();c.moveTo(0,-6);c.quadraticCurveTo(5,0,0,6);c.quadraticCurveTo(-5,0,0,-6);c.fill();c.restore();});}
+  else for(let i=0;i<7;i++){const x=r()*36+6+Math.sin(t*.7+i)*3,y=r()*30+10+Math.cos(t*.6+i)*3,b=.45+.55*Math.sin(t*1.5+i*2)**2;const q=c.createRadialGradient(x,y,0,x,y,6);q.addColorStop(0,`rgba(235,255,140,${b})`);q.addColorStop(.4,`rgba(170,230,60,${.45*b})`);q.addColorStop(1,'rgba(150,220,50,0)');c.fillStyle=q;c.fillRect(x-6,y-6,12,12);}
 },render(t){
-  setCur(0,0,0,0);
+  const D=CL.D,T0=680,A=3.75,B=5.1,V=8.35,F=8.95; // topo da barra; abre o painel, chuva, volta a neve, fecha
   const c=$('cv').getContext('2d');c.clearRect(0,0,1280,720);
-  const top=680; // topo da barra de tarefas
-  // fases: neve 0-2.4, chuva 2.4-4.8, folhas 4.8-6.8, vaga-lumes 6.8-9
-  const fase=(a,b)=>Math.min(P(t,a,a+.35),1-P(t,b-.35,b));
-  const fn=fase(-1,2.6),fc=fase(2.3,4.9),ff=fase(4.6,7.0),fl=fase(6.7,10);
-  // neve caindo e acumulando em cima da barra
-  if(fn>0){c.globalAlpha=fn;c.fillStyle='#fff';
-    for(const f of CL.neve){const y=(f.y+f.v*t)%720,x=f.x+Math.sin(t*1.3+f.f)*12;if(y<top){c.beginPath();c.arc(x,y,f.s,0,7);c.fill();}}
-    const g=Math.min(1,0.25+t/2.2);c.beginPath();c.moveTo(0,top);
-    CL.monte.forEach((h,i)=>c.lineTo(i*20,top-h*15*g));c.lineTo(1280,top);c.closePath();
-    c.fillStyle='rgba(245,249,255,.95)';c.fill();c.globalAlpha=1;}
-  // chuva fina e a poça que enche e escoa
-  if(fc>0){const lt=t-2.4;c.globalAlpha=fc;c.strokeStyle='rgba(200,225,255,.55)';c.lineWidth=1.2;
-    for(const d of CL.chuva){const y=(d.y+d.v*lt)%740,x=d.x-y*.12;if(y<top){c.beginPath();c.moveTo(x,y);c.lineTo(x-d.l*.12,y+d.l);c.stroke();}}
-    const p=Math.sin(Math.PI*clamp(lt/2.4));const w=300*p+20,h=10*p+1;
-    c.fillStyle='rgba(150,195,255,.55)';c.beginPath();c.ellipse(1010,top-1,w/2,h,0,Math.PI,0);c.fill();
-    c.strokeStyle='rgba(225,240,255,.6)';c.lineWidth=1;c.beginPath();c.ellipse(1010,top-1,w/2,h,0,Math.PI,0);c.stroke();
-    // escorrendo pela borda
-    if(lt>1.3){const k=(lt-1.3)%0.5/0.5;c.fillStyle='rgba(170,210,255,.7)';c.beginPath();c.arc(1010+w/2-4,top+k*36,2.2,0,7);c.fill();}
-    c.globalAlpha=1;}
-  // folhas girando
-  if(ff>0){const lt=t-4.6;c.globalAlpha=ff;
-    for(const f of CL.folhas){const y=f.y+f.v*(lt+4.2),x=f.x+Math.sin(lt*f.w+f.a)*40;if(y<top&&y>-30){c.save();c.translate(x,y);c.rotate(lt*f.w*2+f.a);c.fillStyle=f.c;
-      c.beginPath();c.moveTo(0,-f.s);c.quadraticCurveTo(f.s*.8,0,0,f.s);c.quadraticCurveTo(-f.s*.8,0,0,-f.s);c.fill();c.restore();}}
-    c.globalAlpha=1;}
-  // vaga-lumes à noite
-  $('night').style.opacity=.55*fl;
-  if(fl>0){const lt=t-6.7;
-    for(const l of CL.luz){const x=l.x+Math.sin(lt*.7+l.p)*40,y=l.y+Math.cos(lt*.6+l.q)*28;const b=(.5+.5*Math.sin(lt*2.4+l.b))*fl;
-      const g=c.createRadialGradient(x,y,0,x,y,20);g.addColorStop(0,`rgba(250,240,140,${.95*b})`);g.addColorStop(.35,`rgba(220,240,90,${.4*b})`);g.addColorStop(1,'rgba(200,230,80,0)');
-      c.fillStyle=g;c.beginPath();c.arc(x,y,20,0,7);c.fill();}}
-  caps(t,[[0.15,2.4,'Neve que se acumula em cima da barra'],[2.5,4.7,'Chuva que forma poça e escoa'],[4.8,6.7,'Folhas caindo pela tela'],[6.8,8.9,'Vaga-lumes à noite']]);
+  // quanto há de neve e de chuva no ar
+  const chove=Math.min(P(t,B,B+.6),1-P(t,V,V+.6)),neva=1-Math.min(P(t,B,B+.7),1-P(t,V+.1,V+.9));
+  // o monte cresce ondulando e, com a chuva, derrete no lugar
+  const g=t<V?EO(P(t,0,6.2))*(1-E(P(t,B+.1,B+1.5))):0,H=104*g,q=t*.55;
+  const alt=x=>H*CL.rel(x,q),altT=x=>H*(CL.rel(x+90,q*.8+1.7)*.8+.26);
+  const nivel=(t>B&&t<V+1.4)?34*E(P(t,B+.5,V-.3))*(1-E(P(t,V-.05,V+1.05))):0;
+  const agua=x=>nivel+Math.min(1,nivel/7)*(1.7*Math.sin(x*.021+t*3.1)+1.2*Math.sin(x*.047-t*4.3)+.6*Math.sin(x*.11+t*6));
+  if(neva>0){for(const f of CL.neve){const y=(f.y+f.v*t)%f.H-20,x=f.x+Math.sin(2*Math.PI*f.n*t/D+f.f)*f.am;if(y>T0-alt(x)-1)continue;c.globalAlpha=neva*f.a;const d=f.s*2.5;c.drawImage(CL.floco,x-d/2,y-d/2,d,d);}c.globalAlpha=1;}
+  if(H>.5){
+    const forma=h=>{c.beginPath();c.moveTo(0,T0);for(let x=0;x<=1280;x+=8)c.lineTo(x,T0-h(x));c.lineTo(1280,T0);c.closePath();};
+    const topo=T0-H*1.05;let gr=c.createLinearGradient(0,topo-8,0,T0);gr.addColorStop(0,'rgba(222,231,248,.86)');gr.addColorStop(1,'rgba(168,180,214,.8)');c.fillStyle=gr;forma(altT);c.fill();
+    gr=c.createLinearGradient(0,topo,0,T0);gr.addColorStop(0,'#fff');gr.addColorStop(.3,'#f5f8fd');gr.addColorStop(.7,'#d9e3f1');gr.addColorStop(1,'#bcc5de');c.fillStyle=gr;forma(alt);c.fill();
+    // luz de um lado e sombra fria do outro: é o que dá volume às ondas
+    gr=c.createLinearGradient(0,0,1280,0);for(let x=0;x<=1280;x+=20){const d=(alt(x+24)-alt(x-24))/48;gr.addColorStop(x/1280,d>0?`rgba(255,255,255,${clamp(d*2.2,0,.5)})`:`rgba(118,138,186,${clamp(-d*1.7,0,.36)})`);}
+    c.fillStyle=gr;forma(alt);c.fill();
+    c.strokeStyle='rgba(255,255,255,.95)';c.lineWidth=1.6;c.beginPath();for(let x=0;x<=1280;x+=8)c[x?'lineTo':'moveTo'](x,T0-alt(x));c.stroke();
+  }
+  if(chove>0){const lt=t-B;c.lineWidth=1.3;for(const d of CL.chuva){const y=(d.y+d.v*lt)%780-30,x=d.x-y*.13;if(y+d.l>T0-agua(x)-H*.5)continue;c.strokeStyle=`rgba(205,228,255,${d.a*chove})`;c.beginPath();c.moveTo(x,y);c.lineTo(x-d.l*.13,y+d.l);c.stroke();}
+    for(const s of CL.ping){const k=((lt+s.p)%.55)/.55,x=(s.x+Math.floor((lt+s.p)/.55)*337)%1280,y=T0-Math.max(agua(x),H*.5);c.fillStyle=`rgba(215,235,255,${(1-k)*.75*chove})`;for(const m of [-1,1]){c.beginPath();c.arc(x+m*k*9*s.k,y-Math.sin(k*Math.PI)*11*s.k,1.4,0,7);c.fill();}}}
+  if(nivel>.2){const gr=c.createLinearGradient(0,T0-nivel-4,0,T0);gr.addColorStop(0,'rgba(120,190,240,.62)');gr.addColorStop(.4,'rgba(90,165,230,.66)');gr.addColorStop(1,'rgba(60,135,215,.74)');
+    c.fillStyle=gr;c.beginPath();c.moveTo(0,T0);for(let x=0;x<=1280;x+=6)c.lineTo(x,T0-Math.max(0,agua(x)));c.lineTo(1280,T0);c.fill();
+    c.strokeStyle=`rgba(225,244,255,${.8*Math.min(1,nivel/5)})`;c.lineWidth=1.6;c.beginPath();for(let x=0;x<=1280;x+=6)c[x?'lineTo':'moveTo'](x,T0-Math.max(0,agua(x)));c.stroke();}
+  // painel: sobe da barra no clique do ícone e desce no segundo clique
+  const ti=rect('ticl'),v=EO(P(t,A+.05,A+.35))*(1-Math.pow(P(t,F+.05,F+.27),3)),pn=$('pn');
+  pn.style.visibility=v>0?'visible':'hidden';pn.style.transform=`translateY(${(1-v)*(720-228)}px)`;
+  const lx=960,ly=n=>228+58+60+8+7+66*n+32+1;
+  const [cx,cy]=curPath(t,[[0,760,350],[2.9,760,350],[A-.1,ti.x,ti.y],[4.35,ti.x,ti.y],[B-.12,lx,ly(1)],[V-.75,lx,ly(1)],[V-.12,lx,ly(0)],[V+.1,lx,ly(0)],[F-.05,ti.x,ti.y],[F+.25,ti.x,ti.y],[D,760,350]]);
+  setCur(cx,cy,press(t,[A,B,V,F]),1);
+  const sob=(x,y)=>Math.abs(cx-ti.x)<16&&Math.abs(cy-ti.y)<17;$('ticl').style.background=sob()?'rgba(255,255,255,.12)':'transparent';
+  if(v>0){const esc=t<B?0:t<V?1:0;['neve','chuva','folhas','luz'].forEach((id,i)=>{this.mini(id,t);const so=v>.98&&cx>870&&cx<1256&&Math.abs(cy-ly(i))<32;$('ln_'+id).style.background=so?'rgba(255,255,255,.08)':'transparent';$('ck_'+id).style.opacity=i===esc?1:0;});}
+  // a legenda fica acima do monte, e do lado do painel enquanto ele está aberto
+  $('cap').style.top='540px';$('cap').style.left=(t<A||t>9.2)?'50%':'33.5%';
+  caps(t,[[0.25,A-.15,'A neve se acumula em cima da barra'],[A+.25,6.15,'Troque o efeito pelo painel da barra'],[6.35,8.85,'A chuva vira uma poça que ondula e escoa']]);
 }};
 
 let CUR=null;
@@ -1043,4 +1080,4 @@ SC.faixas={dur:9,cam:[640,330,1.0],build(){
 function load(name){CUR=SC[name];const [fx,fy,z]=CUR.cam;const c=$('cam');c.style.transformOrigin='0 0';c.style.transform=`translate(${640-fx*z}px,${330-fy*z}px) scale(${z})`;CUR.build();$('key').style.opacity=0;$('ghost').style.opacity=0;return CUR.dur;}
 function renderAt(t){CUR.render(t);}
 </script>
-<script src="tutorial-sound.js"></script></body></html>
+<script src="tutorial-sound.js"></script><script src="tutorial-telas.js"></script><script src="tutorial-pdf.js"></script><script src="tutorial-docs.js"></script><script src="tutorial-fotos.js"></script><script src="previas.js"></script></body></html>

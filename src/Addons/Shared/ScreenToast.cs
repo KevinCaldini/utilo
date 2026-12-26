@@ -27,6 +27,7 @@ namespace Utilo.Addons
             var fg = new SolidColorBrush(light ? Color.FromRgb(0x2B, 0x2B, 0x2B) : Color.FromRgb(0xF2, 0xF2, 0xF2));
             var icon = (Color)ColorConverter.ConvertFromString(light ? "#9D5D00" : glyphColor);
 
+            Resources.MergedDictionaries.Add(Bordas.DoTema(light));
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight; UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg; IsHitTestVisible = false;
@@ -44,7 +45,7 @@ namespace Utilo.Addons
             {
                 Margin = new Thickness(0, 10, 0, 10),      // o espaço em que ele sobe ao aparecer
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF9, 0xF9, 0xF9) : Color.FromRgb(0x2C, 0x2C, 0x2C)),
-                BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x14, 0, 0, 0) : Color.FromArgb(0x1A, 255, 255, 255)),
+                Borda = Bordas.Janela,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 10, 16, 11),
                 RenderTransform = _shift,
                 Child = row

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Utilo.Addons.Docs;
 using Utilo.Addons.Faixas;
 using Utilo.Addons.Sound;
@@ -24,7 +25,7 @@ namespace Utilo.Addons.Pdf
         readonly UtiloPdfWindow _j; readonly UtiloPdfViewModel _m = new(); readonly PageImages _imagens; readonly PdfViewport _vista;
         readonly DocumentPanel _documento; readonly PagesPanel _paginas; readonly OptionsPanel _opcoes; readonly DrawersPanel _gavetas;
         readonly NoticeBar _recado = new(); readonly SettingsDrawer _configuracoes = new(); readonly ToggleButton _configurar, _fixar, _soltar;
-        InnerDialog _dialogo; SignatureDialog _nova; Item _copiado; bool _parada;
+        InnerDialog _dialogo; SignatureDialog _nova; Tutorial _tutorial; Item _copiado; bool _parada;
 
         static Preferencias P => UtiloPdfSettings.Valor;
 
@@ -38,18 +39,20 @@ namespace Utilo.Addons.Pdf
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) }); RowDefinitions.Add(new RowDefinition());
             _imagens = new PageImages(() => _m.Sessao); _vista = new PdfViewport(_m, _imagens); _documento = new DocumentPanel(_m, _imagens); _paginas = new PagesPanel(_m, _imagens); _opcoes = new OptionsPanel(_m); _gavetas = new DrawersPanel(_m);
 
-            // ---- cabeçalho: engrenagem | ícone e nome | botões da janela ----
+            // ---- cabeçalho: tutorial e engrenagem | ícone e nome | botões da janela ----
             var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent;
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
-            _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", Gaveta); _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); _configurar.HorizontalAlignment = HorizontalAlignment.Left; _configurar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var icone = Cores.Pintar(Kit.Glifo("\uEA90", 18), TextBlock.ForegroundProperty, Vermelho); icone.Name = "HeadIcon"; icone.Width = 18;
+            _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", Gaveta); _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); 
+            var ajuda = Tutorial.Botao("Utilo PDF", "pdf-tutorial.mp4", () => Ajudar(true)); ajuda.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
+            var esquerda = Kit.Fila(ajuda, _configurar); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo PDF", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; UtiloPdfSettings.Touch(); _j.Fixar(sim); Janela(); }); _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
             var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", FecharJanela));
             for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0); direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
-            cab.Children.Add(_configurar); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
+            cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
             // a janela é transparente nos cantos: o que chega até eles acompanha a curva
-            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Child = faixa, CornerRadius = new CornerRadius(8, 8, 0, 0) }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- as três colunas, com 8 px dos quatro lados e entre os cartões; a gaveta passa por cima ----
@@ -86,7 +89,7 @@ namespace Utilo.Addons.Pdf
 
         void Ligar()
         {
-            _documento.Salvar += b => Suspensa.Abrir(b, b.ActualWidth, s => { s.LetraNormal(); s.Item("Salvar arquivo único", false, () => SalvarUnico(), icone: Kit.Glifo("\uEA90", 14)); s.Item("Salvar cada folha separadamente", false, SalvarSeparado, icone: Kit.Glifo(Icone.Copiar, 14)); });
+            _documento.Salvar += b => Suspensa.Abrir(b, 248, s => { s.LetraNormal(); s.Item("Salvar arquivo único", false, () => SalvarUnico(), icone: Kit.Glifo("\uEA90", 14)); s.Item("Salvar cada folha separadamente", false, SalvarSeparado, icone: Kit.Glifo(Icone.Copiar, 14)); });
             _documento.Remover += Remover; _documento.Descartar += Descartar; _documento.NovoRascunho += NovoRascunho; _documento.ExcluirRascunho += r => DraftSnapshotStore.Apagar(new[] { r }); _documento.NomeDoRascunho += r => { if (r.NoDisco) Gravar(r); };
             _paginas.Mais += EscolherArquivos; _paginas.Excluir += Excluir;
             _vista.PedirArquivo += EscolherArquivos; _vista.Recuperar += Recuperar; _vista.Editor.Capturou += Capturou;
@@ -130,15 +133,31 @@ namespace Utilo.Addons.Pdf
         {
             if (Trocando) return;
             Suspensa.Fechar(); MenuDeContexto.Fechar(); Espaco(false); if (_configuracoes.Aberta) Gaveta(false);
+            if (_tutorial is { } t) { _tutorial = null; t.Soltar(); Children.Remove(t); }
             _parada = true; _vista.Parar(); _paginas.Parar(); _imagens.Parar(); SignatureService.SoltarImagens(); Midia.SoltarTelas();
             if (_exporta == null) _m.Sessao.SoltarNativos();
             GC.Collect(2, GCCollectionMode.Optimized, false);
         }
 
-        public void Soltar() { Cores.Mudou -= Repintar; _exporta?.Cancel(); _abre?.Cancel(); _vista.Parar(); _paginas.Parar(); _imagens.Parar(); _m.Sessao.Dispose(); Midia.Esvaziar(); }
+        public void Soltar() { Cores.Mudou -= Repintar; _exporta?.Cancel(); _abre?.Cancel(); _tutorial?.Soltar(); _vista.Parar(); _paginas.Parar(); _imagens.Parar(); _m.Sessao.Dispose(); Midia.Esvaziar(); }
 
         void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
         void Repintar() => _vista.Repintar();
+
+        /// <summary>O vídeo que explica o Utilo PDF: entra pela direita por cima da tela e sai por onde veio.</summary>
+        void Ajudar(bool sim)
+        {
+            if (sim == (_tutorial != null)) return;
+            Suspensa.Fechar(); if (sim) { _vista.Editor.Concluir(); Gaveta(false); }
+            var t = _tutorial ?? new Tutorial(() => Ajudar(false), "Como usar o Utilo PDF", "pdf-tutorial.mp4");
+            _tutorial = sim ? t : null; t.IsHitTestVisible = sim;
+            if (sim) { SetRow(t, 1); Children.Add(t); }
+            double w = Math.Max(1, ActualWidth); var move = new TranslateTransform(sim ? w : 0, 0); t.RenderTransform = move;
+            var a = new DoubleAnimation(sim ? w : 0, sim ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            // fechado antes de a entrada terminar: o vídeo nem começa
+            a.Completed += (_, __) => { if (!sim) { t.Soltar(); Children.Remove(t); } else if (_tutorial == t) t.Tocar(); };
+            move.BeginAnimation(TranslateTransform.XProperty, a);
+        }
 
         /// <summary>Janela de escolher arquivo: enquanto aberta, o painel não desce.</summary>
         bool Dialogo(Microsoft.Win32.CommonDialog d) { var w = _j.Atual; w.Hold++; try { return d.ShowDialog(w) == true; } finally { w.Hold--; w.Activate(); } }
@@ -146,7 +165,7 @@ namespace Utilo.Addons.Pdf
         /// <summary>Uma pergunta por cima da tela, uma de cada vez.</summary>
         async System.Threading.Tasks.Task<string> Perguntar(InnerDialog d)
         {
-            if (_dialogo != null || _nova != null) return null;
+            if (_dialogo != null || _nova != null) return null; Ajudar(false);
             Suspensa.Fechar(); _vista.Editor.Desistir(); if (_configuracoes.Aberta) Gaveta(false);
             _dialogo = d; SetRow(d, 1); Children.Add(d);
             try { return await d.Resultado; } finally { _dialogo = null; }
@@ -207,6 +226,7 @@ namespace Utilo.Addons.Pdf
         {
             if (_nova != null) { if (k == Key.Escape) { _nova.Sair(null); return true; } if (k == Key.Z && m == ModifierKeys.Control && !emTexto) { _nova.Desfazer(); return true; } return false; }
             if (_dialogo != null) { if (k != Key.Escape) return false; _dialogo.Sair(null); return true; }
+            if (_tutorial != null) { if (k != Key.Escape) return false; Ajudar(false); return true; }
             bool ha = _m.Aberto; var ctrl = m == ModifierKeys.Control;
             if (emTexto && ctrl && k is Key.C or Key.V or Key.D) return false;
             if (emTexto && (ctrl && k is Key.Z or Key.Y || m == (ModifierKeys.Control | ModifierKeys.Shift) && k == Key.Z) && Keyboard.FocusedElement is TextBox caixa)

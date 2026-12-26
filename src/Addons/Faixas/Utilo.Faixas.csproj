@@ -10,7 +10,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>Utilo.Addons.Faixas</RootNamespace>
     <AssemblyName>Utilo.Faixas</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
@@ -19,6 +19,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
     <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
     <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />

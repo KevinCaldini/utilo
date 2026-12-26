@@ -20,6 +20,9 @@ namespace Utilo
     /// cinzas invertem, o azul vira o azul do tema claro). Vale também para as cores dos estilos e dos efeitos de
     /// passar o mouse: quando um gatilho troca a cor, ela é convertida de novo. Trocar o tema com as janelas abertas
     /// refaz tudo (e volta às cores originais no escuro). A janela principal do Utilo tem o próprio tema e fica de fora.
+    ///
+    /// Cada extensão pode ter um tema diferente do Utilo (<see cref="ThemeKit.Choice"/>): o que vale para cada janela é a <see cref="Pele"/>
+    /// da extensão dela.
     /// </summary>
     static class AddonTheme
     {
@@ -31,8 +34,12 @@ namespace Utilo
             Shape.FillProperty, Shape.StrokeProperty,
         }.Distinct().ToArray(); // vários são o mesmo (AddOwner): Border.Background é o Panel.Background, etc.
 
+        /// <summary>O tema de uma extensão agora. A versão sobe a cada troca: elemento com outra versão ainda não foi refeito.</summary>
+        sealed class Pele { public bool Claro; public int Versao = 1; }
+
         sealed class State
         {
+            public Pele Pele;
             public int Version;
             public bool HookedUnload;
             public readonly Dictionary<DependencyProperty, Brush> Original = new();
@@ -42,20 +49,39 @@ namespace Utilo
         static readonly ConditionalWeakTable<DependencyObject, State> States = new();
         static readonly ConditionalWeakTable<Brush, object> Ours = new();
         static readonly Dictionary<Color, Color> Cache = new();
-        static bool _light;
+        static readonly Dictionary<string, Pele> Peles = new();
+
+        static Pele Da(string dona)
+        {
+            if (!Peles.TryGetValue(dona, out var p)) Peles[dona] = p = new Pele { Claro = ThemeKit.Claro(ThemeKit.De(dona)) };
+            return p;
+        }
+
+        /// <summary>A do próprio Utilo: também das opções de extensão mostradas dentro dele.</summary>
+        static Pele Geral => Da(ThemeKit.Dona);
+
+        /// <summary>A de uma janela, pela extensão dela. Janela sem classe própria (new Window) diz de quem é no recurso "Utilo.Dona", ou vale a da janela dona.</summary>
+        static Pele Da(Window w)
+        {
+            for (var x = w; x != null; x = x.Owner)
+            {
+                if (x.GetType() != typeof(Window)) return Da(x.GetType().Assembly.GetName().Name);
+                if (x.Resources["Utilo.Dona"] is string dona) return Da(dona);
+            }
+            return Geral;
+        }
 
         static readonly ConditionalWeakTable<Window, object> Attached = new();
         static readonly ConditionalWeakTable<Window, System.Runtime.CompilerServices.StrongBox<int>> Framed = new();
-        static int _version = 1;
 
         // O WPF só manda o evento Loaded para os elementos que têm alguém ouvindo, então não dá para pegar elemento
         // por elemento. Cada janela de extensão é varrida inteira quando aparece e de novo (no fundo da fila)
         // quando o conteúdo muda, convertendo só o que ainda não foi convertido no tema atual.
         public static void Install()
         {
-            _light = ThemeKit.Light;
             Hover.Converter(NoHover);
-            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => Attach(s as Window)), true);
+            MenuDeContexto.Tema = w => w == null || !IsAddonWindow(w) ? Geral.Claro : Da(w).Claro;
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => { Attach(s as Window); if (s is Window { } w && w.GetType().Name == "AlertWindow") HeadIcons(w); }), true); // o aviso do lembrete cuida do próprio tema, mas o ícone é o da Loja
             var scan = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             scan.Tick += (_, __) => { foreach (Window w in Application.Current.Windows) Attach(w); };
             scan.Start();
@@ -75,10 +101,11 @@ namespace Utilo
                     pending = false;
                     HeadIcons(w);
                     if (Proprio(w) != null) return;
-                    if (_light || States.TryGetValue(w, out _)) Walk(w);
+                    if (Da(w) is var pele && (pele.Claro || States.TryGetValue(w, out _))) Walk(w, pele);
                     Popups(true);
                 }), System.Windows.Threading.DispatcherPriority.Background);
             }
+            Contornos(w, Da(w));        // também nas que cuidam das próprias cores: o risco de fora é da moldura, não da tela delas
             w.LayoutUpdated += (_, __) => { Popups(false); Later(); };
             w.SourceInitialized += (_, __) => Frame(w);
             w.IsVisibleChanged += (_, __) => { if (w.IsVisible) Frame(w); };
@@ -93,7 +120,7 @@ namespace Utilo
         public static void Parte(FrameworkElement el)
         {
             bool pending = false;
-            void Passar() { if (_light || States.TryGetValue(el, out _)) Walk(el); }
+            void Passar() { if (Geral.Claro || States.TryGetValue(el, out _)) Walk(el, Geral); }
             EventHandler mudou = (_, __) =>
             {
                 if (pending) return;
@@ -107,6 +134,8 @@ namespace Utilo
         static readonly ConditionalWeakTable<FrameworkElement, object> Swapped = new();
         static readonly ConditionalWeakTable<FrameworkElement, object> Skip = new();
         static readonly ConditionalWeakTable<Window, FrameworkElement> Found = new(); // o HeadIcon já trocado de cada janela
+
+        static readonly ConditionalWeakTable<Window, object> SemIcone = new();
 
         /// <summary>
         /// O ícone do cabeçalho das janelas das extensões (o elemento chamado "HeadIcon") vira o ícone colorido da
@@ -138,7 +167,7 @@ namespace Utilo
                         icon.VerticalAlignment = VerticalAlignment.Center;
                         icon.HorizontalAlignment = fe.HorizontalAlignment;
                         icon.Margin = new Thickness(fe.Margin.Left - 1, fe.Margin.Top, fe.Margin.Right - 1, fe.Margin.Bottom);
-                        icon.IsHitTestVisible = false;
+                        icon.IsHitTestVisible = addon.Id == "clima"; // a nuvem balança com o mouse em cima
                         Skip.Add(icon, null);
                         Grid.SetRow(icon, Grid.GetRow(fe)); Grid.SetColumn(icon, Grid.GetColumn(fe));
                         Grid.SetRowSpan(icon, Grid.GetRowSpan(fe)); Grid.SetColumnSpan(icon, Grid.GetColumnSpan(fe));
@@ -159,26 +188,50 @@ namespace Utilo
                     try { n = d is Visual ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     for (int i = 0; i < n; i++) stack.Push(VisualTreeHelper.GetChild(d, i));
                 }
+                // painel sem lugar para o ícone da Loja: é esquecimento (PanelWindow.IconeDaLoja)
+                if (w is { IsVisible: true } && w.GetType().Name == "PanelWindow" && !SemIcone.TryGetValue(w, out _)) { SemIcone.Add(w, null); Log.Write("ícone do cabeçalho: o painel de " + addon.Id + " não tem HeadIcon"); }
             }
             catch (Exception ex) { Log.Write("ícone do cabeçalho: " + ex.Message); }
         }
 
-        /// <summary>O tema mudou: refaz as janelas de extensão que já existem.</summary>
+        /// <summary>O tema do Utilo, do Windows ou de alguma extensão mudou: refaz as janelas que já existem e trocaram de tema.</summary>
         public static void Refresh()
         {
-            bool light = ThemeKit.Light;
-            if (light == _light) return;
-            _light = light;
-            _version++;
+            var mudou = new HashSet<Pele>();
+            foreach (var (dona, p) in Peles)
+            {
+                bool claro = ThemeKit.Claro(ThemeKit.De(dona));
+                if (claro == p.Claro) continue;
+                p.Claro = claro; p.Versao++;
+                mudou.Add(p);
+            }
+            if (mudou.Count == 0) return;
             foreach (Window w in Application.Current.Windows)
             {
                 if (!IsAddonWindow(w)) continue;
+                var p = Da(w);
+                var trocar = Proprio(w);
+                Contornos(w, p);        // também quando só o do Utilo mudou: ela pode ter ficado diferente dele
+                if (!mudou.Contains(p)) continue;
                 Frame(w, true);
-                if (Proprio(w) is { } trocar) trocar(); else Walk(w);
+                if (trocar != null) trocar(); else Walk(w, p);
             }
+            Popups(true);       // a lista ou a janelinha aberta (a do próprio seletor, por exemplo) troca junto
         }
 
-        static void Walk(DependencyObject root)
+        static readonly ConditionalWeakTable<FrameworkElement, ResourceDictionary> Contornadas = new();
+
+        /// <summary>As bordas centrais (Bordas) moram nos recursos do programa, no tema do Utilo. Janela ou lista num tema diferente leva as dela junto.</summary>
+        static void Contornos(FrameworkElement e, Pele p)
+        {
+            bool tem = Contornadas.TryGetValue(e, out var d), precisa = p.Claro != Geral.Claro;
+            if (tem == precisa) return;     // são só dois temas: se já levava as dela, continuam certas
+            if (tem) { e.Resources.MergedDictionaries.Remove(d); Contornadas.Remove(e); return; }
+            Contornadas.Add(e, d = Bordas.DoTema(p.Claro));
+            e.Resources.MergedDictionaries.Add(d);
+        }
+
+        static void Walk(DependencyObject root, Pele pele)
         {
             var stack = new Stack<DependencyObject>();
             stack.Push(root);
@@ -187,27 +240,29 @@ namespace Utilo
                 var d = stack.Pop();
                 // ícone colorido: já vem pronto. "cor-fixa": a cor é o assunto (amostra), não a pele da tela
                 if (d is FrameworkElement sk && (sk.Tag is "cor-fixa" || Skip.TryGetValue(sk, out _))) continue;
-                Apply(d);
+                Apply(d, pele);
                 int n = 0;
                 try { n = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 for (int i = 0; i < n; i++) stack.Push(VisualTreeHelper.GetChild(d, i));
             }
         }
 
-        static void Apply(DependencyObject d)
+        static void Apply(DependencyObject d, Pele pele)
         {
             var st = States.GetValue(d, _ => new State());
-            if (st.Version == _version) return; // já convertido neste tema
-            st.Version = _version;
+            if (st.Pele == pele && st.Version == pele.Versao) return; // já convertido neste tema
+            st.Pele = pele; st.Version = pele.Versao;
             foreach (var p in Props)
             {
                 var src = DependencyPropertyHelper.GetValueSource(d, p);
                 if (src.BaseValueSource == BaseValueSource.Default || src.BaseValueSource == BaseValueSource.Inherited) continue;
                 if (src.IsExpression && src.BaseValueSource == BaseValueSource.Local) continue; // ligado a outra coisa
                 if (Hover.Fonte(d.GetValue(p) as Brush) is not { } cur) continue;
+                bool pronta = ThemeKit.EhFixa(cur);    // cor que não se converte ou borda central (Bordas), que já é a do tema
                 // a cor de agora, se não é uma das convertidas: a guardada pode ser de outro estado (a aba era a escolhida e deixou de ser)
-                if (!Ours.TryGetValue(cur, out _) && (!st.Original.ContainsKey(p) || src.BaseValueSource != BaseValueSource.DefaultStyle)) st.Original[p] = cur;
-                Set(d, p, st, src.BaseValueSource == BaseValueSource.Local && !src.IsAnimated);
+                if (pronta) st.Original.Remove(p);
+                else if (!Ours.TryGetValue(cur, out _) && (!st.Original.ContainsKey(p) || src.BaseValueSource != BaseValueSource.DefaultStyle)) st.Original[p] = cur;
+                if (!pronta) Set(d, p, st, src.BaseValueSource == BaseValueSource.Local && !src.IsAnimated);
                 if (src.BaseValueSource != BaseValueSource.Local && !st.Watches.Any(x => x.d.DependencyProperty == p)) Watch(d, p, st);
             }
         }
@@ -215,7 +270,7 @@ namespace Utilo
         static void Set(DependencyObject d, DependencyProperty p, State st, bool local)
         {
             if (!st.Original.TryGetValue(p, out var orig)) return;
-            var want = _light ? Mapped(orig) : orig;
+            var want = st.Pele.Claro ? Mapped(orig) : orig;
             if (ReferenceEquals(Hover.Fonte(d.GetValue(p) as Brush), want)) return;
             if (local) d.SetValue(p, want); else d.SetCurrentValue(p, want);
         }
@@ -224,8 +279,9 @@ namespace Utilo
         static SolidColorBrush NoHover(DependencyObject d, DependencyProperty p, SolidColorBrush b)
         {
             if (Ours.TryGetValue(b, out _) || !States.TryGetValue(d, out var st) || st.Version == 0) return b;
+            if (ThemeKit.EhFixa(b)) { st.Original.Remove(p); return b; }
             st.Original[p] = b;
-            return _light ? (SolidColorBrush)Mapped(b) : b;
+            return st.Pele.Claro ? (SolidColorBrush)Mapped(b) : b;
         }
 
         // gatilhos (passar o mouse, selecionado) trocam a cor depois: converte a nova também
@@ -237,8 +293,9 @@ namespace Utilo
             EventHandler h = null;
             h = (_, __) =>
             {
-                if (!wr.TryGetTarget(out var o) || !_light) return;
+                if (!wr.TryGetTarget(out var o) || !st.Pele.Claro) return;
                 if (Hover.Fonte(o.GetValue(p) as Brush) is not { } b || Ours.TryGetValue(b, out _)) return;
+                if (ThemeKit.EhFixa(b)) { st.Original.Remove(p); return; }
                 // fora da janela (página guardada) o elemento perde o estilo dele e cai no padrão do WPF, de texto preto: essa cor
                 // não é a original. Guardá-la deixava o texto preto depois de voltar ao tema escuro
                 if (st.Original.ContainsKey(p) && DependencyPropertyHelper.GetValueSource(o, p).BaseValueSource is BaseValueSource.DefaultStyle or BaseValueSource.Default) return;
@@ -297,9 +354,10 @@ namespace Utilo
                 var h = new WindowInteropHelper(w).Handle;
                 if (h == IntPtr.Zero) return;
                 var done = Framed.GetValue(w, _ => new System.Runtime.CompilerServices.StrongBox<int>());
-                if (done.Value == _version) return; // já repintada neste tema
-                if (w.IsVisible) done.Value = _version;
-                int dark = _light ? 0 : 1;
+                var pele = Da(w);
+                if (done.Value == pele.Versao) return; // já repintada neste tema
+                if (w.IsVisible) done.Value = pele.Versao;
+                int dark = pele.Claro ? 0 : 1;
                 DwmSetWindowAttribute(h, 20, ref dark, 4);
                 // o Mica/acrílico só pega o modo novo quando o tipo de fundo é aplicado de novo e a borda é redesenhada
                 // (repetir o mesmo valor não faz nada: passa por "sem fundo" e volta)
@@ -332,7 +390,7 @@ namespace Utilo
         /// </summary>
         static Action Proprio(Window w) => w.Resources.Contains("Utilo.TemaProprio") ? w.Resources["Utilo.TemaProprio"] as Action : null;
 
-        static bool IsAddonWindow(Window w) => w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast" or "AlertWindow"); // o menu da bandeja já nasce no tema
+        static bool IsAddonWindow(Window w) => w is FlyoutWindow || w != null && w.GetType().Assembly != typeof(AddonTheme).Assembly && w.GetType().Name is not ("TrayMenu" or "ScreenToast" or "AlertWindow"); // o menu da bandeja já nasce no tema
 
         // listas, calendários e dicas abertos por uma janela de extensão: cada um é uma árvore à parte, que a varredura da janela não alcança
         // (a lista ficava escura com o texto do tema claro, preto no preto). Convertidos antes do primeiro quadro
@@ -342,10 +400,32 @@ namespace Utilo
             {
                 if (fonte.RootVisual is not FrameworkElement { Parent: Popup { Child: { } filho } popup }) continue;
                 bool antigo = States.TryGetValue(filho, out var st);
-                if (!_light && !antigo || !todos && antigo && st.Version == _version) continue;
+                if (!antigo && Peles.Values.All(x => !x.Claro) || !todos && antigo && st.Version == st.Pele.Versao) continue;
                 var w = Dona(popup, filho);
-                if (IsAddonWindow(w) && Proprio(w) == null) Walk(filho);
+                if (!IsAddonWindow(w)) continue;
+                var pele = Da(w);
+                bool proprio = Proprio(w) != null;
+                if (filho is ToolTip dica) Vestir(dica, pele, proprio);
+                if (proprio) continue;
+                if (filho is FrameworkElement fe) Contornos(fe, pele);
+                if (pele.Claro || antigo) Walk(filho, pele);
             }
+        }
+
+        static readonly Dictionary<bool, Style> Dicas = new();
+
+        /// <summary>
+        /// O desenho da dica vem dos recursos do programa, já no tema do Utilo. A de uma janela de extensão usa o do escuro, que a varredura converte
+        /// junto com o texto dela, ou o do tema da janela, se ela cuida das próprias cores.
+        /// </summary>
+        static void Vestir(ToolTip dica, Pele pele, bool proprio)
+        {
+            bool claro = proprio && pele.Claro;
+            if (!Dicas.TryGetValue(claro, out var estilo))
+                Dicas[claro] = estilo = ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt", claro)?[typeof(ToolTip)] as Style;
+            if (estilo == null || dica.Style == estilo || dica.ReadLocalValue(FrameworkElement.StyleProperty) is Style s && !Dicas.ContainsValue(s)) return;
+            dica.Style = estilo;
+            dica.ApplyTemplate();
         }
 
         static Window Dona(Popup popup, UIElement filho)

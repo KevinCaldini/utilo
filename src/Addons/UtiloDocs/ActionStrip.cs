@@ -23,7 +23,7 @@ namespace Utilo.Addons.Docs
         public ActionStrip()
         {
             CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Padding = new Thickness(Tokens.Respiro);
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
 
             var arquivo = UtiloDocsTooltips.AbrirArquivo(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Abrir, "Abrir arquivo"), null, () => AbrirArquivo?.Invoke()));
             _remover = UtiloDocsTooltips.RemoverArquivo(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Tirar, "Remover arquivo", 11), null, () => RemoverArquivo?.Invoke())); ToolTipService.SetShowOnDisabled(_remover, true);

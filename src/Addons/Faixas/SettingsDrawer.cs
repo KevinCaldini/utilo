@@ -23,6 +23,8 @@ namespace Utilo.Addons.Faixas
             _v = v;
             var p = new StackPanel { Margin = new Thickness(12, 0, 12, 0) };
 
+            if (ThemeKit.PodeEscolher) { p.Children.Add(Secao("Aparência")); p.Children.Add(Cartao(Temas())); }
+
             p.Children.Add(Secao("Avanço e retorno"));
             var passos = new StackPanel { Margin = new Thickness(-10, 5, -10, -5) };
             foreach (var ms in Preferencias.Passos) passos.Children.Add(FaixasTooltips.PassoDoTempo(Opcao("Passo", Preferencias.NomeDoPasso(ms), P.PassoMs == ms, () => { P.PassoMs = ms; _v.MudouPasso(); }), ms));

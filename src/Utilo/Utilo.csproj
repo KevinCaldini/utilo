@@ -11,7 +11,7 @@
     <AssemblyName>Utilo</AssemblyName>
     <ApplicationIcon>Assets\utilo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <Product>Utilo</Product>
     <Company>Utilo</Company>
     <Description>Utilo - descubra quem está usando um arquivo</Description>
@@ -40,7 +40,10 @@
     <Compile Include="..\Addons\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
     <Compile Include="..\Addons\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Addons\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Addons\Shared\Aparencia.cs" Link="Aparencia.cs" />
+    <Compile Include="..\Addons\Shared\PecasDoPainel.cs" Link="PecasDoPainel.cs" />
     <Compile Include="..\Addons\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Addons\Shared\Bordas.cs" Link="Bordas.cs" />
     <Compile Include="..\Addons\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
     <Compile Include="..\Addons\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
     <Compile Include="..\Addons\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />

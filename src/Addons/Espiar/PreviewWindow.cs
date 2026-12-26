@@ -29,7 +29,7 @@ namespace Utilo.Addons.Espiar
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,4,12,5'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='12,4,12,5'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center' VerticalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -86,14 +86,15 @@ namespace Utilo.Addons.Espiar
   <Grid.RowDefinitions><RowDefinition Height='44'/><RowDefinition Height='*'/></Grid.RowDefinitions>
 
   <Grid x:Name='Header' Background='Transparent' Margin='14,0,8,0'>
-    <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
     <Image x:Name='SmallIcon' Width='18' Height='18' VerticalAlignment='Center' RenderOptions.BitmapScalingMode='HighQuality'/>
     <StackPanel Grid.Column='1' Orientation='Horizontal' VerticalAlignment='Center' Margin='10,0,10,1'>
       <TextBlock x:Name='NameText' FontSize='13' Foreground='#F2F2F2' TextTrimming='CharacterEllipsis'/>
       <TextBlock x:Name='InfoText' FontSize='12' Foreground='#9C9C9C' Margin='10,0,0,0' VerticalAlignment='Center'/>
     </StackPanel>
     <Button x:Name='OpenButton' Grid.Column='2' Style='{StaticResource Pill}' VerticalAlignment='Center' Margin='0,0,6,0'/>
-    <Button x:Name='CloseButton' Grid.Column='3' Style='{StaticResource Icon}' ToolTip='Fechar (Espaço)'>
+    <Border x:Name='Engrenagem' Grid.Column='3'/>
+    <Button x:Name='CloseButton' Grid.Column='4' Style='{StaticResource Icon}' ToolTip='Fechar (Espaço)'>
       <Path Width='10' Height='10' Stretch='Uniform' Data='M1,1 L11,11 M11,1 L1,11' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round'
             Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}'/>
     </Button>
@@ -101,7 +102,7 @@ namespace Utilo.Addons.Espiar
 
   <Grid x:Name='Body' Grid.Row='1'>
     <Image x:Name='Picture' Margin='12,0,12,12' Stretch='Uniform' StretchDirection='DownOnly' RenderOptions.BitmapScalingMode='HighQuality' Visibility='Collapsed'/>
-    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='8' Background='#33000000' BorderBrush='#14FFFFFF' BorderThickness='1' Visibility='Collapsed'>
+    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='8' Background='#CC1B1B1B' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Visibility='Collapsed'>
       <TextBox x:Name='TextView' IsReadOnly='True' Background='Transparent' BorderThickness='0' Foreground='#E6E6E6' Padding='10,8'
                FontFamily='Cascadia Mono, Consolas' FontSize='12.5' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Auto'
                CaretBrush='Transparent' SelectionBrush='#4CC2FF' IsUndoEnabled='False'/>
@@ -154,6 +155,7 @@ namespace Utilo.Addons.Espiar
             _open = F<Button>("OpenButton"); _textHost = F<Border>("TextHost"); _webHost = F<Border>("WebHost");
             _text = F<TextBox>("TextView"); _infoCard = F<StackPanel>("InfoCard");
             var close = F<Button>("CloseButton");
+            F<Border>("Engrenagem").Child = Aparencia.Icone(32, 14);
             _open.Click += (s, e) => OpenCurrent();
             close.Click += (s, e) => HidePreview(true);
 
@@ -207,6 +209,7 @@ namespace Utilo.Addons.Espiar
 
         public void HidePreview(bool backToExplorer)
         {
+            if (backToExplorer && Aparencia.Aberta) { Aparencia.Fechar(); return; }     // Esc e Espaço fecham primeiro a janelinha da engrenagem
             if (!IsVisible) return;
             StopWeb();
             Hide();

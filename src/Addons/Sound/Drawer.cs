@@ -24,7 +24,7 @@ namespace Utilo.Addons.Sound
         {
             _t = new TranslateTransform(_fora = esquerda ? -Largo : Largo, 0);
             Width = Largo; HorizontalAlignment = esquerda ? HorizontalAlignment.Left : HorizontalAlignment.Right; Visibility = Visibility.Collapsed;
-            Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             BorderThickness = new Thickness(esquerda ? 0 : 1, 1, esquerda ? 1 : 0, 0); CornerRadius = new CornerRadius(esquerda ? 0 : 8, esquerda ? 8 : 0, 0, 0);
             RenderTransform = _t;
         }
@@ -39,6 +39,20 @@ namespace Utilo.Addons.Sound
 
         protected static ScrollViewer Rolagem(UIElement conteudo) =>
             Kit.Estilo(new ScrollViewer { Content = conteudo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false }, "OverlayScroll");
+
+        /// <summary>O tema desta janela: Automático, Escuro ou Claro (<see cref="ThemeKit.Temas"/>), dentro de um cartão das configurações.</summary>
+        protected static StackPanel Temas()
+        {
+            var s = new StackPanel { Margin = new Thickness(-10, -5, -10, -5) };
+            foreach (var (id, nome) in ThemeKit.Temas)
+            {
+                var r = Kit.Estilo(new RadioButton { Content = nome, GroupName = "Utilo.Tema", Tag = id }, "OptionRow");
+                r.Click += (_, __) => ThemeKit.AoClicar(id);
+                s.Children.Add(r);
+            }
+            s.IsVisibleChanged += (_, __) => { foreach (RadioButton r in s.Children) r.IsChecked = Equals(r.Tag, ThemeKit.Choice); };
+            return s;
+        }
 
         /// <summary>Vai aparecer: hora de se atualizar.</summary>
         protected abstract void Abrindo();

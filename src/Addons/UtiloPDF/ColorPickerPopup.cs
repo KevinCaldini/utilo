@@ -25,7 +25,7 @@ namespace Utilo.Addons.Pdf
             _prontas = new CoresProntas(c => Escolher(CorDoBotao.Texto(c)));
             _sem = Peca.Botao("PilulaCurta", "Sem cor", "Transparente", () => Escolher(null)); _sem.Height = 26; _sem.Visibility = Peca.Se(podeSem); _sem.Margin = new Thickness(0, 0, 8, 0);
             _preto = Quadro(Colors.Black, "Preto"); _branco = Quadro(Colors.White, "Branco");
-            _amostra = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 7, 0) }; Cores.Pintar(_amostra, Border.BorderBrushProperty, Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
+            _amostra = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 7, 0) }; Cores.Pintar(_amostra, Border.BorderBrushProperty, Bordas.Destaque);
             _rgb = Kit.Botao("PilulaCurta", Kit.Fila(_amostra, Kit.Meio("RGB")), "Escolher outra cor", Abrir); _rgb.Height = 26; _rgb.Margin = new Thickness(5, 0, 0, 0);
             var linha = Kit.Fila(_sem, _preto, _branco, _rgb); linha.Margin = new Thickness(podeSem ? 0 : -2.5, 8, 0, 0);
             Children.Add(_prontas); Children.Add(linha);
@@ -52,7 +52,7 @@ namespace Utilo.Addons.Pdf
 
         void Abrir() => Suspensa.Abrir(_rgb, 332, s =>
         {
-            var previa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            var previa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 24 }; Cores.Pintar(previa, Border.BorderBrushProperty, Bordas.Janela);
             var sel = new SeletorDeCor(previa) { Height = 158 }; var de = CorDoBotao.Ler(_cor) ?? Color.FromRgb(0x17, 0x69, 0xC4);
             sel.Por(de); previa.Background = Tokens.Pincel(de);
             sel.Mudou += c => { previa.Background = Tokens.Pincel(c); Escolher(CorDoBotao.Texto(c)); };

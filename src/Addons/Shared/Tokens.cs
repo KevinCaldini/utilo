@@ -24,13 +24,13 @@ namespace Utilo.Addons
         /// <summary>DWMWCP_ROUND (8 px, com a sombra de janela do Windows): só nas janelas grandes com Mica, a pedido do Kevin.</summary>
         public const int CantosGrandes = 2;
         public const double Largura = 460;
+        /// <summary>A altura padrão, fixa, do painel da direita (a da Prévia de Dispositivos). Não depende do monitor nem do conteúdo: o que passa rola.</summary>
+        public const double AlturaDoPainel = 680;
         public const double Distancia = 12;     // da borda da área de trabalho
 
-        // ---- cartões e linhas ----
+        // ---- cartões e linhas (as bordas e os divisores ficam em Bordas.cs: acompanham a troca de tema) ----
         public static readonly Color Cartao = Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF);
-        public static readonly Color CartaoBorda = Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF);
         public static readonly Color CartaoHover = Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF);
-        public static readonly Color Divisor = Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF);
         public static readonly Color Acento = Color.FromRgb(0x4C, 0xC2, 0xFF);
         public static readonly Color AcentoHover = Color.FromRgb(0x62, 0xCB, 0xFF);
         public static readonly Color Texto = Color.FromRgb(0xF2, 0xF2, 0xF2);

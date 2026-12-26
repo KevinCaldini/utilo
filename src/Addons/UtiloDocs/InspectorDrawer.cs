@@ -43,7 +43,7 @@ namespace Utilo.Addons.Docs
             g.Children.Add(topo); g.Children.Add(Kit.Em(_palco, 0, 1));
             // o vão de 8 px até a página faz parte da largura: some junto quando o painel fecha
             _cartao = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(Tokens.Respiro, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = g };
-            Cores.Pintar(_cartao, BackgroundProperty, Tokens.Cartao); Cores.Pintar(_cartao, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(_cartao, BackgroundProperty, Tokens.Cartao); Cores.Pintar(_cartao, BorderBrushProperty, Bordas.Cartao);
             Child = _cartao;
         }
 
@@ -79,7 +79,7 @@ namespace Utilo.Addons.Docs
         {
             var s = new StackPanel(); foreach (var i in itens) s.Children.Add(i);
             var b = new Border { Child = s, CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Padding = new Thickness(12, 10, 12, 12), Margin = new Thickness(0, 0, 0, Tokens.Respiro) };
-            Cores.Pintar(b, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(b, Border.BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(b, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(b, Border.BorderBrushProperty, Bordas.Cartao);
             return b;
         }
 
@@ -108,8 +108,18 @@ namespace Utilo.Addons.Docs
                 g.Children.Add(dica == null ? r : dica(r));
             }
             var b = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = g };
-            Cores.Pintar(b, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(b, Border.BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(b, Border.BackgroundProperty, Tokens.Cartao); Cores.Pintar(b, Border.BorderBrushProperty, Bordas.Cartao);
             return b;
+        }
+
+        /// <summary>O cartão "Aparência" das configurações: o tema desta janela.</summary>
+        public static Border Aparencia()
+        {
+            var p = Partes<string>("Tema", 3, ThemeKit.AoClicar, Array.ConvertAll(ThemeKit.Temas, t => (t.Id, t.Nome, (Func<RadioButton, RadioButton>)null)));
+            p.IsVisibleChanged += (_, __) => Marcar(p, ThemeKit.Choice);
+            var c = Cartao(Titulo("Aparência"), p);
+            if (!ThemeKit.PodeEscolher) c.Visibility = Visibility.Collapsed;
+            return c;
         }
 
         public static void Marcar<T>(Border partes, T valor) { foreach (RadioButton r in ((Panel)partes.Child).Children) r.IsChecked = Equals(r.Tag, valor); }

@@ -37,7 +37,7 @@ namespace Utilo.Addons.Fotos
 
         public DrawersPanel(UtiloFotosViewModel m, LayerThumbs minis, CanvasEditor editor)
         {
-            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             Recorte = new(m); Texto = new(m, editor); Filtros_ = new(m, minis); IA = new(m, editor); Mascaras = new(m, editor); var cor = new ColorDrawer(m); var detalhe = new DetailDrawer(m);
             (Sanfona, Dentro, bool) G(string n, Dentro d, bool aberta = false, bool av = false) { Sanfona s = null; s = new Sanfona(n, aberta, d, d.Abriu, av); d.Tag = s; return (s, d, av); }
             _todas = new[] { G("Recorte e Proporção", Recorte, true), G("Texto e Censura", Texto), G("Filtros e LUTs", Filtros_), G("IA Local (Fundo e Apagador)", IA), G("Cor Avançada (HSL e Curvas)", cor, av: true), G("Detalhe e Óptica", detalhe, av: true), G("Máscaras e Pincel", Mascaras, av: true) };

@@ -79,8 +79,7 @@ namespace Utilo.Addons.Prateleira
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var headIcon = Visuals.Glyph(Visuals.ShelfGlyph, Visuals.Brush(Visuals.Teal), 16);
-            headIcon.Name = "HeadIcon"; // o Utilo troca pelo ícone colorido da extensão
+            var headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(headIcon);
             var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             title.Children.Add(new TextBlock { Text = "Prateleira", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
@@ -89,6 +88,7 @@ namespace Utilo.Addons.Prateleira
             Grid.SetColumn(title, 1);
             head.Children.Add(title);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            btns.Children.Add(Aparencia.Icone(30, 13));
             _pin = HeadButton(Visuals.PinGlyph, 13, "Fixar: não some sozinha e os itens ficam depois de arrastados", (s, e) => TogglePin());
             btns.Children.Add(_pin);
             btns.Children.Add(HeadButton(Visuals.MinGlyph, 11, "Minimizar", (s, e) => MinimizeRequested?.Invoke()));
@@ -104,7 +104,7 @@ namespace Utilo.Addons.Prateleira
 
             // ---- área de soltar ----
             _drop = new Grid { Height = 150, Margin = new Thickness(0, 0, 0, 6) };
-            _dropFrame = new Rectangle { RadiusX = 8, RadiusY = 8, StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 } };
+            _dropFrame = new Rectangle { RadiusX = 8, RadiusY = 8, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 } };
             _drop.Children.Add(_dropFrame);
             var dz = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             _dropIcon = Visuals.Glyph(Visuals.ShelfGlyph, Dim, 26);
@@ -122,7 +122,7 @@ namespace Utilo.Addons.Prateleira
             _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var dragAll = new Border
             {
-                Height = 30, CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x12), BorderBrush = Visuals.Gray(0xFF, 0x1A),
+                Height = 30, CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x12), Borda = Bordas.Cartao,
                 BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.SizeAll, ToolTip = "Arraste para levar tudo de uma vez"
             };
             var da = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
@@ -228,8 +228,7 @@ namespace Utilo.Addons.Prateleira
             bool empty = Store.Items.Count == 0;
             _drop.Visibility = empty || _dragOver ? Visibility.Visible : Visibility.Collapsed;
             _drop.Height = empty ? 150 : 76;
-            var c = _dragOver ? Visuals.Blue : Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF);
-            _dropFrame.Stroke = new SolidColorBrush(c);
+            _dropFrame.Contorno = _dragOver ? Bordas.Escolhida : Bordas.Tracejada;
             _dropFrame.Fill = _dragOver ? Visuals.Brush(Visuals.Blue, 0x1A) : Visuals.Gray(0xFF, 0x08);
             _dropIcon.Stroke = _dragOver ? Visuals.Brush(Visuals.Blue) : Dim;
             _dropIcon.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
@@ -297,9 +296,9 @@ namespace Utilo.Addons.Prateleira
         FrameworkElement Row(ShelfItem it)
         {
             var (tag, color, name, sub) = Describe(it);
-            var bd = new Border
+            var bd = new HoverBorder
             {
-                CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x0F), BorderBrush = Visuals.Gray(0xFF, 0x17),
+                AnimaBorda = true, CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x0F), Borda = Bordas.Cartao,
                 BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(10, 7, 8, 7), DataContext = it
             };
             var g = new Grid();
@@ -352,8 +351,8 @@ namespace Utilo.Addons.Prateleira
             g.Children.Add(acts);
             bd.Child = g;
 
-            bd.MouseEnter += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x18)); bd.BorderBrush = Visuals.Gray(0xFF, 0x21); acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
-            bd.MouseLeave += (s, e) => { global::Utilo.Addons.Hover.Fundo(bd, Visuals.Gray(0xFF, 0x0F)); bd.BorderBrush = Visuals.Gray(0xFF, 0x17); acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
+            bd.MouseEnter += (s, e) => { bd.Background = Visuals.Gray(0xFF, 0x18); bd.Borda = Bordas.Destaque; acts.Visibility = Visibility.Visible; when.Visibility = Visibility.Collapsed; };
+            bd.MouseLeave += (s, e) => { bd.Background = Visuals.Gray(0xFF, 0x0F); bd.Borda = Bordas.Cartao; acts.Visibility = Visibility.Collapsed; when.Visibility = Visibility.Visible; };
             bd.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 if (e.OriginalSource is DependencyObject d && PanelWindow.FindParent<Button>(d) != null) { _pressItem = null; return; }

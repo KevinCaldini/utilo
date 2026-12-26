@@ -40,11 +40,11 @@ namespace Utilo.Addons.Pdf
         public PagesPanel(UtiloPdfViewModel m, PageImages imagens)
         {
             _m = m; _imagens = imagens; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); ClipToBounds = true;
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _conta = Peca.Fraco(); _conta.VerticalAlignment = VerticalAlignment.Center; _conta.Margin = new Thickness(8, 1, 0, 0);
             var grade = Kit.Estilo(new RadioButton { Content = Kit.Glifo("\uE80A", 13), GroupName = "Utilo.Pdf.Paginas", ToolTip = "Grade", Tag = false }, "Parte"); var lista = Kit.Estilo(new RadioButton { Content = Kit.Glifo("\uE8FD", 13), GroupName = "Utilo.Pdf.Paginas", ToolTip = "Lista", Tag = true }, "Parte");
             foreach (var r in new[] { grade, lista }) r.Click += (_, __) => Modo((bool)r.Tag);
-            _modo = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = Kit.Fila(grade, lista) }; Cores.Pintar(_modo, BorderBrushProperty, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            _modo = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = Kit.Fila(grade, lista) }; Cores.Pintar(_modo, BorderBrushProperty, Bordas.Cartao);
             var mais = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Mais, 13), "Juntar outro PDF", () => Mais?.Invoke()); mais.Width = mais.Height = 30; mais.Margin = new Thickness(4, 0, 0, 0);
             var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 0);
             topo.Children.Add(new TextBlock { Text = "Páginas", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); topo.Children.Add(Kit.Em(_conta, 1)); topo.Children.Add(Kit.Em(Kit.Fila(_modo, mais), 2));
@@ -210,7 +210,7 @@ namespace Utilo.Addons.Pdf
                     var g = new Grid(); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
                     g.Children.Add(Foto); g.Children.Add(setas); g.Children.Add(Kit.Em(Nome, 0, 1));
                     // no canto da miniatura, com fundo próprio: a página pode ser branca ou preta
-                    _olho.HorizontalAlignment = HorizontalAlignment.Right; _olho.VerticalAlignment = VerticalAlignment.Top; _olho.Margin = new Thickness(2); _olho.BorderThickness = new Thickness(1); Cores.Pintar(_olho, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_olho, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)); g.Children.Add(_olho); Content = g;
+                    _olho.HorizontalAlignment = HorizontalAlignment.Right; _olho.VerticalAlignment = VerticalAlignment.Top; _olho.Margin = new Thickness(2); _olho.BorderThickness = new Thickness(1); Cores.Pintar(_olho, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_olho, BorderBrushProperty, Bordas.Janela); g.Children.Add(_olho); Content = g;
                 }
                 MouseEnter += (_, __) => DocumentPanel.Surgir(setas, dono._arrasta == null || !dono._andou); MouseLeave += (_, __) => DocumentPanel.Surgir(setas, false);
                 MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && Nome.IsMouseOver) { Nome.Editar(); e.Handled = true; } else if (!Nome.Editando) { e.Handled = true; dono.Pegar(this, e); } };

@@ -52,7 +52,7 @@ namespace Utilo.Addons.Faixas
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
             _configurar.HorizontalAlignment = HorizontalAlignment.Left; _configurar.Margin = new Thickness(12, 0, 0, 0);
-            var icone = Kit.Glifo("\uE8D6", 18); icone.Name = "HeadIcon"; icone.Width = 18;
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo Faixas", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; FaixasSettings.Touch(); _j.Fixar(sim); Janela(); });
@@ -62,7 +62,7 @@ namespace Utilo.Addons.Faixas
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, 12, 0);
             cab.Children.Add(_configurar); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
-            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- os dois cartões, com 12 px dos quatro lados e entre eles; a gaveta passa por cima ----

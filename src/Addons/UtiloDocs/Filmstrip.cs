@@ -40,7 +40,7 @@ namespace Utilo.Addons.Docs
         {
             _m = m;
             CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Padding = new Thickness(Tokens.Respiro); Visibility = Visibility.Collapsed;
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _antes = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Antes, 12), "Página anterior (seta para a esquerda)", () => _m.Andar(-1));
             _depois = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Depois, 12), "Próxima página (seta para a direita)", () => _m.Andar(1));
             _conta = Kit.Fixos(new TextBlock { FontSize = 12, MinWidth = 52, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center });

@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using Utilo.Addons;
 
 namespace Utilo
 {
@@ -121,7 +122,7 @@ namespace Utilo
             _backdrop.VerticalAlignment = VerticalAlignment.Top;
             var tint = new Border { Background = Ui.B("#D62A2A2A") };
             var sheen = new Border { Background = new LinearGradientBrush(Color.FromArgb(0x0C, 255, 255, 255), Color.FromArgb(0x00, 255, 255, 255), 90) };
-            var outline = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new LinearGradientBrush(Color.FromArgb(0x22, 255, 255, 255), Color.FromArgb(0x10, 255, 255, 255), 90), IsHitTestVisible = false };
+            var outline = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Borda = Bordas.Janela, IsHitTestVisible = false };
             var body = new Grid { Width = _w, Height = _h, Children = { _backdrop, tint, sheen, grid, outline } };
             body.Clip = new RectangleGeometry(new Rect(0, 0, _w, _h), 8, 8);
             _panel = new Border { Child = body, Width = _w, Height = _h, VerticalAlignment = VerticalAlignment.Top, RenderTransform = _slide };

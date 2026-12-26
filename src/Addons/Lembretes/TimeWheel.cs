@@ -235,7 +235,7 @@ namespace Utilo.Addons.Lembretes
         {
             CornerRadius = new CornerRadius(8);
             Background = new SolidColorBrush(Color.FromArgb(0x0F, 255, 255, 255));
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 255, 255, 255));
+            this.Borda = Bordas.Cartao;
             BorderThickness = new Thickness(1);
             Padding = new Thickness(2, 0, 2, 0);
             var row = new StackPanel { Orientation = Orientation.Horizontal };

@@ -28,7 +28,7 @@ Como fazer:
   (`ThemeKit.Load` já acrescenta o assembly sozinho nos dicionários de tema).
 - **A cor do meio do caminho** leva a transparência em conta (`Transicao`, no `HoverBorder.cs`). Nunca use a `ColorAnimation` do WPF entre um branco quase transparente e uma cor sólida: ela passa por um clarão
   (era a piscada das caixas de texto ao ganhar o foco).
-- **Hover só pelo contorno:** `HoverBorder` com `AnimaBorda="True"` anima também o `BorderBrush`, no mesmo tempo.
+- **Hover só pelo contorno:** `HoverBorder` com `AnimaBorda="True"` anima também o `BorderBrush`, no mesmo tempo (cores em "Bordas finas do Windows 11").
 - **C# (MouseEnter/MouseLeave):** nunca `x.Background = cor;`. Use `global::Utilo.Addons.Hover.Fundo(x, cor);`.
 - Implementação: `src/Addons/Shared/HoverBorder.cs` (`Hover.Duracao`, `CubicEase` EaseOut). Mude a duração só lá.
 
@@ -41,9 +41,34 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
   branco e o Conta-gotas mostra uma cor que não é a capturada.
 - **Pincel animado não é a cor original:** a `HoverBorder` e o `Hover.Fundo` guardam a cor pedida (`Hover.Fonte`), e é ela que o `AddonTheme` converte. Guardar a cor do pincel no meio do caminho deixava
   botões com o azul do tema claro depois de voltar ao escuro.
-- **Hover no C#:** passe sempre a cor do escuro; quem converte é o Utilo. Janela com tema próprio (Sound, Faixas, Docs, PDF, Fotos, Dispositivos) põe nos recursos dela `Utilo.TemaProprio` e o Utilo não mexe.
-- O tema que vale é `ThemeKit.Light` (a escolha do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
+- **Hover no C#:** passe sempre a cor do escuro; quem converte é o Utilo. Janela com tema próprio (Sound, Faixas, Docs, PDF, Fotos, Dispositivos, Brilho e Tela) põe nos recursos dela `Utilo.TemaProprio` e o Utilo não mexe.
+- O tema que vale é `ThemeKit.Light` (a escolha desta extensão ou, sem uma, a do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
 - Mudou o conversor ou uma tela, confira escuro, claro e escuro de novo: a primeira e a última imagem têm de ser iguais.
+
+## Tema e engrenagem em todo menu (obrigatório)
+
+**Todo menu, painel, janela e popup do Utilo e das extensões, novo ou existente, tem a engrenagem de Configurações, e nela o seletor de tema com as três opções, sempre nesta ordem e com estes nomes:**
+
+| Opção | O que faz |
+|---|---|
+| **Automático** | segue o Windows (`AppsUseLightTheme`, em `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`): **1 é claro, 0 é escuro**. Nunca o contrário, e muda na hora quando o Windows muda |
+| **Escuro** | sempre escuro |
+| **Claro** | sempre claro |
+
+- **Uma escolha por extensão**, valendo para todas as janelas dela (`ThemeKit.Choice`, `ThemeKit.Light`). Quem guarda é o Utilo (`Settings.TemasDasJanelas`), nunca a extensão. Escolher o mesmo que o Utilo volta a
+  segui-lo. A tela da extensão em Meus Apps mostra a mesma linha **Tema** (`LinhaDoTema`), e o tema do próprio Utilo fica nas Configurações dele.
+- **Troca com tudo aberto:** cor central por `DynamicResource` (`Utilo.Borda.*`) e o resto pelo `AddonTheme` ou pelo tema da própria janela. Nenhum texto, borda ou ícone pode ficar na cor do tema antigo, nem
+  numa lista ou janelinha aberta. O contorno de fora também conta: quando o tema da janela não é o do Utilo, o `AddonTheme.Contornos` leva as bordas certas junto.
+- **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
+  - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
+  - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos): o cartão Aparência no alto da gaveta;
+  - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
+- **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
+- **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
+- **Sem engrenagem, de propósito**, porque duram um instante ou não têm onde clicar: avisos (atualização, lembrete, prazo de nota, recado de atalho), menu do botão direito, dicas, listas suspensas, a lupa e a
+  escolha de área na tela, a Tela de Descanso e os efeitos por cima da área de trabalho. Eles seguem o tema de quem os abriu.
+- Tela nova: confira escuro, claro e escuro de novo **sem fechar a janela**, e o Automático com o Windows nos dois modos.
 
 ## Barra azul lateral: só no selecionado
 
@@ -68,6 +93,7 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
 - **Não confunda com o raio:** o canto também é 8 (veja "Cantos de 8 px"), mas é outra conta. Os 8 px daqui são distância, não curva.
 - **Hover e selecionado não mudam a conta:** a barra azul do selecionado fica por cima do cartão, sem reservar coluna; no hover só o fundo muda,
   animado e sem barra (nas gavetas e em Camadas do Utilo PDF, só o contorno).
+- **Painel da direita é 12 dos lados:** segue a Prévia de Dispositivos (veja "Painéis da direita").
 - **Onde ainda há 12:** as telas feitas antes desta regra (tabela "Simetria lateral" abaixo). Passam para 8 quando o Kevin pedir ou quando a tela
   for refeita, a tela inteira de uma vez, nunca só um lado. Tela nova nasce em 8. Referência pronta: **Utilo Docs**.
 
@@ -79,6 +105,33 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
   deslizante (2), barra de rolagem (3), barras de progresso e de nível, amostras de cor pequenas, os botões dentro de um grupo (6, por dentro do contorno de 8) e o ícone do Microfone, que imita o botão da
   barra do Windows (4).
 - **Curva dentro de curva:** quem encosta por dentro numa borda de 1 px usa 7. Raio que é dado da pessoa (objeto do PDF, moldura, aparelho) não entra na regra.
+
+## Bordas finas do Windows 11 (`Bordas`, obrigatório)
+
+Toda borda do Utilo e das extensões tem **1 px** e é quase imperceptível: branco (no escuro) ou preto (no claro) bem translúcido, nunca cinza opaco nem branco forte. As cores moram num lugar só,
+`src/Addons/Shared/Bordas.cs`, e valem para o Hub, os painéis da barra, os popups e todas as extensões. Junto com elas continuam valendo os **cantos de 8 px**, os **8 px de respiro**, o recorte
+arredondado do que rola e a **sombra zero**: a borda fina é o que separa um popup do fundo, então não compense com sombra nem com traço mais grosso.
+
+| Recurso (`Utilo.Borda.*`) | Para quê | Escuro | Claro |
+|---|---|---|---|
+| `Janela` | contorno de fora: janela, painel, menu, lista, dica, aviso, popup, pergunta | `#1AFFFFFF` | `#18000000` |
+| `Cartao` | contorno parado do que fica dentro: cartão, linha, botão, campo, etiqueta | `#12FFFFFF` | `#10000000` |
+| `Divisor` | risco entre partes | `#10FFFFFF` | `#0E000000` |
+| `Tracejada` | lugar vazio ou de soltar ("Criar dispositivo", Prateleira, Docs, Faixas) | `#2AFFFFFF` | `#28000000` |
+| `Destaque` | contorno com o mouse em cima (150 ms, ease-out) e anel em volta de uma amostra de cor | `#2CFFFFFF` | `#26000000` |
+| `Controle` | só chave, caixinha e bolinha **desligadas**: sem fundo, o contorno é tudo o que se vê delas (o mesmo do Windows) | `#8BFFFFFF` | `#72000000` |
+| `Escolhida` | selecionado, ativo e foco | `#4CC2FF` | `#005FB8` |
+
+- **XAML:** `BorderBrush="{DynamicResource Utilo.Borda.Cartao}"`, também nos gatilhos e nos estilos lidos como texto. Nunca `StaticResource` nem a cor escrita ali.
+- **C#:** `Borda = Bordas.Cartao` (contorno de um `Border`), `Risco = Bordas.Divisor` (a peça de 1 px que faz a linha) e `Contorno = Bordas.Tracejada` (traço de uma forma). Na família do Utilo Sound,
+  `Cores.Pintar(x, Border.BorderBrushProperty, Bordas.Cartao)`. Quem desenha à mão usa `Bordas.Cor(...)` e redesenha quando o tema muda.
+- **Hover que clareia o contorno:** `HoverBorder` com `AnimaBorda`, trocando de `Cartao` para `Destaque`. O pincel animado entra na leitura do valor (`HoverBorder.Ler`), nunca com `SetCurrentValue` por
+  cima do recurso: assim o WPF guardava a cor do tema antigo, e o contorno ficava preso depois de trocar o tema. O mesmo vale para fundo que vem de recurso (`FundoPorRecurso`, que o `Cores.Pintar` liga).
+- **Troca de tema:** `App.ApplyTheme` chama `Bordas.Aplicar`, que troca o dicionário nos recursos do programa; cada borda acompanha na hora. Os pincéis são `ThemeKit.Fixa`, então o `AddonTheme` não os
+  converte. Janela com tema próprio (Dispositivos, Brilho e Tela) põe `Bordas.DoTema` nos recursos dela.
+- **Ficam de fora:** o azul do escolhido, o vermelho e o amarelo de aviso, a etiqueta colorida (a cor dela em `0x2A`), o papel e os aparelhos desenhados, o que fica sempre no escuro (vidro na área de
+  trabalho, ícone da pasta das Caixas) e o risco que é desenho de ícone. Anel do escolhido numa amostra de cor pode ter 2 px.
+- Mexeu em borda: confira escuro, claro e escuro de novo, com a janela aberta. Nenhum contorno pode sobrar branco no claro nem preto no escuro.
 
 ## Respiro e recorte embaixo das listas (`RecorteArredondado`)
 
@@ -162,6 +215,27 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   título, janela de abrir arquivo), não só no `WM_NCPAINT`. Então o estilo é passageiro (`SemMoldura.Legenda`): entra logo antes de minimizar (`PanelWindow.Minimizar` ou `WM_SYSCOMMAND`) e sai 400 ms depois
   da volta. Minimize sempre por `Minimizar()`, nunca mudando o `WindowState` direto nem com `Hide`. O `SemBarraDeTitulo` ainda responde `WM_NCHITTEST` com `HTCLIENT`, `WM_NCPAINT` com 0, `WM_NCACTIVATE` com 1 sem
   chamar a `DefWindowProc`, e `WM_NCCALCSIZE` com a janela inteira. A sombra é zero: não há área de moldura e o canto do DWM é o 1 (`DONOTROUND`).
+
+## Painéis da direita: o padrão é a Prévia de Dispositivos (obrigatório)
+
+Todo painel ou popup de configurações que abre na **direita** da tela, subindo da barra, tem o mesmo tamanho, as mesmas medidas e as mesmas peças da **Prévia de
+Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs e PDF), que têm regras próprias.
+
+| O quê | Medida |
+|---|---|
+| Janela | `PanelWindow`: 460 px de largura e **altura fixa de 680** (`ShowSliding(Tokens.AlturaDoPainel)`). Nunca cresce nem encolhe com o conteúdo: o que não cabe rola, e o que sobra fica vazio. Só diminui se a tela for mais baixa que isso |
+| Cabeçalho | margem `18,14,14,6`. Tela principal: ícone da Loja, título e engrenagem à direita. Tela de dentro: seta de voltar e título, sem engrenagem |
+| Página | margem `12,0,12,24` (a principal começa com 4 em cima), estilo `OverlayScroll` com `RecorteArredondado.EmCima`: 12 px iguais dos dois lados, com ou sem barra |
+| Seção | título de 12 px seminegrito e fraco, margem `6,12,0,8`, e um cartão embaixo com tudo daquele assunto |
+| Cartão | estilo `Card`: padding `14,11,14,12`, raio 8, borda `Bordas.Cartao`, sem sombra |
+| Linha de opção | 38 px de altura mínima: ícone de 15 numa coluna de 28, texto de 13, "i" de explicação logo depois do texto e o controle na ponta direita |
+| Controles | chave; escolha lado a lado de 28 px de altura, com o escolhido em azul; botão com ícone à esquerda e o texto da ação |
+
+- **Peças prontas:** `PecasDoPainel` (`src/Addons/Shared`): `Secao`, `Cartao`, `Linha`, `Explica`, `Chave`, `Escolha` e `Botao`. Painel novo monta a tela com elas e não desenha outra versão. Extensão com
+  tema próprio põe as cores dela em `PecasDoPainel.Cor`.
+- **Explicação** fica no "i", nunca num parágrafo embaixo da opção. Texto solto só para um limite que a pessoa precisa saber antes de usar.
+- **Navegação:** entre a principal e as de dentro, o deslize de sempre. A altura não muda na troca.
+- **Já seguem:** Prévia de Dispositivos e Brilho e Tela. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -351,7 +425,7 @@ Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de for
 **Utilo PDF** (`src/Addons/UtiloPDF`, `Utilo.PDF.dll`): desenha, anota, tarja, monta formulários, organiza páginas e exporta PDF. É separado do Utilo Docs (sem OCR e sem endireitar
 foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a `InspectorDrawer`/`SignatureDialog` do Docs.
 - **Janela** (`UtiloPdfWindow`): 76 % da largura e a altura toda da área de trabalho menos o vão da `PanelWindow` em cima e embaixo, centralizada, sem redimensionar e sem Maximizar. Cantos de 8 px sem sombra
-  (veja "Sombra zero"). Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar.
+  (veja "Sombra zero"). Três colunas (documento e páginas | página | opções e gavetas) com 8 px na borda e entre os cartões. À direita do cabeçalho só Fixar, Soltar, Minimizar e Fechar; Tutorial e a engrenagem ficam à esquerda.
 - **Estado** (`PdfModels.cs`): `Estado`, `Folha` e `Item` são registros que nunca mudam. Desfazer, refazer e os rascunhos guardam referências; os bytes dos PDFs ficam uma vez só na `PdfDocumentSession`.
   "Sujo" é o atual ser outro objeto que o salvo. Posições em frações da página (0 a 1) e medidas em pontos; "px" nas Configurações é só como a tela mostra.
 - **Régua da folha** (`Folha.Regua`): um escaneado pode dizer que tem um metro de largura. Fora da faixa do A5 ao A3, o lado menor da página conta como o de um A4: é a régua da tela, das letras e das medidas
@@ -363,7 +437,7 @@ foto aqui) e do Utilo Foto. Tudo no PC: sem internet, Python ou administrador. U
   rolar (`_pedida`): era a página maior vizinha que roubava a escolha.
 - **Camadas** (`LayersPanel.cs`): a pilha de verdade da página, a de cima primeiro. Campo de formulário fica sempre por cima dos desenhos (`Folha.Faixa`), como em todo leitor de PDF.
   Cada linha traz o objeto em miniatura (`LayerPreview`): cor, borda, forma e letra de verdade, pelo mesmo `Desenho`, refeita quando algo que se vê muda. Nunca um ícone genérico por tipo.
-- **Hover pelo contorno** nos títulos das gavetas e nas linhas de Camadas: só a borda clareia (`#17FFFFFF` para `#58FFFFFF`, `HoverBorder` com `AnimaBorda="True"`). Fundo de hover ali riscava a borda. O
+- **Hover pelo contorno** nos títulos das gavetas e nas linhas de Camadas: só a borda clareia (`Bordas.Cartao` para `Bordas.Destaque`, `HoverBorder` com `AnimaBorda="True"`). Fundo de hover ali riscava a borda. O
   fundo mais claro e a barra azul são só da camada escolhida (estilo `LinhaDeCamada`).
 - **Tudo o que rola** passa por `Rolavel.De` (`ScrollPage.cs`): 8 px dos quatro lados **por dentro** da rolagem e recorte arredondado também em cima (`RecorteArredondado.EmCima`). O cabeçalho de cima da
   rolagem não tem margem de baixo: os 8 px já estão dentro.
@@ -426,22 +500,48 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
   resolução dela, não na do projeto; PNG sem perda e JPG em 95 de fábrica. EXIF e GPS são duas escolhas, e o GPS começa desligado.
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
+**Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
+centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
+- **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
+  primeiro pedido e, 8 s depois do último, solta o monitor (`DestroyPhysicalMonitors`) e acaba. Controle novo entra por `Central`, que é quem pede à fila.
+- **Entradas** (`Capacidades.cs`): só as que o monitor informa no texto de capacidades (VCP 0x60). Sem ele, um aviso discreto; nunca um botão inventado. O texto demora segundos para chegar, então fica guardado no `config.json`.
+- **Identidade da tela** (`Telas.cs`): fabricante, modelo e série do EDID, nunca `\\.\DISPLAY1`, que muda ao trocar o cabo. `WM_DISPLAYCHANGE` e a volta da suspensão refazem tudo depois de 900 ms (`Central.TelasMudaram`).
+- **Plano B** (`PorSoftware.cs`): sem DDC/CI, a rampa de cor da placa, multiplicada pela calibração que já estava lá, e um véu transparente para o que o Windows recusa (menos de 50 %) ou em HDR. Parou a extensão: volta tudo.
+  A tela do notebook usa o brilho do próprio Windows.
+- **Padrão** é o valor que o monitor tinha antes do Utilo mexer (guardado na primeira leitura), não um número fixo. Restaurar pergunta sempre.
+- **Clique no cartão** abre as configurações da tela; os controles marcam o clique como tratado. Controle novo no cartão entra dentro de `controles`.
+- **Próxima entrada e Entrada anterior** (`Central.Andar`): dois atalhos, um para cada lado, na ordem dos botões do cartão, e os dois dão a volta. Sem saber a entrada atual, o de avançar começa na
+  primeira e o de voltar na última.
+- **Atalhos** (`Atalhos.cs`): **uma combinação, uma ação só**, contando todas as telas, também as desligadas (`Atalhos.Dono`). A repetida não entra: a própria caixa mostra "Atalho já utilizado — Samsung Odyssey G5
+  (HDMI 1)" e continua gravando (`Capturador.Aviso`), nunca uma janela separada. Some com uma combinação livre; Esc e clique fora devolvem o atalho de antes. Configuração antiga com repetidos fica com o primeiro
+  (`Config.Acertar`). Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
+- **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
 | Cantos / sombra da janela | 8 px desenhados pela janela (`SemMoldura.Raio`); `Tokens.Cantos` = 1 (`DONOTROUND`): sombra zero (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
-| Cartão | fundo `#0FFFFFFF`, borda `#17FFFFFF` 1 px, raio 8, padding `14,11,14,12`, margem embaixo 6 |
+| Altura dos painéis da direita | 680 px, fixa (`Tokens.AlturaDoPainel`) |
+| Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
-| Divisor | `#14FFFFFF`, 1 px |
+| Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
-| Menus suspensos | fundo `#2C2C2C`, borda `#33FFFFFF` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
+| Menus suspensos | fundo `#2C2C2C`, borda `Bordas.Janela` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
+
+## Ícone do cabeçalho: sempre o da Loja
+
+Todo painel, janela e aviso de extensão mostra no cabeçalho **o mesmo desenho** do card da Loja e de Meus Apps. O desenho mora num lugar só: `icone`, em `extensoes/catalogo.json`.
+
+- **C#:** `PanelWindow.IconeDaLoja()`. **XAML:** `<Border x:Name="HeadIcon" Width="18" Height="18" VerticalAlignment="Center"/>`. O `AddonTheme.HeadIcons` põe o `Ui.AppIcon` da extensão ali quando a janela carrega.
+- **Nunca** desenhe de novo o ícone dentro da extensão, nem use um glifo parecido: mudou o catálogo, muda em todo lugar sozinho.
+- Painel aberto sem `HeadIcon` fica no registro ("ícone do cabeçalho: ..."). Fora da regra: o que mostra outra coisa de propósito (a pasta das Caixas, com a cor dela, e a escolha de janela do Picture-in-Picture, que não tem cabeçalho).
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
 
@@ -487,6 +587,17 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
 - **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
 
+## Atualização do Utilo (`Updater`, `AvisoDeAtualizacao`, `TelaCheia`)
+
+- **Quando procura:** 20 s depois de abrir (também na bandeja, com o Windows) e a cada hora; sem internet, tenta de novo a cada 2 minutos, cinco vezes. Só com "Atualizar sozinho" ligado. Achar **não** baixa: quem decide é a pessoa.
+- **Aviso:** cartão do próprio Utilo no canto de baixo, à direita, nunca a notificação do Windows. Sem som, sem tomar o foco, 8 px por dentro, sem sombra, e troca de tema aberto.
+- **Nunca em cima de tela cheia:** `TelaCheia.Livre()` (o estado do Windows por `SHQueryUserNotificationState` e as janelas que cobrem a tela principal). Janela maximizada comum não conta. Com um jogo aberto o
+  aviso espera; se um abre depois, ele some na hora e volta quando terminar. Aviso novo que aparece por conta própria passa por ela.
+- **Atualizar agora:** baixa com andamento, confere e abre o instalador. **Instalar depois:** baixa e confere em silêncio; o aviso daquela versão só volta um dia depois, e o "Atualizar agora" das Configurações
+  vai direto para o instalador.
+- **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
+  escrita até o Utilo fechar (`Integridade.AbrirConferido`). Não conferiu: não abre e apaga. Nunca enfraqueça nem pule uma dessas.
+
 ## Filtro de datas padrão (`FiltroDeData`)
 
 Toda tela que filtra ou escolhe datas usa `src/Addons/Shared/FiltroDeData.cs` (já no Histórico do PC e na Área de
@@ -499,7 +610,8 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 
 **Visual e componentes**
 - `PanelWindow` + tokens acima; cabeçalho com ícone e título centralizados na altura; cartões com no máximo 4 linhas de
-  descrição; hover animado; tooltips do Utilo; rolagem `SmoothWheel`; vídeo de prévia no padrão da seção de vídeos.
+  descrição; hover animado; tooltips do Utilo; rolagem `SmoothWheel`; vídeo de prévia no padrão da seção de vídeos (botão Tutorial só nas
+  extensões da tabela de lá).
 - Reaproveite os componentes: `FiltroDeData` (datas), gravador de atalho com Esc/clique fora para cancelar
   (`HotkeyKit`), `EvenPanel` para grades equilibradas (até 7 por linha), `PanelWindow`/`RenderKit` para abrir painéis.
 
@@ -580,25 +692,52 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Toda versão lançada ganha notas de atualização (corrigido, adicionado, visual) no histórico do app (`CHANGELOG.md`) e no GitHub.
 - Entrega de teste: instalador `.exe` (`./build.sh --teste NOME.exe`) na pasta Downloads do Kevin.
 
-## Vídeos de prévia dentro do app (cards e cabeçalho da extensão)
+## Vídeos de prévia da Loja (cards, carrossel e cabeçalho da extensão)
 
-> Escopo: vale **só** para os vídeos curtos de prévia que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho
-> da tela da extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para vídeos externos de redes sociais,
-> que seguem outro formato.
+> Escopo: vale **só** para os vídeos curtos que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho da tela da
+> extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para os vídeos de redes sociais e de divulgação, que
+> seguem outro formato.
 
-- **Só depois do ok do Kevin:** vídeo de prévia e tutorial são os últimos a ser feitos, e só quando o Kevin disser que o app está estável. Até lá a extensão sai sem eles: o card
-  mostra o ícone, e o Tutorial avisa que o vídeo não está disponível.
-- Direto ao ponto: o vídeo já começa mostrando a função principal da extensão. Nada de abrir menus, telas de
-  configurações ou painéis de opções antes (a não ser que o painel seja a própria função).
-- Mostrar só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo.
-- Enquadramento igual em todos: área de trabalho 1280x720 renderizada por `tools/videos/cenas.html` (`node render.js <cena>
+- **Só depois do ok do Kevin:** prévia e tutorial são os últimos a ser feitos, quando ele disser que o app está estável (ou pedir). Até lá a extensão
+  sai sem eles: o card mostra o ícone e o botão Tutorial nem aparece.
+- Direto ao ponto: o vídeo já começa mostrando a função principal. Nada de abrir menus, configurações ou painéis de opções antes, a não ser que o
+  painel seja a própria função (o do Clima na Tela, por exemplo).
+- Só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo, em português natural. Visual escuro do Windows 11.
+- Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
-- Ritmo: de 4 a 10 s, pensado para repetir em loop (termina num estado parecido com o do começo). Arquivo compacto
-  (de preferência abaixo de ~350 KB).
-- Exceção: `sound-tutorial.mp4` (tutorial aberto pelo botão Tutorial do Utilo Sound) tem 1280x720, música calma e sem narração, texto na tela
-  no tempo de uma leitura calma e a tela flutuando de leve. Cena em `tools/videos/tutorial-sound.js`, música em `tutorial-sound.py`.
+- Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
+- **Docs, PDF, Fotos e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+  começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
+- Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
-- Reprodução sob demanda: o vídeo só carrega e toca quando o card/tela está visível (nunca todos ao mesmo tempo).
+- **Topo das configurações:** a faixa é mais larga que 16:9 e corta o vídeo pelo alto. Se o principal fica embaixo (a neve na barra do Clima, os widgets da Tela de Descanso), diga em
+  `ConfigView` quanto do fim fica de fora (`Enquadrar`) e confira nas duas larguras da janela.
+- **Quem toca é sempre a `VideoDePrevia`** (`src/Utilo/VideoDePrevia.cs`), nunca um `MediaElement` solto: `Tocar()` abre o arquivo só na hora e `Soltar()` para, fecha e
+  solta o decodificador, com a capa de volta no lugar. Um vídeo por vez: no carrossel, só o card do meio; nos cards, só o que está sob o mouse ou aberto. Trocar de
+  aba, sair da tela, minimizar ou esconder o Utilo solta. Pausar não basta: o decodificador e a memória dele continuam presos.
+
+## Vídeos de tutorial (botão Tutorial)
+
+- **Sem narração.** Só texto na tela e uma música calma e baixa, composta por código (`tools/videos/tutorial-musica.py` e `tutorial-sound.py`), diferente em cada tutorial.
+- **Uma ideia por capítulo:** título curto e uma ou duas frases em português natural, com as palavras que estão nos botões. O que se explica fica claro e o resto escurece.
+- **Tempo de leitura:** `máximo(6 s, letras / 15 + 2,4 s)`, contando título e texto. Ninguém pode precisar pausar para ler. Texto novo não muda essa conta: divida o capítulo.
+- **Moldura flutuando:** a janela sobe e desce de leve (6 px, volta de 5,2 s) durante a leitura, com o mesmo fundo dos outros vídeos.
+- **Telas de verdade:** as imagens saem do próprio programa em 2x, com o lugar de cada botão num `.json`; nada de tela redesenhada à mão. O roteiro fica em
+  `tools/videos/tutorial-<id>.js`, o motor em `tutorial-telas.js`, e a gravação em `node render-tutorial.js tutorial_<id> <telas> <quadros> 30`. O do Sound é mais antigo e tem a cena desenhada
+  (`tutorial-sound.js`). Exemplos só com dados inventados, fotos livres e nenhuma pessoa real.
+- **Arquivo:** `installer/tutoriais/<id>-tutorial.mp4`, 1280x720, 30 fps, H.264 CRF 28, yuv420p, AAC 128 kb/s, `+faststart`, música por volta de −20 LUFS. Vai no **pacote da extensão**, ao lado da
+  DLL (`None Include` no `.csproj`): só baixa quem usa o app, e o instalador do Utilo não cresce. O do Sound é o único que continua em `installer/videos`, com o Utilo, porque é onde as
+  versões já instaladas o procuram.
+- **Botão só onde precisa** (`Tutorial.Botao`, `src/Addons/Sound/Tutorial.cs`): ele só aparece se o arquivo existir, então não há botão morto. `Tutorial.Soltar` para, fecha e solta o vídeo ao
+  sair dele, com Esc e quando a janela se esconde. Nada é aberto no início do Windows.
+
+| Tem Tutorial | Não tem, de propósito |
+|---|---|
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+
+- **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
+  mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.
+- Mudou uma tela que aparece num tutorial: o vídeo daquele app precisa ser refeito.
 
 ## Model & Effort Advisory
 

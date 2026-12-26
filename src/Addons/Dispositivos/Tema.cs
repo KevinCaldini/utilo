@@ -19,17 +19,30 @@ namespace Utilo.Addons.Dispositivos
         static Dispatcher _ui;
         static bool _era;
         static ResourceDictionary _dark, _light;
+        static readonly ResourceDictionary _bordas = new();   // nas janelas todas; por dentro, só o dicionário do tema da vez
 
         public static event Action Mudou;
 
-        public static string Escolha => Settings.Current.Tema;
+        /// <summary>Quem guarda a escolha é o Utilo, como nas outras extensões. Num Utilo antigo, o arquivo daqui.</summary>
+        public static string Escolha => ThemeKit.PodeEscolher ? ThemeKit.Choice : Settings.Current.Tema;
         public static bool Light => Escolha == "claro" || (Escolha == "auto" && ThemeKit.Light);
 
         public static void Start()
         {
             _ui = Dispatcher.CurrentDispatcher;
+            PecasDoPainel.Cor = (escuro, claro) => claro == null ? B(escuro) : B(escuro, claro);
+            Trazer();
             _era = Light;
             SystemEvents.UserPreferenceChanged += OnPref;
+        }
+
+        /// <summary>Quem já tinha escolhido Claro ou Escuro aqui, antes de o Utilo guardar por extensão, continua com ele.</summary>
+        static void Trazer()
+        {
+            if (!ThemeKit.PodeEscolher || Settings.Current.Tema == "auto") return;
+            ThemeKit.Escolher(Settings.Current.Tema);
+            Settings.Current.Tema = "auto";
+            Settings.Touch();
         }
 
         public static void Stop()
@@ -40,11 +53,14 @@ namespace Utilo.Addons.Dispositivos
 
         public static void Escolher(string tema)
         {
-            if (Settings.Current.Tema == tema) return;
-            Settings.Current.Tema = tema;
-            Settings.Touch();
+            if (Escolha == tema) return;
+            if (ThemeKit.PodeEscolher) ThemeKit.Escolher(tema);
+            else { Settings.Current.Tema = tema; Settings.Touch(); }
             Conferir();
         }
+
+        /// <summary>A escolha pelo seletor: a troca refaz a tela em que ele está, então só depois do clique.</summary>
+        public static void AoClicar(string tema) => _ui.BeginInvoke(new Action(() => Escolher(tema)));
 
         /// <summary>Troca tudo na hora se o tema que vale agora é outro (escolha daqui, do Utilo ou do Windows).</summary>
         static void Conferir()
@@ -52,6 +68,7 @@ namespace Utilo.Addons.Dispositivos
             bool now = Light;
             if (now == _era) return;
             _era = now;
+            if (_bordas.MergedDictionaries.Count > 0) _bordas.MergedDictionaries[0] = Bordas.DoTema(now);
             Mudou?.Invoke();
         }
 
@@ -59,7 +76,14 @@ namespace Utilo.Addons.Dispositivos
         /// A janela já nasce nas cores do tema: o Utilo não converte as cores dela e chama aqui quando o tema dele muda. Sem isto o
         /// painel era convertido duas vezes quando o tema do Utilo não era o do Windows: texto escuro no fundo escuro.
         /// </summary>
-        public static void Propria(Window w) => w.Resources["Utilo.TemaProprio"] = new Action(Conferir);
+        public static void Propria(Window w)
+        {
+            Conferir();     // o tema pode ter mudado sem nenhuma janela daqui para avisar
+            w.Resources["Utilo.TemaProprio"] = new Action(Conferir);
+            // as bordas também são as do tema daqui, que pode não ser o do Utilo
+            if (_bordas.MergedDictionaries.Count == 0) _bordas.MergedDictionaries.Add(Bordas.DoTema(Light));
+            w.Resources.MergedDictionaries.Add(_bordas);
+        }
 
         // tema do Windows mudou: no automático, troca tudo na hora (sem reiniciar o Utilo)
         static void OnPref(object s, UserPreferenceChangedEventArgs e)
@@ -95,7 +119,7 @@ namespace Utilo.Addons.Dispositivos
             try
             {
                 // ThemeKit.Load diz em qual assembly está a HoverBorder (lido como texto, o XAML não sabe sozinho)
-                d = ThemeKit.Load(typeof(Tema).Assembly, "Theme.xaml.txt");
+                d = ThemeKit.Load(typeof(Tema).Assembly, "Theme.xaml.txt", light);
             }
             catch (Exception ex) { Shell.Log("estilos: " + ex.Message); }
             d ??= new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Dispositivos;component/Theme.xaml") };
@@ -108,7 +132,7 @@ namespace Utilo.Addons.Dispositivos
     sealed class Pal
     {
         public readonly Color Bezel, Bezel2, Edge, Side;
-        public readonly Brush Handle, Hot, BtnBg, BtnLine, BtnFg, PillBg, PillFg, Base, Groove;
+        public readonly Brush Handle, Hot, BtnBg, BtnFg, PillBg, PillFg, Base, Groove;
 
         public Pal(bool light)
         {
@@ -118,7 +142,7 @@ namespace Utilo.Addons.Dispositivos
             {
                 Bezel = H("#E9EBEF"); Bezel2 = H("#D9DCE2"); Edge = H("#C9CDD4"); Side = H("#C3C7CE");
                 Handle = S("#73000000"); Hot = S("#005FB8");
-                BtnBg = S("#F7FFFFFF"); BtnLine = S("#1F000000"); BtnFg = S("#1B1B1B");
+                BtnBg = S("#F7FFFFFF"); BtnFg = S("#1B1B1B");
                 PillBg = S("#F5FFFFFF"); PillFg = S("#404040");
                 Base = S("#D5D8DE"); Groove = S("#BFC3CA");
             }
@@ -126,7 +150,7 @@ namespace Utilo.Addons.Dispositivos
             {
                 Bezel = H("#1D1E22"); Bezel2 = H("#141518"); Edge = H("#34363C"); Side = H("#2A2C31");
                 Handle = S("#8CFFFFFF"); Hot = S("#4CC2FF");
-                BtnBg = S("#F02C2E34"); BtnLine = S("#26FFFFFF"); BtnFg = S("#F2F2F2");
+                BtnBg = S("#F02C2E34"); BtnFg = S("#F2F2F2");
                 PillBg = S("#F0202124"); PillFg = S("#C8C8C8");
                 Base = S("#2B2D32"); Groove = S("#1E1F23");
             }

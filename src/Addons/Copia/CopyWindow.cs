@@ -26,7 +26,7 @@ namespace Utilo.Addons.Copia
       <Setter Property='Cursor' Value='Hand'/><Setter Property='Focusable' Value='False'/><Setter Property='MinWidth' Value='96'/>
       <Setter Property='Template'><Setter.Value>
         <ControlTemplate TargetType='Button'>
-          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='#12FFFFFF' BorderThickness='1' Padding='12,5,12,6'>
+          <u:HoverBorder x:Name='Bd' CornerRadius='8' Background='#14FFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='12,5,12,6'>
             <ContentPresenter TextElement.Foreground='#F2F2F2' TextElement.FontSize='12' HorizontalAlignment='Center'/>
           </u:HoverBorder>
           <ControlTemplate.Triggers>
@@ -63,11 +63,17 @@ namespace Utilo.Addons.Copia
     </Style>
   </Grid.Resources>
   <StackPanel>
-    <TextBlock x:Name='Title' FontSize='14' FontWeight='SemiBold' Foreground='#F2F2F2' TextTrimming='CharacterEllipsis'/>
-    <TextBlock x:Name='Sub' FontSize='12' Foreground='#A8A8A8' Margin='0,3,0,0' TextTrimming='CharacterEllipsis'/>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock x:Name='Title' FontSize='14' FontWeight='SemiBold' Foreground='#F2F2F2' TextTrimming='CharacterEllipsis'/>
+        <TextBlock x:Name='Sub' FontSize='12' Foreground='#A8A8A8' Margin='0,3,0,0' TextTrimming='CharacterEllipsis'/>
+      </StackPanel>
+      <Border x:Name='Engrenagem' Grid.Column='1' VerticalAlignment='Top' Margin='8,-5,-6,0'/>
+    </Grid>
 
     <!-- arquivos que já existem -->
-    <Border x:Name='ConflictBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Padding='14,11,14,12' Margin='0,14,0,0' Visibility='Collapsed'>
+    <Border x:Name='ConflictBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='14,11,14,12' Margin='0,14,0,0' Visibility='Collapsed'>
       <StackPanel>
         <TextBlock x:Name='ConflictText' FontSize='13' Foreground='#F2F2F2' TextWrapping='Wrap'/>
         <WrapPanel Margin='0,10,0,0'>
@@ -93,7 +99,7 @@ namespace Utilo.Addons.Copia
     </StackPanel>
 
     <!-- erros -->
-    <Border x:Name='ErrorBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='#14FFFFFF' BorderThickness='1' Margin='0,12,0,0' Visibility='Collapsed'>
+    <Border x:Name='ErrorBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Margin='0,12,0,0' Visibility='Collapsed'>
       <ScrollViewer MaxHeight='160' VerticalScrollBarVisibility='Auto'>
         <StackPanel x:Name='ErrorList' Margin='12,8,12,8'/>
       </ScrollViewer>
@@ -135,6 +141,9 @@ namespace Utilo.Addons.Copia
             _root = (Grid)XamlReader.Parse(Ui);
             Content = _root;
             _root.Opacity = 0;
+            var engrenagem = Utilo.Addons.Aparencia.Icone();
+            WindowChrome.SetIsHitTestVisibleInChrome(engrenagem, true);
+            F<Border>("Engrenagem").Child = engrenagem;
             ContentRendered += (_, __) => Appear();
             foreach (var n in new[] { "Replace", "Skip", "Both", "OpenDest", "Retry", "PauseBtn", "CancelBtn" })
                 WindowChrome.SetIsHitTestVisibleInChrome(F<Button>(n), true);

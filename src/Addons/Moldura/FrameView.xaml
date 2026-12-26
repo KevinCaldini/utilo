@@ -41,7 +41,7 @@
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
                                                     <Grid>
-                                                        <Ellipse Fill="#454545" Stroke="#505050" StrokeThickness="1"/>
+                                                        <Ellipse Fill="#454545" Stroke="{DynamicResource Utilo.Borda.Cartao}" StrokeThickness="1"/>
                                                         <Ellipse x:Name="Dot" Width="10" Height="10" Fill="#4CC2FF"/>
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
@@ -78,15 +78,13 @@
         </Grid.RowDefinitions>
 
         <!-- cabeçalho -->
-        <Grid Margin="18,14,14,10" MinHeight="28">
+        <Grid x:Name="Topo" Margin="18,14,14,10" MinHeight="28">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Path x:Name="HeadIcon" Width="18" Height="18" Stretch="Uniform" Stroke="#E6E6E6" StrokeThickness="1.4" VerticalAlignment="Center"
-                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  Data="M4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V13.5 A2,2 0 0 1 15.5,15.5 H4.5 A2,2 0 0 1 2.5,13.5 V4.5 A2,2 0 0 1 4.5,2.5 Z M7.5,5 H12.5 A2.5,2.5 0 0 1 15,7.5 V10.5 A2.5,2.5 0 0 1 12.5,13 H7.5 A2.5,2.5 0 0 1 5,10.5 V7.5 A2.5,2.5 0 0 1 7.5,5 Z M7,18 H13"/>
+            <Border x:Name="HeadIcon" Width="18" Height="18" VerticalAlignment="Center"/>
             <Button x:Name="BackButton" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="-6,-4,-4,-4" Click="OnBack" ToolTip="Voltar" Visibility="Collapsed">
                 <Path Width="12" Height="12" Stretch="Uniform" Data="M9,2 L3,8 L9,14 M3,8 H16"
                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"
@@ -110,8 +108,18 @@
                             <TextBlock x:Name="ThickText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider x:Name="ThickSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" Margin="0,8,0,0" ValueChanged="OnThick"/>
-                        <StackPanel x:Name="SideBox" Visibility="Collapsed">
-                            <StackPanel Margin="0,10,0,0">
+                        <!-- dois por linha: o nome e o valor em cima, o controle logo embaixo -->
+                        <Grid x:Name="SideBox" Visibility="Collapsed" Margin="0,8,0,-6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel>
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="None" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M0.7,1 H11.3"/>
@@ -119,9 +127,9 @@
                                     </StackPanel>
                                     <TextBlock x:Name="TopText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="TopSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" Margin="0,4,0,0" ValueChanged="OnSide"/>
+                                <Slider x:Name="TopSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" ValueChanged="OnSide"/>
                             </StackPanel>
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Grid.Column="2">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="None" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M0.7,11 H11.3"/>
@@ -129,9 +137,9 @@
                                     </StackPanel>
                                     <TextBlock x:Name="BottomText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="BottomSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" Margin="0,4,0,0" ValueChanged="OnSide"/>
+                                <Slider x:Name="BottomSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" ValueChanged="OnSide"/>
                             </StackPanel>
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Grid.Row="1" Margin="0,4,0,0">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="None" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M1,0.7 V11.3"/>
@@ -139,9 +147,9 @@
                                     </StackPanel>
                                     <TextBlock x:Name="LeftText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="LeftSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" Margin="0,4,0,0" ValueChanged="OnSide"/>
+                                <Slider x:Name="LeftSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" ValueChanged="OnSide"/>
                             </StackPanel>
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,4,0,0">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="None" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M11,0.7 V11.3"/>
@@ -149,10 +157,10 @@
                                     </StackPanel>
                                     <TextBlock x:Name="RightText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="RightSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" Margin="0,4,0,0" ValueChanged="OnSide"/>
+                                <Slider x:Name="RightSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="40" ValueChanged="OnSide"/>
                             </StackPanel>
-                        </StackPanel>
-                        <Border Height="1" Background="#14FFFFFF" Margin="0,12,0,10"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource Utilo.Borda.Divisor}" Margin="0,12,0,10"/>
                         <Grid>
                             <TextBlock Text="Mesma espessura nos 4 lados" FontSize="13" VerticalAlignment="Center"/>
                             <CheckBox x:Name="SideLink" Style="{StaticResource Switch}" HorizontalAlignment="Right" Checked="OnSideLink" Unchecked="OnSideLink"/>
@@ -166,8 +174,18 @@
                             <TextBlock x:Name="RadiusText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider x:Name="RadiusSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" Margin="0,8,0,0" ValueChanged="OnRadius"/>
-                        <StackPanel x:Name="CornerBox" Visibility="Collapsed">
-                            <StackPanel Margin="0,10,0,0">
+                        <!-- dois por linha: o nome e o valor em cima, o controle logo embaixo -->
+                        <Grid x:Name="CornerBox" Visibility="Collapsed" Margin="0,8,0,-6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel>
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="Uniform" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M1,11 V5 A4,4 0 0 1 5,1 H11"/>
@@ -175,9 +193,9 @@
                                     </StackPanel>
                                     <TextBlock x:Name="TLText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="TLSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" Margin="0,4,0,0" ValueChanged="OnCorner"/>
+                                <Slider x:Name="TLSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" ValueChanged="OnCorner"/>
                             </StackPanel>
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Grid.Column="2">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="Uniform" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M1,1 H7 A4,4 0 0 1 11,5 V11"/>
@@ -185,9 +203,9 @@
                                     </StackPanel>
                                     <TextBlock x:Name="TRText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="TRSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" Margin="0,4,0,0" ValueChanged="OnCorner"/>
+                                <Slider x:Name="TRSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" ValueChanged="OnCorner"/>
                             </StackPanel>
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Grid.Row="1" Margin="0,4,0,0">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="Uniform" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M1,1 V7 A4,4 0 0 0 5,11 H11"/>
@@ -195,9 +213,9 @@
                                     </StackPanel>
                                     <TextBlock x:Name="BLText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="BLSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" Margin="0,4,0,0" ValueChanged="OnCorner"/>
+                                <Slider x:Name="BLSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" ValueChanged="OnCorner"/>
                             </StackPanel>
-                            <StackPanel Margin="0,10,0,0">
+                            <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,4,0,0">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="12" Height="12" Stretch="Uniform" Stroke="#9BDCFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="2,0,10,0" Data="M11,1 V7 A4,4 0 0 1 7,11 H1"/>
@@ -205,10 +223,10 @@
                                     </StackPanel>
                                     <TextBlock x:Name="BRText" HorizontalAlignment="Right" FontSize="12.5" Foreground="#C8C8C8" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="BRSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" Margin="0,4,0,0" ValueChanged="OnCorner"/>
+                                <Slider x:Name="BRSlider" Style="{StaticResource Slider}" Minimum="0" Maximum="48" ValueChanged="OnCorner"/>
                             </StackPanel>
-                        </StackPanel>
-                        <Border Height="1" Background="#14FFFFFF" Margin="0,12,0,10"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource Utilo.Borda.Divisor}" Margin="0,12,0,10"/>
                         <Grid>
                             <TextBlock Text="Mesmo raio nos 4 cantos" FontSize="13" VerticalAlignment="Center"/>
                             <CheckBox x:Name="LinkSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" Checked="OnLink" Unchecked="OnLink"/>
@@ -221,7 +239,7 @@
                     <StackPanel>
                         <RadioButton x:Name="StyleMica" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="mica">
                             <StackPanel Orientation="Horizontal">
-                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" BorderBrush="#40808080" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                             <GradientStop Color="#3A4250" Offset="0"/>
@@ -236,20 +254,20 @@
                         </RadioButton>
                         <RadioButton x:Name="StyleBlack" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="preto">
                             <StackPanel Orientation="Horizontal">
-                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="#181A1F" BorderBrush="#40808080" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="#181A1F" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Preto" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="StyleWhite" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="branco">
                             <StackPanel Orientation="Horizontal">
-                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="White" BorderBrush="#40808080" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <Border Tag="cor-fixa" Width="18" Height="18" CornerRadius="5" Background="White" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Branco" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="StyleClear" GroupName="estilo" Style="{StaticResource Option}" Checked="OnStyle" Tag="transparente" Margin="0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <Border CornerRadius="5" BorderBrush="#80FFFFFF" BorderThickness="1" Background="Transparent"/>
+                                    <Border CornerRadius="5" BorderBrush="{DynamicResource Utilo.Borda.Destaque}" BorderThickness="1" Background="Transparent"/>
                                     <Path Data="M5,13 L13,5" Stroke="#80FFFFFF" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                 </Grid>
                                 <TextBlock Text="Transparente" VerticalAlignment="Center"/>
@@ -263,13 +281,17 @@
                     <StackPanel>
                         <RadioButton x:Name="ScopeDesktop" GroupName="onde" Style="{StaticResource Option}" Checked="OnScope" Tag="desktop">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="#4CC2FF" Width="18" Margin="0,0,12,0" VerticalAlignment="Center" TextAlignment="Center"/>
+                                <!-- o monitor só com o papel de parede, sem janela -->
+                                <Path Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" Stroke="#4CC2FF" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Data="M3,2.6 H15 A1.4,1.4 0 0 1 16.4,4 V11.4 A1.4,1.4 0 0 1 15,12.8 H3 A1.4,1.4 0 0 1 1.6,11.4 V4 A1.4,1.4 0 0 1 3,2.6 Z M9,12.8 V15.6 M6,15.6 H12 M3.9,10.7 L7,7.2 L9.7,10.2 L11.5,8.4 L14.1,10.7 M12.5,5.5 V5.6"/>
                                 <TextBlock Text="Só na área de trabalho" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ScopeWindows" GroupName="onde" Style="{StaticResource Option}" Checked="OnScope" Tag="janelas" Margin="0">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE739;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="#A78BFA" Width="18" Margin="0,0,12,0" VerticalAlignment="Center" TextAlignment="Center"/>
+                                <!-- a janela com a barra de título, abrindo para os cantos -->
+                                <Path Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" Stroke="#A78BFA" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Data="M3.6,2.4 H14.4 A2,2 0 0 1 16.4,4.4 V13.6 A2,2 0 0 1 14.4,15.6 H3.6 A2,2 0 0 1 1.6,13.6 V4.4 A2,2 0 0 1 3.6,2.4 Z M1.6,6 H16.4 M10.2,8.4 H13.6 V11.8 M13.4,8.6 L10.7,11.3 M7.8,13.2 H4.4 V9.8 M4.6,13 L7.3,10.3"/>
                                 <TextBlock Text="Também sobre janelas maximizadas" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>

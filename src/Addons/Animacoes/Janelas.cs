@@ -333,7 +333,7 @@ namespace Utilo.Addons.Animacoes
             using (var dc = dv.RenderOpen())
             {
                 var bg = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
-                dc.DrawRoundedRectangle(bg, new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1), new Rect(0.5, 0.5, w - 1, h - 1), 8, 8);
+                dc.DrawRoundedRectangle(bg, new Pen(new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), 1), new Rect(0.5, 0.5, w - 1, h - 1), 8, 8);
                 var ui = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
                 var icons = new Typeface(new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
                 var fg = new SolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xE6));

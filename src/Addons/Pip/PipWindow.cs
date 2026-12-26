@@ -54,7 +54,7 @@ namespace Utilo.Addons.Pip
             MouseUp += OnMouseUp;
             MouseMove += (_, __) => { if (_interactive && (DateTime.Now - _lastMove).TotalMilliseconds > 25) { _lastMove = DateTime.Now; Forward(0x200, Keys()); } };
             MouseWheel += (_, e) => { if (_interactive) ForwardWheel(e.Delta); };
-            KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+            KeyDown += (_, e) => { if (e.Key == Key.Escape && !Aparencia.Aberta) Close(); };
             _watch.Tick += (_, __) => Watch();
         }
 
@@ -128,7 +128,7 @@ namespace Utilo.Addons.Pip
             // barrinha: aparece com o mouse em cima do PiP
             Native.GetCursorPos(out var cp);
             Native.GetWindowRect(Handle, out var r);
-            bool inside = cp.X >= r.L && cp.X < r.R && cp.Y >= r.T && cp.Y < r.B;
+            bool inside = cp.X >= r.L && cp.X < r.R && cp.Y >= r.T && cp.Y < r.B || Aparencia.Aberta;     // a janelinha da engrenagem sai por baixo da barra
             if (inside) { _outside = DateTime.MaxValue; ShowBar(true); }
             else if (_outside == DateTime.MaxValue) _outside = DateTime.Now;
             else if ((DateTime.Now - _outside).TotalMilliseconds > 350) ShowBar(false);
@@ -260,7 +260,7 @@ namespace Utilo.Addons.Pip
             grip.Cursor = Cursors.SizeAll;
             grip.MouseLeftButtonDown += (_, e) => { Native.ReleaseCapture(); Native.SendMessage(Handle, 0xA1, new IntPtr(2), IntPtr.Zero); e.Handled = true; };
             row.Children.Add(grip);
-            row.Children.Add(new Border { Width = 1, Height = 16, Background = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)), Margin = new Thickness(4, 0, 4, 0) });
+            row.Children.Add(new Border { Width = 1, Height = 16, Risco = Bordas.Divisor, Margin = new Thickness(4, 0, 4, 0) });
             var pointer = new System.Windows.Shapes.Path { Data = Geometry.Parse(Pointer), Stroke = Brushes.White, StrokeThickness = 1.4, StrokeLineJoin = PenLineJoin.Round, Width = 20, Height = 20 };
             _toggle = BarButton(new Viewbox { Width = 15, Height = 15, Child = new Canvas { Width = 20, Height = 20, Children = { pointer } } }, "Cliques vão para a janela original", () =>
             {
@@ -274,12 +274,15 @@ namespace Utilo.Addons.Pip
                 if (Native.IsIconic(_src)) Native.ShowWindow(_src, 9);
                 Native.SetForegroundWindow(_src);
             }));
+            Border engrenagem = null;
+            engrenagem = BarButton(new TextBlock { Text = "\uE713", FontFamily = IconFont, FontSize = 14 }, "Configurações", () => Aparencia.Abrir(engrenagem));
+            row.Children.Add(engrenagem);
             var close = BarButton(new TextBlock { Text = "", FontFamily = IconFont, FontSize = 12 }, "Fechar", Close);
             row.Children.Add(close);
             var pill = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)), CornerRadius = new CornerRadius(8), Padding = new Thickness(4),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1), Child = row,
+                Borda = Bordas.Janela, BorderThickness = new Thickness(1), Child = row,
                 Margin = new Thickness(8)
             };
             _bar = new Window

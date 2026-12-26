@@ -58,13 +58,11 @@ namespace Utilo.Addons.Docs
             // ---- cabeçalho: tutorial e engrenagem | ícone e nome | botões da janela ----
             var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent;
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
-            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
-            var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do Utilo Docs", () => Ajudar(true));
-            ((FrameworkElement)ajuda.Content).Height = 30;
+            var ajuda = Tutorial.Botao("Utilo Docs", "docs-tutorial.mp4", () => Ajudar(true));
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", Gaveta);
-            _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); _configurar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); ajuda.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             var esquerda = Kit.Fila(ajuda, _configurar); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var icone = Kit.Glifo("\uE8A5", 18); icone.Name = "HeadIcon"; icone.Width = 18;
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo Docs", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; UtiloDocsSettings.Touch(); _j.Fixar(sim); Janela(); });
@@ -74,7 +72,7 @@ namespace Utilo.Addons.Docs
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
-            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- os cartões, com 8 px dos quatro lados e entre eles; a gaveta passa por cima ----
@@ -164,7 +162,8 @@ namespace Utilo.Addons.Docs
             Suspensa.Fechar(); Espaco(false);
             _vista.Original.Desistir(); _vista.Resultado.Desistir();
             if (_configuracoes.Aberta) Gaveta(false);
-            Ajudar(false); _pergunta?.Sair(null);
+            if (_tutorial is { } t) { _tutorial = null; t.Soltar(); Children.Remove(t); }
+            _pergunta?.Sair(null);
             _linha.Parar(); _vista.Parar(); _tira.Parar(); SignatureService.SoltarImagens();
             GC.Collect(2, GCCollectionMode.Optimized, false);
         }

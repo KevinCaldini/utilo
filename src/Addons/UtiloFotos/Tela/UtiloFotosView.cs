@@ -38,15 +38,15 @@ namespace Utilo.Addons.Fotos
             // ---- cabeçalho: modo, tutorial e engrenagem | ícone e nome | botões da janela ----
             var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent; cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _avancado = Dicas.Avancado(Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center }, "ChaveDeModo")); _avancado.Click += (_, __) => { P.Avancado = _avancado.IsChecked == true; UtiloFotosSettings.Touch(); Modo(); };
-            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0); var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Assistir ao tutorial em vídeo do Utilo Fotos", () => Ajudar(true));
+            var ajuda = Tutorial.Botao("Utilo Fotos", "fotos-tutorial.mp4", () => Ajudar(true));
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", Gaveta); _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
             var esquerda = Kit.Fila(_avancado, ajuda, _configurar); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); ajuda.Margin = _configurar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var icone = Cores.Pintar(Kit.Glifo("\uEB9F", 18), TextBlock.ForegroundProperty, Tokens.Acento); icone.Name = "HeadIcon"; icone.Width = 18; var titulo = Kit.Texto("Utilo Fotos", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
+            var icone = PanelWindow.IconeDaLoja(); var titulo = Kit.Texto("Utilo Fotos", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; UtiloFotosSettings.Touch(); _j.Fixar(sim); Janela(); }); _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
             var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", FecharJanela));
             for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0); direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0); cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
             // a janela é transparente nos cantos: o que chega até eles acompanha a curva
-            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)); Children.Add(Cores.Pintar(new Border { Child = faixa, CornerRadius = new CornerRadius(8, 8, 0, 0) }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
+            var faixa = new Border { Child = cab, CornerRadius = new CornerRadius(8, 8, 0, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor); Children.Add(Cores.Pintar(new Border { Child = faixa, CornerRadius = new CornerRadius(8, 8, 0, 0) }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- as três colunas ----
             var pilha = new Grid(); foreach (var h in new[] { GridLength.Auto, new GridLength(Tokens.Respiro), new GridLength(1, GridUnitType.Star), new GridLength(Tokens.Respiro), new GridLength(2.6, GridUnitType.Star) }) pilha.RowDefinitions.Add(new RowDefinition { Height = h }); pilha.Children.Add(_projeto); pilha.Children.Add(Kit.Em(_versoes, 0, 2)); pilha.Children.Add(Kit.Em(_molduras, 0, 4));
@@ -96,7 +96,7 @@ namespace Utilo.Addons.Fotos
         /// <summary>A janela sumiu: nenhuma foto, animação ou linha de trabalho fica na memória. O projeto continua, e uma exportação em andamento termina.</summary>
         public void Escondida()
         {
-            if (Trocando) return; Suspensa.Fechar(); MenuDeContexto.Fechar(); Espaco(false); if (_configuracoes.Aberta) Gaveta(false); if (_tutorial != null) Ajudar(false); _parada = true; _canvas.Parar(); _minis.Parar(); _gavetas.Parar(true); _gavetas.Filtros_.Soltar(); if (_ocupado == null) SoltarMemoria();
+            if (Trocando) return; Suspensa.Fechar(); MenuDeContexto.Fechar(); Espaco(false); if (_configuracoes.Aberta) Gaveta(false); if (_tutorial is { } t) { _tutorial = null; t.Soltar(); Children.Remove(t); } _parada = true; _canvas.Parar(); _minis.Parar(); _gavetas.Parar(true); _gavetas.Filtros_.Soltar(); if (_ocupado == null) SoltarMemoria();
         }
         void SoltarMemoria() { _m.Fotos.SoltarPixels(); _m.Apoio.Limpar(); GC.Collect(2, GCCollectionMode.Optimized, false); }
 

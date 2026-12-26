@@ -14,16 +14,40 @@ namespace Utilo.Addons
     /// </summary>
     public class HoverBorder : Border
     {
-        SolidColorBrush _brush, _risco;
+        SolidColorBrush _brush;
 
-        /// <summary>Anima também a cor da borda: o hover que clareia só o contorno (gavetas e camadas do Utilo PDF).</summary>
-        public bool AnimaBorda { get; set; }
+        // Cor que vem de um recurso (as Bordas e as cores do Utilo Sound): o pincel animado posto por cima dela com SetCurrentValue ficava lá quando
+        // o tema trocava o recurso, e o contorno continuava na cor do tema antigo. Nestas a animação entra na leitura do valor, que o WPF refaz a cada troca
+        sealed class Lida { public SolidColorBrush Alvo, Meu; }
+        Lida _risco, _fundo;
+
+        static HoverBorder()
+        {
+            BorderBrushProperty.OverrideMetadata(typeof(HoverBorder), new FrameworkPropertyMetadata(null, (d, v) => ((HoverBorder)d).Ler(((HoverBorder)d)._risco, v)));
+            BackgroundProperty.OverrideMetadata(typeof(HoverBorder), new FrameworkPropertyMetadata(null, (d, v) => ((HoverBorder)d).Ler(((HoverBorder)d)._fundo, v)));
+        }
+
+        object Ler(Lida l, object valor)
+        {
+            if (l == null || valor is not SolidColorBrush alvo || ReferenceEquals(alvo, l.Meu)) return valor;
+            if (ReferenceEquals(alvo, l.Alvo)) return l.Meu;
+            // um pincel novo a cada cor: é o que avisa quem acompanha a propriedade (AddonTheme)
+            var meu = Hover.Animar(l.Meu == null ? null : new SolidColorBrush(l.Meu.Color), alvo.Color, IsLoaded);
+            Hover.Pedido(meu, alvo);
+            l.Alvo = alvo;
+            return l.Meu = meu;
+        }
+
+        /// <summary>Anima também a cor da borda: o hover que clareia só o contorno (cartões, gavetas e camadas do Utilo PDF).</summary>
+        public bool AnimaBorda { get => _risco != null; set { _risco = value ? new Lida() : null; CoerceValue(BorderBrushProperty); } }
+
+        /// <summary>O fundo é um recurso (<c>Cores.Pintar</c>), que troca com o tema.</summary>
+        public bool FundoPorRecurso { get => _fundo != null; set { _fundo = value ? new Lida() : null; CoerceValue(BackgroundProperty); } }
 
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
         {
             base.OnPropertyChanged(e);
-            if (e.Property == BackgroundProperty) Passar(e, ref _brush);
-            else if (e.Property == BorderBrushProperty && AnimaBorda) Passar(e, ref _risco);
+            if (e.Property == BackgroundProperty && _fundo == null) Passar(e, ref _brush);
         }
 
         void Passar(DependencyPropertyChangedEventArgs e, ref SolidColorBrush meu)
@@ -85,6 +109,16 @@ namespace Utilo.Addons
         internal static Brush Fonte(Brush b) => b != null && Pedidos.TryGetValue(b, out var cor) ? cor : b;
         /// <summary>Quem converte as cores de <see cref="Fundo"/> no tema claro (só o Utilo define).</summary>
         internal static void Converter(Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> por) => AppDomain.CurrentDomain.SetData(ChaveCor, por);
+
+        /// <summary>
+        /// Troca a cor de um texto pelo código. Sem isto, no tema claro a cor nova ficaria sem converter: a varredura do Utilo não volta a um elemento
+        /// que já passou por ela.
+        /// </summary>
+        public static void Texto(TextBlock t, Brush cor)
+        {
+            if (cor is SolidColorBrush c && AppDomain.CurrentDomain.GetData(ChaveCor) is Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> converter) cor = converter(t, TextBlock.ForegroundProperty, c);
+            t.Foreground = cor;
+        }
 
         /// <summary>Troca o fundo de um elemento (Border, Panel ou Control) com a transição suave.</summary>
         public static void Fundo(FrameworkElement el, Brush alvo)

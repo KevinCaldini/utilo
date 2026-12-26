@@ -57,7 +57,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#10FFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#10FFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
@@ -179,7 +179,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <Grid Width="40" Height="20" Background="Transparent">
-                        <u:HoverBorder x:Name="Track" CornerRadius="10" Background="Transparent" BorderBrush="#9A9A9A" BorderThickness="1"/>
+                        <u:HoverBorder x:Name="Track" CornerRadius="10" Background="Transparent" BorderBrush="{DynamicResource Utilo.Borda.Controle}" BorderThickness="1"/>
                         <Ellipse x:Name="Knob" Width="12" Height="12" Fill="#CFCFCF" HorizontalAlignment="Left" Margin="4,0,0,0"/>
                     </Grid>
                     <ControlTemplate.Triggers>

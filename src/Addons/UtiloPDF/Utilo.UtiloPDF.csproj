@@ -10,7 +10,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>Utilo.Addons.Pdf</RootNamespace>
     <AssemblyName>Utilo.PDF</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <DebugType>none</DebugType>
@@ -19,6 +19,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
     <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
     <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
@@ -41,6 +42,8 @@
     <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
     <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
     <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\Tutorial.cs" Link="Mesa\Tutorial.cs" />
     <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
     <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
     <Compile Include="..\UtiloDocs\SignatureDialog.cs" Link="Mesa\SignatureDialog.cs" />
@@ -49,6 +52,8 @@
     <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
     <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
     <EmbeddedResource Include="PdfTheme.xaml" LogicalName="PdfTheme.xaml.txt" />
+    <!-- o vídeo do botão Tutorial, ao lado da DLL -->
+    <None Include="..\..\..\installer\tutoriais\pdf-tutorial.mp4" Link="pdf-tutorial.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets\utilo-pdf.ico" LogicalName="utilo-pdf.ico" />
   </ItemGroup>
   <ItemGroup>

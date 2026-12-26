@@ -42,7 +42,7 @@ namespace Utilo.Addons.Pdf
             var papel = new Border { CornerRadius = new CornerRadius(8), Background = Tokens.Pincel(Papel), Child = c };
             var frase = new TextBlock { Text = "No mesmo grupo, marcar um desmarca o outro. Para perguntas separadas, use grupos com nomes diferentes.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Width = 252, Margin = new Thickness(0, Tokens.Respiro, 0, 0) };
             var caixa = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(Tokens.Respiro), Child = new StackPanel { Children = { papel, frase } }, UseLayoutRounding = true, IsHitTestVisible = false };
-            Cores.Vestir(caixa); Cores.Pintar(caixa, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(caixa, Border.BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Vestir(caixa); Cores.Pintar(caixa, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(caixa, Border.BorderBrushProperty, Bordas.Janela);
             System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));
             _p = SemSombra.Vestir(new Popup { PlacementTarget = Botao, Placement = PlacementMode.Bottom, HorizontalOffset = 28 - 270, VerticalOffset = 4, AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Child = caixa });
             _p.Opened += (_, __) => Tocar(); _p.Closed += (_, __) => Parar();

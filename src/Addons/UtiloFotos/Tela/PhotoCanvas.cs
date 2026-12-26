@@ -33,7 +33,7 @@ namespace Utilo.Addons.Fotos
 
         public PhotoCanvas(UtiloFotosViewModel m)
         {
-            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Focusable = true; FocusVisualStyle = null; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 1)); Cores.Pintar(this, BorderBrushProperty, Tokens.CartaoBorda);
+            _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Focusable = true; FocusVisualStyle = null; Cores.Pintar(this, BackgroundProperty, Color.FromArgb(0x40, 0, 0, 1)); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _tela = new Pintura(this); Editor = new CanvasEditor(m, this);
 
             _porcento = Kit.Fixos(new TextBlock { FontSize = 12, Width = 46, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
@@ -45,7 +45,7 @@ namespace Utilo.Addons.Fotos
             _pilula = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4, 3, 4, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed,
                 Child = Kit.Fila(_comparar, Risco(), T("Ajustar", "Mostrar o projeto inteiro (Ctrl+0)", () => Ajustar()), T("100%", "Tamanho real: um pixel da foto em um do monitor (Ctrl+1)", () => Zoom(Cem)), B("\uE738", "Afastar (Ctrl+roda do mouse)", () => Aproximar(1 / 1.25), 11), _porcento, B(Icone.Mais, "Aproximar (Ctrl+roda do mouse)", () => Aproximar(1.25), 11), Risco(),
                     esquerda, B("\uE7AD", "Girar 90° para a direita", () => Virar(1), 13), Risco(), varinha) };
-            Cores.Pintar(_pilula, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_pilula, BorderBrushProperty, Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Cores.Pintar(_pilula, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_pilula, BorderBrushProperty, Bordas.Janela);
 
             _selos = new Border { IsHitTestVisible = false, Visibility = Visibility.Collapsed, Margin = new Thickness(10), VerticalAlignment = VerticalAlignment.Top, Child = new Grid { Children = { Selo("Antes", HorizontalAlignment.Left), Selo("Depois", HorizontalAlignment.Right) } } };
             var icone = Cores.Pintar(Kit.Glifo("\uEB9F", 44), TextBlock.ForegroundProperty, Tokens.Acento); icone.Margin = new Thickness(0, 0, 0, 16);
@@ -62,7 +62,7 @@ namespace Utilo.Addons.Fotos
             Mostras();
         }
 
-        static Border Risco() => Cores.Pintar(new Border { Width = 1, Height = 16, Margin = new Thickness(5, 0, 5, 0) }, BackgroundProperty, Tokens.Divisor);
+        static Border Risco() => Cores.Pintar(new Border { Width = 1, Height = 16, Margin = new Thickness(5, 0, 5, 0) }, BackgroundProperty, Bordas.Divisor);
         static Border Selo(string t, HorizontalAlignment onde) { var b = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(9, 3, 9, 4), HorizontalAlignment = onde, Background = Tokens.Pincel(Color.FromArgb(0xB8, 0x20, 0x20, 0x20)), Child = new TextBlock { Text = t, FontSize = 11.5, Foreground = Brushes.White } }; return b; }
         void Mostras() { bool ha = _m.Aberto; _vazio.Visibility = Peca.Se(!ha); _pilula.Visibility = Peca.Se(ha); _selos.Visibility = Peca.Se(ha && (Dividida || _espiando)); ((Grid)_selos.Child).Children[1].Visibility = Peca.Se(!_espiando); }
         void Virar(int para) { if (_m.Camada == null && _m.Atual.Camadas.Count == 1) _m.Escolher(_m.Atual.Camadas[0].Id); if (_m.Camada == null) Problema?.Invoke("Escolha a moldura que vai girar."); else if (_m.Camada.Presa) Problema?.Invoke("Esta moldura está travada. Destrave para girar."); else _m.Virar(para); }
