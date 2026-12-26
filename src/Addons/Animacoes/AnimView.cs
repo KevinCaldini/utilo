@@ -94,7 +94,7 @@ namespace Utilo.Addons.Animacoes
             var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
-            _headIcon = AppIcon();
+            _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
             _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
             _back.SetResourceReference(StyleProperty, "IconButton");
@@ -349,18 +349,6 @@ namespace Utilo.Addons.Animacoes
         }
 
         /// <summary>O mesmo ícone da extensão no Utilo (as duas estrelas do catálogo, na cor dela).</summary>
-        static FrameworkElement AppIcon()
-        {
-            var c = (Color)ColorConverter.ConvertFromString("#A78BFA");
-            Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
-            var g = new LinearGradientBrush(Mix(c, Colors.White, 0.32), c, 90); g.Freeze();
-            var d = new SolidColorBrush(Mix(c, Colors.Black, 0.22)); d.Freeze();
-            var canvas = new Canvas { Width = 20, Height = 20 };
-            canvas.Children.Add(new Path { Data = Geometry.Parse("M9.5,2 Q10.5,7.8 16.2,9 Q10.5,10.2 9.5,16 Q8.5,10.2 2.8,9 Q8.5,7.8 9.5,2 Z"), Fill = g });
-            canvas.Children.Add(new Path { Data = Geometry.Parse("M15.6,12.6 Q16,14.8 18.2,15.3 Q16,15.8 15.6,18 Q15.2,15.8 13,15.3 Q15.2,14.8 15.6,12.6 Z"), Fill = d });
-            return new Viewbox { Width = 18, Height = 18, Child = canvas, VerticalAlignment = VerticalAlignment.Center };
-        }
-
         static FrameworkElement HoleIcon()
         {
             var g = new Grid { Tag = "cor-fixa", Width = 20, Height = 20 };

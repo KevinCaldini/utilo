@@ -52,7 +52,7 @@ namespace Utilo.Addons.Faixas
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
             _configurar.HorizontalAlignment = HorizontalAlignment.Left; _configurar.Margin = new Thickness(12, 0, 0, 0);
-            var icone = Kit.Glifo("\uE8D6", 18); icone.Name = "HeadIcon"; icone.Width = 18;
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo Faixas", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; FaixasSettings.Touch(); _j.Fixar(sim); Janela(); });

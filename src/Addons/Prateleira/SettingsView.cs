@@ -10,7 +10,7 @@ namespace Utilo.Addons.Prateleira
     {
         readonly PanelWindow _panel;
         readonly ResourceDictionary _theme;
-        readonly Button _back;
+        readonly Button _back; readonly FrameworkElement _icone;
         readonly TextBlock _summary = new();
         readonly StackPanel _body = new() { Margin = new Thickness(12, 0, 12, 12) };
         Action _backAction;
@@ -34,6 +34,8 @@ namespace Utilo.Addons.Prateleira
             arrow.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
             _back.Content = arrow;
             _back.Click += (s, e) => GoBack();
+            _icone = PanelWindow.IconeDaLoja();
+            head.Children.Add(_icone);
             head.Children.Add(_back);
             var title = new TextBlock { Text = "Prateleira", Margin = new Thickness(12, 0, 8, 1), Style = (Style)_theme["PageTitle"] };
             Grid.SetColumn(title, 1);
@@ -51,6 +53,7 @@ namespace Utilo.Addons.Prateleira
         {
             _backAction = back;
             _back.Visibility = back != null ? Visibility.Visible : Visibility.Collapsed;
+            _icone.Visibility = back != null ? Visibility.Collapsed : Visibility.Visible;
             Build();
         }
 
@@ -68,6 +71,7 @@ namespace Utilo.Addons.Prateleira
             _loading = true;
             var st = Entry.Settings;
             _body.Children.Clear();
+            (_summary.Parent as Panel)?.Children.Remove(_summary);     // ainda preso no cartão da montagem de antes: sem isto as opções nem abriam
 
             int n = Store.Items.Count;
             _summary.Text = n == 0 ? "Vazia. Chacoalhe o mouse arrastando um arquivo." : n == 1 ? "1 item guardado." : n + " itens guardados.";

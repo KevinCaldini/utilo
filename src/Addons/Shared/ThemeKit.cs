@@ -98,20 +98,20 @@ namespace Utilo.Addons
         static readonly Regex HexColor = new("#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6})(?![0-9A-Fa-f])", RegexOptions.Compiled);
 
         /// <summary>Troca as cores de um XAML para o tema atual.</summary>
-        public static string MapXaml(string xaml) => !Light ? xaml : HexColor.Replace(xaml, m =>
+        public static string MapXaml(string xaml, bool? claro = null) => !(claro ?? Light) ? xaml : HexColor.Replace(xaml, m =>
         {
             try { return Hex(ToLight((Color)ColorConverter.ConvertFromString(m.Value))); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return m.Value; }
         });
 
-        /// <summary>Carrega um dicionário de estilos guardado como texto no assembly, já nas cores do tema.</summary>
-        public static ResourceDictionary Load(Assembly asm, string resource)
+        /// <summary>Carrega um dicionário de estilos guardado como texto no assembly, já nas cores do tema (ou do que a janela com tema próprio escolheu).</summary>
+        public static ResourceDictionary Load(Assembly asm, string resource, bool? claro = null)
         {
             using var s = asm.GetManifestResourceStream(resource);
             if (s == null) return null;
             using var r = new StreamReader(s);
             // Lido como texto, o XAML precisa dizer em qual assembly está a HoverBorder (compilado, isso é implícito).
             var xaml = r.ReadToEnd().Replace("\"clr-namespace:Utilo.Addons\"", "\"clr-namespace:Utilo.Addons;assembly=" + asm.GetName().Name + "\"");
-            return (ResourceDictionary)XamlReader.Parse(MapXaml(xaml));
+            return (ResourceDictionary)XamlReader.Parse(MapXaml(xaml, claro));
         }
 
         /// <summary>Barra de título e bordas do Windows no tema atual.</summary>

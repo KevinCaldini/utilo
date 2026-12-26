@@ -41,7 +41,7 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
   branco e o Conta-gotas mostra uma cor que não é a capturada.
 - **Pincel animado não é a cor original:** a `HoverBorder` e o `Hover.Fundo` guardam a cor pedida (`Hover.Fonte`), e é ela que o `AddonTheme` converte. Guardar a cor do pincel no meio do caminho deixava
   botões com o azul do tema claro depois de voltar ao escuro.
-- **Hover no C#:** passe sempre a cor do escuro; quem converte é o Utilo. Janela com tema próprio (Sound, Faixas, Docs, PDF, Fotos, Dispositivos) põe nos recursos dela `Utilo.TemaProprio` e o Utilo não mexe.
+- **Hover no C#:** passe sempre a cor do escuro; quem converte é o Utilo. Janela com tema próprio (Sound, Faixas, Docs, PDF, Fotos, Dispositivos, Brilho e Tela) põe nos recursos dela `Utilo.TemaProprio` e o Utilo não mexe.
 - O tema que vale é `ThemeKit.Light` (a escolha do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
 - Mudou o conversor ou uma tela, confira escuro, claro e escuro de novo: a primeira e a última imagem têm de ser iguais.
 
@@ -102,7 +102,7 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
 - **Hover que clareia o contorno:** `HoverBorder` com `AnimaBorda`, trocando de `Cartao` para `Destaque`. O pincel animado entra na leitura do valor (`HoverBorder.Ler`), nunca com `SetCurrentValue` por
   cima do recurso: assim o WPF guardava a cor do tema antigo, e o contorno ficava preso depois de trocar o tema. O mesmo vale para fundo que vem de recurso (`FundoPorRecurso`, que o `Cores.Pintar` liga).
 - **Troca de tema:** `App.ApplyTheme` chama `Bordas.Aplicar`, que troca o dicionário nos recursos do programa; cada borda acompanha na hora. Os pincéis são `ThemeKit.Fixa`, então o `AddonTheme` não os
-  converte. Janela com tema próprio (Dispositivos) põe `Bordas.DoTema` nos recursos dela.
+  converte. Janela com tema próprio (Dispositivos, Brilho e Tela) põe `Bordas.DoTema` nos recursos dela.
 - **Ficam de fora:** o azul do escolhido, o vermelho e o amarelo de aviso, a etiqueta colorida (a cor dela em `0x2A`), o papel e os aparelhos desenhados, o que fica sempre no escuro (vidro na área de
   trabalho, ícone da pasta das Caixas) e o risco que é desenho de ícone. Anel do escolhido numa amostra de cor pode ter 2 px.
 - Mexeu em borda: confira escuro, claro e escuro de novo, com a janela aberta. Nenhum contorno pode sobrar branco no claro nem preto no escuro.
@@ -450,6 +450,19 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
   resolução dela, não na do projeto; PNG sem perda e JPG em 95 de fábrica. EXIF e GPS são duas escolhas, e o GPS começa desligado.
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
+**Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
+centralizada. Nasce nos 8 px. O tema é dele (Claro, Escuro, Automático pelo `AppsUseLightTheme`: 1 é claro, 0 é escuro).
+- **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
+  primeiro pedido e, 8 s depois do último, solta o monitor (`DestroyPhysicalMonitors`) e acaba. Controle novo entra por `Central`, que é quem pede à fila.
+- **Entradas** (`Capacidades.cs`): só as que o monitor informa no texto de capacidades (VCP 0x60). Sem ele, um aviso discreto; nunca um botão inventado. O texto demora segundos para chegar, então fica guardado no `config.json`.
+- **Identidade da tela** (`Telas.cs`): fabricante, modelo e série do EDID, nunca `\\.\DISPLAY1`, que muda ao trocar o cabo. `WM_DISPLAYCHANGE` e a volta da suspensão refazem tudo depois de 900 ms (`Central.TelasMudaram`).
+- **Plano B** (`PorSoftware.cs`): sem DDC/CI, a rampa de cor da placa, multiplicada pela calibração que já estava lá, e um véu transparente para o que o Windows recusa (menos de 50 %) ou em HDR. Parou a extensão: volta tudo.
+  A tela do notebook usa o brilho do próprio Windows.
+- **Padrão** é o valor que o monitor tinha antes do Utilo mexer (guardado na primeira leitura), não um número fixo. Restaurar pergunta sempre.
+- **Clique no cartão** abre as configurações da tela; os controles marcam o clique como tratado. Controle novo no cartão entra dentro de `controles`.
+- **Atalhos** (`Atalhos.cs`): a mesma combinação em duas telas troca as duas. Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
+- **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
@@ -466,6 +479,14 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
 | Menus suspensos | fundo `#2C2C2C`, borda `Bordas.Janela` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
+
+## Ícone do cabeçalho: sempre o da Loja
+
+Todo painel, janela e aviso de extensão mostra no cabeçalho **o mesmo desenho** do card da Loja e de Meus Apps. O desenho mora num lugar só: `icone`, em `extensoes/catalogo.json`.
+
+- **C#:** `PanelWindow.IconeDaLoja()`. **XAML:** `<Border x:Name="HeadIcon" Width="18" Height="18" VerticalAlignment="Center"/>`. O `AddonTheme.HeadIcons` põe o `Ui.AppIcon` da extensão ali quando a janela carrega.
+- **Nunca** desenhe de novo o ícone dentro da extensão, nem use um glifo parecido: mudou o catálogo, muda em todo lugar sozinho.
+- Painel aberto sem `HeadIcon` fica no registro ("ícone do cabeçalho: ..."). Fora da regra: o que mostra outra coisa de propósito (a pasta das Caixas, com a cor dela, e a escolha de janela do Picture-in-Picture, que não tem cabeçalho).
 
 ## Abrir painéis sem tela vazia, cinza ou morta (RenderKit)
 

@@ -182,17 +182,12 @@ namespace Utilo.Addons.Lembretes
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg;
             WindowStartupLocation = WindowStartupLocation.Manual; Left = -32000; Top = -32000; Opacity = 0;
 
-            // cabeçalho: sino + "Lembrete · 14:30" + fechar
+            // cabeçalho: ícone + "Lembrete · 14:30" + fechar
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new TextBlock
-            {
-                Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14,
-                Foreground = new SolidColorBrush(light ? Color.FromRgb(0x9D, 0x5D, 0x00) : Color.FromRgb(0xFF, 0xC8, 0x3D)),
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 9, 0)
-            });
+            head.Children.Add(new Border { Name = "HeadIcon", Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) }); // o Utilo põe o ícone da Loja
             var cap = new TextBlock { Text = "Lembrete  ·  " + DateTime.Now.ToString("HH:mm"), FontSize = 12, Foreground = dim, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(cap, 1); head.Children.Add(cap);
             var close = IconButton("", light);

@@ -75,7 +75,7 @@ namespace Utilo.Addons.Dispositivos
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _headIcon = Ui.Glyph("\uE8EA", 17, Tema.B("#4CC2FF"));
+            _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
             _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Ui.Glyph("\uE72B", 12), Focusable = false };
             _back.SetResourceReference(StyleProperty, "IconButton");

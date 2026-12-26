@@ -43,7 +43,7 @@ namespace Utilo.Addons.TempoReverso
             var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
-            head.Children.Add(new TextBlock { Text = "\uE7A7", FontFamily = IconFont, FontSize = 17, Foreground = U.B("#4CC2FF"), VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(PanelWindow.IconeDaLoja());
             var title = new TextBlock { Text = "Tempo Reverso", Margin = new Thickness(12, 0, 8, 1) };
             title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(title, 1);

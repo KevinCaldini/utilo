@@ -84,9 +84,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Path x:Name="HeadIcon" Width="18" Height="18" Stretch="Uniform" Stroke="#E6E6E6" StrokeThickness="1.4" VerticalAlignment="Center"
-                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  Data="M4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V13.5 A2,2 0 0 1 15.5,15.5 H4.5 A2,2 0 0 1 2.5,13.5 V4.5 A2,2 0 0 1 4.5,2.5 Z M7.5,5 H12.5 A2.5,2.5 0 0 1 15,7.5 V10.5 A2.5,2.5 0 0 1 12.5,13 H7.5 A2.5,2.5 0 0 1 5,10.5 V7.5 A2.5,2.5 0 0 1 7.5,5 Z M7,18 H13"/>
+            <Border x:Name="HeadIcon" Width="18" Height="18" VerticalAlignment="Center"/>
             <Button x:Name="BackButton" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="-6,-4,-4,-4" Click="OnBack" ToolTip="Voltar" Visibility="Collapsed">
                 <Path Width="12" Height="12" Stretch="Uniform" Data="M9,2 L3,8 L9,14 M3,8 H16"
                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"

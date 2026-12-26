@@ -51,6 +51,12 @@ namespace Utilo.Addons
 
         public PanelWindow() : this(false) { }
 
+        /// <summary>
+        /// O lugar do ícone no cabeçalho. O desenho é sempre o da Loja (extensoes/catalogo.json), posto pelo Utilo (AddonTheme.HeadIcons) no elemento
+        /// chamado "HeadIcon": nenhum painel desenha ícone próprio, e mudar o catálogo muda a Loja, o Meus Apps e o painel juntos.
+        /// </summary>
+        public static FrameworkElement IconeDaLoja() => new Border { Name = "HeadIcon", Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+
         /// <param name="solta">Janela solta, com botão na barra de tarefas (minimiza e restaura): não desce ao perder o foco
         /// e só fica por cima das outras se o Topmost for ligado. Abre com <see cref="ShowSolta"/>.</param>
         /// <param name="mica">Fundo Mica do Windows 11 (o tom do papel de parede, como no Reavo) em vez do vidro com véu.</param>

@@ -103,7 +103,7 @@ namespace Utilo.Addons.Dispositivos
             try
             {
                 // ThemeKit.Load diz em qual assembly está a HoverBorder (lido como texto, o XAML não sabe sozinho)
-                d = ThemeKit.Load(typeof(Tema).Assembly, "Theme.xaml.txt");
+                d = ThemeKit.Load(typeof(Tema).Assembly, "Theme.xaml.txt", light);
             }
             catch (Exception ex) { Shell.Log("estilos: " + ex.Message); }
             d ??= new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Dispositivos;component/Theme.xaml") };

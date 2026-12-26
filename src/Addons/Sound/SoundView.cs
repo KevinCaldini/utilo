@@ -70,7 +70,7 @@ namespace Utilo.Addons.Sound
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center }, "ChaveDeModo");
             _avancado.Click += (_, __) => Alternar(_avancado.IsChecked == true);
-            var icone = Kit.Glifo(Icone.Som, 18); icone.Name = "HeadIcon"; icone.Width = 18;
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo Sound", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0);
             titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(icone, titulo); meio.HorizontalAlignment = HorizontalAlignment.Center; meio.IsHitTestVisible = false;

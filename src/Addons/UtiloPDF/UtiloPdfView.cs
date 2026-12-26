@@ -45,7 +45,7 @@ namespace Utilo.Addons.Pdf
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", Gaveta); _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho"); 
             var ajuda = Tutorial.Botao("Utilo PDF", "pdf-tutorial.mp4", () => Ajudar(true)); ajuda.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             var esquerda = Kit.Fila(ajuda, _configurar); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var icone = Cores.Pintar(Kit.Glifo("\uEA90", 18), TextBlock.ForegroundProperty, Vermelho); icone.Name = "HeadIcon"; icone.Width = 18;
+            var icone = PanelWindow.IconeDaLoja();
             var titulo = Kit.Texto("Utilo PDF", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold; var meio = Kit.Fila(icone, titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; UtiloPdfSettings.Touch(); _j.Fixar(sim); Janela(); }); _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
             var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", FecharJanela));

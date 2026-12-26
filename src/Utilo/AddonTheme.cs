@@ -55,7 +55,7 @@ namespace Utilo
         {
             _light = ThemeKit.Light;
             Hover.Converter(NoHover);
-            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => Attach(s as Window)), true);
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => { Attach(s as Window); if (s is Window { } w && w.GetType().Name == "AlertWindow") HeadIcons(w); }), true); // o aviso do lembrete cuida do próprio tema, mas o ícone é o da Loja
             var scan = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             scan.Tick += (_, __) => { foreach (Window w in Application.Current.Windows) Attach(w); };
             scan.Start();
@@ -108,6 +108,8 @@ namespace Utilo
         static readonly ConditionalWeakTable<FrameworkElement, object> Skip = new();
         static readonly ConditionalWeakTable<Window, FrameworkElement> Found = new(); // o HeadIcon já trocado de cada janela
 
+        static readonly ConditionalWeakTable<Window, object> SemIcone = new();
+
         /// <summary>
         /// O ícone do cabeçalho das janelas das extensões (o elemento chamado "HeadIcon") vira o ícone colorido da
         /// Loja. O original fica no lugar, invisível, porque cada extensão mostra e esconde ele (botão de voltar):
@@ -138,7 +140,7 @@ namespace Utilo
                         icon.VerticalAlignment = VerticalAlignment.Center;
                         icon.HorizontalAlignment = fe.HorizontalAlignment;
                         icon.Margin = new Thickness(fe.Margin.Left - 1, fe.Margin.Top, fe.Margin.Right - 1, fe.Margin.Bottom);
-                        icon.IsHitTestVisible = false;
+                        icon.IsHitTestVisible = addon.Id == "clima"; // a nuvem balança com o mouse em cima
                         Skip.Add(icon, null);
                         Grid.SetRow(icon, Grid.GetRow(fe)); Grid.SetColumn(icon, Grid.GetColumn(fe));
                         Grid.SetRowSpan(icon, Grid.GetRowSpan(fe)); Grid.SetColumnSpan(icon, Grid.GetColumnSpan(fe));
@@ -159,6 +161,8 @@ namespace Utilo
                     try { n = d is Visual ? VisualTreeHelper.GetChildrenCount(d) : 0; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     for (int i = 0; i < n; i++) stack.Push(VisualTreeHelper.GetChild(d, i));
                 }
+                // painel sem lugar para o ícone da Loja: é esquecimento (PanelWindow.IconeDaLoja)
+                if (w is { IsVisible: true } && w.GetType().Name == "PanelWindow" && !SemIcone.TryGetValue(w, out _)) { SemIcone.Add(w, null); Log.Write("ícone do cabeçalho: o painel de " + addon.Id + " não tem HeadIcon"); }
             }
             catch (Exception ex) { Log.Write("ícone do cabeçalho: " + ex.Message); }
         }

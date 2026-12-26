@@ -41,7 +41,7 @@ namespace Utilo.Addons.Cursores
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _headIcon = new TextBlock { Text = "\uE7C9", FontFamily = IconFont, FontSize = 17, Foreground = Hex("#4CC2FF"), VerticalAlignment = VerticalAlignment.Center };
+            _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
             _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12) };
             _back.SetResourceReference(StyleProperty, "IconButton");
