@@ -1,5 +1,5 @@
-# Músicas dos tutoriais do Utilo PDF, Docs e Fotos: calmas, sem voz e sem batida, uma diferente para cada um (compostas aqui, sem direitos de ninguém).
-# python3 tutorial-musica.py <pdf|docs|fotos> <capitulos.json> <saida.wav>   (capítulos: [[início, duração, título, [cliques]], ...], do render-tutorial.js)
+# Músicas dos tutoriais do Utilo PDF, Docs, Fotos e RGB: calmas, sem voz e sem batida, uma diferente para cada um (compostas aqui, sem direitos de ninguém).
+# python3 tutorial-musica.py <pdf|docs|fotos|rgb> <capitulos.json> <saida.wav>   (capítulos: [[início, duração, título, [cliques]], ...], do render-tutorial.js)
 # Tutorial novo ganha um tema novo aqui: outro tom, outro andamento, outro instrumento. O som da tela (sopro na troca de capítulo e clique) é o mesmo em todos.
 import json, sys, wave
 import numpy as np
@@ -22,6 +22,12 @@ TEMAS = {
                   A=[(45, [57, 61, 64, 71]), (42, [57, 61, 64, 68]), (38, [57, 62, 66, 69]), (40, [56, 59, 64, 66])],
                   B=[(47, [59, 62, 66, 69]), (49, [59, 61, 64, 68]), (38, [57, 61, 66, 69]), (40, [57, 59, 64, 68])],
                   desenhos=[[0, .5, 1, 1.5, 2.5], [0, .5, 1.5, 2, 3], [0, 1, 1.5, 2.5]], graus=[[0, 1, 2, 3, 2], [0, 2, 3, 1, 2], [0, 3, 2, 1]]),
+    # vibrafone com o pedal solto, em mi bemol maior
+    'rgb': dict(bpm=72, tempos=4, voz='vibra', semente=1207, forma='ABCABCA', brilho=.8,
+                A=[(39, [58, 62, 65, 70]), (36, [58, 63, 67, 70]), (44, [60, 63, 67, 70]), (46, [60, 65, 68, 72])],
+                B=[(43, [58, 62, 65, 70]), (36, [58, 62, 63, 67]), (41, [60, 63, 68, 72]), (46, [58, 63, 65, 68])],
+                C=[(44, [60, 63, 67, 72]), (43, [58, 63, 67, 70]), (41, [56, 60, 63, 67]), (46, [58, 62, 65, 68])],
+                desenhos=[[0, 1.5, 3], [.5, 1, 2, 3.5], [0, 2, 2.5]], graus=[[1, 3, 2], [0, 1, 3, 2], [3, 1, 2]]),
 }
 T = TEMAS[sys.argv[1]]
 caps = json.load(open(sys.argv[2]))
@@ -69,8 +75,15 @@ def corda(n, forca):
     return (som / np.abs(som).max() * np.exp(-t * .9) * np.clip((t[-1] - t) / .5, 0, 1) * forca).astype(np.float32)
 
 
-voz = dict(marimba=marimba, feltro=feltro, corda=corda)[T['voz']]
-ganho = dict(marimba=.075, feltro=.075, corda=.07)[T['voz']]
+def vibra(n, forca):
+    # lâmina de metal: quase só a fundamental, com o tremor lento das pás
+    t = np.arange(int(3.4 * SR), dtype=np.float32) / SR; f = hz(n + 12)
+    som = np.sin(2 * np.pi * f * t) * np.exp(-t * 1.5) + .16 * np.sin(2 * np.pi * f * 4 * t) * np.exp(-t * 5) + .05 * np.sin(2 * np.pi * f * 10 * t) * np.exp(-t * 22)
+    return som * (1 + .22 * np.sin(2 * np.pi * 4.6 * t)) * np.minimum(1, t / .007) * np.clip((3.4 - t) / .5, 0, 1) * forca
+
+
+voz = dict(marimba=marimba, feltro=feltro, corda=corda, vibra=vibra)[T['voz']]
+ganho = dict(marimba=.075, feltro=.075, corda=.07, vibra=.06)[T['voz']]
 
 
 def sino(n):

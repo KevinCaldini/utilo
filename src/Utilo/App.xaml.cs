@@ -22,7 +22,7 @@ namespace Utilo
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
-        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs e UtiloFotosIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs e RgbIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
         sealed record Fixavel(string Id, string Arg, string Evento);
         static readonly Fixavel[] Fixaveis =
         {
@@ -31,6 +31,7 @@ namespace Utilo
             new("docs", "--open-utilo-docs", "Local\\Utilo.Docs.Abrir.5C1E"),
             new("pdf", "--open-utilo-pdf", "Local\\Utilo.Pdf.Abrir.5C1E"),
             new("fotos", "--open-utilo-fotos", "Local\\Utilo.Fotos.Abrir.5C1E"),
+            new("rgb", "--open-utilo-rgb", "Local\\Utilo.Rgb.Abrir.5C1E"),
         };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -705,6 +706,12 @@ namespace Utilo
                 ShowHub("meusapps");
                 _hub?.PrepararSom(false);
             }))));
+            // o Utilo RGB precisa abrir com o Windows para um efeito continuar: sem valor só lê; com valor, a pessoa ligou ou desligou lá
+            AppDomain.CurrentDomain.SetData("Utilo.InicioComWindows", new Func<bool?, bool>(quer =>
+            {
+                if (quer is { } sim && sim != Config.StartWithWindows) { Config.StartWithWindows = sim; ApplySettings(); Inicio.Acertar(Config, pelaPessoa: true); }
+                return Config.StartWithWindows;
+            }));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {

@@ -32,6 +32,7 @@
     <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
     <Compile Include="..\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
+    <Compile Include="..\Shared\PacoteBaixado.cs" Link="PacoteBaixado.cs" />
     <Compile Include="..\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />
     <Compile Include="..\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
     <Compile Include="..\Shared\WindowsAudio.cs" Link="WindowsAudio.cs" />

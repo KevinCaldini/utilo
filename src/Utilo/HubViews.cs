@@ -296,7 +296,7 @@ namespace Utilo
 
             // prévia: o vídeo da extensão em loop (sem vídeo, a capa com o ícone dela)
             // a faixa é larga e corta o vídeo: nestas, o que importa (a neve em cima da barra, o relógio, a página, os controles) não fica no alto
-            (double altura, double? sobra) = a.Id switch { "clima" => (240, 0), "mesalimpa" => (288, .128), "docs" => (240, .42), "pdf" => (240, .55), "fotos" => (240, .3), "brilho" => (240, .5), _ => (240, (double?)null) };
+            (double altura, double? sobra) = a.Id switch { "clima" => (240, 0), "mesalimpa" => (288, .128), "docs" => (240, .42), "pdf" => (240, .55), "fotos" => (240, .3), "brilho" => (240, .5), "rgb" => (240, .35), _ => (240, (double?)null) };
             var inner = new Grid();
             inner.Children.Add(Poster(a, 54, sobra));
             var frame = new Border { Height = altura, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };

@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Rgb</RootNamespace>
+    <AssemblyName>Utilo.RGB</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\PacoteBaixado.cs" Link="PacoteBaixado.cs" />
+    <!-- as peças de tela do Utilo Sound, do Utilo Faixas e do Utilo Docs: a mesma aparência em todas as janelas grandes, sem copiar código -->
+    <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
+    <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
+    <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
+    <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
+    <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\Tutorial.cs" Link="Mesa\Tutorial.cs" />
+    <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
+    <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
+    <Compile Include="..\UtiloDocs\QuestionDialog.cs" Link="Mesa\QuestionDialog.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
+    <EmbeddedResource Include="RgbTheme.xaml" LogicalName="RgbTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-rgb.ico" LogicalName="utilo-rgb.ico" />
+    <None Include="..\..\..\installer\tutoriais\rgb-tutorial.mp4" Link="rgb-tutorial.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

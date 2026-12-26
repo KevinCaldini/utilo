@@ -1,0 +1,27 @@
+// Tutorial do Utilo RGB. Motor: tutorial-telas.js. Música: tutorial-musica.py. As luzes andam de verdade: as telas são gravadas quadro a quadro.
+tutorialDeTelas('tutorial_rgb', {
+  areas: { tudo: [0, 0, 1267, 810], inicio: [72, 84, 1192, 723], pecas: [76, 88, 108, 402], desenho: [184, 88, 732, 396], avisos: [184, 482, 732, 322], painel: [914, 88, 348, 716] },
+  caps: [
+    { ti: 'Utilo RGB', tx: 'As luzes da placa-mãe, das memórias, das fans e das fitas num lugar só, com a prévia de cada peça na tela.', s: [[0, 'h0', 10.1, 303]], m: [[0, [700, 640]], [3, [420, 420]], [6, [820, 330]], [9, [700, 560]]] },
+    { ti: 'Na primeira vez', tx: 'Quem conversa com as peças é o OpenRGB, que é gratuito. Se ele faltar, clique em Instalar e o Utilo cuida do resto.', s: [[0, 'inst']], foco: [[0, ['b:Instalar', [84, 92, 1170, 60]]]], m: [[0, [700, 560]], [2, 'b:Instalar'], [12, 'b:Instalar']] },
+    { ti: 'Início', tx: 'São dez efeitos prontos. Clique num cartão e o PC inteiro muda na hora. O contorno azul mostra qual está em uso.', s: [[0, 'h1', 3, 90], [3, 'h2', 3.6, 108], [6.6, 'h3', 3.7, 111]], foco: [[0, 'inicio']],
+      m: [[0, [900, 300]], [2.2, [670, 540]], [3.4, [670, 540]], [6, [960, 190]], [11, [960, 190]]], q: [2.9, 6.5] },
+    { ti: 'Editar módulo', tx: 'O lápis leva o efeito, com as cores e o ritmo dele, para o Personalizado. Nenhum perfil é criado sozinho.', s: [[0, 'h4', 2, 60], [2, 'h5', 1.4, 42], [3.4, 'p1', 6.9, 103]], foco: [[0, [76, 448, 396, 178]], [3.6, 'tudo']],
+      m: [[0, [560, 560]], [1.8, [445, 474]], [4, [445, 474]], [6, [640, 640]], [11, [640, 640]]], q: [3.3] },
+    { ti: 'Personalizado', tx: 'Escolha uma peça à esquerda e veja no desenho como ela vai ficar. Com Sincronizar ligado, todas seguem a mesma luz.', s: [[0, 'p2', 2.6, 39], [2.6, 'p3', 8.4, 126]], foco: [[0, [76, 88, 840, 396]], [6.4, [914, 600, 348, 204]]],
+      m: [[0, [420, 560]], [2, 'b:Memória RAM'], [3.4, 'b:Memória RAM'], [6.8, [1226, 735]], [12, [1226, 735]]], q: [2.5] },
+    { ti: 'Quantidade de LEDs', tx: 'Cada saída de 5 V começa com 16 LEDs. Escreva quantos existem na fila ligada nela. Nenhum número estraga a placa ou as fans.', s: [[0, 'l1', 2.2, 33], [2.2, 'l2', 4.6, 69], [6.8, 'l3', 5.2, 78]], foco: [[0, 'desenho'], [2.4, [470, 134, 520, 310]]],
+      m: [[0, [420, 520]], [1.8, [811, 171]], [12, [811, 171]]], q: [2.1] },
+    { ti: 'Ver exemplo', tx: 'Com um número menor, a animação corta antes do fim. Com um maior, faz uma pausa. No certo, ela corre de ponta a ponta.', s: [[0, 'd1', 3.7, 111], [3.7, 'd2', 3.7, 111], [7.4, 'd3', 3.7, 111]], foco: [[0, [286, 176, 696, 460]]],
+      m: [[0, [500, 700]], [1, 'b:Número menor'], [2.2, 'b:Número menor'], [3.4, 'b:Número maior'], [6, 'b:Número maior'], [7.2, 'b:Número certo'], [12, 'b:Número certo']], q: [3.6, 7.3] },
+    { ti: 'Modo Simples', tx: 'Use os efeitos que a peça já traz ou os do Utilo e mude cores, velocidade e brilho. Aplicar efeito manda para as luzes.', s: [[0, 's1', 2.4, 36], [2.4, 's2', 2.6, 39], [5, 's3', 2.8, 42], [7.8, 's4', 3.5, 52]], foco: [[0, [914, 88, 348, 420]], [4.9, [914, 440, 348, 364]]],
+      m: [[0, [700, 420]], [1.9, 'b:Coração'], [3.4, 'b:Coração'], [5.4, [1088, 560]], [7.2, 'b:Aplicar efeito'], [12, 'b:Aplicar efeito']], q: [2.3, 7.7] },
+    { ti: 'Modo Personalizado', tx: 'Monte uma sequência com até 12 etapas. Cada uma tem efeito, cores e duração, e a faixa mostra todas em ordem.', s: [[0, 'q1', 3, 45], [3, 'q2', 3.4, 51], [6.4, 'q3', 4.6, 69]], foco: [[0, [914, 88, 348, 420]]],
+      m: [[0, [800, 420]], [2.6, 'b:Adicionar etapa'], [4, 'b:Adicionar etapa'], [6.2, ['t:Arco-íris', 40, 0]], [12, ['t:Arco-íris', 40, 0]]], q: [2.9, 6.3] },
+    { ti: 'O que fica guardado', tx: 'Os avisos dizem o que o seu PC aceita. Um efeito feito ao vivo precisa do Utilo e do OpenRGB abertos em segundo plano.', s: [[0, 'a1', 5.6, 84], [5.6, 'a2', 6, 90]], foco: [[0, 'avisos'], [4.4, 'tudo'], [6.6, 'avisos']],
+      m: [[0, [700, 420]], [1.8, [520, 560]], [3.6, [520, 560]], [5.3, 'b:Respiração'], [7, 'b:Respiração'], [8.6, [640, 640]], [12, [640, 640]]], q: [5.5] },
+    { ti: 'Perfis', tx: 'Salvar no perfil guarda a luz com o nome que você der. São até seis, e cada botão mostra as cores do perfil dele.', s: [[0, 'n0', 1.8, 27], [1.8, 'n1', 1.4, 21], [3.2, 'n2', 2.2, 33], [5.4, 'n3', 5, 75]], foco: [[0, [914, 600, 348, 204]], [1.9, [400, 290, 468, 230]], [5.6, [6, 50, 68, 330]]],
+      m: [[0, [800, 560]], [1.5, 'b:Salvar no perfil'], [2.4, 'b:Salvar no perfil'], [4.9, 'b:Salvar'], [6, 'b:Salvar'], [8, [40, 300]], [12, [40, 300]]], q: [1.7, 5.3] },
+    { ti: 'Pronto!', tx: 'Para rever este vídeo, clique em Tutorial, no canto de cima. Passe o mouse sobre um botão para ver o que ele faz.', s: [[0, 'f1', 11.7, 351]], foco: [[0, [4, 3, 144, 38]]], cam: [0, 0, 760, 450], m: [[0, [420, 300]], [1.5, 'b:Tutorial'], [20, 'b:Tutorial']] },
+  ],
+});

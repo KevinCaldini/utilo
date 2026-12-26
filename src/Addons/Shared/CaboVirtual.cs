@@ -7,10 +7,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
-using System.Security.AccessControl;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
-using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -82,7 +79,7 @@ namespace Utilo.Addons
                 try { pacote = await Baixar(pct, fim).ConfigureAwait(false); }
                 catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is OperationCanceledException && !fim.IsCancellationRequested)) { Falha.Registrar(ex); return Resultado.SemInternet; }
 
-                pasta = NovaPasta();
+                pasta = PacoteBaixado.NovaPasta("Utilo-VBAudio-");
                 Extrair(pacote, pasta);
                 // abertos para leitura até o fim: ninguém troca um arquivo entre a conferência e a instalação
                 foreach (var f in Directory.EnumerateFiles(pasta, "*", SearchOption.AllDirectories)) presos.Add(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read));
@@ -195,24 +192,6 @@ namespace Utilo.Addons
             links.Matches(pagina ?? "").OrderByDescending(m => int.Parse(m.Groups[1].Value)).Select(m => m.Value).FirstOrDefault();
         internal static string MaisNovo(string pagina, Driver d) => MaisNovo(pagina, Pacotes[d].Links);
 
-        static string NovaPasta()
-        {
-            var pasta = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Utilo-VBAudio-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8))));
-            using var eu = WindowsIdentity.GetCurrent();
-            if (new WindowsPrincipal(eu).IsInRole(WindowsBuiltInRole.Administrator))
-            {
-                // rodando como administrador (o Utilo aberto assim): a pasta fica fechada para programas comuns
-                var s = new DirectorySecurity();
-                s.SetAccessRuleProtection(true, false);
-                foreach (var quem in new[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid })
-                    s.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(quem, null), FileSystemRights.FullControl,
-                        InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-                pasta.Create(s);
-            }
-            else pasta.Create();
-            return pasta.FullName;
-        }
-
         internal static void Extrair(byte[] pacote, string pasta)
         {
             using var z = new ZipArchive(new MemoryStream(pacote));
@@ -231,37 +210,7 @@ namespace Utilo.Addons
         /// Assinatura do Windows válida e feita por Vincent Burel (a VB-Audio). Os drivers não precisam ser conferidos aqui:
         /// o próprio Windows só carrega os assinados, com o .inf coberto pelo catálogo da Microsoft.
         /// </summary>
-        static bool AssinadoPelaVbAudio(string exe)
-        {
-            if (!AssinaturaValida(exe)) return false;
-#pragma warning disable SYSLIB0057 // CreateFromSignedFile: não há substituto para ler o certificado de um executável
-            using var c = X509Certificate.CreateFromSignedFile(exe);
-#pragma warning restore SYSLIB0057
-            using var c2 = new X509Certificate2(c);
-            var nome = c2.GetNameInfo(X509NameType.SimpleName, false);
-            return nome.Contains("BUREL VINCENT", StringComparison.OrdinalIgnoreCase) || nome.Contains("VINCENT BUREL", StringComparison.OrdinalIgnoreCase) || nome.Contains("VB-AUDIO", StringComparison.OrdinalIgnoreCase);
-        }
-
-        static bool AssinaturaValida(string arquivo)
-        {
-            var acao = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE"); // WINTRUST_ACTION_GENERIC_VERIFY_V2
-            var caminho = Marshal.StringToHGlobalUni(arquivo);
-            var info = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
-            try
-            {
-                Marshal.StructureToPtr(new WINTRUST_FILE_INFO { cbStruct = (uint)Marshal.SizeOf<WINTRUST_FILE_INFO>(), pcwszFilePath = caminho }, info, false);
-                var d = new WINTRUST_DATA
-                {
-                    cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(), dwUIChoice = 2 /*nenhuma janela*/, dwUnionChoice = 1 /*arquivo*/,
-                    pFile = info, dwStateAction = 1 /*conferir*/, dwProvFlags = 0x1000 /*só o que já está no cache da internet*/
-                };
-                int r = WinVerifyTrust(new IntPtr(-1), ref acao, ref d);
-                d.dwStateAction = 2; // soltar
-                WinVerifyTrust(new IntPtr(-1), ref acao, ref d);
-                return r == 0;
-            }
-            finally { Marshal.FreeHGlobal(info); Marshal.FreeHGlobal(caminho); }
-        }
+        static bool AssinadoPelaVbAudio(string exe) => PacoteBaixado.AssinadoPor(exe, "BUREL VINCENT", "VINCENT BUREL", "VB-AUDIO");
 
         // ---------------- aparelho padrão: o cabo novo não pode ficar com o som do Windows ----------------
 
@@ -296,15 +245,5 @@ namespace Utilo.Addons
             using var p = raiz.OpenSubKey($@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\{(fluxo == 0 ? "Render" : "Capture")}\{id[(ponto + 1)..]}\Properties");
             return p?.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6") as string;
         }
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct WINTRUST_FILE_INFO { public uint cbStruct; public IntPtr pcwszFilePath, hFile, pgKnownSubject; }
-        [StructLayout(LayoutKind.Sequential)]
-        struct WINTRUST_DATA
-        {
-            public uint cbStruct; public IntPtr pPolicyCallbackData, pSIPClientData; public uint dwUIChoice, fdwRevocationChecks, dwUnionChoice;
-            public IntPtr pFile; public uint dwStateAction; public IntPtr hWVTStateData, pwszURLReference; public uint dwProvFlags, dwUIContext; public IntPtr pSignatureSettings;
-        }
-        [DllImport("wintrust.dll", ExactSpelling = true)] static extern int WinVerifyTrust(IntPtr janela, ref Guid acao, ref WINTRUST_DATA dados);
     }
 }

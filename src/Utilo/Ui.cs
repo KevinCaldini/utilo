@@ -136,6 +136,7 @@ namespace Utilo
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
+                "rgb" => "fan",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -172,8 +173,12 @@ namespace Utilo
             // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
             if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
 
+            // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
+            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
+
             void Play()
             {
+                if (gira != null) { gira(true); return; }
                 if (busy || (DateTime.Now - last).TotalMilliseconds < 250) return;
                 busy = true;
                 double total = 0;
@@ -377,10 +382,11 @@ namespace Utilo
                     if (d is System.Windows.Controls.Primitives.ButtonBase || d is ListBoxItem || (d is FrameworkElement fe && fe.Cursor == System.Windows.Input.Cursors.Hand))
                     { host = (FrameworkElement)d; break; }
                 }
-                if (vb.Tag is FrameworkElement old && old != host) old.MouseEnter -= OnEnter;
-                if (vb.Tag != host) { host.MouseEnter += OnEnter; vb.Tag = host; }
+                if (vb.Tag is FrameworkElement old && old != host) { old.MouseEnter -= OnEnter; old.MouseLeave -= OnLeave; }
+                if (vb.Tag != host) { host.MouseEnter += OnEnter; if (gira != null) host.MouseLeave += OnLeave; vb.Tag = host; }
             };
             void OnEnter(object s, System.Windows.Input.MouseEventArgs e) => Play();
+            void OnLeave(object s, System.Windows.Input.MouseEventArgs e) => gira?.Invoke(false);
         }
 
         /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,

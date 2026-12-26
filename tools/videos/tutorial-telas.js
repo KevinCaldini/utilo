@@ -12,7 +12,8 @@ const TROCA_TELA = .16, TROCA_CAP = .8, LETRAS_POR_SEGUNDO = 15;
 // do que muda, sem escurecer o resto e sem entrada nem saída, porque a emenda da repetição é feita depois.
 function tutorialDeTelas(id, { areas, caps, previa }) {
   let T = {}, IMG = {}, W = 1216, H = 836, FIM = 0;
-  const tela = t => T[t], cv = () => $('tcv');
+  // numa gravação ao vivo (muitos quadros seguidos) só o primeiro traz o .json, que vale para todos
+  const tela = t => T[t] ?? T[t.replace(/_\d+$/, m => '_' + '1'.padStart(m.length - 1, '0'))], cv = () => $('tcv');
   const base = n => n.split('#');
   function acha(alvo, nome) {
     const j = tela(nome);
@@ -30,7 +31,7 @@ function tutorialDeTelas(id, { areas, caps, previa }) {
   const folga = (r, f) => [Math.max(2, r[0] - f), Math.max(2, r[1] - f), Math.min(W - 2, r[0] + r[2] + f) - Math.max(2, r[0] - f), Math.min(H - 2, r[1] + r[3] + f) - Math.max(2, r[1] - f)];
   const lugar = (l, nome) => typeof l === 'string' && areas[l] ? areas[l] : Array.isArray(l) && typeof l[0] !== 'number' ? folga(uniao(l.map(a => acha(a, nome))), 8) : typeof l === 'string' ? folga(acha(l, nome), 8) : l;
   /** a tela que está à vista no instante t do capítulo: [nome, quando entrou, é sequência] */
-  const quadro = (s, t) => { const nome = ([a, n, d, q], t) => d ? `${n}_${String(clamp(Math.floor((t - a) / d * q) + (s.zero ? 0 : 1), s.zero ? 0 : 1, s.zero ? q - 1 : q)).padStart(2, '0')}` : n; let i = 0; while (i + 1 < s.length && s[i + 1][0] <= t) i++; return { nome: nome(s[i], t), entrou: s[i][0], seq: !!s[i][2], antes: i ? nome(s[i - 1], s[i][0]) : null }; };
+  const quadro = (s, t) => { const nome = ([a, n, d, q], t) => d ? `${n}_${String(clamp(Math.floor((t - a) / d * q) + (s.zero ? 0 : 1), s.zero ? 0 : 1, s.zero ? q - 1 : q)).padStart(q > 99 || T[n + '_001'] ? 3 : 2, '0')}` : n; let i = 0; while (i + 1 < s.length && s[i + 1][0] <= t) i++; return { nome: nome(s[i], t), entrou: s[i][0], seq: !!s[i][2], antes: i ? nome(s[i - 1], s[i][0]) : null }; };
   const camera = r => { if (previa) { const z = clamp(Math.min(1264 / r[2], 704 / r[3]), .8, 2.2); const no = (c, meio, tam) => tam * z < 2 * meio ? tam / 2 : clamp(c, meio / z, tam - meio / z); return [no(r[0] + r[2] / 2, 640, W), no(r[1] + r[3] / 2, 360, H), z]; }
     const z = clamp(Math.min(1130 / r[2], 500 / r[3]), r[2] > 1000 ? .72 : .78, 1.95); const meia = 640 / z; let cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2;
     // sem mostrar mais que uma folga do vazio em volta da janela
@@ -57,7 +58,11 @@ function tutorialDeTelas(id, { areas, caps, previa }) {
     }); FIM = soma + (previa ? 0 : 1.2); this.dur = FIM;
     const usadas = new Set(); for (const c of caps) for (let t = 0; t < c.d; t += 1 / 60) { const q = quadro(c.s, t); usadas.add(q.nome); if (q.antes) usadas.add(q.antes); }
     const abre = async f => { const i = new Image(); i.src = `file://${pasta}/${f}`; await i.decode(); IMG[f] = i; };
-    for (const n of usadas) { if (!T[n]) throw new Error('falta a tela ' + n); await abre(n + '.jpg'); for (const p of T[n].pop) await abre(p[0]); }
+    for (const n of usadas) { if (!tela(n)) throw new Error('falta a tela ' + n); if (T[n]) await abre(n + '.jpg'); for (const p of tela(n).pop) if (!IMG[p[0]]) await abre(p[0]); }
+    // os quadros de uma gravação ao vivo não cabem todos na memória: entram na vez deles e saem depois
+    let vivos = [];
+    this.carregar = async t => { const c = caps.find(c => t < c.ini + c.d) || caps[caps.length - 1], n = caps.indexOf(c), q = quadro(c.s, t - c.ini), quer = [q.nome, q.antes, n ? quadro(caps[n - 1].s, caps[n - 1].d).nome : null].filter(x => x && !T[x]).map(x => x + '.jpg');
+      for (const v of vivos) if (!quer.includes(v)) delete IMG[v]; for (const f of quer) if (!IMG[f]) await abre(f); vivos = quer; };
     // a sombra leve em volta da janela, desenhada uma vez
     const s = document.createElement('canvas'); s.width = W + 160; s.height = H + 160; const g = s.getContext('2d'); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 44; g.shadowOffsetY = 14; g.fillStyle = '#202020'; g.beginPath(); g.roundRect(80, 80, W, H, 8); g.fill(); IMG.sombra = s;
     return { dur: FIM, capitulos: caps.map(c => [c.ini, c.d, c.ti, c.q || []]) };
@@ -78,15 +83,15 @@ function tutorialDeTelas(id, { areas, caps, previa }) {
     const a0 = g.globalAlpha; if (troca < 1 && antes) { pinta(antes); g.globalAlpha = a0 * troca; } pinta(q.nome); g.globalAlpha = a0;
     const [mx, my] = c.M.length ? curPath(t, c.M) : [W / 2, H * .7];
     // o hover: o botão embaixo do mouse clareia, como no programa
-    const sob = T[q.nome].el.filter(e => e[0] === 'b' && mx >= e[3] && mx <= e[3] + e[5] && my >= e[4] && my <= e[4] + e[6] && e[5] < 420 && e[6] < 120).sort((a, b) => a[5] * a[6] - b[5] * b[6])[0];
+    const sob = tela(q.nome).el.filter(e => e[0] === 'b' && mx >= e[3] && mx <= e[3] + e[5] && my >= e[4] && my <= e[4] + e[6] && e[5] < 420 && e[6] < 120).sort((a, b) => a[5] * a[6] - b[5] * b[6])[0];
     if (sob && c.M.length && t > .4) { g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(sob[3], sob[4], sob[5], sob[6], 8); g.fill(); }
     g.restore();
     // o que está sendo explicado fica claro; o resto escurece um pouco
     const quer = r => r[2] >= W - 8 ? 0 : 1, sombra = lerp(ant ? quer(ant.F[ant.F.length - 1][1]) : 0, quer(c.F[0][1]), E(clamp(t / TROCA_CAP)));
     if (sombra > .01 && !previa) { g.globalAlpha = a0 * .46 * sombra; g.fillStyle = '#0A0E18'; g.beginPath(); g.roundRect(0, 0, W, H, 8); g.roundRect(F[0], F[1], F[2], F[3], 8); g.fill('evenodd'); }
     // menus e dicas abertos ficam por cima de tudo
-    for (const p of T[q.nome].pop) { g.globalAlpha = a0 * troca; g.drawImage(IMG[p[0]], p[1], p[2] + (1 - troca) * 6, p[3], p[4]); }
-    if (troca < 1 && antes) for (const p of T[antes].pop) if (!T[q.nome].pop.length) { g.globalAlpha = a0 * (1 - troca); g.drawImage(IMG[p[0]], p[1], p[2], p[3], p[4]); }
+    for (const p of tela(q.nome).pop) { g.globalAlpha = a0 * troca; g.drawImage(IMG[p[0]], p[1], p[2] + (1 - troca) * 6, p[3], p[4]); }
+    if (troca < 1 && antes) for (const p of tela(antes).pop) if (!tela(q.nome).pop.length) { g.globalAlpha = a0 * (1 - troca); g.drawImage(IMG[p[0]], p[1], p[2], p[3], p[4]); }
     g.globalAlpha = 1;
     setCur(px + mx * z, py + my * z, press(t, c.q || []), Math.min(c.M.length ? P(t, .2, .5) : 0, sai));
     if (previa) { $('tc').style.display = 'none'; caps_(Tt); return; }
