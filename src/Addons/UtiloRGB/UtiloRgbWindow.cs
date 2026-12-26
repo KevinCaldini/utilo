@@ -75,6 +75,7 @@ namespace Utilo.Addons.Rgb
                 }
                 else _acoplada = w;
                 w.Hidden += () => _v?.Escondida();
+                w.StateChanged += (_, __) => _v?.Minimizada(w.WindowState == WindowState.Minimized);
             }
             var outra = solta ? _acoplada : _solta;
             if (outra != null && outra.Body == _v) outra.Body = null;

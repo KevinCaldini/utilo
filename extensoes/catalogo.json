@@ -568,43 +568,35 @@
       "abre": true,
       "titulo": "Utilo RGB",
       "resumo": "Todas as luzes do PC num lugar só: placa-mãe, memórias, fitas e placa de vídeo.",
-      "detalhes": "Escolha um dos 10 efeitos prontos e o PC inteiro muda com um clique, ou monte o seu: os efeitos que cada peça já traz, 5 animações do Utilo e uma linha do tempo com até 12 etapas, cada uma com cores, duração e ritmo próprios. Sincronize tudo ou configure cada peça em separado, guarde até 6 perfis e veja na tela, no desenho da peça, como as luzes vão ficar. Os avisos dizem o que o seu PC aceita e o que fica guardado na placa com ele desligado. Funciona junto com o OpenRGB, um programa gratuito que precisa estar instalado e aberto.",
-      "glyph": "M10,3.4 A4,4 0 1 1 9.99,3.4 Z M7.4,7.9 A4,4 0 1 1 7.39,7.9 Z M12.6,7.9 A4,4 0 1 1 12.59,7.9 Z",
+      "detalhes": "Escolha um dos 10 efeitos prontos e o PC inteiro muda com um clique, ou monte o seu: os efeitos que cada peça já traz, 5 animações do Utilo e uma linha do tempo com até 12 etapas, cada uma com cores, duração e ritmo próprios. Sincronize tudo ou configure cada peça em separado, guarde até 6 perfis e veja na tela, no desenho da peça, como as luzes vão ficar. Os avisos dizem o que o seu PC aceita e o que fica guardado na placa com ele desligado. Funciona junto com o OpenRGB, um programa gratuito que o próprio Utilo RGB instala com um clique.",
+      "glyph": "M9.79,8.82 C7.73,7.09 6.33,4.56 6.93,2.4 A8.2,8.2 0 0 1 15.05,3.54 C16.14,5.2 13.42,6.46 12.74,7.53 C12.19,8.41 11.93,9.3 11.2,10 Z M11.13,10.41 C13.65,9.49 16.54,9.54 18.12,11.14 A8.2,8.2 0 0 1 13.07,17.6 C11.08,17.71 11.36,14.73 10.77,13.61 C10.28,12.69 9.64,12.02 9.4,11.04 Z M9.08,10.77 C8.62,13.42 7.12,15.9 4.95,16.46 A8.2,8.2 0 0 1 1.88,8.86 C2.78,7.08 5.23,8.81 6.49,8.86 C7.53,8.9 8.43,8.68 9.4,8.96 Z",
       "icone": [
         [
           "M4.6,1.4 H15.4 A3.2,3.2 0 0 1 18.6,4.6 V15.4 A3.2,3.2 0 0 1 15.4,18.6 H4.6 A3.2,3.2 0 0 1 1.4,15.4 V4.6 A3.2,3.2 0 0 1 4.6,1.4 Z",
+          "g"
+        ],
+        [
+          "M10,2.7 A7.3,7.3 0 0 1 10,17.3 A7.3,7.3 0 0 1 10,2.7 Z",
           "dd"
         ],
         [
-          "M10,3.1 A4,4 0 1 1 9.99,3.1 Z",
-          "#FF4D5E"
+          "M9.79,8.82 C8.23,7.73 7.14,5.76 7.6,4.07 A6.4,6.4 0 0 1 13.94,4.96 C14.79,6.26 12.67,7.24 12.14,8.07 C11.71,8.76 11.5,9.45 11.2,10 Z",
+          "#FF8A9B"
         ],
         [
-          "M7.4,7.6 A4,4 0 1 1 7.39,7.6 Z",
-          "#2BD97C"
+          "M11.13,10.41 C12.85,9.6 15.11,9.64 16.34,10.89 A6.4,6.4 0 0 1 12.4,15.93 C10.85,16.02 11.06,13.69 10.6,12.82 C10.22,12.1 9.72,11.58 9.4,11.04 Z",
+          "#8FF0B4"
         ],
         [
-          "M12.6,7.6 A4,4 0 1 1 12.59,7.6 Z",
-          "#2E9BFF"
+          "M9.08,10.77 C8.92,12.67 7.76,14.6 6.06,15.04 A6.4,6.4 0 0 1 3.66,9.11 C4.36,7.72 6.27,9.07 7.26,9.11 C8.07,9.14 8.77,8.97 9.4,8.96 Z",
+          "#8FD3FF"
         ],
         [
-          "M6.07,7.83 A4,4 0 0 1 11.33,10.87 A4,4 0 0 1 6.07,7.83 Z",
-          "#FFD84D"
-        ],
-        [
-          "M13.93,7.83 A4,4 0 0 1 8.67,10.87 A4,4 0 0 1 13.93,7.83 Z",
-          "#D65CFF"
-        ],
-        [
-          "M10,14.64 A4,4 0 0 1 10,8.56 A4,4 0 0 1 10,14.64 Z",
-          "#4DE8F0"
-        ],
-        [
-          "M10,8.56 A4,4 0 0 1 11.33,10.87 A4,4 0 0 1 8.67,10.87 A4,4 0 0 1 10,8.56 Z",
+          "M10,8.4 A1.6,1.6 0 0 1 10,11.6 A1.6,1.6 0 0 1 10,8.4 Z",
           "w"
         ]
       ],
-      "cor": "#6A4DF5",
+      "cor": "#9B4DF0",
       "categoria": "ferramentas"
     },
     {

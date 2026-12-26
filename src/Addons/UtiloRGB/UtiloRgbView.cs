@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Utilo.Addons.Docs;
 using Utilo.Addons.Faixas;
 using Utilo.Addons.Sound;
@@ -54,12 +55,11 @@ namespace Utilo.Addons.Rgb
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) });
             RowDefinitions.Add(new RowDefinition());
 
-            // ---- barra de cima: engrenagem | ícone e nome | botões da janela ----
+            // ---- barra de cima: engrenagem e Tutorial | ícone e nome, no meio da janela | botões da janela ----
             var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent;
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
-            _configurar.HorizontalAlignment = HorizontalAlignment.Left; _configurar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             var titulo = Kit.Texto("Utilo RGB", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(PanelWindow.IconeDaLoja(), titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; RgbProfileStorage.Touch(); _j.Fixar(sim); Janela(); });
@@ -67,7 +67,9 @@ namespace Utilo.Addons.Rgb
             var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
-            cab.Children.Add(_configurar); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
+            var ajuda = Tutorial.Botao("Utilo RGB", "rgb-tutorial.mp4", () => Ajudar(true)); ajuda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var esquerda = Kit.Fila(_configurar, ajuda); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
             var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
             Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
             Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
@@ -126,14 +128,38 @@ namespace Utilo.Addons.Rgb
             if (Trocando) return;
             Suspensa.Fechar(); MenuDeContexto.Fechar(); LedCountHelp.Fechar(); _pergunta?.Sair(null); _flutua?.Sair();
             if (_configuracoes.Aberta) Gaveta(false);
+            if (_tutorial != null) { var t = _tutorial; _tutorial = null; t.Soltar(); _corpo.Children.Remove(t); AcertarCenas(); }
             RgbEffectEngine.Tela(false);
         }
 
         public void Soltar()
         {
+            _tutorial?.Soltar();
             Cores.Mudou -= Repintar; RgbEffectEngine.Mudou -= MotorMudou; _sair.Cancel();
             RgbEffectEngine.Tela(false);
         }
+
+        Tutorial _tutorial;
+
+        /// <summary>O vídeo que explica o Utilo RGB: entra pela direita por cima da tela e sai por onde veio.</summary>
+        void Ajudar(bool sim)
+        {
+            if (sim == (_tutorial != null)) return;
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); LedCountHelp.Fechar(); _flutua?.Sair(); if (sim && _configuracoes.Aberta) Gaveta(false);
+            var t = _tutorial ?? new Tutorial(() => Ajudar(false), "Como usar o Utilo RGB", "rgb-tutorial.mp4");
+            _tutorial = sim ? t : null; t.IsHitTestVisible = sim; AcertarCenas();
+            if (sim) _corpo.Children.Add(t);
+            double w = Math.Max(1, ActualWidth); var move = new TranslateTransform(sim ? w : 0, 0); t.RenderTransform = move;
+            var a = new DoubleAnimation(sim ? w : 0, sim ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            // fechado antes de a entrada terminar: o vídeo nem começa
+            a.Completed += (_, __) => { if (!sim) { t.Soltar(); _corpo.Children.Remove(t); } else if (_tutorial == t) t.Tocar(); };
+            move.BeginAnimation(TranslateTransform.XProperty, a);
+        }
+
+        /// <summary>As cenas do Início só andam com a janela à vista e nada por cima dela.</summary>
+        void AcertarCenas() => RelogioDasCenas.Parado = _minimizada || _tutorial != null;
+        bool _minimizada;
+        public void Minimizada(bool sim) { _minimizada = sim; AcertarCenas(); }
 
         void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
         void Repintar() { foreach (var m in _mesas.Values) m.Repintar(); _barra.Montar(P.Perfis, EmUso()); _barra.Marcar(_pagina); }
@@ -144,6 +170,7 @@ namespace Utilo.Addons.Rgb
             if (k != Key.Escape) return false;
             if (_pergunta != null) { _pergunta.Sair(null); return true; }
             if (_flutua != null) { _flutua.Sair(); return true; }
+            if (_tutorial != null) { Ajudar(false); return true; }
             // com o foco na caixa, o Esc é dela: devolve o número de antes e fecha a explicação junto
             if (Keyboard.FocusedElement is not TextBox && LedCountHelp.Fechar()) return true;
             if (_configuracoes.Aberta) { Gaveta(false); return true; }
@@ -228,7 +255,7 @@ namespace Utilo.Addons.Rgb
             finally { Instalando = null; Atualizar(); }
         }
 
-        public void Dizer(string texto, bool problema = false) => _recado.Dizer(texto, problema);
+        public void Dizer(string texto, bool problema = false, string acao = null, Action faz = null) => _recado.Dizer(texto, problema, acao, faz);
 
         // ---------------- páginas ----------------
 
@@ -264,6 +291,21 @@ namespace Utilo.Addons.Rgb
             _barra.Usar(EmUso()); Atualizar();
             if (!Estado.Pronto) Dizer(Estado.Situacao == Situacao.Conectando ? "As luzes mudam assim que o OpenRGB responder." : "Escolhido. As luzes mudam quando o OpenRGB estiver aberto.");
         }
+
+        /// <summary>
+        /// "Editar módulo": o efeito inteiro (movimento, cores, ritmo e brilho) vai para o Personalizado, e a página dele abre. Não cria perfil nem mexe
+        /// nas luzes. Se havia um trabalho lá, o recado traz o botão que o devolve.
+        /// </summary>
+        public void Editar(Efeito e)
+        {
+            var antes = P.Personalizado; var nova = new Cena(); nova.Luzes[Cena.Tudo] = Luz.De(e);
+            bool havia = !antes.Igual(nova) && antes.Luzes.Values.Any(l => JsonDe(l) != JsonDe(new Luz()));
+            Trazer(nova);
+            if (havia) Dizer($"\u201C{e.Nome}\u201D entrou no lugar do que estava no Personalizado.", false, "Desfazer", () => Trazer(antes));
+            else Dizer($"\u201C{e.Nome}\u201D está no Personalizado. Mude o que quiser.");
+        }
+        void Trazer(Cena c) { P.Personalizado = c; RgbProfileStorage.Touch(); Ir(Personalizado); }
+        static string JsonDe(Luz l) => System.Text.Json.JsonSerializer.Serialize(l);
 
         public void Apagar()
         {

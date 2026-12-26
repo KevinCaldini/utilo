@@ -16,7 +16,7 @@ namespace Utilo.Addons.Rgb
     /// </summary>
     static class LedCountHelp
     {
-        const double Largo = 300;
+        const double Largo = 356;
         static Popup _p;
         static TextBox _dona;
         static Action _exemplo;
@@ -50,15 +50,15 @@ namespace Utilo.Addons.Rgb
             if (_dona == t && _p != null) return;
             Fechar();
             _dona = t; _exemplo = verExemplo;
-            var texto = new TextBlock
-            {
-                Text = "Pode digitar um número aqui sem medo: isso não queima nem danifica a sua placa-mãe ou as suas fans. Ele só diz ao Utilo quantos LEDs existem na fila desta saída, para as animações ficarem fluidas e no tempo certo.",
-                FontSize = 12, LineHeight = 17, TextWrapping = TextWrapping.Wrap,
-            };
-            Cores.Pintar(texto, TextBlock.ForegroundProperty, Tokens.Texto);
+            // a dica herda o alinhamento da caixa do número, que é centralizado
+            var texto = new StackPanel(); TextBlock.SetTextAlignment(texto, TextAlignment.Left);
+            texto.Children.Add(Cores.Pintar(new TextBlock { Text = "Quantidade de LEDs (5 V ARGB)", FontSize = 13, FontWeight = FontWeights.SemiBold }, TextBlock.ForegroundProperty, Tokens.Texto));
+            texto.Children.Add(Topico("Sem risco para o PC", "Digitar um número maior ou menor não queima nem danifica sua placa-mãe ou suas fans."));
+            texto.Children.Add(Topico("Para que serve", "Informa ao Utilo quantos LEDs existem na fila desta saída, mantendo o ritmo e a fluidez das animações."));
+            texto.Children.Add(Topico("Como ajustar", "Se a animação cortar antes do fim, aumente o número. Se houver uma pequena pausa no ciclo, diminua."));
             var ver = Kit.Botao("BotaoLargo", Peca.ComIcone("\uE768", "Ver exemplo"), null, () => { var faz = _exemplo; Fechar(); faz?.Invoke(); });
-            ver.Height = 28; ver.HorizontalAlignment = HorizontalAlignment.Left; ver.Margin = new Thickness(0, 10, 0, 0);
-            var caixa = new Border { Width = Largo, CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Padding = new Thickness(12, 10, 12, 12), Child = new StackPanel { Children = { texto, ver } }, UseLayoutRounding = true, SnapsToDevicePixels = true };
+            ver.Height = 28; ver.HorizontalAlignment = HorizontalAlignment.Center; ver.Margin = new Thickness(0, 12, 0, 0);
+            var caixa = new Border { Width = Largo, CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Padding = new Thickness(12), Child = new StackPanel { Children = { texto, ver } }, UseLayoutRounding = true, SnapsToDevicePixels = true };
             Cores.Vestir(caixa);      // fica fora da árvore da janela
             Cores.Pintar(caixa, Border.BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(caixa, Border.BorderBrushProperty, Bordas.Janela);
             System.Windows.Documents.TextElement.SetFontFamily(caixa, new FontFamily("Segoe UI Variable Text, Segoe UI"));
@@ -72,6 +72,18 @@ namespace Utilo.Addons.Rgb
             SemSombra.Vestir(p);
             p.IsOpen = true;
             caixa.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
+
+        /// <summary>Um ponto discreto, o assunto em destaque e a explicação embaixo, alinhada com ele até a outra ponta.</summary>
+        static FrameworkElement Topico(string assunto, string texto)
+        {
+            var ponto = new System.Windows.Shapes.Ellipse { Width = 5, Height = 5, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 7, 0, 0) };
+            Cores.Pintar(ponto, System.Windows.Shapes.Shape.FillProperty, Tokens.TextoFraco);
+            var titulo = Cores.Pintar(new TextBlock { Text = assunto, FontSize = 12, FontWeight = FontWeights.SemiBold, LineHeight = 18, LineStackingStrategy = LineStackingStrategy.BlockLineHeight }, TextBlock.ForegroundProperty, Tokens.Texto);
+            var corpo = Cores.Pintar(new TextBlock { Text = texto, FontSize = 12, LineHeight = 17, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
+            var g = Kit.Colunas("15", "*"); g.Margin = new Thickness(0, 8, 0, 0);
+            g.Children.Add(ponto); g.Children.Add(Kit.Em(new StackPanel { Children = { titulo, corpo } }, 1));
+            return g;
         }
 
         /// <summary>Verdadeiro: estava aberta.</summary>

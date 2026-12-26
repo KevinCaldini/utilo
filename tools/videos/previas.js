@@ -1,4 +1,4 @@
-// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos e Brilho e Tela). Não são os tutoriais: 10 s, sem som, uma ideia por trecho.
+// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB e Brilho e Tela). Não são os tutoriais: 10 s, sem som, uma ideia por trecho.
 // Motor: tutorial-telas.js. Gravar: previas.sh, que também emenda o fim no começo.
 {
   const naFoto = (u, v) => [317 + 542 * u, 241.5 + 361.3 * v];
@@ -18,6 +18,11 @@
     { d: 3.2, tx: 'Ajuste luz e cor e compare o antes e o depois', s: [[0, 'comp', 2.8, 15]], foco: [[0, [292, 160, 916, 520]]], m: [[0, [588, 422]], [.67, [729, 422]], [2.07, [447, 422]], [2.8, [588, 422]]], q: [] },
     { d: 3.7, tx: 'Desfoque ou troque o fundo com IA, no seu PC', s: [[0, 'ia1'], [.8, 'iafor', 1.1, 11], [2.4, 'iatro']], foco: [[0, [292, 200, 916, 520]]], m: [[0, [860, 560]], [.6, 'b:Desfocar fundo'], [1.4, 'b:Desfocar fundo'], [2.2, 'b:Trocar fundo'], [2.7, 'b:Trocar fundo'], [3.4, [860, 640]]], q: [.7, 2.3] },
     { d: 3.6, tx: 'Pinte o que quer tirar e ele some', s: [[0, 'apa0'], [.4, 'apa', 1.5, 18], [2.3, 'apaanda'], [2.6, 'apaok']], foco: [[0, [292, 200, 916, 520]]], m: [[0, COLHER[0]], [.4, COLHER[0]], ...COLHER.slice(1).map((p, i) => [.4 + .3 * (i + 1), p]), [2.1, 'b:Apagar'], [2.8, 'b:Apagar'], [3.4, [880, 660]]], q: [2.2] },
+  ] });
+  tutorialDeTelas('previa_rgb', { previa: true, areas: {}, caps: [
+    { d: 3.5, tx: 'Um clique e o PC inteiro muda', s: [[0, 'v1', 1.3, 39], [1.3, 'v2', 2.2, 66]], foco: [[0, [76, 84, 1184, 640]]], m: [[0, [1000, 640]], [1, [672, 520]], [1.6, [672, 520]], [2.8, [760, 600]]], q: [1.25] },
+    { d: 3.4, tx: 'Cada peça com a sua luz, ou todas juntas', s: [[0, 'w1', 1.6, 48], [1.6, 'w2', 1.8, 54]], foco: [[0, [76, 80, 840, 440]]], m: [[0, [420, 330]], [1.3, 'b:Saídas RGB / ARGB'], [2.1, 'b:Saídas RGB / ARGB'], [3.2, [360, 420]]], q: [1.55] },
+    { d: 3.6, tx: 'Monte a sua sequência e guarde em perfis', s: [[0, 'x1', 1.8, 54], [1.8, 'x2', 1.8, 54]], foco: [[0, [560, 84, 704, 420]], [1.5, [2, 84, 800, 440]]], m: [[0, [1080, 300]], [.4, [1080, 300]], [1.6, [40, 197]], [2.2, [40, 197]], [3.2, [330, 330]]], q: [1.75] },
   ] });
 }
 

@@ -132,10 +132,11 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "rgb" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
+                "rgb" => "fan",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -172,8 +173,12 @@ namespace Utilo
             // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
             if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
 
+            // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
+            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
+
             void Play()
             {
+                if (gira != null) { gira(true); return; }
                 if (busy || (DateTime.Now - last).TotalMilliseconds < 250) return;
                 busy = true;
                 double total = 0;
@@ -316,9 +321,6 @@ namespace Utilo
                             Keys(Part(0, 10, 10).m, TranslateTransform.XProperty, (0, -2.6), (380, 0)); Keys(Part(0, 10, 10).m, TranslateTransform.YProperty, (0, 3), (380, 0));
                             Keys(Part(4, 12, 8.7).m, TranslateTransform.YProperty, (0, 4.5), (120, 4.5), (540, 0));
                             break;
-                        case "rgb": // as três luzes acendem uma a uma e se misturam no meio
-                            for (int i = 1; i < canvas.Children.Count; i++) { double d = i <= 3 ? (i - 1) * 110 : 330; Keys(Layer(i), UIElement.OpacityProperty, (0, 0), (d, 0), (d + 170, 1)); }
-                            break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
                             for (int i = 2; i < canvas.Children.Count; i++)
@@ -380,10 +382,11 @@ namespace Utilo
                     if (d is System.Windows.Controls.Primitives.ButtonBase || d is ListBoxItem || (d is FrameworkElement fe && fe.Cursor == System.Windows.Input.Cursors.Hand))
                     { host = (FrameworkElement)d; break; }
                 }
-                if (vb.Tag is FrameworkElement old && old != host) old.MouseEnter -= OnEnter;
-                if (vb.Tag != host) { host.MouseEnter += OnEnter; vb.Tag = host; }
+                if (vb.Tag is FrameworkElement old && old != host) { old.MouseEnter -= OnEnter; old.MouseLeave -= OnLeave; }
+                if (vb.Tag != host) { host.MouseEnter += OnEnter; if (gira != null) host.MouseLeave += OnLeave; vb.Tag = host; }
             };
             void OnEnter(object s, System.Windows.Input.MouseEventArgs e) => Play();
+            void OnLeave(object s, System.Windows.Input.MouseEventArgs e) => gira?.Invoke(false);
         }
 
         /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,

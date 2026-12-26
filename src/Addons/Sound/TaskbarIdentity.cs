@@ -39,7 +39,10 @@ namespace Utilo.Addons.Sound
                 Directory.CreateDirectory(Path.GetDirectoryName(Arquivo));
                 var novo = Arquivo + ".novo";
                 File.WriteAllBytes(novo, _ico.Value);
+                bool outro = File.Exists(Arquivo);
                 File.Move(novo, Arquivo, true);
+                // desenho novo no mesmo caminho: sem o aviso, o atalho fixado continuaria com o ícone antigo que o Explorador guardou
+                if (outro) SHChangeNotify(0x08000000 /*SHCNE_ASSOCCHANGED*/, 0, IntPtr.Zero, IntPtr.Zero);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
         });
@@ -171,6 +174,7 @@ namespace Utilo.Addons.Sound
         [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PROPERTYKEY { public Guid Conjunto; public uint Pid; }
         [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort Tipo, R1, R2, R3; public IntPtr P, P2; }
 
+        [DllImport("shell32.dll")] static extern void SHChangeNotify(int evento, uint tipo, IntPtr a, IntPtr b);
         [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore loja);
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);

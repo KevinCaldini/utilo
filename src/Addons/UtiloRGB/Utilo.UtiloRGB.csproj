@@ -39,6 +39,8 @@
     <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
     <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
     <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\Tutorial.cs" Link="Mesa\Tutorial.cs" />
     <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
     <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
     <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
@@ -49,5 +51,6 @@
     <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
     <EmbeddedResource Include="RgbTheme.xaml" LogicalName="RgbTheme.xaml.txt" />
     <EmbeddedResource Include="Assets\utilo-rgb.ico" LogicalName="utilo-rgb.ico" />
+    <None Include="..\..\..\installer\tutoriais\rgb-tutorial.mp4" Link="rgb-tutorial.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

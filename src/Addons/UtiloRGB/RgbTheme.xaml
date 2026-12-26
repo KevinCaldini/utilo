@@ -49,7 +49,18 @@
         </Setter>
     </Style>
 
-    <!-- efeito pronto da tela Início e efeito do Modo Simples. Tag "on": o escolhido, com o contorno azul -->
+    <!-- o que se clica por cima de uma cena do Início: só a área; o que se vê é da PresetCard -->
+    <Style x:Key="SobreACena" TargetType="Button">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- efeito do Modo Simples. Tag "on": o escolhido, com o contorno azul -->
     <Style x:Key="CartaoDeEfeito" TargetType="Button">
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="12"/>

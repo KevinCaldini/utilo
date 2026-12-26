@@ -505,8 +505,14 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Botão Instalar** (`OpenRgbInstaller`): baixa a versão oficial fixa do OpenRGB, o PawnIO (só se faltar) e o Visual C++ da Microsoft (só se faltar; o `.msi` não o traz). Baixa e confere **tudo antes** de rodar o
   primeiro: SHA-256 fixo ou assinatura da Microsoft (`PacoteBaixado`, em Shared, o mesmo do `CaboVirtual`), com o arquivo travado. Só no clique, um pedido do Windows por programa. Sem o PawnIO as outras luzes
   funcionam. Subiu a versão do OpenRGB: troque endereço, espelho e SHA-256 juntos e confira os nomes dos recursos do `.msi`.
-- **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem | ícone e nome no centro | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
+- **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem e Tutorial | ícone e nome no centro da janela | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
   Maximizar e sem Modo avançado. A escala do conteúdo é a de `UtiloRgbView.Ajustar` (mínimo de 1060 x 690).
+- **Início** (`HomePage`, `PresetCard`): os dez cartões fecham a grade em quatro linhas (2, 3, 3 e 2), largos e baixos, com 8 px entre eles. Clicar aplica; o contorno azul e "Em uso" dizem qual está nas luzes. O texto
+  fica sobre um escurecido embaixo, igual nos dois temas, porque a cena é sempre escura.
+- **Editar módulo** (o lápis do cartão, `UtiloRgbView.Editar`): leva o efeito inteiro para o Personalizado e abre a página dele. Nunca cria perfil nem mexe nas luzes; se havia um trabalho lá, o recado tem Desfazer. O lápis é
+  **irmão** da área clicável, nunca filho (veja "Antibugs"). Um efeito do Início ganha cartão no Modo Simples enquanto estiver à vista (`SimplePanel.Trazido`).
+- **Cenas dos efeitos** (`PresetScenes`, com as peças de `SceneKit`): desenhadas em vetores no tamanho em que aparecem, nunca numa imagem pequena esticada. Efeito novo ganha a cena dele. Quem anima é a `LivePreview`, no compasso do
+  `RelogioDasCenas`: ele só existe com uma cena à vista e para com a janela minimizada ou escondida e com o Tutorial por cima.
 - **Barra lateral** (`RgbSidebarControl`): só ícones, nunca abre nem rola; a altura de cada item é calculada já contando os 6 perfis (`Preferencias.MaximoDePerfis`). O ponto azul diz de onde veio a luz em uso.
 - **Motor** (`RgbEffectEngine`): uma linha só, que existe enquanto há o que fazer (janela aberta, luz para aplicar ou efeito andando) e depois solta a conexão. 40 quadros por segundo no USB, uns 16 no barramento lento
   (memória e placa de vídeo), nada criado por quadro. Quadro igual ao anterior não vai. Prévia da tela e luz de verdade usam a mesma conta (`Tocador`), os mesmos lugares (`Lugares`) e o mesmo relógio (`Agora`).
@@ -514,13 +520,14 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Memória da peça:** só o clique em Aplicar grava nela (`Aceita.SalvaPedindo`), 300 ms depois de trocar o modo: o servidor grava na hora e troca numa linha à parte, e sem a espera guardava a luz de antes.
 - **Peças** (`PcMap`): o que tem nome de conector (D_LED, LED_C, JRGB, ARGB…) é saída; o resto da placa é luz dela. Placa só com saídas (a B550M AORUS ELITE do Kevin) mostra todas elas em Placa-mãe. O número de LEDs de
   uma saída de 5 V é a pessoa quem diz, guardado por aparelho e zona. Sem resposta ainda, vale 16 (`Preferencias.LedsDeInicio`), sempre com o aviso na tela; o 0 que a pessoa escreveu continua 0.
-- **Ajuda da caixa de LEDs** (`LedCountHelp`, `LedCountDemo`): a explicação abre embaixo da caixa com o mouse ou o foco, e "Ver exemplo" mostra a demonstração em vetores (número menor, certo e maior), que só anima à vista.
+- **Ajuda da caixa de LEDs** (`LedCountHelp`, `LedCountDemo`): a explicação, em tópicos alinhados à esquerda e com o botão no centro, abre embaixo da caixa com o mouse ou o foco, e "Ver exemplo" mostra a demonstração em vetores (número menor, certo e maior), que só anima à vista.
 - **Janelas por dentro** (`FloatingCard`): véu, X, Esc e clique fora. Pergunta ou exemplo novo desta extensão herda dela.
 - **Cor do botão do perfil** (`ProfileColors`): sai das cores que o perfil manda para as peças (uma cor, degradê de até cinco, arco-íris no modo sem cor), com a letra que se lê melhor. Nunca uma cor sorteada.
 - **Personalizado e perfis** (`RgbProfileStorage`): o Personalizado só volta ao começo ao ser salvo num perfil (`SaveProfileDialog`; vazio ou sem nome vira "Perfil N"; Cancelar e Esc não mexem em nada). No perfil, o que muda fica em `Rascunho` até "Salvar no perfil". Os nomes de `Movimento` estão no disco: não renomeie.
 - **Início com o Windows:** a extensão pede ao Utilo por `Utilo.InicioComWindows` (`App.xaml.cs`), nunca mexe no registro. **Não** entra em `Dormentes`: a luz em uso volta sozinha.
 - **Teste sem peças:** o OpenRGB compilado com o `DebugController` descrevendo a placa e as memórias.
 - **Barra de tarefas:** identidade `Utilo.RGB`, `--open-utilo-rgb` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js rgb src/Addons/UtiloRGB/Assets/utilo-rgb.ico`.
+- **Ícone:** uma ventoinha de três luzes. Com o mouse em cima ela gira e as pás passam pelas três cores (`VentoinhaNoIcone`, no Utilo); ao sair, freia até o desenho parado. Conta com a ordem das camadas do catálogo: pás em 2, 3 e 4.
 
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
@@ -728,7 +735,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
-- **Docs, PDF, Fotos e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+- **Docs, PDF, Fotos, RGB e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
   começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
 - Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
@@ -747,6 +754,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - **Telas de verdade:** as imagens saem do próprio programa em 2x, com o lugar de cada botão num `.json`; nada de tela redesenhada à mão. O roteiro fica em
   `tools/videos/tutorial-<id>.js`, o motor em `tutorial-telas.js`, e a gravação em `node render-tutorial.js tutorial_<id> <telas> <quadros> 30`. O do Sound é mais antigo e tem a cena desenhada
   (`tutorial-sound.js`). Exemplos só com dados inventados, fotos livres e nenhuma pessoa real.
+  O que se mexe na tela (as luzes do RGB) é gravado quadro a quadro com o relógio do programa parado e andando de quadro em quadro: `nome_001.jpg`, `nome_002.jpg`… e um só `nome_001.json`.
 - **Arquivo:** `installer/tutoriais/<id>-tutorial.mp4`, 1280x720, 30 fps, H.264 CRF 28, yuv420p, AAC 128 kb/s, `+faststart`, música por volta de −20 LUFS. Vai no **pacote da extensão**, ao lado da
   DLL (`None Include` no `.csproj`): só baixa quem usa o app, e o instalador do Utilo não cresce. O do Sound é o único que continua em `installer/videos`, com o Utilo, porque é onde as
   versões já instaladas o procuram.
@@ -755,7 +763,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 | Tem Tutorial | Não tem, de propósito |
 |---|---|
-| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
 
 - **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
   mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.

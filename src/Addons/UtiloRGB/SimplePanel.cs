@@ -22,7 +22,7 @@ namespace Utilo.Addons.Rgb
         readonly ColorSlots _cores = new();
         readonly CheckBox _sorteia; readonly FrameworkElement _linhaSorteia;
         readonly Slider _brilho, _velocidade; readonly FrameworkElement _caixaDaVelocidade, _caixaDoBrilho;
-        readonly List<(RadioButton Botao, string Modo)> _modos = []; readonly List<(Button Botao, Efeito Efeito, EffectPreview Previa)> _efeitos = [];
+        readonly List<(RadioButton Botao, string Modo)> _modos = []; readonly List<(Button Botao, Efeito Efeito, LivePreview Previa)> _efeitos = [];
         List<Modo> _la = [];
 
         public SimplePanel(WorkspacePage p)
@@ -45,7 +45,7 @@ namespace Utilo.Addons.Rgb
 
         Button Cartao(Efeito e)
         {
-            var previa = new EffectPreview(e.Movimento, e.Ciclo, e.Cores, new CornerRadius(7, 7, 0, 0)) { Height = 46 };
+            var previa = new LivePreview(e, new CornerRadius(7, 7, 0, 0)) { Height = 46, Destaque = true };
             var s = new StackPanel(); s.Children.Add(previa); s.Children.Add(new TextBlock { Text = e.Nome, TextAlignment = TextAlignment.Center, Margin = new Thickness(6, 6, 6, 8) });
             var b = Kit.Estilo(new Button { Content = s, Margin = new Thickness(3), ToolTip = e.Descricao }, "CartaoDeEfeito");
             b.Click += (_, __) =>
@@ -63,6 +63,7 @@ namespace Utilo.Addons.Rgb
         public void Montar()
         {
             _la = _p.Pc.Modos(_p.Chave);
+            Trazido();
             _daPeca.Children.Clear(); _modos.Clear();
             var nomes = _la.Count > 0 ? _la.Select(m => m.Nome).ToList() : ["Static"];
             // uma escolha guardada que esta peça não tem continua à vista, para a pessoa saber o que está valendo
@@ -74,6 +75,15 @@ namespace Utilo.Addons.Rgb
             }
             _tituloDaPeca.Text = _p.Chave == null ? "Efeitos das peças" : "Efeitos da peça: " + _p.NomeDaParte;
             Marcar();
+        }
+
+        /// <summary>Um efeito que veio do Início por "Editar módulo" entra primeiro na lista, e fica nela: dá para experimentar outro e voltar.</summary>
+        void Trazido()
+        {
+            var e = _p.Luz.Tipo == TipoDeLuz.Efeito ? RgbPresets.Inicio.FirstOrDefault(x => x.Id == _p.Luz.Efeito) : null;
+            if (e == null || _efeitos.Any(x => x.Efeito == e)) return;
+            if (_efeitos.Count > RgbPresets.Simples.Length) { _doUtilo.Children.RemoveAt(0); _efeitos.RemoveAt(_efeitos.Count - 1); }
+            _doUtilo.Children.Insert(0, Cartao(e));
         }
 
         void Marcar()

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Grava um vídeo curto da Loja (previas.js): ./previas.sh <docs|pdf|fotos|brilho> <pasta das telas> <segundo da capa>
+# Grava um vídeo curto da Loja (previas.js): ./previas.sh <docs|pdf|fotos|rgb|brilho> <pasta das telas> <segundo da capa>
 # 960x540, 30 fps, sem som. O último meio segundo se dissolve no primeiro, então a repetição não tem salto. Sai em installer/videos/<id>.mp4 e .jpg.
 set -e
 cd "$(dirname "$0")"; q=$(mktemp -d); n=2; s=../../installer/videos/$1
