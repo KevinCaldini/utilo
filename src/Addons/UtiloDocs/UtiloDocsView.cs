@@ -38,6 +38,8 @@ namespace Utilo.Addons.Docs
         readonly ToggleButton _configurar, _fixar, _soltar;
         Ferramenta _ferramenta;
         SignatureDialog _nova;
+        QuestionDialog _pergunta;
+        bool _escolhendo;
 
         static Preferencias P => UtiloDocsSettings.Valor;
 
@@ -95,10 +97,10 @@ namespace Utilo.Addons.Docs
 
         void Ligar()
         {
-            _acoes.AbrirArquivo += EscolherArquivos; _acoes.AbrirPasta += EscolherPasta; _acoes.Exportar += MenuDeExportar;
+            _acoes.AbrirArquivo += EscolherArquivos; _acoes.RemoverArquivo += RemoverArquivo; _acoes.Exportar += MenuDeExportar;
             _acoes.Modo += m => { _vista.Modo = m; Situar(); };
             _acoes.Ferramenta += Usar; _lado.Fechou += () => Usar(Ferramenta.Nenhuma);
-            _vista.PedirArquivo += EscolherArquivos; _vista.PedirPasta += EscolherPasta; _vista.Girar += _m.Girar;
+            _vista.PedirArquivo += EscolherArquivos; _vista.Girar += _m.Girar;
             _vista.TirarPagina += () => { if (_m.Atual is { } p) Remover(p); };
             _vista.Original.Mexeu += _m.Cantos;
             _vista.Resultado.Mudou += () => _m.Mexeram(_m.Atual); _vista.Resultado.Escolheu += _lado.Atualizar;
@@ -161,6 +163,7 @@ namespace Utilo.Addons.Docs
             _vista.Original.Desistir(); _vista.Resultado.Desistir();
             if (_configuracoes.Aberta) Gaveta(false);
             if (_tutorial is { } t) { _tutorial = null; t.Soltar(); Children.Remove(t); }
+            _pergunta?.Sair(null);
             _linha.Parar(); _vista.Parar(); _tira.Parar(); SignatureService.SoltarImagens();
             GC.Collect(2, GCCollectionMode.Optimized, false);
         }
@@ -176,13 +179,24 @@ namespace Utilo.Addons.Docs
         void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
         void Repintar() { _vista.Original.InvalidateVisual(); _vista.Resultado.InvalidateVisual(); }
 
-        /// <summary>Janela de escolher arquivo: enquanto aberta, o painel não desce.</summary>
+        /// <summary>Um cartão com uma pergunta ou a assinatura nova está por cima da tela.</summary>
+        bool Perguntando => _nova != null || _pergunta != null;
+
+        async System.Threading.Tasks.Task<string> Perguntar(QuestionDialog d)
+        {
+            _pergunta = d; SetRow(d, 1); Children.Add(d);
+            try { return await d.Resultado; }
+            finally { _pergunta = null; }
+        }
+
+        /// <summary>Janela de escolher arquivo: enquanto aberta, o painel não desce e nenhuma outra abre.</summary>
         bool Dialogo(Microsoft.Win32.CommonDialog d)
         {
+            if (_escolhendo) return false;
             var w = _j.Atual;
-            w.Hold++;
+            _escolhendo = true; w.Hold++;
             try { return d.ShowDialog(w) == true; }
-            finally { w.Hold--; w.Activate(); }
+            finally { w.Hold--; _escolhendo = false; w.Activate(); }
         }
 
         // ---------------- ferramentas ----------------
@@ -230,7 +244,7 @@ namespace Utilo.Addons.Docs
 
         async void NovaAssinatura()
         {
-            if (_nova != null) return;
+            if (Perguntando) return;
             var d = _nova = new SignatureDialog(ImagemDaAssinatura);
             SetRow(d, 1); Children.Add(d);
             try { if (await d.Resultado is { } a) { _assinar.Listar(); _assinar.Por(a); } }
@@ -244,6 +258,7 @@ namespace Utilo.Addons.Docs
         /// <summary>Uma tecla com a janela em foco. Verdadeiro: era nossa.</summary>
         public bool Tecla(Key k, ModifierKeys m, bool repetida, bool emTexto)
         {
+            if (_pergunta != null) { if (k != Key.Escape) return false; _pergunta.Sair(null); return true; }
             if (_nova != null)
             {
                 if (k == Key.Escape) { _nova.Sair(null); return true; }

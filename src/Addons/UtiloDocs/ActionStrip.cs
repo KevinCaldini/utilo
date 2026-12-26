@@ -13,9 +13,9 @@ namespace Utilo.Addons.Docs
     {
         readonly Dictionary<Ferramenta, ToggleButton> _ferramentas = new();
         readonly Border _modos;
-        readonly Button _exportar;
+        readonly Button _exportar, _remover;
 
-        public event Action AbrirArquivo, AbrirPasta;
+        public event Action AbrirArquivo, RemoverArquivo;
         public event Action<Modo> Modo;
         public event Action<Ferramenta> Ferramenta;
         public event Action<FrameworkElement> Exportar;
@@ -26,10 +26,10 @@ namespace Utilo.Addons.Docs
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
 
             var arquivo = UtiloDocsTooltips.AbrirArquivo(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Abrir, "Abrir arquivo"), null, () => AbrirArquivo?.Invoke()));
-            var pasta = UtiloDocsTooltips.AbrirPasta(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Pasta, "Abrir pasta"), null, () => AbrirPasta?.Invoke()));
+            _remover = UtiloDocsTooltips.RemoverArquivo(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Tirar, "Remover arquivo", 11), null, () => RemoverArquivo?.Invoke())); ToolTipService.SetShowOnDisabled(_remover, true);
             _modos = Peca.Partes<Modo>("Modo", 3, m => Modo?.Invoke(m), (Docs.Modo.LadoALado, "Lado a lado", UtiloDocsTooltips.LadoALado), (Docs.Modo.Original, "Original", UtiloDocsTooltips.SoOriginal), (Docs.Modo.Resultado, "Resultado", UtiloDocsTooltips.SoResultado));
             _modos.Height = 32; _modos.Padding = new Thickness(0);
-            var esquerda = Kit.Fila(arquivo, pasta, _modos); Vao(esquerda);
+            var esquerda = Kit.Fila(arquivo, _remover, _modos); Vao(esquerda);
 
             ToggleButton T(Ferramenta f, string glifo, string nome, Func<ToggleButton, ToggleButton> dica) => _ferramentas[f] = dica(Kit.Chave("Ferramenta", Peca.ComIcone(glifo, nome), null, sim => Ferramenta?.Invoke(sim ? f : Docs.Ferramenta.Nenhuma)));
             var meio = Kit.Fila(T(Docs.Ferramenta.Alinhar, "\uE7A8", "Alinhar", UtiloDocsTooltips.Alinhar), T(Docs.Ferramenta.Ocr, "\uE8FE", "OCR", UtiloDocsTooltips.Ocr), T(Docs.Ferramenta.Assinar, "\uEE56", "Assinar", UtiloDocsTooltips.Assinar), T(Docs.Ferramenta.Texto, "\uE8D2", "Texto", UtiloDocsTooltips.Texto));
@@ -47,7 +47,7 @@ namespace Utilo.Addons.Docs
         {
             Peca.Marcar(_modos, m);
             foreach (var (k, b) in _ferramentas) { b.IsChecked = k == f; b.IsEnabled = haPagina; }
-            _modos.IsEnabled = _exportar.IsEnabled = haPagina;
+            _modos.IsEnabled = _exportar.IsEnabled = _remover.IsEnabled = haPagina;
             foreach (UIElement r in ((Panel)_modos.Child).Children) r.IsEnabled = haPagina;
         }
 
