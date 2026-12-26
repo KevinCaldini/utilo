@@ -15,8 +15,9 @@ namespace Utilo.Addons.Rgb
 
         /// <param name="Exe">Nulo: não foi achado.</param>
         /// <param name="Servico">Instalado como serviço que abre com o Windows, com permissão para falar com as memórias.</param>
+        /// <param name="PawnIo">O driver por onde o OpenRGB fala com as memórias está instalado.</param>
         /// <param name="Rivais">Outros programas de luz abertos agora: dois mandando na mesma peça piscam ou se anulam.</param>
-        public sealed record Situacao(string Exe, bool Servico, bool Aberto, IReadOnlyList<string> Rivais, bool? InicioRapido);
+        public sealed record Situacao(string Exe, bool Servico, bool Aberto, IReadOnlyList<string> Rivais, bool? InicioRapido, bool PawnIo);
 
         static readonly (string Processo, string Nome)[] Outros =
         [
@@ -36,7 +37,7 @@ namespace Utilo.Addons.Rgb
                         try { rodando = p.MainModule?.FileName; } catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { }    // aberto como administrador: o caminho vem do registro
                 }
             var (servico, doServico) = DoServico();
-            return new(rodando ?? doServico ?? Instalado(), servico, nomes.Contains("OpenRGB"), Outros.Where(o => nomes.Contains(o.Processo)).Select(o => o.Nome).Distinct().ToList(), InicioRapido());
+            return new(rodando ?? doServico ?? Instalado(), servico, nomes.Contains("OpenRGB"), Outros.Where(o => nomes.Contains(o.Processo)).Select(o => o.Nome).Distinct().ToList(), InicioRapido(), OpenRgbInstaller.TemPawnIo);
         }
 
         static (bool Automatico, string Exe) DoServico()

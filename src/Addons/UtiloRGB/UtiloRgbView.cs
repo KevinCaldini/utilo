@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,7 +33,9 @@ namespace Utilo.Addons.Rgb
         readonly Grid _corpo = new() { ClipToBounds = true };
         readonly HomePage _inicio;
         readonly Dictionary<string, WorkspacePage> _mesas = [];
+        readonly CancellationTokenSource _sair = new();
         QuestionDialog _pergunta;
+        FloatingCard _flutua;
         string _pagina;
 
         static Preferencias P => RgbProfileStorage.Valor;
@@ -121,14 +124,14 @@ namespace Utilo.Addons.Rgb
         public void Escondida()
         {
             if (Trocando) return;
-            Suspensa.Fechar(); MenuDeContexto.Fechar(); _pergunta?.Sair(null);
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); LedCountHelp.Fechar(); _pergunta?.Sair(null); _flutua?.Sair();
             if (_configuracoes.Aberta) Gaveta(false);
             RgbEffectEngine.Tela(false);
         }
 
         public void Soltar()
         {
-            Cores.Mudou -= Repintar; RgbEffectEngine.Mudou -= MotorMudou;
+            Cores.Mudou -= Repintar; RgbEffectEngine.Mudou -= MotorMudou; _sair.Cancel();
             RgbEffectEngine.Tela(false);
         }
 
@@ -140,6 +143,9 @@ namespace Utilo.Addons.Rgb
         {
             if (k != Key.Escape) return false;
             if (_pergunta != null) { _pergunta.Sair(null); return true; }
+            if (_flutua != null) { _flutua.Sair(); return true; }
+            // com o foco na caixa, o Esc é dela: devolve o número de antes e fecha a explicação junto
+            if (Keyboard.FocusedElement is not TextBox && LedCountHelp.Fechar()) return true;
             if (_configuracoes.Aberta) { Gaveta(false); return true; }
             return false;
         }
@@ -170,17 +176,56 @@ namespace Utilo.Addons.Rgb
             _configuracoes.Atualizar();
         }
 
+        /// <summary>Um cartão por cima da janela inteira. Um de cada vez.</summary>
+        public void Flutuar(FloatingCard c)
+        {
+            if (_flutua != null || _pergunta != null) return;
+            Suspensa.Fechar(); LedCountHelp.Fechar();
+            _flutua = c; c.Fechou += () => { if (_flutua == c) _flutua = null; };
+            SetRowSpan(c, 2); Children.Add(c);
+        }
+
         public void TentarDeNovo() { RgbEffectEngine.TentarDeNovo(); Conferir(); }
 
-        /// <summary>Abre o OpenRGB instalado (o Windows pede a permissão) ou a página dele, para a pessoa baixar.</summary>
+        /// <summary>Abre o OpenRGB instalado (o Windows pede a permissão) ou, sem ele, instala.</summary>
         public void AbrirOpenRgb()
         {
             try
             {
-                if (Programa?.Exe == null) { OpenRgbApp.AbrirSite(); return; }
+                if (Programa?.Exe == null) { if (OpenRgbInstaller.Serve) InstalarOpenRgb(); else OpenRgbApp.AbrirSite(); return; }
                 if (OpenRgbApp.Abrir(Programa.Exe)) RgbEffectEngine.TentarDeNovo();
             }
             catch (Exception ex) { Falha.Registrar(ex); Dizer("Não deu para abrir o OpenRGB.", true); }
+        }
+
+        /// <summary>O andamento da instalação do OpenRGB. Nulo: não está instalando.</summary>
+        public string Instalando { get; private set; }
+
+        /// <summary>Instala o OpenRGB e o que falta para ele. Com ele já instalado, só o PawnIO.</summary>
+        public async void InstalarOpenRgb()
+        {
+            if (Instalando != null) return;
+            try
+            {
+                Instalando = "Começando…"; Atualizar();
+                bool tem = Programa?.Exe != null;
+                var r = await Task.Run(() => OpenRgbInstaller.Instalar(tem, t => Dispatcher.BeginInvoke(() => { if (Instalando == null) return; Instalando = t; Atualizar(); }), _sair.Token));
+                Programa = await Task.Run(OpenRgbApp.Ver);
+                bool foi = r is OpenRgbInstaller.Resultado.Instalado or OpenRgbInstaller.Resultado.SemMemorias;
+                Dizer(r switch
+                {
+                    OpenRgbInstaller.Resultado.Instalado => tem ? "PawnIO instalado. Se as memórias não aparecerem, reinicie o PC." : "OpenRGB instalado. As luzes aparecem em alguns segundos.",
+                    OpenRgbInstaller.Resultado.SemMemorias => "OpenRGB instalado, sem o PawnIO: as memórias ficam de fora até ele entrar.",
+                    OpenRgbInstaller.Resultado.Reiniciar => "Instalado. Reinicie o PC para terminar.",
+                    OpenRgbInstaller.Resultado.Cancelado => "A instalação foi cancelada.",
+                    OpenRgbInstaller.Resultado.SemInternet => "Não deu para baixar. Confira a internet e tente de novo.",
+                    OpenRgbInstaller.Resultado.Recusado => "O arquivo baixado não é o oficial. Nada foi instalado.",
+                    _ => "A instalação não terminou. Tente de novo.",
+                }, !foi && r != OpenRgbInstaller.Resultado.Reiniciar);
+                if (foi) RgbEffectEngine.TentarDeNovo();
+            }
+            catch (Exception ex) { Falha.Registrar(ex); Dizer("A instalação não terminou. Tente de novo.", true); }
+            finally { Instalando = null; Atualizar(); }
         }
 
         public void Dizer(string texto, bool problema = false) => _recado.Dizer(texto, problema);
@@ -236,17 +281,25 @@ namespace Utilo.Addons.Rgb
             Ir(p.Id, renomear: true);
         }
 
-        /// <summary>O Personalizado vira um perfil, e a página dele volta ao começo.</summary>
+        /// <summary>Pede o nome; só depois de confirmar o Personalizado vira um perfil e a página dele volta ao começo.</summary>
         public void GuardarPersonalizado()
         {
-            var p = RgbProfileStorage.GuardarPersonalizado();
-            if (p == null) { Dizer($"Já são {Preferencias.MaximoDePerfis} perfis. Exclua um para salvar outro.", true); return; }
-            _mesas.Remove(Personalizado);
-            _barra.Montar(P.Perfis, EmUso());
-            Ir(p.Id, renomear: true);
-            Dizer("Salvo num perfil novo. O Personalizado voltou ao começo.");
+            if (P.Perfis.Count >= Preferencias.MaximoDePerfis) { Dizer($"Já são {Preferencias.MaximoDePerfis} perfis. Exclua um para salvar outro.", true); return; }
+            Flutuar(new SaveProfileDialog(RgbProfileStorage.NomeLivre(), GuardarCom));
         }
 
+        void GuardarCom(string nome)
+        {
+            var p = RgbProfileStorage.GuardarPersonalizado(nome);
+            if (p == null) return;
+            _mesas.Remove(Personalizado);
+            _barra.Montar(P.Perfis, EmUso());
+            Ir(p.Id);
+            Dizer($"\u201C{p.Nome}\u201D foi salvo. O Personalizado voltou ao começo.");
+        }
+
+        /// <summary>As cores do perfil mudaram: o botão dele acompanha na hora.</summary>
+        public void PintarPerfil(Perfil p) => _barra.Pintar(p);
         public void MudouPerfil() { _barra.Montar(P.Perfis, EmUso()); _barra.Marcar(_pagina); }
 
         void MenuDoPerfil(UIElement onde, Perfil p) => MenuDeContexto.Abrir(onde,
@@ -260,7 +313,7 @@ namespace Utilo.Addons.Rgb
         {
             try
             {
-                if (_pergunta != null) return;
+                if (_pergunta != null || _flutua != null) return;
                 _pergunta = new QuestionDialog("Excluir o perfil?", $"\u201C{p.Nome}\u201D sai da lista e não dá para recuperar. As luzes continuam como estão.", "Excluir");
                 SetRowSpan(_pergunta, 2); Children.Add(_pergunta);
                 var r = await _pergunta.Resultado; _pergunta = null;

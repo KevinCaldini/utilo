@@ -168,17 +168,21 @@ namespace Utilo.Addons.Rgb
             try { Mudou?.Invoke(Atual); } catch (Exception ex) { Falha.Registrar(ex); }
         }
 
-        static void Listar()
+        static void Listar(bool procurou = false)
         {
             var lista = _c.Ler();
-            // a fita ligada em cada saída: o OpenRGB pode ter esquecido o tamanho que a pessoa disse
+            // a fita ligada em cada saída: o OpenRGB pode ter esquecido o tamanho que a pessoa disse. Sem ninguém dizer, 0 vira um começo que acende
             bool refaz; Dictionary<string, int> fitas;
             lock (_vez) { refaz = _refazFitas; _refazFitas = false; fitas = _fitas; }
-            if (refaz)
+            if (refaz || procurou)
             {
                 bool mudou = false;
                 foreach (var a in lista) foreach (var z in a.Zonas)
-                    if (z.Ajustavel && fitas.TryGetValue(ChaveDaFita(a, z), out int n) && n != z.Leds) { _c.Redimensionar(a, z, Math.Clamp(n, z.Min, z.Max)); mudou = true; }
+                {
+                    if (!z.Ajustavel) continue;
+                    int n = Math.Clamp(fitas.TryGetValue(ChaveDaFita(a, z), out int dito) ? dito : z.Leds > 0 ? z.Leds : Preferencias.LedsDeInicio, z.Min, z.Max);
+                    if (n != z.Leds) { _c.Redimensionar(a, z, n); mudou = true; }
+                }
                 if (mudou) { Thread.Sleep(150); lista = _c.Ler(); }
             }
             Dizer(lista.Count == 0 ? Situacao.SemPecas : Situacao.Pronto, new PcMap(lista));
@@ -192,7 +196,7 @@ namespace Utilo.Addons.Rgb
             bool procurar, fitas; Cena cena; int pedido; bool salvar;
             lock (_vez) { procurar = _procurar; _procurar = false; fitas = _refazFitas; cena = _cena; pedido = _pedido; salvar = _salvar; }
             if (procurar) { _c.Procurar(); Thread.Sleep(200); _c.Escutar(); }
-            if (_c.Desatualizado || fitas || procurar || Atual.Situacao == Situacao.SemPecas) { Listar(); _feito = -1; }
+            if (_c.Desatualizado || fitas || procurar || Atual.Situacao == Situacao.SemPecas) { Listar(procurar); _feito = -1; }
             if (cena == null || _feito == pedido) return;
             if (Atual.Pc.Pedacos.Count == 0) return;
             bool guardou = Montar(Atual.Pc, cena, salvar);

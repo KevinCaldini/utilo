@@ -20,6 +20,7 @@ namespace Utilo.Addons.Rgb
         const int Itens = 2 + Preferencias.MaximoDePerfis + 1;
         readonly StackPanel _cima = new(), _perfis = new();
         readonly Dictionary<string, (RadioButton Botao, Ellipse Ponto)> _todos = [];
+        readonly Dictionary<string, (Border Circulo, TextBlock Letra, List<Color> Cores)> _emblemas = [];
         double _alto = Maior;
 
         public event Action<string> Abrir;
@@ -59,10 +60,10 @@ namespace Utilo.Addons.Rgb
         public void Montar(IReadOnlyList<Perfil> perfis, string emUso)
         {
             foreach (var k in _todos.Keys.Where(k => k is not (UtiloRgbView.Inicio or UtiloRgbView.Personalizado)).ToList()) _todos.Remove(k);
-            _perfis.Children.Clear();
+            _perfis.Children.Clear(); _emblemas.Clear();
             foreach (var p in perfis)
             {
-                var b = Por(_perfis, p.Id, p.Nome, Emblema(p));
+                var b = Por(_perfis, p.Id, p.Nome, Emblema(p)); Pintar(p);
                 b.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu?.Invoke(b, p); };
             }
             if (perfis.Count < Preferencias.MaximoDePerfis)
@@ -80,19 +81,25 @@ namespace Utilo.Addons.Rgb
         static string Letra(string nome) => nome.Length == 0 ? "?" : char.IsAsciiDigit(nome[^1]) && nome.StartsWith("Perfil ", StringComparison.OrdinalIgnoreCase) ? nome[^1].ToString() : char.ToUpper(nome[0]).ToString();
 
         /// <summary>Um círculo nas cores do perfil, com a primeira letra do nome.</summary>
-        static UIElement Emblema(Perfil p)
+        Border Emblema(Perfil p)
         {
-            var l = p.Cena.Geral;
-            var nomes = l.Tipo == TipoDeLuz.Sequencia && l.Etapas.Count > 0 ? l.Etapas.SelectMany(e => e.Cores.Take(1)).ToList() : l.Cores;
-            var cores = nomes.Select(CorDoBotao.Ler).Where(c => c != null).Select(c => c.Value).DefaultIfEmpty(Tokens.Acento).Take(4).ToList();
-            Brush fundo = cores.Count == 1 ? Tokens.Pincel(cores[0]) : new LinearGradientBrush(new GradientStopCollection(cores.Select((c, i) => new GradientStop(c, i / (cores.Count - 1.0)))), 45);
-            if (fundo.CanFreeze) fundo.Freeze();
-            var meio = cores.Count == 1 ? cores[0] : Color.FromRgb((byte)cores.Average(c => c.R), (byte)cores.Average(c => c.G), (byte)cores.Average(c => c.B));
-            return new Border
-            {
-                Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = fundo,
-                Child = new TextBlock { Text = Letra(p.Nome.Trim()), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Tokens.Pincel(CorDoBotao.Letra(meio)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) },
-            };
+            var letra = new TextBlock { Text = Letra(p.Nome.Trim()), FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
+            // o risco fino fica por cima da cor, para o branco não sumir no claro nem o preto no escuro
+            var risco = Cores.Pintar(new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1) }, Border.BorderBrushProperty, Bordas.Destaque);
+            var c = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Child = new Grid { Children = { letra, risco } } };
+            _emblemas[p.Id] = (c, letra, []);
+            return c;
+        }
+
+        /// <summary>As cores de agora do perfil, com o que ainda não foi salvo nele.</summary>
+        public void Pintar(Perfil p)
+        {
+            if (!_emblemas.TryGetValue(p.Id, out var e)) return;
+            var cores = ProfileColors.De(p.Atual);
+            if (cores.SequenceEqual(e.Cores)) return;
+            _emblemas[p.Id] = (e.Circulo, e.Letra, cores);
+            var (fundo, letra) = ProfileColors.Pintura(cores);
+            e.Circulo.Background = fundo; e.Letra.Foreground = Tokens.Pincel(letra);
         }
     }
 }

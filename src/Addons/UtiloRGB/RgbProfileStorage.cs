@@ -119,6 +119,7 @@ namespace Utilo.Addons.Rgb
 
     sealed class Perfil
     {
+        public const int MaiorNome = 32;
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         public string Nome { get; set; } = "";
         public Cena Cena { get; set; } = new();
@@ -141,7 +142,9 @@ namespace Utilo.Addons.Rgb
         public string Origem { get; set; }
         /// <summary>Toda peça guardou a luz em uso na memória dela: ao abrir com o Windows não há nada a fazer.</summary>
         public bool NaMemoria { get; set; }
-        /// <summary>Quantos LEDs tem a fita de cada saída ("aparelho|zona").</summary>
+        /// <summary>O número de LEDs de uma saída de 5 V que o OpenRGB informa como 0 e que ninguém preencheu: com 0, nada acende e parece quebrado.</summary>
+        public const int LedsDeInicio = 16;
+        /// <summary>Quantos LEDs tem a fita de cada saída ("aparelho|zona"), nas que a pessoa escreveu. Zero também é escolha dela.</summary>
         public Dictionary<string, int> Fitas { get; set; } = [];
         /// <summary>Com um efeito em uso, o Utilo abre também o OpenRGB ao entrar no Windows.</summary>
         public bool AbrirOpenRgb { get; set; }
@@ -213,19 +216,22 @@ namespace Utilo.Addons.Rgb
         // ---------------- perfis ----------------
 
         /// <summary>Um perfil novo, no fim da lista. Nulo: já são os seis.</summary>
-        public static Perfil Criar(Cena cena)
+        /// <param name="nome">Nulo ou vazio: "Perfil 1", "Perfil 2"…</param>
+        public static Perfil Criar(Cena cena, string nome = null)
         {
             if (Valor.Perfis.Count >= Preferencias.MaximoDePerfis) return null;
-            int n = 1; while (Valor.Perfis.Any(p => p.Nome == "Perfil " + n)) n++;
-            var novo = new Perfil { Nome = "Perfil " + n, Cena = cena };
+            var novo = new Perfil { Nome = string.IsNullOrWhiteSpace(nome) ? NomeLivre() : nome.Trim(), Cena = cena };
             Valor.Perfis.Add(novo); Touch();
             return novo;
         }
 
+        /// <summary>O primeiro "Perfil N" que ninguém usa.</summary>
+        public static string NomeLivre() { int n = 1; while (Valor.Perfis.Any(p => p.Nome == "Perfil " + n)) n++; return "Perfil " + n; }
+
         /// <summary>O Personalizado vira um perfil e volta ao começo. Só aqui ele é zerado.</summary>
-        public static Perfil GuardarPersonalizado()
+        public static Perfil GuardarPersonalizado(string nome)
         {
-            var p = Criar(Valor.Personalizado.Copia());
+            var p = Criar(Valor.Personalizado.Copia(), nome);
             if (p == null) return null;
             if (Valor.Origem == "personalizado") Valor.Origem = "perfil:" + p.Id;
             Valor.Personalizado = new Cena();

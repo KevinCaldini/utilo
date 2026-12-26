@@ -44,7 +44,8 @@ namespace Utilo.Addons.Rgb
             var e = _v.Estado; var prog = _v.Programa;
             _estado.Atualizar(e);
             _pecas.Text = e.Pc.Aparelhos.Count == 0 ? "Endereço: localhost, porta 6742" : string.Join("\n", e.Pc.Aparelhos.Select(a => $"{a.Nome} ({a.Leds} LEDs)"));
-            _programa.Content = Kit.Meio(prog?.Exe == null ? "Baixar o OpenRGB" : "Abrir o OpenRGB"); _programa.IsEnabled = prog is not { Aberto: true } && !e.Pronto;
+            _programa.Content = Kit.Meio(_v.Instalando != null ? "Instalando…" : prog?.Exe != null ? "Abrir o OpenRGB" : OpenRgbInstaller.Serve ? "Instalar o OpenRGB" : "Baixar o OpenRGB");
+            _programa.IsEnabled = _v.Instalando == null && prog is not (null or { Aberto: true }) && !e.Pronto;
             _inicio.IsChecked = OpenRgbApp.ComWindows; _abrir.IsChecked = RgbProfileStorage.Valor.AbrirOpenRgb;
             bool? r = prog?.InicioRapido;
             _rapida.Text = prog?.Servico == true ? "O OpenRGB já abre com o Windows, como serviço. " + Rapida(r) : Rapida(r);

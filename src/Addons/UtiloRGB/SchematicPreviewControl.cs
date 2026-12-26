@@ -24,6 +24,8 @@ namespace Utilo.Addons.Rgb
         public event Action<string> Escolheu;
         /// <summary>Quantos LEDs a fita de uma saída tem.</summary>
         public event Action<Pedaco, int> MudouFita;
+        /// <summary>Pediram o exemplo animado do número de LEDs.</summary>
+        public event Action VerExemplo;
 
         public SchematicPreviewControl()
         {
@@ -55,16 +57,18 @@ namespace Utilo.Addons.Rgb
             foreach (var (p, r) in _d.Saidas)
             {
                 if (!p.Zona.Ajustavel) continue;
-                var t = Kit.Estilo(new TextBox { Text = p.Zona.Leds.ToString(), Width = 52, Height = 26, MaxLength = 4, FontSize = 12, TextAlignment = TextAlignment.Center, Padding = new Thickness(4, 2, 4, 3), ToolTip = "LEDs da fita" }, "FieldBox");
+                var t = Kit.Estilo(new TextBox { Text = p.Zona.Leds.ToString(), Width = 52, Height = 26, MaxLength = 4, FontSize = 12, TextAlignment = TextAlignment.Center, Padding = new Thickness(4, 2, 4, 3) }, "FieldBox");
                 t.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
-                void Valer()
+                void Valer(bool confirmou = false)
                 {
                     int n = Math.Clamp(int.TryParse(t.Text, out int v) ? v : p.Zona.Leds, p.Zona.Min, Math.Min(p.Zona.Max, 1024)); t.Text = n.ToString();
-                    if (n != p.Zona.Leds) MudouFita?.Invoke(p, n);
+                    // o Enter vale também para o número que já estava lá: a pessoa conferiu
+                    if (confirmou || n != p.Zona.Leds) MudouFita?.Invoke(p, n);
                 }
                 t.LostKeyboardFocus += (_, __) => Valer();
-                t.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Valer(); t.SelectAll(); } else if (e.Key == Key.Escape) { e.Handled = true; t.Text = p.Zona.Leds.ToString(); Keyboard.ClearFocus(); } };
+                t.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Valer(true); t.SelectAll(); } else if (e.Key == Key.Escape) { e.Handled = true; t.Text = p.Zona.Leds.ToString(); Keyboard.ClearFocus(); } };
                 t.GotKeyboardFocus += (_, __) => t.Dispatcher.BeginInvoke(t.SelectAll);
+                LedCountHelp.Ligar(t, () => VerExemplo?.Invoke());
                 Canvas.SetLeft(t, r.Right - 62); Canvas.SetTop(t, r.Top + (r.Height - 26) / 2);
                 _caixas.Children.Add(t);
             }

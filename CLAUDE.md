@@ -501,7 +501,10 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
 **Utilo RGB** (`src/Addons/UtiloRGB`, `Utilo.RGB.dll`, id `rgb`): as luzes do PC pelo OpenRGB. Nunca fale direto com driver, SMBus ou USB: tudo passa pelo servidor dele, em `localhost:6742`. O OpenRGB é GPL e fica
-fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum código dele entra aqui, e a pessoa é quem o instala.
+fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum código dele entra aqui, e nem ele nem o PawnIO vão no pacote.
+- **Botão Instalar** (`OpenRgbInstaller`): baixa a versão oficial fixa do OpenRGB, o PawnIO (só se faltar) e o Visual C++ da Microsoft (só se faltar; o `.msi` não o traz). Baixa e confere **tudo antes** de rodar o
+  primeiro: SHA-256 fixo ou assinatura da Microsoft (`PacoteBaixado`, em Shared, o mesmo do `CaboVirtual`), com o arquivo travado. Só no clique, um pedido do Windows por programa. Sem o PawnIO as outras luzes
+  funcionam. Subiu a versão do OpenRGB: troque endereço, espelho e SHA-256 juntos e confira os nomes dos recursos do `.msi`.
 - **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem | ícone e nome no centro | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
   Maximizar e sem Modo avançado. A escala do conteúdo é a de `UtiloRgbView.Ajustar` (mínimo de 1060 x 690).
 - **Barra lateral** (`RgbSidebarControl`): só ícones, nunca abre nem rola; a altura de cada item é calculada já contando os 6 perfis (`Preferencias.MaximoDePerfis`). O ponto azul diz de onde veio a luz em uso.
@@ -510,8 +513,11 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Quem anima:** o efeito da própria peça vale quando ela inteira tem uma luz só (os modos do OpenRGB são por aparelho, não por zona); dividida, cada zona é pintada quadro a quadro com o efeito parecido.
 - **Memória da peça:** só o clique em Aplicar grava nela (`Aceita.SalvaPedindo`), 300 ms depois de trocar o modo: o servidor grava na hora e troca numa linha à parte, e sem a espera guardava a luz de antes.
 - **Peças** (`PcMap`): o que tem nome de conector (D_LED, LED_C, JRGB, ARGB…) é saída; o resto da placa é luz dela. Placa só com saídas (a B550M AORUS ELITE do Kevin) mostra todas elas em Placa-mãe. O número de LEDs de
-  uma saída de 5 V é a pessoa quem diz, guardado por aparelho e zona.
-- **Personalizado e perfis** (`RgbProfileStorage`): o Personalizado só volta ao começo ao ser salvo num perfil. No perfil, o que muda fica em `Rascunho` até "Salvar no perfil". Os nomes de `Movimento` estão no disco: não renomeie.
+  uma saída de 5 V é a pessoa quem diz, guardado por aparelho e zona. Sem resposta ainda, vale 16 (`Preferencias.LedsDeInicio`), sempre com o aviso na tela; o 0 que a pessoa escreveu continua 0.
+- **Ajuda da caixa de LEDs** (`LedCountHelp`, `LedCountDemo`): a explicação abre embaixo da caixa com o mouse ou o foco, e "Ver exemplo" mostra a demonstração em vetores (número menor, certo e maior), que só anima à vista.
+- **Janelas por dentro** (`FloatingCard`): véu, X, Esc e clique fora. Pergunta ou exemplo novo desta extensão herda dela.
+- **Cor do botão do perfil** (`ProfileColors`): sai das cores que o perfil manda para as peças (uma cor, degradê de até cinco, arco-íris no modo sem cor), com a letra que se lê melhor. Nunca uma cor sorteada.
+- **Personalizado e perfis** (`RgbProfileStorage`): o Personalizado só volta ao começo ao ser salvo num perfil (`SaveProfileDialog`; vazio ou sem nome vira "Perfil N"; Cancelar e Esc não mexem em nada). No perfil, o que muda fica em `Rascunho` até "Salvar no perfil". Os nomes de `Movimento` estão no disco: não renomeie.
 - **Início com o Windows:** a extensão pede ao Utilo por `Utilo.InicioComWindows` (`App.xaml.cs`), nunca mexe no registro. **Não** entra em `Dormentes`: a luz em uso volta sozinha.
 - **Teste sem peças:** o OpenRGB compilado com o `DebugController` descrevendo a placa e as memórias.
 - **Barra de tarefas:** identidade `Utilo.RGB`, `--open-utilo-rgb` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js rgb src/Addons/UtiloRGB/Assets/utilo-rgb.ico`.

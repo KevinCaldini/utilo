@@ -26,10 +26,12 @@ namespace Utilo.Addons.Rgb
             if (l.Tipo == TipoDeLuz.Sequencia) return new DeUmEfeito(Movimento.Fixa, 1000, Ler(l.Cores)) { Brilho = b };
             // o modo da peça, imitado: na prévia, e quando ela está dividida e cada parte mostra uma coisa
             var m = RgbPresets.Parecido(l.Modo);
-            bool semCor = l.Aleatoria || m is Movimento.ArcoIris || l.Modo is "Color Cycle" or "Spectrum Cycle" or "Cycle";
             int ciclo = RgbPresets.CicloDa(l.Velocidade);
-            return new DeUmEfeito(m, m == Movimento.Fundir ? ciclo / 2 : ciclo, l.Modo == "Off" ? [0u] : semCor ? Roda : m == Movimento.Fixa ? [Ler(l.Cores)[0]] : Ler(l.Cores)) { Brilho = b };
+            return new DeUmEfeito(m, m == Movimento.Fundir ? ciclo / 2 : ciclo, l.Modo == "Off" ? [0u] : SemCor(l) ? Roda : m == Movimento.Fixa ? [Ler(l.Cores)[0]] : Ler(l.Cores)) { Brilho = b };
         }
+
+        /// <summary>O modo da peça escolhe as cores sozinho; as guardadas nele não valem.</summary>
+        public static bool SemCor(Luz l) => l.Aleatoria || RgbPresets.Parecido(l.Modo) == Movimento.ArcoIris || l.Modo is "Color Cycle" or "Spectrum Cycle" or "Cycle";
 
         sealed class DeUmEfeito(Movimento m, double ciclo, uint[] cores) : Tocador
         {

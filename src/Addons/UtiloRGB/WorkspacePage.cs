@@ -39,7 +39,7 @@ namespace Utilo.Addons.Rgb
             if (perfil == null) topo.Children.Add(new TextBlock { Text = "Personalizado", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
             else
             {
-                _nome = Kit.Estilo(new TextBox { Text = perfil.Nome, Width = 240, Height = 32, MaxLength = 32, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Padding = new Thickness(10, 4, 8, 5), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Nome do perfil" }, "FieldBox");
+                _nome = Kit.Estilo(new TextBox { Text = perfil.Nome, Width = 240, Height = 32, MaxLength = Perfil.MaiorNome, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Padding = new Thickness(10, 4, 8, 5), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Nome do perfil" }, "FieldBox");
                 _nome.PreviewKeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Escape) { e.Handled = true; if (e.Key == Key.Escape) _nome.Text = _perfil.Nome; Keyboard.ClearFocus(); GuardarNome(); } };
                 _nome.LostKeyboardFocus += (_, __) => GuardarNome();
                 topo.Children.Add(_nome);
@@ -70,6 +70,7 @@ namespace Utilo.Addons.Rgb
 
             _desenho.Escolheu += c => Escolher(_parte, c == _sub ? null : c);
             _desenho.MudouFita += (p, n) => { RgbProfileStorage.Valor.Fitas[RgbEffectEngine.ChaveDaFita(p.Aparelho, p.Zona)] = n; RgbProfileStorage.Touch(); RgbEffectEngine.Fitas(); };
+            _desenho.VerExemplo += () => _v.Flutuar(new LedCountDemo());
         }
 
         void Componente(Panel onde, string parte, string desenho)
@@ -115,9 +116,10 @@ namespace Utilo.Addons.Rgb
             RgbProfileStorage.Touch();
             _desenho.Luz(_pc, Cena); _avisos.Atualizar(Cena); _luz.Rodape();
             _descartar.Visibility = Peca.Se(TemRascunho);
+            if (_perfil != null) _v.PintarPerfil(_perfil);
         }
 
-        void Descartar() { if (_perfil == null) return; _perfil.Rascunho = null; RgbProfileStorage.Touch(); _sub = null; Montar(); }
+        void Descartar() { if (_perfil == null) return; _perfil.Rascunho = null; RgbProfileStorage.Touch(); _sub = null; Montar(); _v.PintarPerfil(_perfil); }
 
         public void Salvar()
         {

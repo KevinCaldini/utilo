@@ -46,6 +46,7 @@
     <Compile Include="..\Addons\Shared\Bordas.cs" Link="Bordas.cs" />
     <Compile Include="..\Addons\Shared\TrayMenu.cs" Link="TrayMenu.cs" />
     <Compile Include="..\Addons\Shared\CaboVirtual.cs" Link="CaboVirtual.cs" />
+    <Compile Include="..\Addons\Shared\PacoteBaixado.cs" Link="PacoteBaixado.cs" />
     <Compile Include="..\Addons\Shared\AparelhoPadrao.cs" Link="AparelhoPadrao.cs" />
     <Compile Include="..\Addons\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
     <Compile Include="..\Addons\Shared\WindowsAudio.cs" Link="WindowsAudio.cs" />

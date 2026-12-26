@@ -31,6 +31,7 @@
     <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
     <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\PacoteBaixado.cs" Link="PacoteBaixado.cs" />
     <!-- as peças de tela do Utilo Sound, do Utilo Faixas e do Utilo Docs: a mesma aparência em todas as janelas grandes, sem copiar código -->
     <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
     <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />

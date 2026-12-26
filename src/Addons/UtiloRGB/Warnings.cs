@@ -54,10 +54,15 @@ namespace Utilo.Addons.Rgb
         public static Aviso DaConexao(UtiloRgbView v)
         {
             (string, Action) tentar = ("Tentar de novo", v.TentarDeNovo);
+            if (v.Instalando != null) return new(Peso.Informa, v.Programa?.Exe == null ? "Instalando o OpenRGB" : "Instalando o PawnIO", v.Instalando);
             switch (v.Estado.Situacao)
             {
                 case Situacao.SemServidor when v.Programa is { Exe: null, Aberto: false }:
-                    return new(Peso.Atencao, "Falta o OpenRGB", "É o programa gratuito que conversa com as luzes; o Utilo RGB manda nelas por ele. Na instalação, marque a opção de instalar como serviço: ele abre com o Windows e alcança também as memórias.", ("Baixar o OpenRGB", v.AbrirOpenRgb), tentar);
+                    return OpenRgbInstaller.Serve
+                        ? new(Peso.Atencao, "Falta o OpenRGB", "É o programa livre e gratuito que conversa com as luzes; o Utilo RGB manda nelas por ele. O botão baixa a versão oficial, confere e instala, junto com o PawnIO, o driver que alcança as memórias. O Windows pede a sua permissão para cada um.", ("Instalar", v.AbrirOpenRgb), tentar)
+                        : new(Peso.Atencao, "Falta o OpenRGB", "É o programa livre e gratuito que conversa com as luzes; o Utilo RGB manda nelas por ele. Para o processador deste PC, a instalação é pela página dele.", ("Baixar o OpenRGB", v.AbrirOpenRgb), tentar);
+                case Situacao.SemServidor when v.Programa is { Aberto: true, Servico: true }:
+                    return new(Peso.Informa, "O OpenRGB está começando", "Ele roda como serviço do Windows e ainda não respondeu. Costuma levar alguns segundos; se não passar disso, reinicie o PC.", tentar);
                 case Situacao.SemServidor when v.Programa is { Aberto: true }:
                     return new(Peso.Atencao, "O OpenRGB está aberto, mas o servidor dele não", "Nele, abra a aba SDK Server e clique em Start Server. A porta é a 6742.", tentar);
                 case Situacao.SemServidor:
@@ -116,7 +121,11 @@ namespace Utilo.Addons.Rgb
 
         IEnumerable<Aviso> DasPecas(PcMap pc)
         {
-            var semFita = pc.Pedacos.Where(p => p.SemTamanho).ToList();
+            bool Dito(Pedaco p) => RgbProfileStorage.Valor.Fitas.ContainsKey(RgbEffectEngine.ChaveDaFita(p.Aparelho, p.Zona));
+            var chute = pc.Pedacos.Where(p => p.Zona.Ajustavel && p.Zona.Leds == Preferencias.LedsDeInicio && !Dito(p)).ToList();
+            if (chute.Count > 0)
+                yield return new(Peso.Informa, $"{Juntos(chute.Select(p => p.Nome))} {(chute.Count == 1 ? "começa" : "começam")} com {Preferencias.LedsDeInicio} LEDs", "A placa não informa quantos LEDs estão ligados nas saídas de 5 V. Se a animação parar no meio ou fizer uma pausa no fim, acerte o número em Saídas RGB / ARGB. Nenhum número estraga nada.", ("Ver exemplo", () => _v.Flutuar(new LedCountDemo())));
+            var semFita = pc.Pedacos.Where(p => p.SemTamanho && !Dito(p)).ToList();
             if (semFita.Count > 0)
                 yield return new(Peso.Atencao, "Quantos LEDs tem a sua fita?", $"{Juntos(semFita.Select(p => p.Nome))}: {(semFita.Count == 1 ? "esta saída de 5 V não sabe" : "estas saídas de 5 V não sabem")} o que está ligado nela{(semFita.Count == 1 ? "" : "s")}. Abra Saídas RGB / ARGB e escreva o número de LEDs; sem nada ligado, deixe 0.");
 
@@ -124,7 +133,9 @@ namespace Utilo.Addons.Rgb
                 yield return new(Peso.Informa, "A placa-mãe só tem saídas", $"{Curto(pc.PlacaMae)} não tem luz própria que o OpenRGB controle (VRM, chipset ou logo). O que acende é o que está ligado nas saídas dela.");
             else if (pc.PlacaMae == null)
                 yield return new(Peso.Atencao, "Placa-mãe não reconhecida", "O OpenRGB não achou o controle de luz da placa. Ela pode não ter RGB, ou ainda não ser compatível com ele.");
-            if (!pc.Tem(Parte.Ram))
+            if (!pc.Tem(Parte.Ram) && _v.Programa is { PawnIo: false } && OpenRgbInstaller.Serve)
+                yield return new(Peso.Atencao, "Memória RAM não reconhecida", "O OpenRGB só alcança as memórias pelo PawnIO, um driver livre e gratuito que não está neste PC. Se as suas memórias têm luz, instale.", ("Instalar o PawnIO", _v.InstalarOpenRgb));
+            else if (!pc.Tem(Parte.Ram))
                 yield return new(Peso.Atencao, "Memória RAM não reconhecida", "Se as suas memórias têm luz, o OpenRGB precisa rodar como administrador ou como serviço do Windows para alcançá-las.", ("Tentar de novo", _v.TentarDeNovo));
             if (!pc.Tem(Parte.Video))
                 yield return new(Peso.Informa, "Placa de vídeo sem luz controlável", "O OpenRGB não achou RGB nela, ou o modelo ainda não é compatível.");
