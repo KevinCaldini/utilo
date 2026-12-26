@@ -12,7 +12,7 @@ using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Docs
 {
-    // Abrir arquivos e pastas, tirar da fila e exportar.
+    // Abrir e remover arquivos, tirar páginas da fila e exportar.
     sealed partial class UtiloDocsView
     {
         CancellationTokenSource _abre, _exporta;
@@ -23,7 +23,6 @@ namespace Utilo.Addons.Docs
             if (Dialogo(d)) Abrir(d.FileNames);
         }
 
-        void EscolherPasta() { if (Pasta("Abrir uma pasta de documentos", null) is { } p) Abrir(new[] { p }); }
         string PastaNova() => Pasta("Pasta para exportar", P.Pasta);
         string Pasta(string titulo, string de)
         {
@@ -50,7 +49,7 @@ namespace Utilo.Addons.Docs
         protected override void OnDragOver(DragEventArgs e)
         {
             base.OnDragOver(e);
-            bool arquivos = _nova == null && Arquivos(e)?.Any(Serve) == true;
+            bool arquivos = !Perguntando && Arquivos(e)?.Any(Serve) == true;
             e.Effects = arquivos || Assinando(e) != null ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true;
             _vista.Soltando(arquivos);
         }
@@ -60,7 +59,7 @@ namespace Utilo.Addons.Docs
             base.OnDrop(e);
             _vista.Soltando(false); e.Handled = true;
             if (Assinando(e) is { } a) { _assinar.Por(a, e.GetPosition(_vista.Resultado)); return; }
-            if (_nova == null && Arquivos(e) is { } f) Dispatcher.BeginInvoke(() => { _j.Atual?.Activate(); Abrir(f); });   // o Explorador só é liberado depois daqui
+            if (!Perguntando && Arquivos(e) is { } f) Dispatcher.BeginInvoke(() => { _j.Atual?.Activate(); Abrir(f); });   // o Explorador só é liberado depois daqui
         }
 
         // ---------------- abrir ----------------
@@ -113,6 +112,37 @@ namespace Utilo.Addons.Docs
             if (p.Mexida) _recado.Dizer("Página tirada da fila.", false, "Desfazer", () => _m.Devolver(p, onde));
         }
 
+        /// <summary>
+        /// Solta o arquivo da página à vista, sem fechar o Utilo Docs: com um só, volta à tela de abrir; com vários, a pessoa diz se é só ele ou
+        /// todos. Pergunta antes quando há mudanças que não foram exportadas.
+        /// </summary>
+        async void RemoverArquivo()
+        {
+            try
+            {
+                if (_m.Atual is not { } p || Perguntando) return;
+                if (_exporta != null) { _recado.Lembrar(); return; }
+                _vista.Original.Desistir(); _vista.Resultado.Desistir();
+                var arquivo = p.Arquivo; int quantos = _m.Paginas.Select(x => x.Arquivo).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                const string Perde = "As alterações que ainda não foram exportadas serão perdidas. ", Fica = "Os originais no computador não são apagados.";
+                if (quantos > 1)
+                {
+                    var todos = $"Todos os {quantos}";
+                    var r = await Perguntar(new QuestionDialog("Remover qual arquivo?", $"Há {quantos} arquivos abertos. “{Path.GetFileName(arquivo)}” é o que está na tela. " + (_m.Paginas.Any(x => x.PorExportar) ? Perde : "") + Fica, todos, "Só este"));
+                    if (r == null) return;
+                    if (r == todos) arquivo = null;
+                }
+                else if (_m.Paginas.Any(x => x.PorExportar) && await Perguntar(new QuestionDialog("Remover arquivo?", $"“{Path.GetFileName(arquivo)}” sai do Utilo Docs. " + Perde + "O original no computador não é apagado.", "Remover")) == null) return;
+
+                _recado.Fechar(); Suspensa.Fechar();
+                if (arquivo == null || quantos == 1) _abre?.Cancel();
+                foreach (var x in _m.Do(arquivo)) _linha.Esquecer(x);
+                _m.RemoverArquivo(arquivo);
+                if (_m.Paginas.Count == 0) Usar(Ferramenta.Nenhuma);
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+        }
+
         // ---------------- exportar ----------------
 
         static readonly (FormatoDeSaida F, string Nome, string Sub, string Glifo, Color Cor)[] Formatos =
@@ -157,11 +187,12 @@ namespace Utilo.Addons.Docs
             var andou = new Progress<double>(x => { if (_exporta == c && !c.IsCancellationRequested) _recado.Andar(x); });
             try
             {
-                var idioma = _ocr.Escolhido;
+                var idioma = _ocr.Escolhido; var retratos = paginas.Select(p => p.Retrato).ToList();
                 var feito = await Task.Run(() => ExportService.Exportar(paginas, f, destino, P, idioma, andou, c.Token));
                 _exporta = null;
                 // o OCR pode ter sido feito agora, para exportar
                 foreach (var p in paginas) _m.Mexeram(p);
+                for (int i = 0; i < paginas.Count; i++) if (paginas[i].PorExportar) paginas[i].Guardar(retratos[i]);
                 bool semTexto = f == FormatoDeSaida.Pdf && idioma == null && paginas.Any(p => p.Leitura == null);
                 _recado.Dizer((Directory.Exists(feito) ? $"{paginas.Count} imagens salvas em {Path.GetFileName(feito)}" : Path.GetFileName(feito) + " salvo") + (semTexto ? ", sem texto pesquisável" : "") + (fora > 0 ? fora == 1 ? " (1 página com erro ficou de fora)" : $" ({fora} páginas com erro ficaram de fora)" : ""), false, "Mostrar na pasta", () => Mostrar(feito));
             }

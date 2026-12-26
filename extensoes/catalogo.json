@@ -456,7 +456,7 @@
       "abre": true,
       "titulo": "Utilo Docs",
       "resumo": "Endireite fotos de documentos, leia o texto, assine e salve em PDF, Word ou Excel.",
-      "detalhes": "Abra fotos de documentos (JPG, PNG, WebP, TIFF ou HEIC), PDFs escaneados ou uma pasta inteira. O Utilo Docs acha as bordas do papel, corrige a inclinação e tira a sombra, com o original e o resultado lado a lado. Depois lê o texto com o OCR do próprio Windows, reconhece tabelas e deixa você corrigir tudo antes de salvar. Assine desenhando, digitando com letra de mão ou a partir de uma foto da sua assinatura: as que você guarda ficam cifradas neste PC. Exporte em PDF pesquisável, Word, Excel, CSV, imagem ou texto, uma página ou todas. Nada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
+      "detalhes": "Abra fotos de documentos (JPG, PNG, WebP, TIFF ou HEIC) ou PDFs escaneados. O Utilo Docs acha as bordas do papel, corrige a inclinação e tira a sombra, com o original e o resultado lado a lado. Depois lê o texto com o OCR do próprio Windows, reconhece tabelas e deixa você corrigir tudo antes de salvar. Assine desenhando, digitando com letra de mão ou a partir de uma foto da sua assinatura: as que você guarda ficam cifradas neste PC. Exporte em PDF pesquisável, Word, Excel, CSV, imagem ou texto, uma página ou todas. Nada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
       "glyph": "M5.4,2.6 H11.6 L15.4,6.4 V17.4 H5.4 Z M11.4,2.8 V6.6 H15.2 M7.6,9.4 H13.2 M7.6,12 H11 M7.6,15 C8.8,13.4 9.4,16 10.6,14.6 C11.4,13.8 12,15 13.2,14.6",
       "icone": [
         [

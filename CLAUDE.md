@@ -329,6 +329,9 @@ Utilo Foto e do futuro Utilo PDF: nada de edição de imagem em geral nem de for
 - **Hover em C#:** `Hover.Fundo` recebe um `Brush` e só vale em `Border` comum. Numa `HoverBorder` ele estoura (ela já se anima sozinha).
 - **Página** (`DocumentPageModel`): a foto nunca muda. Cantos, giro, filtro, luz, selos e texto são só valores; `DocumentPipeline` refaz o resultado pequeno para a tela e o
   `ExportService` refaz da foto inteira, uma página por vez. Escondida, a janela solta as imagens e guarda os modelos; OCR e exportação em andamento terminam.
+- **Remover arquivo** (`UtiloDocsView.RemoverArquivo`): solta o arquivo da página à vista e volta à tela de abrir; a janela nunca fecha. Com vários arquivos, pergunta se é só ele ou todos. Só avisa que
+  algo se perde se `Pagina.PorExportar` for verdadeiro: o estado de agora (`Retrato`) comparado com o de quando a página abriu ou foi exportada. As bordas achadas sozinhas não contam. Não há botão
+  "Abrir pasta" (o Kevin tirou); uma pasta arrastada para a janela continua abrindo.
 - **Ordem:** abrir (`DocumentLoader`, com EXIF, PDF por `Windows.Data.Pdf` e HEIC só com o codec do Windows), endireitar (`PerspectiveService`), limpar (`EnhanceService`), ler, assinar. O OCR
   é sempre da página já endireitada, com os riscos das tabelas apagados antes.
 - **OCR** (`IOcrProvider`, `WindowsOcrService`): pt-BR, depois qualquer português, depois inglês com a faixa que ensina a instalar o idioma. Nunca instala nada.
@@ -519,6 +522,8 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
 - Migração de configuração com número de versão (`Versao`) e testada a partir do formato antigo.
 
 **Antibugs (o que já deu errado)**
+- Janela de escolher arquivo que abre de novo ao fechar → um `Button` dentro de outro `Button`: o `Click` do de dentro sobe para o de fora. Numa área inteira clicável (`ZonaDeSoltar`), o "botão" de
+  dentro é só uma `Border` pintada. Trava de reentrada não resolve sozinha, porque o segundo clique só chega depois que a primeira janela fechou.
 - Painel vazio/escuro com botões funcionando → apareceu antes do primeiro quadro ou com superfície perdida (use `RenderKit`).
 - Cinza ao abrir → mostrou antes de desenhar; não force processador.
 - Painel visível mas sem clique/rolagem → linha da interface ocupada (broadcast, Render-priority) ou conteúdo com
