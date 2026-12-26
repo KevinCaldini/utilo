@@ -597,7 +597,9 @@
         ]
       ],
       "cor": "#9B4DF0",
-      "categoria": "ferramentas"
+      "categoria": "ferramentas",
+      "tamanho": 10113189,
+      "sha256": "e512a428705ee4ebbbb34350e479232fcb13fb3f5eeb3db144485dbe93713348"
     },
     {
       "id": "contagotas",
