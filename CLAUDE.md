@@ -62,7 +62,7 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
   - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
   - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
-  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos): o cartão Aparência no alto da gaveta;
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
 - **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
@@ -219,7 +219,7 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
 ## Painéis da direita: o padrão é a Prévia de Dispositivos (obrigatório)
 
 Todo painel ou popup de configurações que abre na **direita** da tela, subindo da barra, tem o mesmo tamanho, as mesmas medidas e as mesmas peças da **Prévia de
-Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs e PDF), que têm regras próprias.
+Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs, PDF e RGB), que têm regras próprias.
 
 | O quê | Medida |
 |---|---|
@@ -368,7 +368,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **cinco** extensões (também o Utilo PDF e o Utilo Fotos).
+  mexer nelas compila as **seis** extensões (também o Utilo PDF, o Utilo Fotos e o Utilo RGB).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -500,6 +500,22 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
   resolução dela, não na do projeto; PNG sem perda e JPG em 95 de fábrica. EXIF e GPS são duas escolhas, e o GPS começa desligado.
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
+**Utilo RGB** (`src/Addons/UtiloRGB`, `Utilo.RGB.dll`, id `rgb`): as luzes do PC pelo OpenRGB. Nunca fale direto com driver, SMBus ou USB: tudo passa pelo servidor dele, em `localhost:6742`. O OpenRGB é GPL e fica
+fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum código dele entra aqui, e a pessoa é quem o instala.
+- **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem | ícone e nome no centro | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
+  Maximizar e sem Modo avançado. A escala do conteúdo é a de `UtiloRgbView.Ajustar` (mínimo de 1060 x 690).
+- **Barra lateral** (`RgbSidebarControl`): só ícones, nunca abre nem rola; a altura de cada item é calculada já contando os 6 perfis (`Preferencias.MaximoDePerfis`). O ponto azul diz de onde veio a luz em uso.
+- **Motor** (`RgbEffectEngine`): uma linha só, que existe enquanto há o que fazer (janela aberta, luz para aplicar ou efeito andando) e depois solta a conexão. 40 quadros por segundo no USB, uns 16 no barramento lento
+  (memória e placa de vídeo), nada criado por quadro. Quadro igual ao anterior não vai. Prévia da tela e luz de verdade usam a mesma conta (`Tocador`), os mesmos lugares (`Lugares`) e o mesmo relógio (`Agora`).
+- **Quem anima:** o efeito da própria peça vale quando ela inteira tem uma luz só (os modos do OpenRGB são por aparelho, não por zona); dividida, cada zona é pintada quadro a quadro com o efeito parecido.
+- **Memória da peça:** só o clique em Aplicar grava nela (`Aceita.SalvaPedindo`), 300 ms depois de trocar o modo: o servidor grava na hora e troca numa linha à parte, e sem a espera guardava a luz de antes.
+- **Peças** (`PcMap`): o que tem nome de conector (D_LED, LED_C, JRGB, ARGB…) é saída; o resto da placa é luz dela. Placa só com saídas (a B550M AORUS ELITE do Kevin) mostra todas elas em Placa-mãe. O número de LEDs de
+  uma saída de 5 V é a pessoa quem diz, guardado por aparelho e zona.
+- **Personalizado e perfis** (`RgbProfileStorage`): o Personalizado só volta ao começo ao ser salvo num perfil. No perfil, o que muda fica em `Rascunho` até "Salvar no perfil". Os nomes de `Movimento` estão no disco: não renomeie.
+- **Início com o Windows:** a extensão pede ao Utilo por `Utilo.InicioComWindows` (`App.xaml.cs`), nunca mexe no registro. **Não** entra em `Dormentes`: a luz em uso volta sozinha.
+- **Teste sem peças:** o OpenRGB compilado com o `DebugController` descrevendo a placa e as memórias.
+- **Barra de tarefas:** identidade `Utilo.RGB`, `--open-utilo-rgb` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js rgb src/Addons/UtiloRGB/Assets/utilo-rgb.ico`.
+
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
@@ -528,7 +544,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |

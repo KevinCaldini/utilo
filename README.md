@@ -45,6 +45,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo Docs | Endireite fotos de documentos, leia o texto (OCR do Windows), assine e salve em PDF pesquisável, Word ou Excel, sem internet. |
 | Utilo PDF | Desenhe, anote e tarje PDFs, monte formulários, assine, proteja com senha, comprima e organize as páginas, sem internet. |
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
+| Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Precisa do OpenRGB aberto. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
@@ -119,3 +120,5 @@ O Utilo Docs usa o [OpenCvSharp](https://github.com/shimat/opencvsharp) com o [O
 O Utilo PDF usa o [PDFium](https://pdfium.googlesource.com/pdfium) (BSD e Apache 2.0) para desenhar e o [PDFsharp](https://github.com/empira/PDFsharp) 6.2.4 (MIT) para gravar. A lista está em [LICENCAS.txt](src/Addons/UtiloPDF/LICENCAS.txt).
 
 O Utilo Fotos usa o [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) para abrir, gravar e escrever nas imagens e o [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com a DirectML para a IA. Os modelos não vão no pacote. A lista está em [LICENCAS.txt](src/Addons/UtiloFotos/LICENCAS.txt).
+
+O Utilo RGB conversa com o [OpenRGB](https://openrgb.org) (GPL 2.0) pela rede local do próprio PC. O OpenRGB é um programa à parte, instalado pela pessoa: nenhum pedaço dele vai no Utilo.
