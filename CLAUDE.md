@@ -56,7 +56,7 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 | **Claro** | sempre claro |
 
 - **Uma escolha por extensão**, valendo para todas as janelas dela (`ThemeKit.Choice`, `ThemeKit.Light`). Quem guarda é o Utilo (`Settings.TemasDasJanelas`), nunca a extensão. Escolher o mesmo que o Utilo volta a
-  segui-lo. A tela da extensão em Meus Apps mostra a mesma linha **Tema** (`LinhaDoTema`), e o tema do próprio Utilo fica nas Configurações dele e na engrenagem do menu rápido da bandeja.
+  segui-lo. A tela da extensão em Meus Apps mostra a mesma linha **Tema** (`LinhaDoTema`), e o tema do próprio Utilo fica nas Configurações dele.
 - **Troca com tudo aberto:** cor central por `DynamicResource` (`Utilo.Borda.*`) e o resto pelo `AddonTheme` ou pelo tema da própria janela. Nenhum texto, borda ou ícone pode ficar na cor do tema antigo, nem
   numa lista ou janelinha aberta. O contorno de fora também conta: quando o tema da janela não é o do Utilo, o `AddonTheme.Contornos` leva as bordas certas junto.
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
@@ -65,6 +65,7 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
   - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
+- **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
 - **Sem engrenagem, de propósito**, porque duram um instante ou não têm onde clicar: avisos (atualização, lembrete, prazo de nota, recado de atalho), menu do botão direito, dicas, listas suspensas, a lupa e a
   escolha de área na tela, a Tela de Descanso e os efeitos por cima da área de trabalho. Eles seguem o tema de quem os abriu.
 - Tela nova: confira escuro, claro e escuro de novo **sem fechar a janela**, e o Automático com o Windows nos dois modos.

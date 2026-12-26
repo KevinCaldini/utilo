@@ -70,10 +70,10 @@ namespace Utilo
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         public static DateTime LastClosed;
         readonly App _app;
-        readonly Border _panel = new() { VerticalAlignment = VerticalAlignment.Top };
+        readonly Border _panel;
         readonly Image _backdrop = new() { Stretch = Stretch.Fill, IsHitTestVisible = false };
         readonly TranslateTransform _slide = new(), _counter = new();
-        double _w, _h;
+        readonly double _w, _h;
         bool _closing;
 
         public TrayLauncher(App app)
@@ -81,37 +81,13 @@ namespace Utilo
             _app = app;
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; Title = "Utilo"; UseLayoutRounding = true; ShowActivated = true;
-            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-            Utilo.Addons.SmoothWheel.Attach(this);
-            Montar();
-            _panel.Width = _w; _panel.Height = _h; _panel.RenderTransform = _slide;
-            Content = new Grid { ClipToBounds = true, Width = _w, Height = _h + Gap, Children = { _panel } };
-            Width = _w; Height = _h + Gap;
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            var wa = SystemParameters.WorkArea;
-            // Posição alinhada ao pixel físico da tela, senão o WPF reamostra tudo e os ícones ficam borrados.
-            double k = 1;
-            using (var gfx = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) k = gfx.DpiX / 96.0;
-            Left = Math.Round((wa.Left + (wa.Width - _w) / 2) * k) / k;
-            Top = Math.Round((wa.Bottom - _h - Gap) * k) / k;
-            _slide.Y = _h + Gap; _counter.Y = -(_h + Gap);
-            Capture();
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Ui.B("#F2F2F2");
 
-            Deactivated += (_, __) => Retract();
-            PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Retract(); };
-            ContentRendered += (_, __) => Rise();
-        }
-
-        /// <summary>O que o painel mostra, nas cores do tema da vez (trocar o tema com ele aberto monta de novo).</summary>
-        public void Montar()
-        {
-            Aparencia.Fechar();
-            Foreground = Ui.B("#F2F2F2");
             var apps = Atalhos(App.Config);
             var (cols, rows) = Layout(apps.Count, App.Config.TrayWide, SystemParameters.WorkArea.Width);
             // muitas linhas: no máximo 80% da altura da tela, o resto rola (começando embaixo, na primeira linha)
             int visRows = Math.Max(1, Math.Min(rows, (int)(SystemParameters.WorkArea.Height * 0.8 / Cell)));
-            _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2 + Rodape;
+            _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2;
             // linhas de baixo para cima: os primeiros itens na linha de baixo, os seguintes logo acima
             var stack = new StackPanel { Width = cols * Cell };
             var counts = Rows(apps.Count, rows);
@@ -134,34 +110,37 @@ namespace Utilo
                 var sv = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = visRows * Cell, Focusable = false };
                 sv.Loaded += (_, __) => sv.ScrollToBottom();
                 grid = sv;
+                Utilo.Addons.SmoothWheel.Attach(this);
             }
             grid.Margin = new Thickness(Pad);
             grid.VerticalAlignment = VerticalAlignment.Top;
             if (apps.Count == 0) { _w = 240; grid = new TextBlock { Text = "Nenhuma extensão para abrir", FontSize = 12, Foreground = Ui.B("#A8A8A8"), Margin = new Thickness(8 + Pad, 18 + Pad, 8, 0) }; }
 
             // acrílico: fundo desfocado (fixo na tela enquanto o painel sobe) + cinza translúcido + borda bem sutil
-            (_backdrop.Parent as Panel)?.Children.Remove(_backdrop);
             _backdrop.RenderTransform = _counter;
             _backdrop.Width = _w; _backdrop.Height = _h + Gap;
             _backdrop.VerticalAlignment = VerticalAlignment.Top;
             var tint = new Border { Background = Ui.B("#D62A2A2A") };
             var sheen = new Border { Background = new LinearGradientBrush(Color.FromArgb(0x0C, 255, 255, 255), Color.FromArgb(0x00, 255, 255, 255), 90) };
             var outline = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Borda = Bordas.Janela, IsHitTestVisible = false };
-            var body = new Grid { Width = _w, Height = _h, Children = { _backdrop, tint, sheen, grid, Barra(), outline } };
+            var body = new Grid { Width = _w, Height = _h, Children = { _backdrop, tint, sheen, grid, outline } };
             body.Clip = new RectangleGeometry(new Rect(0, 0, _w, _h), 8, 8);
-            _panel.Child = body;
-        }
+            _panel = new Border { Child = body, Width = _w, Height = _h, VerticalAlignment = VerticalAlignment.Top, RenderTransform = _slide };
+            Content = new Grid { ClipToBounds = true, Width = _w, Height = _h + Gap, Children = { _panel } };
+            Width = _w; Height = _h + Gap;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            var wa = SystemParameters.WorkArea;
+            // Posição alinhada ao pixel físico da tela, senão o WPF reamostra tudo e os ícones ficam borrados.
+            double k = 1;
+            using (var gfx = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) k = gfx.DpiX / 96.0;
+            Left = Math.Round((wa.Left + (wa.Width - _w) / 2) * k) / k;
+            Top = Math.Round((wa.Bottom - _h - Gap) * k) / k;
+            _slide.Y = _h + Gap; _counter.Y = -(_h + Gap);
+            Capture();
 
-        const double Rodape = 38;
-
-        /// <summary>A faixa de baixo, como a das Configurações Rápidas do Windows: a engrenagem à direita.</summary>
-        static Border Barra()
-        {
-            PecasDoPainel.Cor = (escuro, _) => Ui.B(escuro);     // esta janela já nasce nas cores do tema
-            var engrenagem = Aparencia.Icone();
-            engrenagem.HorizontalAlignment = HorizontalAlignment.Right;
-            engrenagem.Margin = new Thickness(0, 0, Pad, 0);
-            return new Border { Height = Rodape, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.B("#0AFFFFFF"), Borda = Bordas.Divisor, BorderThickness = new Thickness(0, 1, 0, 0), Child = engrenagem };
+            Deactivated += (_, __) => Retract();
+            PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Retract(); };
+            ContentRendered += (_, __) => Rise();
         }
 
         /// <summary>Fotografa onde o painel vai aparecer e desfoca bem (antes de a janela existir).</summary>

@@ -21,7 +21,7 @@ namespace Utilo.Addons
         /// </summary>
         public static Func<string, string, Brush> Cor = Escura;
 
-        public static Brush Escura(string escuro, string claro) => Tokens.Pincel((Color)ColorConverter.ConvertFromString(escuro));
+        static Brush Escura(string escuro, string claro) => Tokens.Pincel((Color)ColorConverter.ConvertFromString(escuro));
 
         public static TextBlock Glifo(string g, double tamanho, Brush cor = null)
         {

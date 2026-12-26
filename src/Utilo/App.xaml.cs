@@ -438,11 +438,7 @@ namespace Utilo
             bool first = _light == null;
             _light = light;
             if (first && !light) return; // o XAML já vem nas cores do escuro
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                foreach (var menu in Windows.OfType<TrayLauncher>().ToList()) menu.Montar();
-                _avisoNovo?.Pintar();
-            }));     // com os recursos já trocados
+            Dispatcher.BeginInvoke(new Action(() => _avisoNovo?.Pintar()), DispatcherPriority.Background);     // com os recursos já trocados
             try
             {
                 var dict = Utilo.Addons.ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt");
