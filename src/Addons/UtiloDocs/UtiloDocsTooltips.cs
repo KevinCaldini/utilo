@@ -12,7 +12,7 @@ namespace Utilo.Addons.Docs
         static T D<T>(T el, string t, string x, params string[] p) where T : FrameworkElement => Kit.Dica(el, t, x, p);
 
         public static T AbrirArquivo<T>(T el) where T : FrameworkElement => D(el, "Abrir arquivo", "Fotos (JPG, PNG, WebP, TIFF, BMP, HEIC) e PDFs escaneados. Dá para escolher vários de uma vez. Atalho: Ctrl+O.");
-        public static T AbrirPasta<T>(T el) where T : FrameworkElement => D(el, "Abrir pasta", "Põe na tira de baixo todos os documentos da pasta, na ordem dos nomes.");
+        public static T RemoverArquivo<T>(T el) where T : FrameworkElement => D(el, "Remover arquivo", "Fecha o arquivo atual para abrir outro. O original no computador não é apagado.");
         public static T LadoALado<T>(T el) where T : FrameworkElement => D(el, "Lado a lado", "A foto original e o resultado ao mesmo tempo. O zoom anda junto nos dois.");
         public static T SoOriginal<T>(T el) where T : FrameworkElement => D(el, "Original", "Só a foto como veio.");
         public static T SoResultado<T>(T el) where T : FrameworkElement => D(el, "Resultado", "Só a página pronta, como vai sair no arquivo.");

@@ -153,7 +153,11 @@ namespace Utilo.Addons.Docs
             var q = await Task.Run(() => PerspectiveService.Detectar(foto), fim).ConfigureAwait(false);
             if (p.Procurada) return;
             p.Procurada = true;
-            if (q != null) { p.Cantos = q; p.MudouForma(); }
+            if (q == null) return;
+            // as bordas achadas sozinhas não são trabalho da pessoa
+            bool nada = !p.PorExportar;
+            p.Cantos = q; p.MudouForma();
+            if (nada) p.Guardar();
         }
 
         /// <summary>Procura de novo, a pedido. Falso: nenhum papel se destacou do fundo.</summary>

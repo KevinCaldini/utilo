@@ -31,7 +31,7 @@ namespace Utilo.Addons.Docs
 
         public OriginalPane Original => _original;
         public ResultPane Resultado => _resultado;
-        public event Action PedirArquivo, PedirPasta, TirarPagina;
+        public event Action PedirArquivo, TirarPagina;
         public event Action<int> Girar;
 
         public DocumentViewport()
@@ -67,11 +67,12 @@ namespace Utilo.Addons.Docs
 
             // ---- nada aberto ----
             var folha = Cores.Pintar(Kit.Glifo("\uE8A5", 40), TextBlock.ForegroundProperty, Tokens.TextoFraco);
-            var chamada = new TextBlock { Text = "Arraste fotos de documentos, PDFs escaneados ou uma pasta aqui — ou clique para abrir", FontSize = 15, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 660, Margin = new Thickness(0, 18, 0, 20) };
-            var abrir = Peca.Botao("BotaoPrincipal", "Abrir arquivo", null, () => PedirArquivo?.Invoke()); var pasta = Peca.Botao("BotaoLargo", "Abrir pasta", null, () => PedirPasta?.Invoke());
-            pasta.Margin = new Thickness(8, 0, 0, 0); pasta.MinWidth = abrir.MinWidth = 116;
-            var botoes = Kit.Fila(abrir, pasta); botoes.HorizontalAlignment = HorizontalAlignment.Center;
-            _vazia = Kit.Botao("ZonaDeSoltar", new StackPanel { Children = { folha, chamada, botoes } }, null, () => PedirArquivo?.Invoke());
+            var chamada = new TextBlock { Text = "Arraste fotos de documentos ou PDFs escaneados aqui — ou clique para abrir", FontSize = 15, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 660, Margin = new Thickness(0, 18, 0, 20) };
+            // só parece um botão: a área inteira já é um. O Click de um botão de verdade aqui dentro sobe para o de fora, e a janela de escolher
+            // arquivo abria de novo assim que a primeira fechava
+            var abrir = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 8, 18, 9), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "Abrir arquivo", FontSize = 12.5, FontWeight = FontWeights.SemiBold } };
+            Cores.Pintar(abrir, Border.BackgroundProperty, Tokens.Acento); Cores.Pintar((TextBlock)abrir.Child, TextBlock.ForegroundProperty, Color.FromRgb(0, 0, 0));
+            _vazia = Kit.Botao("ZonaDeSoltar", new StackPanel { Children = { folha, chamada, abrir } }, null, () => PedirArquivo?.Invoke());
 
             Children.Add(_paginas); Children.Add(_aviso); Children.Add(_pilula); Children.Add(_espera); Children.Add(_vazia);
             _vista.Mudou += Porcento;

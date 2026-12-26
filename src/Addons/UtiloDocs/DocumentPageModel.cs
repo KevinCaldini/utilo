@@ -124,6 +124,14 @@ namespace Utilo.Addons.Docs
         public bool Alinhada => !Cantos.SequenceEqual(Inteira);
         public bool Mexida => Selos.Count > 0 || TextoEditado != null || Alinhada || Giro != 0;
 
+        string _guardado;
+        /// <summary>O que a pessoa fez na página, num texto só para comparar: desfeito à mão, volta a ser igual. A leitura do OCR não conta.</summary>
+        public string Retrato => string.Join("|", string.Join(";", Cantos), Giro, Filtro, Brilho, Contraste, string.Join(";", Selos.Select(s => (s.Cx, s.Cy, s.L, s.Texto, s.Png?.Length))), TextoEditado);
+        /// <summary>Este estado não se perde ao fechar: é o de quando a página abriu, ou o que acabou de ser exportado.</summary>
+        public void Guardar(string retrato = null) => _guardado = retrato ?? Retrato;
+        /// <summary>Há mudanças da pessoa que ainda não foram exportadas.</summary>
+        public bool PorExportar => _guardado != null && _guardado != Retrato;
+
         /// <summary>Os cantos ou o giro mudaram: as caixas do OCR não valem mais. O texto corrigido à mão fica.</summary>
         public void MudouForma() => Leitura = null;
 

@@ -38,7 +38,7 @@ namespace Utilo.Addons.Docs
         public void Juntar(IReadOnlyList<Pagina> novas, bool mostrar)
         {
             if (novas.Count == 0) return;
-            foreach (var p in novas) p.Filtro = p.EhPdf ? Filtro.Original : P.FiltroDasFotos;
+            foreach (var p in novas) { p.Filtro = p.EhPdf ? Filtro.Original : P.FiltroDasFotos; p.Guardar(); }
             _paginas.AddRange(novas);
             FilaMudou?.Invoke();
             if (mostrar || _atual == null) Ir(novas.FirstOrDefault(p => p.Erro == null) ?? novas[0]);
@@ -57,10 +57,21 @@ namespace Utilo.Addons.Docs
             if (era) TrocouDePagina?.Invoke();
         }
 
+        /// <summary>Tira de uma vez todas as páginas de um arquivo (nulo: tudo, de volta à tela de abrir).</summary>
+        public void RemoverArquivo(string arquivo)
+        {
+            PararLeitura();
+            int i = _paginas.FindIndex(p => Mesmo(p, arquivo)), quantas = _paginas.RemoveAll(p => Mesmo(p, arquivo)); if (quantas == 0) return;
+            _atual = _paginas.Contains(_atual) ? _atual : _paginas.Count == 0 ? null : _paginas[Math.Min(i, _paginas.Count - 1)];
+            FilaMudou?.Invoke(); TrocouDePagina?.Invoke();
+        }
+        static bool Mesmo(Pagina p, string arquivo) => arquivo == null || p.Arquivo.Equals(arquivo, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>As páginas abertas de um arquivo.</summary>
+        public List<Pagina> Do(string arquivo) => _paginas.Where(p => Mesmo(p, arquivo)).ToList();
+
         /// <summary>Desfaz a remoção: a página volta ao lugar dela, como estava.</summary>
         public void Devolver(Pagina p, int onde) { if (_paginas.Contains(p)) return; _paginas.Insert(Math.Min(onde, _paginas.Count), p); FilaMudou?.Invoke(); Ir(p); }
-
-        public void Limpar() { PararLeitura(); _paginas.Clear(); _atual = null; FilaMudou?.Invoke(); TrocouDePagina?.Invoke(); }
 
         public void Mover(Pagina p, int lado)
         {
@@ -69,9 +80,6 @@ namespace Utilo.Addons.Docs
             (_paginas[i], _paginas[j]) = (_paginas[j], _paginas[i]);
             FilaMudou?.Invoke();
         }
-
-        /// <summary>Há trabalho feito que fechar tudo jogaria fora.</summary>
-        public bool Mexida => _paginas.Any(p => p.Mexida);
 
         // ---------------- imagem ----------------
 
