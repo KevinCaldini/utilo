@@ -78,7 +78,7 @@ namespace Utilo.Addons.BrilhoTela
         {
             Garantir();
             _view.Preparar(null);
-            _painel.ShowSliding(_view.Altura());
+            _painel.ShowSliding(Tokens.AlturaDoPainel);
             Pintar(_painel);
         }
 

@@ -24,6 +24,8 @@ namespace Utilo.Addons
         /// <summary>DWMWCP_ROUND (8 px, com a sombra de janela do Windows): só nas janelas grandes com Mica, a pedido do Kevin.</summary>
         public const int CantosGrandes = 2;
         public const double Largura = 460;
+        /// <summary>A altura padrão, fixa, do painel da direita (a da Prévia de Dispositivos). Não depende do monitor nem do conteúdo: o que passa rola.</summary>
+        public const double AlturaDoPainel = 680;
         public const double Distancia = 12;     // da borda da área de trabalho
 
         // ---- cartões e linhas (as bordas e os divisores ficam em Bordas.cs: acompanham a troca de tema) ----

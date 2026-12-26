@@ -16,12 +16,7 @@ namespace Utilo.Addons.Dispositivos
         public static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         public static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
 
-        public static TextBlock Glyph(string g, double size, Brush color = null)
-        {
-            var t = new TextBlock { Text = g, FontFamily = Icons, FontSize = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-            if (color != null) t.Foreground = color;
-            return t;
-        }
+        public static TextBlock Glyph(string g, double size, Brush color = null) => PecasDoPainel.Glifo(g, size, color);
 
         public static TextBlock Label(string text, double top = 12)
         {
@@ -48,47 +43,9 @@ namespace Utilo.Addons.Dispositivos
         }
 
         /// <summary>Linha de opção: ícone, texto (com o "i" de explicação, se tiver) e o controle à direita.</summary>
-        public static FrameworkElement OptionRow(string glyph, string text, string info, out Border control)
-        {
-            var g = new Grid { MinHeight = 38 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var ic = Glyph(glyph, 15);
-            ic.HorizontalAlignment = HorizontalAlignment.Left;
-            g.Children.Add(ic);
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) });
-            if (info != null) sp.Children.Add(Info(info));
-            Grid.SetColumn(sp, 1); g.Children.Add(sp);
-            control = new Border { VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(control, 2); g.Children.Add(control);
-            return g;
-        }
+        public static FrameworkElement OptionRow(string glyph, string text, string info, out Border control) => PecasDoPainel.Linha(glyph, text, info, out control);
 
-        /// <summary>O "i" num círculo: ao passar o mouse, explica o que a opção faz.</summary>
-        public static FrameworkElement Info(string text)
-        {
-            var t = Glyph("\uE946", 13, Tema.B("#8A8A8A"));
-            t.IsHitTestVisible = true;
-            t.Margin = new Thickness(7, 1, 0, 0);
-            t.Cursor = Cursors.Help;
-            t.ToolTip = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 240 };
-            ToolTipService.SetInitialShowDelay(t, 150);
-            ToolTipService.SetShowDuration(t, 20000);
-            t.MouseEnter += (_, __) => t.Foreground = Tema.Accent;
-            t.MouseLeave += (_, __) => t.Foreground = Tema.B("#8A8A8A");
-            return t;
-        }
-
-        public static CheckBox Switch(bool on, Action<bool> set)
-        {
-            var sw = new CheckBox { IsChecked = on, VerticalAlignment = VerticalAlignment.Center, Focusable = false };
-            sw.SetResourceReference(FrameworkElement.StyleProperty, "Switch");
-            sw.Checked += (_, __) => set(true);
-            sw.Unchecked += (_, __) => set(false);
-            return sw;
-        }
+        public static CheckBox Switch(bool on, Action<bool> set) => PecasDoPainel.Chave(on, set);
 
         public static FrameworkElement Divider() =>
             new Border { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(0, 14, 0, 6) };
@@ -125,16 +82,7 @@ namespace Utilo.Addons.Dispositivos
             return p;
         }
 
-        public static Button Pill(string text, string glyph, Action click, string style = "Pill")
-        {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            if (glyph != null) sp.Children.Add(new TextBlock { Text = glyph, FontFamily = Icons, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, text.Length > 0 ? 8 : 0, 0) });
-            if (text.Length > 0) sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Content = sp, Cursor = Cursors.Hand, Focusable = false };
-            b.SetResourceReference(FrameworkElement.StyleProperty, style);
-            b.Click += (_, __) => click();
-            return b;
-        }
+        public static Button Pill(string text, string glyph, Action click, string style = "Pill") => PecasDoPainel.Botao(text, glyph, click, style);
 
         public static Button IconButton(string glyph, string tip, Action click, double size = 32)
         {
@@ -181,37 +129,7 @@ namespace Utilo.Addons.Dispositivos
         }
 
         /// <summary>Claro / Escuro / Automático lado a lado.</summary>
-        public static FrameworkElement Segment((string id, string text)[] items, string current, Action<string> pick, double height = 30)
-        {
-            var outer = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Borda = Bordas.Cartao, Background = Tema.B("#0FFFFFFF"), Height = height, ClipToBounds = true };
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            outer.Child = sp;
-            var cells = new List<Border>();
-            void Paint(string id)
-            {
-                for (int i = 0; i < items.Length; i++)
-                {
-                    bool on = items[i].id == id;
-                    var c = cells[i];
-                    global::Utilo.Addons.Hover.Fundo(c, on ? Tema.Accent : Brushes.Transparent);
-                    ((TextBlock)c.Child).Foreground = on ? Tema.B("#000000", "#FFFFFF") : Tema.B("#C8C8C8");
-                }
-            }
-            foreach (var (id, text) in items)
-            {
-                var c = new Border { Padding = new Thickness(11, 0, 11, 1), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(6), Margin = new Thickness(1), Child = new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } };
-                c.MouseEnter += (_, __) => { if (c.Background is SolidColorBrush b && b.Color.A == 0) global::Utilo.Addons.Hover.Fundo(c, Tema.B("#14FFFFFF")); };
-                c.MouseLeave += (_, __) => Paint(SegmentValue(outer));
-                c.MouseLeftButtonUp += (_, __) => { outer.Tag = id; Paint(id); pick(id); };
-                cells.Add(c);
-                sp.Children.Add(c);
-            }
-            outer.Tag = current;
-            Paint(current);
-            return outer;
-        }
-
-        static string SegmentValue(Border b) => b.Tag as string;
+        public static FrameworkElement Segment((string id, string text)[] items, string current, Action<string> pick, double height = 30) => PecasDoPainel.Escolha(items, current, pick, height);
 
         /// <summary>Desenho do aparelho (vetor), para os cartões. Nunca abre WebView2.</summary>
         public static FrameworkElement DeviceArt(Aparelho a, bool paisagem, bool desdobrado, double maxW, double maxH)

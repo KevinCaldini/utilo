@@ -27,6 +27,7 @@ namespace Utilo.Addons.BrilhoTela
         public static void Start()
         {
             _ui = Dispatcher.CurrentDispatcher;
+            PecasDoPainel.Cor = (escuro, claro) => claro == null ? B(escuro) : B(escuro, claro);
             Light = Agora;
             if (_bordas.MergedDictionaries.Count > 0) _bordas.MergedDictionaries[0] = Bordas.DoTema(Light);
             SystemEvents.UserPreferenceChanged += OnPref;

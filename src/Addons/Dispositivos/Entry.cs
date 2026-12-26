@@ -91,7 +91,7 @@ namespace Utilo.Addons.Dispositivos
         {
             Ensure();
             _view.Prepare(null);
-            _panel.ShowSliding(680);
+            _panel.ShowSliding(Tokens.AlturaDoPainel);
             PintarPainel();
         }
 

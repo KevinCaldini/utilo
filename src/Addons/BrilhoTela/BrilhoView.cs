@@ -56,15 +56,6 @@ namespace Utilo.Addons.BrilhoTela
             Focus();
         }
 
-        /// <summary>A altura do painel: a dos cartões, para uma tela só não deixar metade vazia, sem passar de 720 (daí em diante rola).</summary>
-        public double Altura()
-        {
-            Measure(new Size(Tokens.Largura - 2, double.PositiveInfinity));
-            double h = Math.Ceiling(DesiredSize.Height) + 2;    // o risco de 1 px da janela, em cima e embaixo
-            InvalidateMeasure();
-            return Math.Clamp(h, 460, 720);
-        }
-
         /// <summary>Monta tudo de novo nas cores do tema, sem sair de onde se está.</summary>
         public void Construir()
         {
@@ -76,12 +67,12 @@ namespace Utilo.Addons.BrilhoTela
             _raiz = new Grid();
             _raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _raiz.RowDefinitions.Add(new RowDefinition());
 
-            var topo = Peca.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(18, 14, 14, 2); topo.MinHeight = 28;
+            var topo = Peca.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(18, 14, 14, 6); topo.MinHeight = 28;
             _icone = PanelWindow.IconeDaLoja(); topo.Children.Add(_icone);
             _voltar = Botao("\uE72B", 12, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
             _titulo = new TextBlock { Margin = new Thickness(12, 0, 8, 1), Foreground = Tema.Texto }; _titulo.SetResourceReference(StyleProperty, "PageTitle");
             topo.Children.Add(Peca.Na(_titulo, 1));
-            _engrenagem = Botao("\uE713", 14, "Configurações", () => { if (_atual is PaginaGeral) Voltar(); else Mostrar(new PaginaGeral(this), 1); });
+            _engrenagem = Botao("\uE713", 14, "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(this), 1); });
             _engrenagem.Margin = new Thickness(0, -4, -4, -4); topo.Children.Add(Peca.Na(_engrenagem, 2));
             _raiz.Children.Add(topo);
             Grid.SetRow(_paginas, 1); _raiz.Children.Add(_paginas);
@@ -128,15 +119,16 @@ namespace Utilo.Addons.BrilhoTela
             var sai = _rolagem; _atual?.Sair();
             if (sai != null) sai.IsHitTestVisible = false;
             _atual = (IPagina)nova;
-            // 8 px dos quatro lados por dentro da rolagem, com o recorte arredondado também em cima
-            nova.Margin = new Thickness(Tokens.Respiro); RecorteArredondado.SetEmCima(nova, true);
+            // as medidas da Prévia de Dispositivos (CLAUDE.md, "Painéis da direita"); nos cartões, sem título de seção em cima, 4 px a mais
+            nova.Margin = new Thickness(12, _atual is PaginaPrincipal ? 4 : 0, 12, 24); RecorteArredondado.SetEmCima(nova, true);
             _rolagem = new ScrollViewer { Content = nova, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            _rolagem.SetResourceReference(StyleProperty, "OverlayScroll8");
+            _rolagem.SetResourceReference(StyleProperty, "OverlayScroll");
             _paginas.Children.Add(_rolagem);
 
             bool dentro = _atual is not PaginaPrincipal, seta = dentro || _deVolta != null;
             _titulo.Text = _atual.Titulo; _titulo.ToolTip = null;
             _voltar.Visibility = seta ? Visibility.Visible : Visibility.Collapsed; _icone.Visibility = seta ? Visibility.Collapsed : Visibility.Visible;
+            _engrenagem.Visibility = dentro ? Visibility.Collapsed : Visibility.Visible;
 
             if (sai == null || lado == 0) { if (sai != null) _paginas.Children.Remove(sai); return; }
             double w = Math.Max(1, _paginas.ActualWidth);
@@ -221,7 +213,7 @@ namespace Utilo.Addons.BrilhoTela
         {
             var l = Central.Ligadas;
             foreach (var t in l) { var c = new CartaoDaTela(t, l.Count == 1 ? 254 : 124, () => v.Abrir(t)); _cartoes.Add(c); Children.Add(c); }
-            if (l.Count == 0) Children.Add(Peca.Cartao(Peca.Nota("Procurando as telas ligadas ao PC…")));
+            if (l.Count == 0) Children.Add(PecasDoPainel.Cartao(Peca.Nota("Procurando as telas ligadas ao PC…")));
         }
 
         public void Sair() { foreach (var c in _cartoes) c.Sair(); }

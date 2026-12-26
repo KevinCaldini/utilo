@@ -68,6 +68,7 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
 - **Não confunda com o raio:** o canto também é 8 (veja "Cantos de 8 px"), mas é outra conta. Os 8 px daqui são distância, não curva.
 - **Hover e selecionado não mudam a conta:** a barra azul do selecionado fica por cima do cartão, sem reservar coluna; no hover só o fundo muda,
   animado e sem barra (nas gavetas e em Camadas do Utilo PDF, só o contorno).
+- **Painel da direita é 12 dos lados:** segue a Prévia de Dispositivos (veja "Painéis da direita").
 - **Onde ainda há 12:** as telas feitas antes desta regra (tabela "Simetria lateral" abaixo). Passam para 8 quando o Kevin pedir ou quando a tela
   for refeita, a tela inteira de uma vez, nunca só um lado. Tela nova nasce em 8. Referência pronta: **Utilo Docs**.
 
@@ -189,6 +190,27 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
   título, janela de abrir arquivo), não só no `WM_NCPAINT`. Então o estilo é passageiro (`SemMoldura.Legenda`): entra logo antes de minimizar (`PanelWindow.Minimizar` ou `WM_SYSCOMMAND`) e sai 400 ms depois
   da volta. Minimize sempre por `Minimizar()`, nunca mudando o `WindowState` direto nem com `Hide`. O `SemBarraDeTitulo` ainda responde `WM_NCHITTEST` com `HTCLIENT`, `WM_NCPAINT` com 0, `WM_NCACTIVATE` com 1 sem
   chamar a `DefWindowProc`, e `WM_NCCALCSIZE` com a janela inteira. A sombra é zero: não há área de moldura e o canto do DWM é o 1 (`DONOTROUND`).
+
+## Painéis da direita: o padrão é a Prévia de Dispositivos (obrigatório)
+
+Todo painel ou popup de configurações que abre na **direita** da tela, subindo da barra, tem o mesmo tamanho, as mesmas medidas e as mesmas peças da **Prévia de
+Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs e PDF), que têm regras próprias.
+
+| O quê | Medida |
+|---|---|
+| Janela | `PanelWindow`: 460 px de largura e **altura fixa de 680** (`ShowSliding(Tokens.AlturaDoPainel)`). Nunca cresce nem encolhe com o conteúdo: o que não cabe rola, e o que sobra fica vazio. Só diminui se a tela for mais baixa que isso |
+| Cabeçalho | margem `18,14,14,6`. Tela principal: ícone da Loja, título e engrenagem à direita. Tela de dentro: seta de voltar e título, sem engrenagem |
+| Página | margem `12,0,12,24` (a principal começa com 4 em cima), estilo `OverlayScroll` com `RecorteArredondado.EmCima`: 12 px iguais dos dois lados, com ou sem barra |
+| Seção | título de 12 px seminegrito e fraco, margem `6,12,0,8`, e um cartão embaixo com tudo daquele assunto |
+| Cartão | estilo `Card`: padding `14,11,14,12`, raio 8, borda `Bordas.Cartao`, sem sombra |
+| Linha de opção | 38 px de altura mínima: ícone de 15 numa coluna de 28, texto de 13, "i" de explicação logo depois do texto e o controle na ponta direita |
+| Controles | chave; escolha lado a lado de 28 px de altura, com o escolhido em azul; botão com ícone à esquerda e o texto da ação |
+
+- **Peças prontas:** `PecasDoPainel` (`src/Addons/Shared`): `Secao`, `Cartao`, `Linha`, `Explica`, `Chave`, `Escolha` e `Botao`. Painel novo monta a tela com elas e não desenha outra versão. Extensão com
+  tema próprio põe as cores dela em `PecasDoPainel.Cor`.
+- **Explicação** fica no "i", nunca num parágrafo embaixo da opção. Texto solto só para um limite que a pessoa precisa saber antes de usar.
+- **Navegação:** entre a principal e as de dentro, o deslize de sempre. A altura não muda na troca.
+- **Já seguem:** Prévia de Dispositivos e Brilho e Tela. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -451,7 +473,7 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
-centralizada. Nasce nos 8 px. O tema é dele (Claro, Escuro, Automático pelo `AppsUseLightTheme`: 1 é claro, 0 é escuro).
+centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O tema é dele (Claro, Escuro, Automático pelo `AppsUseLightTheme`: 1 é claro, 0 é escuro).
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
   primeiro pedido e, 8 s depois do último, solta o monitor (`DestroyPhysicalMonitors`) e acaba. Controle novo entra por `Central`, que é quem pede à fila.
 - **Entradas** (`Capacidades.cs`): só as que o monitor informa no texto de capacidades (VCP 0x60). Sem ele, um aviso discreto; nunca um botão inventado. O texto demora segundos para chegar, então fica guardado no `config.json`.
@@ -460,6 +482,8 @@ centralizada. Nasce nos 8 px. O tema é dele (Claro, Escuro, Automático pelo `A
   A tela do notebook usa o brilho do próprio Windows.
 - **Padrão** é o valor que o monitor tinha antes do Utilo mexer (guardado na primeira leitura), não um número fixo. Restaurar pergunta sempre.
 - **Clique no cartão** abre as configurações da tela; os controles marcam o clique como tratado. Controle novo no cartão entra dentro de `controles`.
+- **Próxima entrada e Entrada anterior** (`Central.Andar`): dois atalhos, um para cada lado, na ordem dos botões do cartão, e os dois dão a volta. Sem saber a entrada atual, o de avançar começa na
+  primeira e o de voltar na última.
 - **Atalhos** (`Atalhos.cs`): a mesma combinação em duas telas troca as duas. Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
 - **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
 
@@ -468,6 +492,7 @@ centralizada. Nasce nos 8 px. O tema é dele (Claro, Escuro, Automático pelo `A
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
 | Cantos / sombra da janela | 8 px desenhados pela janela (`SemMoldura.Raio`); `Tokens.Cantos` = 1 (`DONOTROUND`): sombra zero (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
+| Altura dos painéis da direita | 680 px, fixa (`Tokens.AlturaDoPainel`) |
 | Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 6 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
 | Divisor | `Bordas.Divisor`, 1 px |
@@ -531,6 +556,17 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
 - **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
 - **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
+
+## Atualização do Utilo (`Updater`, `AvisoDeAtualizacao`, `TelaCheia`)
+
+- **Quando procura:** 20 s depois de abrir (também na bandeja, com o Windows) e a cada hora; sem internet, tenta de novo a cada 2 minutos, cinco vezes. Só com "Atualizar sozinho" ligado. Achar **não** baixa: quem decide é a pessoa.
+- **Aviso:** cartão do próprio Utilo no canto de baixo, à direita, nunca a notificação do Windows. Sem som, sem tomar o foco, 8 px por dentro, sem sombra, e troca de tema aberto.
+- **Nunca em cima de tela cheia:** `TelaCheia.Livre()` (o estado do Windows por `SHQueryUserNotificationState` e as janelas que cobrem a tela principal). Janela maximizada comum não conta. Com um jogo aberto o
+  aviso espera; se um abre depois, ele some na hora e volta quando terminar. Aviso novo que aparece por conta própria passa por ela.
+- **Atualizar agora:** baixa com andamento, confere e abre o instalador. **Instalar depois:** baixa e confere em silêncio; o aviso daquela versão só volta um dia depois, e o "Atualizar agora" das Configurações
+  vai direto para o instalador.
+- **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
+  escrita até o Utilo fechar (`Integridade.AbrirConferido`). Não conferiu: não abre e apaga. Nunca enfraqueça nem pule uma dessas.
 
 ## Filtro de datas padrão (`FiltroDeData`)
 
@@ -638,6 +674,9 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
+- **Docs, PDF, Fotos e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+  começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
+- Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
 - **Topo das configurações:** a faixa é mais larga que 16:9 e corta o vídeo pelo alto. Se o principal fica embaixo (a neve na barra do Clima, os widgets da Tela de Descanso), diga em
   `ConfigView` quanto do fim fica de fora (`Enquadrar`) e confira nas duas larguras da janela.

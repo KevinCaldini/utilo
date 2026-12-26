@@ -28,14 +28,6 @@ namespace Utilo.Addons.BrilhoTela
 
         public static TextBlock Nota(string t) => new() { Text = t, FontSize = 12, Foreground = Tema.Fraco, TextWrapping = TextWrapping.Wrap };
 
-        public static TextBlock Secao(string t) => new() { Text = t, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Tema.Fraco, Margin = new Thickness(6, 6, 0, 8) };
-
-        public static Border Cartao(UIElement dentro) => new()
-        {
-            Child = dentro, CornerRadius = Tokens.Raio, Background = Tema.B("#0FFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = Tokens.CartaoPadding,
-            Margin = new Thickness(0, 0, 0, Tokens.Respiro),
-        };
-
         /// <summary>A caixa de um controle dentro do cartão: a mesma altura para todos.</summary>
         public static Border Campo(UIElement dentro) => new()
         {
@@ -51,12 +43,20 @@ namespace Utilo.Addons.BrilhoTela
 
         public static T Na<T>(T e, int coluna) where T : UIElement { Grid.SetColumn(e, coluna); return e; }
 
-        public static Botao Largo(string glifo, string texto, Action clique)
+        /// <summary>O ícone e o nome de uma linha de opção, com as medidas da <see cref="PecasDoPainel.Linha"/>.</summary>
+        public static Grid Nome(string glifo, string texto)
         {
-            var s = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            s.Children.Add(Glifo(glifo, 13));
-            var t = Texto(texto); t.Margin = new Thickness(10, 0, 0, 1); s.Children.Add(t);
-            return new Botao(s, clique) { Height = 36, Margin = new Thickness(0, 0, 0, Tokens.Respiro) };
+            var g = Colunas("28", "*");
+            var ic = PecasDoPainel.Glifo(glifo, 15, Tema.Texto); ic.HorizontalAlignment = HorizontalAlignment.Left; g.Children.Add(ic);
+            var t = Texto(texto); t.Margin = new Thickness(0, 0, 0, 1); g.Children.Add(Na(t, 1));
+            return g;
+        }
+
+        /// <summary>Um cartão só com um botão, à esquerda.</summary>
+        public static Border Acao(string glifo, string texto, Action clique)
+        {
+            var b = PecasDoPainel.Botao(texto, glifo, clique); b.HorizontalAlignment = HorizontalAlignment.Left;
+            return PecasDoPainel.Cartao(b);
         }
     }
 

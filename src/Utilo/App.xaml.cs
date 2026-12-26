@@ -415,6 +415,7 @@ namespace Utilo
             bool first = _light == null;
             _light = light;
             if (first && !light) return; // o XAML já vem nas cores do escuro
+            Dispatcher.BeginInvoke(new Action(() => _avisoNovo?.Pintar()), DispatcherPriority.Background);     // com os recursos já trocados
             try
             {
                 var dict = Utilo.Addons.ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt");
@@ -569,8 +570,9 @@ namespace Utilo
 
         // ---------------- atualizações (pelos lançamentos do GitHub, igual ao Vitals) ----------------
 
-        bool _updateBalloon;
         DispatcherTimer _updateTimer;
+        AvisoDeAtualizacao _avisoNovo;
+        int _semInternet;
 
         void SetupUpdates()
         {
@@ -581,20 +583,16 @@ namespace Utilo
                 Config.LastRunVersion = cur;
                 Config.Save();
                 if (before)
-                    Dispatcher.BeginInvoke(new Action(() => Balloon($"Utilo atualizado para a versão {cur}", "Veja o que mudou em Notas de atualização.", false)), DispatcherPriority.ApplicationIdle);
+                    Dispatcher.BeginInvoke(new Action(() => Balloon($"Utilo atualizado para a versão {cur}", "Veja o que mudou em Notas de atualização.")), DispatcherPriority.ApplicationIdle);
             }
-            Updater.UpdateReady += info => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                _hub?.RefreshUpdates();
-                Balloon($"Utilo {info.Version} está pronto", "Clique aqui para atualizar. Leva poucos segundos e o Utilo abre de novo sozinho.", true);
-            }));
+            Updater.UpdateReady += info => Dispatcher.BeginInvoke(new Action(() => _hub?.RefreshUpdates()));
             // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
             _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             _updateTimer.Tick += async (s, e) =>
             {
                 _updateTimer.Interval = TimeSpan.FromHours(1);
                 if (!Config.AutoUpdate) return;
-                if (Updater.Ready == null) await Updater.BackgroundCheckAsync();
+                await ProcurarVersao();
                 await AutoUpdateAddonsAsync();
             };
             _updateTimer.Start();
@@ -604,13 +602,54 @@ namespace Utilo
             _quietTimer.Start();
         }
 
+        async System.Threading.Tasks.Task ProcurarVersao()
+        {
+            var (r, info) = await Updater.CheckAsync();
+            // o PC acabou de ligar e a rede ainda não entrou: tenta de novo logo, sem esperar a hora cheia
+            if (r == Updater.Result.Offline) { if (_semInternet++ < 5) { _updateTimer.Stop(); _updateTimer.Interval = TimeSpan.FromMinutes(2); _updateTimer.Start(); } return; }
+            _semInternet = 0;
+            if (r != Updater.Result.Found) return;
+            _hub?.RefreshUpdates();
+            if (Config.VersaoAdiada == info.Version.ToString() && DateTime.UtcNow - Config.AdiadaEm < TimeSpan.FromDays(1))
+            {
+                await Updater.DownloadAsync(info);      // "Instalar depois": o que faltou baixar (sem internet, PC desligado no meio) termina agora
+                return;
+            }
+            Avisar(info);
+        }
+
+        void Avisar(UpdateInfo info)
+        {
+            if (_avisoNovo != null) return;
+            _avisoNovo = new AvisoDeAtualizacao(info, AtualizarAsync, () => Adiar(info));
+            _avisoNovo.Closed += (_, __) => _avisoNovo = null;
+            _avisoNovo.Pedir();
+        }
+
+        /// <summary>"Instalar depois": baixa e confere em segundo plano. Quando a pessoa mandar atualizar, o instalador já está pronto.</summary>
+        void Adiar(UpdateInfo info)
+        {
+            Config.VersaoAdiada = info.Version.ToString(); Config.AdiadaEm = DateTime.UtcNow; Config.Save();
+            _ = Updater.DownloadAsync(info);
+        }
+
+        /// <summary>
+        /// Baixa se ainda não baixou, confere o SHA-256 e abre o instalador, que fecha o Utilo e abre de novo no fim. Devolve null quando deu certo (o
+        /// Utilo já está fechando) ou o que dizer à pessoa.
+        /// </summary>
+        public async System.Threading.Tasks.Task<string> AtualizarAsync(UpdateInfo info, IProgress<double> andamento)
+        {
+            if (await Updater.DownloadAsync(info, andamento) && InstallUpdate()) return null;
+            return Updater.Erro ?? "A atualização foi cancelada.";
+        }
+
         /// <summary>O que as extensões pedem ao Utilo, e o clique nas notificações.</summary>
         void LigarPontes()
         {
             // as extensões (Lembretes) avisam pela notificação do Windows saindo do ícone do Utilo
             AppDomain.CurrentDomain.SetData("Utilo.Notificar", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                Balloon(t, m, false);
+                Balloon(t, m);
                 _balloonClick = click;
             }))));
             // as extensões avisam quando soltaram algo grande (a Tela de Descanso ao sumir): a memória volta ao Windows
@@ -632,14 +671,13 @@ namespace Utilo
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                Balloon(t, m, false, true);
+                Balloon(t, m, true);
                 _balloonClick = click;
             }))));
             _tray.BalloonClicked += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 var click = _balloonClick; _balloonClick = null;
                 if (click != null) { try { click(); } catch (Exception ex) { Log.Write("notificação: " + ex.Message); } }
-                else if (_updateBalloon) { if (!InstallUpdate() && Updater.Erro != null) Balloon("O Utilo não foi atualizado", Updater.Erro, false); }
                 else ShowHub(null);
             }));
         }
@@ -678,7 +716,7 @@ namespace Utilo
                 if (!Config.AutoUpdate || !Addon.All.Any(a => a.Staged)) return;
                 if (IdleTime() < TimeSpan.FromMinutes(5)) return;
                 if (Windows.Cast<Window>().Any(w => w.IsVisible && w.ActualWidth > 1 && w.Left > -10000)) return;
-                if (SHQueryUserNotificationState(out int q) == 0 && (q == 2 || q == 3 || q == 4)) return;
+                if (!TelaCheia.Livre()) return;
                 Log.Write("reabrindo sozinho para trocar extensões: " + string.Join(", ", Addon.All.Where(a => a.Staged).Select(a => a.Id)));
                 _quietTimer.Stop();
                 Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false });
@@ -697,11 +735,9 @@ namespace Utilo
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
-        [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
 
-        void Balloon(string title, string text, bool update, bool silent = false)
+        void Balloon(string title, string text, bool silent = false)
         {
-            _updateBalloon = update;
             _balloonClick = null;
             try { _tray?.ShowBalloon(title, text, silent); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }

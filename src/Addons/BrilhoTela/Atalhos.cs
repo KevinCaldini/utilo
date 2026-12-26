@@ -11,7 +11,7 @@ namespace Utilo.Addons.BrilhoTela
     /// </summary>
     static class Atalhos
     {
-        public const string Proxima = "proxima";
+        public const string Proxima = "proxima", Anterior = "anterior";
 
         static HwndSource _janela;
         static readonly Dictionary<int, List<(string Tela, string Acao)>> _ids = new();

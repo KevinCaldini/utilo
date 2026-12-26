@@ -45,8 +45,11 @@ namespace Utilo
         public bool NavExpanded { get; set; }
         /// <summary>Aparecer junto do aviso "Arquivo em Uso" do Windows.</summary>
         public bool AvisoArquivoEmUso { get; set; } = true;
-        /// <summary>Procura, baixa e avisa sozinho quando tem versão nova no GitHub.</summary>
+        /// <summary>Procura sozinho, em segundo plano, e pergunta quando tem versão nova no GitHub.</summary>
         public bool AutoUpdate { get; set; } = true;
+        /// <summary>"Instalar depois": a versão e quando (UTC). O aviso dela só volta um dia depois.</summary>
+        public string VersaoAdiada { get; set; }
+        public DateTime AdiadaEm { get; set; }
         /// <summary>Abre junto com o Windows (fica na setinha dos ícones ocultos).</summary>
         public bool StartWithWindows { get; set; } = true;
         /// <summary>Com o Windows, por uma tarefa de logon em vez da chave Run (veja Inicio.cs).</summary>

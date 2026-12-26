@@ -14,6 +14,7 @@ namespace Utilo.Addons.BrilhoTela
         readonly Tela _t;
         readonly StackPanel _atalhos = new(), _imagem = new();
         readonly Border _cartaoDaImagem;
+        readonly TextBlock _secaoDaImagem;
         LinhaDeRegua _contraste, _volume;
         string _entradas, _reguas;
 
@@ -24,30 +25,29 @@ namespace Utilo.Addons.BrilhoTela
             _t = t;
             var c = t.Config;
 
-            Children.Add(Peca.Secao("Atalhos das entradas"));
-            Children.Add(Peca.Cartao(_atalhos));
+            Children.Add(PecasDoPainel.Secao("Atalhos das entradas"));
+            Children.Add(PecasDoPainel.Cartao(_atalhos));
 
             bool pode = Central.Ligadas.Count > 1;
-            var linha = Peca.Colunas("*", "Auto");
-            var dizeres = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-            dizeres.Children.Add(Peca.Texto("Vincular esta configuração às outras telas"));
-            var sub = Peca.Nota(pode ? "O brilho e a temperatura escolhidos aqui valem para todas." : "Disponível com duas telas ou mais."); sub.Margin = new Thickness(0, 2, 0, 0); dizeres.Children.Add(sub);
-            linha.Children.Add(dizeres);
-            var chave = new CheckBox { IsChecked = c.Vinculada && pode, VerticalAlignment = VerticalAlignment.Center }; chave.SetResourceReference(StyleProperty, "Switch");
-            chave.Click += (_, __) =>
+            Children.Add(PecasDoPainel.Secao("Sincronização"));
+            var linha = PecasDoPainel.Linha("\uE71B", "Vincular esta configuração às outras telas",
+                pode ? "O brilho e a temperatura escolhidos aqui valem para todas as telas." : "Disponível com duas telas ou mais.", out var lugar);
+            lugar.Child = PecasDoPainel.Chave(c.Vinculada && pode, sim =>
             {
-                c.Vinculada = chave.IsChecked == true; Settings.Mudou();
-                if (c.Vinculada && t.Responde != null) { Central.Brilho(t, t.Brilho); Central.PorTemperatura(t, c.Temperatura); }
-            };
-            linha.Children.Add(Peca.Na(chave, 1));
-            linha.IsEnabled = pode; linha.Opacity = pode ? 1 : .5;
-            Children.Add(Peca.Cartao(linha));
+                c.Vinculada = sim; Settings.Mudou();
+                if (sim && t.Responde != null) { Central.Brilho(t, t.Brilho); Central.PorTemperatura(t, c.Temperatura); }
+            });
+            lugar.IsEnabled = pode; linha.Opacity = pode ? 1 : .5;
+            Children.Add(PecasDoPainel.Cartao(linha));
 
-            _cartaoDaImagem = Peca.Cartao(_imagem); Children.Add(_cartaoDaImagem);
+            _secaoDaImagem = PecasDoPainel.Secao("Imagem e som"); Children.Add(_secaoDaImagem);
+            _cartaoDaImagem = PecasDoPainel.Cartao(_imagem); Children.Add(_cartaoDaImagem);
 
-            Children.Add(Peca.Secao("Tipo de tela"));
+            Children.Add(PecasDoPainel.Secao("Tipo de tela"));
             Children.Add(Tipos());
-            Children.Add(Peca.Largo("\uE72C", "Restaurar padrões desta tela", () => v.Perguntar(
+
+            Children.Add(PecasDoPainel.Secao("Padrões"));
+            Children.Add(Peca.Acao("\uE72C", "Restaurar padrões desta tela", () => v.Perguntar(
                 "Restaurar os padrões desta tela? O brilho e a cor voltam ao que eram antes do Utilo, e os atalhos e o vínculo são apagados.", "Restaurar",
                 // a página inteira é refeita com os valores novos, depois do clique
                 () => { Central.Restaurar(t); Dispatcher.BeginInvoke(new Action(() => { if (IsVisible) v.Refazer(t); })); })));
@@ -76,8 +76,9 @@ namespace Utilo.Addons.BrilhoTela
             }
             var erro = Peca.Nota(""); erro.Foreground = Tema.B("#FF99A4", "#C42B1C"); erro.Margin = new Thickness(0, 6, 0, 0); erro.Visibility = Visibility.Collapsed;
             void Dizer(string m) { erro.Text = m ?? ""; erro.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible; }
-            foreach (var e in l) _atalhos.Children.Add(new Capturador(_t, e.Codigo.ToString(), e.Nome, Dizer));
-            _atalhos.Children.Add(new Capturador(_t, Atalhos.Proxima, "Alternar próxima entrada", Dizer));
+            foreach (var e in l) _atalhos.Children.Add(new Capturador(_t, e.Codigo.ToString(), "\uE7F4", e.Nome, Dizer));
+            _atalhos.Children.Add(new Capturador(_t, Atalhos.Proxima, "\uE72A", "Próxima entrada", Dizer));
+            _atalhos.Children.Add(new Capturador(_t, Atalhos.Anterior, "\uE72B", "Entrada anterior", Dizer));
             _atalhos.Children.Add(erro);
             var nota = Peca.Nota("Funcionam com o painel fechado e com outro aparelho na tela. Alguns monitores mais antigos ou básicos ignoram o PC enquanto mostram outra entrada: é uma limitação deles.");
             nota.Margin = new Thickness(0, 8, 0, 0); _atalhos.Children.Add(nota);
@@ -91,9 +92,9 @@ namespace Utilo.Addons.BrilhoTela
             if (tem != _reguas)
             {
                 _reguas = tem; _imagem.Children.Clear(); _contraste = _volume = null;
-                if (_t.Contraste != null) _imagem.Children.Add(_contraste = new LinhaDeRegua(Peca.Texto("Contraste"), v => Central.Contraste(_t, v), () => _t.Config.ContrasteDeAntes ?? 50, 76) { Height = 30 });
-                if (_t.Volume != null) _imagem.Children.Add(_volume = new LinhaDeRegua(Peca.Texto("Volume"), v => Central.Volume(_t, v), () => 50, 76) { Height = 30 });
-                _cartaoDaImagem.Visibility = tem == "" ? Visibility.Collapsed : Visibility.Visible;
+                if (_t.Contraste != null) _imagem.Children.Add(_contraste = new LinhaDeRegua(Peca.Nome("\uE793", "Contraste"), v => Central.Contraste(_t, v), () => _t.Config.ContrasteDeAntes ?? 50, 100) { Height = 38 });
+                if (_t.Volume != null) _imagem.Children.Add(_volume = new LinhaDeRegua(Peca.Nome("\uE767", "Volume"), v => Central.Volume(_t, v), () => 50, 100) { Height = 38 });
+                _secaoDaImagem.Visibility = _cartaoDaImagem.Visibility = tem == "" ? Visibility.Collapsed : Visibility.Visible;
             }
             _contraste?.Por(_t.Contraste); _volume?.Por(_t.Volume);
         }
@@ -102,7 +103,7 @@ namespace Utilo.Addons.BrilhoTela
 
         FrameworkElement Tipos()
         {
-            var g = new Grid { Margin = new Thickness(0, 0, 0, Tokens.Respiro) };
+            var g = new Grid { Margin = Tokens.CartaoMargem };
             var todos = new (string Id, string Nome)[] { ("auto", "Automático"), ("Monitor", "Monitor"), ("TV", "TV"), ("Mini", "Mini-Display"), ("Laptop", "Laptop"), ("Celular", "Celular") };
             for (int i = 0; i < 5; i++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 1 ? new GridLength(8) : new GridLength(1, GridUnitType.Star) });
             g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(8) }); g.RowDefinitions.Add(new RowDefinition());
@@ -132,19 +133,14 @@ namespace Utilo.Addons.BrilhoTela
 
         public PaginaGeral(BrilhoView v)
         {
-            Children.Add(Peca.Secao("Tema"));
-            var g = Peca.Colunas("*", "8", "*", "8", "*"); g.Margin = new Thickness(0, 0, 0, Tokens.Respiro);
-            var todos = new[] { ("claro", "Claro", "\uE706"), ("escuro", "Escuro", "\uE708"), ("auto", "Automático", "\uE7F4") };
-            for (int i = 0; i < 3; i++)
-            {
-                var (id, nome, glifo) = todos[i];
-                var s = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-                s.Children.Add(Peca.Glifo(glifo, 14)); var t = Peca.Texto(nome, 12.5); t.Margin = new Thickness(8, 0, 0, 1); s.Children.Add(t);
-                var b = new Botao(s, () => Dispatcher.BeginInvoke(new Action(() => { Tema.Escolher(id); v.Construir(); }))) { Height = 40, Ativo = Tema.Escolha == id };
-                g.Children.Add(Peca.Na(b, i * 2));
-            }
-            Children.Add(g);
-            Children.Add(Peca.Largo("\uE72C", "Restaurar padrões de todas as telas", () => v.Perguntar("Tem certeza que deseja restaurar todas as telas para os padrões?", "Restaurar", Central.RestaurarTodas)));
+            Children.Add(PecasDoPainel.Secao("Aparência"));
+            var tema = PecasDoPainel.Linha("\uE790", "Tema", null, out var lugar);
+            // a troca refaz a tela inteira: só depois do clique
+            lugar.Child = PecasDoPainel.Escolha(new[] { ("claro", "Claro"), ("escuro", "Escuro"), ("auto", "Automático") }, Tema.Escolha, id => Dispatcher.BeginInvoke(new Action(() => Tema.Escolher(id))));
+            Children.Add(PecasDoPainel.Cartao(tema));
+
+            Children.Add(PecasDoPainel.Secao("Padrões"));
+            Children.Add(Peca.Acao("\uE72C", "Restaurar padrões de todas as telas", () => v.Perguntar("Tem certeza que deseja restaurar todas as telas para os padrões?", "Restaurar", Central.RestaurarTodas)));
         }
     }
 
@@ -157,11 +153,11 @@ namespace Utilo.Addons.BrilhoTela
 
         public static bool Gravando => _atual != null;
 
-        public Capturador(Tela t, string acao, string nome, Action<string> dizer)
+        public Capturador(Tela t, string acao, string glifo, string nome, Action<string> dizer)
         {
             _t = t; _acao = acao; _dizer = dizer; Height = 38;
             ColumnDefinitions.Add(new ColumnDefinition()); ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Children.Add(Peca.Texto(nome));
+            Children.Add(Peca.Nome(glifo, nome));
             _teclas = Peca.Texto("", 12); _teclas.HorizontalAlignment = HorizontalAlignment.Center; _teclas.Margin = new Thickness(10, 0, 10, 1);
             _caixa = new Botao(_teclas, Clicar) { Height = 30, VerticalAlignment = VerticalAlignment.Center };
             Children.Add(Peca.Na(_caixa, 1));

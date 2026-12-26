@@ -236,17 +236,21 @@ namespace Utilo.Addons.BrilhoTela
             }, true);
         }
 
-        /// <summary>A próxima da lista do monitor, a partir da que está na tela agora (a pessoa pode ter trocado pelo botão dele).</summary>
-        static void Proxima(Tela t)
+        /// <summary>
+        /// Avança (1) ou volta (-1) uma na lista do monitor, a partir da que está na tela agora (a pessoa pode ter trocado pelo botão dele). Depois da
+        /// última vem a primeira, e antes da primeira, a última.
+        /// </summary>
+        static void Andar(Tela t, int passo)
         {
             var l = t.Entradas;
             if (l.Count < 2) return;
-            int na = Math.Max(0, l.ToList().FindIndex(e => e.Codigo == t.EntradaAtual));
+            int na = l.ToList().FindIndex(e => e.Codigo == t.EntradaAtual);
             t.Fila.Pedir(Sempre, d =>
             {
                 if (d == null) return;
                 if (d.Ler(Vcp.Entrada, out uint e, out _) && l.ToList().FindIndex(x => x.Codigo == (byte)e) is >= 0 and var i) na = i;
-                var nova = l[(na + 1) % l.Count].Codigo;
+                if (na < 0 && passo < 0) na = 0;     // não se sabe qual está na tela: avançar começa pela primeira, e voltar, pela última
+                var nova = l[(na + passo + l.Count) % l.Count].Codigo;
                 if (d.Escrever(Vcp.Entrada, nova)) NaTela(t, () => { t.Toques++; t.EntradaAtual = nova; });
             }, true);
         }
@@ -256,7 +260,7 @@ namespace Utilo.Addons.BrilhoTela
         {
             var t = Ligadas.FirstOrDefault(x => x.Id == id);
             if (t == null) { Shell.Log("atalho: a tela não está ligada ao PC agora"); return; }
-            if (acao == Atalhos.Proxima) Proxima(t);
+            if (acao is Atalhos.Proxima or Atalhos.Anterior) Andar(t, acao == Atalhos.Proxima ? 1 : -1);
             else if (byte.TryParse(acao, out byte c)) Entrar(t, c);
         }
 

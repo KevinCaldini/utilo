@@ -519,18 +519,7 @@ namespace Utilo.Addons.Dispositivos
 
         void HideAviso(object s, EventArgs e) { _avisoHide.Stop(); if (Web.Versao() != null) _aviso.Visibility = Visibility.Collapsed; }
 
-        static Border Card(UIElement child)
-        {
-            var b = new Border { Child = child };
-            b.SetResourceReference(StyleProperty, "Card");
-            return b;
-        }
-
-        static TextBlock Section(string text)
-        {
-            var t = new TextBlock { Text = text, Margin = new Thickness(6, 12, 0, 8) };
-            t.SetResourceReference(StyleProperty, "Section");
-            return t;
-        }
+        static Border Card(UIElement child) => PecasDoPainel.Cartao(child);
+        static TextBlock Section(string text) => PecasDoPainel.Secao(text);
     }
 }

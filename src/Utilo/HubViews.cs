@@ -295,8 +295,8 @@ namespace Utilo
             sp.Children.Add(head);
 
             // prévia: o vídeo da extensão em loop (sem vídeo, a capa com o ícone dela)
-            // a faixa é larga e corta o vídeo: nestas duas, o que importa (a neve em cima da barra, o relógio) não fica no alto
-            (double altura, double? sobra) = a.Id switch { "clima" => (240, 0), "mesalimpa" => (288, .128), _ => (240, (double?)null) };
+            // a faixa é larga e corta o vídeo: nestas, o que importa (a neve em cima da barra, o relógio, a página, os controles) não fica no alto
+            (double altura, double? sobra) = a.Id switch { "clima" => (240, 0), "mesalimpa" => (288, .128), "docs" => (240, .42), "pdf" => (240, .55), "fotos" => (240, .3), "brilho" => (240, .5), _ => (240, (double?)null) };
             var inner = new Grid();
             inner.Children.Add(Poster(a, 54, sobra));
             var frame = new Border { Height = altura, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
@@ -547,13 +547,17 @@ namespace Utilo
             g.Children.Add(logo);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(new TextBlock { Text = "Utilo " + Updater.CurrentText, FontSize = 13.5 });
-            var status = Ui.Muted(_updateStatus ?? (Updater.Ready != null ? $"A versão {Updater.Ready.Version} está pronta." : "Procura versões novas do Utilo e das extensões instaladas."));
+            var status = Ui.Muted(_updateStatus ?? (Updater.Ready != null ? $"A versão {Updater.Ready.Version} já está baixada e pronta para instalar." : Updater.Disponivel != null ? $"A versão {Updater.Disponivel.Version} está disponível." : "Procura versões novas do Utilo e das extensões instaladas."));
             status.Margin = new Thickness(0, 2, 0, 0);
             info.Children.Add(status);
             Grid.SetColumn(info, 1); g.Children.Add(info);
             Button btn;
-            if (Updater.Ready != null)
-                btn = Ui.Button("Atualizar agora", "\uE896", "accent", (_, __) => { if (!_app.InstallUpdate()) { _updateStatus = Updater.Erro ?? "A atualização foi cancelada."; Refresh(); } });
+            if ((Updater.Ready ?? Updater.Disponivel) is { } nova)
+            {
+                btn = Ui.Button(_atualizando ? "Baixando..." : "Atualizar agora", "\uE896", "accent");
+                btn.IsEnabled = !_atualizando;
+                btn.Click += async (_, __) => await Atualizar(nova);
+            }
             else
             {
                 btn = Ui.Button(_checking ? "Procurando..." : "Procurar atualizações", "\uE895");
@@ -580,7 +584,7 @@ namespace Utilo
                 sp.Children.Add(Ui.Card(eg));
             }
 
-            sp.Children.Add(Ui.SettingRow("Atualizar sozinho", "Procura a cada hora. As extensões se atualizam sozinhas; quando for o próprio Utilo, ele avisa.", Ui.Switch(App.Config.AutoUpdate, on =>
+            sp.Children.Add(Ui.SettingRow("Atualizar sozinho", "Procura ao ligar o PC e a cada hora. As extensões se atualizam sozinhas; quando for o próprio Utilo, ele pergunta.", Ui.Switch(App.Config.AutoUpdate, on =>
             {
                 App.Config.AutoUpdate = on; App.Config.Save();
             }), "\uE895"));
@@ -707,6 +711,20 @@ namespace Utilo
             }
 
             Montar();
+        }
+
+        bool _atualizando;
+
+        async Task Atualizar(UpdateInfo info)
+        {
+            if (_atualizando) return;
+            _atualizando = Updater.Ready == null;       // já baixada: vai direto para o instalador
+            if (_atualizando) { _updateStatus = $"Baixando a versão {info.Version}..."; Refresh(); }
+            var erro = await _app.AtualizarAsync(info, null);
+            if (erro == null) return;
+            _atualizando = false;
+            _updateStatus = erro;
+            if (_page == "config") Refresh();
         }
 
         async Task CheckUpdates()

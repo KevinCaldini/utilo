@@ -19,7 +19,7 @@ namespace Utilo.Addons.BrilhoTela
         public bool CorPeloWindows { get; set; }
         /// <summary>O brilho e a temperatura desta tela valem para as outras.</summary>
         public bool Vinculada { get; set; }
-        /// <summary>Entrada (o código dela, ou "proxima") e o atalho ("mods:tecla").</summary>
+        /// <summary>Entrada (o código dela, "proxima" ou "anterior") e o atalho ("mods:tecla").</summary>
         public Dictionary<string, string> Atalhos { get; set; } = new();
         /// <summary>O que o monitor disse que sabe fazer: a pergunta leva segundos, a resposta não muda.</summary>
         public string Capacidades { get; set; }

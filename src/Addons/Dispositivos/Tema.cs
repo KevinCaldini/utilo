@@ -29,6 +29,7 @@ namespace Utilo.Addons.Dispositivos
         public static void Start()
         {
             _ui = Dispatcher.CurrentDispatcher;
+            PecasDoPainel.Cor = (escuro, claro) => claro == null ? B(escuro) : B(escuro, claro);
             _era = Light;
             SystemEvents.UserPreferenceChanged += OnPref;
         }

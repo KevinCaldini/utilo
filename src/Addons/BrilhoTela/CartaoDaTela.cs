@@ -28,7 +28,7 @@ namespace Utilo.Addons.BrilhoTela
         {
             _t = t;
             CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); this.Borda = Bordas.Cartao; Background = Tema.B("#0FFFFFFF");
-            Padding = Tokens.CartaoPadding; Margin = new Thickness(0, 0, 0, Tokens.Respiro); Cursor = Cursors.Hand;
+            Padding = Tokens.CartaoPadding; Margin = new Thickness(0, 0, 0, 10); Cursor = Cursors.Hand;
             MouseEnter += (_, __) => Background = Tema.B("#1AFFFFFF");
             MouseLeave += (_, __) => { _apertado = false; Background = Tema.B("#0FFFFFFF"); };
             MouseLeftButtonDown += (_, __) => _apertado = true;

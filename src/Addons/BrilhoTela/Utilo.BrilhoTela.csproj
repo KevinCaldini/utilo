@@ -29,6 +29,7 @@
     <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
     <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
     <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\PecasDoPainel.cs" Link="PecasDoPainel.cs" />
     <Compile Include="..\Shared\InputKit.cs" Link="InputKit.cs" />
     <Compile Include="..\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
