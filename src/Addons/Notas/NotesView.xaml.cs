@@ -24,12 +24,14 @@ namespace Utilo.Addons.Notas
         string _kind = "all";
         string _color;
         bool _dirty = true;
+        readonly Button _engrenagem;
 
         public NotesView(PanelWindow panel)
         {
             InitializeComponent();
             SemSombra.Vestir(ColorPopup);
             _panel = panel;
+            _engrenagem = PainelComConfiguracoes.Engrenagem(Topo, panel);
             // "todas as cores" primeiro, depois uma bolinha para cada cor
             var all = new ToggleButton { Style = (Style)FindResource("ColorFilter"), Tag = null, ToolTip = "Todas as cores", Margin = new Thickness(2), Background = RainbowBrush() };
             all.Click += OnColorFilter;
@@ -88,6 +90,7 @@ namespace Utilo.Addons.Notas
             EditPage.Visibility = Visibility.Collapsed;
             ListPage.Visibility = Visibility.Visible;
             HeaderText.Text = "Notas";
+            _engrenagem.Visibility = Aparencia.Tem ? Visibility.Visible : Visibility.Collapsed;
             BackButton.Visibility = _back != null ? Visibility.Visible : Visibility.Collapsed;
             HeadIcon.Visibility = _back != null ? Visibility.Collapsed : Visibility.Visible;
             if (animate) { PanelWindow.PageIn(ListPage, -1); if (_dirty) Refresh(); Search.Focus(); }
@@ -100,6 +103,7 @@ namespace Utilo.Addons.Notas
             ListPage.Visibility = Visibility.Collapsed;
             EditPage.Visibility = Visibility.Visible;
             HeaderText.Text = "Editar nota";
+            _engrenagem.Visibility = Visibility.Collapsed;
             BackButton.Visibility = Visibility.Visible;
             HeadIcon.Visibility = Visibility.Collapsed;
             PanelWindow.PageIn(EditPage, 1);

@@ -63,8 +63,14 @@ namespace Utilo.Addons.Copia
     </Style>
   </Grid.Resources>
   <StackPanel>
-    <TextBlock x:Name='Title' FontSize='14' FontWeight='SemiBold' Foreground='#F2F2F2' TextTrimming='CharacterEllipsis'/>
-    <TextBlock x:Name='Sub' FontSize='12' Foreground='#A8A8A8' Margin='0,3,0,0' TextTrimming='CharacterEllipsis'/>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock x:Name='Title' FontSize='14' FontWeight='SemiBold' Foreground='#F2F2F2' TextTrimming='CharacterEllipsis'/>
+        <TextBlock x:Name='Sub' FontSize='12' Foreground='#A8A8A8' Margin='0,3,0,0' TextTrimming='CharacterEllipsis'/>
+      </StackPanel>
+      <Border x:Name='Engrenagem' Grid.Column='1' VerticalAlignment='Top' Margin='8,-5,-6,0'/>
+    </Grid>
 
     <!-- arquivos que já existem -->
     <Border x:Name='ConflictBox' CornerRadius='8' Background='#0FFFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='14,11,14,12' Margin='0,14,0,0' Visibility='Collapsed'>
@@ -135,6 +141,9 @@ namespace Utilo.Addons.Copia
             _root = (Grid)XamlReader.Parse(Ui);
             Content = _root;
             _root.Opacity = 0;
+            var engrenagem = Utilo.Addons.Aparencia.Icone();
+            WindowChrome.SetIsHitTestVisibleInChrome(engrenagem, true);
+            F<Border>("Engrenagem").Child = engrenagem;
             ContentRendered += (_, __) => Appear();
             foreach (var n in new[] { "Replace", "Skip", "Both", "OpenDest", "Retry", "PauseBtn", "CancelBtn" })
                 WindowChrome.SetIsHitTestVisibleInChrome(F<Button>(n), true);

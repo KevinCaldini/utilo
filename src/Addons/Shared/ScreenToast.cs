@@ -27,6 +27,7 @@ namespace Utilo.Addons
             var fg = new SolidColorBrush(light ? Color.FromRgb(0x2B, 0x2B, 0x2B) : Color.FromRgb(0xF2, 0xF2, 0xF2));
             var icon = (Color)ColorConverter.ConvertFromString(light ? "#9D5D00" : glyphColor);
 
+            Resources.MergedDictionaries.Add(Bordas.DoTema(light));
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight; UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg; IsHitTestVisible = false;

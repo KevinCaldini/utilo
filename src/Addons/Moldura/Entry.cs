@@ -34,7 +34,7 @@ namespace Utilo.Addons.Moldura
             if (_panel != null) return;
             _panel = new PanelWindow { Title = "Moldura de tela" };
             _view = new FrameView(_panel);
-            _panel.Body = _view;
+            _panel.Body = new PainelComConfiguracoes(_panel, _view);
             _panel.Hidden += Settings.Flush;
         }
 

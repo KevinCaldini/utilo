@@ -11,8 +11,9 @@ using System.Windows.Media;
 namespace Utilo.Addons
 {
     /// <summary>
-    /// Tema claro e escuro do Utilo. A escolha (Automático, Claro ou Escuro) fica em Configurações e vale para o processo
-    /// todo: a janela principal guarda em AppDomain "Utilo.Tema" ("auto", "claro" ou "escuro") e as extensões leem dali.
+    /// Tema claro e escuro. A escolha do Utilo (Automático, Escuro ou Claro) fica em Configurações e vale para todo mundo: a janela
+    /// principal guarda em AppDomain "Utilo.Tema" ("auto", "claro" ou "escuro"). Cada extensão pode ter a sua, em "Utilo.Tema:" mais o nome
+    /// do assembly dela; sem ela, segue a do Utilo. Como cada extensão tem a sua cópia desta classe, <see cref="Light"/> já é o tema dela.
     /// As telas são desenhadas nas cores escuras; no claro cada cor passa por <see cref="ToLight"/>: sobreposições brancas
     /// viram pretas, cinzas invertem a luminosidade, o azul de acento vira o azul do tema claro do Windows e as cores
     /// vivas escurecem um pouco para ler bem no fundo claro. Cores com nome (White, Black) no XAML ficam fixas.
@@ -21,13 +22,45 @@ namespace Utilo.Addons
     {
         const string Key = "Utilo.Tema";
 
+        const string ChaveEscolher = "Utilo.EscolherTema";
+
+        /// <summary>As três escolhas, na ordem e com os nomes de todo seletor de tema do Utilo.</summary>
+        public static readonly (string Id, string Nome)[] Temas = { ("auto", "Automático"), ("escuro", "Escuro"), ("claro", "Claro") };
+
+        /// <summary>O assembly em que esta cópia mora: "Utilo" ou o da extensão ("Utilo.Notas").</summary>
+        public static readonly string Dona = typeof(ThemeKit).Assembly.GetName().Name;
+
+        /// <summary>A escolha que vale aqui: a desta extensão ou, sem uma própria, a do Utilo.</summary>
         public static string Choice
         {
-            get => AppDomain.CurrentDomain.GetData(Key) as string ?? "auto";
-            set => AppDomain.CurrentDomain.SetData(Key, value);
+            get => De(Dona);
+            set => AppDomain.CurrentDomain.SetData(Key, value);     // só o Utilo grava a geral
         }
 
-        public static bool Light => Choice == "claro" || (Choice != "escuro" && SystemLight());
+        public static bool Light => Claro(Choice);
+
+        /// <summary>A escolha de uma extensão, pelo nome do assembly dela.</summary>
+        public static string De(string dona) => AppDomain.CurrentDomain.GetData(Key + ":" + dona) as string ?? AppDomain.CurrentDomain.GetData(Key) as string ?? "auto";
+
+        /// <summary>O Utilo põe aqui a escolha própria de uma extensão (nula: ela segue a do Utilo).</summary>
+        public static void Por(string dona, string tema) => AppDomain.CurrentDomain.SetData(Key + ":" + dona, tema);
+
+        /// <summary>No automático é o AppsUseLightTheme do Windows: 1 é claro, 0 é escuro.</summary>
+        public static bool Claro(string tema) => tema == "claro" || (tema != "escuro" && SystemLight());
+
+        /// <summary>O Utilo que está rodando sabe guardar a escolha de cada extensão. Num mais antigo, o seletor nem aparece.</summary>
+        public static bool PodeEscolher => AppDomain.CurrentDomain.GetData(ChaveEscolher) is Action<string, string>;
+
+        /// <summary>
+        /// O clique num seletor: a troca vem depois dele, porque refaz as cores (e, em algumas telas, os controles) da própria janela clicada.
+        /// </summary>
+        public static void AoClicar(string tema) => Application.Current.Dispatcher.BeginInvoke(new Action(() => Escolher(tema)));
+
+        /// <summary>A pessoa escolheu o tema das janelas desta extensão. O Utilo guarda e troca as cores com elas abertas.</summary>
+        public static void Escolher(string tema) => (AppDomain.CurrentDomain.GetData(ChaveEscolher) as Action<string, string>)?.Invoke(Dona, tema);
+
+        /// <summary>Quem guarda e aplica a escolha: o Utilo, uma vez, antes de subir as extensões.</summary>
+        public static void AoEscolher(Action<string, string> guardar) => AppDomain.CurrentDomain.SetData(ChaveEscolher, guardar);
 
         public static bool SystemLight()
         {

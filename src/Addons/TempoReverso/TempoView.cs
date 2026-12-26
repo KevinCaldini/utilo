@@ -48,6 +48,7 @@ namespace Utilo.Addons.TempoReverso
             title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(title, 1);
             head.Children.Add(title);
+            PainelComConfiguracoes.Engrenagem(head, _panel);
             Body.Children.Add(head);
             var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(12, 0, 12, 12) };
             foreach (var (id, name) in new[] { ("tudo", "Tudo"), ("janelas", "Janelas"), ("notificacoes", "Notificações"), ("arquivos", "Arquivos") })

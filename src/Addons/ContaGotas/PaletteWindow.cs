@@ -864,6 +864,11 @@ namespace Utilo.Addons.ContaGotas
         FrameworkElement ConfigView()
         {
             var sp = new StackPanel();
+            if (Aparencia.Tem)
+            {
+                sp.Children.Add(K.Section("Aparência"));
+                sp.Children.Add(K.Card(Aparencia.Linha(), false, new Thickness(14, 6, 10, 6)));
+            }
             var sample = new Rgb(0x1E, 0x5C, 0x6B);
             foreach (var tab in new[] { "Color", ".NET", "CSS" })
             {

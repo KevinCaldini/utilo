@@ -72,7 +72,7 @@
         </Grid.RowDefinitions>
 
         <!-- cabeçalho -->
-        <Grid Margin="18,14,14,10" MinHeight="28">
+        <Grid x:Name="Topo" Margin="18,14,14,10" MinHeight="28">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>

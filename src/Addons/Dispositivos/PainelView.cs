@@ -62,6 +62,8 @@ namespace Utilo.Addons.Dispositivos
         /// <summary>Monta tudo de novo (troca de tema).</summary>
         public void Construir()
         {
+            // o tema foi escolhido nas configurações: elas continuam abertas
+            bool config = _configScroll is { IsVisible: true };
             Resources.MergedDictionaries.Clear();
             Resources.MergedDictionaries.Add(Tema.Estilos());
             Foreground = Tema.B("#F2F2F2");
@@ -124,6 +126,7 @@ namespace Utilo.Addons.Dispositivos
             Config();
             if (_detail != null) Detalhe(_detail);
             Atualizar();
+            if (config) Pagina(_configScroll, "Configurações", 0);
         }
 
         ScrollViewer Scroll()
@@ -163,7 +166,7 @@ namespace Utilo.Addons.Dispositivos
             var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
             page.Children.Add(Section("Aparência"));
             var tema = Ui.OptionRow("\uE790", "Tema", null, out var temaHost);
-            temaHost.Child = Ui.Segment(new[] { ("claro", "Claro"), ("escuro", "Escuro"), ("auto", "Automático") }, Settings.Current.Tema, Tema.Escolher, 28);
+            temaHost.Child = Ui.Segment(ThemeKit.Temas, Tema.Escolha, Tema.AoClicar, 28);
             page.Children.Add(Card(tema));
 
             page.Children.Add(Section("Sincronização"));

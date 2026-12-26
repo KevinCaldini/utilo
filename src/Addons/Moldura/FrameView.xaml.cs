@@ -15,6 +15,7 @@ namespace Utilo.Addons.Moldura
         {
             InitializeComponent();
             _panel = panel;
+            PainelComConfiguracoes.Engrenagem(Topo, panel);
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; GoBack(); } };
         }
 

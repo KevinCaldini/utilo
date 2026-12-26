@@ -89,6 +89,8 @@ namespace Utilo.Addons.Prateleira
             foreach (var k in new[] { "Ctrl", "Shift", "Espaço" }) keys.Children.Add(Key(k));
             _body.Children.Add(Card("Atalho de teclado", Hint("Abre e minimiza a prateleira."), keys));
 
+            _body.Children.Add(Aparencia.Secao());
+
             _body.Children.Add(Section("Guardar"));
             _body.Children.Add(Card("Prints entram sozinhos", Hint("Prints salvos em Imagens > Capturas de Tela (Print Screen e Windows + Shift + S) vão direto para a prateleira."),
                 Switch(st.AutoPrints, v => { st.AutoPrints = v; Entry.ApplySettings(); })));

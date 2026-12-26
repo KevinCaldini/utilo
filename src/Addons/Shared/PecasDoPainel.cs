@@ -19,7 +19,9 @@ namespace Utilo.Addons
         /// De onde sai cada cor (a do escuro e, se não for a do mapa, a do claro). A extensão com tema próprio põe a dela aqui; nas outras vale a do
         /// escuro, e o Utilo converte.
         /// </summary>
-        public static Func<string, string, Brush> Cor = (escuro, _) => Tokens.Pincel((Color)ColorConverter.ConvertFromString(escuro));
+        public static Func<string, string, Brush> Cor = Escura;
+
+        public static Brush Escura(string escuro, string claro) => Tokens.Pincel((Color)ColorConverter.ConvertFromString(escuro));
 
         public static TextBlock Glifo(string g, double tamanho, Brush cor = null)
         {
@@ -72,8 +74,8 @@ namespace Utilo.Addons
             t.ToolTip = new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, MaxWidth = 240 };
             ToolTipService.SetInitialShowDelay(t, 150);
             ToolTipService.SetShowDuration(t, 20000);
-            t.MouseEnter += (_, __) => t.Foreground = Cor("#4CC2FF", null);
-            t.MouseLeave += (_, __) => t.Foreground = Cor("#8A8A8A", null);
+            t.MouseEnter += (_, __) => Hover.Texto(t, Cor("#4CC2FF", null));
+            t.MouseLeave += (_, __) => Hover.Texto(t, Cor("#8A8A8A", null));
             return t;
         }
 
@@ -99,7 +101,7 @@ namespace Utilo.Addons
                 {
                     bool sim = itens[i].id == atual;
                     Hover.Fundo(celulas[i], sim ? Cor("#4CC2FF", null) : Brushes.Transparent);
-                    ((TextBlock)celulas[i].Child).Foreground = sim ? Cor("#000000", "#FFFFFF") : Cor("#C8C8C8", null);
+                    Hover.Texto((TextBlock)celulas[i].Child, sim ? Cor("#000000", "#FFFFFF") : Cor("#C8C8C8", null));
                 }
             }
             foreach (var (id, texto) in itens)

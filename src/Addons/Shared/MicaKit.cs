@@ -15,6 +15,8 @@ namespace Utilo.Addons
     {
         protected readonly DockPanel Bar = new();
         protected readonly Grid Body = new();
+        /// <summary>Os botões da legenda (minimizar e fechar): a engrenagem da janela entra antes deles.</summary>
+        protected readonly StackPanel Botoes = new() { Orientation = Orientation.Horizontal };
         readonly Grid _root = new();
 
         /// <summary>
@@ -41,7 +43,7 @@ namespace Utilo.Addons
 
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
             _root.RowDefinitions.Add(new RowDefinition());
-            var caps = new StackPanel { Orientation = Orientation.Horizontal };
+            var caps = Botoes;
             DockPanel.SetDock(caps, Dock.Right);
             if (minimize) caps.Children.Add(Caption("", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
             var close = Caption("", "Fechar", (_, __) => Close());

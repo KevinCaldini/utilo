@@ -19,7 +19,8 @@ namespace Utilo.Addons.BrilhoTela
 
         public static event Action Mudou;
 
-        public static string Escolha => Settings.Atual.Tema;
+        /// <summary>Quem guarda a escolha é o Utilo, como nas outras extensões. Num Utilo antigo, o arquivo daqui.</summary>
+        public static string Escolha => ThemeKit.PodeEscolher ? ThemeKit.Choice : Settings.Atual.Tema;
         /// <summary>O que vale agora. No automático é o AppsUseLightTheme do Windows: 1 é claro, 0 é escuro.</summary>
         public static bool Light { get; private set; }
         static bool Agora => Escolha == "claro" || Escolha == "auto" && ThemeKit.SystemLight();
@@ -28,9 +29,19 @@ namespace Utilo.Addons.BrilhoTela
         {
             _ui = Dispatcher.CurrentDispatcher;
             PecasDoPainel.Cor = (escuro, claro) => claro == null ? B(escuro) : B(escuro, claro);
+            Trazer();
             Light = Agora;
             if (_bordas.MergedDictionaries.Count > 0) _bordas.MergedDictionaries[0] = Bordas.DoTema(Light);
             SystemEvents.UserPreferenceChanged += OnPref;
+        }
+
+        /// <summary>Quem já tinha escolhido Claro ou Escuro aqui, antes de o Utilo guardar por extensão, continua com ele.</summary>
+        static void Trazer()
+        {
+            if (!ThemeKit.PodeEscolher || Settings.Atual.Tema == "auto") return;
+            ThemeKit.Escolher(Settings.Atual.Tema);
+            Settings.Atual.Tema = "auto";
+            Settings.Mudou();
         }
 
         public static void Stop()
@@ -41,11 +52,14 @@ namespace Utilo.Addons.BrilhoTela
 
         public static void Escolher(string tema)
         {
-            if (Settings.Atual.Tema == tema) return;
-            Settings.Atual.Tema = tema;
-            Settings.Mudou();
+            if (Escolha == tema) return;
+            if (ThemeKit.PodeEscolher) ThemeKit.Escolher(tema);
+            else { Settings.Atual.Tema = tema; Settings.Mudou(); }
             Conferir();
         }
+
+        /// <summary>A escolha pelo seletor: a troca refaz a tela em que ele está, então só depois do clique.</summary>
+        public static void AoClicar(string tema) => _ui.BeginInvoke(new Action(() => Escolher(tema)));
 
         /// <summary>Troca tudo na hora se o tema que vale agora é outro (escolha daqui, do Utilo ou do Windows).</summary>
         static void Conferir()
@@ -63,6 +77,7 @@ namespace Utilo.Addons.BrilhoTela
         /// </summary>
         public static void Propria(Window w)
         {
+            Conferir();     // o tema pode ter mudado sem nenhuma janela daqui para avisar
             w.Resources["Utilo.TemaProprio"] = new Action(Conferir);
             // as bordas também são as do tema daqui, que pode não ser o do Utilo
             if (_bordas.MergedDictionaries.Count == 0) _bordas.MergedDictionaries.Add(Bordas.DoTema(Light));

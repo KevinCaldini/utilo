@@ -36,6 +36,7 @@ namespace Utilo.Addons.Historico
         public HistoryView(PanelWindow panel)
         {
             InitializeComponent();
+            Aparencia.Primeira(SettingsPage);
             // filtro de datas padrão do Utilo (atalhos + calendário)
             _filtro = new FiltroDeData(DayButton, DayText, () => Store.Items.Select(i => i.Time).ToArray());
             // o período escolhido fica guardado: na primeira vez é "Hoje" (abre leve), depois o último que a pessoa escolheu

@@ -88,6 +88,7 @@ namespace Utilo.Addons.Prateleira
             Grid.SetColumn(title, 1);
             head.Children.Add(title);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            btns.Children.Add(Aparencia.Icone(30, 13));
             _pin = HeadButton(Visuals.PinGlyph, 13, "Fixar: não some sozinha e os itens ficam depois de arrastados", (s, e) => TogglePin());
             btns.Children.Add(_pin);
             btns.Children.Add(HeadButton(Visuals.MinGlyph, 11, "Minimizar", (s, e) => MinimizeRequested?.Invoke()));

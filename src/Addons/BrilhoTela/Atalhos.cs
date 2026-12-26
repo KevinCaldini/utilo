@@ -14,7 +14,7 @@ namespace Utilo.Addons.BrilhoTela
         public const string Proxima = "proxima", Anterior = "anterior";
 
         static HwndSource _janela;
-        static readonly Dictionary<int, List<(string Tela, string Acao)>> _ids = new();
+        static readonly Dictionary<int, (string Tela, string Acao)> _ids = new();
         static readonly HashSet<string> _recusados = new();
 
         public static void Start()
@@ -34,7 +34,7 @@ namespace Utilo.Addons.BrilhoTela
 
         static IntPtr Aviso(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
-            if (msg == 0x0312 /*WM_HOTKEY*/ && _ids.TryGetValue(w.ToInt32(), out var acoes)) { handled = true; foreach (var (t, a) in acoes) Central.Atalho(t, a); }
+            if (msg == 0x0312 /*WM_HOTKEY*/ && _ids.TryGetValue(w.ToInt32(), out var de)) { handled = true; Central.Atalho(de.Tela, de.Acao); }
             else if (msg == 0x007E /*WM_DISPLAYCHANGE*/) Central.TelasMudaram();
             else if (msg == 0x0218 /*WM_POWERBROADCAST*/)
             {
@@ -51,20 +51,43 @@ namespace Utilo.Addons.BrilhoTela
             _ids.Clear(); _recusados.Clear();
         }
 
-        /// <summary>Refaz tudo a partir do que está guardado. A mesma combinação em duas telas troca as duas de uma vez.</summary>
+        /// <summary>Refaz tudo a partir do que está guardado. Cada combinação é de uma ação só, em todas as telas (<see cref="Config.Acertar"/> e <see cref="Dono"/>).</summary>
         public static void Registrar()
         {
             if (_janela == null) return;
             Largar();
             int id = 100;
-            foreach (var g in Settings.Atual.Telas.SelectMany(t => t.Value.Atalhos.Select(a => (Tela: t.Key, Acao: a.Key, Teclas: a.Value))).GroupBy(x => x.Teclas))
+            foreach (var (tela, acao, teclas) in Todos())
             {
-                if (!Ler(g.Key, out int mods, out int vk)) continue;
+                if (!Ler(teclas, out int mods, out int vk)) continue;
                 bool pode = true;
                 if ((mods & Teclado.Win) != 0) Teclado.Definir(id, mods, vk, _janela.Handle);
                 else pode = Native.RegisterHotKey(_janela.Handle, id, mods | 0x4000 /*NOREPEAT*/, vk);
-                if (pode) _ids[id++] = g.Select(x => (x.Tela, x.Acao)).ToList(); else { _recusados.Add(g.Key); Shell.Log("atalho recusado pelo Windows: " + Texto(g.Key)); }
+                if (pode) _ids[id++] = (tela, acao); else { _recusados.Add(teclas); Shell.Log("atalho recusado pelo Windows: " + Texto(teclas)); }
             }
+        }
+
+        static IEnumerable<(string Tela, string Acao, string Teclas)> Todos() => Settings.Atual.Telas.SelectMany(t => t.Value.Atalhos.Select(a => (t.Key, a.Key, a.Value))).ToList();
+
+        /// <summary>
+        /// Quem já usa esta combinação, em qualquer tela (também nas desligadas agora: elas voltam com os atalhos delas), sem contar a própria ação.
+        /// O texto é o que aparece dentro da caixa: o nome do aparelho e, entre parênteses, a entrada.
+        /// </summary>
+        static string Dono(string tela, string acao, string teclas)
+        {
+            foreach (var x in Todos())
+            {
+                if (x.Teclas != teclas || x.Tela == tela && x.Acao == acao) continue;
+                var c = Settings.Atual.Telas[x.Tela];
+                var entrada = x.Acao switch
+                {
+                    Proxima => "Próxima entrada",
+                    Anterior => "Entrada anterior",
+                    _ => byte.TryParse(x.Acao, out var codigo) ? Capacidades.Ler(c.Capacidades).Entradas.FirstOrDefault(e => e.Codigo == codigo)?.Nome : null,
+                };
+                return "Atalho já utilizado — " + (string.IsNullOrWhiteSpace(c.Nome) ? "outra tela" : c.Nome) + (entrada == null ? "" : $" ({entrada})");
+            }
+            return null;
         }
 
         /// <summary>Guarda (ou tira, com null) o atalho de uma entrada. Devolve o motivo quando não dá; aí fica o de antes.</summary>
@@ -76,7 +99,7 @@ namespace Utilo.Addons.BrilhoTela
             else
             {
                 if (Proibido(teclas) is { } motivo) return motivo;
-                if (a.FirstOrDefault(x => x.Key != acao && x.Value == teclas) is { Key: not null }) return "Esse atalho já é de outra entrada desta tela.";
+                if (Dono(t.Id, acao, teclas) is { } dono) return dono;
                 a[acao] = teclas;
             }
             Registrar();
@@ -84,7 +107,7 @@ namespace Utilo.Addons.BrilhoTela
             {
                 if (antes != null) a[acao] = antes; else a.Remove(acao);
                 Registrar();
-                return "Esse atalho já é usado por outro programa ou por outra extensão.";
+                return "Atalho já utilizado — outro programa ou extensão";
             }
             Settings.Mudou();
             return null;

@@ -229,6 +229,8 @@ namespace Utilo.Addons.MesaLimpa
             var c = Settings.Current;
             _cfg.Children.Clear();
 
+            if (_panel != null) _cfg.Children.Add(Aparencia.Secao(true));       // dentro do Utilo, o tema está na linha dele
+
             // "Quando aparece" em quatro cartões curtos, cada um com o seu título pequeno (antes era um cartão só com
             // tudo empilhado, difícil de ler)
             _cfg.Children.Add(Section("Quando aparece"));

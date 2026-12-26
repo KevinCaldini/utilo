@@ -50,6 +50,7 @@ namespace Utilo.Addons.BrilhoTela
             Versao = 1;
             if (Tema is not ("claro" or "escuro")) Tema = "auto";
             Telas ??= new();
+            var usados = new HashSet<string>();
             foreach (var id in new List<string>(Telas.Keys))
             {
                 var t = Telas[id] ??= new();
@@ -57,6 +58,8 @@ namespace Utilo.Addons.BrilhoTela
                 t.BrilhoPeloWindows = Math.Clamp(t.BrilhoPeloWindows, 0, 100);
                 t.Temperatura = BrilhoTela.Temperatura.De(t.Temperatura).Id;
                 t.Atalhos ??= new();
+                // até dezembro de 2026 duas telas podiam ter o mesmo atalho: fica o da primeira
+                foreach (var (acao, teclas) in new List<KeyValuePair<string, string>>(t.Atalhos)) if (!usados.Add(teclas)) t.Atalhos.Remove(acao);
             }
         }
     }

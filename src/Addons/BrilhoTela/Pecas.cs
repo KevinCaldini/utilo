@@ -66,7 +66,7 @@ namespace Utilo.Addons.BrilhoTela
     class Botao : HoverBorder
     {
         readonly Action _clique;
-        bool _ativo, _apertado;
+        bool _ativo, _alerta, _apertado;
 
         public Botao(UIElement dentro, Action clique)
         {
@@ -78,9 +78,13 @@ namespace Utilo.Addons.BrilhoTela
         /// <summary>O escolhido, em azul.</summary>
         public bool Ativo { get => _ativo; set { if (_ativo == value) return; _ativo = value; Pintar(); } }
 
+        /// <summary>Não deu: em vermelho, com o motivo escrito dentro.</summary>
+        public bool Alerta { get => _alerta; set { if (_alerta == value) return; _alerta = value; Pintar(); } }
+
         void Pintar()
         {
             bool sobre = IsMouseOver && IsEnabled;
+            if (_alerta) { Background = Tema.B("#24FF99A4", "#14C42B1C"); BorderBrush = Tema.B("#66FF99A4", "#66C42B1C"); return; }
             Background = _ativo ? Tema.B(_apertado ? "#264CC2FF" : sobre ? "#3D4CC2FF" : "#304CC2FF", _apertado ? "#1F005FB8" : sobre ? "#33005FB8" : "#26005FB8")
                                 : Tema.B(_apertado ? "#0AFFFFFF" : sobre ? "#1FFFFFFF" : "#12FFFFFF");
             this.Borda = _ativo ? Bordas.Escolhida : Bordas.Cartao;

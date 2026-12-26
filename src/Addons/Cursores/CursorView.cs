@@ -54,6 +54,7 @@ namespace Utilo.Addons.Cursores
             _busy = new TextBlock { Text = "Aplicando…", FontSize = 12, Opacity = 0, VerticalAlignment = VerticalAlignment.Center, Foreground = Hex("#A8A8A8") };
             Grid.SetColumn(_busy, 2);
             head.Children.Add(_busy);
+            PainelComConfiguracoes.Engrenagem(head, panel);
             root.Children.Add(head);
 
             _scroll = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };

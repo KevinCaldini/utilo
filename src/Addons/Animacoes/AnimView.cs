@@ -74,7 +74,7 @@ namespace Utilo.Addons.Animacoes
         readonly StackPanel _sub = new() { Margin = new Thickness(12, 0, 12, 24) };
         readonly ScrollViewer _scroll, _subScroll;
         readonly Grid _host = new() { ClipToBounds = true };
-        readonly Button _back;
+        readonly Button _back, _engrenagem;
         readonly FrameworkElement _headIcon;
         readonly TextBlock _title = new() { Margin = new Thickness(12, 0, 8, 1) };
         readonly List<Mini> _minis = new();
@@ -103,6 +103,7 @@ namespace Utilo.Addons.Animacoes
             _title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(_title, 1);
             head.Children.Add(_title);
+            _engrenagem = PainelComConfiguracoes.Engrenagem(head, panel);
             root.Children.Add(head);
 
             _scroll = Rolagem(_page);
@@ -150,6 +151,7 @@ namespace Utilo.Addons.Animacoes
             bool voltar = _aberto != null || _backAct != null;
             _back.Visibility = voltar ? Visibility.Visible : Visibility.Collapsed;
             _headIcon.Visibility = voltar ? Visibility.Collapsed : Visibility.Visible;
+            _engrenagem.Visibility = _aberto == null && Aparencia.Tem ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>As miniaturas só andam com a lista na tela (painel aberto e fora da tela de um gatilho).</summary>

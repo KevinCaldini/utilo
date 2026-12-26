@@ -18,6 +18,7 @@ namespace Utilo.Addons.Dispositivos
         readonly Border _card = new();
         readonly TranslateTransform _move = new();
         Opcoes _opts;
+        ResourceDictionary _estilos;
         TextBlock _title;
         IntPtr _h;
         bool _hiding;
@@ -52,8 +53,8 @@ namespace Utilo.Addons.Dispositivos
 
         public void Reconstruir()
         {
-            Resources.MergedDictionaries.Clear();
-            Resources.MergedDictionaries.Add(Tema.Estilos());
+            Resources.MergedDictionaries.Remove(_estilos);      // só eles: as bordas no tema daqui também moram aí
+            Resources.MergedDictionaries.Add(_estilos = Tema.Estilos());
             Foreground = Tema.B("#F2F2F2");
             _card.Width = 312;
             _card.Margin = new Thickness(0, 0, 0, Sobe);
@@ -73,6 +74,10 @@ namespace Utilo.Addons.Dispositivos
             sp.Children.Add(head);
             _opts = new Opcoes(_d.M, true);
             sp.Children.Add(_opts);
+            sp.Children.Add(Ui.Divider());
+            var tema = Ui.OptionRow("\uE790", "Tema", null, out var temaHost);
+            temaHost.Child = Ui.Segment(ThemeKit.Temas, Tema.Escolha, Tema.AoClicar, 28);
+            sp.Children.Add(tema);
             _card.Child = sp;
         }
 

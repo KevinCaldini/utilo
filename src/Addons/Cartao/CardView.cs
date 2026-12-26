@@ -54,7 +54,7 @@ namespace Utilo.Addons.Cartao
             var icon = new Image { Source = Utilo.Addons.HistoricoPC.FileIcons.For(f.Path, f.IsDir), Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
             var names = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            names.Children.Add(new TextBlock { Text = f.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
+            names.Children.Add(new TextBlock { Text = f.Name, Margin = new Thickness(0, 0, Aparencia.Tem ? 28 : 0, 0), FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Name });
             // embaixo do nome: a pasta à esquerda e a data de criação à direita
             var sub = new DockPanel { Margin = new Thickness(0, 1, 0, 0), LastChildFill = true };
             // a data vem primeiro (encaixada à direita, sempre inteira); a pasta ocupa o resto e ganha "…" se faltar espaço
@@ -67,7 +67,13 @@ namespace Utilo.Addons.Cartao
             sub.Children.Add(new TextBlock { Text = f.Where ?? "", FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis });
             if (sub.Children.Count > 0) names.Children.Add(sub);
             Grid.SetColumn(names, 1);
-            head.Children.Add(icon); head.Children.Add(names);
+            // na linha do nome: a data, embaixo, continua indo até a borda
+            var engrenagem = Aparencia.Icone(26, 13);
+            engrenagem.Margin = new Thickness(0, -5, -6, 0);
+            engrenagem.HorizontalAlignment = HorizontalAlignment.Right;
+            engrenagem.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(engrenagem, 1);
+            head.Children.Add(icon); head.Children.Add(names); head.Children.Add(engrenagem);
             root.Children.Add(head);
 
             // ---- tipo, tamanho, autor, modificado: numa linha só ----

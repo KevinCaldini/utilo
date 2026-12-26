@@ -22,6 +22,13 @@ namespace Utilo.Addons.Caixas
             Width = 440; Height = 600; MinWidth = 400; MinHeight = 460;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Body.Children.Add(_host);
+            if (Aparencia.Tem)
+            {
+                Button engrenagem = null;
+                engrenagem = Caption("\uE713", "Configurações", (_, __) => Aparencia.Abrir(engrenagem));
+                if (engrenagem.Content is TextBlock g) g.FontSize = 13;
+                Botoes.Children.Insert(0, engrenagem);
+            }
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key == Key.Escape && !(Keyboard.FocusedElement is TextBox)) { if (_editing != null) Home(false); else Close(); e.Handled = true; }

@@ -42,8 +42,32 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 - **Pincel animado não é a cor original:** a `HoverBorder` e o `Hover.Fundo` guardam a cor pedida (`Hover.Fonte`), e é ela que o `AddonTheme` converte. Guardar a cor do pincel no meio do caminho deixava
   botões com o azul do tema claro depois de voltar ao escuro.
 - **Hover no C#:** passe sempre a cor do escuro; quem converte é o Utilo. Janela com tema próprio (Sound, Faixas, Docs, PDF, Fotos, Dispositivos, Brilho e Tela) põe nos recursos dela `Utilo.TemaProprio` e o Utilo não mexe.
-- O tema que vale é `ThemeKit.Light` (a escolha do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
+- O tema que vale é `ThemeKit.Light` (a escolha desta extensão ou, sem uma, a do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
 - Mudou o conversor ou uma tela, confira escuro, claro e escuro de novo: a primeira e a última imagem têm de ser iguais.
+
+## Tema e engrenagem em todo menu (obrigatório)
+
+**Todo menu, painel, janela e popup do Utilo e das extensões, novo ou existente, tem a engrenagem de Configurações, e nela o seletor de tema com as três opções, sempre nesta ordem e com estes nomes:**
+
+| Opção | O que faz |
+|---|---|
+| **Automático** | segue o Windows (`AppsUseLightTheme`, em `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`): **1 é claro, 0 é escuro**. Nunca o contrário, e muda na hora quando o Windows muda |
+| **Escuro** | sempre escuro |
+| **Claro** | sempre claro |
+
+- **Uma escolha por extensão**, valendo para todas as janelas dela (`ThemeKit.Choice`, `ThemeKit.Light`). Quem guarda é o Utilo (`Settings.TemasDasJanelas`), nunca a extensão. Escolher o mesmo que o Utilo volta a
+  segui-lo. A tela da extensão em Meus Apps mostra a mesma linha **Tema** (`LinhaDoTema`), e o tema do próprio Utilo fica nas Configurações dele e na engrenagem do menu rápido da bandeja.
+- **Troca com tudo aberto:** cor central por `DynamicResource` (`Utilo.Borda.*`) e o resto pelo `AddonTheme` ou pelo tema da própria janela. Nenhum texto, borda ou ícone pode ficar na cor do tema antigo, nem
+  numa lista ou janelinha aberta. O contorno de fora também conta: quando o tema da janela não é o do Utilo, o `AddonTheme.Contornos` leva as bordas certas junto.
+- **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
+  - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
+  - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos): o cartão Aparência no alto da gaveta;
+  - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
+- **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
+- **Sem engrenagem, de propósito**, porque duram um instante ou não têm onde clicar: avisos (atualização, lembrete, prazo de nota, recado de atalho), menu do botão direito, dicas, listas suspensas, a lupa e a
+  escolha de área na tela, a Tela de Descanso e os efeitos por cima da área de trabalho. Eles seguem o tema de quem os abriu.
+- Tela nova: confira escuro, claro e escuro de novo **sem fechar a janela**, e o Automático com o Windows nos dois modos.
 
 ## Barra azul lateral: só no selecionado
 
@@ -473,7 +497,7 @@ peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e a `Inlin
 - **Barra de tarefas:** identidade `Utilo.Fotos`, `--open-utilo-fotos` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js fotos src/Addons/UtiloFotos/Assets/utilo-fotos.ico`.
 
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
-centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O tema é dele (Claro, Escuro, Automático pelo `AppsUseLightTheme`: 1 é claro, 0 é escuro).
+centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
   primeiro pedido e, 8 s depois do último, solta o monitor (`DestroyPhysicalMonitors`) e acaba. Controle novo entra por `Central`, que é quem pede à fila.
 - **Entradas** (`Capacidades.cs`): só as que o monitor informa no texto de capacidades (VCP 0x60). Sem ele, um aviso discreto; nunca um botão inventado. O texto demora segundos para chegar, então fica guardado no `config.json`.
@@ -484,7 +508,9 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 - **Clique no cartão** abre as configurações da tela; os controles marcam o clique como tratado. Controle novo no cartão entra dentro de `controles`.
 - **Próxima entrada e Entrada anterior** (`Central.Andar`): dois atalhos, um para cada lado, na ordem dos botões do cartão, e os dois dão a volta. Sem saber a entrada atual, o de avançar começa na
   primeira e o de voltar na última.
-- **Atalhos** (`Atalhos.cs`): a mesma combinação em duas telas troca as duas. Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
+- **Atalhos** (`Atalhos.cs`): **uma combinação, uma ação só**, contando todas as telas, também as desligadas (`Atalhos.Dono`). A repetida não entra: a própria caixa mostra "Atalho já utilizado — Samsung Odyssey G5
+  (HDMI 1)" e continua gravando (`Capturador.Aviso`), nunca uma janela separada. Some com uma combinação livre; Esc e clique fora devolvem o atalho de antes. Configuração antiga com repetidos fica com o primeiro
+  (`Config.Acertar`). Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
 - **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
 
 | Token | Valor |

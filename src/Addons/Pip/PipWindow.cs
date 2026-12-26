@@ -54,7 +54,7 @@ namespace Utilo.Addons.Pip
             MouseUp += OnMouseUp;
             MouseMove += (_, __) => { if (_interactive && (DateTime.Now - _lastMove).TotalMilliseconds > 25) { _lastMove = DateTime.Now; Forward(0x200, Keys()); } };
             MouseWheel += (_, e) => { if (_interactive) ForwardWheel(e.Delta); };
-            KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+            KeyDown += (_, e) => { if (e.Key == Key.Escape && !Aparencia.Aberta) Close(); };
             _watch.Tick += (_, __) => Watch();
         }
 
@@ -128,7 +128,7 @@ namespace Utilo.Addons.Pip
             // barrinha: aparece com o mouse em cima do PiP
             Native.GetCursorPos(out var cp);
             Native.GetWindowRect(Handle, out var r);
-            bool inside = cp.X >= r.L && cp.X < r.R && cp.Y >= r.T && cp.Y < r.B;
+            bool inside = cp.X >= r.L && cp.X < r.R && cp.Y >= r.T && cp.Y < r.B || Aparencia.Aberta;     // a janelinha da engrenagem sai por baixo da barra
             if (inside) { _outside = DateTime.MaxValue; ShowBar(true); }
             else if (_outside == DateTime.MaxValue) _outside = DateTime.Now;
             else if ((DateTime.Now - _outside).TotalMilliseconds > 350) ShowBar(false);
@@ -274,6 +274,9 @@ namespace Utilo.Addons.Pip
                 if (Native.IsIconic(_src)) Native.ShowWindow(_src, 9);
                 Native.SetForegroundWindow(_src);
             }));
+            Border engrenagem = null;
+            engrenagem = BarButton(new TextBlock { Text = "\uE713", FontFamily = IconFont, FontSize = 14 }, "Configurações", () => Aparencia.Abrir(engrenagem));
+            row.Children.Add(engrenagem);
             var close = BarButton(new TextBlock { Text = "", FontFamily = IconFont, FontSize = 12 }, "Fechar", Close);
             row.Children.Add(close);
             var pill = new Border

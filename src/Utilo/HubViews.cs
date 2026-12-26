@@ -328,6 +328,7 @@ namespace Utilo
                 RebuildUnderPanel();
                 if (on && a.Id == "sound") PrepararSom(true);
             }), "\uE7E8"));
+            if (a.TemJanela) sp.Children.Add(LinhaDoTema(System.IO.Path.GetFileNameWithoutExtension(a.Assembly)));
             if (_app.Host.CanLaunch(a))
             {
                 sp.Children.Add(Ui.SettingRow("Favorito", "Aparece no menu da esquerda para abrir com um clique.", Ui.Switch(App.Config.Pinned.Contains(a.Id), on =>
@@ -590,12 +591,7 @@ namespace Utilo
             }), "\uE895"));
 
             sp.Children.Add(Ui.Section("Geral"));
-            var themes = new[] { "auto", "claro", "escuro" };
-            sp.Children.Add(Ui.SettingRow("Tema", null, Ui.Segmented(new[] { "Automático", "Claro", "Escuro" }, Math.Max(0, Array.IndexOf(themes, App.Config.Theme ?? "auto")), i =>
-            {
-                App.Config.Theme = themes[i]; App.Config.Save();
-                Dispatcher.BeginInvoke(new Action(_app.ApplyTheme), System.Windows.Threading.DispatcherPriority.Background);
-            }), "\uE790"));
+            sp.Children.Add(LinhaDoTema(ThemeKit.Dona));
             {
                 var seg = Ui.Segmented(new[] { "Ajustar automaticamente", "Largura máxima" }, App.Config.TrayWide ? 1 : 0, i => { App.Config.TrayWide = i == 1; App.Config.Save(); });
                 var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -635,6 +631,14 @@ namespace Utilo
             exit.Margin = new Thickness(0, 18, 0, 0);
             sp.Children.Add(exit);
             return Page("Configurações", sp);
+        }
+
+        /// <summary>Automático, Escuro ou Claro: o do Utilo ou o das janelas de uma extensão (o mesmo da engrenagem delas).</summary>
+        FrameworkElement LinhaDoTema(string dona)
+        {
+            int agora = Math.Max(0, Array.FindIndex(ThemeKit.Temas, t => t.Id == ThemeKit.De(dona)));
+            return Ui.SettingRow("Tema", null, Ui.Segmented(ThemeKit.Temas.Select(t => t.Nome).ToArray(), agora, i =>
+                Dispatcher.BeginInvoke(new Action(() => _app.EscolherTema(dona, ThemeKit.Temas[i].Id)), System.Windows.Threading.DispatcherPriority.Background)), "\uE790");
         }
 
         /// <summary>

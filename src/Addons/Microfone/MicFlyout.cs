@@ -103,9 +103,7 @@ namespace Utilo.Addons.Microfone
             <Path x:Name='HeadIcon' Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12' Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' VerticalAlignment='Center'/>
             <TextBlock Text='Microfone' FontSize='14' Foreground='#FFFFFF' Margin='12,0,0,1' VerticalAlignment='Center'/>
           </StackPanel>
-          <Button x:Name='SettingsBtn' Style='{StaticResource Icon}' Width='32' Height='32' HorizontalAlignment='Right' ToolTip='Configurações de som'>
-            <Path Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.2' StrokeLineJoin='Round' Data='M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.8,10 A2.8,2.8 0 1 1 7.2,10 A2.8,2.8 0 1 1 12.8,10 Z'/>
-          </Button>
+          <Border x:Name='Engrenagem' HorizontalAlignment='Right'/>
         </Grid>
 
         <!-- volume e nível da voz -->
@@ -195,11 +193,11 @@ namespace Utilo.Addons.Microfone
             _vol.PreviewMouseWheel += (s, e) => { _vol.Value = Math.Clamp(_vol.Value + (e.Delta > 0 ? 2 : -2), 0, 100); e.Handled = true; };
             F<Button>("MuteBtn").Click += (s, e) => { if (Audio.Get(out _, out bool m)) { Audio.SetMute(!m); RefreshMute(); } };
             PreviewMouseLeftButtonDown += (s, e) => Trace("clique em " + DescribeHit(e.OriginalSource as DependencyObject));
-            F<Button>("SettingsBtn").Click += (s, e) =>
+            F<Border>("Engrenagem").Child = Aparencia.Icone(32, 15, () => Aparencia.Ir("\uE767", "Configurações de som do Windows", () =>
             {
                 HideFlyout();
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            };
+            }));
 
             Deactivated += (s, e) =>
             {

@@ -177,6 +177,7 @@ namespace Utilo.Addons.Lembretes
             var sub = new SolidColorBrush(light ? Color.FromRgb(0x5C, 0x5C, 0x5C) : Color.FromRgb(0xC8, 0xC8, 0xC8));
             var dim = new SolidColorBrush(light ? Color.FromRgb(0x70, 0x70, 0x70) : Color.FromRgb(0x9A, 0x9A, 0x9A));
 
+            Resources.MergedDictionaries.Add(Bordas.DoTema(light));
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; ShowActivated = false; Width = 360 + Vao; SizeToContent = SizeToContent.Height; UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg;

@@ -112,6 +112,16 @@ namespace Utilo.Addons.Docs
             return b;
         }
 
+        /// <summary>O cartão "Aparência" das configurações: o tema desta janela.</summary>
+        public static Border Aparencia()
+        {
+            var p = Partes<string>("Tema", 3, ThemeKit.AoClicar, Array.ConvertAll(ThemeKit.Temas, t => (t.Id, t.Nome, (Func<RadioButton, RadioButton>)null)));
+            p.IsVisibleChanged += (_, __) => Marcar(p, ThemeKit.Choice);
+            var c = Cartao(Titulo("Aparência"), p);
+            if (!ThemeKit.PodeEscolher) c.Visibility = Visibility.Collapsed;
+            return c;
+        }
+
         public static void Marcar<T>(Border partes, T valor) { foreach (RadioButton r in ((Panel)partes.Child).Children) r.IsChecked = Equals(r.Tag, valor); }
 
         /// <summary>Uma barra de -100 a 100 com o valor ao lado do nome. Dois cliques voltam ao zero.</summary>

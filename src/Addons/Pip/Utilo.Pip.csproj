@@ -25,6 +25,9 @@
     <Compile Include="..\Shared\ScreenSelector.cs" Link="ScreenSelector.cs" />
     <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
     <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\PecasDoPainel.cs" Link="PecasDoPainel.cs" />
+    <Compile Include="..\Shared\Aparencia.cs" Link="Aparencia.cs" />
     <Compile Include="..\Shared\ScreenToast.cs" Link="ScreenToast.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
   </ItemGroup>

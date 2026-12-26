@@ -34,6 +34,7 @@ namespace Utilo.Addons.Pdf
             _desfazer = Peca.Barra("Passos do desfazer", 10, 200, v => { P.MaxDesfazer = (int)Math.Round(v / 5) * 5; UtiloPdfSettings.Touch(); }, out var desfazer, v => ((int)Math.Round(v / 5) * 5).ToString());
 
             var p = Peca.Pagina(
+                Peca.Aparencia(),
                 Peca.Cartao(Peca.Titulo("Pasta para salvar"), _pasta, Rotulo("Compressão ao abrir"), _compressao),
                 Peca.Cartao(Peca.Titulo("Medidas em"), _unidade, raio),
                 Peca.Cartao(Peca.Titulo("Páginas"), _paginas),

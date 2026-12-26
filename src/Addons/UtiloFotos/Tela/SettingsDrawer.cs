@@ -35,6 +35,7 @@ namespace Utilo.Addons.Fotos
                 s.Item(Nome(OndeAIA.Automatico), P.IA == OndeAIA.Automatico, () => MudarIA(OndeAIA.Automatico), "A placa e, se ela falhar, o processador"); s.Item(Nome(OndeAIA.Placa), P.IA == OndeAIA.Placa, () => MudarIA(OndeAIA.Placa)); s.Item(Nome(OndeAIA.Processador), P.IA == OndeAIA.Processador, () => MudarIA(OndeAIA.Processador));
             }));
             var p = Peca.Pagina(
+                Peca.Aparencia(),
                 Peca.Cartao(Peca.Titulo("Modo"), _modo, Rotulo("Molduras"), _molduras),
                 Peca.Cartao(Peca.Titulo("Exportar para"), _pasta, Rotulo("Formato"), _formato, jpg, Montar.Linha("Fundo do JPG", _cor), Montar.Com(exif, 8), _linhaGps),
                 Peca.Cartao(desfazer),

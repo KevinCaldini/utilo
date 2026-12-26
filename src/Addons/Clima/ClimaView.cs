@@ -272,7 +272,7 @@ namespace Utilo.Addons.Clima
                 Gerais();
                 return;
             }
-            if (_pagina == "geral") Gerais();
+            if (_pagina == "geral") { _ajustes.Children.Add(Aparencia.Secao(true)); Gerais(); }
             else AjustesDe(_pagina);
         }
 

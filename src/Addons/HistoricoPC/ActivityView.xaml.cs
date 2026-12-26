@@ -35,6 +35,7 @@ namespace Utilo.Addons.HistoricoPC
         public ActivityView(PanelWindow panel)
         {
             InitializeComponent();
+            Aparencia.Primeira(SettingsPage);
             _panel = panel;
             // filtro de datas padrão do Utilo (atalhos + calendário); a consulta roda fora da linha da interface
             _filtro = new FiltroDeData(DayButton, DayText, () => Store.Items.Select(i => i.Time).ToArray());

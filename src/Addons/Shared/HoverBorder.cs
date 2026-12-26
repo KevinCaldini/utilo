@@ -110,6 +110,16 @@ namespace Utilo.Addons
         /// <summary>Quem converte as cores de <see cref="Fundo"/> no tema claro (só o Utilo define).</summary>
         internal static void Converter(Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> por) => AppDomain.CurrentDomain.SetData(ChaveCor, por);
 
+        /// <summary>
+        /// Troca a cor de um texto pelo código. Sem isto, no tema claro a cor nova ficaria sem converter: a varredura do Utilo não volta a um elemento
+        /// que já passou por ela.
+        /// </summary>
+        public static void Texto(TextBlock t, Brush cor)
+        {
+            if (cor is SolidColorBrush c && AppDomain.CurrentDomain.GetData(ChaveCor) is Func<DependencyObject, DependencyProperty, SolidColorBrush, SolidColorBrush> converter) cor = converter(t, TextBlock.ForegroundProperty, c);
+            t.Foreground = cor;
+        }
+
         /// <summary>Troca o fundo de um elemento (Border, Panel ou Control) com a transição suave.</summary>
         public static void Fundo(FrameworkElement el, Brush alvo)
         {

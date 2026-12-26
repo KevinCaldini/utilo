@@ -33,6 +33,9 @@ namespace Utilo
         {
             InitializeComponent();
             _mode = mode;
+            // como as extensões: nas cores do escuro, e o AddonTheme converte (o menu rápido da bandeja, no mesmo processo, já nasce nas do tema)
+            Engrenagem.MouseEnter += (_, __) => Utilo.Addons.PecasDoPainel.Cor = Utilo.Addons.PecasDoPainel.Escura;
+            Engrenagem.Child = Utilo.Addons.Aparencia.Icone();
             vm.Attached = mode == FlyoutMode.Attached;
             vm.Page = "main";
             DataContext = vm;

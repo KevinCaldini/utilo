@@ -90,6 +90,7 @@ namespace Utilo.Addons.ContaGotas
                 Background = Brushes.Transparent, SizeToContent = SizeToContent.WidthAndHeight, ShowActivated = false, IsHitTestVisible = false,
                 Content = card, Left = -32000, Top = -32000, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = "Conta-gotas"
             };
+            _loupe.Resources["Utilo.Dona"] = ThemeKit.Dona;     // nas cores que a pessoa escolheu para o Conta-gotas
         }
 
         /// <summary>done(cor, inteligente): cor nula quando cancelado.</summary>

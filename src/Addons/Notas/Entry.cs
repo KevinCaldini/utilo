@@ -111,7 +111,7 @@ namespace Utilo.Addons.Notas
             {
                 _panel = new PanelWindow { Title = "Notas" };
                 _view = new NotesView(_panel);
-                _panel.Body = _view;
+                _panel.Body = new PainelComConfiguracoes(_panel, _view);
             }
             _view.Prepare(null);
             _panel.ShowSliding(640);
@@ -124,7 +124,7 @@ namespace Utilo.Addons.Notas
             {
                 _panel = new PanelWindow { Title = "Notas" };
                 _view = new NotesView(_panel);
-                _panel.Body = _view;
+                _panel.Body = new PainelComConfiguracoes(_panel, _view);
             }
             _view.Prepare(back);
             _panel.ShowInPlace(x, y, w, h);
@@ -191,7 +191,10 @@ namespace Utilo.Addons.Notas
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var icon = PanelWindow.IconeDaLoja();
+            var engrenagem = Aparencia.Icone();
+            engrenagem.Margin = new Thickness(2, -4, 0, -4);
             _popupHeader = new TextBlock { Text = "Nota", FontSize = 14, Margin = new Thickness(12, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center };
             var x = new Button { Width = 28, Height = 28, Margin = new Thickness(2, -4, 0, -4), ToolTip = "Fechar" };
             x.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
@@ -201,8 +204,8 @@ namespace Utilo.Addons.Notas
                 Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
             };
             x.Click += (s, e) => close();
-            Grid.SetColumn(_popupHeader, 1); Grid.SetColumn(x, 2);
-            head.Children.Add(icon); head.Children.Add(_popupHeader); head.Children.Add(x);
+            Grid.SetColumn(_popupHeader, 1); Grid.SetColumn(engrenagem, 2); Grid.SetColumn(x, 3);
+            head.Children.Add(icon); head.Children.Add(_popupHeader); head.Children.Add(engrenagem); head.Children.Add(x);
             root.Children.Add(head);
             root.Children.Add(editor);
             // os estilos (IconButton etc.) vêm do tema do editor

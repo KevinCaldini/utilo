@@ -631,6 +631,10 @@ namespace Utilo.Addons.Caixas
             var c = FolderWindow.Parse(box.Color);
             double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
             glyph.Foreground = lum < 0.25 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)) : new SolidColorBrush(c);
+            var engrenagem = Aparencia.Icone();
+            engrenagem.Margin = new Thickness(8, 0, -2, 0);
+            DockPanel.SetDock(engrenagem, Dock.Right);
+            head.Children.Add(engrenagem);
             head.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { glyph, new TextBlock { Text = box.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, _count } });
             _sv = new ScrollViewer { Content = _grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
             _sv.SetResourceReference(StyleProperty, "OverlayScroll");

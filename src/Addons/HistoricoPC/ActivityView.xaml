@@ -234,6 +234,7 @@
         <!-- engrenagem -->
         <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
             <StackPanel Margin="12,0,12,12">
+                <TextBlock Text="Atalho" Style="{StaticResource Section}"/>
                 <Border Style="{StaticResource Card}">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

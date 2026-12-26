@@ -125,6 +125,12 @@ namespace Utilo
             _mutex = new Mutex(true, FlyoutMutex, out bool created);
             if (!created && !fresh && SendPaths(paths)) { Shutdown(); return; }
 
+            // este processo é só do painel: o tema vem do arquivo do Utilo, e a escolha feita aqui volta para ele
+            Config = Settings.Load();
+            ApplyTheme();
+            AddonTheme.Install();
+            Utilo.Addons.ThemeKit.AoEscolher((dona, tema) => { EscolherTema(dona, tema); Avisar(TemaEvent); });
+
             _vm = new FlyoutVM();
             _flyout = new FlyoutWindow(_vm, FlyoutMode.Scan);
             _flyout.Finished += () => Shutdown();
@@ -278,6 +284,7 @@ namespace Utilo
             // primeiro o que a pessoa procura logo que entra no Windows: outro Utilo já consegue falar com este, o ícone
             // aparece e os atalhos respondem. Tudo o que lê disco ou monta tela vem depois
             Ouvir(ShowEvent, () => ShowHub(null));
+            Ouvir(TemaEvent, TemaDeFora);
             _abrirDepois = fixavel?.Id;
             foreach (var f in Fixaveis) Ouvir(f.Evento, () => AbrirFixavel(f.Id));
             _host = new AddonHost();
@@ -303,6 +310,21 @@ namespace Utilo
         {
             using var p = Process.GetCurrentProcess();
             return (long)(DateTime.Now - p.StartTime).TotalMilliseconds;
+        }
+
+        const string TemaEvent = "Local\\Utilo.Tema.5C1E";
+
+        /// <summary>O tema foi escolhido no "Quem está usando?", que é outro processo e já o gravou.</summary>
+        void TemaDeFora()
+        {
+            Config.Theme = Settings.Load().Theme;
+            ApplyTheme();
+        }
+
+        static void Avisar(string evento)
+        {
+            if (!EventWaitHandle.TryOpenExisting(evento, out var aviso)) return;
+            using (aviso) aviso.Set();
         }
 
         void Ouvir(string evento, Action feito)
@@ -408,6 +430,7 @@ namespace Utilo
         public void ApplyTheme()
         {
             Utilo.Addons.ThemeKit.Choice = Config.Theme ?? "auto";
+            foreach (var (dona, tema) in Config.TemasDasJanelas) Utilo.Addons.ThemeKit.Por(dona, tema);
             bool light = Utilo.Addons.ThemeKit.Light;
             if (_light != light) Bordas.Aplicar(light);     // antes das janelas: elas já se refazem com as bordas do tema novo
             AddonTheme.Refresh();
@@ -415,7 +438,11 @@ namespace Utilo
             bool first = _light == null;
             _light = light;
             if (first && !light) return; // o XAML já vem nas cores do escuro
-            Dispatcher.BeginInvoke(new Action(() => _avisoNovo?.Pintar()), DispatcherPriority.Background);     // com os recursos já trocados
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                foreach (var menu in Windows.OfType<TrayLauncher>().ToList()) menu.Montar();
+                _avisoNovo?.Pintar();
+            }));     // com os recursos já trocados
             try
             {
                 var dict = Utilo.Addons.ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt");
@@ -433,6 +460,18 @@ namespace Utilo
             }
             catch (Exception ex) { Log.Write("tema (janela): " + ex.Message); }
             old.Dispose();
+        }
+
+        /// <summary>
+        /// O tema das janelas de uma extensão. Igual ao do Utilo é o mesmo que não ter um próprio: ela volta a acompanhar o dele.
+        /// </summary>
+        public void EscolherTema(string dona, string tema)
+        {
+            if (dona == Utilo.Addons.ThemeKit.Dona) Config.Theme = tema;
+            else if (tema == (Config.Theme ?? "auto")) { Config.TemasDasJanelas.Remove(dona); Utilo.Addons.ThemeKit.Por(dona, null); }
+            else Config.TemasDasJanelas[dona] = tema;
+            Config.Save();
+            ApplyTheme();
         }
 
         public void ShowHub(string page)
@@ -652,6 +691,8 @@ namespace Utilo
                 Balloon(t, m);
                 _balloonClick = click;
             }))));
+            // a engrenagem de cada janela escolhe o tema dela
+            ThemeKit.AoEscolher(EscolherTema);
             // as extensões avisam quando soltaram algo grande (a Tela de Descanso ao sumir): a memória volta ao Windows
             AppDomain.CurrentDomain.SetData("Utilo.Aliviar", new Action(() => Dispatcher.BeginInvoke(new Action(Memoria.Aliviar), DispatcherPriority.ApplicationIdle)));
             // as extensões pedem a tela completa delas dentro do Utilo (a engrenagem do painel)

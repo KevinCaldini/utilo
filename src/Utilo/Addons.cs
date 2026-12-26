@@ -58,6 +58,8 @@ namespace Utilo
         public string LastRunVersion { get; set; }
         /// <summary>Tema: "auto" (segue o Windows), "claro" ou "escuro".</summary>
         public string Theme { get; set; } = "auto";
+        /// <summary>O tema próprio de cada extensão, pelo nome do assembly ("Utilo.Notas"). Quem não está aqui segue o <see cref="Theme"/>.</summary>
+        public Dictionary<string, string> TemasDasJanelas { get; set; } = new();
         /// <summary>Tamanho da janela principal escolhido à mão (DIPs) e a versão desse formato (2: depois do tamanho novo padrão).</summary>
         public double HubW { get; set; }
         public double HubH { get; set; }
@@ -195,6 +197,8 @@ namespace Utilo
         public string Dir => Path.Combine(Root, Id);
         string StagingDir => Dir + ".novo";
         public string DllPath => Path.Combine(Dir, Assembly);
+        /// <summary>Tem tela para vestir: as que só acrescentam algo ao Windows (rolagem, colar) não têm tema a escolher.</summary>
+        public bool TemJanela => Id is not ("scrollsuave" or "colar" or "colagem");
         public bool OnDisk => File.Exists(DllPath);
         public bool Installed => OnDisk && !Removed;
         /// <summary>Versão nova já baixada, esperando o Utilo reabrir para trocar.</summary>
