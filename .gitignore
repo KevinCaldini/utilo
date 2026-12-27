@@ -10,3 +10,4 @@ terceiros/rnnoise/*.dll
 *.pfx
 *.p12
 tools/videos/cursores.js
+terceiros/ffmpeg/dll/

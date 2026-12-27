@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Utilo.Addons.Record
+{
+    /// <summary>
+    /// Tudo o que a pessoa escolheu. A tela guarda isto no disco e manda inteiro ao motor (Motor/) a cada mudança: os dois lados leem a mesma
+    /// classe, e o motor compara com o que já tem. Medidas de lugar são frações da imagem gravada (0 a 1), para valerem em qualquer resolução.
+    /// </summary>
+    public sealed class Ajustes
+    {
+        public const int VersaoAtual = 1;
+        public int Versao { get; set; } = VersaoAtual;
+
+        // ---- o que gravar ----
+        /// <summary>"tela", "janela" ou "regiao" ("teste": o padrão desenhado pelo motor, só nos testes).</summary>
+        public string Fonte { get; set; } = "tela";
+        /// <summary>\\.\DISPLAY1; nulo: a tela principal.</summary>
+        public string Monitor { get; set; }
+        /// <summary>Só vale enquanto o programa está aberto; entre uma abertura e outra, a janela é achada pelo programa e pelo título.</summary>
+        public long Janela { get; set; }
+        public string JanelaPrograma { get; set; }
+        public string JanelaTitulo { get; set; }
+        /// <summary>A região, em pixels da área de trabalho inteira.</summary>
+        public int RX { get; set; }
+        public int RY { get; set; }
+        public int RW { get; set; }
+        public int RH { get; set; }
+        /// <summary>"auto", "wgc" ou "dxgi".</summary>
+        public string Metodo { get; set; } = "auto";
+        public bool Cursor { get; set; } = true;
+        public bool DestacarCursor { get; set; }
+        public bool DestacarCliques { get; set; }
+        public bool ZoomNoClique { get; set; }
+        /// <summary>Quantas vezes a imagem aumenta (1,2 a 3).</summary>
+        public double ZoomForca { get; set; } = 1.6;
+        /// <summary>A janela do Utilo Record não sai na gravação.</summary>
+        public bool Esconder { get; set; } = true;
+
+        // ---- vídeo ----
+        /// <summary>"auto", "leve", "equilibrado", "alta" ou "manual" (o que está abaixo).</summary>
+        public string Qualidade { get; set; } = "auto";
+        /// <summary>Altura do vídeo; 0: a da fonte.</summary>
+        public int Altura { get; set; }
+        public int Fps { get; set; } = 60;
+        /// <summary>"auto", "nvenc", "amf", "qsv" ou "software".</summary>
+        public string Codificador { get; set; } = "auto";
+        /// <summary>"h264", "hevc" ou "av1".</summary>
+        public string Codec { get; set; } = "h264";
+        /// <summary>"vbr", "cbr" ou "cqp".</summary>
+        public string Controle { get; set; } = "vbr";
+        public int Kbps { get; set; } = 12000;
+        public int Cq { get; set; } = 21;
+        public int GopSegundos { get; set; } = 2;
+        /// <summary>"709" ou "601".</summary>
+        public string Cor { get; set; } = "709";
+        public bool FaixaCompleta { get; set; }
+        /// <summary>O arquivo final: "mp4" ou "mkv". A gravação em si é sempre em MKV, que não se perde numa queda.</summary>
+        public string Arquivo { get; set; } = "mp4";
+
+        // ---- áudio ----
+        /// <summary>Nulo: o microfone padrão do Windows; "": nenhum.</summary>
+        public string Mic { get; set; }
+        public string MicNome { get; set; }
+        public bool MicMudo { get; set; }
+        /// <summary>Nulo: a saída padrão do Windows; "": nenhuma.</summary>
+        public string Saida { get; set; }
+        public string SaidaNome { get; set; }
+        public bool SaidaMuda { get; set; }
+        public double GanhoMic { get; set; }
+        public double GanhoSaida { get; set; }
+        /// <summary>Abaixo deste volume (dB) o microfone se cala; -80: desligado.</summary>
+        public double Porta { get; set; } = -80;
+        /// <summary>Trilhas separadas: mixagem, microfone e som do PC.</summary>
+        public bool Trilhas { get; set; }
+        public int KbpsAudio { get; set; } = 192;
+
+        // ---- webcam, cenas e camadas ----
+        public bool WebcamLigada { get; set; }
+        /// <summary>O nome no Windows; nulo: a primeira.</summary>
+        public string Webcam { get; set; }
+        public bool Espelhar { get; set; } = true;
+        /// <summary>"circulo", "redondo", "hexagono", "moldura", "nenhuma" ou "arquivo".</summary>
+        public string Mascara { get; set; } = "circulo";
+        public string MascaraArquivo { get; set; }
+        public List<string> Mascaras { get; set; } = new();
+        public List<Cena> Cenas { get; set; } = new();
+        public string CenaAtual { get; set; } = "tela";
+        public List<Camada> Camadas { get; set; } = new();
+        /// <summary>"deslizar", "suave", "vidro", "zoom", "corte" ou "arquivo".</summary>
+        public string Transicao { get; set; } = "suave";
+        public int TransicaoMs { get; set; } = 500;
+        public string TransicaoArquivo { get; set; }
+        public int CorteMs { get; set; } = 500;
+
+        // ---- saída ----
+        public string Pasta { get; set; }
+        public string Modelo { get; set; } = "Gravação {data} {hora}";
+        public int DividirMB { get; set; }
+        public int DividirMin { get; set; }
+        /// <summary>Quantos segundos o replay guarda; 0: desligado.</summary>
+        public int ReplaySeg { get; set; }
+
+        // ---- só da tela ----
+        public bool Avancado { get; set; }
+        public int Aba { get; set; }
+        public bool Solta { get; set; }
+        public bool Fixado { get; set; }
+        public int? X { get; set; }
+        public int? Y { get; set; }
+        public bool UsarX264 { get; set; }
+        /// <summary>Ação e atalho ("mods,tecla"). Vazio: sem atalho.</summary>
+        public Dictionary<string, string> Atalhos { get; set; } = new();
+        /// <summary>A gravação que estava no meio: se ainda estiver aqui na próxima abertura, o motor caiu ou o PC desligou.</summary>
+        public string NoMeio { get; set; }
+
+        public Cena Atual => Cenas.FirstOrDefault(c => c.Id == CenaAtual) ?? Cenas.FirstOrDefault();
+
+        static string Um(string v, string padrao, params string[] outros) => v == padrao || outros.Contains(v) ? v : padrao;
+        static double Num(double v, double de, double ate, double padrao) => double.IsFinite(v) ? Math.Clamp(v, de, ate) : padrao;
+
+        /// <summary>Um arquivo mexido à mão ou de outra versão nunca deixa um valor que a tela ou o motor não conhece.</summary>
+        public Ajustes Conferir()
+        {
+            Versao = VersaoAtual;
+            Fonte = Um(Fonte, "tela", "janela", "regiao", "teste"); Metodo = Um(Metodo, "auto", "wgc", "dxgi");
+            Qualidade = Um(Qualidade, "auto", "leve", "equilibrado", "alta", "manual");
+            Altura = new[] { 0, 480, 720, 1080, 1440, 2160 }.Contains(Altura) ? Altura : 0;
+            Fps = new[] { 24, 30, 60, 120 }.Contains(Fps) ? Fps : 60;
+            Codificador = Um(Codificador, "auto", "nvenc", "amf", "qsv", "software"); Codec = Um(Codec, "h264", "hevc", "av1");
+            Controle = Um(Controle, "vbr", "cbr", "cqp"); Cor = Um(Cor, "709", "601"); Arquivo = Um(Arquivo, "mp4", "mkv");
+            Kbps = Math.Clamp(Kbps, 500, 200000); Cq = Math.Clamp(Cq, 10, 45); GopSegundos = Math.Clamp(GopSegundos, 1, 10);
+            ZoomForca = Num(ZoomForca, 1.2, 3, 1.6);
+            GanhoMic = Num(GanhoMic, -20, 20, 0); GanhoSaida = Num(GanhoSaida, -20, 20, 0); Porta = Num(Porta, -80, -10, -80);
+            KbpsAudio = new[] { 128, 160, 192, 256, 320 }.Contains(KbpsAudio) ? KbpsAudio : 192;
+            Mascara = Um(Mascara, "circulo", "redondo", "hexagono", "moldura", "nenhuma", "arquivo");
+            Transicao = Um(Transicao, "suave", "deslizar", "vidro", "zoom", "corte", "arquivo");
+            TransicaoMs = Math.Clamp(TransicaoMs, 100, 3000); CorteMs = Math.Clamp(CorteMs, 0, 10000);
+            DividirMB = Math.Clamp(DividirMB, 0, 1 << 20); DividirMin = Math.Clamp(DividirMin, 0, 600);
+            ReplaySeg = ReplaySeg <= 0 ? 0 : Math.Clamp(ReplaySeg, 30, 300);
+            Aba = Math.Clamp(Aba, 0, 4);
+            Mascaras = (Mascaras ?? new()).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().ToList();
+            Camadas = (Camadas ?? new()).Where(c => c != null).ToList(); Atalhos ??= new();
+            if (string.IsNullOrWhiteSpace(Modelo)) Modelo = "Gravação {data} {hora}";
+            Cenas = (Cenas ?? new()).Where(c => c != null && !string.IsNullOrEmpty(c.Id)).GroupBy(c => c.Id).Select(g => g.First()).ToList();
+            foreach (var p in Cena.Prontas().Reverse()) if (Cenas.All(c => c.Id != p.Id)) Cenas.Insert(0, p);
+            foreach (var c in Cenas) c.Conferir();
+            foreach (var c in Camadas) c.Conferir();
+            if (Cenas.All(c => c.Id != CenaAtual)) CenaAtual = "tela";
+            return this;
+        }
+    }
+
+    /// <summary>Um retângulo em frações da imagem gravada.</summary>
+    public abstract class Lugar
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double W { get; set; }
+        public double H { get; set; }
+
+        public void Conferir()
+        {
+            if (!double.IsFinite(X) || !double.IsFinite(Y) || !double.IsFinite(W) || !double.IsFinite(H)) (X, Y, W, H) = (0.35, 0.35, 0.3, 0.3);
+            W = Math.Clamp(W, 0.02, 1.5); H = Math.Clamp(H, 0.02, 1.5); X = Math.Clamp(X, -W + 0.01, 0.99); Y = Math.Clamp(Y, -H + 0.01, 0.99);
+        }
+    }
+
+    /// <summary>Uma cena: se a tela e a webcam aparecem e onde a webcam fica.</summary>
+    public sealed class Cena : Lugar
+    {
+        public string Id { get; set; }
+        public string Nome { get; set; }
+        public bool Tela { get; set; } = true;
+        public bool Cam { get; set; }
+        /// <summary>A webcam ocupa a imagem inteira, sem máscara.</summary>
+        public bool CamCheia { get; set; }
+        /// <summary>Camadas que esta cena não mostra.</summary>
+        public List<string> Ocultas { get; set; } = new();
+
+        public bool Pronta => Id is "ambas" or "tela" or "cam";
+
+        public static Cena[] Prontas() => new[]
+        {
+            new Cena { Id = "ambas", Nome = "Tela + Cam", Cam = true, X = 0.81, Y = 0.70, W = 0.16, H = 0.2844 },
+            new Cena { Id = "tela", Nome = "Só Tela", X = 0.81, Y = 0.70, W = 0.16, H = 0.2844 },
+            new Cena { Id = "cam", Nome = "Só Cam", Tela = false, Cam = true, CamCheia = true, W = 1, H = 1 },
+        };
+
+        public new void Conferir() { base.Conferir(); Ocultas ??= new(); if (string.IsNullOrWhiteSpace(Nome)) Nome = "Cena"; }
+    }
+
+    /// <summary>O que fica por cima da imagem: uma imagem (também o texto, que a tela desenha num PNG) ou um desfoque.</summary>
+    public sealed class Camada : Lugar
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+        /// <summary>"imagem", "texto" ou "desfoque".</summary>
+        public string Tipo { get; set; } = "imagem";
+        public string Nome { get; set; }
+        public bool Visivel { get; set; } = true;
+        public double Opacidade { get; set; } = 1;
+        public string Arquivo { get; set; }
+        public string Texto { get; set; }
+        public string Cor { get; set; } = "#FFFFFF";
+        public bool Fundo { get; set; } = true;
+        /// <summary>A força do desfoque (0,2 a 1).</summary>
+        public double Forca { get; set; } = 0.6;
+
+        public new void Conferir()
+        {
+            base.Conferir();
+            if (string.IsNullOrEmpty(Id)) Id = Guid.NewGuid().ToString("N")[..8];
+            if (Tipo is not ("texto" or "desfoque")) Tipo = "imagem";
+            Opacidade = double.IsFinite(Opacidade) ? Math.Clamp(Opacidade, 0.05, 1) : 1; Forca = double.IsFinite(Forca) ? Math.Clamp(Forca, 0.2, 1) : 0.6;
+        }
+    }
+
+    /// <summary>Um codificador que passou no teste: gravou alguns quadros de verdade neste PC.</summary>
+    /// <param name="Marca">"nvenc", "amf", "qsv" ou "software".</param>
+    /// <param name="Codec">"h264", "hevc" ou "av1".</param>
+    /// <param name="Nome">O nome no FFmpeg.</param>
+    /// <param name="NaPlaca">Recebe a imagem direto da memória da placa, sem passar pelo processador.</param>
+    public sealed record Testado(string Marca, string Codec, string Nome, bool NaPlaca);
+
+    /// <summary>O que o motor descobriu do PC.</summary>
+    public sealed class Maquina
+    {
+        public string Chave { get; set; }
+        public List<string> Placas { get; set; } = new();
+        public int Nucleos { get; set; }
+        public double RamGB { get; set; }
+        public List<Testado> Codificadores { get; set; } = new();
+
+        public Testado Achar(string marca, string codec) => Codificadores.FirstOrDefault(c => c.Codec == codec && (marca == "auto" || c.Marca == marca));
+        /// <summary>A melhor placa que grava, ou nulo.</summary>
+        public string Placa => Codificadores.FirstOrDefault(c => c.Marca != "software")?.Marca;
+        public static string NomeDa(string marca) => marca switch { "nvenc" => "NVIDIA NVENC", "amf" => "AMD AMF", "qsv" => "Intel QuickSync", _ => "Processador" };
+        public static string NomeDoCodec(string c) => c switch { "hevc" => "H.265", "av1" => "AV1", _ => "H.264" };
+    }
+
+    /// <summary>O que vai ser gravado de fato, depois de juntar a escolha da pessoa com o que o PC aguenta.</summary>
+    public sealed record Plano(int Largura, int Altura, int Fps, Testado Com, string Controle, int Kbps, int Cq, int Gop, bool Bt601, bool Completa, int Esforco)
+    {
+        public string Resumo => $"{Altura}p · {Fps} fps · {Maquina.NomeDoCodec(Com?.Codec)} · {Maquina.NomeDa(Com?.Marca)}";
+
+        /// <summary>
+        /// A qualidade automática: a placa de vídeo faz o trabalho pesado, então com ela o limite é a memória; só com o processador, quem manda são
+        /// os núcleos. Nunca aumenta a imagem além do tamanho da fonte.
+        /// </summary>
+        public static Plano Fazer(Ajustes a, Maquina m, int fw, int fh)
+        {
+            fw = Math.Max(fw, 64); fh = Math.Max(fh, 64);
+            bool placa = m.Placa != null, forte = m.Placa is "nvenc" or "amf";
+            int alto, fps; double peso; int esforco;      // esforço: 0 leve, 1 médio, 2 alto
+            string marca = "auto", codec = "h264", controle = "vbr"; int cq = 21, gop = 2; bool bt601 = false, cheia = false; int kbps = 0;
+            switch (a.Qualidade)
+            {
+                case "leve": (alto, fps, peso, esforco) = (720, 30, 0.10, 0); break;
+                case "equilibrado": (alto, fps, peso, esforco) = (1080, placa || m.Nucleos >= 12 ? 60 : 30, 0.11, 1); break;
+                case "alta": (alto, fps, peso, esforco) = (2160, 60, 0.16, 2); break;
+                case "manual":
+                    (alto, fps, peso, esforco) = (a.Altura == 0 ? int.MaxValue : a.Altura, a.Fps, 0.11, 1);
+                    marca = a.Codificador; codec = a.Codec; controle = a.Controle; kbps = a.Kbps; cq = a.Cq; gop = a.GopSegundos; bt601 = a.Cor == "601"; cheia = a.FaixaCompleta;
+                    break;
+                default:
+                    if (forte) (alto, fps) = m.RamGB < 7.5 ? (1080, 60) : (1440, 60);
+                    else if (placa) (alto, fps) = m.Nucleos <= 4 || m.RamGB < 7.5 ? (1080, 30) : (1080, 60);
+                    else (alto, fps) = m.Nucleos >= 16 ? (1080, 60) : m.Nucleos >= 8 ? (1080, 30) : (720, 30);
+                    (peso, esforco) = (0.12, placa ? 1 : 0);
+                    break;
+            }
+            double k = Math.Min(1, alto / (double)fh);
+            int w = Par(fw * k), h = Par(fh * k);
+            // o H.264 das placas para em 4096 de largura; acima disso o caminho é o H.265 e, sem ele, diminuir
+            if (codec == "h264" && w > 4096 && m.Achar(marca, "hevc") is { Marca: not "software" }) codec = "hevc";
+            else if (codec == "h264" && w > 4096) { h = Par(h * 4096.0 / w); w = 4096; }
+            var com = m.Achar(marca, codec) ?? m.Achar(marca, "h264") ?? m.Achar("auto", codec) ?? m.Achar("auto", "h264") ?? m.Codificadores.FirstOrDefault();
+            if (kbps == 0) kbps = (int)Math.Clamp(w * (double)h * fps * peso / 1000 * (com?.Codec is "hevc" or "av1" ? 0.65 : 1), 1500, 90000);
+            return new Plano(w, h, fps, com, controle, kbps, cq, gop, bt601, cheia, esforco);
+        }
+
+        static int Par(double v) => Math.Max(64, (int)Math.Round(v / 2) * 2);
+    }
+
+    /// <summary>
+    /// A memória que o motor e a tela dividem: um cabeçalho com medidores e, depois, três imagens da prévia. O motor escreve numa que a tela não
+    /// está lendo e só então diz qual é a mais nova. Nada disso passa pela linha de comandos.
+    /// </summary>
+    public static class Mural
+    {
+        public const int LarguraMaior = 1280, AlturaMaior = 1280, Imagens = 3, Cabecalho = 256, UmaImagem = 1280 * 720 * 4;
+        public const long Tamanho = Cabecalho + (long)Imagens * UmaImagem;
+        // deslocamentos no cabeçalho
+        public const int Vez = 0, Qual = 4, Largura = 8, Altura = 12, NivelMic = 16, NivelSaida = 20, Estado = 24, Fps = 28, Tempo = 32, Bytes = 40, Perdidos = 48, Cpu = 52, RamMB = 56, Lendo = 60, ReplaySeg = 64, ReplayMB = 68, FonteW = 72, FonteH = 76, TemCam = 80;
+    }
+}

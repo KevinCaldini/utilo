@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O programa que grava, à parte do Utilo: a memória da captura e do vídeo é dele, uma falha nativa do driver só derruba ele, e fechado não sobra
+       nada ligado. Sai no pacote da extensão, ao lado da Utilo.Record.dll (alvo "Motor" do Utilo.UtiloRecord.csproj). Não abre janela. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Record</RootNamespace>
+    <AssemblyName>Utilo.Record.Motor</AssemblyName>
+    <ApplicationIcon Condition="Exists('..\Assets\utilo-record.ico')">..\Assets\utilo-record.ico</ApplicationIcon>
+    <Product>Utilo Record</Product>
+    <Company>Utilo</Company>
+    <Description>Utilo Record (gravação)</Description>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>CA1416;NU1701;CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Contract.cs" Link="Contract.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" Version="8.1.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.DXGI" Version="3.9.0" />
+  </ItemGroup>
+</Project>
