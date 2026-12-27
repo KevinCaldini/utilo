@@ -62,6 +62,8 @@ namespace Utilo.Addons.Record
             Lugar = (m.L + x, m.T + y, w, h); Pedaco = new((float)x / mw, (float)y / mh, (float)w / mw, (float)h / mh);
         }
 
+        protected static bool Existe(IntPtr monitor) { var m = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() }; return GetMonitorInfo(monitor, ref m); }
+
         protected static (IntPtr H, MONITORINFOEX M) Monitor(Ajustes a)
         {
             (IntPtr, MONITORINFOEX) certo = default, principal = default;
@@ -91,7 +93,10 @@ namespace Utilo.Addons.Record
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorProc f, IntPtr p);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr h, ref MONITORINFOEX m);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
-        [DllImport("user32.dll")] protected static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint programa);
+
+        /// <summary>O programa dono da janela, ou 0 se ela não existe mais.</summary>
+        protected static uint DonoDe(IntPtr janela) => GetWindowThreadProcessId(janela, out var programa) == 0 ? 0 : programa;
         [DllImport("dwmapi.dll")] protected static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
     }
 
@@ -125,7 +130,8 @@ namespace Utilo.Addons.Record
         readonly GraphicsCaptureSession _sessao;
         readonly Direct3D11CaptureFramePool _quadros;
         readonly IDirect3DDevice _disp;
-        readonly IntPtr _janela;
+        readonly IntPtr _janela, _monitor;
+        readonly uint _dono;
         SizeInt32 _tam;
         volatile bool _fechou;
 
@@ -136,10 +142,10 @@ namespace Utilo.Addons.Record
             _g = g; _janela = janela; Metodo = "WGC"; CursorNaImagem = a.Cursor;
             if (janela != IntPtr.Zero || a.Fonte == "janela")
             {
-                if (!IsWindow(janela)) throw new ArgumentException("a janela não existe mais");
+                if ((_dono = DonoDe(janela)) == 0) throw new ArgumentException("a janela não existe mais");
                 _item = Item(janela, true);
             }
-            else { var (h, m) = Monitor(a); _item = Item(h, false); Recortar(a, m.Tudo); }
+            else { var (h, m) = Monitor(a); _monitor = h; _item = Item(h, false); Recortar(a, m.Tudo); }
             using (var x = g.Disp.QueryInterface<IDXGIDevice>())
             {
                 Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(x.NativePointer, out var p));
@@ -168,7 +174,9 @@ namespace Utilo.Addons.Record
 
         public override void Atualizar()
         {
-            if (_fechou) { Perdida = true; return; }
+            // o aviso de fechada do Windows não chega num programa sem fila de mensagens como este: a janela (ou o monitor) é conferida aqui, e o
+            // dono também, porque o Windows reaproveita o número de uma janela fechada
+            if (_fechou || (_dono != 0 ? DonoDe(_janela) != _dono : !Existe(_monitor))) { Perdida = true; return; }
             Direct3D11CaptureFrame novo = null;
             // a fila pode ter mais de um: só o último interessa
             while (_quadros.TryGetNextFrame() is { } q) { novo?.Dispose(); novo = q; }
