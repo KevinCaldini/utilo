@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gera o instalador do Utilo: installer/Utilo-Instalador-X.Y.Z.exe
 # Requer: .NET SDK 10, NSIS (makensis), MinGW-w64 (x86_64-w64-mingw32-g++), openssl, osslsigncode e python3.
-# Assinatura do pacote do menu do Windows 11 (obrigatória, sem valor padrão; como criar: README.md, "Certificado"):
+# Assinatura do pacote do menu do Windows 11 (obrigatória, sem valor padrão):
 #   UTILO_CERT       caminho do .pfx, guardado fora da pasta do projeto
 #   UTILO_CERT_PASS  senha do .pfx
 # Use ./build.sh --teste [nome.exe] para incluir as extensões (e o catálogo) dentro do instalador.
@@ -29,7 +29,7 @@ if [ -n "$ASSINAR" ]; then
 Falta o certificado que assina o pacote do menu do Windows 11. Defina as duas variáveis e rode de novo:
   export UTILO_CERT=/caminho/fora/do/projeto/utilo.pfx
   read -rs UTILO_CERT_PASS && export UTILO_CERT_PASS
-Para criar um certificado, veja "Certificado" no README.md.
+Como criar um certificado: anotação "certificado-do-utilo.md", guardada fora do repositório.
 Para só testar no seu PC, sem assinar: ./build.sh --teste --sem-assinatura
 AJUDA
     exit 1
@@ -43,7 +43,7 @@ if [ -n "$ASSINAR" ]; then
   FP=$(openssl pkcs12 -in "$CERT" -passin env:UTILO_CERT_PASS -clcerts -nokeys | openssl x509 -noout -fingerprint -sha256) ||
     { echo "Não consegui abrir o .pfx: confira UTILO_CERT e UTILO_CERT_PASS." >&2; exit 1; }
   [ "$FP" = "$(openssl x509 -inform der -in installer/utilo.cer -noout -fingerprint -sha256)" ] ||
-    { echo "O .pfx de UTILO_CERT não é o par de installer/utilo.cer. Exporte o .cer dele antes (README.md, \"Certificado\")." >&2; exit 1; }
+    { echo "O .pfx de UTILO_CERT não é o par de installer/utilo.cer. Exporte o .cer dele antes." >&2; exit 1; }
 fi
 VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/Utilo/Utilo.csproj)
 rm -rf publish && mkdir -p publish/complementos publish/extensoes
