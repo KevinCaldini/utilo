@@ -30,6 +30,7 @@ namespace Utilo.Addons.Record
             topo.MouseLeftButtonUp += (_, e) => { if (!e.Handled) Cenas.LigarWebcam(!A.WebcamLigada); };
             _qual = Pecas.Lista(s =>
             {
+                Motor.Listar();
                 if (Motor.Webcams is not { Count: > 0 } w) { s.Nota("Nenhuma webcam encontrada. Conecte uma e ela aparece aqui."); return; }
                 foreach (var x in w) s.Item(x, x == Atual, () => Escolhas.Mudar(a => a.Webcam = x), null, Kit.Glifo("\uE8B8", 15));
             });

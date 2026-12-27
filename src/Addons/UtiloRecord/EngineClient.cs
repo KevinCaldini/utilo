@@ -108,6 +108,9 @@ namespace Utilo.Addons.Record
 
         public static void Testar() { Acordar(); if (_p == null) return; Testando = true; Dizer(new { c = "testar" }); Mudou?.Invoke(); }
 
+        /// <summary>Lê de novo as webcams: as de programa (OBS, NVIDIA Broadcast) aparecem sem o Windows avisar.</summary>
+        public static void Listar() { if (_p != null) Dizer(new { c = "aparelhos" }); }
+
         /// <summary>O motor abre de novo com outro FFmpeg (o pacote do x264 entrou ou saiu). Nunca no meio de uma gravação.</summary>
         public static void Reabrir()
         {

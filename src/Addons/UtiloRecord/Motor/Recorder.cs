@@ -127,7 +127,7 @@ namespace Utilo.Addons.Record
             {
                 este = _s.Proximo; int fps = _s.Plano.Fps; long atras = Math.Max(0, (long)Math.Floor((agora - _s.T0) * fps) - este);
                 if (atras > fps / 2) { este += atras; _s.PedirChave = true; }       // o PC dormiu
-                else if (atras > 0) { if (_s.Video.Apertado) { _s.Perdidos += atras; este += atras; } else vezes = (int)atras + 1; }
+                else if (atras > 0) { if (_s.Video.Apertado) { _s.Perdidos += atras; este += atras; } else { vezes = (int)atras + 1; _s.Repetidos += atras; } }
                 _s.Proximo = este + vezes;
             }
             else { _n++; if ((agora - _t0) * 30 - _n > 2) { _t0 = agora; _n = 1; } }
@@ -323,7 +323,7 @@ namespace Utilo.Addons.Record
 
         void AcabarReplay() { _replay = false; if (_s == null) return; _s.Por(() => { _s.Replay?.Dispose(); _s.Replay = null; }); if (_s.Atual == null && !_gravar) AcabarSessao(); }
 
-        void AcabarSessao() { var s = _s; if (s == null) return; try { s.Dispose(); } finally { _s = null; _t0 = Relogio.Segundos; _n = 0; } }
+        void AcabarSessao() { var s = _s; if (s == null) return; Fala.Registro($"sessão: {s.Proximo} quadros, {s.Repetidos} repetidos por atraso, {s.Perdidos} pulados"); try { s.Dispose(); } finally { _s = null; _t0 = Relogio.Segundos; _n = 0; } }
 
         void Estado() => Fala.Dizer(new { e = "estado", estado = _s?.Atual == null ? "parado" : _s.Pausada ? "pausado" : "gravando", replay = _replay, plano = _s?.Plano.Resumo ?? "" });
 

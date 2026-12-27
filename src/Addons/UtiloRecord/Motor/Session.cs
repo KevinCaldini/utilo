@@ -68,7 +68,7 @@ namespace Utilo.Addons.Record
         public readonly double T0; public readonly List<Fluxo> Fluxos = new();
         public long Proximo;        // o próximo quadro
         public Replay Replay; public Arquivo Atual; public bool Pausada;
-        public int Parte = 1; public double SegundosAntes; public long BytesAntes, Perdidos;
+        public int Parte = 1; public double SegundosAntes; public long BytesAntes, Perdidos, Repetidos;
         public bool PedirChave = true;
         readonly object _vez = new(); readonly List<Arquivo> _fechando = new();
 
