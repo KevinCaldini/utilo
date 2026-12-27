@@ -17,7 +17,7 @@ namespace Utilo.Addons.Record
     /// <summary>A webcam: ligar, escolher qual, a máscara e o enquadramento dentro dela. Na aba de cenas, também espelhar e o contorno.</summary>
     sealed class BlocoDaWebcam : Bloco
     {
-        readonly UtiloRecordView _v; readonly CheckBox _liga, _espelhar, _contorno; readonly Button _qual, _centro; readonly StackPanel _resto; readonly UniformGrid _mascaras = new() { Columns = 3, Margin = new Thickness(-4, 4, -4, -4) };
+        readonly UtiloRecordView _v; readonly CheckBox _liga, _espelhar, _contorno; readonly Button _qual, _centro, _volta; readonly StackPanel _resto; readonly UniformGrid _mascaras = new() { Columns = 3, Margin = new Thickness(-4, 4, -4, -4) };
         readonly Slider _zoom; readonly FrameworkElement _linhaContorno; readonly TextBlock _aviso; string _montada;
 
         public BlocoDaWebcam(UtiloRecordView v, bool completo)
@@ -33,7 +33,8 @@ namespace Utilo.Addons.Record
                 foreach (var x in w) s.Item(x, x == Atual, () => Escolhas.Mudar(a => a.Webcam = x), null, Kit.Glifo("\uE8B8", 15));
             });
             _aviso = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Tag = "atencao", Margin = new Thickness(0, 8, 0, 0) }, "Aviso");
-            _resto = Pecas.Grupo(_qual, _aviso, _mascaras); _qual.Margin = new Thickness(0, 8, 0, 0);
+            _volta = Kit.Botao("BotaoLargo", Peca.ComIcone("\uE7B3", "Mostrar webcam", 13), null, Cenas.AlternarWebcam); _volta.Margin = new Thickness(0, 8, 0, 0);
+            _resto = Pecas.Grupo(_qual, _aviso, _volta, _mascaras); _qual.Margin = new Thickness(0, 8, 0, 0);
 
             _zoom = Peca.Barra("Aproximar", 100, 400, x => Cenas.Enquadrar(x / 100, A.CamX, A.CamY, false), out var barra, x => Math.Round(x) + "%"); ((FrameworkElement)barra).Margin = new Thickness(0, 12, 0, 0);
             var mover = Kit.Botao("BotaoLargo", Peca.ComIcone("\uE7C2", "Enquadrar", 13), "Arraste a imagem da webcam dentro da máscara, na prévia", () => _v.EnquadrarWebcam());
@@ -139,7 +140,7 @@ namespace Utilo.Addons.Record
         {
             _liga.IsChecked = A.WebcamLigada; _resto.Visibility = Peca.Se(A.WebcamLigada); if (!A.WebcamLigada) return;
             _qual.Visibility = Peca.Se(Motor.Webcams is not { Count: 1 }); Pecas.Por(_qual, Atual ?? (Motor.Webcams == null ? "Procurando…" : "Nenhuma webcam encontrada"));
-            _aviso.Text = Motor.Webcam; _aviso.Visibility = Peca.Se(Motor.Webcam.Length > 0);
+            _aviso.Text = A.CamOculta ? "Escondida do vídeo pelo atalho. A câmera continua ligada, para voltar na hora." : Motor.Webcam; _volta.Visibility = Peca.Se(A.CamOculta && A.Atual.Cam); _aviso.Visibility = Peca.Se(_aviso.Text.Length > 0);
             Montar(); if (!_zoom.IsMouseCaptureWithin) Peca.Por(_zoom, A.CamZoom * 100);
             bool mexido = A.CamZoom > 1.001 || Math.Abs(A.CamX) > 0.001 || Math.Abs(A.CamY) > 0.001; _centro.IsEnabled = mexido; _centro.Opacity = mexido ? 1 : 0.4;
             if (_espelhar == null) return;

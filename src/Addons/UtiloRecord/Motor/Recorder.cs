@@ -172,11 +172,19 @@ namespace Utilo.Addons.Record
                 // só a prévia: a mesma imagem, já montada no tamanho exato em que aparece na tela
                 (w, h) = _foto ? (p.Largura, p.Altura) : Mural.Caber(p.Largura, p.Altura, _pw, _ph, placa);
             }
+            mudou |= _comp.Sinalizar(!_a.IconeDeGravador ? Sinal.Nenhum : _s?.Atual == null ? Sinal.Pronto : _s.Pausada ? Sinal.Pausado : Sinal.Gravando, agora);
             // nada se mexeu e ninguém grava: a imagem que já está na tela é esta mesma
             if (_s == null && !_foto && !mudou && w == _comp.W && h == _comp.H && agora - _ultimaPrevia < 0.5) { Medidores(); if (agora - _umSegundo >= 1) UmSegundo(agora); return; }
+            if (_s != null && _comp.CamSaiu) _s.PedirChave = true;
             _comp.Tamanho(w, h);
             _comp.Desenhar(_a, _fontes, agora);
-            if (_a.Atual.PontoDeGravacao && _s is { Atual: not null, Pausada: false }) _comp.Ponto();
+            // a prévia leva a imagem antes do ícone do vídeo e põe o dela por cima. Gravando a 120, um quadro sim e outro não: ninguém vê mais que isso
+            if (_previa && (_s == null || agora - _ultimaPrevia > 0.75 / Livre))
+            {
+                _ultimaPrevia = agora; var (vw, vh) = !_comp.ParaVer ? Mural.Caber(w, h, _pw, _ph, placa) : (w, h);
+                _painel.Pedir(_g, _comp, vw, vh, placa, agora);
+            }
+            _comp.SinalDoVideo();
 
             if (_s != null)
             {
@@ -187,12 +195,6 @@ namespace Utilo.Addons.Record
                 Vigiar();
             }
             if (_foto) { _foto = false; TirarFoto(); }
-            // gravando a 120, um quadro sim e outro não: ninguém vê mais que isso na prévia
-            if (_previa && (_s == null || agora - _ultimaPrevia > 0.75 / Livre))
-            {
-                _ultimaPrevia = agora; var (vw, vh) = !_comp.ParaVer ? Mural.Caber(w, h, _pw, _ph, placa) : (w, h);
-                _painel.Pedir(_g, _comp.Imagem, vw, vh, placa, Stopwatch.GetTimestamp());
-            }
             Medidores();
             _quadros += vezes;
             if (agora - _umSegundo >= 1) UmSegundo(agora);

@@ -37,6 +37,11 @@ namespace Utilo.Addons.Record
         }
         public void Atualizar() { while (Montar()) { } foreach (var b in _blocos) b.Atualizar(); }
         public void Medir() { foreach (var b in _blocos) b.Medir(); }
+        /// <summary>Rola até um dos cartões, depois que a página estiver medida.</summary>
+        public void Mostrar(int cartao) => Tela.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (cartao < _blocos.Count) Tela.ScrollToVerticalOffset(_blocos[cartao].Cartao.TranslatePoint(default, _cartoes).Y);
+        });
     }
 
     /// <summary>As peças do Utilo Record que as outras telas não têm.</summary>
@@ -84,6 +89,10 @@ namespace Utilo.Addons.Record
             g.Margin = new Thickness(0, 4, 0, 0); linha = g;
             return c;
         }
+
+        /// <summary>O ícone de gravador: a mesma opção no modo simples e em Captura, Imagem.</summary>
+        public static CheckBox IconeDeGravador(out FrameworkElement linha) => Chave("Mostrar ícone de gravador", x => Escolhas.Mudar(a => a.IconeDeGravador = x), out linha, Info("Ícone de gravador",
+            "Um sinal pequeno no canto de cima da imagem, à direita, diz o que o gravador está fazendo.", "Quadrado azul: pronto para gravar", "Círculo vermelho: gravando", "Duas barras cinza: em pausa"));
 
         /// <summary>Põe um "i" ao lado do nome de uma barra feita por Peca.Barra.</summary>
         public static void Explicar(FrameworkElement caixa, FrameworkElement info)

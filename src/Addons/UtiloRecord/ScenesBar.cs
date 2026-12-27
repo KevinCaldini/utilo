@@ -29,13 +29,15 @@ namespace Utilo.Addons.Record
 
             var titulo = Peca.Titulo("Cenas"); titulo.FontSize = 13.5; titulo.Margin = new Thickness(6, 0, 8, 0); titulo.VerticalAlignment = VerticalAlignment.Center;
             var antes = Seta(Icone.Antes, "Cena anterior", "cenaantes", -1); var depois = Seta(Icone.Depois, "Próxima cena", "cena", 1);
-            _restaurar = Kit.Botao("BotaoTexto", Kit.Meio("Restaurar prontas"), "Traz de volta as cenas prontas que você excluiu daqui", Cenas.Restaurar); _restaurar.Height = 32; _restaurar.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
+            // só ícones: o nome e o que cada um faz ficam na dica
+            Button Um(string estilo, string glifo, Action faz) { var b = Kit.Botao(estilo, Kit.Glifo(glifo, 14), null, faz); b.Width = b.Height = 32; b.Padding = default; b.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); return b; }
+            _restaurar = Um("BotaoQuadrado", Icone.Redefinir, Cenas.Restaurar); _restaurar.Margin = new Thickness(0, 0, Tokens.Respiro, 0); Kit.Dica(_restaurar, "Restaurar prontas", "Traz de volta as cenas prontas que você excluiu daqui.");
             _vista = Vistas();
-            _editar = Kit.Botao("BotaoDoCabecalho", null, null, () => Editar(!_painel.Edita)); _editar.Height = 32; _editar.MinWidth = 96; _editar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var nova = Kit.Botao("BotaoNovo", Peca.ComIcone(Icone.Mais, "Nova cena", 12), null, () => _v.NovaCena()); nova.Height = 32; nova.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            Kit.Dica(nova, "Nova cena", "Salva o arranjo de agora numa cena nova: a fonte, o lugar da tela, o da webcam, o fundo e os efeitos. Depois é só mudar o que quiser nela.");
+            _editar = Um("BotaoQuadrado", Icone.Lapis, () => Editar(!_painel.Edita));
+            var atalhos = Um("BotaoQuadrado", "\uE765", _v.AbrirAtalhos); Kit.Dica(atalhos, "Definir atalhos", "Configure atalhos globais de gravação, cenas e webcam.");
+            var nova = Um("BotaoNovo", Icone.Mais, () => _v.NovaCena()); Kit.Dica(nova, "Nova cena", "Cria uma nova cena personalizada, começando do arranjo de agora.");
             var topo = Kit.Colunas("*", "Auto"); topo.Height = 32; topo.Margin = new Thickness(Tokens.Respiro - 1);
-            topo.Children.Add(Kit.Fila(titulo, antes, depois)); var direita = Kit.Fila(_restaurar, _vista, _editar, nova); topo.Children.Add(Kit.Em(direita, 1));
+            topo.Children.Add(Kit.Fila(titulo, antes, depois)); var direita = Kit.Fila(_restaurar, _vista, _editar, atalhos, nova); topo.Children.Add(Kit.Em(direita, 1));
 
             _painel = new PainelDeCenas(v) { Margin = new Thickness(Tokens.Respiro - 1, 0, Tokens.Respiro - 1, Tokens.Respiro - 1) }; _rola = Peca.Rolagem(_painel); _painel.Rola = _rola;
             _completo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _completo.RowDefinitions.Add(new RowDefinition());
@@ -56,14 +58,14 @@ namespace Utilo.Addons.Record
         {
             static FrameworkElement Desenho(string d) => Pecas.DaCorDoTexto(new System.Windows.Shapes.Path { Data = Geometry.Parse(d), Width = 14, Height = 12 });
             var g = new UniformGrid { Rows = 1 };
-            foreach (var (id, nome, d) in new[]
+            foreach (var (id, nome, texto, d) in new[]
             {
-                ("pilulas", "Pílulas", "M1.5,1 H6 A1.5,1.5 0 0 1 6,5 H1.5 A1.5,1.5 0 0 1 1.5,1 Z M9,1 H12.5 A1.5,1.5 0 0 1 12.5,5 H9 A1.5,1.5 0 0 1 9,1 Z M1.5,7 H9 A1.5,1.5 0 0 1 9,11 H1.5 A1.5,1.5 0 0 1 1.5,7 Z"),
-                ("grade", "Grade", "M1,0.5 H6 V5.2 H1 Z M8,0.5 H13 V5.2 H8 Z M1,6.8 H6 V11.5 H1 Z M8,6.8 H13 V11.5 H8 Z"),
-                ("lista", "Lista", "M0.5,1.2 H2.5 V2.8 H0.5 Z M4.5,1.2 H13.5 V2.8 H4.5 Z M0.5,5.2 H2.5 V6.8 H0.5 Z M4.5,5.2 H13.5 V6.8 H4.5 Z M0.5,9.2 H2.5 V10.8 H0.5 Z M4.5,9.2 H13.5 V10.8 H4.5 Z"),
+                ("pilulas", "Pílulas", "Só o ícone e o nome de cada cena.", "M1.5,1 H6 A1.5,1.5 0 0 1 6,5 H1.5 A1.5,1.5 0 0 1 1.5,1 Z M9,1 H12.5 A1.5,1.5 0 0 1 12.5,5 H9 A1.5,1.5 0 0 1 9,1 Z M1.5,7 H9 A1.5,1.5 0 0 1 9,11 H1.5 A1.5,1.5 0 0 1 1.5,7 Z"),
+                ("grade", "Grade", "Cartões que mostram também o que cada cena grava.", "M1,0.5 H6 V5.2 H1 Z M8,0.5 H13 V5.2 H8 Z M1,6.8 H6 V11.5 H1 Z M8,6.8 H13 V11.5 H8 Z"),
+                ("lista", "Lista", "Uma cena por linha, com o atalho e as ações dela.", "M0.5,1.2 H2.5 V2.8 H0.5 Z M4.5,1.2 H13.5 V2.8 H4.5 Z M0.5,5.2 H2.5 V6.8 H0.5 Z M4.5,5.2 H13.5 V6.8 H4.5 Z M0.5,9.2 H2.5 V10.8 H0.5 Z M4.5,9.2 H13.5 V10.8 H4.5 Z"),
             })
             {
-                var r = Kit.Estilo(new RadioButton { Content = Desenho(d), GroupName = "Record.Vista", Tag = id, ToolTip = nome, Margin = new Thickness(0, 1, 0, 1) }, "Parte");
+                var r = Kit.Estilo(new RadioButton { Content = Desenho(d), GroupName = "Record.Vista", Tag = id, Margin = new Thickness(0, 1, 0, 1) }, "Parte"); Kit.Dica(r, nome, texto);
                 // só muda o que se vê aqui: o motor não precisa saber
                 r.Click += (_, __) => { Escolhas.A.VistaDasCenas = id; Escolhas.Guardar(); Escolhas.Avisar(); }; g.Children.Add(r);
             }
@@ -74,8 +76,8 @@ namespace Utilo.Addons.Record
         /// <summary>Editar: as ações aparecem em cada cena, e arrastar muda a ordem.</summary>
         public void Editar(bool sim)
         {
-            _painel.Edita = sim; _editar.Content = sim ? Peca.ComIcone("\uE73E", "Concluir", 13) : Peca.ComIcone(Icone.Lapis, "Editar", 13); ((FrameworkElement)_editar.Content).HorizontalAlignment = HorizontalAlignment.Center;
-            Kit.Dica(_editar, sim ? "Concluir" : "Editar cenas", sim ? "Guarda a ordem e esconde as ações." : "Arraste as cenas para mudar a ordem, ou renomeie, duplique e exclua cada uma.");
+            _painel.Edita = sim; _editar.Content = Kit.Glifo(sim ? "\uE73E" : Icone.Lapis, 14);
+            Kit.Dica(_editar, sim ? "Concluir" : "Editar cenas", sim ? "Guarda a ordem e esconde as opções de edição." : "Ativa a reorganização por arraste e as opções de edição.");
             Atualizar();
         }
 

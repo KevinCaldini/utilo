@@ -175,10 +175,10 @@ namespace Utilo.Addons.Record
         }
     }
 
-    /// <summary>O cursor, os cliques, o zoom e o ponto de gravação. A mesma peça no modo simples e dentro de cada cena.</summary>
+    /// <summary>O cursor, os cliques e o zoom. A mesma peça no modo simples e dentro de cada cena.</summary>
     sealed class ParteDosEfeitos : StackPanel
     {
-        readonly bool _soEsta; readonly CheckBox _cursor, _cliques, _zoom, _ponto; readonly FrameworkElement _daTela, _caixa; readonly Slider _forca;
+        readonly bool _soEsta; readonly CheckBox _cursor, _cliques, _zoom; readonly FrameworkElement _daTela, _caixa; readonly Slider _forca;
 
         /// <param name="soEsta">Muda só a cena de agora e mostra também a intensidade do zoom; senão, vale para as três prontas juntas.</param>
         public ParteDosEfeitos(bool soEsta)
@@ -188,13 +188,12 @@ namespace Utilo.Addons.Record
             _cliques = Pecas.Chave("Efeito de clique", x => Cenas.Efeito(c => c.DestacarCliques = x, _soEsta), out var l2, Pecas.Info("Efeito de clique", "Uma onda azul aparece no vídeo em cada ponto em que você clica."));
             _zoom = Pecas.Chave("Zoom no clique", x => Cenas.Efeito(c => c.ZoomNoClique = x, _soEsta), out var l3, Pecas.Info("Zoom no clique", "A imagem se aproxima do ponto em que você clica e volta sozinha quando os cliques param."));
             _forca = Peca.Barra("Intensidade do zoom", 120, 300, x => Cenas.Efeito(c => c.ZoomForca = Math.Round(x / 10) / 10, _soEsta, false), out _caixa, x => (Math.Round(x / 10) / 10).ToString("0.0") + "x"); _caixa.Margin = new Thickness(0, 6, 0, 4);
-            _ponto = Pecas.Chave("Mostrar ponto de gravação", x => Cenas.Efeito(c => c.PontoDeGravacao = x, _soEsta), out var l4, Pecas.Info("Ponto de gravação", "Um ponto vermelho pequeno fica no canto de cima do vídeo, à direita. Só aparece enquanto está gravando."));
-            _daTela = Pecas.Grupo(l1, l2, l3, _caixa); Children.Add(_daTela); Children.Add(l4);
+            _daTela = Pecas.Grupo(l1, l2, l3, _caixa); Children.Add(_daTela);
         }
 
         public void Atualizar()
         {
-            var c = Escolhas.A.Atual; _cursor.IsChecked = c.DestacarCursor; _cliques.IsChecked = c.DestacarCliques; _zoom.IsChecked = c.ZoomNoClique; _ponto.IsChecked = c.PontoDeGravacao;
+            var c = Escolhas.A.Atual; _cursor.IsChecked = c.DestacarCursor; _cliques.IsChecked = c.DestacarCliques; _zoom.IsChecked = c.ZoomNoClique;
             // numa cena só com a webcam não há cursor nem clique para mostrar
             _daTela.Visibility = Peca.Se(!_soEsta || c.Tela); _caixa.Visibility = Peca.Se(_soEsta && c.ZoomNoClique); if (!_forca.IsMouseCaptureWithin) Peca.Por(_forca, c.ZoomForca * 100);
         }
@@ -203,8 +202,8 @@ namespace Utilo.Addons.Record
     /// <summary>Os efeitos no modo simples, iguais nas três cenas prontas.</summary>
     sealed class BlocoDosEfeitos : Bloco
     {
-        readonly ParteDosEfeitos _efeitos = new(false);
-        public BlocoDosEfeitos() => Cartao = Peca.Cartao(Peca.Titulo("Efeitos rápidos"), _efeitos);
-        public override void Atualizar() => _efeitos.Atualizar();
+        readonly ParteDosEfeitos _efeitos = new(false); readonly CheckBox _icone;
+        public BlocoDosEfeitos() { _icone = Pecas.IconeDeGravador(out var l); Cartao = Peca.Cartao(Peca.Titulo("Efeitos rápidos"), _efeitos, l); }
+        public override void Atualizar() { _efeitos.Atualizar(); _icone.IsChecked = A.IconeDeGravador; }
     }
 }

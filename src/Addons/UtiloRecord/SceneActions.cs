@@ -69,10 +69,20 @@ namespace Utilo.Addons.Record
         /// <summary>Ligar leva a uma cena que mostra a webcam; desligar sai da que só tem ela.</summary>
         public static void LigarWebcam(bool sim) => Escolhas.Mudar(a =>
         {
-            a.WebcamLigada = sim;
+            a.WebcamLigada = sim; a.CamOculta = false;
             if (sim && !a.Atual.Cam) { _anterior = a.CenaAtual; a.CenaAtual = Parecida(a, "ambas", c => c.Cam); }
             else if (!sim && !a.Atual.Tela) { _anterior = a.CenaAtual; a.CenaAtual = Parecida(a, "tela", c => c.Tela); }
         });
+
+        /// <summary>
+        /// O atalho: tira a webcam da imagem, com a máscara e a moldura, ou a traz de volta. A cena continua a mesma e a câmera continua aberta, então ela volta na hora, também no meio
+        /// de uma gravação. Se a cena de agora não a mostra, vale o mesmo que ligar no painel.
+        /// </summary>
+        public static void AlternarWebcam()
+        {
+            var a = Escolhas.A; if (!a.WebcamLigada || !a.Atual.Cam) { LigarWebcam(true); return; }
+            Escolhas.Mudar(x => x.CamOculta = !x.CamOculta);
+        }
 
         /// <summary>
         /// Muda de onde vem a imagem. As três cenas prontas são arranjos da mesma gravação e mudam juntas; "só esta" (na aba Cenas) muda uma só, e uma cena da
@@ -83,7 +93,7 @@ namespace Utilo.Addons.Record
             foreach (var c in soEsta || !a.Atual.Pronta ? new[] { a.Atual } : a.Cenas.Where(c => c.Pronta).ToArray()) como(c.Fonte);
         });
 
-        /// <summary>Os efeitos (cursor, cliques, zoom e ponto): no modo simples, das três prontas; na aba Cenas, só da cena escolhida.</summary>
+        /// <summary>Os efeitos (cursor, cliques e zoom): no modo simples, das três prontas; na aba Cenas, só da cena escolhida.</summary>
         public static void Efeito(Action<Cena> como, bool soEsta, bool avisa = true) => Escolhas.Mudar(a =>
         {
             foreach (var c in soEsta || !a.Atual.Pronta ? new[] { a.Atual } : a.Cenas.Where(c => c.Pronta).ToArray()) como(c);

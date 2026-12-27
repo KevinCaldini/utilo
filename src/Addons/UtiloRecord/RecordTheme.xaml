@@ -49,7 +49,30 @@
     </Style>
 
     <!-- criar algo (Nova cena, Salvar cor): o azul de leve no fundo, para se destacar dos outros sem competir com o botão de gravar -->
+    <!-- botão só com o ícone, na altura dos outros do cabeçalho das cenas -->
+    <Style x:Key="BotaoQuadrado" TargetType="Button">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="BotaoNovo" TargetType="Button">
+        <Setter Property="Padding" Value="10,0,12,0"/>
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -59,7 +82,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#2B4CC2FF" BorderBrush="#4D4CC2FF" BorderThickness="1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,12,0"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                     </u:HoverBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#474CC2FF"/></Trigger>

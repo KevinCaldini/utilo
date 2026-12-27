@@ -29,7 +29,7 @@ namespace Utilo.Addons.Record
     sealed class BlocoDaImagem : Bloco
     {
         static readonly int[] Alturas = { 0, 2160, 1440, 1080, 720, 480 };
-        readonly Button _alto; readonly TextBlock _limite = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Tag = "atencao", Margin = new Thickness(0, 8, 0, 0) }, "Aviso"); readonly Border _fps, _metodo; readonly CheckBox _cursor, _esconder;
+        readonly Button _alto; readonly TextBlock _limite = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Tag = "atencao", Margin = new Thickness(0, 8, 0, 0) }, "Aviso"); readonly Border _fps, _metodo; readonly CheckBox _cursor, _icone, _esconder;
 
         public BlocoDaImagem(UtiloRecordView v)
         {
@@ -37,11 +37,12 @@ namespace Utilo.Addons.Record
             _fps = Pecas.Partes<int>("Fps", 4, x => Manual.Mudar(a => a.Fps = x), (24, "24"), (30, "30"), (60, "60"), (120, "120"));
             _metodo = Pecas.Partes<string>("Metodo", 3, x => Escolhas.Mudar(a => a.Metodo = x), ("auto", "Automático"), ("wgc", "WGC"), ("dxgi", "DXGI"));
             _cursor = Pecas.Chave("Mostrar o cursor", x => Escolhas.Mudar(a => a.Cursor = x), out var l1, Pecas.Info("Mostrar o cursor", "Desligado, a seta do mouse não aparece no vídeo. Você continua vendo a sua normalmente.")); l1.Margin = new Thickness(0, 10, 0, 0);
+            _icone = Pecas.IconeDeGravador(out var l3);
             _esconder = Pecas.Chave("Esconder esta janela na gravação", x => { Escolhas.Mudar(a => a.Esconder = x); v.Esconder(); }, out var l2, Pecas.Info("Esconder esta janela", "Você continua vendo o Utilo Record na sua tela, mas ele não aparece no vídeo."));
             Cartao = Peca.Cartao(Peca.Titulo("Imagem"),
                 Pecas.Campo("Resolução", Pecas.Grupo(_alto, _limite), Pecas.Info("Resolução", "Você pode gravar em 2K ou 4K mesmo com um monitor 1080p. Nesse caso a imagem é ampliada (upscaling), sem esticar nem cortar.\n\nVale a pena para o YouTube, que guarda vídeos em 2K e 4K com mais qualidade: a imagem fica mais nítida depois do envio. Em troca, exige mais da placa de vídeo e do processador, e o arquivo fica maior.\n\nEm Original, o vídeo sai do tamanho da tela, janela ou região."), true),
                 Pecas.Campo("Quadros por segundo", _fps, Pecas.Info("Quadros por segundo", "60 deixa o movimento liso. 30 basta para aulas e ocupa menos espaço. 120 só vale a pena em monitores rápidos.")),
-                Pecas.Campo("Método de captura", _metodo, Pecas.Info("Método de captura", "Automático usa a captura do Windows (WGC) e passa para a DXGI se ela falhar. Troque só se a prévia ficar preta ou travar. Uma janela é sempre gravada pela WGC.")), l1, l2);
+                Pecas.Campo("Método de captura", _metodo, Pecas.Info("Método de captura", "Automático usa a captura do Windows (WGC) e passa para a DXGI se ela falhar. Troque só se a prévia ficar preta ou travar. Uma janela é sempre gravada pela WGC.")), l1, l3, l2);
         }
 
         /// <summary>A escolha que dá este vídeo: uma das alturas da lista, se a imagem diminui, ou 0, que é o tamanho original.</summary>
@@ -60,7 +61,7 @@ namespace Utilo.Addons.Record
         {
             var p = Nomes.Plano(A); Pecas.Por(_alto, $"{Nome(Agora)} · {p.Largura} × {p.Altura}");
             _limite.Text = Motor.Maquina != null && Agora > p.Linhas ? $"Este PC só grava até {p.Linhas}p. O vídeo sai nesse tamanho." : Agora >= 1440 && p.Com is { Marca: "software" } ? "Sem uma placa de vídeo que grave, este tamanho pesa bastante no processador." : ""; _limite.Visibility = Peca.Se(_limite.Text.Length > 0);
-            Peca.Marcar(_fps, A.Qualidade == "manual" ? A.Fps : p.Fps); Peca.Marcar(_metodo, A.Metodo); _cursor.IsChecked = A.Cursor; _esconder.IsChecked = A.Esconder;
+            Peca.Marcar(_fps, A.Qualidade == "manual" ? A.Fps : p.Fps); Peca.Marcar(_metodo, A.Metodo); _cursor.IsChecked = A.Cursor; _icone.IsChecked = A.IconeDeGravador; _esconder.IsChecked = A.Esconder;
         }
     }
 

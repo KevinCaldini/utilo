@@ -11,7 +11,7 @@ namespace Utilo.Addons.Record
     /// </summary>
     public sealed class Ajustes
     {
-        public const int VersaoAtual = 3;
+        public const int VersaoAtual = 4;
         /// <summary>Um arquivo sem este número é da versão 1.</summary>
         public int Versao { get; set; } = 1;
 
@@ -21,6 +21,8 @@ namespace Utilo.Addons.Record
         /// <summary>"auto", "wgc" ou "dxgi".</summary>
         public string Metodo { get; set; } = "auto";
         public bool Cursor { get; set; } = true;
+        /// <summary>O estado do gravador no canto de cima da imagem, à direita: quadrado azul parado, círculo vermelho gravando, duas barras cinza em pausa. No vídeo só entra o vermelho.</summary>
+        public bool IconeDeGravador { get; set; }
         /// <summary>A janela do Utilo Record não sai na gravação.</summary>
         public bool Esconder { get; set; } = true;
 
@@ -65,6 +67,13 @@ namespace Utilo.Addons.Record
 
         // ---- webcam, cenas e camadas ----
         public bool WebcamLigada { get; set; }
+        /// <summary>
+        /// Ligada, mas fora da imagem, com a máscara e a moldura dela: o que o atalho faz. A câmera continua aberta, porque abri-la de novo leva segundos. Só vale até o Utilo
+        /// fechar.
+        /// </summary>
+        public bool CamOculta { get; set; }
+        /// <summary>A webcam pode aparecer na imagem: ligada e não escondida.</summary>
+        [JsonIgnore] public bool CamNoAr => WebcamLigada && !CamOculta;
         /// <summary>O nome no Windows; nulo: a primeira.</summary>
         public string Webcam { get; set; }
         public bool Espelhar { get; set; } = true;
@@ -152,9 +161,12 @@ namespace Utilo.Addons.Record
         /// </summary>
         void MigrarEfeitos()
         {
-            foreach (var c in Cenas) (c.DestacarCursor, c.DestacarCliques, c.PontoDeGravacao, c.ZoomNoClique, c.ZoomForca) = (CursorV2 ?? false, CliquesV2 ?? false, PontoV2 ?? false, ZoomV2 ?? false, ForcaV2 ?? 1.6);
+            foreach (var c in Cenas) (c.DestacarCursor, c.DestacarCliques, c.PontoV3, c.ZoomNoClique, c.ZoomForca) = (CursorV2 ?? false, CliquesV2 ?? false, PontoV2, ZoomV2 ?? false, ForcaV2 ?? 1.6);
             CursorV2 = CliquesV2 = PontoV2 = ZoomV2 = null; ForcaV2 = null; Kbps = 0;
         }
+
+        /// <summary>Da versão 3 para a 4: o ponto de gravação de cada cena dá lugar ao ícone de gravador, um só para todas. Quem tinha o ponto em alguma cena fica com o ícone.</summary>
+        void MigrarPonto() { IconeDeGravador = Cenas.Any(c => c.PontoV3 == true); foreach (var c in Cenas) c.PontoV3 = null; }
 
         /// <summary>Da versão 1 para a 2: o que era de todas as cenas passa a ser de cada uma. Quem já usava não vê diferença nenhuma.</summary>
         void Migrar()
@@ -195,6 +207,7 @@ namespace Utilo.Addons.Record
             foreach (var p in Cena.Prontas().Reverse()) if (Cenas.All(c => c.Id != p.Id)) Cenas.Insert(0, p);
             if (Versao < 2) Migrar();
             if (Versao < 3) MigrarEfeitos();
+            if (Versao < 4) MigrarPonto();
             Versao = VersaoAtual;
             foreach (var c in Cenas) c.Conferir();
             foreach (var c in Camadas) c.Conferir();
@@ -277,11 +290,11 @@ namespace Utilo.Addons.Record
         // ---- efeitos ----
         public bool DestacarCursor { get; set; }
         public bool DestacarCliques { get; set; }
-        /// <summary>Um ponto vermelho no canto do vídeo, só enquanto grava.</summary>
-        public bool PontoDeGravacao { get; set; }
         public bool ZoomNoClique { get; set; }
         /// <summary>Quantas vezes a imagem aumenta (1,2 a 3).</summary>
         public double ZoomForca { get; set; } = 1.6;
+        /// <summary>Só para ler os arquivos da versão 3, em que o ponto de gravação era de cada cena.</summary>
+        [JsonPropertyName("PontoDeGravacao"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PontoV3 { get; set; }
 
         /// <summary>Uma das três prontas que a pessoa excluiu do Modo avançado. No modo simples ela continua, e dá para trazer de volta.</summary>
         public bool Escondida { get; set; }

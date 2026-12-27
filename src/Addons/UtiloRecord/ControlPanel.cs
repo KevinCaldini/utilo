@@ -17,7 +17,7 @@ namespace Utilo.Addons.Record
     sealed class PainelDeControle : Grid
     {
         static readonly (string Glifo, string Nome)[] Nome = { ("\uE7F4", "Captura"), ("\uE714", "Vídeo"), (Icone.Som, "Áudio"), ("\uE81E", "Cenas"), ("\uE74E", "Saída") };
-        public const int AbaDeCenas = 3;
+        public const int AbaDeCenas = 3, AbaDeSaida = 4;
         readonly UtiloRecordView _v; readonly Folhas _folhas = new(); readonly Border _trilho; readonly Grid _beira = new() { ClipToBounds = true }; readonly StackPanel _titulo; readonly RadioButton[] _botoes = new RadioButton[5];
         readonly Pagina[] _avancadas; readonly Pagina _comum; BlocoDaCena _cena; Pagina _atual; double _largura = -1;
         readonly Button _gravar; readonly Grid _andando; readonly Button _pausar;
@@ -98,6 +98,9 @@ namespace Utilo.Addons.Record
         }
 
         public void Aba(int i) { if (!Escolhas.A.Avancado) return; Escolhas.A.Aba = i; Escolhas.Guardar(); Modo(); }
+
+        /// <summary>A aba Saída, já rolada até os atalhos, o último cartão dela.</summary>
+        public void AbrirAtalhos() { Aba(AbaDeSaida); _avancadas[AbaDeSaida].Mostrar(2); }
 
         /// <summary>Uma cena nova: o cursor já fica no nome dela.</summary>
         public void Nomear() { _atual.Tela.ScrollToTop(); _cena?.Nomear(); }

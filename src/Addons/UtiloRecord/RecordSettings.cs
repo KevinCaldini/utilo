@@ -29,6 +29,7 @@ namespace Utilo.Addons.Record
             A = (Disk.Load<Ajustes>(Arquivo) ?? new Ajustes()).Conferir();
             // o número de uma janela só vale enquanto o programa dela está aberto: na próxima abertura ela é achada de novo
             foreach (var c in A.Cenas) c.Fonte.Janela = 0;
+            A.CamOculta = false;
         }
 
         /// <param name="avisa">Falso no meio de um arraste: o motor e o disco acompanham, e a tela só se refaz no fim.</param>

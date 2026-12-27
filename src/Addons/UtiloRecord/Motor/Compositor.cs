@@ -7,6 +7,9 @@ using Vortice.DXGI;
 
 namespace Utilo.Addons.Record
 {
+    /// <summary>O que o ícone de gravador mostra.</summary>
+    enum Sinal { Nenhum, Pronto, Gravando, Pausado }
+
     /// <summary>
     /// Monta a imagem gravada: a tela (com zoom e cursor), a webcam na máscara, os desfoques, as imagens e os textos. Numa troca de cena desenha as
     /// duas e as mistura. A prévia, a foto e o vídeo saem sempre da mesma imagem.
@@ -32,6 +35,11 @@ namespace Utilo.Addons.Record
 
         /// <summary>A imagem é só para a prévia: a tela gravada é diminuída com a conta que deixa as letras mais nítidas.</summary>
         public bool ParaVer { get; set; }
+
+        /// <summary>Quanto da webcam se vê, de 0 a 1: ela, a máscara e a moldura somem e voltam juntas.</summary>
+        double _camSe, _andou;
+        /// <summary>A webcam acabou de sair da imagem. O vídeo começa um quadro-chave aqui: sem ele, o codificador do processador deixava riscos da moldura parados no lugar dela.</summary>
+        public bool CamSaiu { get; private set; }
 
         /// <summary>A cena que está saindo, enquanto a troca dura (nulo: nenhuma).</summary>
         public Cena Sai => _sai;
@@ -102,11 +110,14 @@ namespace Utilo.Addons.Record
         public bool Andar(Ajustes a, FontesDasCenas fontes, double agora, List<string> cameras)
         {
             Webcam(a, cameras, agora);
+            double era = _camSe, passo = (agora - _andou) / 0.18; _andou = agora;
+            _camSe = _camNome == null || _cam is not { Pronto: true } ? 0 : Math.Clamp(_camSe + (a.CamOculta ? -passo : passo), 0, 1);
+            CamSaiu = era > 0 && _camSe == 0;
             Molde(_camNome != null && a.Mascara == "arquivo" ? a.MascaraArquivo : null);
             var usadas = a.Camadas.Where(c => c.Tipo != "desfoque" && !string.IsNullOrEmpty(c.Arquivo)).Select(c => c.Arquivo).ToHashSet();
             foreach (var k in _imagens.Keys.Where(k => !usadas.Contains(k)).ToList()) { _imagens[k].Dispose(); _imagens.Remove(k); }
             _mouseEm = fontes.De(a, a.Atual); bool mexeu = _mouseEm != null && _mouse.Andar(a, _mouseEm, agora);
-            return mexeu || _sai != null || _cam is { TemNovo: true } || _moldura is { TemNovo: true } || _imagens.Values.Any(v => v.TemNovo);
+            return mexeu || _sai != null || _camSe != era || _camSe > 0 && (_cam is { TemNovo: true } || _moldura is { TemNovo: true }) || _imagens.Values.Any(v => v.TemNovo);
         }
 
         public void Desenhar(Ajustes a, FontesDasCenas fontes, double agora)
@@ -144,13 +155,48 @@ namespace Utilo.Addons.Record
             Imagem = _fim;
         }
 
-        /// <summary>O ponto de gravação: 10 x 10 pixels, a 24 de cima e da direita, num vídeo de até 1080 linhas. Em 2K e 4K ele cresce junto, para ser visto do mesmo tamanho.</summary>
-        public void Ponto()
+        // ---------------- o ícone de gravador ----------------
+
+        const double TrocaDoSinal = 0.18;
+        Sinal _sinal, _sinalAntes; double _sinalEm = -9;
+
+        /// <summary>O estado do gravador. Verdadeiro: o ícone está trocando de forma, e a prévia precisa andar.</summary>
+        public bool Sinalizar(Sinal s, double agora)
         {
-            float k = Math.Max(1, Math.Min(W, H) / 1080f), Lado = MathF.Round(10 * k), Margem = MathF.Round(24 * k);
-            if (W < Lado + Margem * 2 || H < Lado + Margem * 2) return;
-            _g.Alvo(Imagem.Alvo, W, H);
-            _g.Pintar("PsDisco", new Parametros { Ret = new((W - Margem - Lado) / W, Margem / H, Lado / W, Lado / H), Uv = Gpu.Inteiro, Tam = new(Lado, Lado, 1, 1), A = new(1, 0, 0, 0.5f), B = new(0.91f, 0.16f, 0.16f, 1) }, null, null, true);
+            if (s != _sinal) (_sinalAntes, _sinal, _sinalEm) = (_sinal, s, agora);
+            return agora - _sinalEm < TrocaDoSinal * 2;
+        }
+
+        /// <summary>O círculo vermelho, o único que entra no vídeo: já no primeiro quadro ele está inteiro.</summary>
+        public void SinalDoVideo() { if (_sinal == Sinal.Gravando) Desenhar(Imagem, Sinal.Gravando, 1); }
+
+        /// <summary>
+        /// Os três estados e a passagem de um para o outro, na imagem que vai para a tela, já no tamanho dela. Diminuído junto com o vídeo, o ícone teria uns 4 pixels ali e não se
+        /// veria.
+        /// </summary>
+        public void SinalDaPrevia(Textura alvo, double agora)
+        {
+            float t = (float)Math.Clamp((agora - _sinalEm) / TrocaDoSinal, 0, 1); t = 1 - (1 - t) * (1 - t);
+            if (t < 1) Desenhar(alvo, _sinalAntes, 1 - t);
+            Desenhar(alvo, _sinal, t);
+        }
+
+        /// <summary>10 x 10 pixels, a 24 de cima e da direita, numa imagem de até 1080 linhas. Em 2K e 4K ele cresce junto, para ser visto do mesmo tamanho.</summary>
+        void Desenhar(Textura alvo, Sinal s, float opaco)
+        {
+            int w = alvo.W, h = alvo.H; float k = Math.Max(1, Math.Min(w, h) / 1080f), lado = MathF.Round(10 * k), margem = MathF.Round(24 * k), x = w - margem - lado, y = margem;
+            if (s == Sinal.Nenhum || opaco <= 0 || w < lado + margem * 2 || h < lado + margem * 2) return;
+            _g.Alvo(alvo.Alvo, w, h);
+            void Peca(float px, float larga, float raio, Vector4 cor) =>
+                _g.Pintar("PsBloco", new Parametros { Ret = new(px / w, y / h, larga / w, lado / h), Uv = Gpu.Inteiro, Tam = new(larga, lado, 1, 1), A = new(opaco, 0, raio, 0), B = cor }, null, null, true);
+            switch (s)
+            {
+                case Sinal.Pronto: Peca(x, lado, lado * 0.2f, new(0, 0x78 / 255f, 0xD4 / 255f, 1)); break;
+                case Sinal.Gravando: Peca(x, lado, lado / 2, new(0xE8 / 255f, 0x11 / 255f, 0x23 / 255f, 1)); break;
+                case Sinal.Pausado:
+                    float barra = Math.Max(1, MathF.Round(lado * 0.35f)); var cinza = new Vector4(0x8A / 255f, 0x8A / 255f, 0x8A / 255f, 1);
+                    Peca(x, barra, barra * 0.25f, cinza); Peca(x + lado - barra, barra, barra * 0.25f, cinza); break;
+            }
         }
 
         Tela _mouseEm;
@@ -188,7 +234,7 @@ namespace Utilo.Addons.Record
                 if (dela) _mouse.Desenhar(_g, a, c, tela, r, W, H, agora);
             }
             TemCam = false;
-            if (c.Cam && a.WebcamLigada && _cam?.Da(_g, agora) is { } cam) { TemCam = true; Camera(a, c, cam, agora); }
+            if (c.Cam && a.WebcamLigada && _camSe > 0 && _cam?.Da(_g, agora) is { } cam) { TemCam = true; Camera(a, c, cam, agora); }
             foreach (var d in a.Camadas)
             {
                 if (d.Tipo == "desfoque" || !d.Visivel || c.Ocultas.Contains(d.Id) || string.IsNullOrEmpty(d.Arquivo)) continue;
@@ -219,10 +265,10 @@ namespace Utilo.Addons.Record
             }
             _g.Pintar("PsImagem", new Parametros
             {
-                Ret = r, Uv = uv, Tam = new((float)pw, (float)ph, cam.W, cam.H), A = new(1, forma, (float)raio, dela && _contorno != null ? 1 : 0),
+                Ret = r, Uv = uv, Tam = new((float)pw, (float)ph, cam.W, cam.H), A = new((float)_camSe, forma, (float)raio, dela && _contorno != null ? 1 : 0),
                 B = azul ? new(0.298f, 0.761f, 1, 1) : new(1, 1, 1, 0.92f), C = new(contorno ? (float)Math.Max(2, H / 360.0) : 0, 0, 0, 0),
             }, cam.Le, dela ? _contorno?.Le : null, true);
-            if (mold != null) _g.Pintar("PsImagem", new Parametros { Ret = r, Uv = Gpu.Inteiro, Tam = new((float)pw, (float)ph, mold.W, mold.H), A = new(1, 0, 0, 0) }, mold.Le, null, true);
+            if (mold != null) _g.Pintar("PsImagem", new Parametros { Ret = r, Uv = Gpu.Inteiro, Tam = new((float)pw, (float)ph, mold.W, mold.H), A = new((float)_camSe, 0, 0, 0) }, mold.Le, null, true);
         }
 
         /// <summary>

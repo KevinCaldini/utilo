@@ -109,7 +109,7 @@ namespace Utilo.Addons.Record
             return r;
         }
 
-        static readonly string[] Programas = { "PsOpaca", "PsImagem", "PsBorrar", "PsDisco", "PsTroca", "PsY", "PsUV", "PsEixo" };
+        static readonly string[] Programas = { "PsOpaca", "PsImagem", "PsBorrar", "PsDisco", "PsBloco", "PsTroca", "PsY", "PsUV", "PsEixo" };
 
         /// <summary>Traduz todos os programas antes da hora: feito no meio de uma gravação, o primeiro uso de uma transição comeria quadros.</summary>
         public static void Aquecer() { try { Compilar("Vs", "vs_5_0"); foreach (var p in Programas) Compilar(p, "ps_5_0"); } catch (InvalidOperationException ex) { Fala.Falha("programas da placa", ex); } }

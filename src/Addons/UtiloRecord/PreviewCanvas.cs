@@ -148,7 +148,7 @@ namespace Utilo.Addons.Record
             var c = A.Atual; if (c == null) yield break;
             bool Mostra(Camada d) => d.Visivel && !c.Ocultas.Contains(d.Id);
             foreach (var d in Enumerable.Reverse(A.Camadas)) if (d.Tipo != "desfoque" && Mostra(d)) yield return new(d.Id, d, Onde(d));
-            if (c.Cam && A.WebcamLigada) yield return new(Cam, c, Onde(c), c.CamCheia);
+            if (c.Cam && A.CamNoAr) yield return new(Cam, c, Onde(c), c.CamCheia);
             if (!c.Tela) yield break;
             foreach (var d in Enumerable.Reverse(A.Camadas)) if (d.Tipo == "desfoque" && Mostra(d)) yield return new(d.Id, d, Onde(d));
             yield return new(Tela, c.LugarDaTela, Onde(c.LugarDaTela));
@@ -196,7 +196,7 @@ namespace Utilo.Addons.Record
 
         void Webcam()
         {
-            var c = A.Atual; bool falta = c is { Cam: true } && A.WebcamLigada && _tem && !Quadros.TemCam;
+            var c = A.Atual; bool falta = c is { Cam: true } && A.CamNoAr && _tem && !Quadros.TemCam;
             _lugarDaCam.Visibility = Peca.Se(falta); if (!falta) return;
             _textoDaCam.Text = Motor.Webcam.Length > 0 ? Motor.Webcam : Motor.Webcams is { Count: 0 } ? "Nenhuma webcam encontrada" : "Abrindo a webcam…";
             Por(_lugarDaCam, Em(Onde(c)));

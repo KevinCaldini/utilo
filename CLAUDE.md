@@ -538,7 +538,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Os dois modos** (`Palco`, em `Stage.cs`; `CartaoDasCenas`, em `ScenesBar.cs`): no simples, só as três cenas prontas numa barra em cima da prévia, sem Editar, Nova cena nem cena da pessoa. No Modo avançado a prévia sobe
   para o alto e o cartão Cenas desce e ocupa o resto da altura, numa animação só (320 ms). Durante ela não se pede ao motor outra medida de prévia (`Palco.Andando`). `Cenas.Modo` troca uma cena da pessoa pela pronta
   parecida ao desligar, e devolve ao ligar; gravando, não troca, e a webcam nunca acende por causa disso.
-- **Cartão Cenas** (`PainelDeCenas`, em `ScenesPanel.cs`): Pílulas (todas da largura do nome mais comprido), Grade e Lista (`Ajustes.VistaDasCenas`); nada passa da borda, o que não cabe desce. As ações são irmãs da área
+- **Cartão Cenas** (`PainelDeCenas`, em `ScenesPanel.cs`): Pílulas (todas da largura do nome mais comprido), Grade e Lista (`Ajustes.VistaDasCenas`); nada passa da borda, o que não cabe desce.
+  No cabeçalho só ícones, com o nome e o que fazem na dica: vistas, Editar (lápis), Definir atalhos (teclado, abre a aba Saída já nos atalhos) e Nova cena (+). As ações são irmãs da área
   clicável, nunca um botão dentro de outro. Arrastar para ordenar só em Editar. Clicar numa cena abre a aba Cenas. Excluir sempre pergunta (`QuestionDialog`): cena da pessoa acaba; uma das prontas só fica `Escondida` no
   Modo avançado, e volta em "Restaurar prontas". A última à vista não sai.
 - **Nada pesado no clique:** as páginas do Modo avançado são montadas um cartão por vez com a interface parada (`Adiantar`, `Pagina.Montar`) e ficam guardadas em `Folhas`; montadas no clique, prendiam o mouse por 300 ms. A
@@ -549,8 +550,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   texturas divididas entre os processos; uma linha própria as abre (D3D9Ex, `D3DImage`, `HostVisual`) e mostra no ritmo do monitor. A placa recusou: a mesma linha usa a memória dividida (`PelaMemoria`). O motor desenha quando a
   captura avisa (`Tela.Nova`) e pede ao Windows para não ser posto na economia de energia (`SemEconomia`). Escondida, a janela solta tudo. "Uso agora", nas Configurações, mostra por onde ela vem, quantas por segundo e o atraso.
   O `RenderTargetBitmap` não enxerga essa superfície: foto da janela em teste precisa pôr a imagem no `_fundo` da `Previa`.
-- **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, os **efeitos** (cursor, clique, zoom e ponto), a transição de entrada e o atalho global (`cena:<id>`). No modo simples os efeitos mudam nas três prontas juntas (`Cenas.Efeito`). As três prontas
-  mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 3 lê os arquivos da 1 e da 2 (`Migrar`, `MigrarEfeitos`).
+- **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, os **efeitos** (cursor, clique e zoom), a transição de entrada e o atalho global (`cena:<id>`). No modo simples os efeitos mudam nas três prontas juntas (`Cenas.Efeito`). As três prontas
+  mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 4 lê os arquivos da 1, da 2 e da 3 (`Migrar`, `MigrarEfeitos`, `MigrarPonto`).
   "Cena anterior" e "Próxima cena" seguem a ordem da tela (`Ajustes.AVista`).
 - **A webcam não fecha ao trocar de cena:** enquanto o interruptor está ligado e alguma cena a usa, a captura fica aberta (`Compositor`). Reabrir demora segundos e falha com o aparelho ainda ocupado. Só o interruptor liga e
   desliga (`Pecas.Chave`), nunca o clique no nome.
@@ -560,7 +561,12 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   é sempre o lado menor. `Kbps` 0 é a taxa automática, que acompanha tamanho e quadros por segundo.
 - **Transição Suave** (`PsTroca`): mistura, amacia, escurece um pouco e assenta. Só a mistura não se via entre cenas quase iguais.
 - **Cores de fundo** (`ParteDoFundo`, em `SceneBackground.cs`): oito prontas e a roda na ponta; as salvas (`CoresDeFundo`, até 18) na linha de baixo, nas mesmas colunas. A prévia acompanha a escolha, e nada fica guardado antes de "Salvar cor".
-- **Ponto de gravação:** 10 × 10 px, círculo, a 24 px de cima e da direita, só gravando; acima de 1080 linhas cresce junto com o vídeo. **Desfoque** é medido dentro da tela gravada e anda com ela.
+- **Ícone de gravador** (`Ajustes.IconeDeGravador`, um só para todas as cenas; o ponto por cena da versão 3 virou ele): 10 × 10 px, a 24 de cima e da direita, sem piscar. Quadrado azul parado, círculo vermelho
+  gravando, duas barras cinza em pausa. No vídeo só entra o vermelho (`SinalDoVideo`): parado não há vídeo, e a pausa não grava. A prévia recebe a imagem **antes** dele e desenha o seu por cima, já no tamanho da tela
+  (`SinalDaPrevia`); diminuído junto com o vídeo, ele teria 4 px. Acima de 1080 linhas cresce junto com o vídeo.
+- **Atalho da webcam** (`Cenas.AlternarWebcam`, `Ajustes.CamOculta`): esconde a imagem, a máscara e a moldura juntas (`Compositor._camSe`, 180 ms) e **não fecha a câmera nem troca de cena**: em "Só Cam" fica o fundo, nunca a tela.
+  Ao sumir, pede um quadro-chave (`CamSaiu`): sem ele, o codificador do processador deixava riscos da moldura no lugar. Não fica guardado entre uma abertura e outra. Quem desliga a câmera de verdade é o interruptor.
+- **Desfoque** é medido dentro da tela gravada e anda com ela.
 - **Dois processos:** a tela (`Utilo.Record.dll`) só mostra e pede; quem captura, mistura e grava é o `Utilo.Record.Motor.exe` (`Motor/`). Falha do driver de vídeo derruba só ele: a tela o reabre e recupera o arquivo que estava
   no meio. Conversa por linhas de JSON; a imagem da prévia e os níveis vêm por memória compartilhada (`Mural`, lida pelo `FrameReader`). A entrada fechada faz o motor terminar o arquivo e sair.
 - **Dormente:** o motor só existe com a janela à vista, gravando ou com o replay ligado, e acaba 8 s depois. Prévia, medidores e relógio só com a janela à vista (`UtiloRecordView.Olhar`). **Não** entra em `Dormentes`: os atalhos globais

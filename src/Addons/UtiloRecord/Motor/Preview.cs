@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Threading;
@@ -35,8 +36,9 @@ namespace Utilo.Addons.Record
         public bool Falta { get; private set; }
 
         /// <summary>Desenha a prévia no tamanho pedido. Quem a entrega é <see cref="Entregar"/>, um milésimo depois, sem prender o desenho.</summary>
-        public void Pedir(Gpu g, Textura im, int w, int h, bool placa, long quando)
+        public void Pedir(Gpu g, Compositor c, int w, int h, bool placa, double agora)
         {
+            var im = c.Imagem; long quando = Stopwatch.GetTimestamp();
             placa &= !g.PeloProcessador && !_recusou;
             if (_w != w || _h != h || _placa != placa || (placa ? _dividas[0] == null : _peq == null)) { Soltar(); (_w, _h, _placa) = (w, h, placa); if (placa) Dividir(g); }
             if (!_placa && _peq == null) { _peq = g.Nova(w, h); _lida = g.Leitura(w, h, Format.B8G8R8A8_UNorm); }
@@ -44,9 +46,9 @@ namespace Utilo.Addons.Record
             if (_placa)
             {
                 if (!Falta) _qual = Livre(Mural.NaPlaca);
-                g.Levar(im, _dividas[_qual]); g.Ctx.End(_fim);
+                g.Levar(im, _dividas[_qual]); c.SinalDaPrevia(_dividas[_qual], agora); g.Ctx.End(_fim);
             }
-            else { g.Levar(im, _peq); g.Ctx.CopyResource(_lida, _peq.Tex); }
+            else { g.Levar(im, _peq); c.SinalDaPrevia(_peq, agora); g.Ctx.CopyResource(_lida, _peq.Tex); }
             g.Ctx.Flush(); Falta = true; _quando = quando;
         }
 

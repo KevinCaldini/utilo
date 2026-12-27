@@ -36,7 +36,7 @@ namespace Utilo.Addons.Record
             _fonte = new SeletorDeFonte(v, true); _fonte.Margin = new Thickness(0, 6, 0, 4);
             _encher = Kit.Botao("BotaoLargo", Peca.ComIcone("\uE9A6", "Voltar a ocupar a imagem toda", 13), null, () => Escolhas.Mudar(a => a.Atual.LugarDaTela.Encher())); _encher.Margin = new Thickness(0, 4, 0, 4);
             _daTela = Pecas.Grupo(_fonte, _encher);
-            _cam = Pecas.Chave("Mostrar a webcam", x => Escolhas.Mudar(a => { a.Atual.Cam = x; if (x) a.WebcamLigada = true; else a.Atual.Tela = true; }), out _linhaCam, Pecas.Info("Mostrar a webcam", "Só diz se esta cena mostra a webcam. Ela continua ligada nas outras."));
+            _cam = Pecas.Chave("Mostrar a webcam", x => Escolhas.Mudar(a => { a.Atual.Cam = x; if (x) { a.WebcamLigada = true; a.CamOculta = false; } else a.Atual.Tela = true; }), out _linhaCam, Pecas.Info("Mostrar a webcam", "Só diz se esta cena mostra a webcam. Ela continua ligada nas outras."));
             _cheia = Pecas.Chave("Webcam na imagem inteira", x => Escolhas.Mudar(a =>
             {
                 var c = a.Atual; c.CamCheia = x; if (!x && c.W >= 0.99) { var m = a.Cenas.First(y => y.Id == "ambas"); (c.X, c.Y, c.W, c.H) = (m.X, m.Y, m.W, m.H); }

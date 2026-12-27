@@ -233,7 +233,7 @@ namespace Utilo.Addons.Record
             if (_pergunta != null) return;
             try
             {
-                var p = _pergunta = new QuestionDialog($"Excluir a cena \"{c.Nome}\"?", c.Pronta ? "Ela sai do Modo avançado e continua no modo simples. Para trazer de volta, clique em Editar e em Restaurar prontas." : "O arranjo, os efeitos e o atalho dela serão perdidos.", "Excluir");
+                var p = _pergunta = new QuestionDialog($"Excluir a cena \"{c.Nome}\"?", c.Pronta ? "Ela sai do Modo avançado e continua no modo simples. Para trazer de volta, clique no lápis e em Restaurar prontas." : "O arranjo, os efeitos e o atalho dela serão perdidos.", "Excluir");
                 _corpo.Children.Add(p); if (await p.Resultado != null) Cenas.Excluir(c);
             }
             catch (Exception ex) { Falha.Registrar(ex); }
@@ -243,8 +243,11 @@ namespace Utilo.Addons.Record
         /// <summary>Guarda o arranjo de agora numa cena nova e abre as opções dela, com o nome pronto para ser escrito.</summary>
         public void NovaCena() { Cenas.Nova(); EditarCena(); Atualizar(); _painel.Nomear(); }
 
+        /// <summary>Os atalhos globais, na aba Saída.</summary>
+        public void AbrirAtalhos() => _painel.AbrirAtalhos();
+
         /// <summary>Arrastar a imagem da webcam dentro da máscara. Se a cena não mostra a webcam, vai para uma que mostra.</summary>
-        public void EnquadrarWebcam() { if (!Escolhas.A.Atual.Cam) Cenas.LigarWebcam(true); _previa.Enquadrar(true); }
+        public void EnquadrarWebcam() { if (!Escolhas.A.Atual.Cam || !Escolhas.A.CamNoAr) Cenas.LigarWebcam(true); _previa.Enquadrar(true); }
 
         public void Dizer(string texto, bool problema = false, string acao = null, Action faz = null) => _recado.Dizer(texto, problema, acao, faz);
 
