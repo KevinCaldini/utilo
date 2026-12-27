@@ -92,7 +92,7 @@ namespace Utilo.Addons.Record
 
         /// <summary>O ícone de gravador: a mesma opção no modo simples e em Captura, Imagem.</summary>
         public static CheckBox IconeDeGravador(out FrameworkElement linha) => Chave("Mostrar ícone de gravador", x => Escolhas.Mudar(a => a.IconeDeGravador = x), out linha, Info("Ícone de gravador",
-            "Um sinal pequeno no canto de cima do seu monitor, à direita e por cima de tudo, também com esta janela fechada. No vídeo só aparece o círculo vermelho.", "Quadrado azul: pronto para gravar", "Círculo vermelho: gravando", "Duas barras cinza: em pausa"));
+            "Um sinal pequeno no canto de cima do seu monitor, à direita e por cima de tudo, enquanto o Utilo Record está aberto ou gravando. Só você o vê: ele não sai no vídeo.", "Quadrado azul: pronto para gravar", "Círculo vermelho: gravando", "Duas barras cinza: em pausa"));
 
         /// <summary>Põe um "i" ao lado do nome de uma barra feita por Peca.Barra.</summary>
         public static void Explicar(FrameworkElement caixa, FrameworkElement info)

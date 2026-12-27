@@ -36,7 +36,7 @@ namespace Utilo.Addons.Record
         public bool Falta { get; private set; }
 
         /// <summary>Desenha a prévia no tamanho pedido. Quem a entrega é <see cref="Entregar"/>, um milésimo depois, sem prender o desenho.</summary>
-        public void Pedir(Gpu g, Compositor c, int w, int h, bool placa, double agora)
+        public void Pedir(Gpu g, Compositor c, int w, int h, bool placa)
         {
             var im = c.Imagem; long quando = Stopwatch.GetTimestamp();
             placa &= !g.PeloProcessador && !_recusou;
@@ -46,9 +46,9 @@ namespace Utilo.Addons.Record
             if (_placa)
             {
                 if (!Falta) _qual = Livre(Mural.NaPlaca);
-                g.Levar(im, _dividas[_qual]); c.SinalDaPrevia(_dividas[_qual], agora); g.Ctx.End(_fim);
+                g.Levar(im, _dividas[_qual]); g.Ctx.End(_fim);
             }
-            else { g.Levar(im, _peq); c.SinalDaPrevia(_peq, agora); g.Ctx.CopyResource(_lida, _peq.Tex); }
+            else { g.Levar(im, _peq); g.Ctx.CopyResource(_lida, _peq.Tex); }
             g.Ctx.Flush(); Falta = true; _quando = quando;
         }
 

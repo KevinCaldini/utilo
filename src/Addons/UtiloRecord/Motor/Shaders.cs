@@ -117,9 +117,6 @@ float4 PsDisco(V i) : SV_Target
     return float4(B.rgb, a * A.x * B.a);
 }
 
-// o ícone de gravador: um retângulo de cantos redondos. A: x opacidade, z raio; B: cor
-float4 PsBloco(V i) : SV_Target { return float4(B.rgb, B.a * A.x * saturate(0.5 - Forma(i.l, Tam.xy, 2, A.z))); }
-
 // trocas de cena: T0 a que sai, T1 a que entra; A.x: andamento, A.y: qual, A.z: largura/altura
 float3 Vidro(Texture2D t, float2 uv, float r)
 {

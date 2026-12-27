@@ -8,7 +8,6 @@ using Vortice.DXGI;
 namespace Utilo.Addons.Record
 {
     /// <summary>O que o ícone de gravador mostra.</summary>
-    enum Sinal { Nenhum, Pronto, Gravando, Pausado }
 
     /// <summary>
     /// Monta a imagem gravada: a tela (com zoom e cursor), a webcam na máscara, os desfoques, as imagens e os textos. Numa troca de cena desenha as
@@ -153,50 +152,6 @@ namespace Utilo.Addons.Record
             int qual = cena.Transicao switch { "deslizar" => 1, "vidro" => 2, "zoom" => 3, _ => 0 };
             _g.Pintar("PsTroca", new Parametros { Ret = Gpu.Inteiro, Uv = Gpu.Inteiro, Tam = new(W, H, W, H), A = new((float)Math.Clamp(t, 0, 1), qual, (float)W / H, 0) }, _a.Le, _b.Le);
             Imagem = _fim;
-        }
-
-        // ---------------- o ícone de gravador ----------------
-
-        const double TrocaDoSinal = 0.18;
-        Sinal _sinal, _sinalAntes; double _sinalEm = -9;
-
-        /// <summary>O estado do gravador. Verdadeiro: o ícone está trocando de forma, e a prévia precisa andar.</summary>
-        public bool Sinalizar(Sinal s, double agora)
-        {
-            if (s != _sinal) (_sinalAntes, _sinal, _sinalEm) = (_sinal, s, agora);
-            return agora - _sinalEm < TrocaDoSinal * 2;
-        }
-
-        /// <summary>O círculo vermelho, o único que entra no vídeo: já no primeiro quadro ele está inteiro.</summary>
-        public void SinalDoVideo() { if (_sinal == Sinal.Gravando) Desenhar(Imagem, Sinal.Gravando, 1); }
-
-        /// <summary>
-        /// Os três estados e a passagem de um para o outro, na imagem que vai para a tela, já no tamanho dela. Diminuído junto com o vídeo, o ícone teria uns 4 pixels ali e não se
-        /// veria.
-        /// </summary>
-        public void SinalDaPrevia(Textura alvo, double agora)
-        {
-            float t = (float)Math.Clamp((agora - _sinalEm) / TrocaDoSinal, 0, 1); t = 1 - (1 - t) * (1 - t);
-            if (t < 1) Desenhar(alvo, _sinalAntes, 1 - t);
-            Desenhar(alvo, _sinal, t);
-        }
-
-        /// <summary>10 x 10 pixels, a 24 de cima e da direita, numa imagem de até 1080 linhas. Em 2K e 4K ele cresce junto, para ser visto do mesmo tamanho.</summary>
-        void Desenhar(Textura alvo, Sinal s, float opaco)
-        {
-            int w = alvo.W, h = alvo.H; float k = Math.Max(1, Math.Min(w, h) / 1080f), lado = MathF.Round(10 * k), margem = MathF.Round(24 * k), x = w - margem - lado, y = margem;
-            if (s == Sinal.Nenhum || opaco <= 0 || w < lado + margem * 2 || h < lado + margem * 2) return;
-            _g.Alvo(alvo.Alvo, w, h);
-            void Peca(float px, float larga, float raio, Vector4 cor) =>
-                _g.Pintar("PsBloco", new Parametros { Ret = new(px / w, y / h, larga / w, lado / h), Uv = Gpu.Inteiro, Tam = new(larga, lado, 1, 1), A = new(opaco, 0, raio, 0), B = cor }, null, null, true);
-            switch (s)
-            {
-                case Sinal.Pronto: Peca(x, lado, lado * 0.2f, new(0, 0x78 / 255f, 0xD4 / 255f, 1)); break;
-                case Sinal.Gravando: Peca(x, lado, lado / 2, new(0xE8 / 255f, 0x11 / 255f, 0x23 / 255f, 1)); break;
-                case Sinal.Pausado:
-                    float barra = Math.Max(1, MathF.Round(lado * 0.35f)); var cinza = new Vector4(0x8A / 255f, 0x8A / 255f, 0x8A / 255f, 1);
-                    Peca(x, barra, barra * 0.25f, cinza); Peca(x + lado - barra, barra, barra * 0.25f, cinza); break;
-            }
         }
 
         Tela _mouseEm;

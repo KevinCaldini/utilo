@@ -21,7 +21,7 @@ namespace Utilo.Addons.Record
         /// <summary>"auto", "wgc" ou "dxgi".</summary>
         public string Metodo { get; set; } = "auto";
         public bool Cursor { get; set; } = true;
-        /// <summary>O estado do gravador no canto de cima do monitor (IconeNaTela) e da prévia, à direita: quadrado azul parado, círculo vermelho gravando, duas barras cinza em pausa. No vídeo só entra o vermelho.</summary>
+        /// <summary>O estado do gravador no canto de cima do monitor (IconeNaTela), à direita: quadrado azul parado, círculo vermelho gravando, duas barras cinza em pausa. Só quem grava o vê: nem a prévia nem o vídeo o mostram.</summary>
         public bool IconeDeGravador { get; set; }
         /// <summary>A janela do Utilo Record não sai na gravação.</summary>
         public bool Esconder { get; set; } = true;

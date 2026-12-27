@@ -104,7 +104,7 @@ namespace Utilo.Addons.Record
             double k = Math.Min(1, Math.Min(w / LarguraMinima, h / AlturaMinima));
             if (k == 1) k = Math.Clamp(Math.Min(w / LarguraBoa, h / AlturaBoa), 1, 1.35);
             LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
-            _vista = true; Olhar();
+            _vista = IconeNaTela.Aberto = true; Olhar();
         }
 
         /// <summary>A janela sumiu: a prévia para, e o motor acaba se nada grava.</summary>
@@ -113,7 +113,7 @@ namespace Utilo.Addons.Record
             if (Trocando) return;
             Suspensa.Fechar(); MenuDeContexto.Fechar(); Gravador.Parar(); _pergunta?.Sair(null); if (_configuracoes.Aberta) Gaveta(false);
             if (_tutorial != null) { var t = _tutorial; _tutorial = null; t.Soltar(); _corpo.Children.Remove(t); }
-            _vista = false; Olhar();
+            _vista = IconeNaTela.Aberto = false; Olhar();
         }
 
         public void Minimizada(bool sim) { _minimizada = sim; Olhar(); }
@@ -138,7 +138,7 @@ namespace Utilo.Addons.Record
 
         public void Soltar()
         {
-            _vista = false; Olhar(); _tutorial?.Soltar(); _configuracoes.Soltar();
+            _vista = IconeNaTela.Aberto = false; Olhar(); _tutorial?.Soltar(); _configuracoes.Soltar();
             Escolhas.Mudou -= Refazer; Motor.Mudou -= Refazer; Motor.Recado -= Avisar;
         }
 

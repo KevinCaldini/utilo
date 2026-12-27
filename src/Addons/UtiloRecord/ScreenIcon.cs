@@ -15,8 +15,8 @@ namespace Utilo.Addons.Record
 {
     /// <summary>
     /// O ícone de gravador no monitor da pessoa, no canto de cima à direita, por cima de tudo: quadrado azul parado, círculo vermelho gravando, duas barras cinza em pausa. É uma
-    /// janela do tamanho dele, que não pega o mouse nem o foco e não sai na captura: o do vídeo é desenhado pelo motor. Vale também com o Utilo Record fechado, porque é aí que os
-    /// atalhos são usados. Desligado, não sobra janela nem gancho.
+    /// janela do tamanho dele, que não pega o mouse nem o foco e fica fora da captura: só quem grava o vê, e o motor nem sabe dele. Aparece com o Utilo Record aberto ou gravando. Fora
+    /// disso, ou desligado, não sobra janela nem gancho.
     /// </summary>
     static class IconeNaTela
     {
@@ -24,9 +24,12 @@ namespace Utilo.Addons.Record
         static readonly TimeSpan Troca = TimeSpan.FromMilliseconds(180);
 
         static HwndSource _janela; static (int X, int Y, int L) _lugar; static FrameworkElement[] _formas; static Fase _fase;
-        static IntPtr _gancho, _ganchoDoArraste; static bool _ligado, _pedido; static DispatcherTimer _ronda;
+        static IntPtr _gancho, _ganchoDoArraste; static bool _ligado, _pedido, _aberto; static DispatcherTimer _ronda;
         // o Windows guarda o endereço dela enquanto o gancho existe: não pode ser recolhida
         static readonly Aviso _aviso = (_, _, _, _, _, _, _) => { Pedir(); Rondar(); };
+
+        /// <summary>A janela do Utilo Record está aberta (minimizada também conta).</summary>
+        public static bool Aberto { set { if (_aberto == value) return; _aberto = value; Pedir(); } }
 
         public static void Start()
         {
@@ -52,7 +55,7 @@ namespace Utilo.Addons.Record
 
         static void Conferir()
         {
-            if (!_ligado || !Escolhas.A.IconeDeGravador) { Fechar(); return; }
+            if (!_ligado || !Escolhas.A.IconeDeGravador || !_aberto && Motor.Fase == Fase.Parado) { Fechar(); return; }
             var tela = Monitor(Escolhas.A.Fonte); var m = tela.Bounds;
             double k = PanelWindow.Scale(new PanelWindow.POINT { X = m.Left + m.Width / 2, Y = m.Top + m.Height / 2 });
             int lado = (int)Math.Round(Lado * k), margem = (int)Math.Round(Margem * k); var lugar = (m.Right - margem - lado, m.Top + margem, lado);
