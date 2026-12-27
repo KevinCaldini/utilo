@@ -531,8 +531,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 
 **Utilo Record** (`src/Addons/UtiloRecord`, `Utilo.Record.dll`, id `record`): grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a
 `InspectorDrawer` do Docs. Tudo no PC: sem internet (menos o x264, no clique) e sem administrador.
-- **Janela** (`UtiloRecordWindow`): 63 % da largura e 78,75 % da altura da área de trabalho (a do Utilo Sound mais 5 % em cada lado, porque o Kevin pediu), Mica, sem redimensionar. Barra de cima: **engrenagem primeiro**, Modo
-  avançado e Tutorial | nome | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Corpo em **65 e 35, nunca 70 e 30** (`UtiloRecordView`). À esquerda, o `Palco` (veja abaixo), com a prévia, as cenas e a barra com o
+- **Janela** (`UtiloRecordWindow`): 63 % da largura e 78,75 % da altura da área de trabalho (a do Utilo Sound mais 5 % em cada lado, porque o Kevin pediu), Mica, sem redimensionar. Barra de cima: **engrenagem primeiro** e Modo
+  avançado | nome | **Tutorial, Fixar, Soltar, Minimizar e Fechar**, com 2 px entre eles (o Kevin quis o Tutorial à direita, colado no Fixar; só aqui). Corpo em **65 e 35, nunca 70 e 30** (`UtiloRecordView`). À esquerda, o `Palco` (veja abaixo), com a prévia, as cenas e a barra com o
   tempo, Pausar, Parar e Foto no meio exato. À direita, o painel e, no Modo avançado, a **barra vertical de ícones** na beirada (`PainelDeControle`, `BotaoDoTrilho`), com o nome da aba na dica e o mesmo ícone ao lado do título. Nunca abas na
   horizontal. Trocar de aba desliza sempre da direita para a esquerda: `Folhas.Trocar` mede a página fora da vista e só depois anda. Medida já em movimento, ela parecia trocar num salto.
 - **Os dois modos** (`Palco`, em `Stage.cs`; `CartaoDasCenas`, em `ScenesBar.cs`): no simples, só as três cenas prontas numa barra em cima da prévia, sem Editar, Nova cena nem cena da pessoa. No Modo avançado a prévia sobe
@@ -542,8 +542,12 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   clicável, nunca um botão dentro de outro. Arrastar para ordenar só em Editar. Clicar numa cena abre a aba Cenas. Excluir sempre pergunta (`QuestionDialog`): cena da pessoa acaba; uma das prontas só fica `Escondida` no
   Modo avançado, e volta em "Restaurar prontas". A última à vista não sai.
 - **Nada pesado no clique:** as páginas do Modo avançado são montadas um cartão por vez com a interface parada (`Adiantar`, `Pagina.Montar`) e ficam guardadas em `Folhas`; montadas no clique, prendiam o mouse por 300 ms. A
-  lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora. A imagem da prévia só é copiada se o WPF não estiver usando a de antes (`TryLock(0)`): o `WritePixels` esperava e prendia os menus.
-- **Prévia sem atraso:** o motor avisa por um evento a cada imagem (`Mural.AvisoDeQuadro`, `Quadros.Chegou`), a 60 por segundo e só quando algo mudou. "Uso agora", nas Configurações, mostra o atraso medido.
+  lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora.- **Clique numa cena** (`PainelDeCenas`): o cartão prende o mouse ao apertar, para o arraste, e com o mouse preso `IsMouseOver` dos itens é **sempre falso**. Se o clique valeu, diz a posição do ponteiro
+  (`GetPosition` dentro do item), nunca `IsMouseOver`. Mexeu aqui: confira com um mouse de verdade nas três vistas; chamar o método direto não prova nada.
+- **Prévia** (`PreviewSurface.cs`, `Motor/Preview.cs`): nunca passa pela linha da interface. O motor desenha no **tamanho exato em pixels** da área (`Superficie`, até 4K), numa redução só e nítida (`PsEixo`), em 4
+  texturas divididas entre os processos; uma linha própria as abre (D3D9Ex, `D3DImage`, `HostVisual`) e mostra no ritmo do monitor. A placa recusou: a mesma linha usa a memória dividida (`PelaMemoria`). O motor desenha quando a
+  captura avisa (`Tela.Nova`) e pede ao Windows para não ser posto na economia de energia (`SemEconomia`). Escondida, a janela solta tudo. "Uso agora", nas Configurações, mostra por onde ela vem, quantas por segundo e o atraso.
+  O `RenderTargetBitmap` não enxerga essa superfície: foto da janela em teste precisa pôr a imagem no `_fundo` da `Previa`.
 - **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, os **efeitos** (cursor, clique, zoom e ponto), a transição de entrada e o atalho global (`cena:<id>`). No modo simples os efeitos mudam nas três prontas juntas (`Cenas.Efeito`). As três prontas
   mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 3 lê os arquivos da 1 e da 2 (`Migrar`, `MigrarEfeitos`).
   "Cena anterior" e "Próxima cena" seguem a ordem da tela (`Ajustes.AVista`).
@@ -569,6 +573,7 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **FFmpeg** (`terceiros/ffmpeg/baixar.sh`): versão fixa, LGPL, conferida por SHA-256, fora do Git. O x264 é GPL: nunca no pacote, só no clique (`X264Pack`), numa pasta à parte. Subiu a versão: troque os dois e o `FFmpeg.AutoGen`.
 - **A própria janela** não sai na gravação (`Janelas.Esconder`), nem o aviso curto (`ScreenToast`, `foraDaGravacao`).
 - **Teste sem gravar nada de ninguém:** `Fonte`, `Mic` e `Saida` em `"teste"` e `Webcam` em `"teste:<arquivo>"`.
+- **Ícone:** com o mouse em cima, no menu rápido, o ponto vermelho pulsa com um brilho leve e a lente cresce um pouco (`PontoNoIcone`, no Utilo); ao sair, assenta, e nenhuma animação fica ligada. Conta com a ordem das camadas do catálogo.
 - **Barra de tarefas:** identidade `Utilo.Record`, `--open-utilo-record` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js record src/Addons/UtiloRecord/Assets/utilo-record.ico`.
 
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
@@ -777,7 +782,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
-- **Docs, PDF, Fotos, RGB e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+- **Docs, PDF, Fotos, RGB, Record e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
   começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
 - Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
@@ -805,7 +810,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 | Tem Tutorial | Não tem, de propósito |
 |---|---|
-| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB, Utilo Record | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
 
 - **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
   mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.

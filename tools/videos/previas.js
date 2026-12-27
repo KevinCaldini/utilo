@@ -1,4 +1,4 @@
-// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB e Brilho e Tela). Não são os tutoriais: 10 s, sem som, uma ideia por trecho.
+// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB, Record e Brilho e Tela). Não são os tutoriais: 10 s, sem som, uma ideia por trecho.
 // Motor: tutorial-telas.js. Gravar: previas.sh, que também emenda o fim no começo.
 {
   const naFoto = (u, v) => [317 + 542 * u, 241.5 + 361.3 * v];
@@ -23,6 +23,14 @@
     { d: 3.5, tx: 'Um clique e o PC inteiro muda', s: [[0, 'v1', 1.3, 39], [1.3, 'v2', 2.2, 66]], foco: [[0, [76, 84, 1184, 640]]], m: [[0, [1000, 640]], [1, [672, 520]], [1.6, [672, 520]], [2.8, [760, 600]]], q: [1.25] },
     { d: 3.4, tx: 'Cada peça com a sua luz, ou todas juntas', s: [[0, 'w1', 1.6, 48], [1.6, 'w2', 1.8, 54]], foco: [[0, [76, 80, 840, 440]]], m: [[0, [420, 330]], [1.3, 'b:Saídas RGB / ARGB'], [2.1, 'b:Saídas RGB / ARGB'], [3.2, [360, 420]]], q: [1.55] },
     { d: 3.6, tx: 'Monte a sua sequência e guarde em perfis', s: [[0, 'x1', 1.8, 54], [1.8, 'x2', 1.8, 54]], foco: [[0, [560, 84, 704, 420]], [1.5, [2, 84, 800, 440]]], m: [[0, [1080, 300]], [.4, [1080, 300]], [1.6, [40, 197]], [2.2, [40, 197]], [3.2, [330, 330]]], q: [1.75] },
+  ] });
+  // as cenas, a webcam e a gravação: a prévia do meio da janela é a do programa
+  const camDaPrevia = k => [694 + (118 - 694) * k, 577 + (547 - 577) * k];
+  tutorialDeTelas('previa_record', { previa: true, areas: {}, caps: [
+    { d: 3.5, tx: 'Troque de cena com um clique', s: [[0, 'pre'], [.6, 'ts', .56, 20], [1.16, 'ts_20'], [1.6, 'tc', .56, 20], [2.16, 'tc_20'], [2.75, 'ta', .56, 20], [3.31, 'ta_20']], foco: [[0, [9, 88, 1192, 600]]], m: [[0, 'b:Só Tela'], [.8, 'b:Só Tela'], [1.4, 'b:Só Cam'], [1.8, 'b:Só Cam'], [2.6, 'b:Tela + Cam'], [2.9, 'b:Tela + Cam'], [3.5, [600, 420]]], q: [.55, 1.55, 2.7] },
+    { d: 3.7, tx: 'Arraste a webcam e escolha o formato', s: [[0, 'ta_20'], [.35, 'd_esc'], [.45, 'da', .8, 24], [1.25, 'da_24'], [1.45, 'de', .45, 14], [1.9, 'de_14'], [2.3, 'dm_circulo'], [2.55, 'dm_hexagono'], [3.1, 'dm_organica']], foco: [[0, [9, 140, 1192, 600]]],
+      m: [[0, [600, 420]], [.35, camDaPrevia(0)], [.45, camDaPrevia(0)], ...[.2, .35, .5, .65, .8, 1].map(x => [.45 + .8 * x, camDaPrevia(x * x * (3 - 2 * x))]), [1.4, [157, 486]], [1.45, [157, 486]], [1.9, [213, 418]], [2.4, 'b:Hexágono'], [2.65, 'b:Hexágono'], [2.95, 'b:Orgânica'], [3.3, 'b:Orgânica'], [3.7, [980, 700]]], q: [.4, 1.42, 2.5, 3.05] },
+    { d: 3.3, tx: 'Grave tudo com um clique', s: [[0, 'dm_organica'], [.6, 'dg', 2.7, 81]], foco: [[0, [9, 206, 1192, 606]]], m: [[0, [980, 700]], [.45, 'b:Iniciar gravação'], [.8, 'b:Iniciar gravação'], [1.7, [700, 690]], [3.3, [560, 700]]], q: [.55] },
   ] });
 }
 
