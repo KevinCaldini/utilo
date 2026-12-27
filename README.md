@@ -151,40 +151,6 @@ Veja o [CHANGELOG.md](CHANGELOG.md) ou, no Utilo, **Configurações > Notas de a
 - `./build.sh --teste [nome.exe]` põe os apps dentro do instalador e não grava os hashes de teste em `extensoes/catalogo.json`
 - O Utilo só instala o pacote cujo SHA-256 está no catálogo. Ao lançar, copie `publish/extensoes/*.zip` para `lancamento/extensoes` e envie junto com o `extensoes/catalogo.json` que o `./build.sh` atualizou; `python3 tools/catalogo.py --conferir lancamento/extensoes` confirma que batem
 
-### Certificado
-
-O pacote do menu do Windows 11 é assinado com um certificado próprio. O `build.sh` lê o caminho e a senha só destas variáveis, sem valor padrão:
-
-| Variável | O que é |
-|---|---|
-| `UTILO_CERT` | caminho do `.pfx` |
-| `UTILO_CERT_PASS` | senha do `.pfx` |
-
-Para criar um novo, fora da pasta do projeto (o nome precisa ser `CN=Utilo`, igual ao `Publisher` de `package/AppxManifest.xml`):
-
-```bash
-umask 077 && mkdir -p ~/certificados && cd ~/certificados
-read -rsp "Senha nova: " UTILO_CERT_PASS && export UTILO_CERT_PASS
-openssl req -x509 -newkey rsa:3072 -sha256 -days 1825 -subj "/CN=Utilo" \
-  -addext "basicConstraints=critical,CA:FALSE" -addext "keyUsage=critical,digitalSignature" \
-  -addext "extendedKeyUsage=codeSigning" -keyout utilo.key -out utilo.crt -passout env:UTILO_CERT_PASS
-openssl pkcs12 -export -inkey utilo.key -in utilo.crt -out utilo.pfx \
-  -passin env:UTILO_CERT_PASS -passout env:UTILO_CERT_PASS
-export UTILO_CERT=~/certificados/utilo.pfx
-```
-
-Depois, na pasta do projeto, troque a parte pública que vai no instalador (só ela entra no Git):
-
-```bash
-openssl x509 -in ~/certificados/utilo.crt -outform der -out installer/utilo.cer
-```
-
-Ao trocar de certificado, faça o instalador remover também o anterior (`CERT_ANTIGO` em `installer/utilo.nsi`): senão os PCs que já têm o Utilo continuam confiando nele.
-
-Guarde a senha num gerenciador de senhas. Nunca envie `.pfx`, `.key` ou senha para o Git.
-
-Sem certificado, `./build.sh --teste --sem-assinatura` gera um instalador só para o próprio PC: o Windows recusa o pacote e o Utilo fica apenas em "Mostrar mais opções".
-
 ## Licença
 
 [MIT](LICENSE)
