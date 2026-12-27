@@ -18,8 +18,8 @@ namespace Utilo.Addons.Record
     {
         static readonly (string Glifo, string Nome)[] Nome = { ("\uE7F4", "Captura"), ("\uE714", "Vídeo"), (Icone.Som, "Áudio"), ("\uE81E", "Cenas"), ("\uE74E", "Saída") };
         public const int AbaDeCenas = 3;
-        readonly UtiloRecordView _v; readonly Folhas _folhas = new(); readonly Border _trilho; readonly TextBlock _titulo; readonly RadioButton[] _botoes = new RadioButton[5];
-        readonly Pagina[] _avancadas; readonly Pagina _comum; BlocoDaCena _cena; Pagina _atual; int _ordem;
+        readonly UtiloRecordView _v; readonly Folhas _folhas = new(); readonly Border _trilho; readonly Grid _beira = new() { ClipToBounds = true }; readonly StackPanel _titulo; readonly RadioButton[] _botoes = new RadioButton[5];
+        readonly Pagina[] _avancadas; readonly Pagina _comum; BlocoDaCena _cena; Pagina _atual; double _largura = -1;
         readonly Button _gravar; readonly Grid _andando; readonly Button _pausar;
 
         public PainelDeControle(UtiloRecordView v)
@@ -31,15 +31,15 @@ namespace Utilo.Addons.Record
                 int qual = i; var r = _botoes[i] = Kit.Estilo(new RadioButton { Content = Kit.Glifo(Nome[i].Glifo, 16), GroupName = "Record.Abas", ToolTip = Nome[i].Nome, Margin = new Thickness(0, i == 0 ? 0 : Tokens.Respiro, 0, 0) }, "BotaoDoTrilho");
                 ToolTipService.SetPlacement(r, PlacementMode.Left); ToolTipService.SetInitialShowDelay(r, 250); r.Click += (_, __) => Aba(qual); fila.Children.Add(r);
             }
-            _trilho = Caixa(fila); _trilho.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _trilho = Caixa(fila); _trilho.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); _trilho.HorizontalAlignment = HorizontalAlignment.Left; _beira.Children.Add(_trilho);
 
             _comum = new Pagina(() => new BlocoDaFonte(v), () => new BlocoDoSom(v, true, false), () => new BlocoDoSom(v, false, false), () => new BlocoDaQualidade(), () => new BlocoDaWebcam(v, false), () => new BlocoDosEfeitos());
             _avancadas = new[]
             {
-                new Pagina(() => new BlocoDaFonte(v), () => new BlocoDaImagem(v), () => new BlocoDosEfeitos()),
+                new Pagina(() => new BlocoDaFonte(v), () => new BlocoDaImagem(v)),
                 new Pagina(() => new BlocoDaQualidade(), () => new BlocoDoCodificador(), () => new BlocoDoArquivo()),
                 new Pagina(() => new BlocoDoSom(v, true, true), () => new BlocoDoSom(v, false, true), () => new BlocoDasTrilhas()),
-                new Pagina(() => _cena = new BlocoDaCena(v), () => new BlocoDaWebcam(v, true), () => new BlocoDasCamadas(v), () => new BlocoDoZoom()),
+                new Pagina(() => _cena = new BlocoDaCena(v), () => new BlocoDaWebcam(v, true), () => new BlocoDasCamadas(v)),
                 new Pagina(() => new BlocoDaPasta(v), () => new BlocoDoReplay(), () => new BlocoDosAtalhos()),
             };
 
@@ -49,11 +49,12 @@ namespace Utilo.Addons.Record
             _andando = Kit.Colunas("*", "8", "*"); _andando.Children.Add(_pausar); _andando.Children.Add(Kit.Em(parar, 2)); _andando.Visibility = Visibility.Collapsed;
             var pe = new Grid { Margin = new Thickness(Tokens.Respiro - 1), Children = { _gravar, _andando } };
 
-            _titulo = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(Tokens.Respiro + 12, 12, 12, 0) };
+            _titulo = Peca.ComIcone(Nome[0].Glifo, Nome[0].Nome, 16); _titulo.Margin = new Thickness(Tokens.Respiro + 12, 12, 12, 0); _titulo.RenderTransform = new TranslateTransform();
+            var t = (TextBlock)_titulo.Children[1]; t.FontSize = 14; t.FontWeight = FontWeights.SemiBold; ((FrameworkElement)_titulo.Children[0]).Margin = new Thickness(0, 0, 10, 0);
             var tudo = new Grid(); foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) tudo.RowDefinitions.Add(new RowDefinition { Height = h });
             _folhas.Margin = new Thickness(0, Tokens.Respiro, 0, 0);
             tudo.Children.Add(_titulo); tudo.Children.Add(Kit.Em(_folhas, 0, 1)); tudo.Children.Add(Kit.Em(pe, 0, 2));
-            Children.Add(Caixa(tudo)); Children.Add(Kit.Em(_trilho, 1));
+            Children.Add(Caixa(tudo)); Children.Add(Kit.Em(_beira, 1));
             Modo(false);
         }
 
@@ -77,9 +78,23 @@ namespace Utilo.Addons.Record
         /// <summary>O Modo avançado foi ligado ou desligado.</summary>
         public void Modo(bool desliza = true)
         {
-            bool av = Escolhas.A.Avancado; int i = Escolhas.A.Aba; _trilho.Visibility = _titulo.Visibility = Peca.Se(av); _titulo.Text = Nome[i].Nome;
-            Ir(av ? _avancadas[i] : _comum, av ? 1 + i : 0, desliza);
+            bool av = Escolhas.A.Avancado; int i = Escolhas.A.Aba; Beira(av, desliza); _titulo.Visibility = Peca.Se(av);
+            // entre as abas a nova entra sempre pela direita; sair do Modo avançado é voltar, e a página simples vem pela esquerda
+            var p = av ? _avancadas[i] : _comum; bool outra = p != _atual; Ir(p, !desliza ? 0 : av ? 1 : -1);
             for (int k = 0; k < 5; k++) _botoes[k].IsChecked = k == i;
+            if (!av || !outra) return;
+            ((TextBlock)_titulo.Children[0]).Text = Nome[i].Glifo; ((TextBlock)_titulo.Children[1]).Text = Nome[i].Nome; if (!desliza) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var t = TimeSpan.FromMilliseconds(Folhas.Tempo);
+            _titulo.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, t) { EasingFunction = ease }); _titulo.RenderTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(36, 0, t) { EasingFunction = ease });
+        }
+
+        /// <summary>A barra de ícones entra e sai pela beirada, no mesmo tempo em que a prévia e as cenas trocam de lugar.</summary>
+        void Beira(bool sim, bool desliza)
+        {
+            const double Toda = Tokens.Respiro + 2 + 2 * (Tokens.Respiro - 1) + 36; double ate = sim ? Toda : 0; if (_largura == ate) return;
+            _largura = ate; if (!desliza || !IsVisible) { _beira.BeginAnimation(WidthProperty, null); _beira.Width = ate; _beira.Opacity = 1; return; }
+            var ease = new CubicEase { EasingMode = EasingMode.EaseInOut }; double de = double.IsNaN(_beira.Width) ? Toda - ate : _beira.Width;
+            _beira.BeginAnimation(WidthProperty, new DoubleAnimation(de, ate, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
         }
 
         public void Aba(int i) { if (!Escolhas.A.Avancado) return; Escolhas.A.Aba = i; Escolhas.Guardar(); Modo(); }
@@ -87,10 +102,10 @@ namespace Utilo.Addons.Record
         /// <summary>Uma cena nova: o cursor já fica no nome dela.</summary>
         public void Nomear() { _atual.Tela.ScrollToTop(); _cena?.Nomear(); }
 
-        void Ir(Pagina p, int ordem, bool desliza)
+        void Ir(Pagina p, int dir)
         {
             if (p == _atual) return;
-            Suspensa.Fechar(); p.Atualizar(); _folhas.Trocar(p.Tela, desliza ? Math.Sign(ordem - _ordem) : 0); _atual = p; _ordem = ordem;
+            Suspensa.Fechar(); p.Atualizar(); _folhas.Trocar(p.Tela, dir); _atual = p;
         }
 
         public void Atualizar()
@@ -115,6 +130,8 @@ namespace Utilo.Addons.Record
     /// </summary>
     sealed class Folhas : Grid
     {
+        /// <summary>Em milissegundos.</summary>
+        public const double Tempo = 240;
         UIElement _atual;
         public Folhas() => ClipToBounds = true;
 
@@ -133,15 +150,20 @@ namespace Utilo.Addons.Record
             foreach (UIElement x in Children) if (x != nova && x != velha && x.Visibility == Visibility.Visible) x.Visibility = Visibility.Collapsed;
             nova.Visibility = Visibility.Visible; nova.IsHitTestVisible = true; double w = ActualWidth;
             if (velha == null || dir == 0 || w < 1 || !IsVisible) { if (velha != null) velha.Visibility = Visibility.Collapsed; Mover(nova, 0, 0, null); return; }
-            velha.IsHitTestVisible = false;
-            Mover(velha, 0, -dir * w, () => { if (_atual != velha) velha.Visibility = Visibility.Collapsed; }); Mover(nova, dir * w, 0, null);
+            // a página nova é medida fora da vista, ao lado, e só com ela pronta as duas andam: medida já em movimento, ela gastava o tempo do deslize e parecia trocar num salto
+            velha.IsHitTestVisible = false; Mover(nova, dir * w, dir * w, null);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+            {
+                if (_atual != nova) return;
+                Mover(velha, 0, -dir * w, () => { if (_atual != velha) velha.Visibility = Visibility.Collapsed; }); Mover(nova, dir * w, 0, null);
+            });
         }
 
         static void Mover(UIElement el, double de, double ate, Action fim)
         {
             if (el.RenderTransform is not TranslateTransform { IsFrozen: false } t) el.RenderTransform = t = new TranslateTransform();
             if (de == ate) { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = ate; return; }
-            var a = new DoubleAnimation(de, ate, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            var a = new DoubleAnimation(de, ate, TimeSpan.FromMilliseconds(Tempo)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             if (fim != null) a.Completed += (_, __) => fim();
             t.BeginAnimation(TranslateTransform.XProperty, a);
         }

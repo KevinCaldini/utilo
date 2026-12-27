@@ -40,6 +40,9 @@ namespace Utilo.Addons.Record
             if (avisa) Mudou?.Invoke();
         }
 
+        /// <summary>Só a tela se refaz: mudou algo que não interessa ao motor.</summary>
+        public static void Avisar() => Mudou?.Invoke();
+
         /// <summary>Só o disco: o lugar da janela, a aba aberta e o que não interessa ao motor.</summary>
         public static void Guardar()
         {

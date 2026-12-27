@@ -31,7 +31,7 @@ namespace Utilo.Addons.Record
                 switch ((uint)d.VendorId) { case Gpu.Nvidia: marcas.Add("nvenc"); break; case Gpu.Amd: marcas.Add("amf"); break; case Gpu.Intel: marcas.Add("qsv"); break; }
             }
             partes.Sort();
-            return string.Join("|", partes) + "|" + ffmpeg.avcodec_version() + (ffmpeg.avcodec_find_encoder_by_name("libx264") != null ? "+x264" : "") + "|3";
+            return string.Join("|", partes) + "|" + ffmpeg.avcodec_version() + (ffmpeg.avcodec_find_encoder_by_name("libx264") != null ? "+x264" : "") + "|4";
         }
 
         public static Maquina Fazer(string guardado, Gpu g, bool denovo)
@@ -52,31 +52,41 @@ namespace Utilo.Addons.Record
                         bool mesma = marca == "nvenc" && g.Marca == Gpu.Nvidia || marca == "amf" && g.Marca == Gpu.Amd;
                         var bom = (mesma ? Tentar(g, new(marca, codec, nome, true)) : null) ?? Tentar(g, new(marca, codec, nome, false));
                         if (bom == null) continue;
-                        r.Codificadores.Add(bom); break;
+                        r.Codificadores.Add(bom with { Ate = Maior(g, bom) }); break;
                     }
                 }
-            Fala.Registro("codificadores: " + string.Join(", ", r.Codificadores.Select(c => c.Nome + (c.NaPlaca ? " (direto)" : ""))));
+            Fala.Registro("codificadores: " + string.Join(", ", r.Codificadores.Select(c => $"{c.Nome}{(c.NaPlaca ? " (direto)" : "")} até {c.Ate}p")));
             if (r.Codificadores.Count > 0)
                 try { Directory.CreateDirectory(Path.GetDirectoryName(guardado)); File.WriteAllText(guardado, JsonSerializer.Serialize(r, _json)); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fala.Falha("guardar codificadores", ex); }
             return r;
         }
 
-        /// <summary>Grava 12 quadros de verdade, com um quadro-chave pedido no meio, e confere o que saiu.</summary>
-        static Testado Tentar(Gpu g, Testado com)
+        /// <summary>
+        /// Os limites de tamanho mudam de placa para placa, e há codificador que só reclama depois de aberto: 4K e 2K também são gravados de verdade, em alguns quadros,
+        /// a 60 por segundo. A gravação nunca descobre isso no meio.
+        /// </summary>
+        static int Maior(Gpu g, Testado com)
+        {
+            foreach (var (w, h) in new[] { (3840, 2160), (2560, 1440) }) if (Tentar(g, com, w, h, 60, 45000, 4) != null) return h;
+            return 1080;
+        }
+
+        /// <summary>Grava alguns quadros de verdade, com um quadro-chave pedido no meio, e confere o que saiu.</summary>
+        static Testado Tentar(Gpu g, Testado com, int w = 640, int h = 360, int fps = 30, int kbps = 2000, int quadros = 12)
         {
             if (ffmpeg.avcodec_find_encoder_by_name(com.Nome) == null) return null;
-            int pacotes = 0; bool chave = false, ordem = true; long antes = -1;
+            int pacotes = 0, meio = quadros / 2; bool chave = false, ordem = true; long antes = -1;
             try
             {
-                using var im = g.Nova(640, 360);
-                using (var c = new CodificadorDeVideo(g, new Plano(640, 360, 30, com, "vbr", 2000, 23, 2, false, false, 0), x => { var p = (AVPacket*)x; if (p->pts == 6 && (p->flags & ffmpeg.AV_PKT_FLAG_KEY) != 0) chave = true; if (p->size > 0) pacotes++; ordem &= p->pts > antes; antes = p->pts; ffmpeg.av_packet_free(&p); }))
+                using var im = g.Nova(w, h);
+                using (var c = new CodificadorDeVideo(g, new Plano(w, h, fps, com, "vbr", kbps, 23, 2, false, false, 0), x => { var p = (AVPacket*)x; if (p->pts == meio && (p->flags & ffmpeg.AV_PKT_FLAG_KEY) != 0) chave = true; if (p->size > 0) pacotes++; ordem &= p->pts > antes; antes = p->pts; ffmpeg.av_packet_free(&p); }))
                 {
-                    for (int i = 0; i < 12; i++) { g.Limpar(im.Alvo, i / 12f, 0.4f, 1 - i / 12f); c.Por(im, i, i is 0 or 6, 1); }
+                    for (int i = 0; i < quadros; i++) { float k = i / (float)quadros; g.Limpar(im.Alvo, k, 0.4f, 1 - k); c.Por(im, i, i == 0 || i == meio, 1); }
                     c.Terminar(); if (c.Morreu) return null;
                 }
-                if (pacotes >= 11 && chave && ordem) return com;
-                Fala.Registro($"{com.Nome}: recusado no teste ({pacotes} de 12 quadros, quadro-chave {(chave ? "sim" : "não")}, ordem {(ordem ? "certa" : "trocada")})");
+                if (pacotes >= quadros - 1 && chave && ordem) return com;
+                Fala.Registro($"{com.Nome}: recusado no teste de {h}p ({pacotes} de {quadros} quadros, quadro-chave {(chave ? "sim" : "não")}, ordem {(ordem ? "certa" : "trocada")})");
             }
             catch (Exception ex) when (ex is FfErro or NotSupportedException or SharpGen.Runtime.SharpGenException) { Fala.Registro(com.Nome + (com.NaPlaca ? " direto" : "") + ": " + ex.Message); }
             return null;

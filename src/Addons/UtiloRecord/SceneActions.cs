@@ -26,7 +26,38 @@ namespace Utilo.Addons.Record
             Escolhas.Mudar(x => { _anterior = x.CenaAtual; x.CenaAtual = id; if (cena.Cam) x.WebcamLigada = true; });
         }
 
-        public static void Proxima() { var a = Escolhas.A; int i = a.Cenas.FindIndex(c => c.Id == a.CenaAtual); Ir(a.Cenas[(i + 1) % a.Cenas.Count].Id); }
+        /// <summary>A cena seguinte (1) ou a anterior (-1), na ordem em que elas estão na tela. No fim, dá a volta.</summary>
+        public static void Proxima(int passo)
+        {
+            var l = Escolhas.A.AVista; int i = l.FindIndex(c => c.Id == Escolhas.A.CenaAtual), n = l.Count; if (n == 0) return;
+            Ir(l[i < 0 ? passo > 0 ? 0 : n - 1 : (i + passo + n) % n].Id);
+        }
+
+        static (string Minha, string Pronta) _doAvancado;
+
+        /// <summary>
+        /// Liga ou desliga o Modo avançado. O simples só tem as três prontas: uma cena da pessoa dá lugar à pronta mais parecida, e volta com o Modo avançado. Gravando, o que
+        /// está no vídeo não muda por causa disso, e a webcam nunca acende sozinha.
+        /// </summary>
+        public static void Modo(bool avancado) => Escolhas.Mudar(a =>
+        {
+            a.Avancado = avancado; if (Motor.Fase != Fase.Parado || a.Atual is not { } c) return;
+            if (!avancado && !c.Pronta) { _doAvancado = (c.Id, c.Tela && c.Cam ? "ambas" : c.Tela ? "tela" : "cam"); a.CenaAtual = _doAvancado.Pronta; }
+            else if (avancado)
+            {
+                if (_doAvancado.Pronta == c.Id && a.Cenas.Any(x => x.Id == _doAvancado.Minha)) a.CenaAtual = _doAvancado.Minha;
+                else if (c.Escondida) a.CenaAtual = Parecida(a, c.Tela ? "tela" : "cam", x => x.Tela == c.Tela);
+                _doAvancado = default;
+            }
+        });
+
+        /// <summary>A cena pronta pedida; se ela foi excluída do Modo avançado, outra à vista que sirva. Sem nenhuma, a pronta volta.</summary>
+        static string Parecida(Ajustes a, string pronta, Func<Cena, bool> serve)
+        {
+            var l = a.AVista; if (l.Any(c => c.Id == pronta)) return pronta;
+            if (l.FirstOrDefault(serve) is { } x) return x.Id;
+            a.Cenas.First(c => c.Id == pronta).Escondida = false; return pronta;
+        }
 
         /// <summary>Mostra na prévia como a cena de agora entra, vinda da que estava antes. Nada do que está escolhido muda.</summary>
         public static void Ensaiar()
@@ -39,8 +70,8 @@ namespace Utilo.Addons.Record
         public static void LigarWebcam(bool sim) => Escolhas.Mudar(a =>
         {
             a.WebcamLigada = sim;
-            if (sim && !a.Atual.Cam) { _anterior = a.CenaAtual; a.CenaAtual = "ambas"; }
-            else if (!sim && !a.Atual.Tela) { _anterior = a.CenaAtual; a.CenaAtual = "tela"; }
+            if (sim && !a.Atual.Cam) { _anterior = a.CenaAtual; a.CenaAtual = Parecida(a, "ambas", c => c.Cam); }
+            else if (!sim && !a.Atual.Tela) { _anterior = a.CenaAtual; a.CenaAtual = Parecida(a, "tela", c => c.Tela); }
         });
 
         /// <summary>
@@ -51,6 +82,12 @@ namespace Utilo.Addons.Record
         {
             foreach (var c in soEsta || !a.Atual.Pronta ? new[] { a.Atual } : a.Cenas.Where(c => c.Pronta).ToArray()) como(c.Fonte);
         });
+
+        /// <summary>Os efeitos (cursor, cliques, zoom e ponto): no modo simples, das três prontas; na aba Cenas, só da cena escolhida.</summary>
+        public static void Efeito(Action<Cena> como, bool soEsta, bool avisa = true) => Escolhas.Mudar(a =>
+        {
+            foreach (var c in soEsta || !a.Atual.Pronta ? new[] { a.Atual } : a.Cenas.Where(c => c.Pronta).ToArray()) como(c);
+        }, avisa);
 
         /// <summary>Quanto a webcam aproxima e para onde olha.</summary>
         public static void Enquadrar(double zoom, double x, double y, bool avisa) => Escolhas.Mudar(a =>
@@ -97,12 +134,36 @@ namespace Utilo.Addons.Record
             return c;
         }
 
+        /// <summary>Uma igual, logo depois dela. A que está no vídeo continua a mesma.</summary>
+        public static void Duplicar(Cena c)
+        {
+            var raiz = c.Nome.Length > 20 ? c.Nome[..20].TrimEnd() : c.Nome; int n = 2; while (Escolhas.A.Cenas.Any(x => x.Nome == raiz + " " + n)) n++;
+            Escolhas.Mudar(a => a.Cenas.Insert(a.Cenas.IndexOf(c) + 1, c.Copia(Guid.NewGuid().ToString("N")[..8], raiz + " " + n)));
+        }
+
+        /// <summary>
+        /// Tira a cena do Modo avançado. Uma cena da pessoa acaba de vez; uma das prontas fica guardada, porque o modo simples é feito delas. A última à vista nunca sai.
+        /// </summary>
         public static void Excluir(Cena c)
         {
-            if (c.Pronta) return;
+            var l = Escolhas.A.Cenas.Where(x => !x.Escondida).ToList(); int i = l.IndexOf(c); if (i < 0 || l.Count < 2) return;
             Atalhos.Por(Atalhos.DaCena(c), null);
-            Escolhas.Mudar(a => { a.Cenas.Remove(c); if (a.CenaAtual == c.Id) a.CenaAtual = "tela"; });
+            Escolhas.Mudar(a =>
+            {
+                if (a.CenaAtual == c.Id) a.CenaAtual = l[i == l.Count - 1 ? i - 1 : i + 1].Id;
+                if (c.Pronta) c.Escondida = true; else a.Cenas.Remove(c);
+            });
         }
+
+        /// <summary>As prontas excluídas voltam ao Modo avançado.</summary>
+        public static void Restaurar() => Escolhas.Mudar(a => { foreach (var c in a.Cenas) c.Escondida = false; });
+
+        /// <summary>A ordem nova das cenas à vista. As escondidas ficam onde estavam.</summary>
+        public static void Ordenar(IList<string> ids) => Escolhas.Mudar(a =>
+        {
+            var novas = new Queue<Cena>(ids.Select(id => a.Cenas.First(c => c.Id == id)));
+            for (int i = 0; i < a.Cenas.Count && novas.Count > 0; i++) if (!a.Cenas[i].Escondida) a.Cenas[i] = novas.Dequeue();
+        });
     }
 
     /// <summary>As camadas por cima da imagem: logotipo, texto e desfoque de privacidade.</summary>

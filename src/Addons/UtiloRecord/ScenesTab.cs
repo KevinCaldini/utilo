@@ -13,24 +13,26 @@ using Utilo.Addons.Sound;
 namespace Utilo.Addons.Record
 {
     /// <summary>
-    /// Aba Cenas: tudo da cena escolhida num cartão só, em partes: o que ela mostra, o fundo, como ela entra e o atalho que a chama. Escolher outra cena, em
-    /// cima da prévia, troca o que está aqui.
+    /// Aba Cenas: tudo da cena escolhida num cartão só, em partes: o que ela mostra, os efeitos, o fundo, como ela entra e o atalho que a chama. O nome fica só no alto do
+    /// cartão, com o lápis que o troca ali mesmo. Escolher outra cena, embaixo da prévia, troca o que está aqui.
     /// </summary>
     sealed class BlocoDaCena : Bloco
     {
-        static readonly (string Cor, string Nome)[] Fundos = { ("#000000", "Preto"), ("#1C1C1E", "Grafite"), ("#3A3A3C", "Cinza"), ("#FFFFFF", "Branco"), ("#10243E", "Azul"), ("#2B1A3F", "Roxo"), ("#00B140", "Verde de recorte") };
-        readonly UtiloRecordView _v; readonly TextBlock _titulo; readonly TextBox _nome; readonly FrameworkElement _campoNome, _linhaTela, _linhaCam, _linhaCheia, _daTela; readonly Button _excluir, _encher;
-        readonly CheckBox _tela, _cam, _cheia; readonly SeletorDeFonte _fonte; readonly StackPanel _fundos = new() { Orientation = Orientation.Horizontal }; readonly ParteDaTransicao _entrada; readonly CaixaDeAtalho _atalho;
+        readonly TextBlock _titulo; readonly TextBox _nome; readonly FrameworkElement _comNome, _linhaTela, _linhaCam, _linhaCheia, _daTela; readonly Button _excluir, _encher;
+        readonly CheckBox _tela, _cam, _cheia; readonly SeletorDeFonte _fonte; readonly ParteDosEfeitos _efeitos = new(true); readonly ParteDoFundo _fundo = new(); readonly ParteDaTransicao _entrada; readonly CaixaDeAtalho _atalho;
 
         public BlocoDaCena(UtiloRecordView v)
         {
-            _v = v;
             _titulo = Peca.Titulo(""); _titulo.FontSize = 13.5; _titulo.Margin = default; _titulo.VerticalAlignment = VerticalAlignment.Center; _titulo.TextTrimming = TextTrimming.CharacterEllipsis;
-            _excluir = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lixeira, 13), "Excluir esta cena", () => Cenas.Excluir(A.Atual)); _excluir.Width = _excluir.Height = 28;
-            var topo = Kit.Colunas("*", "Auto"); topo.MinHeight = 28; topo.Margin = new Thickness(0, 0, 0, 8); topo.Children.Add(_titulo); topo.Children.Add(Kit.Em(_excluir, 1));
+            var lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis, 12), "Renomear", Nomear); lapis.Width = lapis.Height = 28; lapis.Margin = new Thickness(4, 0, 0, 0);
+            _nome = Pecas.Texto(t => Escolhas.Mudar(a => a.Atual.Nome = string.IsNullOrWhiteSpace(t) ? Cena.Prontas().FirstOrDefault(p => p.Id == a.CenaAtual)?.Nome ?? "Cena" : t.Trim()), 24);
+            _nome.Height = 28; _nome.Padding = new Thickness(7, 3, 7, 4); _nome.Margin = new Thickness(-8, 0, 0, 0); _nome.Visibility = Visibility.Collapsed; _nome.LostKeyboardFocus += (_, __) => Escrever(false);
+            _excluir = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Excluir esta cena", () => v.ExcluirCena(A.Atual)); _excluir.Width = _excluir.Height = 28; _excluir.Margin = new Thickness(8, 0, 0, 0); ToolTipService.SetShowOnDisabled(_excluir, true);
+            _comNome = Kit.Colunas("Auto", "Auto", "*"); ((Grid)_comNome).Children.Add(_titulo); ((Grid)_comNome).Children.Add(Kit.Em(lapis, 1)); ((Grid)_comNome).ColumnDefinitions[0].MaxWidth = 210;
+            var topo = Kit.Colunas("*", "Auto"); topo.Height = 28; topo.Margin = new Thickness(0, -2, -4, 0); topo.Children.Add(_comNome); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_excluir, 1));
+            var risco = Kit.Divisor(); risco.Margin = new Thickness(0, 8, 0, 8);
 
-            _nome = Pecas.Texto(t => Escolhas.Mudar(a => a.Atual.Nome = string.IsNullOrWhiteSpace(t) ? "Cena" : t.Trim()), 24); _campoNome = Pecas.Campo("Nome", _nome, null, true); _campoNome.Margin = new Thickness(0, 0, 0, 8);
-            _tela = Pecas.Chave("Mostrar a tela", x => Escolhas.Mudar(a => { a.Atual.Tela = x; if (!x && !a.Atual.Cam) { a.Atual.Cam = true; a.WebcamLigada = true; } }), out _linhaTela, Pecas.Info("Mostrar a tela", "A tela, a janela ou a região que esta cena grava. Na prévia, arraste para mover e puxe um canto para mudar o tamanho."));
+            _tela = Pecas.Chave("Mostrar a tela", x => Escolhas.Mudar(a => { a.Atual.Tela = x; if (!x && !a.Atual.Cam) { a.Atual.Cam = true; a.WebcamLigada = true; } }), out _linhaTela, Pecas.Info("Mostrar a tela", "A tela, a janela ou a região que esta cena grava. Na prévia, arraste para mover e puxe um canto para mudar o tamanho.")); _linhaTela.Margin = default;
             _fonte = new SeletorDeFonte(v, true); _fonte.Margin = new Thickness(0, 6, 0, 4);
             _encher = Kit.Botao("BotaoLargo", Peca.ComIcone("\uE9A6", "Voltar a ocupar a imagem toda", 13), null, () => Escolhas.Mudar(a => a.Atual.LugarDaTela.Encher())); _encher.Margin = new Thickness(0, 4, 0, 4);
             _daTela = Pecas.Grupo(_fonte, _encher);
@@ -39,38 +41,32 @@ namespace Utilo.Addons.Record
             {
                 var c = a.Atual; c.CamCheia = x; if (!x && c.W >= 0.99) { var m = a.Cenas.First(y => y.Id == "ambas"); (c.X, c.Y, c.W, c.H) = (m.X, m.Y, m.W, m.H); }
             }), out _linhaCheia, Pecas.Info("Webcam na imagem inteira", "A webcam ocupa tudo, sem máscara, por cima da tela."));
-            foreach (var (cor, nome) in Fundos) _fundos.Children.Add(Bolinha(cor, nome));
             _entrada = new ParteDaTransicao(v); _atalho = new CaixaDeAtalho("", 200);
             var ir = Kit.Colunas("*", "Auto"); ir.Children.Add(Pecas.Nome("Ir para esta cena")); ir.Children.Add(Kit.Em(_atalho, 1));
 
-            Cartao = Peca.Cartao(topo, _campoNome, _linhaTela, _daTela, _linhaCam, _linhaCheia,
-                Pecas.Parte("Fundo", Pecas.Info("Fundo", "A cor que aparece em volta da tela quando ela não ocupa a imagem toda."), _fundos),
+            Cartao = Peca.Cartao(topo, risco, _linhaTela, _daTela, _linhaCam, _linhaCheia,
+                Pecas.Parte("Efeitos", Pecas.Info("Efeitos", "Valem só nesta cena. Cada cena guarda os dela."), _efeitos),
+                Pecas.Parte("Fundo", Pecas.Info("Fundo", "A cor que aparece em volta da tela quando ela não ocupa a imagem toda. O último botão, à direita, monta uma cor sua. As que você salvar ficam na linha de baixo: um clique usa e o botão direito remove."), _fundo),
                 Pecas.Parte("Como esta cena entra", Pecas.Info("Como esta cena entra", "A animação que toca quando você vem de outra cena para esta. Cada cena tem a dela."), _entrada),
-                Pecas.Parte("Atalho global", Pecas.Info("Atalho global", "Troca para esta cena de qualquer programa, também no meio da gravação, com a animação dela."), ir));
+                Pecas.Parte("Atalho global", Pecas.Info("Atalho global", "Este atalho vai direto para esta cena, de qualquer programa e também no meio da gravação.\n\nPara passar de uma em uma, use \"Cena anterior\" e \"Próxima cena\", na aba Saída."), ir));
         }
 
-        /// <summary>Uma cor de fundo: é dado, e não tema. O anel azul marca a escolhida.</summary>
-        static Border Bolinha(string cor, string nome)
+        void Escrever(bool sim) { _nome.Visibility = Peca.Se(sim); _comNome.Visibility = Peca.Se(!sim); }
+
+        /// <summary>O nome vira uma caixa de texto no mesmo lugar: Enter guarda e Esc desiste.</summary>
+        public void Nomear()
         {
-            var dentro = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Background = Tokens.Pincel((Color)ColorConverter.ConvertFromString(cor)) };
-            Cores.Pintar(dentro, Border.BorderBrushProperty, Bordas.Destaque);
-            var b = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(2), Padding = new Thickness(2), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = nome, Tag = cor, Margin = new Thickness(0, 0, 6, 0), Child = dentro };
-            b.MouseEnter += (_, __) => Hover.Fundo(b, Tokens.Pincel(Cores.Da(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)))); b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.Transparent);
-            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; Escolhas.Mudar(a => a.Atual.Fundo = cor); };
-            return b;
+            _nome.Text = A.Atual.Nome; Escrever(true);
+            _nome.Dispatcher.BeginInvoke(() => { if (!_nome.Focus()) Escrever(false); else _nome.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Background);
         }
-
-        /// <summary>A cena acabou de nascer: o nome já pode ser escrito.</summary>
-        public void Nomear() => _nome.Dispatcher.BeginInvoke(() => { _nome.Focus(); _nome.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Background);
 
         public override void Atualizar()
         {
-            var c = A.Atual; bool minha = !c.Pronta; _titulo.Text = c.Nome; _excluir.Visibility = _campoNome.Visibility = _linhaTela.Visibility = _linhaCam.Visibility = Peca.Se(minha);
-            if (!_nome.IsKeyboardFocused) _nome.Text = c.Nome;
+            var c = A.Atual; bool minha = !c.Pronta, unica = A.Cenas.Count(x => !x.Escondida) < 2; _titulo.Text = c.Nome; _titulo.ToolTip = c.Nome; _linhaTela.Visibility = _linhaCam.Visibility = Peca.Se(minha);
+            _excluir.IsEnabled = !unica; _excluir.Opacity = unica ? 0.4 : 1; _excluir.ToolTip = unica ? "É preciso ter pelo menos uma cena" : "Excluir esta cena";
             _tela.IsChecked = c.Tela; _cam.IsChecked = c.Cam; _cheia.IsChecked = c.CamCheia; _linhaCheia.Visibility = Peca.Se(minha && c.Cam);
             _daTela.Visibility = Peca.Se(c.Tela); _encher.Visibility = Peca.Se(!c.LugarDaTela.Cheio); if (c.Tela) _fonte.Atualizar();
-            foreach (Border b in _fundos.Children) if (Equals(b.Tag, c.Fundo)) Cores.Pintar(b, Border.BorderBrushProperty, Tokens.Acento); else b.BorderBrush = Brushes.Transparent;
-            _entrada.Atualizar(); _atalho.De(Atalhos.DaCena(c));
+            _efeitos.Atualizar(); _fundo.Atualizar(); _entrada.Atualizar(); _atalho.De(Atalhos.DaCena(c));
         }
     }
 
@@ -175,18 +171,5 @@ namespace Utilo.Addons.Record
             _quieto = false;
             if (!_op.IsMouseCaptureWithin) Peca.Por(_op, _c.Opacidade * 100); if (!_forca.IsMouseCaptureWithin) Peca.Por(_forca, _c.Forca * 100);
         }
-    }
-
-    /// <summary>O quanto o zoom aproxima.</summary>
-    sealed class BlocoDoZoom : Bloco
-    {
-        readonly CheckBox _liga; readonly Slider _forca; readonly FrameworkElement _caixa;
-        public BlocoDoZoom()
-        {
-            _liga = Pecas.Chave("Zoom no clique", x => Escolhas.Mudar(a => a.ZoomNoClique = x), out var l, Pecas.Info("Zoom no clique", "A imagem se aproxima do ponto em que você clica e volta sozinha quando os cliques param.")); l.Margin = default;
-            _forca = Peca.Barra("Intensidade", 120, 300, x => Escolhas.Mudar(a => a.ZoomForca = Math.Round(x / 10) / 10, false), out _caixa, x => (Math.Round(x / 10) / 10).ToString("0.0") + "x"); _caixa.Margin = new Thickness(0, 10, 0, 0);
-            Cartao = Peca.Cartao(Peca.Titulo("Zoom automático"), l, _caixa);
-        }
-        public override void Atualizar() { _liga.IsChecked = A.ZoomNoClique; _caixa.Visibility = Peca.Se(A.ZoomNoClique); if (!_forca.IsMouseCaptureWithin) Peca.Por(_forca, A.ZoomForca * 100); }
     }
 }

@@ -135,11 +135,17 @@ namespace Utilo.Addons.Record
         public static string DaQualidade(string q) => q switch { "leve" => "Leve (PC fraco)", "equilibrado" => "Equilibrado", "alta" => "Alta Qualidade (1080p/4K 60fps)", "manual" => "Personalizada", _ => "Automático (recomendado)" };
         public static string DaTransicao(string t) => t switch { "deslizar" => "Deslizar", "vidro" => "Vidro", "zoom" => "Zoom", "corte" => "Corte seco", "arquivo" => "Do arquivo", _ => "Suave" };
 
+        /// <summary>O tamanho da imagem de agora, antes de aumentar ou diminuir.</summary>
+        public static Size Medida(Ajustes a)
+        {
+            var f = Quadros.Fonte; if (f.Width >= 16) return f;
+            var t = System.Windows.Forms.Screen.PrimaryScreen.Bounds; return a.Fonte is { Tipo: "regiao", W: > 0 } o && !a.QuadroLivre ? new Size(o.W, o.H) : new Size(t.Width, t.Height);
+        }
+
         /// <summary>O que vai ser gravado com as escolhas de agora, no tamanho da fonte de agora.</summary>
         public static Plano Plano(Ajustes a)
         {
-            var f = Quadros.Fonte; if (f.Width < 16) { var t = System.Windows.Forms.Screen.PrimaryScreen.Bounds; f = a.Fonte is { Tipo: "regiao", W: > 0 } o && !a.QuadroLivre ? new Size(o.W, o.H) : new Size(t.Width, t.Height); }
-            return Record.Plano.Fazer(a, Motor.Maquina ?? new Maquina { Nucleos = Environment.ProcessorCount, RamGB = 8 }, (int)f.Width, (int)f.Height);
+            var f = Medida(a); return Record.Plano.Fazer(a, Motor.Maquina ?? new Maquina { Nucleos = Environment.ProcessorCount, RamGB = 8 }, (int)f.Width, (int)f.Height);
         }
     }
 }

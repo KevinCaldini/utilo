@@ -27,7 +27,7 @@ namespace Utilo.Addons.Record
         /// <summary>Verdadeiro: há algo para redesenhar (o destaque andou, uma onda ou o zoom).</summary>
         public bool Andar(Ajustes a, Tela t, double agora)
         {
-            double ax = X, ay = Y, az = _zoom; bool era = _apertado, dentro = Dentro;
+            var c = a.Atual; double ax = X, ay = Y, az = _zoom; bool era = _apertado, dentro = Dentro;
             double dt = Math.Clamp(agora - _antes, 0, 0.1); _antes = agora;
             GetCursorPos(out var p);
             var l = t.Lugar;
@@ -38,12 +38,12 @@ namespace Utilo.Addons.Record
             bool clicou = ap && !_apertado || !ap && !_apertado && ((e | d) & 1) != 0; _apertado = ap;
             if (clicou && Dentro)
             {
-                if (a.DestacarCliques) _ondas.Add(new(X, Y, agora));
-                if (a.ZoomNoClique) { if (_zoom < 1.02) (_fx, _fy) = (X, Y); _ate = agora + 2.2; }
+                if (c.DestacarCliques) _ondas.Add(new(X, Y, agora));
+                if (c.ZoomNoClique) { if (_zoom < 1.02) (_fx, _fy) = (X, Y); _ate = agora + 2.2; }
             }
             _ondas.RemoveAll(o => agora - o.T > 0.55);
 
-            bool perto = a.ZoomNoClique && agora < _ate; double alvo = perto ? a.ZoomForca : 1;
+            bool perto = c.ZoomNoClique && agora < _ate; double alvo = perto ? c.ZoomForca : 1;
             // mola sem balanço: chega rápido e para macio
             const double w = 9;
             _vz += (w * w * (alvo - _zoom) - 2 * w * _vz) * dt; _zoom = Math.Max(1, _zoom + _vz * dt);
@@ -55,11 +55,11 @@ namespace Utilo.Addons.Record
             }
             double lado = 1 / _zoom;
             Visto = new((float)Math.Clamp(_fx - lado / 2, 0, 1 - lado), (float)Math.Clamp(_fy - lado / 2, 0, 1 - lado), (float)lado, (float)lado);
-            return _ondas.Count > 0 || _zoom != az || _zoom > 1 || (ax != X || ay != Y || era != _apertado || dentro != Dentro) && (a.DestacarCursor || a.Cursor && !t.CursorNaImagem);
+            return _ondas.Count > 0 || _zoom != az || _zoom > 1 || (ax != X || ay != Y || era != _apertado || dentro != Dentro) && (c.DestacarCursor || a.Cursor && !t.CursorNaImagem);
         }
 
         /// <summary>Por cima da imagem principal, que está em "r" (frações do alvo de w x h pixels).</summary>
-        public void Desenhar(Gpu g, Ajustes a, Tela t, Vector4 r, int w, int h, double agora)
+        public void Desenhar(Gpu g, Ajustes a, Cena cena, Tela t, Vector4 r, int w, int h, double agora)
         {
             Vector2 Ponto(double x, double y) => new((float)(r.X + (x - Visto.X) / Visto.Z * r.Z), (float)(r.Y + (y - Visto.Y) / Visto.W * r.W));
             void Disco(double x, double y, double raio, double opaco, double anel, Vector4 cor)
@@ -69,8 +69,8 @@ namespace Utilo.Addons.Record
                 g.Pintar("PsDisco", new Parametros { Ret = new(c.X - dw / 2, c.Y - dh / 2, dw, dh), Uv = Gpu.Inteiro, Tam = new((float)raio * 2, (float)raio * 2, 1, 1), A = new((float)opaco, 0, (float)anel, 0.5f), B = cor }, null, null, true);
             }
             double u = h / 1080.0 * Math.Sqrt(1 / Visto.Z);
-            if (a.DestacarCursor && Dentro) Disco(X, Y, 34 * u, _apertado ? 0.5 : 0.32, 0, new(1, 0.84f, 0.25f, 1));
-            foreach (var o in _ondas)
+            if (cena.DestacarCursor && Dentro) Disco(X, Y, 34 * u, _apertado ? 0.5 : 0.32, 0, new(1, 0.84f, 0.25f, 1));
+            if (cena.DestacarCliques) foreach (var o in _ondas)
             {
                 double k = Math.Clamp((agora - o.T) / 0.5, 0, 1), s = 1 - Math.Pow(1 - k, 3);
                 Disco(o.X, o.Y, (12 + 42 * s) * u, 1 - k, 3.5 * u, new(0.30f, 0.76f, 1, 1));

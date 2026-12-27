@@ -12,7 +12,7 @@ namespace Utilo.Addons.Record
     /// </summary>
     static class Atalhos
     {
-        public static readonly (string Id, string Nome)[] Acoes = { ("gravar", "Iniciar ou parar"), ("pausar", "Pausar ou continuar"), ("replay", "Salvar o replay"), ("cena", "Próxima cena"), ("mic", "Ligar ou calar o microfone") };
+        public static readonly (string Id, string Nome)[] Acoes = { ("gravar", "Iniciar ou parar"), ("pausar", "Pausar ou continuar"), ("replay", "Salvar o replay"), ("cenaantes", "Cena anterior"), ("cena", "Próxima cena"), ("mic", "Ligar ou calar o microfone") };
 
         /// <summary>A ação "ir para esta cena".</summary>
         public static string DaCena(Cena c) => "cena:" + c.Id;
@@ -52,7 +52,8 @@ namespace Utilo.Addons.Record
                 case "gravar": Motor.Alternar(); break;
                 case "pausar": Motor.Pausar(); break;
                 case "replay": Motor.SalvarReplay(); break;
-                case "cena": Cenas.Proxima(); break;
+                case "cenaantes": Cenas.Proxima(-1); break;
+                case "cena": Cenas.Proxima(1); break;
                 case "mic": Escolhas.Mudar(a => a.MicMudo = !a.MicMudo); break;
             }
         }

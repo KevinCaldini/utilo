@@ -85,6 +85,12 @@ namespace Utilo.Addons.Record
             return c;
         }
 
+        /// <summary>Põe um "i" ao lado do nome de uma barra feita por Peca.Barra.</summary>
+        public static void Explicar(FrameworkElement caixa, FrameworkElement info)
+        {
+            var topo = (Grid)((StackPanel)caixa).Children[0]; var nome = (TextBlock)topo.Children[0]; topo.Children.RemoveAt(0); topo.Children.Insert(0, Nome(nome.Text, info));
+        }
+
         /// <summary>O título de um cartão, com o "i" ao lado.</summary>
         public static FrameworkElement Titulo(string nome, FrameworkElement info)
         {
@@ -111,7 +117,7 @@ namespace Utilo.Addons.Record
             var b = Uma(alto); b.Margin = new Thickness(3.5, 0, 0, 0); var f = Kit.Fila(Uma(alto), b); f.HorizontalAlignment = HorizontalAlignment.Center; return f;
         }
 
-        static T DaCorDoTexto<T>(T s) where T : System.Windows.Shapes.Shape
+        public static T DaCorDoTexto<T>(T s) where T : System.Windows.Shapes.Shape
         {
             s.VerticalAlignment = VerticalAlignment.Center; s.HorizontalAlignment = HorizontalAlignment.Center; s.SnapsToDevicePixels = true;
             s.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding { RelativeSource = System.Windows.Data.RelativeSource.Self, Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty) });

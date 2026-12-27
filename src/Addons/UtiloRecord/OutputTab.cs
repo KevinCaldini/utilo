@@ -118,10 +118,12 @@ namespace Utilo.Addons.Record
             foreach (var (id, nome) in Atalhos.Acoes)
             {
                 var g = Kit.Colunas("*", "Auto"); g.Margin = new Thickness(0, s.Children.Count == 0 ? 0 : 8, 0, 0); var c = new CaixaDeAtalho(id, 200); _caixas.Add(c);
-                g.Children.Add(new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+                var t = new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) };
+                // as duas de passar de cena são um par: uma seta para cada lado
+                if (id is "cena" or "cenaantes") { var seta = Kit.Glifo(id == "cena" ? Icone.Depois : Icone.Antes, 11); seta.Margin = new Thickness(0, 0, 8, 0); g.Children.Add(Kit.Fila(seta, t)); } else g.Children.Add(t);
                 g.Children.Add(Kit.Em(c, 1)); s.Children.Add(g);
             }
-            Cartao = Peca.Cartao(Pecas.Titulo("Atalhos", Pecas.Info("Atalhos", "Valem em qualquer programa, mesmo com esta janela fechada. O atalho para ir direto a uma cena fica na aba Cenas, dentro da própria cena.")), s);
+            Cartao = Peca.Cartao(Pecas.Titulo("Atalhos", Pecas.Info("Atalhos", "Valem em qualquer programa, mesmo com esta janela fechada. \"Cena anterior\" e \"Próxima cena\" seguem a ordem das cenas na tela e dão a volta no fim. O atalho para ir direto a uma cena fica na aba Cenas, dentro da própria cena.")), s);
         }
 
         public override void Atualizar() { foreach (var c in _caixas) c.Atualizar(); }

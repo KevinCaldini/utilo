@@ -42,6 +42,8 @@ namespace Utilo.Addons.Record
         public event Action<string> Escolheu;
         /// <summary>Dois cliques numa camada: abrir as opções dela.</summary>
         public event Action<string> Abrir;
+        /// <summary>A imagem gravada passou a ter outra proporção.</summary>
+        public event Action Formato;
         /// <summary>A área mudou de tamanho: o motor pode mandar a prévia na medida.</summary>
         public event Action Mediu;
 
@@ -102,7 +104,7 @@ namespace Utilo.Addons.Record
             var im = Quadros.Imagem; if (im == null) return;
             if (_pincel.ImageSource != im) { _pincel.ImageSource = im; _imagem.Background = _pincel; }
             double p = im.PixelWidth / (double)im.PixelHeight;
-            if (Math.Abs(p - _proporcao) > 0.004) { _proporcao = p; Acomodar(); Repegar(); }
+            if (Math.Abs(p - _proporcao) > 0.004) { _proporcao = p; Formato?.Invoke(); Acomodar(); Repegar(); }
             if (!_tem) { _tem = true; Atualizar(); }
             // a fonte mudou de formato (outra janela, ou a mesma esticada): o contorno acompanha
             if (Quadros.Tela != _fonte) { _fonte = Quadros.Tela; Repegar(); Marcar(); }

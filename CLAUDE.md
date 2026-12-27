@@ -532,25 +532,38 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 **Utilo Record** (`src/Addons/UtiloRecord`, `Utilo.Record.dll`, id `record`): grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a
 `InspectorDrawer` do Docs. Tudo no PC: sem internet (menos o x264, no clique) e sem administrador.
 - **Janela** (`UtiloRecordWindow`): 63 % da largura e 78,75 % da altura da área de trabalho (a do Utilo Sound mais 5 % em cada lado, porque o Kevin pediu), Mica, sem redimensionar. Barra de cima: **engrenagem primeiro**, Modo
-  avançado e Tutorial | nome | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Corpo em **65 e 35, nunca 70 e 30** (`UtiloRecordView`). À esquerda, o cartão de cenas (`ScenesBar`), a prévia e a barra com o tempo, Pausar,
-  Parar e Foto no meio exato. À direita, o painel e, no Modo avançado, a **barra vertical de ícones** na beirada (`PainelDeControle`, `BotaoDoTrilho`), com o nome da aba na dica. Nunca abas na horizontal.
+  avançado e Tutorial | nome | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Corpo em **65 e 35, nunca 70 e 30** (`UtiloRecordView`). À esquerda, o `Palco` (veja abaixo), com a prévia, as cenas e a barra com o
+  tempo, Pausar, Parar e Foto no meio exato. À direita, o painel e, no Modo avançado, a **barra vertical de ícones** na beirada (`PainelDeControle`, `BotaoDoTrilho`), com o nome da aba na dica e o mesmo ícone ao lado do título. Nunca abas na
+  horizontal. Trocar de aba desliza sempre da direita para a esquerda: `Folhas.Trocar` mede a página fora da vista e só depois anda. Medida já em movimento, ela parecia trocar num salto.
+- **Os dois modos** (`Palco`, em `Stage.cs`; `CartaoDasCenas`, em `ScenesBar.cs`): no simples, só as três cenas prontas numa barra em cima da prévia, sem Editar, Nova cena nem cena da pessoa. No Modo avançado a prévia sobe
+  para o alto e o cartão Cenas desce e ocupa o resto da altura, numa animação só (320 ms). Durante ela não se pede ao motor outra medida de prévia (`Palco.Andando`). `Cenas.Modo` troca uma cena da pessoa pela pronta
+  parecida ao desligar, e devolve ao ligar; gravando, não troca, e a webcam nunca acende por causa disso.
+- **Cartão Cenas** (`PainelDeCenas`, em `ScenesPanel.cs`): Pílulas (todas da largura do nome mais comprido), Grade e Lista (`Ajustes.VistaDasCenas`); nada passa da borda, o que não cabe desce. As ações são irmãs da área
+  clicável, nunca um botão dentro de outro. Arrastar para ordenar só em Editar. Clicar numa cena abre a aba Cenas. Excluir sempre pergunta (`QuestionDialog`): cena da pessoa acaba; uma das prontas só fica `Escondida` no
+  Modo avançado, e volta em "Restaurar prontas". A última à vista não sai.
 - **Nada pesado no clique:** as páginas do Modo avançado são montadas um cartão por vez com a interface parada (`Adiantar`, `Pagina.Montar`) e ficam guardadas em `Folhas`; montadas no clique, prendiam o mouse por 300 ms. A
   lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora. A imagem da prévia só é copiada se o WPF não estiver usando a de antes (`TryLock(0)`): o `WritePixels` esperava e prendia os menus.
 - **Prévia sem atraso:** o motor avisa por um evento a cada imagem (`Mural.AvisoDeQuadro`, `Quadros.Chegou`), a 60 por segundo e só quando algo mudou. "Uso agora", nas Configurações, mostra o atraso medido.
-- **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, a transição de entrada e o atalho global (`cena:<id>`). As três prontas
-  mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 2 lê o arquivo da 1 (`Migrar`).
+- **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, os **efeitos** (cursor, clique, zoom e ponto), a transição de entrada e o atalho global (`cena:<id>`). No modo simples os efeitos mudam nas três prontas juntas (`Cenas.Efeito`). As três prontas
+  mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 3 lê os arquivos da 1 e da 2 (`Migrar`, `MigrarEfeitos`).
+  "Cena anterior" e "Próxima cena" seguem a ordem da tela (`Ajustes.AVista`).
 - **A webcam não fecha ao trocar de cena:** enquanto o interruptor está ligado e alguma cena a usa, a captura fica aberta (`Compositor`). Reabrir demora segundos e falha com o aparelho ainda ocupado. Só o interruptor liga e
   desliga (`Pecas.Chave`), nunca o clique no nome.
 - **Enquadrar** (`CamZoom`, `CamX`, `CamY`): dois cliques na webcam, o menu dela ou o botão. As máscaras saem de `Formas.Todas`; as orgânicas têm a mesma conta em `Formas.Raio` (miniatura) e em `Forma`, no `Shaders.cs`: mudou
   uma, mude a outra. O lugar da webcam tem sempre a proporção da máscara (`Cena.LugarDaCam`).
-- **Ponto de gravação:** 10 × 10 px do vídeo, círculo, a 24 px de cima e da direita, só gravando. **Desfoque** é medido dentro da tela gravada e anda com ela.
+- **Resolução** (`Plano.Medida`): 2K e 4K valem em qualquer monitor; uma fonte menor é ampliada na placa (curva cúbica, `Aumentar`, no `Shaders.cs`), sem deformar. Só a escolha da pessoa amplia; as qualidades prontas nunca. O "p"
+  é sempre o lado menor. `Kbps` 0 é a taxa automática, que acompanha tamanho e quadros por segundo.
+- **Transição Suave** (`PsTroca`): mistura, amacia, escurece um pouco e assenta. Só a mistura não se via entre cenas quase iguais.
+- **Cores de fundo** (`ParteDoFundo`, em `SceneBackground.cs`): oito prontas e a roda na ponta; as salvas (`CoresDeFundo`, até 18) na linha de baixo, nas mesmas colunas. A prévia acompanha a escolha, e nada fica guardado antes de "Salvar cor".
+- **Ponto de gravação:** 10 × 10 px, círculo, a 24 px de cima e da direita, só gravando; acima de 1080 linhas cresce junto com o vídeo. **Desfoque** é medido dentro da tela gravada e anda com ela.
 - **Dois processos:** a tela (`Utilo.Record.dll`) só mostra e pede; quem captura, mistura e grava é o `Utilo.Record.Motor.exe` (`Motor/`). Falha do driver de vídeo derruba só ele: a tela o reabre e recupera o arquivo que estava
   no meio. Conversa por linhas de JSON; a imagem da prévia e os níveis vêm por memória compartilhada (`Mural`, lida pelo `FrameReader`). A entrada fechada faz o motor terminar o arquivo e sair.
 - **Dormente:** o motor só existe com a janela à vista, gravando ou com o replay ligado, e acaba 8 s depois. Prévia, medidores e relógio só com a janela à vista (`UtiloRecordView.Olhar`). **Não** entra em `Dormentes`: os atalhos globais
   valem com tudo fechado.
 - **Captura** (`Motor/`): WGC e, se ele recusar, DXGI. Um relógio só (QPC) para imagem e som; o som é encaixado nele, então não há deriva. Quadro atrasado repete o anterior: o vídeo nunca corre nem anda devagar.
   O `Closed` do WGC não chega ao motor (não há fila de mensagens lá): janela fechada e monitor desligado são conferidos a cada quadro (`TelaWgc.Atualizar`).
-- **Codificador:** cada um só entra na lista depois de gravar 12 quadros de verdade (`Probe`), guardado por placa e versão do driver em `codificadores.json`. Mudou o jeito de abrir um codificador, suba o número no fim da `Chave`.
+- **Codificador:** cada um só entra na lista depois de gravar 12 quadros de verdade (`Probe`), e também alguns em 4K e em 2K a 60 por segundo (`Testado.Ate`); fica guardado por placa e versão do driver em `codificadores.json`. Mudou o jeito de abrir um codificador, suba o número no fim da `Chave`.
+  Se nenhum abrir no tamanho pedido, a gravação começa em 2K ou 1080p e avisa (`Recorder.Comecar`).
 - **Arquivo:** grava sempre em MKV, que sobrevive a uma queda; "MP4 ao parar" só troca a embalagem, confere e então apaga o MKV. Disco quase cheio, janela fechada ou webcam solta: termina o arquivo e avisa.
 - **Uma imagem só:** prévia, foto e gravação saem do mesmo `Compositor`. Efeito novo entra nele, nunca só na tela. Texto vira imagem na tela (`Camadas.Desenhar`), e o motor o trata como qualquer PNG.
 - **FFmpeg** (`terceiros/ffmpeg/baixar.sh`): versão fixa, LGPL, conferida por SHA-256, fora do Git. O x264 é GPL: nunca no pacote, só no clique (`X264Pack`), numa pasta à parte. Subiu a versão: troque os dois e o `FFmpeg.AutoGen`.

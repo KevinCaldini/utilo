@@ -26,10 +26,10 @@ namespace Utilo.Addons.Record
 
         readonly UtiloRecordWindow _j;
         readonly CheckBox _avancado; readonly ToggleButton _configurar, _fixar, _soltar;
-        readonly Previa _previa = new(); readonly BarraDaPrevia _barra = new(); readonly BarraDeCenas _cenas; readonly PainelDeControle _painel;
+        readonly Previa _previa = new(); readonly BarraDaPrevia _barra = new(); readonly CartaoDasCenas _cenas; readonly Palco _palco; readonly PainelDeControle _painel;
         readonly SettingsDrawer _configuracoes; readonly NoticeBar _recado = new(); readonly Grid _corpo = new() { ClipToBounds = true };
         readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
-        Tutorial _tutorial; bool _minimizada, _vista, _refazendo, _adiantando; int _passo; (int, int) _pedida;
+        Tutorial _tutorial; QuestionDialog _pergunta; bool _minimizada, _vista, _refazendo, _adiantando; int _passo; (int, int) _pedida;
 
         /// <summary>A mesma tela está passando de uma janela para a outra: não é hora de parar a prévia.</summary>
         public bool Trocando { get; set; }
@@ -52,7 +52,7 @@ namespace Utilo.Addons.Record
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
             _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Tokens.Respiro, 0, 0, 0), IsChecked = Escolhas.A.Avancado }, "ChaveDeModo");
-            _avancado.Click += (_, __) => { Escolhas.A.Avancado = _avancado.IsChecked == true; Escolhas.Guardar(); _painel.Modo(); };
+            _avancado.Click += (_, __) => Modo(_avancado.IsChecked == true);
             var ajuda = Tutorial.Botao("Utilo Record", "record-tutorial.mp4", () => Ajudar(true)); ajuda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             var esquerda = Kit.Fila(_configurar, _avancado, ajuda); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             var titulo = Kit.Texto("Utilo Record", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
@@ -69,12 +69,10 @@ namespace Utilo.Addons.Record
 
             // ---- 65 | 35, com 8 px em volta e entre as partes; a gaveta passa por cima ----
             _painel = new PainelDeControle(this);
-            _cenas = new BarraDeCenas(this) { Margin = new Thickness(0, 0, 0, Tokens.Respiro) }; _barra.Margin = new Thickness(0, Tokens.Respiro, 0, 0);
-            var esq = new Grid(); foreach (var a in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) esq.RowDefinitions.Add(new RowDefinition { Height = a });
-            esq.Children.Add(_cenas); esq.Children.Add(Kit.Em(_previa, 0, 1)); esq.Children.Add(Kit.Em(_barra, 0, 2));
-            var tudo = Kit.Colunas("65*", "8", "35*"); tudo.Margin = new Thickness(Tokens.Respiro); tudo.Children.Add(esq); tudo.Children.Add(Kit.Em(_painel, 2));
+            _cenas = new CartaoDasCenas(this); _palco = new Palco(_cenas, _previa, _barra);
+            var tudo = Kit.Colunas("65*", "8", "35*"); tudo.Margin = new Thickness(Tokens.Respiro); tudo.Children.Add(_palco); tudo.Children.Add(Kit.Em(_painel, 2));
             _configuracoes = new SettingsDrawer(this); _configuracoes.Fechou += () => _configurar.IsChecked = false;
-            // o recado fica por cima da prévia, longe da barra de baixo
+            // o recado fica por cima da tela, longe da barra de baixo
             _recado.Margin = new Thickness(16, 0, 16, 76);
             var recado = Kit.Colunas("65*", "35*"); recado.Children.Add(_recado); recado.Background = null;
             _corpo.Children.Add(tudo); _corpo.Children.Add(recado); _corpo.Children.Add(_configuracoes);
@@ -85,11 +83,11 @@ namespace Utilo.Addons.Record
 
             _previa.Escolheu += id => { if (id is not (null or Previa.Cam or Previa.Tela) && Escolhas.A.Avancado) _painel.Aba(PainelDeControle.AbaDeCenas); Refazer(); };
             _previa.Abrir += _ => EditarCena();
-            _previa.Mediu += PedirPrevia;
+            _previa.Mediu += () => { if (!_palco.Andando) PedirPrevia(); }; _palco.Chegou += PedirPrevia;
             _anda.Tick += (_, __) => Andar(); Quadros.Chegou += Imagem;
             Kit.FecharDicas(this);
             Escolhas.Mudou += Refazer; Motor.Mudou += Refazer; Motor.Recado += Avisar;
-            _painel.Modo(false); Janela(); Atualizar();
+            _painel.Modo(false); _palco.Modo(Escolhas.A.Avancado, false); Janela(); Atualizar();
         }
 
         // ---------------- janela ----------------
@@ -114,7 +112,7 @@ namespace Utilo.Addons.Record
         public void Escondida()
         {
             if (Trocando) return;
-            Suspensa.Fechar(); MenuDeContexto.Fechar(); Gravador.Parar(); if (_configuracoes.Aberta) Gaveta(false);
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); Gravador.Parar(); _pergunta?.Sair(null); if (_configuracoes.Aberta) Gaveta(false);
             if (_tutorial != null) { var t = _tutorial; _tutorial = null; t.Soltar(); _corpo.Children.Remove(t); }
             _vista = false; Olhar();
         }
@@ -185,6 +183,8 @@ namespace Utilo.Addons.Record
         void Atualizar()
         {
             if (!_vista) return;
+            // o modo simples só tem as três prontas: uma cena da pessoa que ficou no vídeo (de antes, ou de uma gravação que acabou agora) dá lugar à parecida
+            if (!Escolhas.A.Avancado && Motor.Fase == Fase.Parado && !Escolhas.A.Atual.Pronta) Cenas.Modo(false);
             _painel.Atualizar(); _cenas.Atualizar(); _barra.Atualizar(); _previa.Atualizar(); if (_configuracoes.Aberta) _configuracoes.Atualizar();
         }
 
@@ -207,8 +207,9 @@ namespace Utilo.Addons.Record
         public bool Tecla(Key k)
         {
             if (_tutorial != null) { if (k != Key.Escape) return false; Ajudar(false); return true; }
+            if (_pergunta != null) { if (k == Key.Escape) _pergunta.Sair(null); return k is Key.Escape or Key.Delete; }
             if (k == Key.Escape && _configuracoes.Aberta) { Gaveta(false); return true; }
-            return _previa.Tecla(k);
+            return k == Key.Escape && _cenas.Cancelar() || _previa.Tecla(k);
         }
 
         // ---------------- o que os cartões pedem ----------------
@@ -216,11 +217,34 @@ namespace Utilo.Addons.Record
         public void Esconder() => _j.Esconder();
         public void Escolher(string id) => _previa.Escolher(id);
 
-        /// <summary>Abre a aba Cenas, ligando o Modo avançado se for preciso.</summary>
-        public void EditarCena()
+        /// <summary>Liga ou desliga o Modo avançado: a prévia e as cenas trocam de lugar, e o painel desliza para a página do modo.</summary>
+        void Modo(bool avancado)
         {
-            if (!Escolhas.A.Avancado) { Escolhas.A.Avancado = true; _avancado.IsChecked = true; }
+            _avancado.IsChecked = avancado; Suspensa.Fechar(); MenuDeContexto.Fechar(); Cenas.Modo(avancado); _cenas.Atualizar(); _painel.Modo(); _palco.Modo(avancado, true);
+        }
+
+        /// <summary>Abre a aba Cenas, ligando o Modo avançado se for preciso.</summary>
+        public void EditarCena(Cena c = null)
+        {
+            if (!Escolhas.A.Avancado) Modo(true);
+            if (c != null) Cenas.Ir(c.Id);
             _painel.Aba(PainelDeControle.AbaDeCenas); Refazer();
+        }
+
+        /// <summary>Um clique numa cena do cartão: ela vai para o vídeo, e as opções dela aparecem à direita.</summary>
+        public void IrParaCena(Cena c) => EditarCena(c);
+
+        /// <summary>Excluir sempre pergunta: o arranjo de uma cena não tem como voltar.</summary>
+        public async void ExcluirCena(Cena c)
+        {
+            if (_pergunta != null) return;
+            try
+            {
+                var p = _pergunta = new QuestionDialog($"Excluir a cena \"{c.Nome}\"?", c.Pronta ? "Ela sai do Modo avançado e continua no modo simples. Para trazer de volta, clique em Editar e em Restaurar prontas." : "O arranjo, os efeitos e o atalho dela serão perdidos.", "Excluir");
+                _corpo.Children.Add(p); if (await p.Resultado != null) Cenas.Excluir(c);
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+            finally { _pergunta = null; }
         }
 
         /// <summary>Guarda o arranjo de agora numa cena nova e abre as opções dela, com o nome pronto para ser escrito.</summary>

@@ -26,6 +26,50 @@
         </Setter>
     </Style>
 
+    <!-- uma cena no cartão do Modo avançado: pílula, cartão da grade ou linha da lista. Tag "on": a que está no vídeo -->
+    <Style x:Key="ItemDaCena" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
+                        <ContentPresenter/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="Tag" Value="on"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Utilo.Borda.Escolhida}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- criar algo (Nova cena, Salvar cor): o azul de leve no fundo, para se destacar dos outros sem competir com o botão de gravar -->
+    <Style x:Key="BotaoNovo" TargetType="Button">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#2B4CC2FF" BorderBrush="#4D4CC2FF" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,12,0"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#474CC2FF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1F4CC2FF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- a barra de ícones da direita (Modo avançado): um quadrado por aba, com o fundo translúcido e o ícone azul na escolhida -->
     <Style x:Key="BotaoDoTrilho" TargetType="RadioButton">
         <Setter Property="Foreground" Value="#F2F2F2"/>

@@ -160,7 +160,7 @@ namespace Utilo.Addons.Record
             if (_s == null && !_foto && !mudou && w == _comp.W && h == _comp.H && agora - _ultimaPrevia < 0.5) { Medidores(); if (agora - _umSegundo >= 1) UmSegundo(agora); return; }
             _comp.Tamanho(w, h);
             _comp.Desenhar(_a, _fontes, agora);
-            if (_a.PontoDeGravacao && _s is { Atual: not null, Pausada: false }) _comp.Ponto();
+            if (_a.Atual.PontoDeGravacao && _s is { Atual: not null, Pausada: false }) _comp.Ponto();
 
             if (_s != null)
             {
@@ -288,17 +288,30 @@ namespace Utilo.Addons.Record
             }
             var (fw, fh) = Medida(Relogio.Segundos); var plano = Plano.Fazer(_a, _maq, fw, fh);
             var tentar = new List<Testado>(); if (plano.Com != null) tentar.Add(plano.Com); tentar.AddRange(_maq.Codificadores.Where(c => c != plano.Com).OrderBy(c => c.Codec == plano.Com?.Codec ? 0 : c.Codec == "h264" ? 1 : 2));
-            foreach (var com in tentar)
-                try
-                {
-                    _s = new Sessao(_g, plano with { Com = com }, _a.Trilhas, _a.KbpsAudio, () => _mic, () => _som);
-                    if (com != plano.Com) Fala.Aviso($"{Maquina.NomeDa(plano.Com.Marca)} não abriu agora. A gravação usa {Maquina.NomeDa(com.Marca)} ({Maquina.NomeDoCodec(com.Codec)}).");
-                    break;
-                }
-                catch (Exception ex) when (ex is FfErro or NotSupportedException or SharpGenException) { Fala.Falha("abrir " + com.Nome, ex); }
+            // em 2K e 4K todos podem recusar (memória da placa, limite do driver): a gravação começa assim mesmo, no maior tamanho que abrir
+            foreach (var p in new[] { plano, Menor(plano, 1440), Menor(plano, 1080) })
+            {
+                if (p == null || _s != null) continue;
+                foreach (var com in tentar)
+                    try
+                    {
+                        _s = new Sessao(_g, p with { Com = com }, _a.Trilhas, _a.KbpsAudio, () => _mic, () => _som);
+                        if (p != plano) Fala.Aviso($"Este PC não conseguiu gravar em {plano.Linhas}p agora. O vídeo sai em {p.Linhas}p.");
+                        else if (com != plano.Com) Fala.Aviso($"{Maquina.NomeDa(plano.Com.Marca)} não abriu agora. A gravação usa {Maquina.NomeDa(com.Marca)} ({Maquina.NomeDoCodec(com.Codec)}).");
+                        break;
+                    }
+                    catch (Exception ex) when (ex is FfErro or NotSupportedException or SharpGenException) { Fala.Falha($"abrir {com.Nome} em {p.Largura}x{p.Altura}", ex); }
+            }
             if (_s == null) { _gravar = _replay = false; Fala.Dizer(new { e = "erro", texto = "Nenhum codificador de vídeo abriu neste PC. Veja se o driver da placa de vídeo está em dia." }); Estado(); return; }
             Fala.Registro($"sessão: {_s.Plano.Largura}x{_s.Plano.Altura} {_s.Plano.Fps} fps {_s.Plano.Com.Nome}{(_s.Plano.Com.NaPlaca ? " direto" : "")} {_s.Plano.Kbps} kbps, {tela?.Metodo ?? "sem tela"}, trilhas {_s.Som.Trilhas}");
             _avisouPerda = false; _perdidosAntes = 0;
+        }
+
+        /// <summary>O mesmo plano com menos linhas, ou nulo se ele já não passa disso.</summary>
+        static Plano Menor(Plano p, int linhas)
+        {
+            if (p.Linhas <= linhas) return null;
+            var (w, h) = Plano.Medida(p.Largura, p.Altura, linhas, false); return p with { Largura = w, Altura = h, Fps = Math.Min(p.Fps, 60), Kbps = (int)Math.Max(1500, p.Kbps * ((double)w * h / ((double)p.Largura * p.Altura))) };
         }
 
         void Abrir()

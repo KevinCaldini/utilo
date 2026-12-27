@@ -2,50 +2,110 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using Utilo.Addons.Docs;
 using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Record
 {
-    /// <summary>O cartão de cenas, em cima da prévia: um clique troca de cena com a animação dela. Na ponta direita, guardar o arranjo de agora numa cena nova.</summary>
-    sealed class BarraDeCenas : Border
+    /// <summary>
+    /// O cartão das cenas, com dois conteúdos: a barra do modo simples, só com as três cenas prontas, e o do Modo avançado, com todas, o jeito de mostrar, Editar e Nova cena. O
+    /// <see cref="Palco"/> leva o cartão de cima para baixo, e no caminho um conteúdo dá lugar ao outro.
+    /// </summary>
+    sealed class CartaoDasCenas : Border
     {
-        readonly UtiloRecordView _v; readonly StackPanel _cenas = new() { Orientation = Orientation.Horizontal }; string _montada;
+        readonly UtiloRecordView _v; readonly UniformGrid _simples = new() { Rows = 1, Margin = new Thickness(Tokens.Respiro - 1 - Tokens.Respiro / 2, 0, Tokens.Respiro - 1 - Tokens.Respiro / 2, 0), Height = 46, VerticalAlignment = VerticalAlignment.Top };
+        readonly Grid _completo = new() { VerticalAlignment = VerticalAlignment.Top }; readonly Border _solido = new() { CornerRadius = new CornerRadius(7), IsHitTestVisible = false };
+        readonly PainelDeCenas _painel; readonly ScrollViewer _rola; readonly Border _vista; readonly Button _editar, _restaurar; string _montada;
 
-        public BarraDeCenas(UtiloRecordView v)
+        /// <summary>A altura do cartão quando ele termina de descer: o conteúdo já é montado nela, e não se espreme no caminho.</summary>
+        public double Cheio { set { double h = Math.Max(0, value - 2); if (_completo.Height != h) _completo.Height = h; } }
+
+        public CartaoDasCenas(UtiloRecordView v)
         {
-            _v = v; Height = 48; CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(7, 0, 7, 0);
-            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
-            var rola = new ScrollViewer { Content = _cenas, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, VerticalAlignment = VerticalAlignment.Center };
-            // muitas cenas: a barra anda de lado com a roda, sem precisar clicar antes
-            rola.PreviewMouseWheel += (_, e) => { if (rola.ScrollableWidth <= 0) return; rola.ScrollToHorizontalOffset(rola.HorizontalOffset - e.Delta / 2.0); e.Handled = true; };
-            var nova = Kit.Botao("BotaoDoCabecalho", Peca.ComIcone(Icone.Mais, "Nova cena", 12), null, () => _v.NovaCena()); nova.Height = 32;
-            Kit.Dica(nova, "Nova cena", "Salva o arranjo de agora numa cena nova: a fonte, o lugar da tela, o da webcam e a transição. Depois é só mudar o que quiser nela.");
-            var g = Kit.Colunas("*", "8", "Auto"); g.Children.Add(rola); g.Children.Add(Kit.Em(nova, 2)); Child = g;
+            _v = v; CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); ClipToBounds = true;
+            Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao); Cores.Pintar(_solido, BackgroundProperty, Tokens.SuperficieSolida);
+
+            var titulo = Peca.Titulo("Cenas"); titulo.FontSize = 13.5; titulo.Margin = new Thickness(6, 0, 8, 0); titulo.VerticalAlignment = VerticalAlignment.Center;
+            var antes = Seta(Icone.Antes, "Cena anterior", "cenaantes", -1); var depois = Seta(Icone.Depois, "Próxima cena", "cena", 1);
+            _restaurar = Kit.Botao("BotaoTexto", Kit.Meio("Restaurar prontas"), "Traz de volta as cenas prontas que você excluiu daqui", Cenas.Restaurar); _restaurar.Height = 32; _restaurar.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
+            _vista = Vistas();
+            _editar = Kit.Botao("BotaoDoCabecalho", null, null, () => Editar(!_painel.Edita)); _editar.Height = 32; _editar.MinWidth = 96; _editar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var nova = Kit.Botao("BotaoNovo", Peca.ComIcone(Icone.Mais, "Nova cena", 12), null, () => _v.NovaCena()); nova.Height = 32; nova.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            Kit.Dica(nova, "Nova cena", "Salva o arranjo de agora numa cena nova: a fonte, o lugar da tela, o da webcam, o fundo e os efeitos. Depois é só mudar o que quiser nela.");
+            var topo = Kit.Colunas("*", "Auto"); topo.Height = 32; topo.Margin = new Thickness(Tokens.Respiro - 1);
+            topo.Children.Add(Kit.Fila(titulo, antes, depois)); var direita = Kit.Fila(_restaurar, _vista, _editar, nova); topo.Children.Add(Kit.Em(direita, 1));
+
+            _painel = new PainelDeCenas(v) { Margin = new Thickness(Tokens.Respiro - 1, 0, Tokens.Respiro - 1, Tokens.Respiro - 1) }; _rola = Peca.Rolagem(_painel); _painel.Rola = _rola;
+            _completo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _completo.RowDefinitions.Add(new RowDefinition());
+            _completo.Children.Add(topo); _completo.Children.Add(Kit.Em(_rola, 0, 1));
+            Child = new Grid { Children = { _solido, _simples, _completo } };
+            Editar(false);
         }
 
-        static string Desenho(Cena c) => !c.Tela ? "\uE77B" : c.Cam ? "\uE8B8" : c.Fonte.Tipo switch { "janela" => "\uE737", "regiao" => "\uE7A8", _ => "\uE7F4" };
+        /// <summary>Uma seta que passa de cena em cena. A dica diz também o atalho dela.</summary>
+        static Button Seta(string glifo, string nome, string acao, int passo)
+        {
+            var b = Kit.Botao("BotaoIcone", Kit.Glifo(glifo, 12), nome, () => Cenas.Proxima(passo)); b.ToolTipOpening += (_, __) => b.ToolTip = nome + (Atalhos.De(acao) is { } t ? "\nAtalho: " + Atalhos.Texto(t) : "");
+            return b;
+        }
+
+        /// <summary>Pílulas, grade ou lista: três desenhos, para não ocupar o lugar das cenas com palavras.</summary>
+        static Border Vistas()
+        {
+            static FrameworkElement Desenho(string d) => Pecas.DaCorDoTexto(new System.Windows.Shapes.Path { Data = Geometry.Parse(d), Width = 14, Height = 12 });
+            var g = new UniformGrid { Rows = 1 };
+            foreach (var (id, nome, d) in new[]
+            {
+                ("pilulas", "Pílulas", "M1.5,1 H6 A1.5,1.5 0 0 1 6,5 H1.5 A1.5,1.5 0 0 1 1.5,1 Z M9,1 H12.5 A1.5,1.5 0 0 1 12.5,5 H9 A1.5,1.5 0 0 1 9,1 Z M1.5,7 H9 A1.5,1.5 0 0 1 9,11 H1.5 A1.5,1.5 0 0 1 1.5,7 Z"),
+                ("grade", "Grade", "M1,0.5 H6 V5.2 H1 Z M8,0.5 H13 V5.2 H8 Z M1,6.8 H6 V11.5 H1 Z M8,6.8 H13 V11.5 H8 Z"),
+                ("lista", "Lista", "M0.5,1.2 H2.5 V2.8 H0.5 Z M4.5,1.2 H13.5 V2.8 H4.5 Z M0.5,5.2 H2.5 V6.8 H0.5 Z M4.5,5.2 H13.5 V6.8 H4.5 Z M0.5,9.2 H2.5 V10.8 H0.5 Z M4.5,9.2 H13.5 V10.8 H4.5 Z"),
+            })
+            {
+                var r = Kit.Estilo(new RadioButton { Content = Desenho(d), GroupName = "Record.Vista", Tag = id, ToolTip = nome, Margin = new Thickness(0, 1, 0, 1) }, "Parte");
+                // só muda o que se vê aqui: o motor não precisa saber
+                r.Click += (_, __) => { Escolhas.A.VistaDasCenas = id; Escolhas.Guardar(); Escolhas.Avisar(); }; g.Children.Add(r);
+            }
+            var b = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = g };
+            Cores.Pintar(b, BackgroundProperty, Tokens.Cartao); return Cores.Pintar(b, BorderBrushProperty, Bordas.Cartao);
+        }
+
+        /// <summary>Editar: as ações aparecem em cada cena, e arrastar muda a ordem.</summary>
+        public void Editar(bool sim)
+        {
+            _painel.Edita = sim; _editar.Content = sim ? Peca.ComIcone("\uE73E", "Concluir", 13) : Peca.ComIcone(Icone.Lapis, "Editar", 13); ((FrameworkElement)_editar.Content).HorizontalAlignment = HorizontalAlignment.Center;
+            Kit.Dica(_editar, sim ? "Concluir" : "Editar cenas", sim ? "Guarda a ordem e esconde as ações." : "Arraste as cenas para mudar a ordem, ou renomeie, duplique e exclua cada uma.");
+            Atualizar();
+        }
+
+        /// <summary>Esc: primeiro solta o que está sendo arrastado, depois sai da edição.</summary>
+        public bool Cancelar() { if (_painel.Cancelar()) return true; if (!_painel.Edita || !Escolhas.A.Avancado) return false; Editar(false); return true; }
+
+        /// <summary>0: a barra do modo simples. 1: o cartão do Modo avançado. No meio do caminho o cartão é opaco, porque passa por cima da prévia.</summary>
+        public void Misturar(double t)
+        {
+            bool anda = t > 0 && t < 1; _simples.Visibility = Peca.Se(t < 1); _completo.Visibility = Peca.Se(t > 0); _simples.IsHitTestVisible = _completo.IsHitTestVisible = !anda;
+            _simples.Opacity = Math.Clamp(1 - 2.2 * t, 0, 1); _completo.Opacity = Math.Clamp(2.2 * t - 1.2, 0, 1);
+            _solido.Opacity = Math.Clamp(Math.Min(t, 1 - t) * 10, 0, 1); _solido.Visibility = Peca.Se(anda);
+            if (t <= 0 && _painel.Edita) Editar(false);
+        }
 
         public void Atualizar()
         {
-            var a = Escolhas.A; var como = string.Join("|", a.Cenas.Select(c => c.Id + c.Nome + Desenho(c)));
+            var a = Escolhas.A; var tres = a.Cenas.Where(c => c.Pronta).OrderBy(c => Array.IndexOf(Cena.Ordem, c.Id)).ToList(); var como = string.Join("|", tres.Select(c => c.Nome + PainelDeCenas.Desenho(c)));
             if (como != _montada)
             {
-                _montada = como; _cenas.Children.Clear();
-                foreach (var c in a.Cenas)
+                _montada = como; _simples.Children.Clear();
+                foreach (var c in tres)
                 {
-                    var g = Kit.Glifo(Desenho(c), 14); g.FontWeight = FontWeights.Normal; g.Margin = new Thickness(0, 0, 8, 0);
-                    var r = Kit.Estilo(new RadioButton { Content = Kit.Fila(g, Kit.Meio(c.Nome)), GroupName = "Record.Cenas", Tag = c.Id, Margin = new Thickness(_cenas.Children.Count == 0 ? 0 : Tokens.Respiro, 0, 0, 0) }, "PilulaDeAba");
-                    r.Click += (_, __) => Cenas.Ir(c.Id); r.ToolTipOpening += (_, __) => r.ToolTip = Nomes.DaCena(c); r.ToolTip = c.Nome;
-                    r.MouseRightButtonUp += (_, e) =>
-                    {
-                        e.Handled = true;
-                        MenuDeContexto.Abrir(r, new MenuDeContexto.Item[] { new(Icone.Lapis, "Editar", () => { Cenas.Ir(c.Id); _v.EditarCena(); }), new(Icone.Copiar, "Duplicar", () => { Cenas.Ir(c.Id); _v.NovaCena(); }), new(Icone.Lixeira, "Excluir", () => Cenas.Excluir(c), !c.Pronta, true) });
-                    };
-                    _cenas.Children.Add(r);
+                    var g = Kit.Glifo(PainelDeCenas.Desenho(c), 14); g.FontWeight = FontWeights.Normal; g.Margin = new Thickness(0, 0, 8, 0);
+                    var r = Kit.Estilo(new RadioButton { Content = Kit.Fila(g, Kit.Meio(c.Nome)), GroupName = "Record.Cenas", Tag = c.Id, Margin = new Thickness(Tokens.Respiro / 2, 0, Tokens.Respiro / 2, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = c.Nome }, "PilulaDeAba");
+                    r.Click += (_, __) => Cenas.Ir(c.Id); r.ToolTipOpening += (_, __) => r.ToolTip = Nomes.DaCena(c); _simples.Children.Add(r);
                 }
             }
-            foreach (RadioButton r in _cenas.Children) { bool esta = Equals(r.Tag, a.CenaAtual); if (esta && r.IsChecked != true) r.BringIntoView(); r.IsChecked = esta; }
+            foreach (RadioButton r in _simples.Children) r.IsChecked = Equals(r.Tag, a.CenaAtual);
+            _restaurar.Visibility = Peca.Se(_painel.Edita && a.Cenas.Any(c => c.Escondida)); Peca.Marcar(_vista, a.VistaDasCenas); _painel.Atualizar();
         }
     }
 }

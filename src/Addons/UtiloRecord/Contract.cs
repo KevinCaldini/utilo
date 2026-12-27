@@ -11,7 +11,7 @@ namespace Utilo.Addons.Record
     /// </summary>
     public sealed class Ajustes
     {
-        public const int VersaoAtual = 2;
+        public const int VersaoAtual = 3;
         /// <summary>Um arquivo sem este número é da versão 1.</summary>
         public int Versao { get; set; } = 1;
 
@@ -21,20 +21,13 @@ namespace Utilo.Addons.Record
         /// <summary>"auto", "wgc" ou "dxgi".</summary>
         public string Metodo { get; set; } = "auto";
         public bool Cursor { get; set; } = true;
-        public bool DestacarCursor { get; set; }
-        public bool DestacarCliques { get; set; }
-        /// <summary>Um ponto vermelho no canto do vídeo, só enquanto grava.</summary>
-        public bool PontoDeGravacao { get; set; }
-        public bool ZoomNoClique { get; set; }
-        /// <summary>Quantas vezes a imagem aumenta (1,2 a 3).</summary>
-        public double ZoomForca { get; set; } = 1.6;
         /// <summary>A janela do Utilo Record não sai na gravação.</summary>
         public bool Esconder { get; set; } = true;
 
         // ---- vídeo ----
         /// <summary>"auto", "leve", "equilibrado", "alta" ou "manual" (o que está abaixo).</summary>
         public string Qualidade { get; set; } = "auto";
-        /// <summary>Altura do vídeo; 0: a da fonte.</summary>
+        /// <summary>Quantas linhas o vídeo tem (o lado menor da imagem); 0: as da fonte. Mais que as da fonte: a imagem é ampliada.</summary>
         public int Altura { get; set; }
         public int Fps { get; set; } = 60;
         /// <summary>"auto", "nvenc", "amf", "qsv" ou "software".</summary>
@@ -43,7 +36,8 @@ namespace Utilo.Addons.Record
         public string Codec { get; set; } = "h264";
         /// <summary>"vbr", "cbr" ou "cqp".</summary>
         public string Controle { get; set; } = "vbr";
-        public int Kbps { get; set; } = 12000;
+        /// <summary>A taxa de bits; 0: automática, na medida do tamanho e dos quadros por segundo.</summary>
+        public int Kbps { get; set; }
         public int Cq { get; set; } = 21;
         public int GopSegundos { get; set; } = 2;
         /// <summary>"709" ou "601".</summary>
@@ -86,6 +80,9 @@ namespace Utilo.Addons.Record
         public List<string> Mascaras { get; set; } = new();
         public List<Cena> Cenas { get; set; } = new();
         public string CenaAtual { get; set; } = "tela";
+        /// <summary>Cores de fundo que a pessoa montou e guardou, a mais nova por último.</summary>
+        public List<string> CoresDeFundo { get; set; } = new();
+        public const int MaximoDeCores = 18;
         public List<Camada> Camadas { get; set; } = new();
 
         // ---- saída ----
@@ -99,6 +96,8 @@ namespace Utilo.Addons.Record
         // ---- só da tela ----
         public bool Avancado { get; set; }
         public int Aba { get; set; }
+        /// <summary>Como o cartão Cenas mostra as cenas: "pilulas", "grade" ou "lista".</summary>
+        public string VistaDasCenas { get; set; } = "pilulas";
         public bool Solta { get; set; }
         public bool Fixado { get; set; }
         public int? X { get; set; }
@@ -110,6 +109,8 @@ namespace Utilo.Addons.Record
         public string NoMeio { get; set; }
 
         [JsonIgnore] public Cena Atual => Cenas.FirstOrDefault(c => c.Id == CenaAtual) ?? Cenas.FirstOrDefault();
+        /// <summary>As cenas que a pessoa vê: no modo simples, só as três prontas; no Modo avançado, todas menos as prontas que ela excluiu dali.</summary>
+        [JsonIgnore] public List<Cena> AVista => Cenas.Where(c => Avancado ? !c.Escondida : c.Pronta).ToList();
 
         /// <summary>
         /// As cenas mostram fontes diferentes, ou a tela está menor que a imagem: a gravação sai do tamanho do monitor, e cada fonte cabe dentro dela. Com
@@ -119,7 +120,7 @@ namespace Utilo.Addons.Record
         {
             get
             {
-                var t = Cenas.Where(c => c.Tela).ToList();
+                var t = Cenas.Where(c => c.Tela && (!c.Escondida || c.Id == CenaAtual)).ToList();
                 return t.Any(c => !c.LugarDaTela.Cheio) || t.Skip(1).Any(c => !c.Fonte.Mesma(t[0].Fonte));
             }
         }
@@ -137,6 +138,23 @@ namespace Utilo.Addons.Record
         [JsonPropertyName("TransicaoMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? TransicaoMsV1 { get; set; }
         [JsonPropertyName("TransicaoArquivo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string TransicaoArquivoV1 { get; set; }
         [JsonPropertyName("CorteMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CorteMsV1 { get; set; }
+
+        // ---- e o da versão 2, em que os efeitos também eram de todas ----
+        [JsonPropertyName("DestacarCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CursorV2 { get; set; }
+        [JsonPropertyName("DestacarCliques"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CliquesV2 { get; set; }
+        [JsonPropertyName("PontoDeGravacao"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PontoV2 { get; set; }
+        [JsonPropertyName("ZoomNoClique"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ZoomV2 { get; set; }
+        [JsonPropertyName("ZoomForca"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? ForcaV2 { get; set; }
+
+        /// <summary>
+        /// Da versão 2 para a 3: cada cena leva os efeitos que valiam para todas, e a taxa de bits volta à automática. A de antes ficava parada no número da resolução
+        /// antiga, e um vídeo em 4K sairia borrado com ela.
+        /// </summary>
+        void MigrarEfeitos()
+        {
+            foreach (var c in Cenas) (c.DestacarCursor, c.DestacarCliques, c.PontoDeGravacao, c.ZoomNoClique, c.ZoomForca) = (CursorV2 ?? false, CliquesV2 ?? false, PontoV2 ?? false, ZoomV2 ?? false, ForcaV2 ?? 1.6);
+            CursorV2 = CliquesV2 = PontoV2 = ZoomV2 = null; ForcaV2 = null; Kbps = 0;
+        }
 
         /// <summary>Da versão 1 para a 2: o que era de todas as cenas passa a ser de cada uma. Quem já usava não vê diferença nenhuma.</summary>
         void Migrar()
@@ -161,21 +179,22 @@ namespace Utilo.Addons.Record
             Fps = new[] { 24, 30, 60, 120 }.Contains(Fps) ? Fps : 60;
             Codificador = Um(Codificador, "auto", "nvenc", "amf", "qsv", "software"); Codec = Um(Codec, "h264", "hevc", "av1");
             Controle = Um(Controle, "vbr", "cbr", "cqp"); Cor = Um(Cor, "709", "601"); Arquivo = Um(Arquivo, "mp4", "mkv");
-            Kbps = Math.Clamp(Kbps, 500, 200000); Cq = Math.Clamp(Cq, 10, 45); GopSegundos = Math.Clamp(GopSegundos, 1, 10);
-            ZoomForca = Num(ZoomForca, 1.2, 3, 1.6);
+            Kbps = Kbps <= 0 ? 0 : Math.Clamp(Kbps, 500, 200000); Cq = Math.Clamp(Cq, 10, 45); GopSegundos = Math.Clamp(GopSegundos, 1, 10);
             GanhoMic = Num(GanhoMic, -20, 20, 0); GanhoSaida = Num(GanhoSaida, -20, 20, 0); Porta = Num(Porta, -80, -10, -80);
             KbpsAudio = new[] { 128, 160, 192, 256, 320 }.Contains(KbpsAudio) ? KbpsAudio : 192;
             Mascara = Mascara == "arquivo" || Formas.Todas.Any(f => f.Id == Mascara) ? Mascara : "circulo";
             CamZoom = Num(CamZoom, 1, 4, 1); CamX = Num(CamX, -1, 1, 0); CamY = Num(CamY, -1, 1, 0);
             DividirMB = Math.Clamp(DividirMB, 0, 1 << 20); DividirMin = Math.Clamp(DividirMin, 0, 600);
             ReplaySeg = ReplaySeg <= 0 ? 0 : Math.Clamp(ReplaySeg, 30, 300);
-            Aba = Math.Clamp(Aba, 0, 4);
+            Aba = Math.Clamp(Aba, 0, 4); VistaDasCenas = Um(VistaDasCenas, "pilulas", "grade", "lista");
+            CoresDeFundo = (CoresDeFundo ?? new()).Where(Cena.Cor).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(MaximoDeCores).ToList();
             Mascaras = (Mascaras ?? new()).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().ToList();
             Camadas = (Camadas ?? new()).Where(c => c != null).ToList(); Atalhos ??= new();
             if (string.IsNullOrWhiteSpace(Modelo)) Modelo = "Gravação {data} {hora}";
             Cenas = (Cenas ?? new()).Where(c => c != null && !string.IsNullOrEmpty(c.Id)).GroupBy(c => c.Id).Select(g => g.First()).ToList();
             foreach (var p in Cena.Prontas().Reverse()) if (Cenas.All(c => c.Id != p.Id)) Cenas.Insert(0, p);
             if (Versao < 2) Migrar();
+            if (Versao < 3) MigrarEfeitos();
             Versao = VersaoAtual;
             foreach (var c in Cenas) c.Conferir();
             foreach (var c in Camadas) c.Conferir();
@@ -255,8 +274,22 @@ namespace Utilo.Addons.Record
         public string TransicaoArquivo { get; set; }
         public int CorteMs { get; set; } = 500;
 
+        // ---- efeitos ----
+        public bool DestacarCursor { get; set; }
+        public bool DestacarCliques { get; set; }
+        /// <summary>Um ponto vermelho no canto do vídeo, só enquanto grava.</summary>
+        public bool PontoDeGravacao { get; set; }
+        public bool ZoomNoClique { get; set; }
+        /// <summary>Quantas vezes a imagem aumenta (1,2 a 3).</summary>
+        public double ZoomForca { get; set; } = 1.6;
+
+        /// <summary>Uma das três prontas que a pessoa excluiu do Modo avançado. No modo simples ela continua, e dá para trazer de volta.</summary>
+        public bool Escondida { get; set; }
+
         [JsonIgnore] public bool Pronta => Id is "ambas" or "tela" or "cam";
 
+        /// <summary>A ordem das prontas no modo simples, que não muda com a do Modo avançado.</summary>
+        public static readonly string[] Ordem = { "ambas", "tela", "cam" };
         public static Cena[] Prontas() => new[]
         {
             new Cena { Id = "ambas", Nome = "Tela + Cam", Cam = true, X = 0.81, Y = 0.70, W = 0.16, H = 0.2844 },
@@ -279,15 +312,19 @@ namespace Utilo.Addons.Record
         /// <summary>Uma igual, com outro nome.</summary>
         public Cena Copia(string id, string nome)
         {
-            var c = (Cena)MemberwiseClone(); (c.Id, c.Nome) = (id, nome); c.Fonte = Fonte.Copia(); c.Ocultas = new(Ocultas);
+            var c = (Cena)MemberwiseClone(); (c.Id, c.Nome, c.Escondida) = (id, nome, false); c.Fonte = Fonte.Copia(); c.Ocultas = new(Ocultas);
             c.LugarDaTela = new Area { X = LugarDaTela.X, Y = LugarDaTela.Y, W = LugarDaTela.W, H = LugarDaTela.H };
             return c;
         }
 
+        /// <summary>É uma cor escrita como "#RRGGBB".</summary>
+        public static bool Cor(string c) => c is { Length: 7 } && c[0] == '#' && int.TryParse(c.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier, null, out _);
+
         public new void Conferir()
         {
             base.Conferir(); (Fonte ??= new()).Conferir(); (LugarDaTela ??= new()).Conferir(); Ocultas ??= new(); if (string.IsNullOrWhiteSpace(Nome)) Nome = "Cena";
-            if (Fundo is not { Length: 7 } || Fundo[0] != '#' || !int.TryParse(Fundo.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _)) Fundo = "#000000";
+            if (!Cor(Fundo)) Fundo = "#000000";
+            ZoomForca = Ajustes.Num(ZoomForca, 1.2, 3, 1.6); Escondida &= Pronta;
             Transicao = Ajustes.Um(Transicao, "suave", "deslizar", "vidro", "zoom", "corte", "arquivo"); TransicaoMs = Math.Clamp(TransicaoMs, 100, 3000); CorteMs = Math.Clamp(CorteMs, 0, 10000);
         }
     }
@@ -352,7 +389,8 @@ namespace Utilo.Addons.Record
     /// <param name="Codec">"h264", "hevc" ou "av1".</param>
     /// <param name="Nome">O nome no FFmpeg.</param>
     /// <param name="NaPlaca">Recebe a imagem direto da memória da placa, sem passar pelo processador.</param>
-    public sealed record Testado(string Marca, string Codec, string Nome, bool NaPlaca);
+    /// <param name="Ate">O maior tamanho que ele gravou no teste, em linhas: 2160 (4K), 1440 (2K) ou 1080.</param>
+    public sealed record Testado(string Marca, string Codec, string Nome, bool NaPlaca, int Ate = 2160);
 
     /// <summary>O que o motor descobriu do PC.</summary>
     public sealed class Maquina
@@ -373,25 +411,27 @@ namespace Utilo.Addons.Record
     /// <summary>O que vai ser gravado de fato, depois de juntar a escolha da pessoa com o que o PC aguenta.</summary>
     public sealed record Plano(int Largura, int Altura, int Fps, Testado Com, string Controle, int Kbps, int Cq, int Gop, bool Bt601, bool Completa, int Esforco)
     {
-        public string Resumo => $"{Altura}p · {Fps} fps · {Maquina.NomeDoCodec(Com?.Codec)} · {Maquina.NomeDa(Com?.Marca)}";
+        /// <summary>O lado menor da imagem: é ele que dá nome à resolução, também num vídeo em pé.</summary>
+        public int Linhas => Math.Min(Largura, Altura);
+        public string Resumo => $"{Linhas}p · {Fps} fps · {Maquina.NomeDoCodec(Com?.Codec)} · {Maquina.NomeDa(Com?.Marca)}";
 
         /// <summary>
         /// A qualidade automática: a placa de vídeo faz o trabalho pesado, então com ela o limite é a memória; só com o processador, quem manda são
-        /// os núcleos. Nunca aumenta a imagem além do tamanho da fonte.
+        /// os núcleos. Uma qualidade pronta nunca aumenta a imagem; a resolução escolhida pela pessoa vale sempre, e uma fonte menor é ampliada até ela.
         /// </summary>
         public static Plano Fazer(Ajustes a, Maquina m, int fw, int fh)
         {
             fw = Math.Max(fw, 64); fh = Math.Max(fh, 64);
             bool placa = m.Placa != null, forte = m.Placa is "nvenc" or "amf";
             int alto, fps; double peso; int esforco;      // esforço: 0 leve, 1 médio, 2 alto
-            string marca = "auto", codec = "h264", controle = "vbr"; int cq = 21, gop = 2; bool bt601 = false, cheia = false; int kbps = 0;
+            bool amplia = false; string marca = "auto", codec = "h264", controle = "vbr"; int cq = 21, gop = 2; bool bt601 = false, cheia = false; int kbps = 0;
             switch (a.Qualidade)
             {
                 case "leve": (alto, fps, peso, esforco) = (720, 30, 0.10, 0); break;
                 case "equilibrado": (alto, fps, peso, esforco) = (1080, placa || m.Nucleos >= 12 ? 60 : 30, 0.11, 1); break;
                 case "alta": (alto, fps, peso, esforco) = (2160, 60, 0.16, 2); break;
                 case "manual":
-                    (alto, fps, peso, esforco) = (a.Altura == 0 ? int.MaxValue : a.Altura, a.Fps, 0.11, 1);
+                    (alto, fps, peso, esforco) = (a.Altura == 0 ? int.MaxValue : a.Altura, a.Fps, 0.12, 1); amplia = a.Altura > 0;
                     marca = a.Codificador; codec = a.Codec; controle = a.Controle; kbps = a.Kbps; cq = a.Cq; gop = a.GopSegundos; bt601 = a.Cor == "601"; cheia = a.FaixaCompleta;
                     break;
                 default:
@@ -401,14 +441,32 @@ namespace Utilo.Addons.Record
                     (peso, esforco) = (0.12, placa ? 1 : 0);
                     break;
             }
-            double k = Math.Min(1, alto / (double)fh);
-            int w = Par(fw * k), h = Par(fh * k);
+            var (w, h) = Medida(fw, fh, alto, amplia);
             // o H.264 das placas para em 4096 de largura; acima disso o caminho é o H.265 e, sem ele, diminuir
             if (codec == "h264" && w > 4096 && m.Achar(marca, "hevc") is { Marca: not "software" }) codec = "hevc";
             else if (codec == "h264" && w > 4096) { h = Par(h * 4096.0 / w); w = 4096; }
             var com = m.Achar(marca, codec) ?? m.Achar(marca, "h264") ?? m.Achar("auto", codec) ?? m.Achar("auto", "h264") ?? m.Codificadores.FirstOrDefault();
+            // o escolhido não gravou neste tamanho no teste: vale outro da mesma placa, depois qualquer um que grave e, sem nenhum, o maior tamanho dele
+            if (com != null && Math.Min(w, h) > com.Ate)
+            {
+                int linhas = Math.Min(w, h); var outro = m.Codificadores.Where(c => c.Ate >= linhas).OrderBy(c => c.Marca == com.Marca ? 0 : c.Marca != "software" ? 1 : 2).ThenBy(c => c.Codec == codec ? 0 : 1).FirstOrDefault();
+                if (outro != null) com = outro; else (w, h) = Medida(fw, fh, com.Ate, amplia);
+            }
             if (kbps == 0) kbps = (int)Math.Clamp(w * (double)h * fps * peso / 1000 * (com?.Codec is "hevc" or "av1" ? 0.65 : 1), 1500, 90000);
             return new Plano(w, h, fps, com, controle, kbps, cq, gop, bt601, cheia, esforco);
+        }
+
+        /// <summary>
+        /// O tamanho do vídeo para tantas linhas, sem deformar. Uma fonte de 16:9 dá o tamanho exato do nome (2560 x 1440, 3840 x 2160), também quando ela foge um pixel disso,
+        /// como uma tela de 1366 x 768.
+        /// </summary>
+        public static (int W, int H) Medida(int fw, int fh, int linhas, bool amplia)
+        {
+            double k = linhas / (double)Math.Min(fw, fh); if (k >= 1 && !amplia) return (Par(fw), Par(fh));
+            double p = Math.Max(fw, fh) / (double)Math.Min(fw, fh); int longo = Math.Abs(p - 16 / 9.0) < 0.012 ? Par(linhas * 16 / 9.0) : Par(Math.Max(fw, fh) * k), curto = Par(linhas);
+            // nenhum formato de vídeo comum passa de 8192 de lado
+            if (longo > 8192) { curto = Par(curto * 8192.0 / longo); longo = 8192; }
+            return fw >= fh ? (longo, curto) : (curto, longo);
         }
 
         static int Par(double v) => Math.Max(64, (int)Math.Round(v / 2) * 2);

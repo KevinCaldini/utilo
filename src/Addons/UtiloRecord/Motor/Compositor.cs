@@ -141,10 +141,10 @@ namespace Utilo.Addons.Record
             Imagem = _fim;
         }
 
-        /// <summary>O ponto de gravação: 10 x 10 pixels do vídeo, a 24 de cima e da direita.</summary>
+        /// <summary>O ponto de gravação: 10 x 10 pixels, a 24 de cima e da direita, num vídeo de até 1080 linhas. Em 2K e 4K ele cresce junto, para ser visto do mesmo tamanho.</summary>
         public void Ponto()
         {
-            const float Lado = 10, Margem = 24;
+            float k = Math.Max(1, Math.Min(W, H) / 1080f), Lado = MathF.Round(10 * k), Margem = MathF.Round(24 * k);
             if (W < Lado + Margem * 2 || H < Lado + Margem * 2) return;
             _g.Alvo(Imagem.Alvo, W, H);
             _g.Pintar("PsDisco", new Parametros { Ret = new((W - Margem - Lado) / W, Margem / H, Lado / W, Lado / H), Uv = Gpu.Inteiro, Tam = new(Lado, Lado, 1, 1), A = new(1, 0, 0, 0.5f), B = new(0.91f, 0.16f, 0.16f, 1) }, null, null, true);
@@ -179,7 +179,7 @@ namespace Utilo.Addons.Record
                 // o desfoque é preso à tela gravada: anda com ela, e o zoom no clique não descobre o que ele esconde
                 foreach (var d in a.Camadas)
                     if (d.Tipo == "desfoque" && d.Visivel && !c.Ocultas.Contains(d.Id)) Borrar(alvo, d, r, new(r.X + (float)(d.X - v.X) / v.Z * r.Z, r.Y + (float)(d.Y - v.Y) / v.W * r.W, (float)d.W / v.Z * r.Z, (float)d.H / v.W * r.W));
-                if (dela) _mouse.Desenhar(_g, a, tela, r, W, H, agora);
+                if (dela) _mouse.Desenhar(_g, a, c, tela, r, W, H, agora);
             }
             TemCam = false;
             if (c.Cam && a.WebcamLigada && _cam?.Da(_g, agora) is { } cam) { TemCam = true; Camera(a, c, cam, agora); }

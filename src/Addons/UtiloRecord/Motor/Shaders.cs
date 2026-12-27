@@ -17,10 +17,25 @@ V Vs(uint i : SV_VertexID)
     o.p = float4(q.x * 2 - 1, 1 - q.y * 2, 0, 1); o.uv = Uv.xy + c * Uv.zw; o.l = c; return o;
 }
 
+// aumentando (2K e 4K a partir de uma tela menor, zoom): curva cúbica de Catmull-Rom em nove leituras. As letras ficam nítidas, sem o borrão da média comum. A leitura
+// nunca sai do pedaço pedido
+float4 Aumentar(Texture2D t, float2 uv, float2 tam)
+{
+    float2 p = uv * tam, m = floor(p - 0.5) + 0.5, f = p - m;
+    float2 w0 = f * (-0.5 + f * (1 - 0.5 * f)), w1 = 1 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+    float2 lo = min(Uv.xy, Uv.xy + Uv.zw) + 0.5 / tam, hi = max(Uv.xy, Uv.xy + Uv.zw) - 0.5 / tam;
+    float2 a = clamp((m - 1) / tam, lo, hi), b = clamp((m + w2 / w12) / tam, lo, hi), d = clamp((m + 2) / tam, lo, hi);
+    float4 s = (t.SampleLevel(S, float2(a.x, a.y), 0) * w0.x + t.SampleLevel(S, float2(b.x, a.y), 0) * w12.x + t.SampleLevel(S, float2(d.x, a.y), 0) * w3.x) * w0.y;
+    s += (t.SampleLevel(S, float2(a.x, b.y), 0) * w0.x + t.SampleLevel(S, float2(b.x, b.y), 0) * w12.x + t.SampleLevel(S, float2(d.x, b.y), 0) * w3.x) * w12.y;
+    s += (t.SampleLevel(S, float2(a.x, d.y), 0) * w0.x + t.SampleLevel(S, float2(b.x, d.y), 0) * w12.x + t.SampleLevel(S, float2(d.x, d.y), 0) * w3.x) * w3.y;
+    return saturate(s);
+}
+
 // diminuindo, uma leitura só perderia linhas finas e letras: lê a área inteira que cai no pixel
 float4 Ler(Texture2D t, float2 uv, float2 tam)
 {
     float2 dx = ddx(uv), dy = ddy(uv); float f = max(length(dx * tam), length(dy * tam));
+    if (f < 0.95) return Aumentar(t, uv, tam);
     if (f <= 1.05) return t.SampleLevel(S, uv, 0);
     int n = f < 2.05 ? 2 : f < 4.2 ? 3 : 4; float4 s = 0;
     [loop] for (int y = 0; y < n; y++) [loop] for (int x = 0; x < n; x++)
@@ -101,6 +116,13 @@ float3 Zoom(Texture2D t, float2 uv, float z, float forca)
     [loop] for (int k = 0; k < N; k++) s += t.SampleLevel(S, p * (1 - forca * k / N) + 0.5, 0).rgb;
     return s / N;
 }
+// a Suave: o mesmo desfoque, curto e com menos leituras
+float3 Macio(Texture2D t, float2 uv, float z, float r)
+{
+    float2 p = (uv - 0.5) / z + 0.5; float3 s = t.SampleLevel(S, p, 0).rgb; const int N = 12;
+    [loop] for (int k = 1; k <= N; k++) { float q = sqrt(k / (float)N) * r; float a = k * 2.39996; s += t.SampleLevel(S, p + float2(cos(a), sin(a) * A.z) * q, 0).rgb; }
+    return s / (N + 1);
+}
 float4 PsTroca(V i) : SV_Target
 {
     float t = A.x; int q = (int)A.y; float2 uv = i.uv; float e = t * t * (3 - 2 * t); float3 c;
@@ -112,7 +134,12 @@ float4 PsTroca(V i) : SV_Target
     }
     else if (q == 2) { float r = sin(3.14159 * t) * 0.045; c = lerp(Vidro(T0, uv, r), Vidro(T1, uv, r), e) + 0.05 * sin(3.14159 * t); }
     else if (q == 3) { float f = sin(3.14159 * t) * 0.12; c = lerp(Zoom(T0, uv, 1 + 0.35 * e, f), Zoom(T1, uv, 1.35 - 0.35 * e, f), smoothstep(0.35, 0.65, t)); }
-    else c = lerp(T0.SampleLevel(S, uv, 0).rgb, T1.SampleLevel(S, uv, 0).rgb, e);
+    else
+    {
+        // só misturar as duas não se vê quando elas são quase iguais (a mesma tela, com e sem webcam): a imagem também amacia, escurece um pouco e assenta
+        float f = sin(3.14159 * t);
+        c = lerp(Macio(T0, uv, 1 + 0.025 * e, f * 0.009), Macio(T1, uv, 1.025 - 0.025 * e, f * 0.009), e) * (1 - 0.2 * f);
+    }
     return float4(c, 1);
 }
 
