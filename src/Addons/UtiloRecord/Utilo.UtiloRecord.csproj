@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Record</RootNamespace>
+    <AssemblyName>Utilo.Record</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <NoWarn>CA1416;NU1701</NoWarn>
+    <!-- o motor tem projeto próprio e compila à parte -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Motor/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <Compile Include="..\Shared\HotkeyKit.cs" Link="HotkeyKit.cs" />
+    <Compile Include="..\Shared\ScreenSelector.cs" Link="ScreenSelector.cs" />
+    <Compile Include="..\Shared\ScreenToast.cs" Link="ScreenToast.cs" />
+    <!-- as peças de tela do Utilo Sound, do Utilo Faixas e do Utilo Docs: a mesma aparência em todas as janelas grandes, sem copiar código -->
+    <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
+    <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
+    <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
+    <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\ColorPicker.cs" Link="Mesa\ColorPicker.cs" />
+    <Compile Include="..\Sound\PadColor.cs" Link="Mesa\PadColor.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\Tutorial.cs" Link="Mesa\Tutorial.cs" />
+    <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
+    <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
+    <Compile Include="..\UtiloDocs\QuestionDialog.cs" Link="Mesa\QuestionDialog.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
+    <EmbeddedResource Include="RecordTheme.xaml" LogicalName="RecordTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-record.ico" LogicalName="utilo-record.ico" />
+    <!-- o vídeo só entra quando existir (CLAUDE.md: tutorial é o último a ser feito); sem ele o botão Tutorial não aparece -->
+    <None Include="..\..\..\installer\tutoriais\record-tutorial.mp4" Link="record-tutorial.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\..\installer\tutoriais\record-tutorial.mp4')" />
+  </ItemGroup>
+  <!-- o programa que grava sai na mesma pasta, com o FFmpeg (versão fixa, terceiros/ffmpeg/baixar.sh) e as licenças ao lado -->
+  <Target Name="Motor" AfterTargets="Publish">
+    <Error Condition="!Exists('..\..\..\terceiros\ffmpeg\dll\avcodec-62.dll')" Text="Falta o FFmpeg: rode terceiros/ffmpeg/baixar.sh antes." />
+    <MSBuild Projects="Motor/Utilo.Record.Motor.csproj" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" RemoveProperties="PublishDir" />
+    <MSBuild Projects="Motor/Utilo.Record.Motor.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'))" />
+    <ItemGroup><FFmpeg Include="..\..\..\terceiros\ffmpeg\dll\*.dll" /><Sobra Include="$(PublishDir)*.pdb" /></ItemGroup>
+    <Copy SourceFiles="@(FFmpeg)" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="..\..\..\terceiros\ffmpeg\dll\LICENCA.txt" DestinationFiles="$(PublishDir)licencas\ffmpeg.txt" />
+    <Copy SourceFiles="LICENCAS.txt" DestinationFolder="$(PublishDir)licencas" />
+    <Delete Files="@(Sobra)" />
+  </Target>
+</Project>

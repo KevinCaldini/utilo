@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Utilo.Addons.Docs;
+using Utilo.Addons.Sound;
+
+namespace Utilo.Addons.Record
+{
+    /// <summary>Aba Saída: a pasta, o nome e a divisão dos arquivos.</summary>
+    sealed class BlocoDaPasta : Bloco
+    {
+        readonly TextBlock _pasta = new() { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis }, _exemplo = Peca.Fraco(); readonly TextBox _nome; readonly Border _divide, _mb, _min;
+
+        public BlocoDaPasta(UtiloRecordView v)
+        {
+            var botoes = Kit.Colunas("*", "8", "*"); botoes.Margin = new Thickness(0, 8, 0, 0);
+            botoes.Children.Add(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Pasta, "Trocar pasta", 13), null, () => { if (v.Pasta("Onde salvar as gravações", Escolhas.Pasta) is { } p) Escolhas.Mudar(a => a.Pasta = p); }));
+            botoes.Children.Add(Kit.Em(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Abrir, "Abrir pasta", 13), null, () => v.Mostrar(Escolhas.Pasta, true)), 2));
+            _nome = Pecas.Texto(t => Escolhas.Mudar(a => a.Modelo = string.IsNullOrWhiteSpace(t) ? "Gravação {data} {hora}" : t.Trim())); _nome.TextChanged += (_, __) => Exemplo();
+            _exemplo.Margin = new Thickness(0, 6, 0, 0);
+            _divide = Pecas.Partes<string>("Divide", 3, x => Escolhas.Mudar(a => { a.DividirMB = x == "mb" ? 4096 : 0; a.DividirMin = x == "min" ? 30 : 0; }), ("", "Nunca"), ("mb", "Por tamanho"), ("min", "Por tempo"));
+            _mb = Pecas.Partes<int>("DivideMB", 4, x => Escolhas.Mudar(a => a.DividirMB = x), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB"), (10240, "10 GB")); _min = Pecas.Partes<int>("DivideMin", 4, x => Escolhas.Mudar(a => a.DividirMin = x), (10, "10 min"), (30, "30 min"), (60, "1 h"), (120, "2 h"));
+            _mb.Margin = _min.Margin = new Thickness(0, 8, 0, 0);
+            Cartao = Peca.Cartao(Peca.Titulo("Pasta e nome"), _pasta, botoes,
+                Pecas.Campo("Nome dos arquivos", Pecas.Grupo(_nome, _exemplo), Pecas.Info("Nome dos arquivos", "Escreva o que quiser. O que está entre chaves é trocado na hora de gravar: {data}, {hora}, {janela} e {qualidade}.")),
+                Pecas.Campo("Dividir a gravação", Pecas.Grupo(_divide, _mb, _min), Pecas.Info("Dividir a gravação", "Em gravações longas, um arquivo novo começa sozinho ao chegar no limite. Nada se perde entre uma parte e outra.")));
+        }
+
+        void Exemplo()
+        {
+            var d = DateTime.Now; var t = (string.IsNullOrWhiteSpace(_nome.Text) ? "Gravação {data} {hora}" : _nome.Text).Replace("{data}", d.ToString("yyyy-MM-dd")).Replace("{hora}", d.ToString("HH.mm.ss")).Replace("{janela}", A.Fonte == "janela" ? A.JanelaTitulo ?? "" : "").Replace("{qualidade}", A.Qualidade);
+            foreach (var c in Path.GetInvalidFileNameChars()) t = t.Replace(c, ' ');
+            _exemplo.Text = "Fica assim: " + t.Trim() + "." + A.Arquivo;
+        }
+
+        public override void Atualizar()
+        {
+            _pasta.Text = Escolhas.Pasta; _pasta.ToolTip = Escolhas.Pasta; if (!_nome.IsKeyboardFocused) _nome.Text = A.Modelo; Exemplo();
+            Peca.Marcar(_divide, A.DividirMB > 0 ? "mb" : A.DividirMin > 0 ? "min" : ""); _mb.Visibility = Peca.Se(A.DividirMB > 0); _min.Visibility = Peca.Se(A.DividirMB == 0 && A.DividirMin > 0);
+            Peca.Marcar(_mb, A.DividirMB); Peca.Marcar(_min, A.DividirMin);
+        }
+    }
+
+    /// <summary>O replay: os últimos instantes, sempre prontos para salvar.</summary>
+    sealed class BlocoDoReplay : Bloco
+    {
+        readonly CheckBox _liga; readonly Border _tempo; readonly TextBlock _guardado = Peca.Fraco(); readonly Button _salvar; readonly StackPanel _resto; string _antes;
+        public BlocoDoReplay()
+        {
+            _liga = Pecas.Chave("Guardar os últimos instantes", Motor.LigarReplay, out var l, Pecas.Info("Replay", "Enquanto está ligado, o Utilo Record guarda os últimos instantes na memória, mesmo com a janela fechada. Aconteceu algo bom? Salve, e só esse trecho vira um arquivo.")); l.Margin = default;
+            _tempo = Pecas.Partes<int>("Replay", 4, x => Escolhas.Mudar(a => a.ReplaySeg = x), (30, "30 s"), (60, "1 min"), (120, "2 min"), (300, "5 min")); _tempo.Margin = new Thickness(0, 8, 0, 0);
+            _salvar = Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Salvar, "Salvar agora", 13), null, Motor.SalvarReplay); _salvar.Margin = new Thickness(0, 8, 0, 0); _guardado.Margin = new Thickness(0, 8, 0, 0);
+            _resto = Pecas.Grupo(_guardado, _salvar); Cartao = Peca.Cartao(Peca.Titulo("Replay"), l, _tempo, _resto);
+        }
+        public override void Atualizar() { _liga.IsChecked = Motor.Replay; Peca.Marcar(_tempo, A.ReplaySeg == 0 ? 60 : A.ReplaySeg); _resto.Visibility = Peca.Se(Motor.Replay); }
+        public override void Medir()
+        {
+            if (!Motor.Replay) return;
+            var t = Quadros.ReplaySeg < 1 ? "Começando a guardar…" : $"Guardado: {Kit.Relogio(Quadros.ReplaySeg)} · {Quadros.ReplayMB} MB na memória"; if (t != _antes) _guardado.Text = _antes = t;
+        }
+    }
+
+    /// <summary>Os atalhos globais. Clique na caixa e aperte as teclas.</summary>
+    sealed class BlocoDosAtalhos : Bloco
+    {
+        readonly Dictionary<string, (Button Caixa, Button Tirar)> _linhas = new(); string _gravando, _aviso;
+
+        public BlocoDosAtalhos()
+        {
+            var s = new StackPanel();
+            foreach (var (id, nome) in Atalhos.Acoes)
+            {
+                var g = Kit.Colunas("*", "Auto", "Auto"); g.Margin = new Thickness(0, s.Children.Count == 0 ? 0 : 8, 0, 0);
+                g.Children.Add(new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+                var c = Kit.Botao("BotaoLargo", new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis }, "Clique e aperte as teclas", () => Gravar(id)); c.MinWidth = 128; c.MaxWidth = 210; c.Height = 30;
+                var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Tirar atalho", () => { Atalhos.Por(id, null); Atualizar(); }); x.Width = x.Height = 28; x.Margin = new Thickness(2, 0, -6, 0);
+                g.Children.Add(Kit.Em(c, 1)); g.Children.Add(Kit.Em(x, 2)); s.Children.Add(g); _linhas[id] = (c, x);
+            }
+            // um clique em qualquer outro lugar, ou a página que sai, cancela
+            s.IsVisibleChanged += (_, __) => { if (!s.IsVisible) Gravador.Parar(); };
+            Cartao = Peca.Cartao(Peca.Titulo("Atalhos"), s);
+        }
+
+        void Texto(string id, string t) { var x = (TextBlock)_linhas[id].Caixa.Content; x.Text = t; x.ToolTip = t; }
+
+        void Gravar(string id)
+        {
+            if (_gravando == id) { Gravador.Parar(); return; }
+            Gravador.Iniciar(t => Texto(id, _aviso != null && t == Gravador.Pedido ? _aviso : t == Gravador.Pedido ? "Aperte as teclas…" : t),
+                (mods, vk) =>
+                {
+                    _aviso = Atalhos.Por(id, mods + ":" + vk); _gravando = null;
+                    // recusado: o motivo aparece na própria caixa, e ela continua esperando
+                    if (_aviso != null) { Gravar(id); return; }
+                    Atualizar();
+                },
+                () => { _gravando = _aviso = null; Atualizar(); });
+            _gravando = id;
+        }
+
+        public override void Atualizar()
+        {
+            foreach (var (id, _) in Atalhos.Acoes)
+            {
+                if (_gravando == id) continue;
+                var t = Atalhos.De(id); Texto(id, Atalhos.Texto(t)); _linhas[id].Tirar.Visibility = t == null ? Visibility.Hidden : Visibility.Visible;
+            }
+        }
+    }
+}

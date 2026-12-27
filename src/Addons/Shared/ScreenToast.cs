@@ -16,9 +16,16 @@ namespace Utilo.Addons
         readonly TranslateTransform _shift = new(0, 10);
         readonly System.Drawing.Point _at;
 
-        /// <summary>Mostra o aviso centralizado no ponto (em pixels da tela).</summary>
-        public static void Show(string text, System.Drawing.Point at, string glyph = "", string glyphColor = "#FCE100")
-            => new ScreenToast(text, at, glyph, glyphColor).Show();
+        /// <summary>Mostra o aviso centralizado no ponto (em pixels da tela). "foraDaGravacao": a pessoa vê, e a captura de tela não.</summary>
+        public static void Show(string text, System.Drawing.Point at, string glyph = "", string glyphColor = "#FCE100", bool foraDaGravacao = false)
+        {
+            var t = new ScreenToast(text, at, glyph, glyphColor);
+            // quem grava a tela não quer o próprio aviso no vídeo
+            if (foraDaGravacao) t.SourceInitialized += (_, __) => SetWindowDisplayAffinity(new WindowInteropHelper(t).Handle, 0x11);
+            t.Show();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
 
         ScreenToast(string text, System.Drawing.Point at, string glyph, string glyphColor)
         {

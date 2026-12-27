@@ -1,0 +1,247 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Utilo.Addons.Docs;
+using Utilo.Addons.Faixas;
+using Utilo.Addons.Sound;
+
+namespace Utilo.Addons.Record
+{
+    /// <summary>
+    /// A tela: a barra de cima (engrenagem, Modo avançado e Tutorial, nome, botões da janela), a prévia à esquerda e o painel à direita. É a mesma na janela
+    /// acoplada e na solta. Só enquanto ela está à vista há prévia, medidores e relógio.
+    /// </summary>
+    sealed class UtiloRecordView : Grid
+    {
+        /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
+        const double LarguraMinima = 1060, AlturaMinima = 660, LarguraBoa = 1360, AlturaBoa = 860, VaoDosBotoes = 2;
+
+        readonly UtiloRecordWindow _j;
+        readonly CheckBox _avancado; readonly ToggleButton _configurar, _fixar, _soltar;
+        readonly Previa _previa = new(); readonly BarraDaPrevia _barra = new(); readonly PainelDeControle _painel;
+        readonly SettingsDrawer _configuracoes; readonly NoticeBar _recado = new(); readonly Grid _corpo = new() { ClipToBounds = true };
+        readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(15) };
+        Tutorial _tutorial; bool _minimizada, _vista, _refazendo; int _passo; (int, int) _pedida;
+
+        /// <summary>A mesma tela está passando de uma janela para a outra: não é hora de parar a prévia.</summary>
+        public bool Trocando { get; set; }
+        /// <summary>Largura por altura da imagem gravada.</summary>
+        public double Proporcao => _previa.Proporcao;
+        /// <summary>A camada escolhida na prévia.</summary>
+        public string Escolhido => _previa.Escolhido;
+
+        public UtiloRecordView(UtiloRecordWindow j)
+        {
+            _j = j;
+            Cores.Vestir(this);
+            UseLayoutRounding = true; SnapsToDevicePixels = true;
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) });
+            RowDefinitions.Add(new RowDefinition());
+
+            // ---- barra de cima: engrenagem, Modo avançado e Tutorial | ícone e nome, no meio da janela | botões da janela ----
+            var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent;
+            cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
+            _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
+            _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
+            _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Tokens.Respiro, 0, 0, 0), IsChecked = Escolhas.A.Avancado }, "ChaveDeModo");
+            _avancado.Click += (_, __) => { Escolhas.A.Avancado = _avancado.IsChecked == true; Escolhas.Guardar(); _painel.Modo(); };
+            var ajuda = Tutorial.Botao("Utilo Record", "record-tutorial.mp4", () => Ajudar(true)); ajuda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var esquerda = Kit.Fila(_configurar, _avancado, ajuda); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var titulo = Kit.Texto("Utilo Record", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
+            var meio = Kit.Fila(PanelWindow.IconeDaLoja(), titulo); meio.IsHitTestVisible = false;
+            _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Escolhas.A.Fixado = sim; Escolhas.Guardar(); _j.Fixar(sim); Janela(); });
+            _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
+            var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
+            for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
+            direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
+            cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
+            var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
+            Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
+
+            // ---- 65 | 35, com 8 px em volta e entre as partes; a gaveta passa por cima ----
+            _painel = new PainelDeControle(this);
+            var esq = new Grid(); esq.RowDefinitions.Add(new RowDefinition()); esq.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _barra.Margin = new Thickness(0, Tokens.Respiro, 0, 0); esq.Children.Add(_previa); esq.Children.Add(Kit.Em(_barra, 0, 1));
+            var tudo = Kit.Colunas("65*", "8", "35*"); tudo.Margin = new Thickness(Tokens.Respiro); tudo.Children.Add(esq); tudo.Children.Add(Kit.Em(_painel, 2));
+            _configuracoes = new SettingsDrawer(this); _configuracoes.Fechou += () => _configurar.IsChecked = false;
+            // o recado fica por cima da prévia, longe da barra de baixo
+            _recado.Margin = new Thickness(16, 0, 16, 76);
+            var recado = Kit.Colunas("65*", "35*"); recado.Children.Add(_recado); recado.Background = null;
+            _corpo.Children.Add(tudo); _corpo.Children.Add(recado); _corpo.Children.Add(_configuracoes);
+            Children.Add(Kit.Em(_corpo, 0, 1));
+            tudo.PreviewMouseLeftButtonDown += (_, e) => { if (_configuracoes.Aberta) { Gaveta(false); e.Handled = true; } };
+            // os botões não tomam o foco: um clique fora da caixa de texto é que guarda o que foi escrito nela
+            PreviewMouseDown += (_, e) => { Gravador.Parar(); if (Keyboard.FocusedElement is TextBox t && !t.IsMouseOver) Keyboard.ClearFocus(); };
+
+            _previa.Escolheu += id => { if (id != null && id != Previa.Cam && Escolhas.A.Avancado) _painel.Aba(3); Refazer(); };
+            _previa.Abrir += _ => { if (!Escolhas.A.Avancado) { Escolhas.A.Avancado = true; _avancado.IsChecked = true; } _painel.Aba(3); Refazer(); };
+            _previa.Mediu += PedirPrevia;
+            _anda.Tick += (_, __) => Andar();
+            Kit.FecharDicas(this);
+            Escolhas.Mudou += Refazer; Motor.Mudou += Refazer; Motor.Recado += Avisar;
+            _painel.Modo(false); Janela(); Atualizar();
+        }
+
+        // ---------------- janela ----------------
+
+        /// <summary>Botões que dependem de onde a tela está.</summary>
+        public void Janela()
+        {
+            _fixar.IsChecked = Escolhas.A.Fixado; _fixar.Content = Kit.Glifo(Escolhas.A.Fixado ? Icone.AlfinetePreso : Icone.Alfinete); _fixar.ToolTip = Escolhas.A.Fixado ? "Soltar do topo" : "Fixar no topo";
+            _soltar.IsChecked = _j.Solta; _soltar.ToolTip = _j.Solta ? "Voltar para a barra de tarefas" : "Soltar em uma janela";
+        }
+
+        /// <summary>Em janelas pequenas (resolução baixa ou escala alta) tudo diminui por igual; em monitores grandes cresce um pouco.</summary>
+        public void Ajustar(double w, double h)
+        {
+            double k = Math.Min(1, Math.Min(w / LarguraMinima, h / AlturaMinima));
+            if (k == 1) k = Math.Clamp(Math.Min(w / LarguraBoa, h / AlturaBoa), 1, 1.35);
+            LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
+            _vista = true; Olhar();
+        }
+
+        /// <summary>A janela sumiu: a prévia para, e o motor acaba se nada grava.</summary>
+        public void Escondida()
+        {
+            if (Trocando) return;
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); Gravador.Parar(); if (_configuracoes.Aberta) Gaveta(false);
+            if (_tutorial != null) { var t = _tutorial; _tutorial = null; t.Soltar(); _corpo.Children.Remove(t); }
+            _vista = false; Olhar();
+        }
+
+        public void Minimizada(bool sim) { _minimizada = sim; Olhar(); }
+
+        /// <summary>Há alguém olhando? Só então existem prévia, medidores e relógio.</summary>
+        void Olhar()
+        {
+            bool sim = _vista && !_minimizada;
+            if (sim == _anda.IsEnabled) return;
+            if (sim) { var (w, h) = _previa.Pixels(); _pedida = (w, h); Motor.Tela(true, w == 0 ? 960 : w, h == 0 ? 540 : h); _anda.Start(); Refazer(); }
+            else { _anda.Stop(); Motor.Tela(false); _previa.Apagar(); Quadros.Largar(); }
+        }
+
+        void PedirPrevia()
+        {
+            var p = _previa.Pixels(); if (!_anda.IsEnabled || p.W == 0 || p == _pedida) return;
+            _pedida = p; Motor.Tela(true, p.W, p.H);
+        }
+
+        public void Soltar()
+        {
+            _vista = false; Olhar(); _tutorial?.Soltar(); _configuracoes.Soltar();
+            Escolhas.Mudou -= Refazer; Motor.Mudou -= Refazer; Motor.Recado -= Avisar;
+        }
+
+        /// <summary>O que anda: a imagem quando há uma nova, os medidores a 30 por segundo e os números uma vez por segundo.</summary>
+        void Andar()
+        {
+            try
+            {
+                if (Quadros.Ler()) _previa.Quadro();
+                if (++_passo % 2 == 0) { _painel.Medir(); _barra.Medir(); }
+                if (_passo % 60 == 0) { _configuracoes.Medir(); PedirPrevia(); }
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+        }
+
+        void Refazer()
+        {
+            if (_refazendo) return;
+            _refazendo = true;
+            // depois do clique que mudou algo: o botão que o disparou pode ser um dos que se refazem
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { _refazendo = false; Atualizar(); });
+        }
+
+        void Atualizar()
+        {
+            if (!_vista) return;
+            _painel.Atualizar(); _barra.Atualizar(); _previa.Atualizar(); if (_configuracoes.Aberta) _configuracoes.Atualizar();
+        }
+
+        void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
+
+        /// <summary>O vídeo que explica o Utilo Record: entra pela direita por cima da tela e sai por onde veio.</summary>
+        void Ajudar(bool sim)
+        {
+            if (sim == (_tutorial != null)) return;
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); if (sim && _configuracoes.Aberta) Gaveta(false);
+            var t = _tutorial ?? new Tutorial(() => Ajudar(false), "Como usar o Utilo Record", "record-tutorial.mp4");
+            _tutorial = sim ? t : null; t.IsHitTestVisible = sim; if (sim) _corpo.Children.Add(t);
+            double w = Math.Max(1, ActualWidth); var move = new TranslateTransform(sim ? w : 0, 0); t.RenderTransform = move;
+            var a = new DoubleAnimation(sim ? w : 0, sim ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            a.Completed += (_, __) => { if (!sim) { t.Soltar(); _corpo.Children.Remove(t); } else if (_tutorial == t) t.Tocar(); };
+            move.BeginAnimation(TranslateTransform.XProperty, a);
+        }
+
+        /// <summary>Uma tecla com a janela em foco. Verdadeiro: era nossa.</summary>
+        public bool Tecla(Key k)
+        {
+            if (_tutorial != null) { if (k != Key.Escape) return false; Ajudar(false); return true; }
+            if (k == Key.Escape && _configuracoes.Aberta) { Gaveta(false); return true; }
+            return _previa.Tecla(k);
+        }
+
+        // ---------------- o que os cartões pedem ----------------
+
+        public void Esconder() => _j.Esconder();
+        public void Escolher(string id) => _previa.Escolher(id);
+        public void Dizer(string texto, bool problema = false, string acao = null, Action faz = null) => _recado.Dizer(texto, problema, acao, faz);
+
+        /// <summary>Um recado do motor. Com a janela fechada ele vira um aviso curto na tela, que também não sai na gravação.</summary>
+        void Avisar(string texto, bool problema, string arquivo)
+        {
+            if (_vista && !_minimizada) { Dizer(texto, problema, arquivo == null ? null : "Mostrar na pasta", arquivo == null ? null : () => Mostrar(arquivo)); return; }
+            var m = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+            ScreenToast.Show(texto, new System.Drawing.Point(m.Left + m.Width / 2, m.Bottom - 70), problema ? "\uE7BA" : arquivo != null ? "\uE73E" : Icone.Gravar, problema ? "#FCE100" : "#4CC2FF", foraDaGravacao: true);
+        }
+
+        public string Arquivo(string titulo, string filtro) => _j.Segurar(() => { var d = new Microsoft.Win32.OpenFileDialog { Title = titulo, Filter = filtro }; return d.ShowDialog(Window.GetWindow(this)) == true ? d.FileName : null; });
+        public string Pasta(string titulo, string de) => _j.Segurar(() => { var d = new Microsoft.Win32.OpenFolderDialog { Title = titulo }; if (Directory.Exists(de)) d.InitialDirectory = de; return d.ShowDialog(Window.GetWindow(this)) == true ? d.FolderName : null; });
+
+        /// <summary>Abre a pasta no Explorador, com o arquivo já marcado.</summary>
+        public void Mostrar(string caminho, bool pasta = false)
+        {
+            try
+            {
+                if (pasta) { Directory.CreateDirectory(caminho); Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true })?.Dispose(); }
+                else Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{caminho}\"") { UseShellExecute = false })?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or ArgumentException or NotSupportedException) { Falha.Registrar(ex); Dizer("Não foi possível abrir a pasta.", true); }
+        }
+
+        /// <summary>A pessoa arrasta a área na tela congelada. Esta janela não aparece na imagem congelada, mesmo com "Esconder" desligado.</summary>
+        public void EscolherRegiao()
+        {
+            if (Motor.Fase != Fase.Parado) { Dizer("Pare a gravação para trocar o que é gravado.", true); return; }
+            var w = _j.Atual; w.Hold++; Janelas.Esconder(w.Handle, true);
+            // um instante para o Windows tirar a janela da imagem antes de congelar a tela
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+            t.Tick += (_, __) =>
+            {
+                t.Stop();
+                try
+                {
+                    new ScreenSelector().StartRegion(r =>
+                    {
+                        w.Hold--; _j.Esconder(); if (w.IsVisible) w.BringToFront();
+                        if (r is not { } q) return;
+                        if (q.Width < 64 || q.Height < 64) { Dizer("A região é pequena demais. Escolha uma de pelo menos 64 × 64.", true); return; }
+                        // lados pares: é o que os formatos de vídeo aceitam
+                        Escolhas.Mudar(a => { a.Fonte = "regiao"; a.RX = q.X; a.RY = q.Y; a.RW = q.Width & ~1; a.RH = q.Height & ~1; });
+                    });
+                }
+                catch (Exception ex) { w.Hold--; _j.Esconder(); Falha.Registrar(ex); Dizer("Não foi possível abrir a escolha de região.", true); }
+            };
+            t.Start();
+        }
+    }
+}

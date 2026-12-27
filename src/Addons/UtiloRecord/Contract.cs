@@ -204,6 +204,8 @@ namespace Utilo.Addons.Record
         public string Texto { get; set; }
         public string Cor { get; set; } = "#FFFFFF";
         public bool Fundo { get; set; } = true;
+        /// <summary>Quantas linhas o texto tem: a letra guarda o tamanho quando elas mudam.</summary>
+        public int Linhas { get; set; } = 1;
         /// <summary>A força do desfoque (0,2 a 1).</summary>
         public double Forca { get; set; } = 0.6;
 
