@@ -44,7 +44,7 @@ namespace Utilo.Addons.Record
         {
             _de = de; _camera = camera; _repete = repete; _comContorno = contorno;
             _para = _ => _fim || _camera && Relogio.Segundos > _limite ? 1 : 0;
-            _linha = new Thread(Ler) { IsBackground = true, Name = camera ? "webcam" : "imagem", Priority = ThreadPriority.BelowNormal };
+            _linha = new Thread(Ler) { IsBackground = true, Name = camera ? "webcam" : "imagem", Priority = camera ? ThreadPriority.Normal : ThreadPriority.BelowNormal };
             _linha.Start();
         }
         readonly bool _comContorno;
@@ -149,7 +149,9 @@ namespace Utilo.Addons.Record
                 if (vpx != null) cod = vpx;
             }
             c = ffmpeg.avcodec_alloc_context3(cod);
-            Ff.Ok(ffmpeg.avcodec_parameters_to_context(c, par), "preparar"); c->thread_count = Math.Min(4, Environment.ProcessorCount);
+            Ff.Ok(ffmpeg.avcodec_parameters_to_context(c, par), "preparar"); 
+            // com várias linhas o decodificador segura alguns quadros: numa webcam isso é atraso
+            if (_camera) { c->thread_count = 1; c->flags |= ffmpeg.AV_CODEC_FLAG_LOW_DELAY; } else c->thread_count = Math.Min(4, Environment.ProcessorCount);
             Ff.Ok(ffmpeg.avcodec_open2(c, cod, null), "abrir o decodificador");
         }
 
@@ -207,6 +209,11 @@ namespace Utilo.Addons.Record
             // uma moldura aberta (sem buraco fechado) não esconde a webcam inteira
             return m[(h / 2) * w + w / 2] == 0 ? null : m;
         }
+
+        /// <summary>Há um quadro esperando para aparecer.</summary>
+        public bool TemNovo { get { lock (_vez) return _camera ? _novo != null : !_parada && (_fila.Count > 0 || !_acabou); } }
+        /// <summary>A linha de leitura acabou, e com ela o aparelho foi solto. Antes disso, abrir a mesma webcam de novo falha: ela ainda está em uso.</summary>
+        public bool Solto => !_linha.IsAlive;
 
         /// <summary>A textura do instante "agora" (nulo: nada ainda). Só a linha de desenho chama.</summary>
         public Textura Da(Gpu g, double agora)

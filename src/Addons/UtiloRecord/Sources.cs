@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
@@ -41,18 +42,34 @@ namespace Utilo.Addons.Record
             return r;
         }
 
-        /// <summary>
-        /// A janela escolhida ainda existe? Se o programa foi fechado e aberto de novo, vale a dele com o mesmo título ou, sem ela, a primeira dele.
-        /// </summary>
-        public static bool Garantir(Ajustes a)
+        /// <summary>A última lista: o seletor abre com ela na hora, e a nova chega por <see cref="Reler"/>.</summary>
+        public static List<JanelaAberta> Ultimas { get; private set; }
+        /// <summary>Lê as janelas e os ícones fora da linha da interface. Verdadeiro: mudou algo desde a última vez.</summary>
+        public static async Task<bool> Reler()
         {
-            if (a.Janela != 0 && IsWindow((IntPtr)a.Janela)) return true;
-            if (string.IsNullOrEmpty(a.JanelaPrograma)) return false;
-            var dele = Listar().Where(j => j.Programa.Equals(a.JanelaPrograma, StringComparison.OrdinalIgnoreCase)).ToList();
-            var j = dele.FirstOrDefault(x => x.Titulo == a.JanelaTitulo) ?? dele.FirstOrDefault();
-            if (j == null) return false;
-            a.Janela = j.Id; a.JanelaTitulo = j.Titulo; Escolhas.Guardar();
-            return true;
+            var novas = await Task.Run(() => { var l = Listar(); LerIcones(l); return l; }); bool mudou = Ultimas == null || !novas.SequenceEqual(Ultimas);
+            Ultimas = novas; return mudou;
+        }
+
+        /// <summary>
+        /// As janelas das cenas ainda existem? Se o programa foi fechado e aberto de novo, vale a dele com o mesmo título ou, sem ela, a primeira dele. A que não
+        /// está aberta fica sem número: a cena diz isso, e volta sozinha quando o programa abrir.
+        /// </summary>
+        public static void Garantir(Ajustes a)
+        {
+            List<JanelaAberta> todas = null; bool mudou = false;
+            foreach (var o in a.Cenas.Select(c => c.Fonte).Where(o => o.Tipo == "janela"))
+            {
+                if (o.Janela != 0 && IsWindow((IntPtr)o.Janela)) continue;
+                long era = o.Janela; o.Janela = 0;
+                if (!string.IsNullOrEmpty(o.Programa))
+                {
+                    var dele = (todas ??= Listar()).Where(j => j.Programa.Equals(o.Programa, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if ((dele.FirstOrDefault(x => x.Titulo == o.Titulo) ?? dele.FirstOrDefault()) is { } j) (o.Janela, o.Titulo) = (j.Id, j.Titulo);
+                }
+                mudou |= era != o.Janela;
+            }
+            if (mudou) Escolhas.Guardar();
         }
 
         /// <summary>O ícone já lido do programa, ou nulo. A leitura é feita por <see cref="LerIcones"/>, fora da linha da interface.</summary>
@@ -103,12 +120,17 @@ namespace Utilo.Addons.Record
         /// <summary>"Tela 1 (principal) · 1920 × 1080".</summary>
         public static string Monitor(System.Windows.Forms.Screen s, int i) => $"Tela {i + 1}{(s.Primary ? " (principal)" : "")} · {s.Bounds.Width} × {s.Bounds.Height}";
 
-        public static string DaTela(Ajustes a)
+        public static string DaTela(Origem a)
         {
             var t = System.Windows.Forms.Screen.AllScreens; int i = Array.FindIndex(t, s => s.DeviceName == a.Monitor);
             if (i < 0) i = Math.Max(0, Array.FindIndex(t, s => s.Primary));
             return Monitor(t[i], i);
         }
+
+        /// <summary>De onde uma cena tira a imagem, em poucas palavras.</summary>
+        public static string DaFonte(Origem o) => o.Tipo switch { "janela" => o.Programa == null ? "Janela a escolher" : string.IsNullOrWhiteSpace(o.Titulo) ? o.Programa : o.Titulo, "regiao" => $"Região de {o.W} × {o.H}", _ => DaTela(o).Split(" · ")[0] };
+        /// <summary>O que uma cena mostra, para a dica dela.</summary>
+        public static string DaCena(Cena c) => (c.Tela ? DaFonte(c.Fonte) + (c.Cam ? " com a webcam" : "") : "Só a webcam") + "\nEntra com: " + DaTransicao(c.Transicao) + (Atalhos.De(Atalhos.DaCena(c)) is { } t ? "\nAtalho: " + Atalhos.Texto(t) : "");
 
         public static string DaQualidade(string q) => q switch { "leve" => "Leve (PC fraco)", "equilibrado" => "Equilibrado", "alta" => "Alta Qualidade (1080p/4K 60fps)", "manual" => "Personalizada", _ => "Automático (recomendado)" };
         public static string DaTransicao(string t) => t switch { "deslizar" => "Deslizar", "vidro" => "Vidro", "zoom" => "Zoom", "corte" => "Corte seco", "arquivo" => "Do arquivo", _ => "Suave" };
@@ -116,7 +138,7 @@ namespace Utilo.Addons.Record
         /// <summary>O que vai ser gravado com as escolhas de agora, no tamanho da fonte de agora.</summary>
         public static Plano Plano(Ajustes a)
         {
-            var f = Quadros.Fonte; if (f.Width < 16) { var t = System.Windows.Forms.Screen.PrimaryScreen.Bounds; f = a.Fonte == "regiao" && a.RW > 0 ? new Size(a.RW, a.RH) : new Size(t.Width, t.Height); }
+            var f = Quadros.Fonte; if (f.Width < 16) { var t = System.Windows.Forms.Screen.PrimaryScreen.Bounds; f = a.Fonte is { Tipo: "regiao", W: > 0 } o && !a.QuadroLivre ? new Size(o.W, o.H) : new Size(t.Width, t.Height); }
             return Record.Plano.Fazer(a, Motor.Maquina ?? new Maquina { Nucleos = Environment.ProcessorCount, RamGB = 8 }, (int)f.Width, (int)f.Height);
         }
     }

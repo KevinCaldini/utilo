@@ -32,7 +32,7 @@ namespace Utilo.Addons.Record
 
         void Exemplo()
         {
-            var d = DateTime.Now; var t = (string.IsNullOrWhiteSpace(_nome.Text) ? "Gravação {data} {hora}" : _nome.Text).Replace("{data}", d.ToString("yyyy-MM-dd")).Replace("{hora}", d.ToString("HH.mm.ss")).Replace("{janela}", A.Fonte == "janela" ? A.JanelaTitulo ?? "" : "").Replace("{qualidade}", A.Qualidade);
+            var d = DateTime.Now; var t = (string.IsNullOrWhiteSpace(_nome.Text) ? "Gravação {data} {hora}" : _nome.Text).Replace("{data}", d.ToString("yyyy-MM-dd")).Replace("{hora}", d.ToString("HH.mm.ss")).Replace("{janela}", A.Fonte.Tipo == "janela" ? A.Fonte.Titulo ?? "" : "").Replace("{qualidade}", A.Qualidade);
             foreach (var c in Path.GetInvalidFileNameChars()) t = t.Replace(c, ' ');
             _exemplo.Text = "Fica assim: " + t.Trim() + "." + A.Arquivo;
         }
@@ -64,52 +64,66 @@ namespace Utilo.Addons.Record
         }
     }
 
-    /// <summary>Os atalhos globais. Clique na caixa e aperte as teclas.</summary>
+    /// <summary>Uma caixa de atalho global: clique e aperte as teclas. O X tira. Usada na aba Saída e em cada cena.</summary>
+    sealed class CaixaDeAtalho : Grid
+    {
+        string _acao, _aviso; bool _gravando; readonly TextBlock _texto = new() { TextTrimming = TextTrimming.CharacterEllipsis }; readonly Button _tirar;
+
+        public CaixaDeAtalho(string acao, double largura)
+        {
+            _acao = acao; ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var c = Kit.Botao("BotaoLargo", _texto, "Clique e aperte as teclas", Gravar); c.MinWidth = 128; c.MaxWidth = largura; c.Height = 30;
+            _tirar = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Tirar atalho", () => { Atalhos.Por(_acao, null); Atualizar(); }); _tirar.Width = _tirar.Height = 28; _tirar.Margin = new Thickness(0, 0, 4, 0);
+            // o X fica antes da caixa: com ou sem ele, todas as caixas acabam no mesmo lugar
+            Children.Add(_tirar); Children.Add(Kit.Em(c, 1));
+            // um clique em qualquer outro lugar, ou a página que sai, cancela
+            IsVisibleChanged += (_, __) => { if (!IsVisible && _gravando) Gravador.Parar(); };
+        }
+
+        /// <summary>Outra ação na mesma caixa (a cena escolhida mudou).</summary>
+        public void De(string acao) { if (acao != _acao) { if (_gravando) Gravador.Parar(); _acao = acao; } Atualizar(); }
+
+        void Texto(string t) { _texto.Text = t; _texto.ToolTip = t; }
+
+        void Gravar()
+        {
+            if (_gravando) { Gravador.Parar(); return; }
+            Gravador.Iniciar(t => Texto(_aviso != null && t == Gravador.Pedido ? _aviso : t == Gravador.Pedido ? "Aperte as teclas…" : t),
+                (mods, vk) =>
+                {
+                    _aviso = Atalhos.Por(_acao, mods + ":" + vk); _gravando = false;
+                    // recusado: o motivo aparece na própria caixa, e ela continua esperando
+                    if (_aviso != null) { Gravar(); return; }
+                    Atualizar();
+                },
+                () => { _gravando = false; _aviso = null; Atualizar(); });
+            _gravando = true;
+        }
+
+        public void Atualizar()
+        {
+            if (_gravando) return;
+            var t = Atalhos.De(_acao); Texto(Atalhos.Texto(t)); _tirar.Visibility = t == null ? Visibility.Hidden : Visibility.Visible;
+        }
+    }
+
+    /// <summary>Os atalhos globais do gravador. Os das cenas ficam em cada cena.</summary>
     sealed class BlocoDosAtalhos : Bloco
     {
-        readonly Dictionary<string, (Button Caixa, Button Tirar)> _linhas = new(); string _gravando, _aviso;
+        readonly List<CaixaDeAtalho> _caixas = new();
 
         public BlocoDosAtalhos()
         {
             var s = new StackPanel();
             foreach (var (id, nome) in Atalhos.Acoes)
             {
-                var g = Kit.Colunas("*", "Auto", "Auto"); g.Margin = new Thickness(0, s.Children.Count == 0 ? 0 : 8, 0, 0);
+                var g = Kit.Colunas("*", "Auto"); g.Margin = new Thickness(0, s.Children.Count == 0 ? 0 : 8, 0, 0); var c = new CaixaDeAtalho(id, 200); _caixas.Add(c);
                 g.Children.Add(new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
-                var c = Kit.Botao("BotaoLargo", new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis }, "Clique e aperte as teclas", () => Gravar(id)); c.MinWidth = 128; c.MaxWidth = 210; c.Height = 30;
-                var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Tirar atalho", () => { Atalhos.Por(id, null); Atualizar(); }); x.Width = x.Height = 28; x.Margin = new Thickness(0, 0, 4, 0);
-                // o X fica antes da caixa: com ou sem ele, todas as caixas acabam no mesmo lugar
-                g.Children.Add(Kit.Em(x, 1)); g.Children.Add(Kit.Em(c, 2)); s.Children.Add(g); _linhas[id] = (c, x);
+                g.Children.Add(Kit.Em(c, 1)); s.Children.Add(g);
             }
-            // um clique em qualquer outro lugar, ou a página que sai, cancela
-            s.IsVisibleChanged += (_, __) => { if (!s.IsVisible) Gravador.Parar(); };
-            Cartao = Peca.Cartao(Peca.Titulo("Atalhos"), s);
+            Cartao = Peca.Cartao(Pecas.Titulo("Atalhos", Pecas.Info("Atalhos", "Valem em qualquer programa, mesmo com esta janela fechada. O atalho para ir direto a uma cena fica na aba Cenas, dentro da própria cena.")), s);
         }
 
-        void Texto(string id, string t) { var x = (TextBlock)_linhas[id].Caixa.Content; x.Text = t; x.ToolTip = t; }
-
-        void Gravar(string id)
-        {
-            if (_gravando == id) { Gravador.Parar(); return; }
-            Gravador.Iniciar(t => Texto(id, _aviso != null && t == Gravador.Pedido ? _aviso : t == Gravador.Pedido ? "Aperte as teclas…" : t),
-                (mods, vk) =>
-                {
-                    _aviso = Atalhos.Por(id, mods + ":" + vk); _gravando = null;
-                    // recusado: o motivo aparece na própria caixa, e ela continua esperando
-                    if (_aviso != null) { Gravar(id); return; }
-                    Atualizar();
-                },
-                () => { _gravando = _aviso = null; Atualizar(); });
-            _gravando = id;
-        }
-
-        public override void Atualizar()
-        {
-            foreach (var (id, _) in Atalhos.Acoes)
-            {
-                if (_gravando == id) continue;
-                var t = Atalhos.De(id); Texto(id, Atalhos.Texto(t)); _linhas[id].Tirar.Visibility = t == null ? Visibility.Hidden : Visibility.Visible;
-            }
-        }
+        public override void Atualizar() { foreach (var c in _caixas) c.Atualizar(); }
     }
 }

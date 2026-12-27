@@ -24,8 +24,10 @@ namespace Utilo.Addons.Record
         public double Y { get; private set; }
         public bool Dentro { get; private set; }
 
-        public void Andar(Ajustes a, Tela t, double agora)
+        /// <summary>Verdadeiro: há algo para redesenhar (o destaque andou, uma onda ou o zoom).</summary>
+        public bool Andar(Ajustes a, Tela t, double agora)
         {
+            double ax = X, ay = Y, az = _zoom; bool era = _apertado, dentro = Dentro;
             double dt = Math.Clamp(agora - _antes, 0, 0.1); _antes = agora;
             GetCursorPos(out var p);
             var l = t.Lugar;
@@ -53,6 +55,7 @@ namespace Utilo.Addons.Record
             }
             double lado = 1 / _zoom;
             Visto = new((float)Math.Clamp(_fx - lado / 2, 0, 1 - lado), (float)Math.Clamp(_fy - lado / 2, 0, 1 - lado), (float)lado, (float)lado);
+            return _ondas.Count > 0 || _zoom != az || _zoom > 1 || (ax != X || ay != Y || era != _apertado || dentro != Dentro) && (a.DestacarCursor || a.Cursor && !t.CursorNaImagem);
         }
 
         /// <summary>Por cima da imagem principal, que está em "r" (frações do alvo de w x h pixels).</summary>
@@ -63,7 +66,7 @@ namespace Utilo.Addons.Record
             {
                 var c = Ponto(x, y); if (c.X < r.X || c.Y < r.Y || c.X > r.X + r.Z || c.Y > r.Y + r.W) return;
                 float dw = (float)(raio * 2 / w), dh = (float)(raio * 2 / h);
-                g.Pintar("PsDisco", new Parametros { Ret = new(c.X - dw / 2, c.Y - dh / 2, dw, dh), Uv = Gpu.Inteiro, Tam = new((float)raio * 2, (float)raio * 2, 1, 1), A = new((float)opaco, 0, (float)anel, 0), B = cor }, null, null, true);
+                g.Pintar("PsDisco", new Parametros { Ret = new(c.X - dw / 2, c.Y - dh / 2, dw, dh), Uv = Gpu.Inteiro, Tam = new((float)raio * 2, (float)raio * 2, 1, 1), A = new((float)opaco, 0, (float)anel, 0.5f), B = cor }, null, null, true);
             }
             double u = h / 1080.0 * Math.Sqrt(1 / Visto.Z);
             if (a.DestacarCursor && Dentro) Disco(X, Y, 34 * u, _apertado ? 0.5 : 0.32, 0, new(1, 0.84f, 0.25f, 1));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace Utilo.Addons.Record
 {
@@ -10,28 +11,20 @@ namespace Utilo.Addons.Record
     /// </summary>
     public sealed class Ajustes
     {
-        public const int VersaoAtual = 1;
-        public int Versao { get; set; } = VersaoAtual;
+        public const int VersaoAtual = 2;
+        /// <summary>Um arquivo sem este número é da versão 1.</summary>
+        public int Versao { get; set; } = 1;
 
         // ---- o que gravar ----
-        /// <summary>"tela", "janela" ou "regiao" ("teste": o padrão desenhado pelo motor, só nos testes).</summary>
-        public string Fonte { get; set; } = "tela";
-        /// <summary>\\.\DISPLAY1; nulo: a tela principal.</summary>
-        public string Monitor { get; set; }
-        /// <summary>Só vale enquanto o programa está aberto; entre uma abertura e outra, a janela é achada pelo programa e pelo título.</summary>
-        public long Janela { get; set; }
-        public string JanelaPrograma { get; set; }
-        public string JanelaTitulo { get; set; }
-        /// <summary>A região, em pixels da área de trabalho inteira.</summary>
-        public int RX { get; set; }
-        public int RY { get; set; }
-        public int RW { get; set; }
-        public int RH { get; set; }
+        /// <summary>A fonte da cena de agora. Cada cena guarda a sua (<see cref="Cena.Fonte"/>).</summary>
+        [JsonIgnore] public Origem Fonte => Atual.Fonte;
         /// <summary>"auto", "wgc" ou "dxgi".</summary>
         public string Metodo { get; set; } = "auto";
         public bool Cursor { get; set; } = true;
         public bool DestacarCursor { get; set; }
         public bool DestacarCliques { get; set; }
+        /// <summary>Um ponto vermelho no canto do vídeo, só enquanto grava.</summary>
+        public bool PontoDeGravacao { get; set; }
         public bool ZoomNoClique { get; set; }
         /// <summary>Quantas vezes a imagem aumenta (1,2 a 3).</summary>
         public double ZoomForca { get; set; } = 1.6;
@@ -81,18 +74,19 @@ namespace Utilo.Addons.Record
         /// <summary>O nome no Windows; nulo: a primeira.</summary>
         public string Webcam { get; set; }
         public bool Espelhar { get; set; } = true;
-        /// <summary>"circulo", "redondo", "hexagono", "moldura", "nenhuma" ou "arquivo".</summary>
+        /// <summary>Uma das <see cref="Formas"/> ou "arquivo".</summary>
         public string Mascara { get; set; } = "circulo";
+        /// <summary>Um contorno branco e fino em volta da máscara.</summary>
+        public bool Contorno { get; set; }
+        /// <summary>O enquadramento da webcam dentro da máscara: quanto aproxima (1 a 4) e para onde olha (-1 a 1 em cada sentido).</summary>
+        public double CamZoom { get; set; } = 1;
+        public double CamX { get; set; }
+        public double CamY { get; set; }
         public string MascaraArquivo { get; set; }
         public List<string> Mascaras { get; set; } = new();
         public List<Cena> Cenas { get; set; } = new();
         public string CenaAtual { get; set; } = "tela";
         public List<Camada> Camadas { get; set; } = new();
-        /// <summary>"deslizar", "suave", "vidro", "zoom", "corte" ou "arquivo".</summary>
-        public string Transicao { get; set; } = "suave";
-        public int TransicaoMs { get; set; } = 500;
-        public string TransicaoArquivo { get; set; }
-        public int CorteMs { get; set; } = 500;
 
         // ---- saída ----
         public string Pasta { get; set; }
@@ -115,16 +109,53 @@ namespace Utilo.Addons.Record
         /// <summary>A gravação que estava no meio: se ainda estiver aqui na próxima abertura, o motor caiu ou o PC desligou.</summary>
         public string NoMeio { get; set; }
 
-        public Cena Atual => Cenas.FirstOrDefault(c => c.Id == CenaAtual) ?? Cenas.FirstOrDefault();
+        [JsonIgnore] public Cena Atual => Cenas.FirstOrDefault(c => c.Id == CenaAtual) ?? Cenas.FirstOrDefault();
 
-        static string Um(string v, string padrao, params string[] outros) => v == padrao || outros.Contains(v) ? v : padrao;
-        static double Num(double v, double de, double ate, double padrao) => double.IsFinite(v) ? Math.Clamp(v, de, ate) : padrao;
+        /// <summary>
+        /// As cenas mostram fontes diferentes, ou a tela está menor que a imagem: a gravação sai do tamanho do monitor, e cada fonte cabe dentro dela. Com
+        /// uma fonte só, na imagem inteira, o vídeo tem o tamanho dela.
+        /// </summary>
+        [JsonIgnore] public bool QuadroLivre
+        {
+            get
+            {
+                var t = Cenas.Where(c => c.Tela).ToList();
+                return t.Any(c => !c.LugarDaTela.Cheio) || t.Skip(1).Any(c => !c.Fonte.Mesma(t[0].Fonte));
+            }
+        }
+
+        // ---- só para ler o arquivo da versão 1, em que a fonte e a transição eram uma só para todas as cenas ----
+        [JsonPropertyName("Fonte"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string FonteV1 { get; set; }
+        [JsonPropertyName("Monitor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string MonitorV1 { get; set; }
+        [JsonPropertyName("JanelaPrograma"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string ProgramaV1 { get; set; }
+        [JsonPropertyName("JanelaTitulo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string TituloV1 { get; set; }
+        [JsonPropertyName("RX"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RXV1 { get; set; }
+        [JsonPropertyName("RY"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RYV1 { get; set; }
+        [JsonPropertyName("RW"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RWV1 { get; set; }
+        [JsonPropertyName("RH"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RHV1 { get; set; }
+        [JsonPropertyName("Transicao"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string TransicaoV1 { get; set; }
+        [JsonPropertyName("TransicaoMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? TransicaoMsV1 { get; set; }
+        [JsonPropertyName("TransicaoArquivo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string TransicaoArquivoV1 { get; set; }
+        [JsonPropertyName("CorteMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CorteMsV1 { get; set; }
+
+        /// <summary>Da versão 1 para a 2: o que era de todas as cenas passa a ser de cada uma. Quem já usava não vê diferença nenhuma.</summary>
+        void Migrar()
+        {
+            foreach (var c in Cenas)
+            {
+                c.Fonte = new Origem { Tipo = FonteV1 ?? "tela", Monitor = MonitorV1, Programa = ProgramaV1, Titulo = TituloV1, X = RXV1 ?? 0, Y = RYV1 ?? 0, W = RWV1 ?? 0, H = RHV1 ?? 0 };
+                c.Transicao = TransicaoV1 ?? "suave"; c.TransicaoMs = TransicaoMsV1 ?? 500; c.TransicaoArquivo = TransicaoArquivoV1; c.CorteMs = CorteMsV1 ?? 500;
+            }
+            FonteV1 = MonitorV1 = ProgramaV1 = TituloV1 = TransicaoV1 = TransicaoArquivoV1 = null; RXV1 = RYV1 = RWV1 = RHV1 = TransicaoMsV1 = CorteMsV1 = null;
+        }
+
+        internal static string Um(string v, string padrao, params string[] outros) => v == padrao || outros.Contains(v) ? v : padrao;
+        internal static double Num(double v, double de, double ate, double padrao) => double.IsFinite(v) ? Math.Clamp(v, de, ate) : padrao;
 
         /// <summary>Um arquivo mexido à mão ou de outra versão nunca deixa um valor que a tela ou o motor não conhece.</summary>
         public Ajustes Conferir()
         {
-            Versao = VersaoAtual;
-            Fonte = Um(Fonte, "tela", "janela", "regiao", "teste"); Metodo = Um(Metodo, "auto", "wgc", "dxgi");
+            Metodo = Um(Metodo, "auto", "wgc", "dxgi");
             Qualidade = Um(Qualidade, "auto", "leve", "equilibrado", "alta", "manual");
             Altura = new[] { 0, 480, 720, 1080, 1440, 2160 }.Contains(Altura) ? Altura : 0;
             Fps = new[] { 24, 30, 60, 120 }.Contains(Fps) ? Fps : 60;
@@ -134,9 +165,8 @@ namespace Utilo.Addons.Record
             ZoomForca = Num(ZoomForca, 1.2, 3, 1.6);
             GanhoMic = Num(GanhoMic, -20, 20, 0); GanhoSaida = Num(GanhoSaida, -20, 20, 0); Porta = Num(Porta, -80, -10, -80);
             KbpsAudio = new[] { 128, 160, 192, 256, 320 }.Contains(KbpsAudio) ? KbpsAudio : 192;
-            Mascara = Um(Mascara, "circulo", "redondo", "hexagono", "moldura", "nenhuma", "arquivo");
-            Transicao = Um(Transicao, "suave", "deslizar", "vidro", "zoom", "corte", "arquivo");
-            TransicaoMs = Math.Clamp(TransicaoMs, 100, 3000); CorteMs = Math.Clamp(CorteMs, 0, 10000);
+            Mascara = Mascara == "arquivo" || Formas.Todas.Any(f => f.Id == Mascara) ? Mascara : "circulo";
+            CamZoom = Num(CamZoom, 1, 4, 1); CamX = Num(CamX, -1, 1, 0); CamY = Num(CamY, -1, 1, 0);
             DividirMB = Math.Clamp(DividirMB, 0, 1 << 20); DividirMin = Math.Clamp(DividirMin, 0, 600);
             ReplaySeg = ReplaySeg <= 0 ? 0 : Math.Clamp(ReplaySeg, 30, 300);
             Aba = Math.Clamp(Aba, 0, 4);
@@ -145,6 +175,8 @@ namespace Utilo.Addons.Record
             if (string.IsNullOrWhiteSpace(Modelo)) Modelo = "Gravação {data} {hora}";
             Cenas = (Cenas ?? new()).Where(c => c != null && !string.IsNullOrEmpty(c.Id)).GroupBy(c => c.Id).Select(g => g.First()).ToList();
             foreach (var p in Cena.Prontas().Reverse()) if (Cenas.All(c => c.Id != p.Id)) Cenas.Insert(0, p);
+            if (Versao < 2) Migrar();
+            Versao = VersaoAtual;
             foreach (var c in Cenas) c.Conferir();
             foreach (var c in Camadas) c.Conferir();
             if (Cenas.All(c => c.Id != CenaAtual)) CenaAtual = "tela";
@@ -167,19 +199,63 @@ namespace Utilo.Addons.Record
         }
     }
 
-    /// <summary>Uma cena: se a tela e a webcam aparecem e onde a webcam fica.</summary>
+    /// <summary>De onde vem a imagem de uma cena: uma tela inteira, uma janela ou uma região.</summary>
+    public sealed class Origem
+    {
+        /// <summary>"tela", "janela" ou "regiao" ("teste" e "teste2": os padrões desenhados pelo motor, só nos testes).</summary>
+        public string Tipo { get; set; } = "tela";
+        /// <summary>\\.\DISPLAY1; nulo: a tela principal.</summary>
+        public string Monitor { get; set; }
+        /// <summary>Só vale enquanto o programa está aberto; entre uma abertura e outra, a janela é achada pelo programa e pelo título.</summary>
+        public long Janela { get; set; }
+        public string Programa { get; set; }
+        public string Titulo { get; set; }
+        /// <summary>A região, em pixels da área de trabalho inteira.</summary>
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int W { get; set; }
+        public int H { get; set; }
+
+        [JsonIgnore] public bool DeTeste => Tipo is "teste" or "teste2";
+        public Origem Copia() => (Origem)MemberwiseClone();
+        /// <summary>O que identifica a captura: duas cenas com a mesma chave usam a mesma.</summary>
+        public string Chave() => Tipo switch { "janela" => "j" + Janela + "|" + Programa + (Janela == 0 ? "|" + Titulo : ""), "regiao" => $"r{X},{Y},{W},{H}", _ => Tipo + Monitor };
+        public bool Mesma(Origem o) => o != null && Chave() == o.Chave();
+        public void Conferir() { Tipo = Ajustes.Um(Tipo, "tela", "janela", "regiao", "teste", "teste2"); W = Math.Max(0, W); H = Math.Max(0, H); if (Tipo == "regiao" && (W < 16 || H < 16)) Tipo = "tela"; }
+    }
+
+    /// <summary>Onde a tela gravada fica dentro da imagem. A fonte cabe inteira ali, sem deformar.</summary>
+    public sealed class Area : Lugar
+    {
+        public Area() => (W, H) = (1, 1);
+        [JsonIgnore] public bool Cheio => X is > -0.002 and < 0.002 && Y is > -0.002 and < 0.002 && W is > 0.996 and < 1.004 && H is > 0.996 and < 1.004;
+        public void Encher() => (X, Y, W, H) = (0, 0, 1, 1);
+    }
+
+    /// <summary>
+    /// Uma cena inteira: de onde vem a imagem, onde ela e a webcam ficam, o fundo e como a cena entra. O retângulo dela mesma é o da webcam.
+    /// </summary>
     public sealed class Cena : Lugar
     {
         public string Id { get; set; }
         public string Nome { get; set; }
+        public Origem Fonte { get; set; } = new();
         public bool Tela { get; set; } = true;
+        public Area LugarDaTela { get; set; } = new();
+        /// <summary>O que aparece onde não há nada: "#RRGGBB".</summary>
+        public string Fundo { get; set; } = "#000000";
         public bool Cam { get; set; }
         /// <summary>A webcam ocupa a imagem inteira, sem máscara.</summary>
         public bool CamCheia { get; set; }
         /// <summary>Camadas que esta cena não mostra.</summary>
         public List<string> Ocultas { get; set; } = new();
+        /// <summary>Como ela entra: "suave", "deslizar", "vidro", "zoom", "corte" ou "arquivo".</summary>
+        public string Transicao { get; set; } = "suave";
+        public int TransicaoMs { get; set; } = 500;
+        public string TransicaoArquivo { get; set; }
+        public int CorteMs { get; set; } = 500;
 
-        public bool Pronta => Id is "ambas" or "tela" or "cam";
+        [JsonIgnore] public bool Pronta => Id is "ambas" or "tela" or "cam";
 
         public static Cena[] Prontas() => new[]
         {
@@ -188,7 +264,60 @@ namespace Utilo.Addons.Record
             new Cena { Id = "cam", Nome = "Só Cam", Tela = false, Cam = true, CamCheia = true, W = 1, H = 1 },
         };
 
-        public new void Conferir() { base.Conferir(); Ocultas ??= new(); if (string.IsNullOrWhiteSpace(Nome)) Nome = "Cena"; }
+        /// <summary>
+        /// Onde a webcam aparece, com a proporção da máscara: um círculo continua círculo mesmo que a imagem gravada mude de formato (outra janela, outro monitor).
+        /// </summary>
+        /// <param name="imagem">Largura por altura da imagem gravada.</param>
+        public (double X, double Y, double W, double H) LugarDaCam(string mascara, double imagem)
+        {
+            if (CamCheia) return (0, 0, 1, 1);
+            if (Formas.Da(mascara).Proporcao is not (> 0 and var p)) return (X, Y, W, H);
+            double w = Math.Min(W, H * p / imagem), h = w * imagem / p;
+            return (X + (W - w) / 2, Y + (H - h) / 2, w, h);
+        }
+
+        /// <summary>Uma igual, com outro nome.</summary>
+        public Cena Copia(string id, string nome)
+        {
+            var c = (Cena)MemberwiseClone(); (c.Id, c.Nome) = (id, nome); c.Fonte = Fonte.Copia(); c.Ocultas = new(Ocultas);
+            c.LugarDaTela = new Area { X = LugarDaTela.X, Y = LugarDaTela.Y, W = LugarDaTela.W, H = LugarDaTela.H };
+            return c;
+        }
+
+        public new void Conferir()
+        {
+            base.Conferir(); (Fonte ??= new()).Conferir(); (LugarDaTela ??= new()).Conferir(); Ocultas ??= new(); if (string.IsNullOrWhiteSpace(Nome)) Nome = "Cena";
+            if (Fundo is not { Length: 7 } || Fundo[0] != '#' || !int.TryParse(Fundo.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _)) Fundo = "#000000";
+            Transicao = Ajustes.Um(Transicao, "suave", "deslizar", "vidro", "zoom", "corte", "arquivo"); TransicaoMs = Math.Clamp(TransicaoMs, 100, 3000); CorteMs = Math.Clamp(CorteMs, 0, 10000);
+        }
+    }
+
+    /// <summary>
+    /// As máscaras prontas da webcam. As orgânicas são um círculo com ondas somadas: a mesma conta, com os mesmos números, está no programa da placa
+    /// (<c>Forma</c>, em Shaders.cs), que as desenha nítidas em qualquer tamanho; aqui ela serve à miniatura.
+    /// </summary>
+    public static class Formas
+    {
+        /// <param name="Numero">O número dela no programa da placa.</param>
+        /// <param name="Proporcao">Largura por altura.</param>
+        public readonly record struct Forma(string Id, string Nome, int Numero, double Proporcao);
+
+        public static readonly Forma[] Todas =
+        {
+            new("circulo", "Círculo", 1, 1), new("quadrado", "Quadrada", 2, 1), new("redondo", "Arredondada", 2, 16 / 9.0),
+            new("hexagono", "Hexágono", 3, 1), new("organica", "Orgânica", 4, 1), new("espelho", "Espelho", 5, 0.86),
+            new("ondas", "Ondulada", 6, 1), new("moldura", "Moldura", 2, 16 / 9.0), new("nenhuma", "Reta", 0, 16 / 9.0),
+        };
+        public static Forma Da(string id) => Todas.FirstOrDefault(f => f.Id == id);
+
+        /// <summary>A distância do centro à borda naquele ângulo, de 0 a 1 da metade do retângulo.</summary>
+        public static double Raio(int numero, double t) => numero switch
+        {
+            4 => (1 + 0.075 * Math.Cos(2 * t + 0.6) + 0.07 * Math.Cos(3 * t - 0.9) + 0.02 * Math.Cos(5 * t + 1.7)) / 1.15,
+            5 => (1 + 0.05 * Math.Cos(2 * t - 0.8) + 0.055 * Math.Cos(3 * t + 0.7) + 0.05 * Math.Cos(4 * t + 0.35)) / 1.135,
+            6 => (1 + 0.045 * Math.Cos(9 * t)) / 1.045,
+            _ => 1,
+        };
     }
 
     /// <summary>O que fica por cima da imagem: uma imagem (também o texto, que a tela desenha num PNG) ou um desfoque.</summary>
@@ -293,7 +422,9 @@ namespace Utilo.Addons.Record
     {
         public const int LarguraMaior = 1280, AlturaMaior = 1280, Imagens = 3, Cabecalho = 256, UmaImagem = 1280 * 720 * 4;
         public const long Tamanho = Cabecalho + (long)Imagens * UmaImagem;
-        // deslocamentos no cabeçalho
-        public const int Vez = 0, Qual = 4, Largura = 8, Altura = 12, NivelMic = 16, NivelSaida = 20, Estado = 24, Fps = 28, Tempo = 32, Bytes = 40, Perdidos = 48, Cpu = 52, RamMB = 56, Lendo = 60, ReplaySeg = 64, ReplayMB = 68, FonteW = 72, FonteH = 76, TemCam = 80;
+        /// <summary>O nome do aviso "há imagem nova" é o do mural com isto no fim.</summary>
+        public const string AvisoDeQuadro = ".novo";
+        // deslocamentos no cabeçalho ("Quando": a hora em que a imagem foi pega da tela, no contador do Windows)
+        public const int Vez = 0, Qual = 4, Largura = 8, Altura = 12, NivelMic = 16, NivelSaida = 20, Estado = 24, Fps = 28, Tempo = 32, Bytes = 40, Perdidos = 48, Cpu = 52, RamMB = 56, Lendo = 60, ReplaySeg = 64, ReplayMB = 68, FonteW = 72, FonteH = 76, TemCam = 80, TelaW = 84, TelaH = 88, Quando = 96, CamW = 104, CamH = 108;
     }
 }

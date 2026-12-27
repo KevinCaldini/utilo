@@ -5,6 +5,7 @@ using System.Threading;
 using FFmpeg.AutoGen;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
+using MapFlags = Vortice.Direct3D11.MapFlags;
 using ID3D11Texture2D = Vortice.Direct3D11.ID3D11Texture2D;
 
 namespace Utilo.Addons.Record
@@ -13,11 +14,11 @@ namespace Utilo.Addons.Record
     sealed unsafe class Painel : IDisposable
     {
         readonly MemoryMappedFile _m; readonly MemoryMappedViewAccessor _v; readonly byte* _p;
-        Textura _peq; readonly ID3D11Texture2D[] _lidas = new ID3D11Texture2D[2]; int _n, _w, _h, _vez;
+        Textura _peq; ID3D11Texture2D _lida; readonly EventWaitHandle _novo; int _w, _h, _vez; long _quando;
 
         public Painel(string nome)
         {
-            _m = MemoryMappedFile.CreateOrOpen(nome, Mural.Tamanho); _v = _m.CreateViewAccessor(0, Mural.Tamanho);
+            _m = MemoryMappedFile.CreateOrOpen(nome, Mural.Tamanho); _v = _m.CreateViewAccessor(0, Mural.Tamanho); _novo = new EventWaitHandle(false, EventResetMode.AutoReset, nome + Mural.AvisoDeQuadro);
             byte* p = null; _v.SafeMemoryMappedViewHandle.AcquirePointer(ref p); _p = p;
         }
 
@@ -26,32 +27,41 @@ namespace Utilo.Addons.Record
         public void Num(int onde, double v) => Volatile.Write(ref *(double*)(_p + onde), v);
         public void Num(int onde, long v) => Volatile.Write(ref *(long*)(_p + onde), v);
 
-        /// <summary>Encolhe a imagem na placa e a entrega um quadro depois, sem parar a linha de desenho.</summary>
-        public void Mostrar(Gpu g, Textura im, int maxW, int maxH)
+        /// <summary>Uma imagem foi pedida à placa e ainda não chegou à tela.</summary>
+        public bool Falta { get; private set; }
+
+        /// <summary>Encolhe a imagem na placa e pede a cópia. Quem a entrega é <see cref="Entregar"/>, um ou dois milésimos depois, sem prender o desenho.</summary>
+        public void Pedir(Gpu g, Textura im, int maxW, int maxH, long quando)
         {
             double k = Math.Min(1, Math.Min(Math.Clamp(maxW, 64, Mural.LarguraMaior) / (double)im.W, Math.Clamp(maxH, 64, Mural.AlturaMaior) / (double)im.H));
             k = Math.Min(k, Math.Sqrt(Mural.UmaImagem / 4.0 / (im.W * (double)im.H)));
             int w = Math.Max(16, (int)(im.W * k)) & ~1, h = Math.Max(16, (int)(im.H * k)) & ~1;
-            if (_peq == null || _w != w || _h != h)
-            {
-                Soltar(); _w = w; _h = h; _peq = g.Nova(w, h);
-                for (int i = 0; i < 2; i++) _lidas[i] = g.Leitura(w, h, Format.B8G8R8A8_UNorm);
-            }
+            if (_peq == null || _w != w || _h != h) { Soltar(); _w = w; _h = h; _peq = g.Nova(w, h); _lida = g.Leitura(w, h, Format.B8G8R8A8_UNorm); }
             g.Copiar(im, _peq.Alvo, w, h);
-            g.Ctx.CopyResource(_lidas[_n & 1], _peq.Tex); _n++;
-            if (_n < 2) return;
-            var t = _lidas[_n & 1]; var m = g.Ctx.Map(t, 0, MapMode.Read);
+            // a cópia de antes ainda não ficou pronta: esta a substitui, e a prévia nunca acumula atraso
+            g.Ctx.CopyResource(_lida, _peq.Tex); g.Ctx.Flush(); Falta = true; _quando = quando;
+        }
+
+        /// <summary>Entrega a imagem pedida, se a placa já terminou. Verdadeiro: não falta mais nada.</summary>
+        public bool Entregar(Gpu g)
+        {
+            if (!Falta) return true;
+            var r = g.Ctx.Map(_lida, 0, MapMode.Read, MapFlags.DoNotWait, out var m);
+            if (r.Code == Vortice.DXGI.ResultCode.WasStillDrawing.Code) return false;
+            r.CheckError(); Falta = false;
             int lendo = Volatile.Read(ref *(int*)(_p + Mural.Lendo)) - 1, ultima = Volatile.Read(ref *(int*)(_p + Mural.Qual)), qual = 0;
             while (qual == lendo || qual == ultima) qual++;
             var d = _p + Mural.Cabecalho + (long)qual * Mural.UmaImagem;
-            for (int y = 0; y < h; y++) Buffer.MemoryCopy((byte*)m.DataPointer + (long)y * m.RowPitch, d + (long)y * w * 4, w * 4, w * 4);
-            g.Ctx.Unmap(t, 0);
-            Num(Mural.Largura, w); Num(Mural.Altura, h); Num(Mural.Qual, qual); Num(Mural.Vez, ++_vez);
+            for (int y = 0; y < _h; y++) Buffer.MemoryCopy((byte*)m.DataPointer + (long)y * m.RowPitch, d + (long)y * _w * 4, _w * 4, _w * 4);
+            g.Ctx.Unmap(_lida, 0);
+            Num(Mural.Largura, _w); Num(Mural.Altura, _h); Num(Mural.Quando, _quando); Num(Mural.Qual, qual); Num(Mural.Vez, ++_vez);
+            _novo.Set();      // a tela dorme até aqui: nada fica perguntando se há imagem nova
+            return true;
         }
 
-        public void Soltar() { _peq?.Dispose(); _peq = null; for (int i = 0; i < 2; i++) { _lidas[i]?.Dispose(); _lidas[i] = null; } _n = 0; }
+        public void Soltar() { _peq?.Dispose(); _peq = null; _lida?.Dispose(); _lida = null; Falta = false; }
 
-        public void Dispose() { Soltar(); _v.SafeMemoryMappedViewHandle.ReleasePointer(); _v.Dispose(); _m.Dispose(); }
+        public void Dispose() { Soltar(); _v.SafeMemoryMappedViewHandle.ReleasePointer(); _v.Dispose(); _m.Dispose(); _novo.Dispose(); }
     }
 
     /// <summary>Uma foto da imagem gravada, em PNG.</summary>

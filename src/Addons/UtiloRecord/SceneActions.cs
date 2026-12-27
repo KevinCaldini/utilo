@@ -17,34 +17,51 @@ namespace Utilo.Addons.Record
     {
         static string _anterior;
 
-        /// <summary>Troca de cena. O motor vê que a cena mudou e faz a transição escolhida.</summary>
+        /// <summary>Troca de cena. O motor vê que a cena mudou e faz a transição da que entra.</summary>
         public static void Ir(string id)
         {
             var a = Escolhas.A; if (a.CenaAtual == id || a.Cenas.FirstOrDefault(c => c.Id == id) is not { } cena) return;
+            // a janela dela pode ter sido fechada e aberta de novo desde a última vez
+            if (cena.Tela && cena.Fonte.Tipo == "janela") Janelas.Garantir(a);
             Escolhas.Mudar(x => { _anterior = x.CenaAtual; x.CenaAtual = id; if (cena.Cam) x.WebcamLigada = true; });
-        }
-
-        /// <summary>O botão de transição: vai para a cena de antes e volta.</summary>
-        public static void Alternar()
-        {
-            var a = Escolhas.A;
-            if (_anterior != null && _anterior != a.CenaAtual && a.Cenas.Any(c => c.Id == _anterior)) Ir(_anterior); else Proxima();
         }
 
         public static void Proxima() { var a = Escolhas.A; int i = a.Cenas.FindIndex(c => c.Id == a.CenaAtual); Ir(a.Cenas[(i + 1) % a.Cenas.Count].Id); }
 
-        /// <summary>Ligar leva a uma cena que mostra a webcam; desligar tira a que só tem ela.</summary>
+        /// <summary>Mostra na prévia como a cena de agora entra, vinda da que estava antes. Nada do que está escolhido muda.</summary>
+        public static void Ensaiar()
+        {
+            var a = Escolhas.A; var de = a.Cenas.FirstOrDefault(c => c.Id == _anterior && c != a.Atual) ?? a.Cenas.FirstOrDefault(c => c != a.Atual && c.Tela != a.Atual.Tela) ?? a.Cenas.First(c => c != a.Atual);
+            Motor.Ensaiar(de.Id);
+        }
+
+        /// <summary>Ligar leva a uma cena que mostra a webcam; desligar sai da que só tem ela.</summary>
         public static void LigarWebcam(bool sim) => Escolhas.Mudar(a =>
         {
             a.WebcamLigada = sim;
             if (sim && !a.Atual.Cam) { _anterior = a.CenaAtual; a.CenaAtual = "ambas"; }
-            else if (!sim && a.Atual.Cam) { _anterior = a.CenaAtual; a.CenaAtual = "tela"; }
+            else if (!sim && !a.Atual.Tela) { _anterior = a.CenaAtual; a.CenaAtual = "tela"; }
         });
+
+        /// <summary>
+        /// Muda de onde vem a imagem. As três cenas prontas são arranjos da mesma gravação e mudam juntas; "só esta" (na aba Cenas) muda uma só, e uma cena da
+        /// pessoa muda sempre sozinha.
+        /// </summary>
+        public static void Fonte(Action<Origem> como, bool soEsta = false) => Escolhas.Mudar(a =>
+        {
+            foreach (var c in soEsta || !a.Atual.Pronta ? new[] { a.Atual } : a.Cenas.Where(c => c.Pronta).ToArray()) como(c.Fonte);
+        });
+
+        /// <summary>Quanto a webcam aproxima e para onde olha.</summary>
+        public static void Enquadrar(double zoom, double x, double y, bool avisa) => Escolhas.Mudar(a =>
+        {
+            a.CamZoom = Math.Clamp(zoom, 1, 4); a.CamX = Math.Clamp(x, -1, 1); a.CamY = Math.Clamp(y, -1, 1);
+        }, avisa);
 
         /// <summary>A máscara nova pode pedir outra proporção: a webcam muda de largura e continua encostada no mesmo canto.</summary>
         public static void Mascarar(string qual, string arquivo, double imagem)
         {
-            double p = qual switch { "circulo" or "hexagono" => 1, "arquivo" => Medida(arquivo), _ => 16 / 9.0 };
+            double p = qual == "arquivo" ? Medida(arquivo) : Formas.Da(qual).Proporcao;
             Escolhas.Mudar(a =>
             {
                 a.Mascara = qual; if (arquivo != null) { a.MascaraArquivo = arquivo; if (!a.Mascaras.Contains(arquivo)) a.Mascaras.Add(arquivo); }
@@ -71,15 +88,21 @@ namespace Utilo.Addons.Record
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or System.Runtime.InteropServices.COMException) { Falha.Registrar(ex); return 1; }
         }
 
+        /// <summary>Guarda o arranjo de agora (fonte, lugares e transição) numa cena nova.</summary>
         public static Cena Nova()
         {
-            var de = Escolhas.A.Atual; int n = Escolhas.A.Cenas.Count(c => !c.Pronta) + 1;
-            var c = new Cena { Id = Guid.NewGuid().ToString("N")[..8], Nome = "Cena " + n, Tela = de.Tela, Cam = de.Cam, CamCheia = de.CamCheia, X = de.X, Y = de.Y, W = de.W, H = de.H, Ocultas = new(de.Ocultas) };
+            int n = 1; while (Escolhas.A.Cenas.Any(c => c.Nome == "Cena " + n)) n++;
+            var c = Escolhas.A.Atual.Copia(Guid.NewGuid().ToString("N")[..8], "Cena " + n);
             Escolhas.Mudar(a => { _anterior = a.CenaAtual; a.Cenas.Add(c); a.CenaAtual = c.Id; });
             return c;
         }
 
-        public static void Excluir(Cena c) { if (!c.Pronta) Escolhas.Mudar(a => { a.Cenas.Remove(c); if (a.CenaAtual == c.Id) a.CenaAtual = "tela"; }); }
+        public static void Excluir(Cena c)
+        {
+            if (c.Pronta) return;
+            Atalhos.Por(Atalhos.DaCena(c), null);
+            Escolhas.Mudar(a => { a.Cenas.Remove(c); if (a.CenaAtual == c.Id) a.CenaAtual = "tela"; });
+        }
     }
 
     /// <summary>As camadas por cima da imagem: logotipo, texto e desfoque de privacidade.</summary>

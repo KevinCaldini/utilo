@@ -531,8 +531,19 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 
 **Utilo Record** (`src/Addons/UtiloRecord`, `Utilo.Record.dll`, id `record`): grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a
 `InspectorDrawer` do Docs. Tudo no PC: sem internet (menos o x264, no clique) e sem administrador.
-- **Janela** (`UtiloRecordWindow`): a do Utilo Sound (60 % por 75 %, Mica, sem redimensionar). Barra de cima: **engrenagem primeiro**, Modo avançado e Tutorial | nome | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles.
-  Corpo em 65 e 35 (`UtiloRecordView`): prévia e barra de cenas | painel. As abas do Modo avançado são pílulas (`PilulaDeAba`), nunca abas de navegador.
+- **Janela** (`UtiloRecordWindow`): 63 % da largura e 78,75 % da altura da área de trabalho (a do Utilo Sound mais 5 % em cada lado, porque o Kevin pediu), Mica, sem redimensionar. Barra de cima: **engrenagem primeiro**, Modo
+  avançado e Tutorial | nome | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Corpo em **65 e 35, nunca 70 e 30** (`UtiloRecordView`). À esquerda, o cartão de cenas (`ScenesBar`), a prévia e a barra com o tempo, Pausar,
+  Parar e Foto no meio exato. À direita, o painel e, no Modo avançado, a **barra vertical de ícones** na beirada (`PainelDeControle`, `BotaoDoTrilho`), com o nome da aba na dica. Nunca abas na horizontal.
+- **Nada pesado no clique:** as páginas do Modo avançado são montadas um cartão por vez com a interface parada (`Adiantar`, `Pagina.Montar`) e ficam guardadas em `Folhas`; montadas no clique, prendiam o mouse por 300 ms. A
+  lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora. A imagem da prévia só é copiada se o WPF não estiver usando a de antes (`TryLock(0)`): o `WritePixels` esperava e prendia os menus.
+- **Prévia sem atraso:** o motor avisa por um evento a cada imagem (`Mural.AvisoDeQuadro`, `Quadros.Chegou`), a 60 por segundo e só quando algo mudou. "Uso agora", nas Configurações, mostra o atraso medido.
+- **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, a transição de entrada e o atalho global (`cena:<id>`). As três prontas
+  mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 2 lê o arquivo da 1 (`Migrar`).
+- **A webcam não fecha ao trocar de cena:** enquanto o interruptor está ligado e alguma cena a usa, a captura fica aberta (`Compositor`). Reabrir demora segundos e falha com o aparelho ainda ocupado. Só o interruptor liga e
+  desliga (`Pecas.Chave`), nunca o clique no nome.
+- **Enquadrar** (`CamZoom`, `CamX`, `CamY`): dois cliques na webcam, o menu dela ou o botão. As máscaras saem de `Formas.Todas`; as orgânicas têm a mesma conta em `Formas.Raio` (miniatura) e em `Forma`, no `Shaders.cs`: mudou
+  uma, mude a outra. O lugar da webcam tem sempre a proporção da máscara (`Cena.LugarDaCam`).
+- **Ponto de gravação:** 10 × 10 px do vídeo, círculo, a 24 px de cima e da direita, só gravando. **Desfoque** é medido dentro da tela gravada e anda com ela.
 - **Dois processos:** a tela (`Utilo.Record.dll`) só mostra e pede; quem captura, mistura e grava é o `Utilo.Record.Motor.exe` (`Motor/`). Falha do driver de vídeo derruba só ele: a tela o reabre e recupera o arquivo que estava
   no meio. Conversa por linhas de JSON; a imagem da prévia e os níveis vêm por memória compartilhada (`Mural`, lida pelo `FrameReader`). A entrada fechada faz o motor terminar o arquivo e sair.
 - **Dormente:** o motor só existe com a janela à vista, gravando ou com o replay ligado, e acaba 8 s depois. Prévia, medidores e relógio só com a janela à vista (`UtiloRecordView.Olhar`). **Não** entra em `Dormentes`: os atalhos globais

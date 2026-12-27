@@ -19,13 +19,23 @@ namespace Utilo.Addons.Record
         protected static Ajustes A => Escolhas.A;
     }
 
-    /// <summary>Uma página do painel: os cartões dela, numa rolagem só.</summary>
+    /// <summary>
+    /// Uma página do painel: os cartões dela, numa rolagem só. Os cartões são montados um por vez, por quem chama <see cref="Montar"/>, ou todos de uma vez no
+    /// primeiro uso.
+    /// </summary>
     sealed class Pagina
     {
-        readonly Bloco[] _blocos;
+        readonly List<Bloco> _blocos = new(); readonly Queue<Func<Bloco>> _faltam; readonly StackPanel _cartoes = Peca.Pagina();
         public ScrollViewer Tela { get; }
-        public Pagina(params Bloco[] blocos) { _blocos = blocos; Tela = Peca.Rolagem(Peca.Pagina(Array.ConvertAll(blocos, b => (UIElement)b.Cartao))); }
-        public void Atualizar() { foreach (var b in _blocos) b.Atualizar(); }
+        public Pagina(params Func<Bloco>[] blocos) { _faltam = new(blocos); Tela = Peca.Rolagem(_cartoes); }
+        /// <summary>Monta o próximo cartão. Falso: já estão todos.</summary>
+        public bool Montar()
+        {
+            if (!_faltam.TryDequeue(out var faz)) return false;
+            var b = faz(); _blocos.Add(b); _cartoes.Children.Add(b.Cartao); b.Atualizar();
+            return true;
+        }
+        public void Atualizar() { while (Montar()) { } foreach (var b in _blocos) b.Atualizar(); }
         public void Medir() { foreach (var b in _blocos) b.Medir(); }
     }
 
@@ -63,14 +73,53 @@ namespace Utilo.Addons.Record
             return new StackPanel { Margin = new Thickness(0, primeiro ? 0 : 12, 0, 0), Children = { n, controle } };
         }
 
-        /// <summary>Uma chave com o "i" depois do nome.</summary>
+        /// <summary>
+        /// O nome com o "i" à esquerda e a chave à direita. Só a própria chave liga e desliga: um clique no nome, ou na dica, não pode acender a webcam nem mudar a
+        /// gravação sem querer.
+        /// </summary>
         public static CheckBox Chave(string nome, Action<bool> mudou, out FrameworkElement linha, FrameworkElement info = null)
         {
-            var c = Peca.Interruptor(nome, false, mudou, out linha);
-            if (info != null) { var g = (Grid)linha; var t = (TextBlock)g.Children[0]; g.Children.Remove(t); t.Margin = default; g.Children.Insert(0, Kit.Fila(t, info)); }
-            linha.Margin = new Thickness(0, 4, 0, 0);
+            var c = Kit.Estilo(new CheckBox { VerticalAlignment = VerticalAlignment.Center }, "Switch"); c.Click += (_, __) => mudou(c.IsChecked == true);
+            var g = Kit.Colunas("*", "Auto"); g.MinHeight = 28; g.Children.Add(Nome(nome, info)); g.Children.Add(Kit.Em(c, 1));
+            g.Margin = new Thickness(0, 4, 0, 0); linha = g;
             return c;
         }
+
+        /// <summary>O título de um cartão, com o "i" ao lado.</summary>
+        public static FrameworkElement Titulo(string nome, FrameworkElement info)
+        {
+            var t = Peca.Titulo(nome); t.Margin = default; t.VerticalAlignment = VerticalAlignment.Center;
+            var f = Kit.Fila(t, info); f.Margin = new Thickness(0, 0, 0, 8); f.HorizontalAlignment = HorizontalAlignment.Left;
+            return f;
+        }
+
+        /// <summary>Uma parte dentro de um cartão: o risco e o nome dela.</summary>
+        public static StackPanel Parte(string nome, FrameworkElement info, params UIElement[] itens)
+        {
+            var risco = Kit.Divisor(); risco.Margin = new Thickness(0, 12, 0, 10); var s = Grupo(risco, Titulo(nome, info));
+            foreach (var i in itens) s.Children.Add(i);
+            return s;
+        }
+
+        /// <summary>Parar: um quadrado de cantos redondos, desenhado, para ficar no centro exato do botão. O da fonte de ícones é vazado e fica fora do meio.</summary>
+        public static FrameworkElement Quadrado(double lado = 11) => DaCorDoTexto(new System.Windows.Shapes.Rectangle { Width = lado, Height = lado, RadiusX = 2.5, RadiusY = 2.5 });
+
+        /// <summary>Pausar: duas barras da mesma altura do quadrado de parar.</summary>
+        public static FrameworkElement Barras(double alto = 12)
+        {
+            static System.Windows.Shapes.Shape Uma(double h) => DaCorDoTexto(new System.Windows.Shapes.Rectangle { Width = 3.5, Height = h, RadiusX = 1, RadiusY = 1 });
+            var b = Uma(alto); b.Margin = new Thickness(3.5, 0, 0, 0); var f = Kit.Fila(Uma(alto), b); f.HorizontalAlignment = HorizontalAlignment.Center; return f;
+        }
+
+        static T DaCorDoTexto<T>(T s) where T : System.Windows.Shapes.Shape
+        {
+            s.VerticalAlignment = VerticalAlignment.Center; s.HorizontalAlignment = HorizontalAlignment.Center; s.SnapsToDevicePixels = true;
+            s.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding { RelativeSource = System.Windows.Data.RelativeSource.Self, Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty) });
+            return s;
+        }
+
+        /// <summary>Um desenho e o nome ao lado, para dentro de um botão.</summary>
+        public static StackPanel ComDesenho(FrameworkElement desenho, string texto) { desenho.Margin = new Thickness(0, 0, 8, 0); return Kit.Fila(desenho, Kit.Meio(texto)); }
 
         public static StackPanel Grupo(params UIElement[] itens) { var s = new StackPanel(); foreach (var i in itens) s.Children.Add(i); return s; }
 

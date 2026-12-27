@@ -27,7 +27,8 @@ namespace Utilo.Addons.Record
         public bool CursorNaImagem { get; protected init; }
         public int W => Imagem == null ? 0 : (int)Math.Round(Imagem.W * Pedaco.Z);
         public int H => Imagem == null ? 0 : (int)Math.Round(Imagem.H * Pedaco.W);
-        public abstract void Atualizar();
+        /// <summary>Verdadeiro: chegou uma imagem nova.</summary>
+        public abstract bool Atualizar();
         public virtual void Dispose() { Imagem?.Dispose(); Imagem = null; }
 
         protected void Guardar(Gpu g, ID3D11Texture2D t, int w, int h)
@@ -38,33 +39,36 @@ namespace Utilo.Addons.Record
             else g.Ctx.CopySubresourceRegion(Imagem.Tex, 0, 0, 0, 0, t, 0, new Vortice.Mathematics.Box(0, 0, 0, (int)Math.Min(d.Width, w), (int)Math.Min(d.Height, h), 1));
         }
 
-        public static Tela Abrir(Gpu g, Ajustes a)
+        /// <summary>De quantos em quantos segundos o Windows manda uma imagem nova, no máximo. Só a prévia não precisa de todas.</summary>
+        public virtual void Ritmo(double segundos) { }
+
+        public static Tela Abrir(Gpu g, Ajustes a, Origem o)
         {
-            if (a.Fonte == "teste") return new TelaDeTeste(g);
-            if (a.Fonte == "janela") return new TelaWgc(g, a, (IntPtr)a.Janela);
+            if (o.DeTeste) return new TelaDeTeste(g, o.Tipo == "teste2");
+            if (o.Tipo == "janela") return new TelaWgc(g, a, o, (IntPtr)o.Janela);
             bool dxgi = a.Metodo == "dxgi" || a.Metodo == "auto" && !TelaWgc.Serve;
             if (dxgi)
-                try { return new TelaDxgi(g, a); }
+                try { return new TelaDxgi(g, o); }
                 catch (Exception ex) when (TelaWgc.Serve) { Fala.Falha("DXGI não abriu, vai pelo WGC", ex); }
-            try { return new TelaWgc(g, a, IntPtr.Zero); }
-            catch (Exception ex) when (!dxgi && ex is COMException or SharpGenException or ArgumentException) { Fala.Falha("WGC não abriu, vai pelo DXGI", ex); return new TelaDxgi(g, a); }
+            try { return new TelaWgc(g, a, o, IntPtr.Zero); }
+            catch (Exception ex) when (!dxgi && ex is COMException or SharpGenException or ArgumentException) { Fala.Falha("WGC não abriu, vai pelo DXGI", ex); return new TelaDxgi(g, o); }
         }
 
         /// <summary>A região escolhida dentro do monitor, em pixels dele e em frações.</summary>
-        protected void Recortar(Ajustes a, RECT m)
+        protected void Recortar(Origem a, RECT m)
         {
             int mw = m.R - m.L, mh = m.B - m.T;
             int x = 0, y = 0, w = mw, h = mh;
-            if (a.Fonte == "regiao" && a.RW >= 16 && a.RH >= 16)
+            if (a.Tipo == "regiao" && a.W >= 16 && a.H >= 16)
             {
-                x = Math.Clamp(a.RX - m.L, 0, mw - 16); y = Math.Clamp(a.RY - m.T, 0, mh - 16); w = Math.Clamp(a.RW, 16, mw - x); h = Math.Clamp(a.RH, 16, mh - y);
+                x = Math.Clamp(a.X - m.L, 0, mw - 16); y = Math.Clamp(a.Y - m.T, 0, mh - 16); w = Math.Clamp(a.W, 16, mw - x); h = Math.Clamp(a.H, 16, mh - y);
             }
             Lugar = (m.L + x, m.T + y, w, h); Pedaco = new((float)x / mw, (float)y / mh, (float)w / mw, (float)h / mh);
         }
 
         protected static bool Existe(IntPtr monitor) { var m = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() }; return GetMonitorInfo(monitor, ref m); }
 
-        protected static (IntPtr H, MONITORINFOEX M) Monitor(Ajustes a)
+        protected static (IntPtr H, MONITORINFOEX M) Monitor(Origem a)
         {
             (IntPtr, MONITORINFOEX) certo = default, principal = default;
             EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr h, IntPtr _, ref RECT r, IntPtr __) =>
@@ -72,18 +76,35 @@ namespace Utilo.Addons.Record
                 var m = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() };
                 if (!GetMonitorInfo(h, ref m)) return true;
                 if ((m.Flags & 1) != 0) principal = (h, m);
-                if (a.Fonte == "regiao" ? a.RX + a.RW / 2 >= m.Tudo.L && a.RX + a.RW / 2 < m.Tudo.R && a.RY + a.RH / 2 >= m.Tudo.T && a.RY + a.RH / 2 < m.Tudo.B : m.Nome == a.Monitor) certo = (h, m);
+                if (a.Tipo == "regiao" ? a.X + a.W / 2 >= m.Tudo.L && a.X + a.W / 2 < m.Tudo.R && a.Y + a.H / 2 >= m.Tudo.T && a.Y + a.H / 2 < m.Tudo.B : m.Nome == a.Monitor) certo = (h, m);
                 return true;
             }, IntPtr.Zero);
             return certo.Item1 != IntPtr.Zero ? certo : principal;
         }
 
         /// <summary>O monitor (nome) em que a fonte está: decide a placa de vídeo do motor.</summary>
-        public static string MonitorDe(Ajustes a)
+        public static string MonitorDe(Origem a)
         {
-            if (a.Fonte != "janela") return Monitor(a).M.Nome;
+            if (a.DeTeste) return null;
+            if (a.Tipo != "janela") return Monitor(a).M.Nome;
             var m = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() };
             return GetMonitorInfo(MonitorFromWindow((IntPtr)a.Janela, 2), ref m) ? m.Nome : null;
+        }
+
+        /// <summary>O tamanho da tela principal: a medida da imagem quando as cenas têm fontes diferentes.</summary>
+        public static (int W, int H) Principal()
+        {
+            var m = Monitor(new Origem()).M.Tudo; int w = m.R - m.L, h = m.B - m.T;
+            return w >= 64 && h >= 64 ? (w, h) : (1920, 1080);
+        }
+
+        /// <summary>O tamanho de uma fonte sem abrir a captura dela.</summary>
+        public static (int W, int H) Medida(Origem o)
+        {
+            if (o.DeTeste) return o.Tipo == "teste" ? (1920, 1080) : (800, 1000);
+            if (o.Tipo == "regiao") return (o.W, o.H);
+            var r = o.Tipo == "tela" ? Monitor(o).M.Tudo : DwmGetWindowAttribute((IntPtr)o.Janela, 9, out var j, 16) == 0 ? j : default;
+            return r.R - r.L >= 64 && r.B - r.T >= 64 ? (r.R - r.L, r.B - r.T) : Principal();
         }
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -104,11 +125,13 @@ namespace Utilo.Addons.Record
     sealed class TelaDeTeste : Tela
     {
         readonly Gpu _g;
-        public TelaDeTeste(Gpu g) { _g = g; Metodo = "teste"; Imagem = g.Nova(1920, 1080); Lugar = (0, 0, 1920, 1080); }
-        public override void Atualizar()
+        /// <param name="outra">Uma segunda, em pé e menor, para as trocas entre fontes diferentes.</param>
+        public TelaDeTeste(Gpu g, bool outra) { _g = g; Metodo = "teste"; int w = outra ? 800 : 1920, h = outra ? 1000 : 1080; Imagem = g.Nova(w, h); Lugar = (0, 0, w, h); }
+        public override bool Atualizar()
         {
-            _g.Alvo(Imagem.Alvo, 1920, 1080);
-            _g.Pintar("PsTeste", new Parametros { Ret = Gpu.Inteiro, Uv = Gpu.Inteiro, Tam = new(1920, 1080, 1, 1), A = new((float)(Relogio.Segundos % 3600), 0, 0, 0) }, null);
+            _g.Alvo(Imagem.Alvo, Imagem.W, Imagem.H);
+            _g.Pintar("PsTeste", new Parametros { Ret = Gpu.Inteiro, Uv = Gpu.Inteiro, Tam = new(Imagem.W, Imagem.H, 1, 1), A = new((float)(Relogio.Segundos % 3600), 0, 0, 0) }, null);
+            return true;
         }
     }
 
@@ -137,15 +160,15 @@ namespace Utilo.Addons.Record
 
         public static bool Serve { get { try { return GraphicsCaptureSession.IsSupported(); } catch (Exception ex) { Fala.Falha("WGC", ex); return false; } } }
 
-        public TelaWgc(Gpu g, Ajustes a, IntPtr janela)
+        public TelaWgc(Gpu g, Ajustes a, Origem o, IntPtr janela)
         {
             _g = g; _janela = janela; Metodo = "WGC"; CursorNaImagem = a.Cursor;
-            if (janela != IntPtr.Zero || a.Fonte == "janela")
+            if (janela != IntPtr.Zero || o.Tipo == "janela")
             {
                 if ((_dono = DonoDe(janela)) == 0) throw new ArgumentException("a janela não existe mais");
                 _item = Item(janela, true);
             }
-            else { var (h, m) = Monitor(a); _monitor = h; _item = Item(h, false); Recortar(a, m.Tudo); }
+            else { var (h, m) = Monitor(o); _monitor = h; _item = Item(h, false); Recortar(o, m.Tudo); }
             using (var x = g.Disp.QueryInterface<IDXGIDevice>())
             {
                 Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(x.NativePointer, out var p));
@@ -158,13 +181,22 @@ namespace Utilo.Addons.Record
             if (ApiInformation.IsPropertyPresent(tipo, "IsCursorCaptureEnabled")) _sessao.IsCursorCaptureEnabled = a.Cursor;
             // sem a borda amarela em volta do que é gravado (Windows 11)
             if (ApiInformation.IsPropertyPresent(tipo, "IsBorderRequired")) try { _sessao.IsBorderRequired = false; } catch (Exception ex) { Fala.Falha("borda do WGC", ex); }
-            // no Windows 11 24H2 a captura vem limitada; 1 ms libera telas de mais de 60 Hz
-            if (ApiInformation.IsPropertyPresent(tipo, "MinUpdateInterval")) try { _sessao.MinUpdateInterval = TimeSpan.FromMilliseconds(1); } catch (Exception ex) { Fala.Falha("intervalo do WGC", ex); }
+            _temRitmo = ApiInformation.IsPropertyPresent(tipo, "MinUpdateInterval");
             _item.Closed += Fechou;
             _sessao.StartCapture();
         }
 
         void Fechou(GraphicsCaptureItem i, object o) => _fechou = true;
+
+        // no Windows 11 24H2 a captura vem limitada a 60 por segundo e pode ser solta; sem limite nenhum, porém, num monitor de 165 Hz o Windows monta a
+        // área de trabalho inteira de novo 165 vezes por segundo, e o mouse e as outras janelas sentem
+        readonly bool _temRitmo; double _ritmo = -1;
+        public override void Ritmo(double s)
+        {
+            if (!_temRitmo || Math.Abs(s - _ritmo) < 0.0005) return;
+            _ritmo = s;
+            try { _sessao.MinUpdateInterval = TimeSpan.FromSeconds(Math.Max(s, 0.001)); } catch (Exception ex) { Fala.Falha("intervalo do WGC", ex); }
+        }
 
         public override (int X, int Y, int W, int H) Lugar
         {
@@ -172,15 +204,15 @@ namespace Utilo.Addons.Record
             protected set => base.Lugar = value;
         }
 
-        public override void Atualizar()
+        public override bool Atualizar()
         {
             // o aviso de fechada do Windows não chega num programa sem fila de mensagens como este: a janela (ou o monitor) é conferida aqui, e o
             // dono também, porque o Windows reaproveita o número de uma janela fechada
-            if (_fechou || (_dono != 0 ? DonoDe(_janela) != _dono : !Existe(_monitor))) { Perdida = true; return; }
+            if (_fechou || (_dono != 0 ? DonoDe(_janela) != _dono : !Existe(_monitor))) { Perdida = true; return false; }
             Direct3D11CaptureFrame novo = null;
             // a fila pode ter mais de um: só o último interessa
             while (_quadros.TryGetNextFrame() is { } q) { novo?.Dispose(); novo = q; }
-            if (novo == null) return;
+            if (novo == null) return false;
             var tam = novo.ContentSize;
             using (novo)
             {
@@ -198,6 +230,7 @@ namespace Utilo.Addons.Record
                 _tam = tam;
                 _quadros.Recreate(_disp, DirectXPixelFormat.B8G8R8A8UIntNormalized, 3, tam);
             }
+            return true;
         }
 
         public override void Dispose()
@@ -240,7 +273,7 @@ namespace Utilo.Addons.Record
         IDXGIOutputDuplication _dup;
         double _proxima, _falhando;
 
-        public TelaDxgi(Gpu g, Ajustes a)
+        public TelaDxgi(Gpu g, Origem a)
         {
             _g = g; Metodo = "DXGI";
             var (_, m) = Monitor(a); _monitor = m.Nome;
@@ -264,26 +297,28 @@ namespace Utilo.Addons.Record
             throw new NotSupportedException("a tela está em outra placa de vídeo");
         }
 
-        public override void Atualizar()
+        public override bool Atualizar()
         {
             if (_dup == null)
             {
                 // UAC, troca de resolução ou jogo em tela cheia: o Windows derruba a cópia e ela volta em seguida
                 double agora = Relogio.Segundos;
-                if (agora < _proxima) return;
+                if (agora < _proxima) return false;
                 try { Duplicar(); _falhando = 0; }
                 catch (Exception ex) when (ex is SharpGenException or NotSupportedException)
                 {
                     if (_falhando == 0) { _falhando = agora; Fala.Falha("DXGI", ex); }
                     _proxima = agora + 0.25; if (agora - _falhando > 10) Perdida = true;
-                    return;
+                    return false;
                 }
             }
             var r = _dup.AcquireNextFrame(0, out var info, out var rec);
-            if (r.Code == Vortice.DXGI.ResultCode.WaitTimeout.Code) return;
-            if (r.Failure) { _dup.Dispose(); _dup = null; return; }
+            if (r.Code == Vortice.DXGI.ResultCode.WaitTimeout.Code) return false;
+            if (r.Failure) { _dup.Dispose(); _dup = null; return false; }
+            bool nova = info.LastPresentTime != 0 || info.LastMouseUpdateTime != 0;
             using (rec) if (info.LastPresentTime != 0 || Imagem == null) using (var t = rec.QueryInterface<ID3D11Texture2D>()) { var d = t.Description; Guardar(_g, t, (int)d.Width, (int)d.Height); }
             _dup.ReleaseFrame();
+            return nova;
         }
 
         public override void Dispose() { _dup?.Dispose(); base.Dispose(); }

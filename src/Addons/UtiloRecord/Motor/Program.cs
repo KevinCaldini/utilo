@@ -40,6 +40,7 @@ namespace Utilo.Addons.Record
                     {
                         case "ajustes": g.Ajustar(r.GetProperty("a").Deserialize<Ajustes>()); break;
                         case "previa": g.Previa(Sim(), Num("w"), Num("h")); break;
+                        case "ensaiar": g.Ensaiar(r.GetProperty("de").GetString()); break;
                         case "gravar": g.Gravar(); break;
                         case "parar": g.Parar(); break;
                         case "pausar": g.Pausar(Sim()); break;

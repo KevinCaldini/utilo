@@ -94,7 +94,7 @@ namespace Utilo.Addons.Record
         {
             var d = DateTime.Now; var m = string.IsNullOrWhiteSpace(a.Modelo) ? "Gravação {data} {hora}" : a.Modelo;
             if (tipo != null) m = tipo + " {data} {hora}";
-            m = m.Replace("{data}", d.ToString("yyyy-MM-dd")).Replace("{hora}", d.ToString("HH.mm.ss")).Replace("{janela}", a.Fonte == "janela" ? a.JanelaTitulo ?? "" : "").Replace("{qualidade}", a.Qualidade);
+            m = m.Replace("{data}", d.ToString("yyyy-MM-dd")).Replace("{hora}", d.ToString("HH.mm.ss")).Replace("{janela}", a.Fonte.Tipo == "janela" ? a.Fonte.Titulo ?? "" : "").Replace("{qualidade}", a.Qualidade);
             foreach (var c in Path.GetInvalidFileNameChars()) m = m.Replace(c, ' ');
             m = m.Trim().TrimEnd('.'); if (m.Length == 0) m = "Gravação"; if (m.Length > 150) m = m[..150].Trim();
             if (parte > 1) m += " - parte " + parte;

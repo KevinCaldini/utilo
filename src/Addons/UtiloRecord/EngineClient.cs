@@ -81,7 +81,8 @@ namespace Utilo.Addons.Record
         public static void Gravar()
         {
             if (Fase != Fase.Parado || Comecando) return;
-            if (Escolhas.A.Fonte == "janela" && !Janelas.Garantir(Escolhas.A)) { Recado?.Invoke("Escolha a janela que quer gravar.", true, null); return; }
+            var a = Escolhas.A; Janelas.Garantir(a);
+            if (a.Atual.Tela && a.Fonte is { Tipo: "janela", Janela: 0 } && !a.QuadroLivre) { Recado?.Invoke("Escolha a janela que quer gravar.", true, null); return; }
             Acordar(); if (_p == null) return;
             MandarJa(); Comecando = true; Dizer(new { c = "gravar" });
             Mudou?.Invoke();
@@ -100,13 +101,16 @@ namespace Utilo.Addons.Record
 
         public static void SalvarReplay()
         {
-            if (!Replay) { Recado?.Invoke("O replay está desligado. Ligue em Saída & Atalhos.", true, null); return; }
+            if (!Replay) { Recado?.Invoke("O replay está desligado. Ligue na aba Saída.", true, null); return; }
             Dizer(new { c = "salvarReplay" });
         }
 
         public static void Fotografar() { Acordar(); if (_p != null) Dizer(new { c = "foto" }); Conferir(); }
 
         public static void Testar() { Acordar(); if (_p == null) return; Testando = true; Dizer(new { c = "testar" }); Mudou?.Invoke(); }
+
+        /// <summary>Mostra na prévia a entrada da cena de agora, vinda de outra.</summary>
+        public static void Ensaiar(string de) { if (_p == null) return; MandarJa(); Dizer(new { c = "ensaiar", de }); }
 
         /// <summary>Lê de novo as webcams: as de programa (OBS, NVIDIA Broadcast) aparecem sem o Windows avisar.</summary>
         public static void Listar() { if (_p != null) Dizer(new { c = "aparelhos" }); }
@@ -142,7 +146,7 @@ namespace Utilo.Addons.Record
             }
             _p = p; var fila = _fila = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
             _ = Task.Run(() => Escrever(p, fila.Reader)); _ = Task.Run(() => Ler(p)); _ = Task.Run(() => Registro(p));
-            if (Escolhas.A.Fonte == "janela") Janelas.Garantir(Escolhas.A);
+            Janelas.Garantir(Escolhas.A);
             MandarJa();
             if (_vista) Dizer(new { c = "previa", on = true, w = _w, h = _h });
             if (Replay) Dizer(new { c = "replay", on = true });

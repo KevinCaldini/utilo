@@ -36,11 +36,11 @@ namespace Utilo.Addons.Record
             _alto = Pecas.Lista(s => { foreach (var h in Alturas) s.Item(Nome(h), Agora == h, () => Manual.Mudar(a => a.Altura = h)); });
             _fps = Pecas.Partes<int>("Fps", 4, x => Manual.Mudar(a => a.Fps = x), (24, "24"), (30, "30"), (60, "60"), (120, "120"));
             _metodo = Pecas.Partes<string>("Metodo", 3, x => Escolhas.Mudar(a => a.Metodo = x), ("auto", "Automático"), ("wgc", "WGC"), ("dxgi", "DXGI"));
-            _cursor = Pecas.Chave("Mostrar o cursor", x => Escolhas.Mudar(a => a.Cursor = x), out var l1); l1.Margin = new Thickness(0, 10, 0, 0);
+            _cursor = Pecas.Chave("Mostrar o cursor", x => Escolhas.Mudar(a => a.Cursor = x), out var l1, Pecas.Info("Mostrar o cursor", "Desligado, a seta do mouse não aparece no vídeo. Você continua vendo a sua normalmente.")); l1.Margin = new Thickness(0, 10, 0, 0);
             _esconder = Pecas.Chave("Esconder esta janela na gravação", x => { Escolhas.Mudar(a => a.Esconder = x); v.Esconder(); }, out var l2, Pecas.Info("Esconder esta janela", "Você continua vendo o Utilo Record na sua tela, mas ele não aparece no vídeo."));
             Cartao = Peca.Cartao(Peca.Titulo("Imagem"),
                 Pecas.Campo("Resolução", _alto, Pecas.Info("Resolução", "A imagem só diminui: uma tela em 1080p não vira 4K. Em Original, o vídeo sai do tamanho da fonte."), true),
-                Pecas.Campo("Quadros por segundo", _fps),
+                Pecas.Campo("Quadros por segundo", _fps, Pecas.Info("Quadros por segundo", "60 deixa o movimento liso. 30 basta para aulas e ocupa menos espaço. 120 só vale a pena em monitores rápidos.")),
                 Pecas.Campo("Método de captura", _metodo, Pecas.Info("Método de captura", "Automático usa a captura do Windows (WGC) e passa para a DXGI se ela falhar. Troque só se a prévia ficar preta ou travar. Uma janela é sempre gravada pela WGC.")), l1, l2);
         }
 
@@ -81,7 +81,7 @@ namespace Utilo.Addons.Record
             _gop = Peca.Barra("Intervalo de quadros-chave", 1, 10, x => Manual.Mudar(a => a.GopSegundos = (int)Math.Round(x), false), out var g, x => Math.Round(x) + " s");
             foreach (var x in new[] { _caixaKbps, _caixaCq, g }) x.Margin = new Thickness(0, 12, 0, 0);
             _usa.Margin = new Thickness(0, 8, 0, 0);
-            Cartao = Peca.Cartao(Peca.Titulo("Codificador"), _quem, _usa,
+            Cartao = Peca.Cartao(Pecas.Titulo("Codificador", Pecas.Info("Codificador", "Quem transforma a imagem em vídeo. A placa de vídeo faz isso quase sem pesar no PC. O processador é a reserva.")), _quem, _usa,
                 Pecas.Campo("Formato do vídeo", _codec, Pecas.Info("Formato do vídeo", "H.264 abre em qualquer lugar. H.265 e AV1 ocupam menos espaço, mas alguns editores e sites ainda não abrem.")),
                 Pecas.Campo("Controle da taxa", _controle, Pecas.Info("Controle da taxa", "VBR gasta mais nas cenas agitadas e menos nas paradas: o melhor para gravar. CBR usa sempre a mesma taxa. CQP mantém a mesma qualidade e deixa o tamanho do arquivo variar.")),
                 _caixaKbps, _caixaCq, g);

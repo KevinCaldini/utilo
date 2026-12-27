@@ -27,8 +27,8 @@ namespace Utilo.Addons.Record
         public static void Load()
         {
             A = (Disk.Load<Ajustes>(Arquivo) ?? new Ajustes()).Conferir();
-            // o número da janela só vale enquanto o programa dela está aberto: na próxima abertura ela é achada de novo
-            A.Janela = 0;
+            // o número de uma janela só vale enquanto o programa dela está aberto: na próxima abertura ela é achada de novo
+            foreach (var c in A.Cenas) c.Fonte.Janela = 0;
         }
 
         /// <param name="avisa">Falso no meio de um arraste: o motor e o disco acompanham, e a tela só se refaz no fim.</param>

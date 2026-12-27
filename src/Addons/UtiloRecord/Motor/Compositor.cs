@@ -18,7 +18,7 @@ namespace Utilo.Addons.Record
         readonly Dictionary<string, Video> _imagens = new();
         readonly HashSet<string> _avisadas = new();
         Textura _a, _b, _fim, _p1, _p2, _contorno;
-        Video _cam, _moldura, _vinheta;
+        Video _cam, _camVelha, _moldura, _vinheta;
         string _camNome, _molduraDe;
         double _camDeNovo, _inicio;
         Cena _sai;
@@ -28,6 +28,12 @@ namespace Utilo.Addons.Record
         public int H { get; private set; }
         public Textura Imagem { get; private set; }
         public bool TemCam { get; private set; }
+        public (int W, int H) TamanhoDaCam => _cam is { Pronto: true } c ? (c.W, c.H) : default;
+
+        /// <summary>A cena que está saindo, enquanto a troca dura (nulo: nenhuma).</summary>
+        public Cena Sai => _sai;
+        /// <summary>A troca foi pedida, mas a fonte da cena nova ainda não mandou imagem: a de antes continua à vista.</summary>
+        bool _esperando;
 
         public Compositor(Gpu g) => _g = g;
 
@@ -42,30 +48,42 @@ namespace Utilo.Addons.Record
         /// <summary>Solta a webcam, os arquivos e as texturas: a prévia fechou e nada grava.</summary>
         public void Adormecer()
         {
-            Webcam(null); Molde(null); _vinheta?.Dispose(); _vinheta = null; _sai = null;
+            Largar(); _camNome = null; Molde(null); _vinheta?.Dispose(); _vinheta = null; _sai = null;
             foreach (var v in _imagens.Values) v.Dispose(); _imagens.Clear();
             foreach (var t in new[] { _a, _b, _fim, _p1, _p2 }) t?.Dispose();
             _a = _b = _fim = _p1 = _p2 = null; Imagem = null; W = H = 0;
         }
 
-        /// <summary>Começa a troca: "antes" é a cena que sai; a que entra já é a atual.</summary>
+        /// <summary>Começa a troca: "antes" é a cena que sai; a que entra, com a transição dela, já é a atual.</summary>
         public void Trocar(Ajustes a, Cena antes, double agora)
         {
-            _vinheta?.Dispose(); _vinheta = null; _sai = null;
-            if (a.Transicao == "corte" || antes == null) return;
-            if (a.Transicao == "arquivo")
-            {
-                if (!File.Exists(a.TransicaoArquivo)) return;
-                _vinheta = new Video(a.TransicaoArquivo, false, false);
-            }
-            _sai = antes; _inicio = agora;
+            _vinheta?.Dispose(); _vinheta = null; _vinhetaEm = -1; _sai = null; var c = a.Atual;
+            if (antes == null) return;
+            if (c.Transicao == "arquivo" && File.Exists(c.TransicaoArquivo)) _vinheta = new Video(c.TransicaoArquivo, false, false);
+            _sai = antes; _inicio = agora; _esperando = true;
         }
 
-        void Webcam(string nome)
+        /// <summary>
+        /// A webcam fica aberta enquanto estiver ligada e alguma cena a usar, também nas cenas que não a mostram. Fechar e abrir de novo a cada troca levava
+        /// segundos e, com o aparelho ainda sendo solto, falhava: era a webcam que desligava ao mexer nas transições.
+        /// </summary>
+        void Webcam(Ajustes a, List<string> cameras, double agora)
         {
-            if (nome == _camNome) return;
-            _cam?.Dispose(); _cam = null; _camNome = nome; _camDeNovo = 0; _camCaiu = false;
+            // sem uma escolhida, continua a que já está no ar: um aparelho novo na lista não troca de câmera sozinho
+            var nome = !a.WebcamLigada || !a.Cenas.Any(c => c.Cam) ? null : a.Webcam ?? (_cam is { Morreu: false } ? _camNome : cameras?.FirstOrDefault());
+            if (nome != _camNome) { Largar(); _camNome = nome; _camDeNovo = 0; _camCaiu = false; }
+            if (nome == null) return;
+            if (_cam is { Morreu: true })
+            {
+                if (!_camCaiu) { _camCaiu = true; Fala.Dizer(new { e = "webcam", texto = _cam.Pronto ? "A webcam foi desconectada. A gravação continua sem ela." : "Não foi possível abrir a webcam. Veja se outro programa está usando." }); }
+                Largar(); _camDeNovo = agora + 3;
+            }
+            if (_camVelha is { Solto: true }) _camVelha = null;
+            if (_cam == null && _camVelha == null && agora >= _camDeNovo) _cam = nome.StartsWith("teste:") ? new Video(nome[6..], false, true) : new Video(nome, true, false);
+            if (_cam is { Pronto: true } && _camCaiu) { _camCaiu = false; Fala.Dizer(new { e = "webcam", texto = "" }); }
         }
+
+        void Largar() { if (_cam == null) return; _cam.Dispose(); _camVelha = _cam; _cam = null; }
 
         void Molde(string arq)
         {
@@ -74,56 +92,67 @@ namespace Utilo.Addons.Record
             if (arq != null && File.Exists(arq)) _moldura = new Video(arq, false, true, contorno: true);
         }
 
-        public void Desenhar(Ajustes a, Tela tela, double agora, List<string> cameras)
+        /// <summary>
+        /// Prepara a webcam, as figuras e o mouse. Verdadeiro: a imagem de agora é diferente da de antes. Com tudo parado, a prévia não desenha nem copia
+        /// nada.
+        /// </summary>
+        public bool Andar(Ajustes a, FontesDasCenas fontes, double agora, List<string> cameras)
         {
-            var cena = a.Atual;
-            // a webcam só fica ligada enquanto uma cena à vista a usa
-            bool quer = cena.Cam && a.WebcamLigada || _sai is { Cam: true } && a.WebcamLigada;
-            Webcam(quer ? a.Webcam ?? cameras?.FirstOrDefault() : null);
-            Molde(quer && a.Mascara == "arquivo" ? a.MascaraArquivo : null);
-            if (_camNome != null)
-            {
-                if (_cam is { Morreu: true })
-                {
-                    if (!_camCaiu) { _camCaiu = true; Fala.Dizer(new { e = "webcam", texto = _cam.Pronto ? "A webcam foi desconectada. A gravação continua sem ela." : "Não foi possível abrir a webcam. Veja se outro programa está usando." }); }
-                    _cam.Dispose(); _cam = null; _camDeNovo = agora + 3;
-                }
-                if (_cam == null && agora >= _camDeNovo) _cam = _camNome.StartsWith("teste:") ? new Video(_camNome[6..], false, true) : new Video(_camNome, true, false);
-                if (_cam is { Pronto: true } && _camCaiu) { _camCaiu = false; Fala.Dizer(new { e = "webcam", texto = "" }); }
-            }
+            Webcam(a, cameras, agora);
+            Molde(_camNome != null && a.Mascara == "arquivo" ? a.MascaraArquivo : null);
             var usadas = a.Camadas.Where(c => c.Tipo != "desfoque" && !string.IsNullOrEmpty(c.Arquivo)).Select(c => c.Arquivo).ToHashSet();
             foreach (var k in _imagens.Keys.Where(k => !usadas.Contains(k)).ToList()) { _imagens[k].Dispose(); _imagens.Remove(k); }
-            if (tela != null) _mouse.Andar(a, tela, agora);
+            _mouseEm = fontes.De(a, a.Atual); bool mexeu = _mouseEm != null && _mouse.Andar(a, _mouseEm, agora);
+            return mexeu || _sai != null || _cam is { TemNovo: true } || _moldura is { TemNovo: true } || _imagens.Values.Any(v => v.TemNovo);
+        }
 
-            if (_sai == null) { Montar(_a, a, cena, tela, agora); Imagem = _a; return; }
-            // o vídeo da transição demora um instante para abrir: o tempo dela só anda depois do primeiro quadro
-            if (_vinheta != null)
+        public void Desenhar(Ajustes a, FontesDasCenas fontes, double agora)
+        {
+            var cena = a.Atual;
+            if (_sai != null && _esperando)
             {
-                if (_vinheta.Morreu) { Fala.Aviso("O arquivo da transição não abriu. A cena foi trocada sem ela."); Fim(); Montar(_a, a, cena, tela, agora); Imagem = _a; return; }
-                if (!_vinheta.Pronto) { if (agora - _inicio > 3) Fim(); else { Montar(_a, a, _sai ?? cena, tela, agora); Imagem = _a; return; } }
-                else if (_vinhetaEm < 0) _vinhetaEm = agora;
+                // o tempo da transição só anda quando a fonte nova (e o vídeo dela, se houver) tem imagem
+                if (_vinheta is { Morreu: true }) { Fala.Aviso("O arquivo da transição não abriu. A cena foi trocada sem ela."); Fim(); }
+                else if (!fontes.Pronta(a, cena, agora) || _vinheta is { Pronto: false } && agora - _inicio < 3) { Montar(_a, a, _sai, fontes, agora); Imagem = _a; return; }
+                else
+                {
+                    _esperando = false; _inicio = agora;
+                    if (_vinheta != null && _vinheta.Pronto) _vinhetaEm = agora; else if (cena.Transicao is "corte" or "arquivo") Fim();
+                }
             }
+            if (_sai == null) { Montar(_a, a, cena, fontes, agora); Imagem = _a; return; }
             if (_vinheta != null)
             {
-                Montar(_a, a, (agora - _vinhetaEm) * 1000 < a.CorteMs ? _sai : cena, tela, agora);
+                bool cortou = (agora - _vinhetaEm) * 1000 >= cena.CorteMs;
+                Montar(_a, a, cortou ? cena : _sai, fontes, agora);
                 if (_vinheta.Da(_g, agora) is { } v && !_vinheta.Acabou)
                     _g.Pintar("PsImagem", new Parametros { Ret = Gpu.Inteiro, Uv = Gpu.Inteiro, Tam = new(W, H, v.W, v.H), A = new(1, 0, 0, 0) }, v.Le, null, true);
                 Imagem = _a;
-                if (_vinheta.Acabou && (agora - _vinhetaEm) * 1000 >= a.CorteMs) Fim();
+                if (_vinheta.Morreu || _vinheta.Acabou && cortou) Fim();
                 return;
             }
-            double t = (agora - _inicio) * 1000 / a.TransicaoMs;
-            if (t >= 1 || _sai == null) { Fim(); Montar(_a, a, cena, tela, agora); Imagem = _a; return; }
+            double t = (agora - _inicio) * 1000 / cena.TransicaoMs;
+            if (t >= 1) { Fim(); Montar(_a, a, cena, fontes, agora); Imagem = _a; return; }
             _b ??= _g.Nova(W, H); _fim ??= _g.Nova(W, H);
-            Montar(_a, a, _sai, tela, agora); Montar(_b, a, cena, tela, agora);
+            Montar(_a, a, _sai, fontes, agora); Montar(_b, a, cena, fontes, agora);
             _g.Alvo(_fim.Alvo, W, H);
-            int qual = a.Transicao switch { "deslizar" => 1, "vidro" => 2, "zoom" => 3, _ => 0 };
+            int qual = cena.Transicao switch { "deslizar" => 1, "vidro" => 2, "zoom" => 3, _ => 0 };
             _g.Pintar("PsTroca", new Parametros { Ret = Gpu.Inteiro, Uv = Gpu.Inteiro, Tam = new(W, H, W, H), A = new((float)Math.Clamp(t, 0, 1), qual, (float)W / H, 0) }, _a.Le, _b.Le);
             Imagem = _fim;
         }
 
+        /// <summary>O ponto de gravação: 10 x 10 pixels do vídeo, a 24 de cima e da direita.</summary>
+        public void Ponto()
+        {
+            const float Lado = 10, Margem = 24;
+            if (W < Lado + Margem * 2 || H < Lado + Margem * 2) return;
+            _g.Alvo(Imagem.Alvo, W, H);
+            _g.Pintar("PsDisco", new Parametros { Ret = new((W - Margem - Lado) / W, Margem / H, Lado / W, Lado / H), Uv = Gpu.Inteiro, Tam = new(Lado, Lado, 1, 1), A = new(1, 0, 0, 0.5f), B = new(0.91f, 0.16f, 0.16f, 1) }, null, null, true);
+        }
+
+        Tela _mouseEm;
         double _vinhetaEm = -1;
-        void Fim() { _sai = null; _vinheta?.Dispose(); _vinheta = null; _vinhetaEm = -1; _b?.Dispose(); _b = null; _fim?.Dispose(); _fim = null; }
+        void Fim() { _sai = null; _esperando = false; _vinheta?.Dispose(); _vinheta = null; _vinhetaEm = -1; _b?.Dispose(); _b = null; _fim?.Dispose(); _fim = null; }
 
         /// <summary>Cabe inteiro no retângulo (em pixels do alvo), centralizado.</summary>
         static Vector4 Caber(double fw, double fh, double x, double y, double w, double h)
@@ -132,19 +161,25 @@ namespace Utilo.Addons.Record
             return new((float)(x + (w - nw) / 2), (float)(y + (h - nh) / 2), (float)nw, (float)nh);
         }
 
-        void Montar(Textura alvo, Ajustes a, Cena c, Tela tela, double agora)
+        static (float R, float G, float B) Cor(string hex) { uint v = Convert.ToUInt32(hex[1..], 16); return ((v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f); }
+
+        void Montar(Textura alvo, Ajustes a, Cena c, FontesDasCenas fontes, double agora)
         {
-            _g.Alvo(alvo.Alvo, W, H); _g.Limpar(alvo.Alvo);
-            if (c.Tela && tela?.Imagem is { } im && tela.W > 0 && tela.H > 0)
+            var (fr, fg, fb) = Cor(c.Fundo); _g.Alvo(alvo.Alvo, W, H); _g.Limpar(alvo.Alvo, fr, fg, fb);
+            if (c.Tela && fontes.De(a, c) is { Imagem: { } im } tela && tela.W > 0 && tela.H > 0)
             {
-                var px = Caber(tela.W, tela.H, 0, 0, W, H); var p = tela.Pedaco; var v = _mouse.Visto;
-                // uma sobra de menos de 2 px vem só do arredondamento: preenche, em vez de deixar um risco preto
-                if (W - px.Z < 2 && H - px.W < 2) px = new(0, 0, W, H);
+                // o zoom e os efeitos do cursor são da fonte da cena de agora; a outra, numa troca, aparece como é
+                bool dela = tela == _mouseEm; var v = dela ? _mouse.Visto : Gpu.Inteiro; var p = tela.Pedaco; var l = c.LugarDaTela;
+                double lx = l.X * W, ly = l.Y * H, lw = l.W * W, lh = l.H * H; var px = Caber(tela.W, tela.H, lx, ly, lw, lh);
+                // uma sobra de menos de 2 px vem só do arredondamento: preenche, em vez de deixar um risco do fundo
+                if (lw - px.Z < 2 && lh - px.W < 2) px = new((float)lx, (float)ly, (float)lw, (float)lh);
                 var r = new Vector4(px.X / W, px.Y / H, px.Z / W, px.W / H);
                 var uv = new Vector4(p.X + v.X * p.Z, p.Y + v.Y * p.W, v.Z * p.Z, v.W * p.W);
                 _g.Pintar("PsOpaca", new Parametros { Ret = r, Uv = uv, Tam = new(px.Z, px.W, im.W, im.H) }, im.Le);
-                foreach (var d in a.Camadas) if (d.Tipo == "desfoque" && d.Visivel && !c.Ocultas.Contains(d.Id)) Borrar(alvo, d);
-                _mouse.Desenhar(_g, a, tela, r, W, H, agora);
+                // o desfoque é preso à tela gravada: anda com ela, e o zoom no clique não descobre o que ele esconde
+                foreach (var d in a.Camadas)
+                    if (d.Tipo == "desfoque" && d.Visivel && !c.Ocultas.Contains(d.Id)) Borrar(alvo, d, r, new(r.X + (float)(d.X - v.X) / v.Z * r.Z, r.Y + (float)(d.Y - v.Y) / v.W * r.W, (float)d.W / v.Z * r.Z, (float)d.H / v.W * r.W));
+                if (dela) _mouse.Desenhar(_g, a, tela, r, W, H, agora);
             }
             TemCam = false;
             if (c.Cam && a.WebcamLigada && _cam?.Da(_g, agora) is { } cam) { TemCam = true; Camera(a, c, cam, agora); }
@@ -161,12 +196,14 @@ namespace Utilo.Addons.Record
 
         void Camera(Ajustes a, Cena c, Textura cam, double agora)
         {
-            var r = c.CamCheia ? Gpu.Inteiro : new Vector4((float)c.X, (float)c.Y, (float)c.W, (float)c.H);
-            double pw = r.Z * W, ph = r.W * H, k = Math.Max(pw / cam.W, ph / cam.H), uw = pw / (cam.W * k), uh = ph / (cam.H * k);
-            // preenche o lugar cortando a sobra pelos dois lados; espelhar é ler da direita para a esquerda
-            var uv = a.Espelhar ? new Vector4((float)(0.5 + uw / 2), (float)(0.5 - uh / 2), (float)-uw, (float)uh) : new((float)(0.5 - uw / 2), (float)(0.5 - uh / 2), (float)uw, (float)uh);
-            int forma = c.CamCheia ? 0 : a.Mascara switch { "circulo" => 1, "redondo" or "moldura" => 2, "hexagono" => 3, _ => 0 };
-            double lado = Math.Min(pw, ph), raio = forma == 3 ? lado * 0.06 : lado * 0.12;
+            var (cx0, cy0, cw, ch) = c.LugarDaCam(a.Mascara, W / (double)H); var r = new Vector4((float)cx0, (float)cy0, (float)cw, (float)ch);
+            double pw = r.Z * W, ph = r.W * H, k = Math.Max(pw / cam.W, ph / cam.H) * a.CamZoom, uw = pw / (cam.W * k), uh = ph / (cam.H * k);
+            // preenche o lugar cortando a sobra; o enquadramento diz de que lado ela sai. Espelhar é ler da direita para a esquerda
+            double cx = 0.5 + (a.Espelhar ? -a.CamX : a.CamX) * (1 - uw) / 2, cy = 0.5 + a.CamY * (1 - uh) / 2;
+            var uv = a.Espelhar ? new Vector4((float)(cx + uw / 2), (float)(cy - uh / 2), (float)-uw, (float)uh) : new((float)(cx - uw / 2), (float)(cy - uh / 2), (float)uw, (float)uh);
+            int forma = c.CamCheia ? 0 : Formas.Da(a.Mascara).Numero;
+            double lado = Math.Min(pw, ph), raio = forma == 3 ? lado * 0.06 : a.Mascara == "quadrado" ? lado * 0.2 : lado * 0.12;
+            bool azul = a.Mascara == "moldura", contorno = !c.CamCheia && (azul || a.Contorno && a.Mascara != "arquivo");
             bool dela = !c.CamCheia && a.Mascara == "arquivo" && _moldura is { Pronto: true };
             var mold = dela ? _moldura.Da(_g, agora) : null;
             if (dela && _contorno == null && _moldura.Contorno is { } m)
@@ -177,7 +214,7 @@ namespace Utilo.Addons.Record
             _g.Pintar("PsImagem", new Parametros
             {
                 Ret = r, Uv = uv, Tam = new((float)pw, (float)ph, cam.W, cam.H), A = new(1, forma, (float)raio, dela && _contorno != null ? 1 : 0),
-                B = new(0.298f, 0.761f, 1, 1), C = new(!c.CamCheia && a.Mascara == "moldura" ? (float)Math.Max(2, H / 360.0) : 0, 0, 0, 0),
+                B = azul ? new(0.298f, 0.761f, 1, 1) : new(1, 1, 1, 0.92f), C = new(contorno ? (float)Math.Max(2, H / 360.0) : 0, 0, 0, 0),
             }, cam.Le, dela ? _contorno?.Le : null, true);
             if (mold != null) _g.Pintar("PsImagem", new Parametros { Ret = r, Uv = Gpu.Inteiro, Tam = new((float)pw, (float)ph, mold.W, mold.H), A = new(1, 0, 0, 0) }, mold.Le, null, true);
         }
@@ -186,9 +223,12 @@ namespace Utilo.Addons.Record
         /// Desfoque de privacidade. A região é reduzida a poucos pontos antes de borrar: o que estava escrito deixa de existir na imagem, em vez de só
         /// ficar embaçado.
         /// </summary>
-        void Borrar(Textura alvo, Camada d)
+        /// <param name="tela">Onde a tela gravada está: o desfoque nunca passa dela.</param>
+        /// <param name="q">Onde ele fica, em frações da imagem.</param>
+        void Borrar(Textura alvo, Camada d, Vector4 tela, Vector4 q)
         {
-            double x = Math.Clamp(d.X, 0, 1), y = Math.Clamp(d.Y, 0, 1), w = Math.Clamp(d.X + d.W, 0, 1) - x, h = Math.Clamp(d.Y + d.H, 0, 1) - y;
+            double x0 = Math.Max(0, tela.X), y0 = Math.Max(0, tela.Y), x1 = Math.Min(1, tela.X + tela.Z), y1 = Math.Min(1, tela.Y + tela.W); if (x1 <= x0 || y1 <= y0) return;
+            double x = Math.Clamp(q.X, x0, x1), y = Math.Clamp(q.Y, y0, y1), w = Math.Clamp(q.X + q.Z, x0, x1) - x, h = Math.Clamp(q.Y + q.W, y0, y1) - y;
             if (w * W < 4 || h * H < 4) return;
             double bloco = H / 1080.0 * (8 + 22 * d.Forca);
             int pw = Math.Clamp((int)Math.Ceiling(w * W / bloco), 2, 256), ph = Math.Clamp((int)Math.Ceiling(h * H / bloco), 2, 256);

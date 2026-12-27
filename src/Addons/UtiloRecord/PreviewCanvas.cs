@@ -13,12 +13,15 @@ namespace Utilo.Addons.Record
 {
     /// <summary>
     /// A prévia ao vivo, no tamanho certo da gravação, e as alças por cima dela. A imagem vem pronta do motor, com a webcam, os textos e o desfoque; aqui só
-    /// se escolhe, arrasta e estica. Os lugares são frações da imagem, os mesmos números que o motor usa.
+    /// se escolhe, arrasta e estica, também a própria tela gravada. Os lugares são frações da imagem, os mesmos números que o motor usa.
     /// </summary>
     sealed class Previa : Grid
     {
         const double Ima = 7, Alca = 11, Menor = 0.03;
-        public const string Cam = "webcam";
+        public const string Cam = "webcam", Tela = "tela";
+
+        /// <summary>Algo que se pode pegar. R: onde aparece, em frações da imagem. Preso: ocupa a imagem inteira e não anda.</summary>
+        readonly record struct Item(string Id, Lugar L, Rect R, bool Preso = false);
 
         readonly Border _imagem = new() { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Background = Brushes.Black };
         readonly ImageBrush _pincel = new() { Stretch = Stretch.Fill };
@@ -29,10 +32,11 @@ namespace Utilo.Addons.Record
         readonly Border _lugarDaCam;
         readonly TextBlock _textoDaCam, _recado;
         readonly StackPanel _vazio;
+        readonly Border _pilula;
         double _proporcao = 16 / 9.0;
-        bool _tem;
+        bool _tem, _enquadra;
 
-        string _id; Lugar _arrasta; int _canto = -1; Point _de; (double X, double Y, double W, double H) _era; bool _moveu;
+        string _id; Lugar _arrasta; int _canto = -1; Point _de; Rect _era; (double X, double Y) _olhava; bool _moveu;
 
         /// <summary>A escolha mudou (ou nada escolhido: nulo).</summary>
         public event Action<string> Escolheu;
@@ -63,11 +67,16 @@ namespace Utilo.Addons.Record
                 _alcas[i] = new Ellipse { Width = Alca, Height = Alca, Fill = Brushes.White, StrokeThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 Cores.Pintar(_alcas[i], Shape.StrokeProperty, Tokens.Acento); _por.Children.Add(_alcas[i]);
             }
-            Children.Add(_imagem); Children.Add(_vazio); Children.Add(_por);
+            // enquadrar a webcam: uma faixa curta embaixo diz o que fazer e como terminar
+            var ok = Kit.Botao("BotaoDoCabecalho", Kit.Meio("Pronto"), null, () => Enquadrar(false)); ok.Height = 28; ok.Margin = new Thickness(12, 0, 0, 0);
+            var frase = Kit.Meio("Arraste a webcam para escolher o que aparece. A roda aproxima."); frase.FontSize = 12.5;
+            _pilula = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Padding = new Thickness(14, 7, 7, 7), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12), Visibility = Visibility.Collapsed, Child = Kit.Fila(frase, ok) };
+            Cores.Pintar(_pilula, Border.BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(_pilula, Border.BorderBrushProperty, Bordas.Janela);
+            Children.Add(_imagem); Children.Add(_vazio); Children.Add(_por); Children.Add(_pilula);
             _por.MouseMove += Mexeu; _por.MouseLeftButtonDown += Apertou; _por.MouseLeftButtonUp += (_, e) => { Largar(true); e.Handled = true; };
             _por.MouseLeave += (_, __) => _sob.Visibility = Visibility.Collapsed;
             _por.LostMouseCapture += (_, __) => Largar(true);
-            _por.MouseRightButtonUp += Menu;
+            _por.MouseRightButtonUp += Menu; _por.MouseWheel += Roda;
             SizeChanged += (_, __) => { Acomodar(); Mediu?.Invoke(); };
             Dizer("Abrindo a prévia…");
         }
@@ -93,13 +102,15 @@ namespace Utilo.Addons.Record
             var im = Quadros.Imagem; if (im == null) return;
             if (_pincel.ImageSource != im) { _pincel.ImageSource = im; _imagem.Background = _pincel; }
             double p = im.PixelWidth / (double)im.PixelHeight;
-            if (Math.Abs(p - _proporcao) > 0.004) { _proporcao = p; Acomodar(); }
+            if (Math.Abs(p - _proporcao) > 0.004) { _proporcao = p; Acomodar(); Repegar(); }
             if (!_tem) { _tem = true; Atualizar(); }
+            // a fonte mudou de formato (outra janela, ou a mesma esticada): o contorno acompanha
+            if (Quadros.Tela != _fonte) { _fonte = Quadros.Tela; Repegar(); Marcar(); }
             Webcam();
         }
 
         /// <summary>Sem imagem (o motor fechou ou a janela se escondeu): nada fica guardado aqui.</summary>
-        public void Apagar() { _tem = false; _pincel.ImageSource = null; _imagem.Background = Brushes.Black; Largar(false); Dizer("Abrindo a prévia…"); }
+        public void Apagar() { _tem = false; _pincel.ImageSource = null; _imagem.Background = Brushes.Black; Largar(false); Enquadrar(false); Dizer("Abrindo a prévia…"); }
 
         void Dizer(string t) { _recado.Text = t; _vazio.Visibility = Peca.Se(t.Length > 0); }
 
@@ -116,31 +127,55 @@ namespace Utilo.Addons.Record
 
         // ---------------- o que se pode pegar ----------------
 
-        /// <summary>De cima para baixo, na ordem em que o motor desenha: imagens e textos, webcam, desfoques.</summary>
-        static IEnumerable<(string Id, Lugar L)> Tudo()
+        Size _fonte;
+
+        /// <summary>De cima para baixo, na ordem em que o motor desenha: imagens e textos, webcam, desfoques e, por baixo de tudo, a tela gravada.</summary>
+        IEnumerable<Item> Tudo()
         {
             var c = A.Atual; if (c == null) yield break;
-            bool A_(Camada d) => d.Visivel && !c.Ocultas.Contains(d.Id);
-            foreach (var d in Enumerable.Reverse(A.Camadas)) if (d.Tipo != "desfoque" && A_(d)) yield return (d.Id, d);
-            if (c.Cam && !c.CamCheia && A.WebcamLigada) yield return (Cam, c);
-            if (c.Tela) foreach (var d in Enumerable.Reverse(A.Camadas)) if (d.Tipo == "desfoque" && A_(d)) yield return (d.Id, d);
+            bool Mostra(Camada d) => d.Visivel && !c.Ocultas.Contains(d.Id);
+            foreach (var d in Enumerable.Reverse(A.Camadas)) if (d.Tipo != "desfoque" && Mostra(d)) yield return new(d.Id, d, Onde(d));
+            if (c.Cam && A.WebcamLigada) yield return new(Cam, c, Onde(c), c.CamCheia);
+            if (!c.Tela) yield break;
+            foreach (var d in Enumerable.Reverse(A.Camadas)) if (d.Tipo == "desfoque" && Mostra(d)) yield return new(d.Id, d, Onde(d));
+            yield return new(Tela, c.LugarDaTela, Onde(c.LugarDaTela));
         }
-        static Lugar Achar(string id) => Tudo().FirstOrDefault(x => x.Id == id).L;
+        Item Achar(string id) => id == null ? default : Tudo().FirstOrDefault(x => x.Id == id);
 
-        Rect Em(Lugar l) => new(l.X * _por.Width, l.Y * _por.Height, l.W * _por.Width, l.H * _por.Height);
+        /// <summary>
+        /// Onde o motor desenha aquilo, em frações da imagem. A tela gravada cabe inteira no lugar dela, sem deformar; a webcam tem a proporção da máscara; e o desfoque é
+        /// medido dentro da tela gravada, porque anda junto com ela.
+        /// </summary>
+        Rect Onde(Lugar l)
+        {
+            if (l is Cena c) { var (x, y, w, h) = c.LugarDaCam(A.Mascara, _proporcao); return new(x, y, w, h); }
+            if (l is Camada { Tipo: "desfoque" }) { var t = Onde(A.Atual.LugarDaTela); return new(t.X + l.X * t.Width, t.Y + l.Y * t.Height, l.W * t.Width, l.H * t.Height); }
+            var f = Quadros.Tela; if (l is not Area || f.Width < 2 || f.Height < 2) return new(l.X, l.Y, l.W, l.H);
+            double p = f.Width / f.Height, lw = Math.Min(l.W, l.H * p / _proporcao), lh = lw * _proporcao / p;
+            return new(l.X + (l.W - lw) / 2, l.Y + (l.H - lh) / 2, lw, lh);
+        }
+
+        /// <summary>O contrário de <see cref="Onde"/>.</summary>
+        void Guardar(Lugar l, Rect r)
+        {
+            if (l is Camada { Tipo: "desfoque" }) { var t = Onde(A.Atual.LugarDaTela); r = new((r.X - t.X) / t.Width, (r.Y - t.Y) / t.Height, r.Width / t.Width, r.Height / t.Height); }
+            (l.X, l.Y, l.W, l.H) = (r.X, r.Y, r.Width, r.Height);
+        }
+
+        Rect Em(Rect r) => new(r.X * _por.Width, r.Y * _por.Height, r.Width * _por.Width, r.Height * _por.Height);
         static Point[] Cantos(Rect r) => new[] { r.TopLeft, r.TopRight, r.BottomLeft, r.BottomRight };
 
         public void Escolher(string id)
         {
-            if (id != null && Achar(id) == null) id = null;
+            if (id != null && Achar(id).L == null) id = null;
             if (id == _id) { Marcar(); return; }
-            _id = id; Marcar(); Escolheu?.Invoke(id);
+            _id = id; if (id != Cam) Enquadrar(false); Marcar(); Escolheu?.Invoke(id);
         }
 
         /// <summary>As escolhas mudaram noutro lugar.</summary>
         public void Atualizar()
         {
-            if (_arrasta == null && _id != null && Achar(_id) == null) Escolher(null); else Marcar();
+            if (_arrasta == null && _id != null && Achar(_id).L == null) Escolher(null); else Marcar();
             Webcam();
             // com imagem a fonte só é dita se sumiu: a webcam e as camadas continuam à vista
             Dizer(Motor.Fonte.Length > 0 && A.Atual is { Tela: true } ? Motor.Fonte : _tem ? "" : "Abrindo a prévia…");
@@ -151,65 +186,120 @@ namespace Utilo.Addons.Record
             var c = A.Atual; bool falta = c is { Cam: true } && A.WebcamLigada && _tem && !Quadros.TemCam;
             _lugarDaCam.Visibility = Peca.Se(falta); if (!falta) return;
             _textoDaCam.Text = Motor.Webcam.Length > 0 ? Motor.Webcam : Motor.Webcams is { Count: 0 } ? "Nenhuma webcam encontrada" : "Abrindo a webcam…";
-            Por(_lugarDaCam, c.CamCheia ? new Rect(0, 0, _por.Width, _por.Height) : Em(c));
+            Por(_lugarDaCam, Em(Onde(c)));
         }
 
         static void Por(FrameworkElement x, Rect r) { Canvas.SetLeft(x, r.X); Canvas.SetTop(x, r.Y); x.Width = r.Width; x.Height = r.Height; }
 
         void Marcar()
         {
-            var l = _id == null ? null : Achar(_id);
-            _escolhido.Visibility = Peca.Se(l != null); foreach (var a in _alcas) a.Visibility = _escolhido.Visibility;
-            if (l == null || double.IsNaN(_por.Width)) return;
-            var r = Em(l); Por(_escolhido, r); var cs = Cantos(r);
-            for (int i = 0; i < 4; i++) { Canvas.SetLeft(_alcas[i], cs[i].X - Alca / 2); Canvas.SetTop(_alcas[i], cs[i].Y - Alca / 2); }
+            var i = Achar(_id); bool tem = i.L != null && !double.IsNaN(_por.Width);
+            _escolhido.Visibility = Peca.Se(tem); foreach (var a in _alcas) a.Visibility = Peca.Se(tem && !i.Preso && !_enquadra);
+            if (!tem) return;
+            var r = Em(i.R); Por(_escolhido, r); var cs = Alcas(r);
+            for (int k = 0; k < 4; k++) { Canvas.SetLeft(_alcas[k], cs[k].X - Alca / 2); Canvas.SetTop(_alcas[k], cs[k].Y - Alca / 2); }
         }
+
+        /// <summary>As alças ficam nos cantos, mas nunca fora da imagem: a tela inteira também tem as dela à vista.</summary>
+        Point[] Alcas(Rect r) => Array.ConvertAll(Cantos(r), c => new Point(Math.Clamp(c.X, Alca, Math.Max(Alca, _por.Width - Alca)), Math.Clamp(c.Y, Alca, Math.Max(Alca, _por.Height - Alca))));
 
         int CantoEm(Point p)
         {
-            if (_id == null || Achar(_id) is not { } l) return -1;
-            var cs = Cantos(Em(l)); return Array.FindIndex(cs, c => (c - p).Length <= Alca);
+            var i = Achar(_id); if (i.L == null || i.Preso || _enquadra) return -1;
+            return Array.FindIndex(Alcas(Em(i.R)), c => (c - p).Length <= Alca);
         }
 
-        (string Id, Lugar L) Sob(Point p) => Tudo().FirstOrDefault(x => Em(x.L).Contains(p));
+        Item Sob(Point p) => Tudo().FirstOrDefault(x => Em(x.R).Contains(p));
+
+        /// <summary>A tela na imagem inteira só anda depois de escolhida: um clique perdido na prévia não a tira do lugar.</summary>
+        bool Anda(Item i) => i.L != null && !i.Preso && (i.L is not Area { Cheio: true } || i.Id == _id);
 
         // ---------------- mouse ----------------
 
         void Apertou(object s, MouseButtonEventArgs e)
         {
-            e.Handled = true; var p = e.GetPosition(_por); int canto = CantoEm(p);
-            var alvo = canto >= 0 ? (Id: _id, L: Achar(_id)) : Sob(p);
-            Escolher(alvo.Id);
+            e.Handled = true; var p = e.GetPosition(_por); int canto = CantoEm(p); var alvo = canto >= 0 ? Achar(_id) : Sob(p);
+            if (_enquadra)
+            {
+                // clicar fora da webcam termina o enquadramento
+                if (Achar(Cam) is var w && (w.L == null || !Em(w.R).Contains(p))) { Enquadrar(false); return; }
+                Pegar(w, -1, p); return;
+            }
+            bool podia = Anda(alvo); Escolher(alvo.Id);
             if (alvo.L == null) return;
-            if (e.ClickCount == 2 && canto < 0) { Abrir?.Invoke(alvo.Id); return; }
-            _arrasta = alvo.L; _canto = canto; _de = p; _era = (alvo.L.X, alvo.L.Y, alvo.L.W, alvo.L.H); _moveu = false;
-            _sob.Visibility = Visibility.Collapsed; _por.CaptureMouse();
+            if (e.ClickCount == 2 && canto < 0) { if (alvo.Id == Cam) Enquadrar(true); else Abrir?.Invoke(alvo.Id); return; }
+            if (podia) Pegar(alvo, canto, p);
         }
+
+        void Pegar(Item i, int canto, Point p)
+        {
+            _arrasta = i.L; _canto = canto; _de = p; _era = i.R; _olhava = (A.CamX, A.CamY); _moveu = false; _sob.Visibility = Visibility.Collapsed; _por.CaptureMouse();
+        }
+
+        /// <summary>
+        /// A imagem gravada mudou de formato no meio do arrasto (a primeira vez que a tela sai da imagem inteira, o vídeo passa a ter o tamanho do monitor): a conta
+        /// recomeça de onde a coisa está agora.
+        /// </summary>
+        void Repegar() { if (_arrasta != null && !_enquadra) { _era = Onde(_arrasta); _de = Mouse.GetPosition(_por); } }
 
         void Mexeu(object s, MouseEventArgs e)
         {
             var p = e.GetPosition(_por);
             if (_arrasta == null)
             {
-                int c = CantoEm(p); var x = Sob(p);
-                _por.Cursor = c is 0 or 3 ? Cursors.SizeNWSE : c is 1 or 2 ? Cursors.SizeNESW : x.L != null ? Cursors.SizeAll : null;
-                _sob.Visibility = Peca.Se(x.L != null && x.Id != _id); if (x.L != null) { _sob.Opacity = 0.7; Por(_sob, Em(x.L)); }
+                int c = CantoEm(p); var x = _enquadra ? Achar(Cam) : Sob(p); bool anda = _enquadra ? Em(x.R).Contains(p) : Anda(x);
+                _por.Cursor = c is 0 or 3 ? Cursors.SizeNWSE : c is 1 or 2 ? Cursors.SizeNESW : anda ? Cursors.SizeAll : null;
+                _sob.Visibility = Peca.Se(anda && x.Id != _id); if (anda) { _sob.Opacity = 0.7; Por(_sob, Em(x.R)); }
                 return;
             }
             double dx = (p.X - _de.X) / _por.Width, dy = (p.Y - _de.Y) / _por.Height;
             if (!_moveu && (p - _de).Length < 3) return;
             _moveu = true;
+            if (_enquadra) { Olhar(dx, dy); return; }
             bool solto = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
             if (_canto < 0) Mover(dx, dy, solto); else Esticar(dx, dy, solto);
             Marcar(); Webcam();
             Escolhas.Mudar(_ => { }, avisa: false);
         }
 
+        // ---------------- enquadrar a webcam ----------------
+
+        /// <summary>Liga e desliga o modo em que arrastar move a imagem da webcam dentro da máscara, e não a webcam.</summary>
+        public void Enquadrar(bool sim)
+        {
+            if (sim && Achar(Cam).L == null) return;
+            if (sim == _enquadra) return;
+            if (!sim) Largar(true);
+            _enquadra = sim; _pilula.Visibility = Peca.Se(sim); if (sim) Escolher(Cam); Marcar();
+        }
+
+        /// <summary>A parte da webcam que aparece, de 0 a 1, em cada lado.</summary>
+        (double W, double H) Pedaco()
+        {
+            var c = Quadros.Cam; var r = Achar(Cam).R; if (c.Width < 2 || r.Width <= 0) return (1, 1);
+            double pw = r.Width * _proporcao, ph = r.Height, k = Math.Max(pw / c.Width, ph / c.Height) * A.CamZoom;
+            return (pw / (c.Width * k), ph / (c.Height * k));
+        }
+
+        /// <summary>O ponto que a pessoa pegou acompanha o mouse. Sem sobra de um lado, naquele lado ela não anda.</summary>
+        void Olhar(double dx, double dy)
+        {
+            var (uw, uh) = Pedaco(); var r = _era; double Novo(double era, double anda, double u) => u > 0.995 ? era : Math.Clamp(era - 2 * anda * u / (1 - u), -1, 1);
+            Cenas.Enquadrar(A.CamZoom, Novo(_olhava.X, dx / r.Width, uw), Novo(_olhava.Y, dy / r.Height, uh), false);
+        }
+
+        /// <summary>A roda em cima da webcam escolhida aproxima e afasta a imagem dela.</summary>
+        void Roda(object s, MouseWheelEventArgs e)
+        {
+            var i = Achar(Cam); if (_id != Cam || _arrasta != null || i.L == null || !Em(i.R).Contains(e.GetPosition(_por))) return;
+            e.Handled = true; Cenas.Enquadrar(A.CamZoom * Math.Pow(1.1, e.Delta / 120.0), A.CamX, A.CamY, true);
+        }
+
         /// <summary>As linhas em que as bordas e o meio grudam: a moldura, o centro e os vizinhos.</summary>
         List<double> Linhas(bool deitado)
         {
             double margem = 0.03 * (deitado ? 1 / _proporcao : 1); var r = new List<double> { 0, 0.5, 1, margem, 1 - margem };
-            foreach (var (_, l) in Tudo()) if (l != _arrasta) { double a = deitado ? l.X : l.Y, t = deitado ? l.W : l.H; r.Add(a); r.Add(a + t / 2); r.Add(a + t); }
+            foreach (var i in Tudo()) if (i.L != _arrasta && !(_arrasta is Area && i.L is Camada { Tipo: "desfoque" })) { double a = deitado ? i.R.X : i.R.Y, t = deitado ? i.R.Width : i.R.Height; r.Add(a); r.Add(a + t / 2); r.Add(a + t); }
             return r;
         }
 
@@ -230,24 +320,24 @@ namespace Utilo.Addons.Record
 
         void Mover(double dx, double dy, bool solto)
         {
-            var l = _arrasta; double x = _era.X + dx, y = _era.Y + dy; double? gx = null, gy = null;
+            double w = _era.Width, h = _era.Height, x = _era.X + dx, y = _era.Y + dy; double? gx = null, gy = null;
             if (!solto)
             {
-                var (ax, lx) = Grudar(Linhas(true), Ima / _por.Width, x, x + l.W / 2, x + l.W); var (ay, ly) = Grudar(Linhas(false), Ima / _por.Height, y, y + l.H / 2, y + l.H);
+                var (ax, lx) = Grudar(Linhas(true), Ima / _por.Width, x, x + w / 2, x + w); var (ay, ly) = Grudar(Linhas(false), Ima / _por.Height, y, y + h / 2, y + h);
                 x += ax; y += ay; gx = lx; gy = ly;
             }
             // sempre sobra um pedaço dentro da imagem para pegar de volta
-            l.X = Math.Clamp(x, -l.W + 0.03, 0.97); l.Y = Math.Clamp(y, -l.H + 0.03, 0.97);
+            Guardar(_arrasta, new(Math.Clamp(x, -w + 0.03, 0.97), Math.Clamp(y, -h + 0.03, 0.97), w, h));
             Guias(gx, gy);
         }
 
-        /// <summary>O canto oposto fica parado. Webcam, imagem e texto guardam a proporção; o desfoque é livre, e com Shift também guarda.</summary>
+        /// <summary>O canto oposto fica parado. Tela, webcam, imagem e texto guardam a proporção; o desfoque é livre, e com Shift também guarda.</summary>
         void Esticar(double dx, double dy, bool solto)
         {
-            var l = _arrasta; bool esq = _canto is 0 or 2, cima = _canto is 0 or 1;
-            bool preso = l is not Camada { Tipo: "desfoque" } || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-            double fx = esq ? _era.X + _era.W : _era.X, fy = cima ? _era.Y + _era.H : _era.Y;     // o canto parado
-            double w = _era.W + (esq ? -dx : dx), h = _era.H + (cima ? -dy : dy); double? gx = null, gy = null;
+            bool esq = _canto is 0 or 2, cima = _canto is 0 or 1;
+            bool preso = _arrasta is not Camada { Tipo: "desfoque" } || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            double fx = esq ? _era.Right : _era.X, fy = cima ? _era.Bottom : _era.Y;     // o canto parado
+            double w = _era.Width + (esq ? -dx : dx), h = _era.Height + (cima ? -dy : dy); double? gx = null, gy = null;
             if (!solto)
             {
                 var (ax, lx) = Grudar(Linhas(true), Ima / _por.Width, esq ? fx - w : fx + w); var (ay, ly) = Grudar(Linhas(false), Ima / _por.Height, cima ? fy - h : fy + h);
@@ -257,10 +347,10 @@ namespace Utilo.Addons.Record
             if (preso)
             {
                 // quem grudou manda; sem nada grudado, o lado que mais andou
-                double k = gx != null ? w / _era.W : gy != null ? h / _era.H : Math.Max(w / _era.W, h / _era.H);
-                k = Math.Clamp(k, Menor / Math.Min(_era.W, _era.H), 1.5 / Math.Max(_era.W, _era.H)); w = _era.W * k; h = _era.H * k;
+                double k = gx != null ? w / _era.Width : gy != null ? h / _era.Height : Math.Max(w / _era.Width, h / _era.Height);
+                k = Math.Clamp(k, Menor / Math.Min(_era.Width, _era.Height), 1.5 / Math.Max(_era.Width, _era.Height)); w = _era.Width * k; h = _era.Height * k;
             }
-            l.W = Math.Clamp(w, Menor, 1.5); l.H = Math.Clamp(h, Menor, 1.5); l.X = esq ? fx - l.W : fx; l.Y = cima ? fy - l.H : fy;
+            w = Math.Clamp(w, Menor, 1.5); h = Math.Clamp(h, Menor, 1.5); Guardar(_arrasta, new(esq ? fx - w : fx, cima ? fy - h : fy, w, h));
             Guias(gx, gy);
         }
 
@@ -273,7 +363,7 @@ namespace Utilo.Addons.Record
 
         void Menu(object s, MouseButtonEventArgs e)
         {
-            var (id, l) = Sob(e.GetPosition(_por)); if (l == null) return;
+            var (id, l, _, _) = Sob(e.GetPosition(_por)); if (l == null) return;
             e.Handled = true; Escolher(id);
             var itens = new List<MenuDeContexto.Item>();
             if (l is Camada d)
@@ -283,31 +373,38 @@ namespace Utilo.Addons.Record
                 itens.Add(new("\uED1A", "Ocultar nesta cena", () => Escolhas.Mudar(a => a.Atual.Ocultas.Add(d.Id))));
                 itens.Add(new(Icone.Lixeira, "Excluir", () => Camadas.Excluir(d), true, true));
             }
+            else if (l is Area t)
+            {
+                itens.Add(new("\uE9A6", "Ocupar a imagem toda", () => Escolhas.Mudar(_ => t.Encher()), !t.Cheio));
+                itens.Add(new("\uE73F", "Diminuir para o canto", () => { Escolhas.Mudar(_ => (t.X, t.Y, t.W, t.H) = (0.03, 0.47, 0.5, 0.5)); Escolher(Tela); }));
+                itens.Add(new(Icone.Lapis, "Trocar o que é gravado", () => Abrir?.Invoke(id)));
+            }
             else
             {
-                itens.Add(new(Icone.Lapis, "Escolher máscara", () => Abrir?.Invoke(id)));
+                itens.Add(new("\uE7C2", "Enquadrar", () => Enquadrar(true)));
+                itens.Add(new("\uE740", "Escolher máscara", () => Abrir?.Invoke(id)));
+                itens.Add(new("\uE7AD", "Espelhar", () => Escolhas.Mudar(a => a.Espelhar = !a.Espelhar)));
                 itens.Add(new(Icone.Fechar, "Desligar a webcam", () => Cenas.LigarWebcam(false)));
             }
             MenuDeContexto.Abrir(_por, itens);
         }
 
-        /// <summary>Uma tecla com algo escolhido: setas andam, Delete exclui, Esc solta.</summary>
+        /// <summary>Uma tecla com algo escolhido: setas andam, Delete exclui, Esc desfaz o arrasto, termina o enquadramento ou solta.</summary>
         public bool Tecla(Key k)
         {
-            if (_id == null || Achar(_id) is not { } l) return false;
-            if (_arrasta != null) { if (k != Key.Escape) return false; (l.X, l.Y, l.W, l.H) = _era; _moveu = false; Largar(false); Escolhas.Mudar(_ => { }); return true; }
-            double p = 1 / _por.Width, q = 1 / _por.Height;
-            switch (k)
+            var i = Achar(_id); if (i.L == null) return false;
+            if (_arrasta != null)
             {
-                case Key.Escape: Escolher(null); return true;
-                case Key.Delete: if (l is not Camada d) return false; Camadas.Excluir(d); return true;
-                case Key.Left: l.X -= p; break;
-                case Key.Right: l.X += p; break;
-                case Key.Up: l.Y -= q; break;
-                case Key.Down: l.Y += q; break;
-                default: return false;
+                if (k != Key.Escape) return false;
+                if (_enquadra) Cenas.Enquadrar(A.CamZoom, _olhava.X, _olhava.Y, false); else Guardar(_arrasta, _era);
+                _moveu = false; Largar(false); Escolhas.Mudar(_ => { }); return true;
             }
-            l.Conferir(); Escolhas.Mudar(_ => { });
+            if (k == Key.Escape) { if (_enquadra) Enquadrar(false); else Escolher(null); return true; }
+            if (k == Key.Delete) { if (i.L is not Camada d) return false; Camadas.Excluir(d); return true; }
+            double dx = (k == Key.Right ? 1 : k == Key.Left ? -1 : 0) / _por.Width, dy = (k == Key.Down ? 1 : k == Key.Up ? -1 : 0) / _por.Height;
+            if (dx == 0 && dy == 0 || i.Preso) return false;
+            if (_enquadra) { _olhava = (A.CamX, A.CamY); _era = i.R; Olhar(dx * 4, dy * 4); Escolhas.Mudar(_ => { }); return true; }
+            var r = i.R; r.Offset(dx, dy); Guardar(i.L, r); i.L.Conferir(); Escolhas.Mudar(_ => { });
             return true;
         }
     }

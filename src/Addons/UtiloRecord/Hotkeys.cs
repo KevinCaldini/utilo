@@ -14,6 +14,11 @@ namespace Utilo.Addons.Record
     {
         public static readonly (string Id, string Nome)[] Acoes = { ("gravar", "Iniciar ou parar"), ("pausar", "Pausar ou continuar"), ("replay", "Salvar o replay"), ("cena", "Próxima cena"), ("mic", "Ligar ou calar o microfone") };
 
+        /// <summary>A ação "ir para esta cena".</summary>
+        public static string DaCena(Cena c) => "cena:" + c.Id;
+        /// <summary>O nome de uma ação, ou nulo se ela não existe mais (a cena foi excluída).</summary>
+        static string Nome(string acao) => acao.StartsWith("cena:") ? Escolhas.A.Cenas.FirstOrDefault(c => DaCena(c) == acao) is { } c ? "Cena " + c.Nome : null : Acoes.FirstOrDefault(x => x.Id == acao).Nome;
+
         static HwndSource _janela;
         static readonly Dictionary<int, string> _ids = new();
         static readonly HashSet<string> _recusados = new();
@@ -41,6 +46,7 @@ namespace Utilo.Addons.Record
 
         static void Fazer(string acao)
         {
+            if (acao.StartsWith("cena:")) { Cenas.Ir(acao[5..]); return; }
             switch (acao)
             {
                 case "gravar": Motor.Alternar(); break;
@@ -65,7 +71,7 @@ namespace Utilo.Addons.Record
             Largar(); int id = 100;
             foreach (var (acao, teclas) in Escolhas.A.Atalhos)
             {
-                if (!Ler(teclas, out int mods, out int vk) || Acoes.All(a => a.Id != acao)) continue;
+                if (!Ler(teclas, out int mods, out int vk) || Nome(acao) == null) continue;
                 bool pode = true;
                 if ((mods & Teclado.Win) != 0) Teclado.Definir(id, mods, vk, _janela.Handle);
                 else pode = RegisterHotKey(_janela.Handle, id, (uint)mods | 0x4000 /*NOREPEAT*/, (uint)vk);
@@ -81,7 +87,7 @@ namespace Utilo.Addons.Record
             else
             {
                 if (Proibido(teclas) is { } motivo) return motivo;
-                if (a.FirstOrDefault(x => x.Value == teclas && x.Key != acao).Key is { } dono) return "Atalho já utilizado — " + Acoes.FirstOrDefault(x => x.Id == dono).Nome;
+                if (a.FirstOrDefault(x => x.Value == teclas && x.Key != acao && Nome(x.Key) != null).Key is { } dono) return "Atalho já utilizado — " + Nome(dono);
                 a[acao] = teclas;
             }
             Registrar();

@@ -26,10 +26,10 @@ namespace Utilo.Addons.Record
 
         readonly UtiloRecordWindow _j;
         readonly CheckBox _avancado; readonly ToggleButton _configurar, _fixar, _soltar;
-        readonly Previa _previa = new(); readonly BarraDaPrevia _barra = new(); readonly PainelDeControle _painel;
+        readonly Previa _previa = new(); readonly BarraDaPrevia _barra = new(); readonly BarraDeCenas _cenas; readonly PainelDeControle _painel;
         readonly SettingsDrawer _configuracoes; readonly NoticeBar _recado = new(); readonly Grid _corpo = new() { ClipToBounds = true };
-        readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(15) };
-        Tutorial _tutorial; bool _minimizada, _vista, _refazendo; int _passo; (int, int) _pedida;
+        readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
+        Tutorial _tutorial; bool _minimizada, _vista, _refazendo, _adiantando; int _passo; (int, int) _pedida;
 
         /// <summary>A mesma tela está passando de uma janela para a outra: não é hora de parar a prévia.</summary>
         public bool Trocando { get; set; }
@@ -69,8 +69,9 @@ namespace Utilo.Addons.Record
 
             // ---- 65 | 35, com 8 px em volta e entre as partes; a gaveta passa por cima ----
             _painel = new PainelDeControle(this);
-            var esq = new Grid(); esq.RowDefinitions.Add(new RowDefinition()); esq.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _barra.Margin = new Thickness(0, Tokens.Respiro, 0, 0); esq.Children.Add(_previa); esq.Children.Add(Kit.Em(_barra, 0, 1));
+            _cenas = new BarraDeCenas(this) { Margin = new Thickness(0, 0, 0, Tokens.Respiro) }; _barra.Margin = new Thickness(0, Tokens.Respiro, 0, 0);
+            var esq = new Grid(); foreach (var a in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) esq.RowDefinitions.Add(new RowDefinition { Height = a });
+            esq.Children.Add(_cenas); esq.Children.Add(Kit.Em(_previa, 0, 1)); esq.Children.Add(Kit.Em(_barra, 0, 2));
             var tudo = Kit.Colunas("65*", "8", "35*"); tudo.Margin = new Thickness(Tokens.Respiro); tudo.Children.Add(esq); tudo.Children.Add(Kit.Em(_painel, 2));
             _configuracoes = new SettingsDrawer(this); _configuracoes.Fechou += () => _configurar.IsChecked = false;
             // o recado fica por cima da prévia, longe da barra de baixo
@@ -82,10 +83,10 @@ namespace Utilo.Addons.Record
             // os botões não tomam o foco: um clique fora da caixa de texto é que guarda o que foi escrito nela
             PreviewMouseDown += (_, e) => { Gravador.Parar(); if (Keyboard.FocusedElement is TextBox t && !t.IsMouseOver) Keyboard.ClearFocus(); };
 
-            _previa.Escolheu += id => { if (id != null && id != Previa.Cam && Escolhas.A.Avancado) _painel.Aba(3); Refazer(); };
-            _previa.Abrir += _ => { if (!Escolhas.A.Avancado) { Escolhas.A.Avancado = true; _avancado.IsChecked = true; } _painel.Aba(3); Refazer(); };
+            _previa.Escolheu += id => { if (id is not (null or Previa.Cam or Previa.Tela) && Escolhas.A.Avancado) _painel.Aba(PainelDeControle.AbaDeCenas); Refazer(); };
+            _previa.Abrir += _ => EditarCena();
             _previa.Mediu += PedirPrevia;
-            _anda.Tick += (_, __) => Andar();
+            _anda.Tick += (_, __) => Andar(); Quadros.Chegou += Imagem;
             Kit.FecharDicas(this);
             Escolhas.Mudou += Refazer; Motor.Mudou += Refazer; Motor.Recado += Avisar;
             _painel.Modo(false); Janela(); Atualizar();
@@ -125,7 +126,7 @@ namespace Utilo.Addons.Record
         {
             bool sim = AVista;
             if (sim == _anda.IsEnabled) return;
-            if (sim) { var (w, h) = _previa.Pixels(); _pedida = (w, h); Motor.Tela(true, w == 0 ? 960 : w, h == 0 ? 540 : h); _anda.Start(); Refazer(); }
+            if (sim) { var (w, h) = _previa.Pixels(); _pedida = (w, h); Motor.Tela(true, w == 0 ? 960 : w, h == 0 ? 540 : h); _anda.Start(); Refazer(); Adiantar(); }
             else { _anda.Stop(); Motor.Tela(false); _previa.Apagar(); Quadros.Largar(); }
         }
 
@@ -138,19 +139,39 @@ namespace Utilo.Addons.Record
         public void Soltar()
         {
             _vista = false; Olhar(); _tutorial?.Soltar(); _configuracoes.Soltar();
-            Escolhas.Mudou -= Refazer; Motor.Mudou -= Refazer; Motor.Recado -= Avisar;
+            Quadros.Chegou -= Imagem; Escolhas.Mudou -= Refazer; Motor.Mudou -= Refazer; Motor.Recado -= Avisar;
         }
 
-        /// <summary>O que anda: a imagem quando há uma nova, os medidores a 30 por segundo e os números uma vez por segundo.</summary>
+        /// <summary>O motor avisou que há uma imagem nova: ela é mostrada na hora, sem esperar o relógio.</summary>
+        void Imagem()
+        {
+            if (!_anda.IsEnabled) return;
+            try { if (Quadros.Ler()) _previa.Quadro(); }
+            catch (Exception ex) { Falha.Registrar(ex); }
+        }
+
+        /// <summary>Os medidores a 30 por segundo e os números uma vez por segundo. A imagem que chegou com a tela ocupada também é mostrada aqui.</summary>
         void Andar()
         {
+            Imagem();
             try
             {
-                if (Quadros.Ler()) _previa.Quadro();
-                if (++_passo % 2 == 0) { _painel.Medir(); _barra.Medir(); }
-                if (_passo % 60 == 0) { _configuracoes.Medir(); PedirPrevia(); }
+                _painel.Medir(); _barra.Medir();
+                if (++_passo % 30 == 0) { _configuracoes.Medir(); PedirPrevia(); }
             }
             catch (Exception ex) { Falha.Registrar(ex); }
+        }
+
+        /// <summary>Com a interface parada, monta um pedaço por vez do que ainda não foi aberto. Um clique no meio passa na frente.</summary>
+        void Adiantar()
+        {
+            if (_adiantando) return;
+            _adiantando = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                _adiantando = false; if (!AVista) return;
+                try { if (_painel.Adiantar()) Adiantar(); } catch (Exception ex) { Falha.Registrar(ex); }
+            });
         }
 
         void Refazer()
@@ -164,7 +185,7 @@ namespace Utilo.Addons.Record
         void Atualizar()
         {
             if (!_vista) return;
-            _painel.Atualizar(); _barra.Atualizar(); _previa.Atualizar(); if (_configuracoes.Aberta) _configuracoes.Atualizar();
+            _painel.Atualizar(); _cenas.Atualizar(); _barra.Atualizar(); _previa.Atualizar(); if (_configuracoes.Aberta) _configuracoes.Atualizar();
         }
 
         void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
@@ -194,6 +215,20 @@ namespace Utilo.Addons.Record
 
         public void Esconder() => _j.Esconder();
         public void Escolher(string id) => _previa.Escolher(id);
+
+        /// <summary>Abre a aba Cenas, ligando o Modo avançado se for preciso.</summary>
+        public void EditarCena()
+        {
+            if (!Escolhas.A.Avancado) { Escolhas.A.Avancado = true; _avancado.IsChecked = true; }
+            _painel.Aba(PainelDeControle.AbaDeCenas); Refazer();
+        }
+
+        /// <summary>Guarda o arranjo de agora numa cena nova e abre as opções dela, com o nome pronto para ser escrito.</summary>
+        public void NovaCena() { Cenas.Nova(); EditarCena(); Atualizar(); _painel.Nomear(); }
+
+        /// <summary>Arrastar a imagem da webcam dentro da máscara. Se a cena não mostra a webcam, vai para uma que mostra.</summary>
+        public void EnquadrarWebcam() { if (!Escolhas.A.Atual.Cam) Cenas.LigarWebcam(true); _previa.Enquadrar(true); }
+
         public void Dizer(string texto, bool problema = false, string acao = null, Action faz = null) => _recado.Dizer(texto, problema, acao, faz);
 
         /// <summary>Alguém está olhando esta tela agora.</summary>
@@ -220,7 +255,7 @@ namespace Utilo.Addons.Record
         }
 
         /// <summary>A pessoa arrasta a área na tela congelada. Esta janela não aparece na imagem congelada, mesmo com "Esconder" desligado.</summary>
-        public void EscolherRegiao()
+        public void EscolherRegiao(Action<System.Drawing.Rectangle> escolheu)
         {
             if (Motor.Fase != Fase.Parado) { Dizer("Pare a gravação para trocar o que é gravado.", true); return; }
             var w = _j.Atual; w.Hold++; Janelas.Esconder(w.Handle, true);
@@ -237,7 +272,7 @@ namespace Utilo.Addons.Record
                         if (r is not { } q) return;
                         if (q.Width < 64 || q.Height < 64) { Dizer("A região é pequena demais. Escolha uma de pelo menos 64 × 64.", true); return; }
                         // lados pares: é o que os formatos de vídeo aceitam
-                        Escolhas.Mudar(a => { a.Fonte = "regiao"; a.RX = q.X; a.RY = q.Y; a.RW = q.Width & ~1; a.RH = q.Height & ~1; });
+                        escolheu(new(q.X, q.Y, q.Width & ~1, q.Height & ~1));
                     });
                 }
                 catch (Exception ex) { w.Hold--; _j.Esconder(); Falha.Registrar(ex); Dizer("Não foi possível abrir a escolha de região.", true); }

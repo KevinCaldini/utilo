@@ -9,12 +9,12 @@ using Utilo.Addons.Sound;
 namespace Utilo.Addons.Record
 {
     /// <summary>
-    /// As duas janelas com a mesma tela dentro: a acoplada, que sobe no meio da barra de tarefas, e a solta, com botão próprio na barra. No tamanho exato do
+    /// As duas janelas com a mesma tela dentro: a acoplada, que sobe no meio da barra de tarefas, e a solta, com botão próprio na barra. 5 % maior que o
     /// Utilo Sound. Nenhuma existe antes do primeiro uso.
     /// </summary>
     sealed class UtiloRecordWindow
     {
-        const double Largura = 0.60, Altura = 0.75;     // da área de trabalho do monitor, como no Utilo Sound
+        const double Largura = 0.60 * 1.05, Altura = 0.75 * 1.05;     // da área de trabalho do monitor: 5 % maior que o Utilo Sound, nos dois lados
         Janela _acoplada, _solta;
         UtiloRecordView _v;
         bool _encerrando;

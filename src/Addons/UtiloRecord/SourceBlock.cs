@@ -9,73 +9,86 @@ using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Record
 {
-    /// <summary>O que gravar: uma tela inteira, uma janela ou uma região. O mesmo cartão no modo comum e na aba Captura.</summary>
-    sealed class BlocoDaFonte : Bloco
+    /// <summary>Escolher de onde vem a imagem: uma tela inteira, uma janela ou uma região. A mesma peça no cartão "O que gravar" e em cada cena.</summary>
+    sealed class SeletorDeFonte : StackPanel
     {
-        readonly UtiloRecordView _v; readonly Border _tipo; readonly Button _qual, _regiao;
-        readonly TextBlock _aviso;
+        readonly UtiloRecordView _v; readonly bool _soEsta; readonly Border _tipo; readonly Button _qual, _regiao; readonly TextBlock _aviso;
+        static Ajustes A => Escolhas.A;
 
-        public BlocoDaFonte(UtiloRecordView v)
+        /// <param name="soEsta">Muda só a cena de agora (aba Cenas), e não as três prontas juntas.</param>
+        public SeletorDeFonte(UtiloRecordView v, bool soEsta)
         {
-            _v = v;
+            _v = v; _soEsta = soEsta;
             _tipo = Pecas.Partes<string>("Fonte" + GetHashCode(), 3, Tipo, ("tela", "Tela inteira"), ("janela", "Janela"), ("regiao", "Região"));
-            _qual = Pecas.Lista(s => { if (A.Fonte == "janela") ListarJanelas(s); else ListarTelas(s); }); _qual.Margin = new Thickness(0, 8, 0, 0);
-            _regiao = Kit.Botao("BotaoLargo", new TextBlock(), "Arraste na tela a área que quer gravar", _v.EscolherRegiao); _regiao.Margin = new Thickness(0, 8, 0, 0);
+            _qual = Pecas.Lista(s => { if (A.Fonte.Tipo == "janela") ListarJanelas(s); else ListarTelas(s); }); _qual.Margin = new Thickness(0, 8, 0, 0);
+            _regiao = Kit.Botao("BotaoLargo", new TextBlock(), "Arraste na tela a área que quer gravar", Regiao); _regiao.Margin = new Thickness(0, 8, 0, 0);
             _aviso = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Tag = "atencao", Margin = new Thickness(0, 8, 0, 0) }, "Aviso");
-            Cartao = Peca.Cartao(Peca.Titulo("O que gravar"), _tipo, _qual, _regiao, _aviso);
+            foreach (var x in new UIElement[] { _tipo, _qual, _regiao, _aviso }) Children.Add(x);
+            // as janelas abertas são lidas antes de a lista abrir, fora da linha da interface: o clique só mostra o que já está pronto
+            _qual.MouseEnter += (_, __) => { if (A.Fonte.Tipo == "janela") _ = Reler(null); };
         }
+
+        void Regiao() => _v.EscolherRegiao(q => Cenas.Fonte(o => (o.Tipo, o.X, o.Y, o.W, o.H) = ("regiao", q.X, q.Y, q.Width, q.Height), _soEsta));
 
         void Tipo(string t)
         {
-            if (Motor.Fase != Fase.Parado && t != A.Fonte) { _v.Dizer("Pare a gravação para trocar o que é gravado.", true); Atualizar(); return; }
-            if (t == "regiao" && A.RW < 16) { _v.EscolherRegiao(); Atualizar(); return; }
-            if (t == "janela") Janelas.Garantir(A);
-            Escolhas.Mudar(a => a.Fonte = t);
-            if (t == "janela" && A.Janela == 0) _qual.Dispatcher.BeginInvoke(() => _qual.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)), System.Windows.Threading.DispatcherPriority.Background);
+            if (t == "regiao" && A.Fonte.W < 16) { Regiao(); Atualizar(); return; }
+            Cenas.Fonte(o => o.Tipo = t, _soEsta);
+            if (t != "janela") return;
+            Janelas.Garantir(A); Motor.Mandar();
+            if (A.Fonte.Janela == 0) Dispatcher.BeginInvoke(() => _qual.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)), System.Windows.Threading.DispatcherPriority.Background);
         }
-
-        bool Travado() { if (Motor.Fase == Fase.Parado) return false; _v.Dizer("Pare a gravação para trocar o que é gravado.", true); return true; }
 
         void ListarTelas(Suspensa s)
         {
-            var t = System.Windows.Forms.Screen.AllScreens;
+            var t = System.Windows.Forms.Screen.AllScreens; var f = A.Fonte;
             for (int i = 0; i < t.Length; i++)
             {
-                var m = t[i]; bool esta = A.Monitor == m.DeviceName || (A.Monitor == null || t.All(x => x.DeviceName != A.Monitor)) && m.Primary;
-                s.Item(Nomes.Monitor(m, i), esta, () => { if (!Travado()) Escolhas.Mudar(a => a.Monitor = m.Primary ? null : m.DeviceName); }, null, Kit.Glifo("\uE7F4", 15));
+                var m = t[i]; bool esta = f.Monitor == m.DeviceName || (f.Monitor == null || t.All(x => x.DeviceName != f.Monitor)) && m.Primary;
+                s.Item(Nomes.Monitor(m, i), esta, () => Cenas.Fonte(o => o.Monitor = m.Primary ? null : m.DeviceName, _soEsta), null, Kit.Glifo("\uE7F4", 15));
             }
         }
 
-        void ListarJanelas(Suspensa s)
+        void ListarJanelas(Suspensa s) { s.Comprida = true; Encher(s); _ = Reler(s); }
+
+        void Encher(Suspensa s)
         {
-            var js = Janelas.Listar(); s.Comprida = js.Count > 7;
-            if (js.Count == 0) { s.Nota("Nenhuma janela aberta. Abra o programa que quer gravar e volte aqui."); return; }
-            var faltam = js.Where(j => j.Exe != null && Janelas.Icone(j.Exe) == null).ToList();
+            s.Limpar(); var js = Janelas.Ultimas;
+            if (js is not { Count: > 0 }) { s.Nota(js == null ? "Procurando as janelas abertas…" : "Nenhuma janela aberta. Abra o programa que quer gravar e volte aqui."); return; }
             foreach (var j in js)
             {
-                var lugar = new Border { Width = 16, Height = 16, Child = Desenho(j.Exe) };
-                s.Item(j.Titulo, A.Janela == j.Id, () => { if (!Travado()) Escolhas.Mudar(a => { a.Janela = j.Id; a.JanelaPrograma = j.Programa; a.JanelaTitulo = j.Titulo; }); }, j.Programa, lugar);
-                if (faltam.Contains(j)) _ = Trazer(j, lugar);
+                UIElement desenho = Janelas.Icone(j.Exe) is { } b ? new Image { Source = b, Width = 16, Height = 16 } : Kit.Glifo("\uE737", 14);
+                s.Item(j.Titulo, A.Fonte.Janela == j.Id, () => Cenas.Fonte(o => (o.Janela, o.Programa, o.Titulo) = (j.Id, j.Programa, j.Titulo), _soEsta), j.Programa, new Border { Width = 16, Height = 16, Child = desenho });
             }
         }
 
-        static UIElement Desenho(string exe) => Janelas.Icone(exe) is { } b ? new Image { Source = b, Width = 16, Height = 16 } : Kit.Glifo("\uE737", 14);
-
-        static async Task Trazer(JanelaAberta j, Border lugar)
+        async Task Reler(Suspensa s)
         {
-            try { await Task.Run(() => Janelas.LerIcones(new[] { j })); lugar.Child = Desenho(j.Exe); }
+            try { if (await Janelas.Reler() && s is { Aberta: true }) Encher(s); }
             catch (Exception ex) { Falha.Registrar(ex); }
         }
 
-        public override void Atualizar()
+        public void Atualizar()
         {
-            Peca.Marcar(_tipo, A.Fonte);
-            _qual.Visibility = Peca.Se(A.Fonte is "tela" or "janela"); _regiao.Visibility = Peca.Se(A.Fonte == "regiao");
-            if (A.Fonte == "janela") Pecas.Por(_qual, A.Janela == 0 ? "Escolher janela…" : A.JanelaTitulo); else if (A.Fonte == "tela") Pecas.Por(_qual, Nomes.DaTela(A));
-            ((TextBlock)_regiao.Content).Text = A.RW >= 16 ? $"{A.RW} × {A.RH} · Escolher de novo" : "Escolher região…";
+            var f = A.Fonte; Peca.Marcar(_tipo, f.Tipo);
+            _qual.Visibility = Peca.Se(f.Tipo is "tela" or "janela"); _regiao.Visibility = Peca.Se(f.Tipo == "regiao");
+            if (f.Tipo == "janela") Pecas.Por(_qual, f.Programa == null ? "Escolher janela…" : f.Titulo ?? f.Programa); else if (f.Tipo == "tela") Pecas.Por(_qual, Nomes.DaTela(f));
+            ((TextBlock)_regiao.Content).Text = f.W >= 16 ? $"{f.W} × {f.H} · Escolher de novo" : "Escolher região…";
             // sem a prévia à vista não há o que dizer; com ela, o motivo já aparece no meio da imagem
-            _aviso.Text = Motor.Fonte; _aviso.Visibility = Peca.Se(Motor.Fonte.Length > 0 && A.Fonte == "janela" && A.Janela != 0);
+            _aviso.Text = Motor.Fonte; _aviso.Visibility = Peca.Se(Motor.Fonte.Length > 0 && f.Tipo == "janela" && f.Programa != null);
         }
+    }
+
+    /// <summary>O que gravar. O mesmo cartão no modo comum e na aba Captura.</summary>
+    sealed class BlocoDaFonte : Bloco
+    {
+        readonly SeletorDeFonte _fonte;
+        public BlocoDaFonte(UtiloRecordView v)
+        {
+            _fonte = new SeletorDeFonte(v, false);
+            Cartao = Peca.Cartao(Pecas.Titulo("O que gravar", Pecas.Info("O que gravar", "Vale para as cenas Tela + Cam e Só Tela ao mesmo tempo. Uma cena criada por você guarda a fonte dela.", "Tela inteira: tudo o que aparece no monitor", "Janela: só um programa, mesmo com outros por cima", "Região: só a área que você marcar")), _fonte);
+        }
+        public override void Atualizar() => _fonte.Atualizar();
     }
 
     /// <summary>Microfone e som do PC: o aparelho, o mudo e o nível ao vivo. Na aba Áudio, também o ganho e o corte de ruído.</summary>
@@ -92,7 +105,7 @@ namespace Utilo.Addons.Record
             _qual = Pecas.Lista(Listar);
             var linha = Kit.Colunas("32", "8", "*"); linha.Children.Add(_mudo); linha.Children.Add(Kit.Em(_qual, 2));
             _aviso = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) }, "Aviso");
-            var tudo = Pecas.Grupo(Peca.Titulo(mic ? "Microfone" : "Som do PC"), linha, _nivel, _aviso);
+            var tudo = Pecas.Grupo(Pecas.Titulo(mic ? "Microfone" : "Som do PC", mic ? Pecas.Info("Microfone", "Grava a sua voz. O botão ao lado silencia só no vídeo, sem mexer no microfone do Windows.") : Pecas.Info("Som do PC", "Grava o que você ouve: jogo, música, chamadas e avisos.")), linha, _nivel, _aviso);
             if (completo)
             {
                 _ganho = Peca.Barra("Ganho", -20, 20, x => Escolhas.Mudar(a => { if (mic) a.GanhoMic = Math.Round(x); else a.GanhoSaida = Math.Round(x); }, false), out var g, x => Math.Round(x).ToString("+0;-0;0") + " dB");
@@ -150,7 +163,7 @@ namespace Utilo.Addons.Record
                 if (A.Qualidade == "manual") s.Item(Nomes.DaQualidade("manual"), true, () => { }, Resumo("manual"));
             });
             _resumo.Margin = new Thickness(0, 8, 0, 0);
-            Cartao = Peca.Cartao(Peca.Titulo("Qualidade"), _qual, _resumo);
+            Cartao = Peca.Cartao(Pecas.Titulo("Qualidade", Pecas.Info("Qualidade", "O Automático testa a sua placa de vídeo e escolhe a melhor imagem que ela grava sem pesar. As outras são fixas.")), _qual, _resumo);
         }
 
         static string Resumo(string q) { var antes = A.Qualidade; A.Qualidade = q; try { return Nomes.Plano(A).Resumo; } finally { A.Qualidade = antes; } }
@@ -162,17 +175,18 @@ namespace Utilo.Addons.Record
         }
     }
 
-    /// <summary>Destacar o cursor, os cliques e o zoom.</summary>
+    /// <summary>O cursor, os cliques, o zoom e o ponto de gravação.</summary>
     sealed class BlocoDosEfeitos : Bloco
     {
-        readonly CheckBox _cursor, _cliques, _zoom;
+        readonly CheckBox _cursor, _cliques, _zoom, _ponto;
         public BlocoDosEfeitos()
         {
-            _cursor = Pecas.Chave("Destacar cursor", x => Escolhas.Mudar(a => a.DestacarCursor = x), out var l1); l1.Margin = default;
-            _cliques = Pecas.Chave("Destacar cliques", x => Escolhas.Mudar(a => a.DestacarCliques = x), out var l2);
+            _cursor = Pecas.Chave("Destacar cursor", x => Escolhas.Mudar(a => a.DestacarCursor = x), out var l1, Pecas.Info("Destacar cursor", "Um círculo amarelo acompanha o mouse no vídeo, para quem assiste não perder onde ele está.")); l1.Margin = default;
+            _cliques = Pecas.Chave("Efeito de clique", x => Escolhas.Mudar(a => a.DestacarCliques = x), out var l2, Pecas.Info("Efeito de clique", "Uma onda azul aparece no vídeo em cada ponto em que você clica."));
             _zoom = Pecas.Chave("Zoom no clique", x => Escolhas.Mudar(a => a.ZoomNoClique = x), out var l3, Pecas.Info("Zoom no clique", "A imagem se aproxima do ponto em que você clica e volta sozinha quando os cliques param."));
-            Cartao = Peca.Cartao(Peca.Titulo("Efeitos rápidos"), l1, l2, l3);
+            _ponto = Pecas.Chave("Mostrar ponto de gravação", x => Escolhas.Mudar(a => a.PontoDeGravacao = x), out var l4, Pecas.Info("Ponto de gravação", "Um ponto vermelho pequeno fica no canto de cima do vídeo, à direita. Só aparece enquanto está gravando."));
+            Cartao = Peca.Cartao(Peca.Titulo("Efeitos rápidos"), l1, l2, l3, l4);
         }
-        public override void Atualizar() { _cursor.IsChecked = A.DestacarCursor; _cliques.IsChecked = A.DestacarCliques; _zoom.IsChecked = A.ZoomNoClique; }
+        public override void Atualizar() { _cursor.IsChecked = A.DestacarCursor; _cliques.IsChecked = A.DestacarCliques; _zoom.IsChecked = A.ZoomNoClique; _ponto.IsChecked = A.PontoDeGravacao; }
     }
 }

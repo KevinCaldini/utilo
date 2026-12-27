@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Estilos só do Utilo Record; o resto vem do Theme.xaml, do SoundTheme.xaml e do DocsTheme.xaml. Todo fundo que muda é HoverBorder. -->
 
-    <!-- aba do Modo avançado e cena embaixo da prévia: o mesmo botão do Tutorial, com o contorno azul na escolhida -->
+    <!-- cena, em cima da prévia: o mesmo botão do Tutorial, com o contorno azul na escolhida -->
     <Style x:Key="PilulaDeAba" TargetType="RadioButton">
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="12"/>
@@ -24,6 +24,32 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- a barra de ícones da direita (Modo avançado): um quadrado por aba, com o fundo translúcido e o ícone azul na escolhida -->
+    <Style x:Key="BotaoDoTrilho" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="#F2F2F2"/>
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#00FFFFFF">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="#4CC2FF"/></Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- quadrinho de escolher (máscara da webcam, transição): o desenho em cima e o nome embaixo. Tag "on": o escolhido -->

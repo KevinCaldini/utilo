@@ -22,11 +22,11 @@ namespace Utilo.Addons.Record
         readonly string _pasta; readonly Painel _painel; readonly Aparelhos _ap = new();
         readonly IntPtr _timer;
         Ajustes _a = new Ajustes().Conferir();
-        Gpu _g; Compositor _comp; Tela _tela; string _telaDe, _gpuDe; double _telaDeNovo;
+        Gpu _g; Compositor _comp; readonly FontesDasCenas _fontes = new(); string _fonteDe; (int W, int H) _medida; double _medidaEm = -9;
         FonteDeSom _mic, _som;
         Sessao _s; Maquina _maq; Task _sonda;
-        bool _previa, _replay, _gravar, _sair, _foto, _avisouPerda; string _semFonte; int _pw = 1280, _ph = 720;
-        double _t0 = Relogio.Segundos, _ultimaPrevia, _umSegundo; long _n; int _quadros; long _perdidosAntes;
+        bool _previa, _replay, _gravar, _sair, _foto, _avisouPerda; string _semFonte, _metodo; int _pw = 1280, _ph = 720;
+        double _t0 = Relogio.Segundos, _ultimaPrevia, _umSegundo, _mexidaAte; long _n; int _quadros; long _perdidosAntes;
         string _motivo; int _embalando;
 
         public Gravador(string mural, string pasta)
@@ -41,11 +41,13 @@ namespace Utilo.Addons.Record
 
         public void Ajustar(Ajustes a) => Pedir(() =>
         {
-            a.Conferir(); var antes = _a; _a = a;
+            a.Conferir(); var antes = _a; _a = a; Mexida();
             if (_comp != null && antes.CenaAtual != a.CenaAtual) _comp.Trocar(a, a.Cenas.FirstOrDefault(c => c.Id == antes.CenaAtual), Relogio.Segundos);
             if (_replay && _s?.Replay != null && antes.ReplaySeg != a.ReplaySeg) { AcabarReplay(); LigarReplay(true); }
         });
-        public void Previa(bool sim, int w, int h) => Pedir(() => { _previa = sim; if (w > 0) (_pw, _ph) = (w, h); if (!sim) _painel.Soltar(); });
+        /// <summary>Mostra a entrada da cena de agora, vinda de outra, sem trocar nada do que está escolhido.</summary>
+        public void Ensaiar(string de) => Pedir(() => { if (_comp != null && _a.Cenas.FirstOrDefault(c => c.Id == de) is { } c) _comp.Trocar(_a, c, Relogio.Segundos); });
+        public void Previa(bool sim, int w, int h) => Pedir(() => { _previa = sim; if (w > 0) (_pw, _ph) = (w, h); Mexida(); if (!sim) _painel.Soltar(); });
         public void Gravar() => Pedir(() => { if (_s?.Atual == null) { _gravar = true; _motivo = null; } });
         public void Parar() => Pedir(() => Acabar(null));
         public void Pausar(bool sim) => Pedir(() =>
@@ -67,7 +69,13 @@ namespace Utilo.Addons.Record
         public void Recuperar(string mkv) => Task.Run(() => { if (File.Exists(mkv)) { var m = Embalar.ParaMp4(mkv); Fala.Dizer(new { e = "arquivo", tipo = "recuperada", caminho = m ?? mkv, motivo = "" }); } });
         public void Sair() => Pedir(() => _sair = true);
 
+        /// <summary>Algo foi escolhido: a prévia desenha mesmo que a tela gravada esteja parada.</summary>
+        void Mexida() => _mexidaAte = Relogio.Segundos + 0.4;
+
         // ---------------- o laço ----------------
+
+        /// <summary>Quantas vezes por segundo a prévia olha se há algo novo, sem gravação: metade quando quem desenha é o processador.</summary>
+        int Livre => _g is { PeloProcessador: true } ? 30 : 60;
 
         public void Rodar()
         {
@@ -113,11 +121,17 @@ namespace Utilo.Addons.Record
         /// <summary>Dorme até a hora do próximo quadro. Verdadeiro: chegou um pedido antes.</summary>
         bool Esperar()
         {
-            double alvo = _s != null ? _s.T0 + _s.Proximo / (double)_s.Plano.Fps : _t0 + _n / 30.0, falta = alvo - Relogio.Segundos;
-            if (falta <= 0.0002) return false;
-            if (_timer == IntPtr.Zero) return _acorda.WaitOne((int)Math.Ceiling(falta * 1000));
-            long quando = -(long)(falta * 1e7); SetWaitableTimer(_timer, in quando, 0, IntPtr.Zero, IntPtr.Zero, false);
-            return WaitForMultipleObjects(2, new[] { _acorda.SafeWaitHandle.DangerousGetHandle(), _timer }, false, 1000) == 0;
+            double alvo = _s != null ? _s.T0 + _s.Proximo / (double)_s.Plano.Fps : _t0 + _n / (double)Livre;
+            while (true)
+            {
+                double falta = alvo - Relogio.Segundos;
+                if (falta <= 0.0002) return false;
+                // a prévia pedida à placa fica pronta em um ou dois milésimos: é entregue assim que dá, em vez de esperar a volta seguinte
+                bool espia = !_painel.Entregar(_g); if (espia) falta = Math.Min(falta, 0.001);
+                if (_timer == IntPtr.Zero) { if (_acorda.WaitOne((int)Math.Ceiling(falta * 1000))) return true; continue; }
+                long quando = -(long)(falta * 1e7); SetWaitableTimer(_timer, in quando, 0, IntPtr.Zero, IntPtr.Zero, false);
+                if (WaitForMultipleObjects(2, new[] { _acorda.SafeWaitHandle.DangerousGetHandle(), _timer }, false, 1000) == 0) return true;
+            }
         }
 
         void Quadro()
@@ -130,20 +144,23 @@ namespace Utilo.Addons.Record
                 else if (atras > 0) { if (_s.Video.Apertado) { _s.Perdidos += atras; este += atras; } else { vezes = (int)atras + 1; _s.Repetidos += atras; } }
                 _s.Proximo = este + vezes;
             }
-            else { _n++; if ((agora - _t0) * 30 - _n > 2) { _t0 = agora; _n = 1; } }
+            else { _n++; if ((agora - _t0) * Livre - _n > 2) { _t0 = agora; _n = 1; } }
 
-            _tela?.Atualizar();
-            if (_tela is { Perdida: true }) Perdeu();
+            if (_fontes.Atualizar()) Fechou();
+            bool mudou = _comp.Andar(_a, _fontes, agora, _ap.Lido ? _ap.Cameras : null) || _fontes.Mudou || agora < _mexidaAte;
             var plano = _s?.Plano; int w, h;
             if (plano != null) (w, h) = (plano.Largura, plano.Altura);
             else
             {
-                var p = Plano.Fazer(_a, _maq ?? new Maquina { Nucleos = 8, RamGB = 8 }, _tela?.W ?? 1920, _tela?.H ?? 1080);
+                var (fw, fh) = Medida(agora); var p = Plano.Fazer(_a, _maq ?? new Maquina { Nucleos = 8, RamGB = 8 }, fw, fh);
                 // só a prévia: a mesma imagem, em tamanho menor
                 double k = _foto ? 1 : Math.Min(1, 720.0 / Math.Min(p.Largura, p.Altura)); (w, h) = ((int)(p.Largura * k) & ~1, (int)(p.Altura * k) & ~1);
             }
+            // nada se mexeu e ninguém grava: a imagem que já está na tela é esta mesma
+            if (_s == null && !_foto && !mudou && w == _comp.W && h == _comp.H && agora - _ultimaPrevia < 0.5) { Medidores(); if (agora - _umSegundo >= 1) UmSegundo(agora); return; }
             _comp.Tamanho(w, h);
-            _comp.Desenhar(_a, _tela, agora, _ap.Lido ? _ap.Cameras : null);
+            _comp.Desenhar(_a, _fontes, agora);
+            if (_a.PontoDeGravacao && _s is { Atual: not null, Pausada: false }) _comp.Ponto();
 
             if (_s != null)
             {
@@ -154,15 +171,20 @@ namespace Utilo.Addons.Record
                 Vigiar();
             }
             if (_foto) { _foto = false; TirarFoto(); }
-            if (_previa && agora - _ultimaPrevia > 1 / 32.0)
-            {
-                _ultimaPrevia = agora; _painel.Mostrar(_g, _comp.Imagem, _pw, _ph);
-                _painel.Num(Mural.NivelMic, _mic?.Pico ?? 0); _painel.Num(Mural.NivelSaida, _som?.Pico ?? 0);
-                _painel.Num(Mural.FonteW, _tela?.W ?? 0); _painel.Num(Mural.FonteH, _tela?.H ?? 0); _painel.Num(Mural.TemCam, _comp.TemCam ? 1 : 0);
-                if (_s?.Atual is { } arq) _painel.Num(Mural.Tempo, _s.SegundosAntes + arq.Segundos);
-            }
+            // gravando a 120, um quadro sim e outro não: ninguém vê mais que 60 na prévia
+            if (_previa && agora - _ultimaPrevia > 0.75 / Livre) { _ultimaPrevia = agora; _painel.Pedir(_g, _comp.Imagem, _pw, _ph, Stopwatch.GetTimestamp()); }
+            Medidores();
             _quadros += vezes;
             if (agora - _umSegundo >= 1) UmSegundo(agora);
+        }
+
+        void Medidores()
+        {
+            if (!_previa) return;
+            var t = _fontes.De(_a, _a.Atual);
+            _painel.Num(Mural.NivelMic, _mic?.Pico ?? 0); _painel.Num(Mural.NivelSaida, _som?.Pico ?? 0);
+            _painel.Num(Mural.FonteW, _medida.W); _painel.Num(Mural.FonteH, _medida.H); _painel.Num(Mural.TelaW, t?.W ?? 0); _painel.Num(Mural.TelaH, t?.H ?? 0); _painel.Num(Mural.TemCam, _comp.TemCam ? 1 : 0); _painel.Num(Mural.CamW, _comp.TamanhoDaCam.W); _painel.Num(Mural.CamH, _comp.TamanhoDaCam.H);
+            if (_s?.Atual is { } arq) _painel.Num(Mural.Tempo, _s.SegundosAntes + arq.Segundos);
         }
 
         TimeSpan _cpuAntes; double _fpsMedido;
@@ -183,32 +205,46 @@ namespace Utilo.Addons.Record
 
         void Fonte()
         {
-            // trocar de placa no meio de uma gravação derrubaria o codificador: a nova tela entra pela placa que já está em uso
+            var cena = _a.Atual; double agora = Relogio.Segundos;
             if (_g == null)
             {
-                _gpuDe = _a.Fonte == "teste" ? null : Tela.MonitorDe(_a); _g = new Gpu(_gpuDe); _comp = new Compositor(_g); _telaDe = null;
+                _g = new Gpu(Tela.MonitorDe(cena.Fonte)); _comp = new Compositor(_g); _fonteDe = cena.Fonte.Chave(); Mexida();
                 Fala.Registro("placa: " + _g.Nome + (_g.PeloProcessador ? " (pelo processador)" : ""));
             }
-            var quer = _a.Fonte switch { "janela" => "j" + _a.Janela, "regiao" => $"r{_a.RX},{_a.RY},{_a.RW},{_a.RH}", _ => _a.Fonte + _a.Monitor } + _a.Metodo + _a.Cursor;
-            if (quer == _telaDe && (_tela != null || Relogio.Segundos < _telaDeNovo)) return;
-            if (_s == null && quer != _telaDe && _telaDe != null && _a.Fonte != "teste" && Tela.MonitorDe(_a) is { } m && m != _gpuDe) { SoltarPlaca(); Fonte(); return; }
-            _telaDe = quer; _tela?.Dispose(); _tela = null; _telaDeNovo = Relogio.Segundos + 2;
-            if (_a.Fonte == "janela" && _a.Janela == 0) { SemFonte("Escolha a janela que quer gravar."); return; }
-            try { _tela = Tela.Abrir(_g, _a); _semFonte = null; Fala.Dizer(new { e = "fonte", texto = "", metodo = _tela.Metodo }); }
-            catch (Exception ex) when (ex is SharpGenException or COMException or ArgumentException or NotSupportedException)
+            // a tela escolhida está ligada em outra placa: melhor desenhar por ela, para a imagem não ir e voltar. Nunca gravando, nem com a webcam no ar, que
+            // cairia junto
+            else if (_s == null && !_a.WebcamLigada && cena.Tela && cena.Fonte.Chave() is var de && de != _fonteDe)
             {
-                Fala.Falha("abrir a fonte", ex); SemFonte(_a.Fonte == "janela" ? "A janela escolhida não está mais aberta." : "O Windows não deixou capturar esta tela. O Utilo Record tenta de novo sozinho.");
+                _fonteDe = de; long placa = Tela.MonitorDe(cena.Fonte) is { } m ? Gpu.PlacaDe(m) : 0;
+                if (placa != 0 && placa != _g.Luid) { SoltarPlaca(); Fonte(); return; }
             }
+            _g.Pressa(_s != null);
+            _fontes.Preparar(_g, _a, _comp.Sai, agora, 0.5 / (_s?.Plano.Fps ?? 60));
+            var erro = _fontes.Erro(_a, cena); var metodo = _fontes.De(_a, cena)?.Metodo ?? "";
+            if (erro == _semFonte && metodo == _metodo) return;
+            _semFonte = erro; _metodo = metodo; Mexida(); Fala.Dizer(new { e = "fonte", texto = erro, metodo });
         }
 
-        void SemFonte(string texto) { if (_semFonte == texto) return; _semFonte = texto; Fala.Dizer(new { e = "fonte", texto, metodo = "" }); }
-
-        void Perdeu()
+        /// <summary>
+        /// O tamanho da imagem antes da qualidade: o da fonte, quando ela é uma só e ocupa tudo; o da tela principal, quando as cenas têm fontes diferentes, para a
+        /// imagem não mudar de forma no meio de uma troca.
+        /// </summary>
+        (int W, int H) Medida(double agora)
         {
-            _tela.Dispose(); _tela = null;
-            if (_a.Fonte != "janela") { _telaDe = null; return; }        // o monitor saiu: abre o que houver
-            SemFonte("A janela foi fechada.");
-            if (_s?.Atual != null) { _motivo = "janela"; Acabar("A janela gravada foi fechada. A gravação foi salva."); }
+            var c = _a.Atual.Tela ? _a.Atual : _a.Cenas.FirstOrDefault(x => x.Tela) ?? _a.Atual;
+            if (!_a.QuadroLivre && _a.Atual.Tela && _fontes.De(_a, c) is { W: > 0 } t) { _medidaEm = -9; return _medida = (t.W, t.H); }
+            if (agora - _medidaEm < 1) return _medida;
+            _medidaEm = agora; return _medida = _a.QuadroLivre ? c.Fonte.DeTeste ? (1920, 1080) : Tela.Principal() : Tela.Medida(c.Fonte);
+        }
+
+        /// <summary>
+        /// A janela da cena à vista foi fechada. Se o vídeo é só ela, acabou; com outras cenas para onde ir, a gravação continua.
+        /// </summary>
+        void Fechou()
+        {
+            if (_s?.Atual == null) return;
+            if (_a.QuadroLivre) { Fala.Aviso("A janela desta cena foi fechada. A gravação continua sem ela."); return; }
+            _motivo = "janela"; Acabar("A janela gravada foi fechada. A gravação foi salva.");
         }
 
         void Audio(bool ligado)
@@ -234,7 +270,7 @@ namespace Utilo.Addons.Record
             {
                 try
                 {
-                    using var g = new Gpu(_a.Fonte == "teste" ? null : Tela.MonitorDe(_a)); var m = Sonda.Fazer(Path.Combine(_pasta, "codificadores.json"), g, denovo);
+                    using var g = new Gpu(Tela.MonitorDe(_a.Fonte)); var m = Sonda.Fazer(Path.Combine(_pasta, "codificadores.json"), g, denovo);
                     Fala.Dizer(new { e = "maquina", maquina = m }); Pedir(() => _maq = m);
                 }
                 catch (Exception ex) { Fala.Falha("teste dos codificadores", ex); Pedir(() => _maq = new Maquina { Nucleos = Environment.ProcessorCount, RamGB = 8 }); }
@@ -243,8 +279,14 @@ namespace Utilo.Addons.Record
 
         void Comecar()
         {
-            if (_tela == null || _tela.Imagem == null) { if (_a.Fonte != "janela" || _tela != null) return; _gravar = _replay = false; Fala.Dizer(new { e = "erro", texto = "Escolha a janela que quer gravar." }); Estado(); return; }
-            var plano = Plano.Fazer(_a, _maq, _tela.W, _tela.H);
+            var tela = _fontes.De(_a, _a.Atual);
+            if (_a.Atual.Tela && tela?.Imagem == null)
+            {
+                // ainda abrindo; ou a janela não está aberta, e sem outra cena com outra fonte não há o que gravar
+                if (_a.Fonte.Tipo != "janela" || _fontes.Erro(_a, _a.Atual) == "") return;
+                if (!_a.QuadroLivre) { _gravar = _replay = false; Fala.Dizer(new { e = "erro", texto = _fontes.Erro(_a, _a.Atual) }); Estado(); return; }
+            }
+            var (fw, fh) = Medida(Relogio.Segundos); var plano = Plano.Fazer(_a, _maq, fw, fh);
             var tentar = new List<Testado>(); if (plano.Com != null) tentar.Add(plano.Com); tentar.AddRange(_maq.Codificadores.Where(c => c != plano.Com).OrderBy(c => c.Codec == plano.Com?.Codec ? 0 : c.Codec == "h264" ? 1 : 2));
             foreach (var com in tentar)
                 try
@@ -255,7 +297,7 @@ namespace Utilo.Addons.Record
                 }
                 catch (Exception ex) when (ex is FfErro or NotSupportedException or SharpGenException) { Fala.Falha("abrir " + com.Nome, ex); }
             if (_s == null) { _gravar = _replay = false; Fala.Dizer(new { e = "erro", texto = "Nenhum codificador de vídeo abriu neste PC. Veja se o driver da placa de vídeo está em dia." }); Estado(); return; }
-            Fala.Registro($"sessão: {_s.Plano.Largura}x{_s.Plano.Altura} {_s.Plano.Fps} fps {_s.Plano.Com.Nome}{(_s.Plano.Com.NaPlaca ? " direto" : "")} {_s.Plano.Kbps} kbps, {_tela.Metodo}, trilhas {_s.Som.Trilhas}");
+            Fala.Registro($"sessão: {_s.Plano.Largura}x{_s.Plano.Altura} {_s.Plano.Fps} fps {_s.Plano.Com.Nome}{(_s.Plano.Com.NaPlaca ? " direto" : "")} {_s.Plano.Kbps} kbps, {tela?.Metodo ?? "sem tela"}, trilhas {_s.Som.Trilhas}");
             _avisouPerda = false; _perdidosAntes = 0;
         }
 
@@ -265,7 +307,7 @@ namespace Utilo.Addons.Record
             var c = Nomes.Novo(_a, ".mkv");
             if (Arquivo.Livre(c) < 1L << 30) { Fala.Dizer(new { e = "erro", texto = "Falta espaço no disco: a gravação precisa de pelo menos 1 GB livre." }); if (!_replay) AcabarSessao(); Estado(); return; }
             try { Directory.CreateDirectory(Path.GetDirectoryName(c)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fala.Falha("pasta", ex); Fala.Dizer(new { e = "erro", texto = "Não foi possível usar a pasta das gravações. Escolha outra em Saída & Atalhos." }); if (!_replay) AcabarSessao(); Estado(); return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fala.Falha("pasta", ex); Fala.Dizer(new { e = "erro", texto = "Não foi possível usar a pasta das gravações. Escolha outra na aba Saída." }); if (!_replay) AcabarSessao(); Estado(); return; }
             _s.Parte = 1; _s.SegundosAntes = 0; _s.BytesAntes = 0; _s.Perdidos = 0; _perdidosAntes = 0; _s.Pausada = false; _base = c;
             NovoArquivo(c); Estado();
         }
@@ -347,7 +389,7 @@ namespace Utilo.Addons.Record
 
         void SoltarPlaca()
         {
-            _painel.Soltar(); _tela?.Dispose(); _tela = null; _telaDe = null; _comp?.Dispose(); _comp = null; _g?.Dispose(); _g = null; _semFonte = null;
+            _painel.Soltar(); _fontes.Dispose(); _comp?.Dispose(); _comp = null; _g?.Dispose(); _g = null; _semFonte = null;
         }
 
         public void Dispose() { _ap.Dispose(); _painel.Dispose(); if (_timer != IntPtr.Zero) CloseHandle(_timer); }

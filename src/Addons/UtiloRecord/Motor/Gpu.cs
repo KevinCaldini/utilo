@@ -30,6 +30,8 @@ namespace Utilo.Addons.Record
         public readonly ID3D11DeviceContext Ctx;
         public readonly string Nome;
         public readonly uint Marca;
+        /// <summary>O número da placa no Windows: o mesmo em todos os monitores ligados nela.</summary>
+        public readonly long Luid;
         /// <summary>Todo o desenho passou para o processador: não há placa.</summary>
         public readonly bool PeloProcessador;
         readonly ID3D11VertexShader _vs;
@@ -60,7 +62,7 @@ namespace Utilo.Addons.Record
             if (escolhido != null)
             {
                 if (D3D11.D3D11CreateDevice(escolhido, DriverType.Unknown, marcas, niveis, out d, out c).Failure) D3D11.D3D11CreateDevice(escolhido, DriverType.Unknown, DeviceCreationFlags.BgraSupport, niveis, out d, out c);
-                Nome = escolhido.Description1.Description; Marca = (uint)escolhido.Description1.VendorId;
+                Nome = escolhido.Description1.Description; Marca = (uint)escolhido.Description1.VendorId; Luid = Numero(escolhido);
                 escolhido.Dispose();
             }
             if (d == null && D3D11.D3D11CreateDevice(IntPtr.Zero, DriverType.Hardware, DeviceCreationFlags.BgraSupport, niveis, out d, out c).Failure)
@@ -71,8 +73,7 @@ namespace Utilo.Addons.Record
             Nome ??= PeloProcessador ? "sem placa de vídeo" : "placa principal";
             Disp = d; Ctx = c;
             using (var m = Ctx.QueryInterfaceOrNull<ID3D11Multithread>()) m?.SetMultithreadProtected(true);
-            // o desenho do motor passa na frente do que não tem pressa: um jogo pesado não pode segurar a gravação
-            using (var x = Disp.QueryInterfaceOrNull<IDXGIDevice1>()) if (x != null) { x.MaximumFrameLatency = 1; try { x.GPUThreadPriority = 5; } catch (SharpGen.Runtime.SharpGenException ex) { Fala.Falha("prioridade da placa", ex); } }
+            using (var x = Disp.QueryInterfaceOrNull<IDXGIDevice1>()) if (x != null) x.MaximumFrameLatency = 1;
 
             _vs = Disp.CreateVertexShader(Compilar("Vs", "vs_5_0"));
             _par = Disp.CreateBuffer((uint)sizeof(Parametros), BindFlags.ConstantBuffer, ResourceUsage.Dynamic, CpuAccessFlags.Write);
@@ -80,6 +81,30 @@ namespace Utilo.Addons.Record
             _mistura = Disp.CreateBlendState(new BlendDescription(Blend.SourceAlpha, Blend.InverseSourceAlpha, Blend.One, Blend.InverseSourceAlpha));
             _cheio = Disp.CreateBlendState(new BlendDescription(Blend.One, Blend.Zero));
             foreach (var p in Programas) Ps(p);
+        }
+
+        static long Numero(IDXGIAdapter1 a) { var l = a.Description1.Luid; return (long)l.HighPart << 32 | l.LowPart; }
+
+        bool _naFrente;
+        /// <summary>
+        /// Gravando, o desenho do motor passa na frente do que não tem pressa: um jogo pesado não pode segurar a gravação. Só com a prévia ele espera a
+        /// vez: na frente, roubava o tempo do próprio Windows e as janelas e o mouse engasgavam.
+        /// </summary>
+        public void Pressa(bool sim)
+        {
+            if (sim == _naFrente) return;
+            _naFrente = sim;
+            using var x = Disp.QueryInterfaceOrNull<IDXGIDevice1>(); if (x == null) return;
+            try { x.GPUThreadPriority = sim ? 5 : 0; } catch (SharpGen.Runtime.SharpGenException ex) { Fala.Falha("prioridade da placa", ex); }
+        }
+
+        /// <summary>O número da placa em que o monitor está ligado, ou 0.</summary>
+        public static long PlacaDe(string monitor)
+        {
+            using var fab = DXGI.CreateDXGIFactory1<IDXGIFactory1>(); long r = 0;
+            for (uint i = 0; r == 0 && fab.EnumAdapters1(i, out var ad).Success; i++) using (ad)
+                for (uint k = 0; ad.EnumOutputs(k, out var o).Success; k++) using (o) if (o.Description.DeviceName == monitor) r = Numero(ad);
+            return r;
         }
 
         static readonly string[] Programas = { "PsOpaca", "PsImagem", "PsBorrar", "PsDisco", "PsTroca", "PsY", "PsUV" };

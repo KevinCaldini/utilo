@@ -28,6 +28,10 @@ float4 Ler(Texture2D t, float2 uv, float2 tam)
     return s / (n * n);
 }
 
+// cosseno e seno de um ângulo somado a outro: as ondas saem de multiplicações, sem calcular ângulo nenhum por ponto
+float2 Vezes(float2 a, float2 b) { return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+float2 Girar(float2 a, float por) { return Vezes(a, float2(cos(por), sin(por))); }
+
 float Forma(float2 l, float2 tam, int forma, float raio)
 {
     float2 p = (l - 0.5) * tam, m = tam * 0.5;
@@ -37,6 +41,24 @@ float Forma(float2 l, float2 tam, int forma, float raio)
     {
         const float3 k = float3(-0.866025404, 0.5, 0.577350269); float r = min(m.x * 0.9, m.y * 0.8660254) - raio; p = abs(p);
         p -= 2 * min(dot(k.xy, p), 0) * k.xy; p -= float2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y) - raio;
+    }
+    if (forma >= 4)
+    {
+        // as orgânicas: um círculo com ondas somadas (os números são os de Formas.Raio, no Contract.cs). A inclinação corrige a distância, para a borda
+        // ter a mesma espessura e a mesma suavidade em toda a volta
+        float2 q = p / m; float n = length(q), f, g; float2 a = n > 1e-4 ? q / n : float2(1, 0), a2 = Vezes(a, a), a3 = Vezes(a2, a), a4 = Vezes(a2, a2);
+        if (forma == 4)
+        {
+            float2 x = Girar(a2, 0.6), y = Girar(a3, -0.9), z = Girar(Vezes(a4, a), 1.7);
+            f = (1 + 0.075 * x.x + 0.07 * y.x + 0.02 * z.x) / 1.15; g = -(0.15 * x.y + 0.21 * y.y + 0.1 * z.y) / 1.15;
+        }
+        else if (forma == 5)
+        {
+            float2 x = Girar(a2, -0.8), y = Girar(a3, 0.7), z = Girar(a4, 0.35);
+            f = (1 + 0.05 * x.x + 0.055 * y.x + 0.05 * z.x) / 1.135; g = -(0.1 * x.y + 0.165 * y.y + 0.2 * z.y) / 1.135;
+        }
+        else { float2 x = Vezes(Vezes(a4, a4), a); f = (1 + 0.045 * x.x) / 1.045; g = -0.405 * x.y / 1.045; }
+        return (n - f) * min(m.x, m.y) / sqrt(1 + g * g / (f * f));
     }
     return -1e4;
 }
@@ -59,10 +81,10 @@ float4 PsBorrar(V i) : SV_Target
     return s / t;
 }
 
-// destaque do cursor: A: x opacidade, y parte cheia (0 a 1), z largura do anel em px; B: cor
+// destaque do cursor: A: x opacidade, z largura do anel em px, w quanto a borda cresce (0,5: o disco cheio até a medida); B: cor
 float4 PsDisco(V i) : SV_Target
 {
-    float r = Tam.x * 0.5, d = length((i.l - 0.5) * Tam.xy); float a = A.z > 0 ? saturate(A.z * 0.5 + 0.5 - abs(d - (r - A.z))) : saturate(r - d);
+    float r = Tam.x * 0.5, d = length((i.l - 0.5) * Tam.xy); float a = A.z > 0 ? saturate(A.z * 0.5 + 0.5 - abs(d - (r - A.z))) : saturate(r - d + A.w);
     return float4(B.rgb, a * A.x * B.a);
 }
 
