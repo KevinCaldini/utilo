@@ -3,30 +3,99 @@
 <h1 align="center">Utilo</h1>
 <p align="center">Uma loja de pequenos apps para o Windows 11. Instale só o que usa, tudo num ícone perto do relógio.</p>
 
-<p align="center"><img src="docs/telas/loja.jpg" width="900" alt="Utilo: a Loja com os Recomendados e todos os apps"></p>
+<p align="center">
+<a href="GALERIA.md"><b>📸 Ver galeria completa de imagens</b></a> ·
+<a href="../../releases/latest">Baixar</a> ·
+<a href="#os-apps">Todos os apps</a> ·
+<a href="CHANGELOG.md">Notas de atualização</a>
+</p>
 
-## Telas
+<p align="center"><img src="docs/telas/loja.webp" width="900" alt="Utilo: a Loja com os Recomendados e todos os apps"></p>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/telas/bandeja.jpg" alt="Painel da bandeja"><br><b>Painel da bandeja</b>: um clique no ícone do Utilo e seus apps aparecem, como o menu da setinha do Windows.</td>
-<td width="50%"><img src="docs/telas/meus-apps.jpg" alt="Meus Apps"><br><b>Meus Apps</b>: favoritos, atalhos de teclado, atualizar e excluir cada extensão.</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/telas/microfone.jpg" alt="Microfone na barra de tarefas"><br><b>Microfone</b>: volume, mudo, nível da voz ao vivo e a troca da entrada de áudio.</td>
-<td width="50%"><img src="docs/telas/configuracoes.jpg" alt="Configurações"><br><b>Configurações</b>: tema, painel da bandeja, iniciar com o Windows e atualizações.</td>
-</tr>
-</table>
+## Destaques
 
-<sub>Imagens com dados fictícios.</sub>
+### Utilo Record
+
+<a href="docs/telas/record-cenas.webp"><img src="docs/telas/record-cenas.webp" width="900" alt="Utilo Record com a prévia ao vivo, as cenas e a webcam em destaque"></a>
+
+Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. **Chega na próxima versão do Utilo.**
+
+- **Vídeo em 2K ou 4K**, em qualquer monitor, pela placa de vídeo quando o PC tem uma que grava.
+- **Prévia ao vivo** do que vai sair no vídeo.
+- **Cenas** prontas ou suas, com fundo, efeitos e **transições** entre elas, também durante a gravação.
+- **Webcam** com enquadramento e máscaras em várias formas, do círculo às orgânicas.
+- **Atalhos globais** para gravar, trocar de cena e esconder a webcam, mesmo com a janela fechada.
+- **Ícone de gravador** no canto do monitor: azul parado, vermelho gravando e cinza em pausa. Só você vê, porque ele não sai no vídeo.
+
+### Utilo Fotos
+
+<a href="docs/telas/fotos-molduras.webp"><img src="docs/telas/fotos-molduras.webp" width="900" alt="Utilo Fotos com uma foto editada em Molduras"></a>
+
+Edita fotos em camadas, sem mexer no arquivo original.
+
+- **Molduras:** cada foto, texto ou cor fica na sua camada, com opacidade, mistura e cadeado.
+- **Versões:** guarde um momento da edição e volte a ele quando quiser.
+- **IA Local:** desfoque, remova ou troque o fundo e apague objetos no próprio PC. Os módulos só baixam se você pedir.
+- **Recorte e Proporção:** medidas prontas para fotografia e redes sociais.
+- **Exportar:** uma imagem única ou um arquivo para cada Moldura, em PNG, WebP ou JPG.
+
+### Utilo RGB
+
+<a href="docs/telas/rgb-inicio.webp"><img src="docs/telas/rgb-inicio.webp" width="900" alt="Utilo RGB com os dez efeitos animados do Início"></a>
+
+Todas as luzes do PC num lugar só, com a prévia de cada peça.
+
+- **Início:** dez efeitos animados que valem para o PC inteiro com um clique.
+- **Personalizado:** cor, ritmo e efeito de cada peça, incluindo as saídas **D_LED de 5 V (ARGB)** e as LED_C da placa-mãe.
+- **Perfis:** até seis combinações guardadas, a um clique de distância.
+- Usa o OpenRGB, um programa gratuito à parte, que o Utilo RGB baixa e instala quando você pede.
+
+### Utilo Sound
+
+<a href="docs/telas/sound-simples.webp"><img src="docs/telas/sound-simples.webp" width="900" alt="Utilo Sound com o microfone, a música e a saída"></a>
+
+Uma mesa de som para o PC, com microfones, programas e arquivos saindo onde você quiser.
+
+- Noise Gate, Comp e **Supressor de ruído** no microfone, e equalizador na música e nas saídas.
+- A mixagem pode virar um **microfone** para o Discord, os jogos e o OBS.
+- **Stream Deck Virtual** com até 24 botões de som e um gravador em WAV ou MP3.
+
+### Utilo Faixas
+
+<a href="docs/telas/faixas.webp"><img src="docs/telas/faixas.webp" width="900" alt="Utilo Faixas com uma música separada em seis faixas"></a>
+
+Separa qualquer música em 2, 4 ou 6 faixas, sem enviar nada para a internet. Mude o volume, o tom e a velocidade, repita um trecho e exporte cada faixa ou a mixagem.
+
+### Utilo PDF
+
+<a href="docs/telas/pdf-formulario.webp"><img src="docs/telas/pdf-formulario.webp" width="900" alt="Utilo PDF com uma ficha de inscrição e os campos do formulário"></a>
+
+Desenhe, anote, assine, proteja com senha e organize as páginas. Monta formulários que funcionam em qualquer leitor, e o que a **tarja** cobre deixa de existir no arquivo salvo.
+
+### E também
+
+- **Utilo Docs:** endireita a foto de um documento, lê o texto e salva em PDF pesquisável, Word ou Excel. [Ver imagens](GALERIA.md#utilo-docs)
+- **Brilho e Tela, Moldura, Clima, Tela de Descanso, Histórico do PC** e os outros painéis estão na [galeria](GALERIA.md#outras-novidades-e-pop-ups).
+
+<sub>Imagens feitas com o próprio programa, com dados de exemplo.</sub>
+
+## O que melhorou em todo o Utilo
+
+- **Cantos de 8 px** em janelas, painéis, menus, cartões e botões, com bordas finas como as do Windows 11.
+- **Sem sombras pesadas:** menus e painéis têm vidro desfocado e nenhuma sombra em volta.
+- **Inicialização rápida:** o ícone e os atalhos ficam prontos primeiro, e os apps mais pesados só carregam quando você abre.
+- **Atualização sem susto:** o Utilo avisa num cartão discreto, nunca por cima de um jogo ou vídeo em tela cheia. Em "Instalar depois", ele já deixa a versão nova baixada e conferida.
+- **Tema por app:** Automático, Escuro ou Claro em cada extensão, com a troca na hora.
 
 ## Como funciona
 
-O Utilo fica como um ícone ao lado do relógio. Clicando nele, abre o painel com os apps que você instalou; o botão direito abre a Loja, as Configurações ou fecha o Utilo.
+O Utilo fica como um ícone ao lado do relógio. Clicando nele, abre o menu rápido com os apps que você instalou; o botão direito abre a Loja, as Configurações ou fecha o Utilo.
 
 Na **Loja** cada app tem capa, vídeo, tamanho e o botão Abrir. Eles são baixados só quando você instala, têm versão própria e se atualizam sozinhos. Em **Meus Apps** você fixa os favoritos na barra lateral, troca o atalho de teclado, atualiza ou exclui.
 
 O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão direito no Explorador ou sozinho, quando o Windows avisa "Arquivo em Uso" ao apagar, mover ou renomear. Um clique fecha o programa e o Windows tenta de novo.
+
+## Os apps
 
 | App | O que faz |
 |---|---|
@@ -39,6 +108,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Espiar com a barra de espaço | Prévia de qualquer arquivo apertando Espaço no Explorador. Atalho: Espaço. |
 | Colar print como arquivo | Ctrl + V numa pasta cria um .png com a imagem copiada. Atalho: Ctrl + V. |
 | Cópia confiável | Copie arquivos com pausa, sem parar nos erros e com conferência. Atalho: Ctrl + Shift + V. |
+| Scroll Suave no Explorador | A roda do mouse desliza no Explorador, com a mesma sensação das telas do Utilo. |
 | Microfone na barra de tarefas | Volume, mudo e troca da entrada de áudio perto do relógio. |
 | Utilo Sound | Mesa de som: microfones, programas, arquivos ou todo o áudio do computador saindo onde você quiser, com gravador. |
 | Utilo Faixas | Separe a voz, a bateria, o baixo e o resto de qualquer música, no próprio PC, e exporte como quiser. |
@@ -46,12 +116,20 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo PDF | Desenhe, anote e tarje PDFs, monte formulários, assine, proteja com senha, comprima e organize as páginas, sem internet. |
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
+| Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |
 | Pastas | Pastas na grade de ícones da área de trabalho, com atalhos clicáveis direto. |
 | Tempo Reverso | Ctrl+Shift+T em qualquer lugar: reabra o que fechou e desfaça o que mudou. Atalho: Ctrl + Shift + T. |
+| Lembretes | Avisa na hora marcada, com notificação do Windows e leitura em voz alta. |
+| Prévia de Dispositivos | Veja um site em até 4 celulares, tablets e notebooks flutuando na tela. |
+| Moldura e Bordas Arredondadas de Tela | Moldura fina e cantos arredondados em volta da tela, sem cobrir a barra de tarefas. |
+| Tela de Descanso | Uma tela calma de vidro fosco quando o PC fica parado, com relógio, timer, música e downloads. Atalho: Alt + L. |
+| Clima na Tela | Neve, chuva, folhas ou vaga-lumes na tela, acumulando em cima da barra de tarefas. |
+| Cursores do Windows 11 | Cursores modernos sem cauda, em 6 estilos, 3 tamanhos e nas cores que você quiser. |
+| Animações | Animações rápidas ao mover itens para a lixeira e ao capturar a tela. |
 
 Tudo segue o tema claro ou escuro do Windows (ou o que você escolher nas Configurações).
 
