@@ -52,6 +52,7 @@ namespace Utilo.Addons.Record
 
         public bool Solta => Escolhas.A.Solta;
         public PanelWindow Atual => Solta ? _solta : _acoplada;
+        public bool AVista => _v?.AVista == true;
 
         public void Abrir()
         {

@@ -62,7 +62,7 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
   - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
   - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
-  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB): o cartão Aparência no alto da gaveta;
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Record): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
 - **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
@@ -219,7 +219,7 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
 ## Painéis da direita: o padrão é a Prévia de Dispositivos (obrigatório)
 
 Todo painel ou popup de configurações que abre na **direita** da tela, subindo da barra, tem o mesmo tamanho, as mesmas medidas e as mesmas peças da **Prévia de
-Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs, PDF e RGB), que têm regras próprias.
+Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs, PDF, RGB e Record), que têm regras próprias.
 
 | O quê | Medida |
 |---|---|
@@ -368,7 +368,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **seis** extensões (também o Utilo PDF, o Utilo Fotos e o Utilo RGB).
+  mexer nelas compila as **sete** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB e o Utilo Record).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -529,6 +529,23 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Barra de tarefas:** identidade `Utilo.RGB`, `--open-utilo-rgb` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js rgb src/Addons/UtiloRGB/Assets/utilo-rgb.ico`.
 - **Ícone:** uma ventoinha de três luzes. Com o mouse em cima ela gira e as pás passam pelas três cores (`VentoinhaNoIcone`, no Utilo); ao sair, freia até o desenho parado. Conta com a ordem das camadas do catálogo: pás em 2, 3 e 4.
 
+**Utilo Record** (`src/Addons/UtiloRecord`, `Utilo.Record.dll`, id `record`): grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a
+`InspectorDrawer` do Docs. Tudo no PC: sem internet (menos o x264, no clique) e sem administrador.
+- **Janela** (`UtiloRecordWindow`): a do Utilo Sound (60 % por 75 %, Mica, sem redimensionar). Barra de cima: **engrenagem primeiro**, Modo avançado e Tutorial | nome | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles.
+  Corpo em 65 e 35 (`UtiloRecordView`): prévia e barra de cenas | painel. As abas do Modo avançado são pílulas (`PilulaDeAba`), nunca abas de navegador.
+- **Dois processos:** a tela (`Utilo.Record.dll`) só mostra e pede; quem captura, mistura e grava é o `Utilo.Record.Motor.exe` (`Motor/`). Falha do driver de vídeo derruba só ele: a tela o reabre e recupera o arquivo que estava
+  no meio. Conversa por linhas de JSON; a imagem da prévia e os níveis vêm por memória compartilhada (`Mural`, lida pelo `FrameReader`). A entrada fechada faz o motor terminar o arquivo e sair.
+- **Dormente:** o motor só existe com a janela à vista, gravando ou com o replay ligado, e acaba 8 s depois. Prévia, medidores e relógio só com a janela à vista (`UtiloRecordView.Olhar`). **Não** entra em `Dormentes`: os atalhos globais
+  valem com tudo fechado.
+- **Captura** (`Motor/`): WGC e, se ele recusar, DXGI. Um relógio só (QPC) para imagem e som; o som é encaixado nele, então não há deriva. Quadro atrasado repete o anterior: o vídeo nunca corre nem anda devagar.
+- **Codificador:** cada um só entra na lista depois de gravar 12 quadros de verdade (`Probe`), guardado por placa e versão do driver em `codificadores.json`. Mudou o jeito de abrir um codificador, suba o número no fim da `Chave`.
+- **Arquivo:** grava sempre em MKV, que sobrevive a uma queda; "MP4 ao parar" só troca a embalagem, confere e então apaga o MKV. Disco quase cheio, janela fechada ou webcam solta: termina o arquivo e avisa.
+- **Uma imagem só:** prévia, foto e gravação saem do mesmo `Compositor`. Efeito novo entra nele, nunca só na tela. Texto vira imagem na tela (`Camadas.Desenhar`), e o motor o trata como qualquer PNG.
+- **FFmpeg** (`terceiros/ffmpeg/baixar.sh`): versão fixa, LGPL, conferida por SHA-256, fora do Git. O x264 é GPL: nunca no pacote, só no clique (`X264Pack`), numa pasta à parte. Subiu a versão: troque os dois e o `FFmpeg.AutoGen`.
+- **A própria janela** não sai na gravação (`Janelas.Esconder`), nem o aviso curto (`ScreenToast`, `foraDaGravacao`).
+- **Teste sem gravar nada de ninguém:** `Fonte`, `Mic` e `Saida` em `"teste"` e `Webcam` em `"teste:<arquivo>"`.
+- **Barra de tarefas:** identidade `Utilo.Record`, `--open-utilo-record` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js record src/Addons/UtiloRecord/Assets/utilo-record.ico`.
+
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
@@ -557,7 +574,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Record) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |

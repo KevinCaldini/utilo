@@ -31,7 +31,7 @@ namespace Utilo.Addons.Record
                 switch ((uint)d.VendorId) { case Gpu.Nvidia: marcas.Add("nvenc"); break; case Gpu.Amd: marcas.Add("amf"); break; case Gpu.Intel: marcas.Add("qsv"); break; }
             }
             partes.Sort();
-            return string.Join("|", partes) + "|" + ffmpeg.avcodec_version() + (ffmpeg.avcodec_find_encoder_by_name("libx264") != null ? "+x264" : "") + "|2";
+            return string.Join("|", partes) + "|" + ffmpeg.avcodec_version() + (ffmpeg.avcodec_find_encoder_by_name("libx264") != null ? "+x264" : "") + "|3";
         }
 
         public static Maquina Fazer(string guardado, Gpu g, bool denovo)

@@ -25,7 +25,7 @@ namespace Utilo.Addons.Record
         Gpu _g; Compositor _comp; Tela _tela; string _telaDe, _gpuDe; double _telaDeNovo;
         FonteDeSom _mic, _som;
         Sessao _s; Maquina _maq; Task _sonda;
-        bool _previa, _replay, _gravar, _sair, _foto, _avisouPerda, _semFonte; int _pw = 1280, _ph = 720;
+        bool _previa, _replay, _gravar, _sair, _foto, _avisouPerda; string _semFonte; int _pw = 1280, _ph = 720;
         double _t0 = Relogio.Segundos, _ultimaPrevia, _umSegundo; long _n; int _quadros; long _perdidosAntes;
         string _motivo; int _embalando;
 
@@ -194,14 +194,14 @@ namespace Utilo.Addons.Record
             if (_s == null && quer != _telaDe && _telaDe != null && _a.Fonte != "teste" && Tela.MonitorDe(_a) is { } m && m != _gpuDe) { SoltarPlaca(); Fonte(); return; }
             _telaDe = quer; _tela?.Dispose(); _tela = null; _telaDeNovo = Relogio.Segundos + 2;
             if (_a.Fonte == "janela" && _a.Janela == 0) { SemFonte("Escolha a janela que quer gravar."); return; }
-            try { _tela = Tela.Abrir(_g, _a); _semFonte = false; Fala.Dizer(new { e = "fonte", texto = "", metodo = _tela.Metodo }); }
+            try { _tela = Tela.Abrir(_g, _a); _semFonte = null; Fala.Dizer(new { e = "fonte", texto = "", metodo = _tela.Metodo }); }
             catch (Exception ex) when (ex is SharpGenException or COMException or ArgumentException or NotSupportedException)
             {
                 Fala.Falha("abrir a fonte", ex); SemFonte(_a.Fonte == "janela" ? "A janela escolhida não está mais aberta." : "O Windows não deixou capturar esta tela. O Utilo Record tenta de novo sozinho.");
             }
         }
 
-        void SemFonte(string texto) { if (_semFonte) return; _semFonte = true; Fala.Dizer(new { e = "fonte", texto, metodo = "" }); }
+        void SemFonte(string texto) { if (_semFonte == texto) return; _semFonte = texto; Fala.Dizer(new { e = "fonte", texto, metodo = "" }); }
 
         void Perdeu()
         {
@@ -347,7 +347,7 @@ namespace Utilo.Addons.Record
 
         void SoltarPlaca()
         {
-            _painel.Soltar(); _tela?.Dispose(); _tela = null; _telaDe = null; _comp?.Dispose(); _comp = null; _g?.Dispose(); _g = null; _semFonte = false;
+            _painel.Soltar(); _tela?.Dispose(); _tela = null; _telaDe = null; _comp?.Dispose(); _comp = null; _g?.Dispose(); _g = null; _semFonte = null;
         }
 
         public void Dispose() { _ap.Dispose(); _painel.Dispose(); if (_timer != IntPtr.Zero) CloseHandle(_timer); }

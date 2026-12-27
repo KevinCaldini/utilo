@@ -123,7 +123,7 @@ namespace Utilo.Addons.Record
         /// <summary>Há alguém olhando? Só então existem prévia, medidores e relógio.</summary>
         void Olhar()
         {
-            bool sim = _vista && !_minimizada;
+            bool sim = AVista;
             if (sim == _anda.IsEnabled) return;
             if (sim) { var (w, h) = _previa.Pixels(); _pedida = (w, h); Motor.Tela(true, w == 0 ? 960 : w, h == 0 ? 540 : h); _anda.Start(); Refazer(); }
             else { _anda.Stop(); Motor.Tela(false); _previa.Apagar(); Quadros.Largar(); }
@@ -196,12 +196,13 @@ namespace Utilo.Addons.Record
         public void Escolher(string id) => _previa.Escolher(id);
         public void Dizer(string texto, bool problema = false, string acao = null, Action faz = null) => _recado.Dizer(texto, problema, acao, faz);
 
-        /// <summary>Um recado do motor. Com a janela fechada ele vira um aviso curto na tela, que também não sai na gravação.</summary>
+        /// <summary>Alguém está olhando esta tela agora.</summary>
+        public bool AVista => _vista && !_minimizada;
+
+        /// <summary>Um recado do motor. Com a janela fora da vista, quem avisa é a Entry.</summary>
         void Avisar(string texto, bool problema, string arquivo)
         {
-            if (_vista && !_minimizada) { Dizer(texto, problema, arquivo == null ? null : "Mostrar na pasta", arquivo == null ? null : () => Mostrar(arquivo)); return; }
-            var m = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
-            ScreenToast.Show(texto, new System.Drawing.Point(m.Left + m.Width / 2, m.Bottom - 70), problema ? "\uE7BA" : arquivo != null ? "\uE73E" : Icone.Gravar, problema ? "#FCE100" : "#4CC2FF", foraDaGravacao: true);
+            if (AVista) Dizer(texto, problema, arquivo == null ? null : "Mostrar na pasta", arquivo == null ? null : () => Mostrar(arquivo));
         }
 
         public string Arquivo(string titulo, string filtro) => _j.Segurar(() => { var d = new Microsoft.Win32.OpenFileDialog { Title = titulo, Filter = filtro }; return d.ShowDialog(Window.GetWindow(this)) == true ? d.FileName : null; });

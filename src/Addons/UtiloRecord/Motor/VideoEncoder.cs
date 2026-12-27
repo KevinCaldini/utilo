@@ -120,7 +120,7 @@ namespace Utilo.Addons.Record
                 if (rc == "cqp") Ff.Opcao(o, "crf", cq.ToString()); else { Bits(); if (rc == "cbr") _c->rc_min_rate = taxa; }
                 if (n == "libx265") Ff.Opcao(o, "x265-params", "log-level=error");
             }
-            else if (n == "libsvtav1") { Ff.Opcao(o, "preset", e == 0 ? "11" : "10"); Ff.Opcao(o, "svtav1-params", "pred-struct=1"); if (rc == "cqp") Ff.Opcao(o, "crf", (cq + 12).ToString()); else _c->bit_rate = taxa; }
+            else if (n == "libsvtav1") { Ff.Opcao(o, "preset", e == 0 ? "11" : "10"); Ff.Opcao(o, "svtav1-params", "pred-struct=1"); if (rc == "cqp") Ff.Opcao(o, "crf", (cq + 12).ToString()); else _c->bit_rate = _c->rc_max_rate = taxa; }   // sem quadros fora de ordem ele só aceita taxa constante
             else { _c->bit_rate = taxa; _c->rc_max_rate = taxa * 3 / 2; Ff.Opcao(o, "allow_skip_frames", "0"); _c->thread_count = Math.Clamp(Environment.ProcessorCount / 2, 1, 8); }
         }
 

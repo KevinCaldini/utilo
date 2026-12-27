@@ -77,8 +77,9 @@ namespace Utilo.Addons.Record
                 var g = Kit.Colunas("*", "Auto", "Auto"); g.Margin = new Thickness(0, s.Children.Count == 0 ? 0 : 8, 0, 0);
                 g.Children.Add(new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
                 var c = Kit.Botao("BotaoLargo", new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis }, "Clique e aperte as teclas", () => Gravar(id)); c.MinWidth = 128; c.MaxWidth = 210; c.Height = 30;
-                var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Tirar atalho", () => { Atalhos.Por(id, null); Atualizar(); }); x.Width = x.Height = 28; x.Margin = new Thickness(2, 0, -6, 0);
-                g.Children.Add(Kit.Em(c, 1)); g.Children.Add(Kit.Em(x, 2)); s.Children.Add(g); _linhas[id] = (c, x);
+                var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Tirar atalho", () => { Atalhos.Por(id, null); Atualizar(); }); x.Width = x.Height = 28; x.Margin = new Thickness(0, 0, 4, 0);
+                // o X fica antes da caixa: com ou sem ele, todas as caixas acabam no mesmo lugar
+                g.Children.Add(Kit.Em(x, 1)); g.Children.Add(Kit.Em(c, 2)); s.Children.Add(g); _linhas[id] = (c, x);
             }
             // um clique em qualquer outro lugar, ou a página que sai, cancela
             s.IsVisibleChanged += (_, __) => { if (!s.IsVisible) Gravador.Parar(); };

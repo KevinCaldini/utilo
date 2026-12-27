@@ -60,6 +60,8 @@ if [ -n "$SO_UTILO" ]; then
 else
 # o supressor de ruído do Utilo Sound, que vai no pacote dele
 ./terceiros/rnnoise/construir.sh
+# o FFmpeg do Utilo Record, que vai no pacote dele
+./terceiros/ffmpeg/baixar.sh
 
 # publish/complementos: vão dentro do instalador de teste
 # publish/extensoes: Utilo-<id>-<versao>.zip, para o lançamento "extensoes" no GitHub

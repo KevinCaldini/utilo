@@ -17,16 +17,27 @@ namespace Utilo.Addons.Record
             Escolhas.Load();
             NaBarraDeTarefas.Guardar();
             Suspensa.Borda = Tokens.Respiro;
+            Camadas.Limpar();
+            Motor.Recado += Avisar;
             Atalhos.Start();
         }
 
         public static void Stop()
         {
             Atalhos.Stop();
+            Motor.Recado -= Avisar;
             _janela?.Encerrar();
             _janela = null;
             Motor.Encerrar();
             Escolhas.Flush();
+        }
+
+        /// <summary>Com a janela fechada (gravando por um atalho), o recado vira um aviso curto na tela, que não sai na gravação.</summary>
+        static void Avisar(string texto, bool problema, string arquivo)
+        {
+            if (_janela?.AVista == true) return;
+            var m = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+            ScreenToast.Show(texto, new System.Drawing.Point(m.Left + m.Width / 2, m.Bottom - 70), problema ? "\uE7BA" : arquivo != null ? "\uE73E" : Icone.Gravar, problema ? "#FCE100" : "#4CC2FF", foraDaGravacao: true);
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho) e pelo ícone fixado na barra de tarefas.</summary>
