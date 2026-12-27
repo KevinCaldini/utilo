@@ -542,7 +542,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   clicável, nunca um botão dentro de outro. Arrastar para ordenar só em Editar. Clicar numa cena abre a aba Cenas. Excluir sempre pergunta (`QuestionDialog`): cena da pessoa acaba; uma das prontas só fica `Escondida` no
   Modo avançado, e volta em "Restaurar prontas". A última à vista não sai.
 - **Nada pesado no clique:** as páginas do Modo avançado são montadas um cartão por vez com a interface parada (`Adiantar`, `Pagina.Montar`) e ficam guardadas em `Folhas`; montadas no clique, prendiam o mouse por 300 ms. A
-  lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora.- **Clique numa cena** (`PainelDeCenas`): o cartão prende o mouse ao apertar, para o arraste, e com o mouse preso `IsMouseOver` dos itens é **sempre falso**. Se o clique valeu, diz a posição do ponteiro
+  lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora.
+- **Clique numa cena** (`PainelDeCenas`): o cartão prende o mouse ao apertar, para o arraste, e com o mouse preso `IsMouseOver` dos itens é **sempre falso**. Se o clique valeu, diz a posição do ponteiro
   (`GetPosition` dentro do item), nunca `IsMouseOver`. Mexeu aqui: confira com um mouse de verdade nas três vistas; chamar o método direto não prova nada.
 - **Prévia** (`PreviewSurface.cs`, `Motor/Preview.cs`): nunca passa pela linha da interface. O motor desenha no **tamanho exato em pixels** da área (`Superficie`, até 4K), numa redução só e nítida (`PsEixo`), em 4
   texturas divididas entre os processos; uma linha própria as abre (D3D9Ex, `D3DImage`, `HostVisual`) e mostra no ritmo do monitor. A placa recusou: a mesma linha usa a memória dividida (`PelaMemoria`). O motor desenha quando a
