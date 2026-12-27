@@ -18,7 +18,7 @@ namespace Utilo.Addons.Record
     /// </summary>
     sealed class BlocoDaCena : Bloco
     {
-        readonly TextBlock _titulo; readonly TextBox _nome; readonly FrameworkElement _comNome, _linhaTela, _linhaCam, _linhaCheia, _daTela; readonly Button _excluir, _encher;
+        readonly TextBlock _titulo; readonly TextBox _nome; readonly FrameworkElement _comNome, _linhaTela, _linhaCam, _linhaCheia, _daTela, _osEfeitos, _risco; readonly Button _excluir, _encher;
         readonly CheckBox _tela, _cam, _cheia; readonly SeletorDeFonte _fonte; readonly ParteDosEfeitos _efeitos = new(true); readonly ParteDoFundo _fundo = new(); readonly ParteDaTransicao _entrada; readonly CaixaDeAtalho _atalho;
 
         public BlocoDaCena(UtiloRecordView v)
@@ -30,9 +30,9 @@ namespace Utilo.Addons.Record
             _excluir = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Excluir esta cena", () => v.ExcluirCena(A.Atual)); _excluir.Width = _excluir.Height = 28; _excluir.Margin = new Thickness(8, 0, 0, 0); ToolTipService.SetShowOnDisabled(_excluir, true);
             _comNome = Kit.Colunas("Auto", "Auto", "*"); ((Grid)_comNome).Children.Add(_titulo); ((Grid)_comNome).Children.Add(Kit.Em(lapis, 1)); ((Grid)_comNome).ColumnDefinitions[0].MaxWidth = 210;
             var topo = Kit.Colunas("*", "Auto"); topo.Height = 28; topo.Margin = new Thickness(0, -2, -4, 0); topo.Children.Add(_comNome); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_excluir, 1));
-            var risco = Kit.Divisor(); risco.Margin = new Thickness(0, 8, 0, 8);
+            _risco = Kit.Divisor(); _risco.Margin = new Thickness(0, 8, 0, 8);
 
-            _tela = Pecas.Chave("Mostrar a tela", x => Escolhas.Mudar(a => { a.Atual.Tela = x; if (!x && !a.Atual.Cam) { a.Atual.Cam = true; a.WebcamLigada = true; } }), out _linhaTela, Pecas.Info("Mostrar a tela", "A tela, a janela ou a região que esta cena grava. Na prévia, arraste para mover e puxe um canto para mudar o tamanho.")); _linhaTela.Margin = default;
+            _tela = Pecas.Chave("Mostrar a tela", x => Escolhas.Mudar(a => { a.Atual.Tela = x; if (!x && !a.Atual.Cam) { a.Atual.Cam = true; a.WebcamLigada = true; a.CamOculta = false; } }), out _linhaTela, Pecas.Info("Mostrar a tela", "A tela, a janela ou a região que esta cena grava. Na prévia, arraste para mover e puxe um canto para mudar o tamanho.")); _linhaTela.Margin = default;
             _fonte = new SeletorDeFonte(v, true); _fonte.Margin = new Thickness(0, 6, 0, 4);
             _encher = Kit.Botao("BotaoLargo", Peca.ComIcone("\uE9A6", "Voltar a ocupar a imagem toda", 13), null, () => Escolhas.Mudar(a => a.Atual.LugarDaTela.Encher())); _encher.Margin = new Thickness(0, 4, 0, 4);
             _daTela = Pecas.Grupo(_fonte, _encher);
@@ -44,8 +44,9 @@ namespace Utilo.Addons.Record
             _entrada = new ParteDaTransicao(v); _atalho = new CaixaDeAtalho("", 200);
             var ir = Kit.Colunas("*", "Auto"); ir.Children.Add(Pecas.Nome("Ir para esta cena")); ir.Children.Add(Kit.Em(_atalho, 1));
 
-            Cartao = Peca.Cartao(topo, risco, _linhaTela, _daTela, _linhaCam, _linhaCheia,
-                Pecas.Parte("Efeitos", Pecas.Info("Efeitos", "Valem só nesta cena. Cada cena guarda os dela."), _efeitos),
+            _osEfeitos = Pecas.Parte("Efeitos", Pecas.Info("Efeitos", "Valem só nesta cena. Cada cena guarda os dela."), _efeitos);
+            Cartao = Peca.Cartao(topo, _risco, _linhaTela, _daTela, _linhaCam, _linhaCheia,
+                _osEfeitos,
                 Pecas.Parte("Fundo", Pecas.Info("Fundo", "A cor que aparece em volta da tela quando ela não ocupa a imagem toda. O último botão, à direita, monta uma cor sua. As que você salvar ficam na linha de baixo: um clique usa e o botão direito remove."), _fundo),
                 Pecas.Parte("Como esta cena entra", Pecas.Info("Como esta cena entra", "A animação que toca quando você vem de outra cena para esta. Cada cena tem a dela."), _entrada),
                 Pecas.Parte("Atalho global", Pecas.Info("Atalho global", "Este atalho vai direto para esta cena, de qualquer programa e também no meio da gravação.\n\nPara passar de uma em uma, use \"Cena anterior\" e \"Próxima cena\", na aba Saída."), ir));
@@ -66,7 +67,9 @@ namespace Utilo.Addons.Record
             _excluir.IsEnabled = !unica; _excluir.Opacity = unica ? 0.4 : 1; _excluir.ToolTip = unica ? "É preciso ter pelo menos uma cena" : "Excluir esta cena";
             _tela.IsChecked = c.Tela; _cam.IsChecked = c.Cam; _cheia.IsChecked = c.CamCheia; _linhaCheia.Visibility = Peca.Se(minha && c.Cam);
             _daTela.Visibility = Peca.Se(c.Tela); _encher.Visibility = Peca.Se(!c.LugarDaTela.Cheio); if (c.Tela) _fonte.Atualizar();
-            _efeitos.Atualizar(); _fundo.Atualizar(); _entrada.Atualizar(); _atalho.De(Atalhos.DaCena(c));
+            // numa cena só com a webcam não há cursor nem clique para mostrar, e na pronta o risco do Fundo já vem logo depois do nome
+            _risco.Visibility = Peca.Se(minha || c.Tela);
+            _osEfeitos.Visibility = Peca.Se(c.Tela); _efeitos.Atualizar(); _fundo.Atualizar(); _entrada.Atualizar(); _atalho.De(Atalhos.DaCena(c));
         }
     }
 
