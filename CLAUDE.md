@@ -564,6 +564,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Ícone de gravador** (`Ajustes.IconeDeGravador`, um só para todas as cenas; o ponto por cena da versão 3 virou ele): 10 × 10 px, a 24 de cima e da direita, sem piscar. Quadrado azul parado, círculo vermelho
   gravando, duas barras cinza em pausa. No vídeo só entra o vermelho (`SinalDoVideo`): parado não há vídeo, e a pausa não grava. A prévia recebe a imagem **antes** dele e desenha o seu por cima, já no tamanho da tela
   (`SinalDaPrevia`); diminuído junto com o vídeo, ele teria 4 px. Acima de 1080 linhas cresce junto com o vídeo.
+  **No monitor de verdade** (`IconeNaTela`, em `ScreenIcon.cs`): é isso que o Kevin quer dizer com "ícone de gravador"; o da prévia é só um espelho. Uma janela do tamanho dele, por cima de tudo, no monitor da cena de
+  agora, que não pega mouse nem foco e fica fora da captura (senão o vídeo teria dois). Vale com o Utilo Record fechado, porque é aí que os atalhos são usados. Desligado, não sobra janela nem gancho.
 - **Atalho da webcam** (`Cenas.AlternarWebcam`, `Ajustes.CamOculta`): esconde a imagem, a máscara e a moldura juntas (`Compositor._camSe`, 180 ms) e **não fecha a câmera nem troca de cena**: em "Só Cam" fica o fundo, nunca a tela.
   Ao sumir, pede um quadro-chave (`CamSaiu`): sem ele, o codificador do processador deixava riscos da moldura no lugar. Não fica guardado entre uma abertura e outra. Quem desliga a câmera de verdade é o interruptor.
 - **Desfoque** é medido dentro da tela gravada e anda com ela.

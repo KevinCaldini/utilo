@@ -5,7 +5,7 @@ namespace Utilo.Addons.Record
 {
     /// <summary>
     /// Extensão "Utilo Record": grava a tela, uma janela ou uma região. Quem grava é o Utilo.Record.Motor.exe, que só existe com a janela aberta,
-    /// gravando ou com o replay ligado. Fora disso sobram os atalhos globais, que não custam nada parados.
+    /// gravando ou com o replay ligado. Fora disso sobram os atalhos globais e, se a pessoa quiser, o ícone de gravador, que não custam nada parados.
     /// </summary>
     public static class Entry
     {
@@ -20,10 +20,12 @@ namespace Utilo.Addons.Record
             Camadas.Limpar();
             Motor.Recado += Avisar;
             Atalhos.Start();
+            IconeNaTela.Start();
         }
 
         public static void Stop()
         {
+            IconeNaTela.Stop();
             Atalhos.Stop();
             Motor.Recado -= Avisar;
             _janela?.Encerrar();
