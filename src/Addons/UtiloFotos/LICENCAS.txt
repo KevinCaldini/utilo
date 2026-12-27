@@ -1,0 +1,13 @@
+Utilo Fotos: programas e modelos de terceiros
+
+No pacote da extensão
+- SkiaSharp 4.159.0, da Microsoft e colaboradores (MIT), com a Skia, do Google (BSD de 3 cláusulas). Textos em skiasharp.txt e skiasharp-terceiros.txt.
+  https://github.com/mono/SkiaSharp
+- ONNX Runtime 1.24.4, da Microsoft. Licença MIT, texto em onnxruntime.txt e onnxruntime-terceiros.txt.
+- DirectML 1.15.4, da Microsoft. Termos em directml.txt e directml-terceiros.txt.
+
+Baixados só quando a pessoa pede (não vão no pacote nem no instalador)
+- BiRefNet Lite (fundo, modo preciso), de Peng Zheng e colaboradores, na versão ONNX da comunidade ONNX. Licença MIT. https://huggingface.co/onnx-community/BiRefNet_lite-ONNX
+- IS-Net (fundo, modo leve), de Xuebin Qin e colaboradores, na versão ONNX da IMG.LY. Licença MIT. https://huggingface.co/imgly/isnet-general-onnx
+- LaMa (apagador mágico), da Samsung, na versão ONNX da Carve. Licença Apache 2.0. https://huggingface.co/Carve/LaMa-ONNX
+- Real-ESRGAN general x4v3 (aumentar nitidez), de Xintao Wang. Licença BSD de 3 cláusulas. https://github.com/xinntao/Real-ESRGAN

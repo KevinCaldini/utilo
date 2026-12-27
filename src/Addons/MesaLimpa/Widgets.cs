@@ -69,7 +69,7 @@ namespace Utilo.Addons.MesaLimpa
         {
             Child = child, CornerRadius = new CornerRadius(14), Padding = new Thickness(20, 16, 20, 18),
             Background = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
             Margin = new Thickness(0), // o espaço entre widgets vem da pilha da célula (e nunca depois do último)
         };
     }

@@ -33,6 +33,7 @@ namespace Utilo.Addons.Atalhos
         public SnippetsView(PanelWindow panel)
         {
             InitializeComponent();
+            Aparencia.Primeira(SettingsPage);
             _panel = panel;
             PreviewKeyDown += OnKey;
             // clicou fora no meio da edição: guarda como rascunho

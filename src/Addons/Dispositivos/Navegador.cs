@@ -61,18 +61,16 @@ namespace Utilo.Addons.Dispositivos
             try { return Local(new Uri(url).Host); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); return false; }
         }
 
-        /// <summary>Endereço da aba aberta no navegador que está mais na frente (Chrome, Edge, Brave, Opera, Vivaldi, Firefox...).</summary>
-        public static bool UrlDaAba(out string url)
+        /// <summary>Endereço da aba aberta no navegador que está mais na frente (Chrome, Edge, Brave, Opera, Vivaldi, Firefox...).
+        /// Nulo se não achar em 2,5 s: um navegador travado não responde, e a tela não pode esperar por ele.</summary>
+        public static async Task<string> UrlDaAba()
         {
-            string found = null;
             try
             {
-                var t = Task.Run(Ler);
-                if (t.Wait(2500)) found = t.Result;
+                var url = await Task.Run(Ler).WaitAsync(TimeSpan.FromSeconds(2.5));
+                return string.IsNullOrEmpty(url) ? null : url;
             }
-            catch (Exception ex) { Shell.Log("aba do navegador: " + ex.Message); }
-            url = found;
-            return !string.IsNullOrEmpty(found);
+            catch (Exception ex) { Shell.Log("aba do navegador: " + ex.Message); return null; }
         }
 
         static string Ler()

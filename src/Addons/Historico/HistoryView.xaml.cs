@@ -36,6 +36,7 @@ namespace Utilo.Addons.Historico
         public HistoryView(PanelWindow panel)
         {
             InitializeComponent();
+            Aparencia.Primeira(SettingsPage);
             // filtro de datas padrão do Utilo (atalhos + calendário)
             _filtro = new FiltroDeData(DayButton, DayText, () => Store.Items.Select(i => i.Time).ToArray());
             // o período escolhido fica guardado: na primeira vez é "Hoje" (abre leve), depois o último que a pessoa escolheu
@@ -52,7 +53,7 @@ namespace Utilo.Addons.Historico
             VirtualizingPanel.SetIsVirtualizingWhenGrouping(List, true);
             VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
             VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
-            List.Loaded += (_, __) => { if (List.Template?.FindName("Sv", List) is ScrollViewer sv) sv.CanContentScroll = true; };
+            ScrollViewer.SetCanContentScroll(List, true);
             _panel = panel;
             Store.Changed += OnHistory;
             PreviewKeyDown += OnKey;

@@ -205,13 +205,14 @@ namespace Utilo.Addons.Dispositivos
         }
 
         /// <summary>Novo cartão: com os padrões do usuário (se ligados) ou os de fábrica.</summary>
-        public static Salvo Novo()
+        /// <param name="aba">O endereço da aba aberta no navegador, quando os padrões pedem ela.</param>
+        public static Salvo Novo(string aba)
         {
             var p = Current.Padroes;
             var s = p.Ligado
                 ? new Salvo { Aparelho = p.Aparelho, Url = p.Url, EscalaAuto = p.EscalaAuto, Escala = p.Escala, Fixo = p.Fixo, PorCima = p.PorCima, Paisagem = p.Paisagem, Desdobrado = p.Desdobrado }
                 : new Salvo { Aparelho = "iphone16pro", Url = "https://www.google.com" };
-            if (p.Ligado && p.PegarAba && Navegador.UrlDaAba(out var aba)) s.Url = aba;
+            if (aba != null) s.Url = aba;
             var nome = s.Ficha.Nome;
             var t = nome; int n = 2;
             while (Current.Salvos.Any(x => string.Equals(x.Titulo, t, StringComparison.OrdinalIgnoreCase))) t = $"{nome} {n++}";

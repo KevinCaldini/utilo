@@ -295,6 +295,8 @@ namespace Utilo.Addons
     /// </summary>
     sealed class Gravador
     {
+        /// <summary>O texto enquanto nenhuma tecla está apertada.</summary>
+        public const string Pedido = "Pressione o atalho... (Esc cancela)";
         static Gravador _atual;
         readonly DispatcherTimer _timer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(16) };
         readonly Action<string> _mostrar;
@@ -319,7 +321,7 @@ namespace Utilo.Addons
             Teclado.Gravar(true);
             g._seq = Teclado.Seq;
             g._timer.Start();
-            mostrar("Pressione o atalho... (Esc cancela)");
+            mostrar(Pedido);
         }
 
         /// <summary>Cancela a gravação em andamento (clique fora, janela fechou).</summary>
@@ -333,7 +335,7 @@ namespace Utilo.Addons
             if (Teclado.GEsc) { Fim(true); return; }
             int vk = Teclado.GVk, mods = Teclado.GMods;
             if (vk != 0) { Fim(false); _pronto(mods, vk); return; }
-            _mostrar(mods == 0 ? "Pressione o atalho... (Esc cancela)" : Teclado.Texto(mods, 0) + "...");
+            _mostrar(mods == 0 ? Pedido : Teclado.Texto(mods, 0) + "...");
         }
 
         void Fim(bool cancelou)

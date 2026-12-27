@@ -78,7 +78,7 @@ namespace Utilo.Addons.Lembretes
             if (_panel != null) return;
             _panel = new PanelWindow { Title = "Lembretes" };
             _view = new RemindersView(_panel);
-            _panel.Body = _view;
+            _panel.Body = new PainelComConfiguracoes(_panel, _view);
         }
 
         /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): sobe da barra de tarefas.</summary>

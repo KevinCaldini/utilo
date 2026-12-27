@@ -165,7 +165,8 @@ namespace Utilo.Addons.Clima
                     // placa de vídeo perdida (ou qualquer falha da GPU): solta tudo; o próximo quadro recria
                     Falha.Registrar(ex);
                     lock (Sync) Liberar();
-                    Thread.Sleep(Math.Min(2000, 100 << Math.Min(_falhas++, 4)));
+                    // insistir de 2 em 2 s numa placa que não volta gastava processador e memória sem parar: a espera dobra até 1 min
+                    _acordar.WaitOne(Math.Min(60_000, 100 << Math.Min(_falhas++, 10)));
                 }
             }
         }

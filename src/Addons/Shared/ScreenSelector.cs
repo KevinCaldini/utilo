@@ -25,7 +25,7 @@ namespace Utilo.Addons
         readonly Border _size = new()
         {
             Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, 8, 4),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), BorderThickness = new Thickness(1), IsHitTestVisible = false, Visibility = Visibility.Collapsed
+            Borda = Bordas.Janela, BorderThickness = new Thickness(1), IsHitTestVisible = false, Visibility = Visibility.Collapsed
         };
         readonly TextBlock _sizeText = new() { Foreground = Brushes.White, FontSize = 12 };
         BitmapSource _full;

@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Utilo.Addons;
 
 namespace Utilo
 {
@@ -131,10 +132,11 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
+                "rgb" => "fan",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -171,8 +173,12 @@ namespace Utilo
             // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
             if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
 
+            // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
+            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
+
             void Play()
             {
+                if (gira != null) { gira(true); return; }
                 if (busy || (DateTime.Now - last).TotalMilliseconds < 250) return;
                 busy = true;
                 double total = 0;
@@ -293,6 +299,28 @@ namespace Utilo
                             Keys(Part(3, 14.2, 10.5).r, RotateTransform.AngleProperty, (0, 0), (520, 90));
                             Write(5.4, 2, 2, 160);
                             break;
+                        case "sound": // o dial gira até o mínimo e o máximo, e o líquido desce e sobe junto com ele
+                            Keys(Part(3, 10, 10.2).r, RotateTransform.AngleProperty, (0, 0), (260, -120), (640, 92), (900, 0));
+                            Keys(Part(2, 10, 15.8).s, ScaleTransform.ScaleYProperty, (0, 1), (280, 0.4), (680, 1.2), (960, 1));
+                            break;
+                        case "faixas": // cada faixa desliza para o lado e volta para o lugar, uma depois da outra
+                            for (int i = 1; i < canvas.Children.Count; i++)
+                            {
+                                double d = (i - 1) * 70, lado = i % 2 == 1 ? 1.9 : -1.9;
+                                Keys(Part(i, 10, 10).m, TranslateTransform.XProperty, (0, 0), (d, 0), (d + 190, lado), (d + 430, 0));
+                            }
+                            break;
+                        case "docs": // as linhas são escritas e a assinatura entra por último
+                            Write(6.5, 2, 4, 130);
+                            break;
+                        case "pdf": // a tarja corre por cima da linha e o lápis vem atrás
+                            Keys(Part(3, 5.6, 10.1).s, ScaleTransform.ScaleXProperty, (0, 0), (420, 1));
+                            Keys(Part(4, 10, 10).m, TranslateTransform.XProperty, (0, -3.4), (420, 0)); Keys(Part(5, 10, 10).m, TranslateTransform.XProperty, (0, -3.4), (420, 0));
+                            break;
+                        case "fotos": // a foto de trás sai de debaixo da frente e o sol nasce atrás das montanhas
+                            Keys(Part(0, 10, 10).m, TranslateTransform.XProperty, (0, -2.6), (380, 0)); Keys(Part(0, 10, 10).m, TranslateTransform.YProperty, (0, 3), (380, 0));
+                            Keys(Part(4, 12, 8.7).m, TranslateTransform.YProperty, (0, 4.5), (120, 4.5), (540, 0));
+                            break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
                             for (int i = 2; i < canvas.Children.Count; i++)
@@ -354,10 +382,11 @@ namespace Utilo
                     if (d is System.Windows.Controls.Primitives.ButtonBase || d is ListBoxItem || (d is FrameworkElement fe && fe.Cursor == System.Windows.Input.Cursors.Hand))
                     { host = (FrameworkElement)d; break; }
                 }
-                if (vb.Tag is FrameworkElement old && old != host) old.MouseEnter -= OnEnter;
-                if (vb.Tag != host) { host.MouseEnter += OnEnter; vb.Tag = host; }
+                if (vb.Tag is FrameworkElement old && old != host) { old.MouseEnter -= OnEnter; old.MouseLeave -= OnLeave; }
+                if (vb.Tag != host) { host.MouseEnter += OnEnter; if (gira != null) host.MouseLeave += OnLeave; vb.Tag = host; }
             };
             void OnEnter(object s, System.Windows.Input.MouseEventArgs e) => Play();
+            void OnLeave(object s, System.Windows.Input.MouseEventArgs e) => gira?.Invoke(false);
         }
 
         /// <summary>Ícone da extensão no padrão do Windows 11: quadrado com cantos levemente arredondados,
@@ -386,7 +415,7 @@ namespace Utilo
                 Width = size, Height = size, CornerRadius = new CornerRadius(r), VerticalAlignment = VerticalAlignment.Center,
                 UseLayoutRounding = true, SnapsToDevicePixels = true,
                 Background = new LinearGradientBrush(A(Mix(c, Colors.White, 0.84), 0xF2), A(Mix(c, Colors.White, 0.72), 0xF2), 90),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)), BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)), BorderThickness = new Thickness(1),
                 Child = new Grid { Children = { frost, art } }
             };
         }
@@ -410,7 +439,7 @@ namespace Utilo
         public static Border Badge(string text, string color) => new()
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 1, 8, 2), Background = Alpha(B(color), 0x22),
-            BorderBrush = Alpha(B(color), 0x55), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
+            BorderBrush = Alpha(B(color), 0x2A), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = B(color) }
         };
 
@@ -463,27 +492,18 @@ namespace Utilo
 
         public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
         {
-            var bg = new SolidColorBrush(C("#0DFFFFFF"));
-            var border = new SolidColorBrush(C("#16FFFFFF"));
-            var b = new Border
+            var parado = B("#0DFFFFFF");
+            var b = new HoverBorder
             {
-                CornerRadius = new CornerRadius(6), Background = bg, BorderBrush = border, BorderThickness = new Thickness(1),
+                AnimaBorda = true, CornerRadius = new CornerRadius(8), Background = parado, Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                 Padding = pad ?? new Thickness(16, 14, 16, 14), Child = child, Margin = new Thickness(0, 0, 0, 6)
             };
             if (clickable)
             {
+                var claro = B("#17FFFFFF");
                 b.Cursor = System.Windows.Input.Cursors.Hand;
-                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                b.MouseEnter += (_, __) =>
-                {
-                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#17FFFFFF"), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
-                    border.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#3A4CC2FF"), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
-                };
-                b.MouseLeave += (_, __) =>
-                {
-                    bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#0DFFFFFF"), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-                    border.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(C("#16FFFFFF"), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-                };
+                b.MouseEnter += (_, __) => { b.Background = claro; b.Borda = Bordas.Destaque; };
+                b.MouseLeave += (_, __) => { b.Background = parado; b.Borda = Bordas.Cartao; };
             }
             return b;
         }
@@ -515,7 +535,7 @@ namespace Utilo
         public static Border Segmented(string[] options, int selected, Action<int> changed)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var box = new Border { CornerRadius = new CornerRadius(5), Background = B("#0DFFFFFF"), BorderBrush = B("#18FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
+            var box = new Border { CornerRadius = new CornerRadius(8), Background = B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(2), Child = row, VerticalAlignment = VerticalAlignment.Center };
             var items = new Border[options.Length];
             void Paint(int sel)
             {
@@ -530,7 +550,7 @@ namespace Utilo
             for (int i = 0; i < options.Length; i++)
             {
                 int idx = i;
-                var it = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
+                var it = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 4, 12, 5), Cursor = System.Windows.Input.Cursors.Hand, Child = new TextBlock { Text = options[i], FontSize = 12.5 } };
                 it.MouseEnter += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, B("#12FFFFFF")); };
                 it.MouseLeave += (_, __) => { if (it.Tag is not true) global::Utilo.Addons.Hover.Fundo(it, Brushes.Transparent); };
                 it.MouseLeftButtonUp += (_, __) => { if (it.Tag is true) return; Paint(idx); changed(idx); };
@@ -562,7 +582,7 @@ namespace Utilo
         public static Image Logo(double size)
         {
             var img = new Image { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch { }
+            try { img.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/utilo.png")); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             return img;
         }

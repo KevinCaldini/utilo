@@ -60,9 +60,13 @@ namespace Utilo.Addons.TempoReverso
             {
                 _panel = new PanelWindow { Title = "Tempo Reverso" };
                 _view = new TempoView(_panel);
-                _panel.Body = _view;
+                _panel.Body = new PainelComConfiguracoes(_panel, _view);
             }
-            if (fromKey && _panel.IsOpen) { _view.Next(); return; }
+            if (fromKey && _panel.IsOpen)
+            {
+                if (_panel.Body is PainelComConfiguracoes { Aberta: true } p) p.Voltar(); else _view.Next();
+                return;
+            }
             _view.Prepare();
             _panel.ShowSliding(600);
         }

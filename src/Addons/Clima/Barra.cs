@@ -52,7 +52,7 @@ namespace Utilo.Addons.Clima
             var trilho = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), Margin = new Thickness(Thumb / 2 - 2, 0, Thumb / 2 - 2, 0), VerticalAlignment = VerticalAlignment.Center };
             _fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Acento, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(Thumb / 2 - 2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             _thumb = new Grid { Width = Thumb, Height = Thumb, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _pos };
-            _thumb.Children.Add(new Ellipse { Fill = new SolidColorBrush(Color.FromRgb(0x45, 0x45, 0x45)), Stroke = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), StrokeThickness = 1 });
+            _thumb.Children.Add(new Ellipse { Fill = new SolidColorBrush(Color.FromRgb(0x45, 0x45, 0x45)), Contorno = Bordas.Cartao, StrokeThickness = 1 });
             _miolo = new Ellipse { Width = 12, Height = 12, Fill = Acento, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1) };
             _thumb.Children.Add(_miolo);
             _area.Children.Add(trilho);

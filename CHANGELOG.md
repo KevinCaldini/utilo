@@ -1,5 +1,74 @@
 # Notas de atualização do Utilo
 
+## 1.10.0
+- Nova extensão "Utilo RGB": as luzes da placa-mãe, das memórias, das fans, das fitas e da placa de vídeo num lugar só, com a prévia de cada peça na tela.
+- Utilo RGB: dez efeitos prontos no Início. Um clique aplica no PC inteiro, e "Editar módulo" leva o efeito para o Personalizado, para você mudar as cores e o ritmo.
+- Utilo RGB: cada peça com a luz dela ou todas juntas, linha do tempo com até 12 etapas e até 6 perfis, cada um com um botão nas cores dele.
+- Utilo RGB: quem conversa com as peças é o OpenRGB, um programa gratuito à parte. Se ele faltar, o botão Instalar baixa a versão oficial, confere o arquivo e abre o instalador.
+- Utilo RGB: avisos dizem o que cada peça aceita, o que fica guardado nela com o PC desligado e o que precisa do Utilo aberto.
+- Utilo RGB: tutorial em vídeo dentro da janela, ao lado da engrenagem, e vídeo curto na Loja.
+- Utilo RGB: temas Automático, Escuro e Claro, e janela que pode ser fixada na barra de tarefas com o ícone dela.
+- O ícone do Utilo RGB gira e troca de cor com o mouse em cima, na Loja e em Meus Apps.
+
+## 1.9.0
+- Nova extensão "Brilho e Tela": brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor num painel da barra de tarefas. Quando o monitor não aceita comandos, o brilho e a cor são ajustados pelo Windows.
+- Brilho e Tela: atalhos de teclado para cada tela, com "Próxima entrada" e "Entrada anterior". A mesma combinação não entra duas vezes: a caixa avisa quem já usa.
+- Tema por extensão: Automático, Escuro ou Claro, na engrenagem de cada janela e painel e também em Meus Apps. A troca acontece na hora, com tudo aberto.
+- Quando sai uma versão nova, o Utilo pergunta num cartão no canto da tela, com "Atualizar agora" e "Instalar depois". O cartão nunca aparece por cima de um jogo ou vídeo em tela cheia.
+- Tutoriais em vídeo no Utilo Docs, no Utilo PDF e no Utilo Fotos, e vídeos curtos deles na Loja.
+- Utilo Docs: botão "Remover arquivo", que solta o documento sem fechar a janela e pergunta antes se há alterações não exportadas.
+- Utilo Docs: a janela de escolher arquivo abria de novo sozinha depois de fechada.
+- Prateleira: a janela de opções não abria.
+- Bordas e botões que ficavam na cor do tema anterior depois da troca.
+- Os vídeos da Loja continuavam ocupando memória depois de sair da tela.
+- O vídeo no alto das configurações de uma extensão parava sozinho.
+- Utilo PDF: um texto aparecia cortado no menu Salvar.
+- Bordas de 1 px, finas e discretas como as do Windows 11, no Hub e em todas as extensões.
+- O ícone no alto de cada painel é o mesmo da Loja.
+- Moldura de tela: espessura e cantos em duas colunas, sem precisar rolar tanto, e ícones novos em "Onde aparece".
+- Utilo Docs: o botão "Abrir pasta" saiu. Arrastar uma pasta para a janela continua funcionando.
+- Vídeos da Tela de Descanso e do Clima na Tela refeitos.
+
+## 1.8.0
+- Nova extensão "Utilo Docs": abra fotos de documentos ou PDFs escaneados e ela endireita a página, tira a sombra, lê o texto com o OCR do Windows, reconhece tabelas, assina e salva em PDF pesquisável, Word, Excel, CSV, imagem ou texto.
+- Nova extensão "Utilo PDF": desenhe, anote, tarje, monte formulários, assine, proteja com senha, comprima e organize as páginas dos seus PDFs. O que a tarja cobre deixa de existir no arquivo salvo.
+- Nova extensão "Utilo Fotos": edite fotos em camadas sem mexer no original, com luz, cor, recorte, texto, filtros, máscaras e censura. Remover ou trocar o fundo, apagar objetos e aumentar a nitidez usam módulos de IA que rodam no seu PC e só baixam se você quiser.
+- Utilo Docs, Utilo PDF e Utilo Fotos funcionam sem enviar nada para a internet e podem ser fixados na barra de tarefas. A assinatura é visual e não substitui o certificado digital.
+- Configurações, Geral: "Inicialização rápida com o Windows". O Utilo abre assim que você entra, sem esperar a fila dos outros programas e sem pedir administrador.
+- Os atalhos globais e o ícone perto do relógio ficam prontos antes das extensões, e as extensões mais pesadas só carregam quando você abre.
+- O ícone perto do relógio tenta de novo quando o Windows ainda não terminou de montar a barra de tarefas.
+- Abrir uma extensão enquanto o Utilo ainda estava iniciando não se perde mais.
+- O aviso "Utilo atualizado para a versão" não se repete mais.
+- Botões que ficavam com o azul do tema Claro ao voltar para o Escuro.
+- No tema Claro, listas, calendários e dicas das extensões e as opções de Clima, Tela de Descanso e Scroll Suave ficavam difíceis de ler.
+- As cores do Conta-gotas, das Notas, das Caixas, da Moldura e dos Cursores não mudam mais no tema Claro.
+- Dispositivos: textos escuros no fundo escuro quando o tema do Utilo era diferente do tema do Windows, e a janela que travava ao pegar o endereço do navegador.
+- Clima na Tela não fica mais tentando religar a placa de vídeo sem parar quando ela falha.
+- Os painéis só aparecem depois de prontos, sem surgir pela metade, e fecham sempre por trás da barra de tarefas.
+- Cantos de 8 px em painéis, menus, listas, dicas, cartões, botões e campos, no Hub e em todas as extensões.
+- Os painéis da barra de tarefas têm vidro desfocado de verdade, sem sombra em volta.
+
+## 1.7.1
+- Meus Apps: botão "Atualizar todos" no canto superior direito. Ele baixa as versões novas de todas as extensões de uma vez e reabre o Utilo uma vez só, no final. Sem nada para atualizar, ele procura versões novas.
+- Configurações: "Atualizar tudo" agora se chama "Atualizar todos" e mostra o andamento, extensão por extensão.
+
+## 1.7.0
+- Nova extensão "Utilo Sound": uma mesa de som para o PC. Junte microfones, programas, arquivos de áudio ou todo o som do computador e escolha em quais saídas cada um toca, com ganho, equalizador, medidor ao vivo e limitador.
+- Utilo Sound: Noise Gate, Comp e Supressor de ruído com IA no microfone, tudo no seu processador.
+- Utilo Sound: a mixagem pode virar um microfone para o Discord, os jogos e o OBS. Isso usa os drivers gratuitos VB-CABLE e HI-FI Cable, da VB-Audio, baixados do site oficial só quando você clica em Instalar.
+- Utilo Sound: no Modo avançado, até 16 cartões de cada tipo, Favoritos e o Stream Deck Virtual, com 2 a 24 botões de som com imagem, texto e cor.
+- Utilo Sound: Gravador em WAV ou MP3 e um tutorial em vídeo dentro da janela.
+- Nova extensão "Utilo Faixas": separa uma música em 2, 4 ou 6 faixas (voz, bateria, baixo, guitarra/violão, piano e outros) no próprio PC, pela placa de vídeo ou pelo processador. A música não sai do computador.
+- Utilo Faixas: linha do tempo com mudo, solo, volume de até 300%, corte, tom, velocidade e repetição de trecho, e exportação em MP3 ou WAV. Os modelos de IA (28, 158 e 130 MB) baixam só na primeira vez que você usa cada modo.
+- Utilo Sound e Utilo Faixas podem ser fixados na barra de tarefas, cada um com o próprio ícone.
+- As listas do Histórico do PC, da Área de transferência e das Notas criavam todas as linhas de uma vez; agora só as que aparecem, e a rolagem ficou mais leve.
+- Textos que ficavam pretos ao voltar do tema Claro para o Escuro.
+- Um painel fechado antes de terminar de abrir não fica mais preso na tela.
+- O Scroll Suave no Explorador não faz mais nenhum trabalho com a roda do mouse em outros programas.
+- Menus, listas, dicas e avisos sem sombra, e os painéis não escurecem mais a barra de tarefas.
+- O menu de Recortar, Copiar e Colar das caixas de texto agora segue o estilo do Utilo.
+- O fundo dos painéis no tema claro não escurece mais a cada abertura.
+
 ## 1.6.1
 - Certificado novo para o item do Utilo no menu do botão direito do Windows 11. Ao atualizar, o Windows deixa de confiar no certificado antigo.
 

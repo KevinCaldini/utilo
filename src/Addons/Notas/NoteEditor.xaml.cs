@@ -26,12 +26,14 @@ namespace Utilo.Addons.Notas
         public NoteEditor()
         {
             InitializeComponent();
+            // sem sombra; a lista de horários, que rola, é opaca
+            SemSombra.Vestir(DuePopup); SemSombra.Vestir(CalPopup); RenderKit.Opaco(TimePopup, 8);
             foreach (var (id, rgb, name) in NoteStream.Colors)
             {
                 var r = new RadioButton
                 {
                     Style = (Style)FindResource("ColorDot"), GroupName = "cor", Tag = id, ToolTip = name,
-                    Background = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb))
+                    Background = ThemeKit.Fixa(new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)))
                 };
                 r.Checked += (s, e) => _color = id;
                 Colors.Children.Add(r);

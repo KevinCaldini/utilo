@@ -28,11 +28,13 @@ namespace Utilo.Addons.Lembretes
         string _voice = "faber";
         readonly TimePicker _start = new(), _until = new();
         Action _confirmed;
+        readonly Button _engrenagem;
 
         public RemindersView(PanelWindow panel)
         {
             InitializeComponent();
             _panel = panel;
+            _engrenagem = PainelComConfiguracoes.Engrenagem(Topo, panel); _engrenagem.Margin = new Thickness(6, -4, 0, -4);
             PreviewKeyDown += OnKey;
             StartHost.Content = _start;
             UntilHost.Content = _until;
@@ -65,6 +67,7 @@ namespace Utilo.Addons.Lembretes
             BackButton.Visibility = showBack ? Visibility.Visible : Visibility.Collapsed;
             HeadIcon.Visibility = showBack ? Visibility.Collapsed : Visibility.Visible;
             NewButton.Visibility = page == "list" ? Visibility.Visible : Visibility.Collapsed;
+            _engrenagem.Visibility = page == "list" && Aparencia.Tem ? Visibility.Visible : Visibility.Collapsed;
             if (page == "list") Refresh();
             if (dir != 0) PanelWindow.PageIn(page == "edit" ? EditPage : ListPage, dir);
         }

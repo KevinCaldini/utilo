@@ -7,7 +7,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -86,6 +85,7 @@ namespace Utilo.Addons.Dispositivos
         public DeviceWindow(Salvo m)
         {
             M = m;
+            Tema.Propria(this);
             Title = "Prévia de Dispositivos";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -739,11 +739,10 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
 
             var bezelFill = new LinearGradientBrush(p.Bezel, p.Bezel2, 90); bezelFill.Freeze();
             var edge = new SolidColorBrush(p.Edge); edge.Freeze();
-            var shadow = new DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = Tema.Light ? 0.16 : 0.32 };
 
             if (L.A.Notebook)
             {
-                var lid = new Path { Data = RoundRect(L.Lid, L.OuterR, L.OuterR, 3, 3), Fill = bezelFill, Stroke = edge, StrokeThickness = 1, Effect = shadow };
+                var lid = new Path { Data = RoundRect(L.Lid, L.OuterR, L.OuterR, 3, 3), Fill = bezelFill, Stroke = edge, StrokeThickness = 1 };
                 dev.Children.Add(lid);
                 var bh = L.BaseR.Height;
                 dev.Children.Add(new Path { Data = RoundRect(L.BaseR, 1, 1, bh * 0.55, bh * 0.55), Fill = p.Base, Stroke = edge, StrokeThickness = 1 });
@@ -753,7 +752,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             else
             {
                 Side(dev, p);
-                dev.Children.Add(new Path { Data = new RectangleGeometry(new Rect(0, 0, L.Dw, L.Dh), L.OuterR, L.OuterR), Fill = bezelFill, Stroke = edge, StrokeThickness = 1, Effect = shadow });
+                dev.Children.Add(new Path { Data = new RectangleGeometry(new Rect(0, 0, L.Dw, L.Dh), L.OuterR, L.OuterR), Fill = bezelFill, Stroke = edge, StrokeThickness = 1 });
             }
             // a tela (fica atrás da página; aparece só nos recortes e antes de carregar)
             var sr = L.Screen;
@@ -784,7 +783,7 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
 
             _readout = new Border
             {
-                CornerRadius = new CornerRadius(12), Background = p.PillBg, BorderBrush = p.BtnLine, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12), Background = p.PillBg, Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 Padding = new Thickness(10, 3, 10, 4), Opacity = _drag == Drag.Resize ? 1 : 0, IsHitTestVisible = false,
                 Child = new TextBlock { Text = L.Leitura, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Foreground = p.PillFg }
             };
@@ -919,15 +918,14 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             };
             var b = new Border
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = p.BtnBg, BorderBrush = p.BtnLine, BorderThickness = new Thickness(1),
-                Child = t, ToolTip = tip, Cursor = cursor ?? (muted ? Cursors.Arrow : Cursors.Hand),
-                Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Direction = 270, Opacity = Tema.Light ? 0.10 : 0.25 }
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = p.BtnBg, Borda = Bordas.Janela, BorderThickness = new Thickness(1),
+                Child = t, ToolTip = tip, Cursor = cursor ?? (muted ? Cursors.Arrow : Cursors.Hand)
             };
             Canvas.SetLeft(b, cx - 17); Canvas.SetTop(b, cy - 17);
             if (!muted)
             {
                 b.MouseEnter += (_, __) => { b.BorderBrush = p.Hot; t.Foreground = p.Hot; };
-                b.MouseLeave += (_, __) => { if (_drag != Drag.Move || press == null) { b.BorderBrush = p.BtnLine; t.Foreground = p.BtnFg; } };
+                b.MouseLeave += (_, __) => { if (_drag != Drag.Move || press == null) { b.Borda = Bordas.Janela; t.Foreground = p.BtnFg; } };
                 bool down = false;
                 b.MouseLeftButtonDown += (_, e) => { e.Handled = true; down = true; press?.Invoke(); };
                 b.MouseLeftButtonUp += (_, e) => { if (down && click != null) { e.Handled = true; click(); } down = false; };

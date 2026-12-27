@@ -11,6 +11,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Utilo.Addons;
 using Forms = System.Windows.Forms;
 
 namespace Utilo
@@ -20,6 +21,18 @@ namespace Utilo
         const string FlyoutMutex = "Local\\Utilo.Flyout.5C1E";
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
+        // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
+        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs e RgbIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        sealed record Fixavel(string Id, string Arg, string Evento);
+        static readonly Fixavel[] Fixaveis =
+        {
+            new("sound", "--open-utilo-sound", "Local\\Utilo.Sound.Abrir.5C1E"),
+            new("faixas", "--open-utilo-faixas", "Local\\Utilo.Faixas.Abrir.5C1E"),
+            new("docs", "--open-utilo-docs", "Local\\Utilo.Docs.Abrir.5C1E"),
+            new("pdf", "--open-utilo-pdf", "Local\\Utilo.Pdf.Abrir.5C1E"),
+            new("fotos", "--open-utilo-fotos", "Local\\Utilo.Fotos.Abrir.5C1E"),
+            new("rgb", "--open-utilo-rgb", "Local\\Utilo.Rgb.Abrir.5C1E"),
+        };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -44,6 +57,9 @@ namespace Utilo
             // dicas (nome ao passar o mouse) aparecem em 0,3 s em todo o Utilo, não no segundo padrão do WPF
             System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
             System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(60));
+            // sombra zero (CLAUDE.md): nem na dica, nem no menu de Recortar e Colar que o WPF põe em toda caixa de texto
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ToolTip), System.Windows.Controls.ToolTip.OpenedEvent, new RoutedEventHandler((s, _) => Utilo.Addons.SemSombra.Menu((System.Windows.Media.Visual)s)));
+            Utilo.Addons.MenuDeContexto.VestirCaixasDeTexto();
             DispatcherUnhandledException += (s, ev) => { Log.Write("erro: " + ev.Exception); RenderRecovery.FalhaDeDesenho(ev.Exception); ev.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (s, ev) => { Log.Fatal("erro fatal: " + ev.ExceptionObject); Utilo.Addons.RegistroDisco.Descarregar(); };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { Log.Write("erro em tarefa: " + ev.Exception); ev.SetObserved(); };
@@ -54,6 +70,18 @@ namespace Utilo
             if (args.Count >= 1 && args[0] == "--limpar")
             {
                 Shutdown(Limpar.Executar(args.Skip(1).ToArray(), IsElevated));
+                return;
+            }
+            // ajudante dos nomes do microfone virtual ("CABLE Output" vira "Utilo Sound - Entrada"): troca e sai (sem janela)
+            if (args.Count >= 1 && args[0] == Utilo.Addons.NomesDoCabo.Argumento)
+            {
+                Shutdown(Utilo.Addons.NomesDoCabo.Executar(args.Count > 1 ? args[1] : ""));
+                return;
+            }
+            // ajudante que põe as duas pontas do HI-FI Cable em 48000 Hz: troca e sai (sem janela)
+            if (args.Count >= 1 && args[0] == Utilo.Addons.TaxaDoHiFi.Argumento)
+            {
+                Shutdown(Utilo.Addons.TaxaDoHiFi.Executar());
                 return;
             }
             RenderRecovery.Start();
@@ -81,19 +109,28 @@ namespace Utilo
             }
 
             bool fresh = args.Remove("--fresh");
-            bool tray = args.Remove("--tray") | args.Remove("--agent");
+            // --background: aberto pelo Windows no logon (Inicio.cs). Os outros são os nomes antigos e o comum para a mesma coisa
+            bool logon = args.Remove(Inicio.Argumento) | args.Remove("--minimized");
+            bool tray = args.Remove("--tray") | args.Remove("--agent") | logon;
             bool restart = args.Remove("--restart");
+            var fixavel = Fixaveis.FirstOrDefault(f => args.Remove(f.Arg));
             string page = null;
             int hi = args.IndexOf("--hub");
             if (hi >= 0) { if (hi + 1 < args.Count) { page = args[hi + 1]; args.RemoveAt(hi + 1); } args.RemoveAt(hi); }
             var paths = ReadPaths(args);
 
             // sem arquivos: é o Utilo de sempre, que fica na bandeja
-            if (paths.Count == 0) { RunResident(!tray, restart, page); return; }
+            if (paths.Count == 0) { RunResident(!tray && fixavel == null, restart, page, fixavel, logon); return; }
 
             // com arquivos (botão direito > Quem está usando?): painel só para isso
             _mutex = new Mutex(true, FlyoutMutex, out bool created);
             if (!created && !fresh && SendPaths(paths)) { Shutdown(); return; }
+
+            // este processo é só do painel: o tema vem do arquivo do Utilo, e a escolha feita aqui volta para ele
+            Config = Settings.Load();
+            ApplyTheme();
+            AddonTheme.Install();
+            Utilo.Addons.ThemeKit.AoEscolher((dona, tema) => { EscolherTema(dona, tema); Avisar(TemaEvent); });
 
             _vm = new FlyoutVM();
             _flyout = new FlyoutWindow(_vm, FlyoutMode.Scan);
@@ -216,8 +253,10 @@ namespace Utilo
         HubWindow _hub;
 
         public AddonHost Host => _host;
+        public bool HubVisible => _hub?.IsVisible == true;
+        public void RefreshHub() => _hub?.CatalogChanged();
 
-        void RunResident(bool showNow, bool restart, string page)
+        void RunResident(bool showNow, bool restart, string page, Fixavel fixavel, bool logon)
         {
             _mutex = new Mutex(true, ResidentMutex, out bool created);
             if (!created && restart)
@@ -228,69 +267,148 @@ namespace Utilo
             if (!created)
             {
                 // já está rodando: só pede para abrir a janela
-                if (showNow) try { using var ev = EventWaitHandle.OpenExisting(ShowEvent); ev.Set(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+                if (showNow) Pedir(ShowEvent);
+                if (fixavel != null) Pedir(fixavel.Evento);
                 Shutdown();
                 return;
             }
             Log.Write("Utilo " + VersionText + " na bandeja" + (IsElevated ? " (como administrador: extensões em pastas do usuário não são carregadas)" : ""));
             Config = Settings.Load();
+            _salvo = Config.Texto();
             // atalho padrão do menu rápido: Win + U (uma vez; quem já escolheu outro, ou tirou, fica como está)
             if (!Config.MenuHotkeyPadrao)
             {
                 Config.MenuHotkeyPadrao = true;
                 if (!Config.Hotkeys.ContainsKey(MenuHotkeyId)) { Config.Hotkeys[MenuHotkeyId] = "8:85"; Config.MenuHotkey = true; }
-                Config.Save();
             }
-            Addon.Housekeeping(Config);
-            Addon.Migrate(Config);
-            Config.Save();
-            EnsureStartup();
+
+            // primeiro o que a pessoa procura logo que entra no Windows: outro Utilo já consegue falar com este, o ícone
+            // aparece e os atalhos respondem. Tudo o que lê disco ou monta tela vem depois
+            Ouvir(ShowEvent, () => ShowHub(null));
+            Ouvir(TemaEvent, TemaDeFora);
+            _abrirDepois = fixavel?.Id;
+            foreach (var f in Fixaveis) Ouvir(f.Evento, () => AbrirFixavel(f.Id));
+            _host = new AddonHost();
+            CreateTray();
+            _hotkeys = new Hotkeys();
+            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
+            RegistrarAtalhos();
+            Log.Write($"bandeja e atalhos prontos em {DesdeQueAbriu()} ms");
+
             AddonTheme.Install();
             ApplyTheme();
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, __) => Dispatcher.BeginInvoke(new Action(ApplyTheme));
-
-            var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
-            new Thread(() => { while (show.WaitOne()) Dispatcher.BeginInvoke(new Action(() => ShowHub(null))); }) { IsBackground = true }.Start();
-
-            CreateTray();
-            SetupUpdates();
-            StartMemoryGuard();
-            _host = new AddonHost();
-            _hotkeys = new Hotkeys();
-            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
-            _watcher = new FileInUseWatcher();
-            _watcher.Detected += OnFileInUse;
+            LigarPontes();
             Addon.CatalogChanged += () => Dispatcher.BeginInvoke(new Action(() => _hub?.CatalogChanged()));
-            _ = StartAddonsAsync();
+            _ = StartAddonsAsync(logon);
 
             if (showNow) Dispatcher.BeginInvoke(new Action(() => ShowHub(page)), DispatcherPriority.ApplicationIdle);
         }
 
-        // extensões que ficaram de uma versão anterior do formato são trocadas antes de carregar
-        async System.Threading.Tasks.Task StartAddonsAsync()
+        string _salvo;
+
+        static long DesdeQueAbriu()
         {
-            // antes de carregar: a cópia do instalador de teste e o formato antigo (até a 1.1) trocam sozinhos
-            foreach (var a in Addon.All.Where(a => a.Installed && a.UpdateAvailable && !_host.IsLoaded(a.Id) && (a.LocalUpdate || a.InstalledStamp.StartsWith("v"))))
+            using var p = Process.GetCurrentProcess();
+            return (long)(DateTime.Now - p.StartTime).TotalMilliseconds;
+        }
+
+        const string TemaEvent = "Local\\Utilo.Tema.5C1E";
+
+        /// <summary>O tema foi escolhido no "Quem está usando?", que é outro processo e já o gravou.</summary>
+        void TemaDeFora()
+        {
+            Config.Theme = Settings.Load().Theme;
+            ApplyTheme();
+        }
+
+        static void Avisar(string evento)
+        {
+            if (!EventWaitHandle.TryOpenExisting(evento, out var aviso)) return;
+            using (aviso) aviso.Set();
+        }
+
+        void Ouvir(string evento, Action feito)
+        {
+            var aviso = new EventWaitHandle(false, EventResetMode.AutoReset, evento);
+            new Thread(() => { while (aviso.WaitOne()) Dispatcher.BeginInvoke(feito); }) { IsBackground = true, Name = evento }.Start();
+        }
+
+        async System.Threading.Tasks.Task StartAddonsAsync(bool logon)
+        {
+            try
             {
-                var err = await a.InstallAsync();
-                Log.Write("atualizar extensão " + a.Id + ": " + (err ?? "ok"));
+                await Addon.Housekeeping(Config);
+                Addon.Migrate(Config);
+                // antes de carregar: a cópia do instalador de teste e o formato antigo (até a 1.1) trocam sozinhos
+                foreach (var a in Addon.All.Where(a => a.Installed && a.UpdateAvailable && !_host.IsLoaded(a.Id) && (a.LocalUpdate || a.InstalledStamp.StartsWith("v"))).ToList())
+                {
+                    var err = await a.InstallAsync();
+                    Log.Write("atualizar extensão " + a.Id + ": " + (err ?? "ok"));
+                }
             }
+            catch (Exception ex) { Log.Write("preparar as extensões: " + ex); }
             Addon.Settling = false;
+            if (Config.Texto() != _salvo) Config.Save();
+            Inicio.Acertar(Config);
             _hub?.CatalogChanged();
-            ApplySettings();
-            await Addon.RefreshCatalogAsync();
+            if (_abrirDepois is { } id) { _abrirDepois = null; AbrirFixavel(id); }
+            try
+            {
+                await _host.SubirAsync(Config);
+                ApplySettings(); // o que foi instalado, ligado ou trocado enquanto elas entravam
+                Log.Write($"extensões no ar em {DesdeQueAbriu()} ms");
+                // o resto espera o Windows terminar de abrir
+                if (logon) await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(45));
+                StartMemoryGuard();
+                SetupUpdates();
+                await Addon.RefreshCatalogAsync();
+            }
+            catch (Exception ex) { Log.Write("abrir as extensões: " + ex); }
+        }
+
+        // ---------------- extensões fixadas na barra de tarefas (Utilo Sound e Utilo Faixas) ----------------
+
+        string _abrirDepois;
+
+        /// <summary>Abre (ou traz para a frente) a janela da extensão. Com o Utilo ainda trocando os arquivos delas, abre assim que terminar.</summary>
+        void AbrirFixavel(string id)
+        {
+            // removida, ou de fora por segurança: a janela do Utilo mostra o que houve
+            if (Addon.Find(id) is not { } a || !LaunchAddon(a)) ShowHub("meusapps");
+        }
+
+        /// <summary>O Utilo já está aberto: passa o pedido (e o direito de vir para a frente) e sai.</summary>
+        static void Pedir(string evento)
+        {
+            AllowSetForegroundWindow(-1);
+            // ele pode ter acabado de começar: o aviso só existe alguns instantes depois
+            try
+            {
+                for (int i = 0; i < 40; i++, Thread.Sleep(100))
+                    if (EventWaitHandle.TryOpenExisting(evento, out var ev)) { using (ev) ev.Set(); return; }
+                Log.Write(evento + ": o Utilo aberto não respondeu");
+            }
+            catch (UnauthorizedAccessException ex) { global::Utilo.Addons.Falha.Registrar(ex); }   // aberto como administrador
         }
 
         /// <summary>Salva e aplica tudo. Devolve as extensões cujo atalho o Windows recusou.</summary>
         public List<string> ApplySettings()
         {
             Config.Save();
-            EnsureStartup();
+            Inicio.Acertar(Config);
             _host.Apply(Config);
             NotifyBlocked();
+            var failed = RegistrarAtalhos();
+            if (_watcher == null) { _watcher = new FileInUseWatcher(); _watcher.Detected += OnFileInUse; }
+            _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
+            return failed;
+        }
+
+        List<string> RegistrarAtalhos()
+        {
             var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
-            _watcher.Enabled = Config.AvisoArquivoEmUso && !IsElevated;
             return failed;
         }
 
@@ -313,16 +431,19 @@ namespace Utilo
         public void ApplyTheme()
         {
             Utilo.Addons.ThemeKit.Choice = Config.Theme ?? "auto";
+            foreach (var (dona, tema) in Config.TemasDasJanelas) Utilo.Addons.ThemeKit.Por(dona, tema);
             bool light = Utilo.Addons.ThemeKit.Light;
+            if (_light != light) Bordas.Aplicar(light);     // antes das janelas: elas já se refazem com as bordas do tema novo
             AddonTheme.Refresh();
             if (_light == light) return;
             bool first = _light == null;
             _light = light;
             if (first && !light) return; // o XAML já vem nas cores do escuro
+            Dispatcher.BeginInvoke(new Action(() => _avisoNovo?.Pintar()), DispatcherPriority.Background);     // com os recursos já trocados
             try
             {
                 var dict = Utilo.Addons.ThemeKit.Load(typeof(App).Assembly, "HubTheme.xaml.txt");
-                if (dict != null) { Resources.MergedDictionaries.Clear(); Resources.MergedDictionaries.Add(dict); }
+                if (dict != null) Resources.MergedDictionaries[0] = dict;
             }
             catch (Exception ex) { Log.Write("tema: " + ex.Message); }
             if (_hub == null) return;
@@ -336,6 +457,18 @@ namespace Utilo
             }
             catch (Exception ex) { Log.Write("tema (janela): " + ex.Message); }
             old.Dispose();
+        }
+
+        /// <summary>
+        /// O tema das janelas de uma extensão. Igual ao do Utilo é o mesmo que não ter um próprio: ela volta a acompanhar o dele.
+        /// </summary>
+        public void EscolherTema(string dona, string tema)
+        {
+            if (dona == Utilo.Addons.ThemeKit.Dona) Config.Theme = tema;
+            else if (tema == (Config.Theme ?? "auto")) { Config.TemasDasJanelas.Remove(dona); Utilo.Addons.ThemeKit.Por(dona, null); }
+            else Config.TemasDasJanelas[dona] = tema;
+            Config.Save();
+            ApplyTheme();
         }
 
         public void ShowHub(string page)
@@ -396,8 +529,12 @@ namespace Utilo
         public bool LaunchAddon(Addon a)
         {
             if (!a.Installed) return false;
+            // logo depois de abrir, com os arquivos das extensões ainda sendo trocados: abre assim que terminar
+            if (Addon.Settling) { _abrirDepois = a.Id; return true; }
             if (Config.Paused.Remove(a.Id)) ApplySettings();
-            return _host.Launch(a);
+            if (_host.Launch(a)) return true;
+            NotifyBlocked();
+            return false;
         }
 
         /// <summary>Instala pela Loja e já deixa rodando.</summary>
@@ -408,7 +545,7 @@ namespace Utilo
                 // removida nesta sessão e instalada de novo: a DLL ainda está aqui, só volta a rodar
                 a.Removed = false;
                 Config.PendingRemoval.Remove(a.Id);
-                if (a.UpdateAvailable) { var e = await a.InstallAsync(staged: true); if (e != null) return e; }
+                if (a.UpdateAvailable) { var e = await a.UpdateAsync(staged: true); if (e != null) return e; }
                 ApplySettings();
                 return null;
             }
@@ -424,7 +561,7 @@ namespace Utilo
         public async System.Threading.Tasks.Task<string> UpdateAddon(Addon a)
         {
             bool loaded = _host.IsLoaded(a.Id);
-            var err = await a.InstallAsync(staged: loaded);
+            var err = await a.UpdateAsync(staged: loaded);
             if (err != null) return err;
             if (loaded) Restart("meusapps");
             else ApplySettings();
@@ -467,46 +604,92 @@ namespace Utilo
             _attached.AttachTo(dialog, paths);
         }
 
-        /// <summary>Liga ou desliga o "Iniciar com o Windows" conforme a configuração.</summary>
-        public static void EnsureStartup()
-        {
-            try
-            {
-                using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-                if ((Config ?? Settings.Load()).StartWithWindows) k.SetValue("Utilo", $"\"{Environment.ProcessPath}\" --tray");
-                else k.DeleteValue("Utilo", false);
-            }
-            catch (Exception ex) { Log.Write("run key: " + ex.Message); }
-        }
-
         // ---------------- atualizações (pelos lançamentos do GitHub, igual ao Vitals) ----------------
 
-        bool _updateBalloon;
         DispatcherTimer _updateTimer;
+        AvisoDeAtualizacao _avisoNovo;
+        int _semInternet;
 
         void SetupUpdates()
         {
             var cur = Updater.CurrentText;
-            var st = Settings.Load();
-            if (st.LastRunVersion != cur)
+            if (Config.LastRunVersion != cur)
             {
-                bool before = st.LastRunVersion != null;
-                st.LastRunVersion = cur;
-                st.Save();
+                bool before = Config.LastRunVersion != null;
+                Config.LastRunVersion = cur;
+                Config.Save();
                 if (before)
-                    Dispatcher.BeginInvoke(new Action(() => Balloon($"Utilo atualizado para a versão {cur}", "Veja o que mudou em Notas de atualização.", false)), DispatcherPriority.ApplicationIdle);
+                    Dispatcher.BeginInvoke(new Action(() => Balloon($"Utilo atualizado para a versão {cur}", "Veja o que mudou em Notas de atualização.")), DispatcherPriority.ApplicationIdle);
             }
-            Updater.UpdateReady += info => Dispatcher.BeginInvoke(new Action(() =>
+            Updater.UpdateReady += info => Dispatcher.BeginInvoke(new Action(() => _hub?.RefreshUpdates()));
+            // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _updateTimer.Tick += async (s, e) =>
             {
-                _hub?.RefreshUpdates();
-                Balloon($"Utilo {info.Version} está pronto", "Clique aqui para atualizar. Leva poucos segundos e o Utilo abre de novo sozinho.", true);
-            }));
+                _updateTimer.Interval = TimeSpan.FromHours(1);
+                if (!Config.AutoUpdate) return;
+                await ProcurarVersao();
+                await AutoUpdateAddonsAsync();
+            };
+            _updateTimer.Start();
+            // extensão em uso que já baixou a versão nova: troca quando ninguém estiver mexendo no PC
+            _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _quietTimer.Tick += (s, e) => TryQuietRestart();
+            _quietTimer.Start();
+        }
+
+        async System.Threading.Tasks.Task ProcurarVersao()
+        {
+            var (r, info) = await Updater.CheckAsync();
+            // o PC acabou de ligar e a rede ainda não entrou: tenta de novo logo, sem esperar a hora cheia
+            if (r == Updater.Result.Offline) { if (_semInternet++ < 5) { _updateTimer.Stop(); _updateTimer.Interval = TimeSpan.FromMinutes(2); _updateTimer.Start(); } return; }
+            _semInternet = 0;
+            if (r != Updater.Result.Found) return;
+            _hub?.RefreshUpdates();
+            if (Config.VersaoAdiada == info.Version.ToString() && DateTime.UtcNow - Config.AdiadaEm < TimeSpan.FromDays(1))
+            {
+                await Updater.DownloadAsync(info);      // "Instalar depois": o que faltou baixar (sem internet, PC desligado no meio) termina agora
+                return;
+            }
+            Avisar(info);
+        }
+
+        void Avisar(UpdateInfo info)
+        {
+            if (_avisoNovo != null) return;
+            _avisoNovo = new AvisoDeAtualizacao(info, AtualizarAsync, () => Adiar(info));
+            _avisoNovo.Closed += (_, __) => _avisoNovo = null;
+            _avisoNovo.Pedir();
+        }
+
+        /// <summary>"Instalar depois": baixa e confere em segundo plano. Quando a pessoa mandar atualizar, o instalador já está pronto.</summary>
+        void Adiar(UpdateInfo info)
+        {
+            Config.VersaoAdiada = info.Version.ToString(); Config.AdiadaEm = DateTime.UtcNow; Config.Save();
+            _ = Updater.DownloadAsync(info);
+        }
+
+        /// <summary>
+        /// Baixa se ainda não baixou, confere o SHA-256 e abre o instalador, que fecha o Utilo e abre de novo no fim. Devolve null quando deu certo (o
+        /// Utilo já está fechando) ou o que dizer à pessoa.
+        /// </summary>
+        public async System.Threading.Tasks.Task<string> AtualizarAsync(UpdateInfo info, IProgress<double> andamento)
+        {
+            if (await Updater.DownloadAsync(info, andamento) && InstallUpdate()) return null;
+            return Updater.Erro ?? "A atualização foi cancelada.";
+        }
+
+        /// <summary>O que as extensões pedem ao Utilo, e o clique nas notificações.</summary>
+        void LigarPontes()
+        {
             // as extensões (Lembretes) avisam pela notificação do Windows saindo do ícone do Utilo
             AppDomain.CurrentDomain.SetData("Utilo.Notificar", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                Balloon(t, m, false);
+                Balloon(t, m);
                 _balloonClick = click;
             }))));
+            // a engrenagem de cada janela escolhe o tema dela
+            ThemeKit.AoEscolher(EscolherTema);
             // as extensões avisam quando soltaram algo grande (a Tela de Descanso ao sumir): a memória volta ao Windows
             AppDomain.CurrentDomain.SetData("Utilo.Aliviar", new Action(() => Dispatcher.BeginInvoke(new Action(Memoria.Aliviar), DispatcherPriority.ApplicationIdle)));
             // as extensões pedem a tela completa delas dentro do Utilo (a engrenagem do painel)
@@ -517,33 +700,30 @@ namespace Utilo
                 ShowHub("meusapps");
                 _hub?.ShowConfig(a);
             }))));
+            // o Utilo Sound pede a tela que instala os drivers da VB-Audio
+            AppDomain.CurrentDomain.SetData("Utilo.PrepararSom", new Action(() => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ShowHub("meusapps");
+                _hub?.PrepararSom(false);
+            }))));
+            // o Utilo RGB precisa abrir com o Windows para um efeito continuar: sem valor só lê; com valor, a pessoa ligou ou desligou lá
+            AppDomain.CurrentDomain.SetData("Utilo.InicioComWindows", new Func<bool?, bool>(quer =>
+            {
+                if (quer is { } sim && sim != Config.StartWithWindows) { Config.StartWithWindows = sim; ApplySettings(); Inicio.Acertar(Config, pelaPessoa: true); }
+                return Config.StartWithWindows;
+            }));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                Balloon(t, m, false, true);
+                Balloon(t, m, true);
                 _balloonClick = click;
             }))));
             _tray.BalloonClicked += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 var click = _balloonClick; _balloonClick = null;
                 if (click != null) { try { click(); } catch (Exception ex) { Log.Write("notificação: " + ex.Message); } }
-                else if (_updateBalloon) { if (!InstallUpdate() && Updater.Erro != null) Balloon("O Utilo não foi atualizado", Updater.Erro, false); }
                 else ShowHub(null);
             }));
-            // primeira verificação alguns segundos depois de abrir, depois a cada 1 hora, em segundo plano
-            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-            _updateTimer.Tick += async (s, e) =>
-            {
-                _updateTimer.Interval = TimeSpan.FromHours(1);
-                if (!Config.AutoUpdate) return;
-                if (Updater.Ready == null) await Updater.BackgroundCheckAsync();
-                await AutoUpdateAddonsAsync();
-            };
-            _updateTimer.Start();
-            // extensão em uso que já baixou a versão nova: troca quando ninguém estiver mexendo no PC
-            _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            _quietTimer.Tick += (s, e) => TryQuietRestart();
-            _quietTimer.Start();
         }
 
         // extensões instaladas com versão nova: as que não estão carregadas trocam na hora,
@@ -556,7 +736,7 @@ namespace Utilo
                 bool changed = false;
                 foreach (var a in Addon.All.Where(a => a.UpdateAvailable).ToList())
                 {
-                    var err = await a.InstallAsync(staged: _host.IsLoaded(a.Id));
+                    var err = await a.UpdateAsync(staged: _host.IsLoaded(a.Id));
                     Log.Write("atualizar extensão " + a.Id + " sozinho: " + (err ?? "ok"));
                     changed |= err == null;
                 }
@@ -580,7 +760,7 @@ namespace Utilo
                 if (!Config.AutoUpdate || !Addon.All.Any(a => a.Staged)) return;
                 if (IdleTime() < TimeSpan.FromMinutes(5)) return;
                 if (Windows.Cast<Window>().Any(w => w.IsVisible && w.ActualWidth > 1 && w.Left > -10000)) return;
-                if (SHQueryUserNotificationState(out int q) == 0 && (q == 2 || q == 3 || q == 4)) return;
+                if (!TelaCheia.Livre()) return;
                 Log.Write("reabrindo sozinho para trocar extensões: " + string.Join(", ", Addon.All.Where(a => a.Staged).Select(a => a.Id)));
                 _quietTimer.Stop();
                 Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart --tray") { UseShellExecute = false });
@@ -599,11 +779,9 @@ namespace Utilo
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
-        [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
 
-        void Balloon(string title, string text, bool update, bool silent = false)
+        void Balloon(string title, string text, bool silent = false)
         {
-            _updateBalloon = update;
             _balloonClick = null;
             try { _tray?.ShowBalloon(title, text, silent); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
         }
@@ -662,7 +840,7 @@ namespace Utilo
         {
             try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _hotkeys?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            try { _watcher.Enabled = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            try { if (_watcher != null) _watcher.Enabled = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (_tray != null) { _tray.Dispose(); _tray = null; }
             Shutdown();
         }

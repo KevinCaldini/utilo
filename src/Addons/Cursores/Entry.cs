@@ -115,7 +115,7 @@ namespace Utilo.Addons.Cursores
             if (_panel != null) return;
             _panel = new PanelWindow { Title = "Cursores" };
             _view = new CursorView(_panel);
-            _panel.Body = _view;
+            _panel.Body = new PainelComConfiguracoes(_panel, _view);
             _panel.Hidden += Settings.Flush;
         }
 

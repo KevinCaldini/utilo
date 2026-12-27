@@ -14,6 +14,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
 using System.Windows.Threading;
+using Utilo.Addons;
 using Path = System.Windows.Shapes.Path;
 
 namespace Utilo
@@ -60,7 +61,7 @@ namespace Utilo
             FontFamily = Ui.Font; FontSize = 13; Foreground = Ui.B("#F2F2F2");
             UseLayoutRounding = true; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch { }
+            try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/utilo.ico")); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
 
             _frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
@@ -106,7 +107,7 @@ namespace Utilo
             _nav.Child = navDock;
             body.Children.Add(_nav);
 
-            var content = new Border { CornerRadius = new CornerRadius(8, 0, 0, 0), Background = Ui.B("#4C3A3A3A"), BorderBrush = Ui.B("#12FFFFFF"), BorderThickness = new Thickness(1, 1, 0, 0), ClipToBounds = true };
+            var content = new Border { CornerRadius = new CornerRadius(8, 0, 0, 0), Background = Ui.B("#4C3A3A3A"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1, 1, 0, 0), ClipToBounds = true };
             Grid.SetColumn(content, 1);
             var stack = new Grid();
             stack.Children.Add(_host);
@@ -115,7 +116,7 @@ namespace Utilo
             _overlay.Children.Add(_dim);
             _panel.HorizontalAlignment = HorizontalAlignment.Right;
             _panel.Background = Ui.B("#F2272727");
-            _panel.BorderBrush = Ui.B("#1CFFFFFF");
+            _panel.Borda = Bordas.Janela;
             _panel.BorderThickness = new Thickness(1, 0, 0, 0);
             _panel.RenderTransform = new TranslateTransform();
             _panel.Child = _panelHost;
@@ -165,7 +166,7 @@ namespace Utilo
             ShowActivated = true;
             Show();
             Activate();
-            Topmost = true; Topmost = false;
+            Utilo.Addons.RenderKit.Frente(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         }
 
         /// <summary>Troca de tema com o Utilo aberto: a janela nova aparece no lugar da antiga sem roubar o foco
@@ -200,12 +201,12 @@ namespace Utilo
         /// <summary>Janela à vista (nem escondida nem minimizada): só assim os vídeos tocam.</summary>
         internal bool VideosAtivos => IsVisible && WindowState != WindowState.Minimized;
 
-        /// <summary>Pausa os vídeos da tela atual ou continua os que ainda estão nela.</summary>
+        /// <summary>Fecha os vídeos da tela atual (memória e decodificador voltam na hora) ou abre de novo os que ainda estão nela.</summary>
         void AtualizarVideos()
         {
             bool tocar = VideosAtivos;
             foreach (var v in new[] { _expandVideo, _cfgVideo })
-                if (tocar) v?.Play(); else v?.Pause();
+                if (tocar) v?.Tocar(); else v?.Soltar();
             _carrossel?.Ativar(tocar);
         }
 
@@ -303,7 +304,7 @@ namespace Utilo
             var pins = App.Config.Pinned.Select(Addon.Find).Where(a => a != null && a.Installed && _app.Host.CanLaunch(a)).ToList();   // só quem tem tela própria (o Scroll Suave vive só em Meus Apps)
             if (pins.Count > 0)
             {
-                _navPins.Children.Add(new Border { Height = 1, Background = Ui.B("#1AFFFFFF"), Margin = new Thickness(16, 10, 16, 8) });
+                _navPins.Children.Add(new Border { Height = 1, Risco = Bordas.Divisor, Margin = new Thickness(16, 10, 16, 8) });
                 foreach (var a in pins)
                 {
                     var b = NavButton(null, a, a.Title, a.Id, false);
@@ -411,7 +412,7 @@ namespace Utilo
             var old = _view;
             _view = view;
             _host.Children.Add(view);
-            if (!VideosAtivos) _cfgVideo?.Pause(); // tela montada com a janela minimizada
+            if (!VideosAtivos) _cfgVideo?.Soltar(); // tela montada com a janela minimizada
             if (!animate || old == null)
             {
                 if (old != null) _host.Children.Remove(old);
@@ -534,9 +535,16 @@ namespace Utilo
             return g;
         }
 
-        // ---------------- diálogo de confirmação dentro da janela ----------------
+        // ---------------- diálogo dentro da janela ----------------
 
-        void Confirm(string title, string text, string action, Action yes)
+        void Confirm(string title, string text, string action, Action yes) =>
+            Dialogo(title, Texto(text), 400, Ui.Button(action, null, "danger", (_, __) => { CloseDialog(); yes(); }), Ui.Button("Cancelar", null, null, (_, __) => CloseDialog()));
+
+        /// <summary>O corpo de um diálogo: começa com o texto; quem chama pode pôr mais embaixo.</summary>
+        static StackPanel Texto(string text) => new() { Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#C8C8C8") } } };
+
+        /// <summary>O diálogo do Utilo: título, corpo e dois botões iguais no rodapé. Clicar fora ou Esc fecha.</summary>
+        void Dialogo(string title, FrameworkElement corpo, double largura, Button esquerda, Button direita)
         {
             _dialogLayer.Children.Clear();
             var dim = new Border { Background = new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)) };
@@ -544,23 +552,20 @@ namespace Utilo
             _dialogLayer.Children.Add(dim);
             var sp = new StackPanel { Margin = new Thickness(24, 22, 24, 0) };
             sp.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
-            var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#C8C8C8"), Margin = new Thickness(0, 10, 0, 22) };
-            sp.Children.Add(t);
+            corpo.Margin = new Thickness(0, 10, 0, 22);
+            sp.Children.Add(corpo);
             var foot = new Grid { Background = Ui.B("#202020"), Margin = new Thickness(0) };
             foot.ColumnDefinitions.Add(new ColumnDefinition());
             foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
             foot.ColumnDefinitions.Add(new ColumnDefinition());
-            var ok = Ui.Button(action, null, "danger", (_, __) => { CloseDialog(); yes(); });
-            var no = Ui.Button("Cancelar", null, null, (_, __) => CloseDialog());
-            Grid.SetColumn(no, 2);
-            foot.Children.Add(ok); foot.Children.Add(no);
-            var footer = new Border { Background = Ui.B("#202020"), Padding = new Thickness(24, 18, 24, 20), CornerRadius = new CornerRadius(0, 0, 8, 8), BorderBrush = Ui.B("#14FFFFFF"), BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
+            Grid.SetColumn(direita, 2);
+            foot.Children.Add(esquerda); foot.Children.Add(direita);
+            var footer = new Border { Background = Ui.B("#202020"), Padding = new Thickness(24, 18, 24, 20), CornerRadius = new CornerRadius(0, 0, 8, 8), Borda = Bordas.Divisor, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot };
             var card = new Border
             {
-                Width = 400, CornerRadius = new CornerRadius(8), Background = Ui.B("#2B2B2B"), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
+                Width = largura, CornerRadius = new CornerRadius(8), Background = Ui.B("#2B2B2B"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Child = new StackPanel { Children = { sp, footer } },
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 6, Opacity = 0.45 }
+                Child = new StackPanel { Children = { sp, footer } }
             };
             _dialogLayer.Children.Add(card);
             _dialogLayer.Visibility = Visibility.Visible;
@@ -598,8 +603,8 @@ namespace Utilo
         {
             var b = new Border
             {
-                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(6), Padding = new Thickness(14, 9, 14, 10),
-                BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1),
+                Background = Ui.B("#2B2B2B"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 9, 14, 10),
+                Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20),
                 Child = new TextBlock { Text = text, FontSize = 12.5 }, IsHitTestVisible = false
             };

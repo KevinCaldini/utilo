@@ -42,7 +42,7 @@ namespace Utilo.Addons.Animacoes
             if (_panel != null) return;
             _panel = new PanelWindow { Title = "Animações" };
             _view = new AnimView(_panel);
-            _panel.Body = _view;
+            _panel.Body = new PainelComConfiguracoes(_panel, _view);
             _panel.Hidden += Settings.Flush;
         }
 

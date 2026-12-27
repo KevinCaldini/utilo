@@ -15,6 +15,7 @@ namespace Utilo.Addons.Moldura
         {
             InitializeComponent();
             _panel = panel;
+            PainelComConfiguracoes.Engrenagem(Topo, panel);
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; GoBack(); } };
         }
 
@@ -57,10 +58,10 @@ namespace Utilo.Addons.Moldura
             static string T(int v) => v == 0 ? "Sem borda" : v + " px";
             TopText.Text = T(c.Top); BottomText.Text = T(c.Bottom); LeftText.Text = T(c.Left); RightText.Text = T(c.Right);
             bool sides = c.LinkSides;
-            ThickRow.Visibility = sides ? Visibility.Visible : Visibility.Collapsed;
+            ThickSlider.Visibility = ThickText.Visibility = sides ? Visibility.Visible : Visibility.Collapsed;
             SideBox.Visibility = sides ? Visibility.Collapsed : Visibility.Visible;
             bool linked = c.LinkCorners;
-            RadiusRow.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
+            RadiusSlider.Visibility = RadiusText.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
             CornerBox.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
             // encolher as maximizadas só faz sentido quando a moldura fica por cima delas
             FitCard.Visibility = c.OverWindows ? Visibility.Visible : Visibility.Collapsed;

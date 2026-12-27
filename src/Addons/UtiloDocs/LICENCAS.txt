@@ -1,0 +1,13 @@
+Utilo Docs: programas de terceiros
+
+No pacote da extensão, sem alterações
+- OpenCV 4.14.0, da OpenCV Foundation e colaboradores. Licença Apache 2.0. https://github.com/opencv/opencv
+- OpenCvSharp 4.14.0 (OpenCvSharp.dll e OpenCvSharpExtern.dll, versão "slim"), de shimat. Licença Apache 2.0. https://github.com/shimat/opencvsharp
+- Open XML SDK 3.5.1 (DocumentFormat.OpenXml), da Microsoft e da .NET Foundation. Licença MIT. https://github.com/dotnet/Open-XML-SDK
+- C#/WinRT (WinRT.Runtime e Microsoft.Windows.SDK.NET), da Microsoft. Licença MIT. https://github.com/microsoft/CsWinRT
+
+Do próprio Windows, nada vai no pacote
+- A leitura de texto (Windows.Media.Ocr), a abertura de PDFs (Windows.Data.Pdf) e a cifra das assinaturas (DPAPI).
+
+Licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Licença MIT: https://opensource.org/license/mit

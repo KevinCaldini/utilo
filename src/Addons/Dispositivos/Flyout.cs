@@ -5,7 +5,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 
 namespace Utilo.Addons.Dispositivos
 {
@@ -19,14 +18,17 @@ namespace Utilo.Addons.Dispositivos
         readonly Border _card = new();
         readonly TranslateTransform _move = new();
         Opcoes _opts;
+        ResourceDictionary _estilos;
         TextBlock _title;
         IntPtr _h;
         bool _hiding;
+        const double Sobe = 12;     // o espaço embaixo em que o painel entra
 
         public Flyout(DeviceWindow d)
         {
             _d = d;
             Title = "Opções do aparelho";
+            Tema.Propria(this);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -51,17 +53,16 @@ namespace Utilo.Addons.Dispositivos
 
         public void Reconstruir()
         {
-            Resources.MergedDictionaries.Clear();
-            Resources.MergedDictionaries.Add(Tema.Estilos());
+            Resources.MergedDictionaries.Remove(_estilos);      // só eles: as bordas no tema daqui também moram aí
+            Resources.MergedDictionaries.Add(_estilos = Tema.Estilos());
             Foreground = Tema.B("#F2F2F2");
             _card.Width = 312;
-            _card.Margin = new Thickness(18);
+            _card.Margin = new Thickness(0, 0, 0, Sobe);
             _card.Padding = new Thickness(16, 12, 16, 14);
             _card.CornerRadius = new CornerRadius(8);
             _card.Background = Tema.B("#F72C2C2C", "#FAF9F9F9");
-            _card.BorderBrush = Tema.B("#1FFFFFFF", "#14000000");
+            _card.Borda = Bordas.Janela;
             _card.BorderThickness = new Thickness(1);
-            _card.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = Tema.Light ? 0.14 : 0.3 };
 
             var sp = new StackPanel();
             var head = new Grid { Margin = new Thickness(0, 0, 0, 6) };
@@ -73,6 +74,10 @@ namespace Utilo.Addons.Dispositivos
             sp.Children.Add(head);
             _opts = new Opcoes(_d.M, true);
             sp.Children.Add(_opts);
+            sp.Children.Add(Ui.Divider());
+            var tema = Ui.OptionRow("\uE790", "Tema", null, out var temaHost);
+            temaHost.Child = Ui.Segment(ThemeKit.Temas, Tema.Escolha, Tema.AoClicar, 28);
+            sp.Children.Add(tema);
             _card.Child = sp;
         }
 
@@ -99,7 +104,7 @@ namespace Utilo.Addons.Dispositivos
             Activate();
             // sobe um pouquinho e aparece, como os menus do Windows 11
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            _move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+            _move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Sobe, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
         }
 
@@ -123,11 +128,11 @@ namespace Utilo.Addons.Dispositivos
             var gear = _d.GearPx();
             var mon = Native.MonitorAt(gear.X, gear.Y);
             double k = mon.Scale;
-            double w = ActualWidth * k, h = ActualHeight * k, gap = 6 * k;
+            double w = ActualWidth * k, h = ActualHeight * k, gap = 24 * k;
             double x = dev.Right + gap;
             if (x + w > mon.Work.R) x = dev.Left - gap - w;
             if (x < mon.Work.L) x = Math.Max(mon.Work.L, Math.Min(gear.X - w / 2, mon.Work.R - w));
-            double y = gear.Y + 30 * k - h;
+            double y = gear.Y + (12 + Sobe) * k - h;
             y = Math.Clamp(y, mon.Work.T, Math.Max(mon.Work.T, mon.Work.B - h));
             Native.SetWindowPos(_h, IntPtr.Zero, (int)Math.Round(x), (int)Math.Round(y), 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         }

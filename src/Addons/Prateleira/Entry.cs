@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -10,7 +9,8 @@ namespace Utilo.Addons.Prateleira
 {
     /// <summary>
     /// Complemento "Prateleira": chacoalhe o mouse arrastando um arquivo e uma prateleira flutuante aparece
-    /// para guardar arquivos, prints, links e textos para depois. Ctrl + Shift + Espaço abre e minimiza.
+    /// para guardar arquivos, prints, links e textos para depois. Não tem atalho de fábrica: quem quiser um
+    /// define o seu em "Atalho para abrir", na tela dela no Utilo, e ele abre e minimiza.
     /// O que fica esquecido some sozinho depois de alguns dias.
     /// </summary>
     public static class Entry
@@ -23,7 +23,6 @@ namespace Utilo.Addons.Prateleira
         static MouseShake _shake;
         static ShelfWindow _win;
         static HandleWindow _handle;
-        static HwndSource _hotkeyWnd;
         static DispatcherTimer _purge;
         static FileSystemWatcher _prints;
         static PanelWindow _panel;
@@ -31,8 +30,6 @@ namespace Utilo.Addons.Prateleira
         static State _state = State.Hidden;
         static State _beforeShake;
         static bool _shakeSession;
-
-        const int HotkeyId = 0x5052;
 
         public static void Start(string dir)
         {
@@ -55,16 +52,6 @@ namespace Utilo.Addons.Prateleira
             }
             catch (Exception ex) { Shell.Log("chacoalho: " + ex); }
 
-            // Ctrl + Shift + Espaço
-            try
-            {
-                _hotkeyWnd = new HwndSource(new HwndSourceParameters("Utilo.Prateleira.Atalho") { ParentWindow = new IntPtr(-3) /*HWND_MESSAGE*/ });
-                _hotkeyWnd.AddHook(HotkeyProc);
-                if (!RegisterHotKey(_hotkeyWnd.Handle, HotkeyId, 0x2 | 0x4 | 0x4000 /*CTRL|SHIFT|NOREPEAT*/, 0x20))
-                    Shell.Log("Ctrl + Shift + Espaço já está em uso por outro programa");
-            }
-            catch (Exception ex) { Shell.Log("atalho: " + ex); }
-
             _purge = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
             _purge.Tick += (s, e) => { Store.Purge(Settings.ForgetDays); _win?.Refresh(); };
             _purge.Start();
@@ -79,7 +66,6 @@ namespace Utilo.Addons.Prateleira
             try { _mouseThread?.Invoke(() => _shake?.Dispose()); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             _mouseThread?.Dispose();
             _mouseThread = null; _shake = null;
-            if (_hotkeyWnd != null) { UnregisterHotKey(_hotkeyWnd.Handle, HotkeyId); _hotkeyWnd.Dispose(); _hotkeyWnd = null; }
             _prints?.Dispose(); _prints = null;
             SavePosition();
             var w = _win; var hw = _handle; var pn = _panel;
@@ -92,8 +78,15 @@ namespace Utilo.Addons.Prateleira
             _state = State.Hidden;
         }
 
-        /// <summary>Acionado pela janela do Utilo (Meus Apps, favorito ou atalho): abre a prateleira.</summary>
-        public static void Launch() => OpenShelf();
+        /// <summary>
+        /// Acionado pelo Utilo (Meus Apps, favorito, menu rápido ou o atalho que a pessoa definiu): abre a prateleira.
+        /// Com ela já aberta e em foco, minimiza: assim o mesmo atalho abre e guarda.
+        /// </summary>
+        public static void Launch()
+        {
+            if (_state == State.Open && _win != null && _win.IsVisible && _win.IsActive) Minimize();
+            else OpenShelf();
+        }
 
         /// <summary>Opções da extensão (Meus Apps > três pontinhos > Mais opções): sobe da barra de tarefas.</summary>
         public static void Options()
@@ -175,7 +168,7 @@ namespace Utilo.Addons.Prateleira
             if (Settings.MinimizeTo == "barra")
             {
                 Win().SetTaskbarMode(true);
-                _win.WindowState = WindowState.Minimized;
+                _win.Minimizar();
                 _state = State.Minimized;
             }
             else
@@ -248,19 +241,6 @@ namespace Utilo.Addons.Prateleira
             t.Start();
         }
 
-        // ---------------- Ctrl + Shift + Espaço ----------------
-
-        static IntPtr HotkeyProc(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
-        {
-            if (msg == 0x0312 /*WM_HOTKEY*/ && w.ToInt32() == HotkeyId)
-            {
-                handled = true;
-                if (_state == State.Open && _win != null && _win.IsVisible && _win.IsActive) Minimize();
-                else OpenShelf();
-            }
-            return IntPtr.Zero;
-        }
-
         // ---------------- configurações ----------------
 
         internal static void ApplySettings()
@@ -322,8 +302,6 @@ namespace Utilo.Addons.Prateleira
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
         }
 
-        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
-        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
     }
 

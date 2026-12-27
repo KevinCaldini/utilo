@@ -1,0 +1,14 @@
+Utilo PDF: programas de terceiros
+
+No pacote da extensão, sem alterações
+- PDFium 162.0.8230 (pdfium.dll), do Google e da Foxit. Licenças BSD de 3 cláusulas e Apache 2.0. https://pdfium.googlesource.com/pdfium
+  Compilado por bblanchon/pdfium-binaries. Licença MIT. https://github.com/bblanchon/pdfium-binaries
+- PDFsharp 6.2.4 (PdfSharp.dll, PdfSharp.System.dll e PdfSharp.Shared.dll), da empira Software GmbH. Licença MIT. https://github.com/empira/PDFsharp
+- Microsoft.Extensions.Logging.Abstractions e Microsoft.Extensions.DependencyInjection.Abstractions, da Microsoft e da .NET Foundation. Licença MIT. https://github.com/dotnet/runtime
+
+Do próprio Windows, nada vai no pacote
+- A cifra das assinaturas e dos rascunhos (DPAPI) e as fontes da tela. As fontes do PDF são as 14 padrão do formato, que todo leitor já tem.
+
+Licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Licença BSD de 3 cláusulas: https://opensource.org/license/bsd-3-clause
+Licença MIT: https://opensource.org/license/mit

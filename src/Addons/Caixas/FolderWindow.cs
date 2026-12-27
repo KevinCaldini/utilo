@@ -119,11 +119,10 @@ namespace Utilo.Addons.Caixas
             ShowInTaskbar = false; ShowActivated = false; Title = box.Name;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground = Brushes.White;
             WindowStartupLocation = WindowStartupLocation.Manual; UseLayoutRounding = true;
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             _hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)), Opacity = 0, IsHitTestVisible = false };
-            _tile = new Border { BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = true,
-                Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 1.5, Direction = 270, Opacity = 0.22 } };
+            _tile = new Border { BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = true };
             _label = new TextBlock
             {
                 FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -141,6 +140,9 @@ namespace Utilo.Addons.Caixas
             _root.Children.Add(_halo);
             _root.Children.Add(_label);
             _root.Background = Brushes.Transparent;
+            // na área de trabalho a cor é a da pasta e o nome é branco com sombra, como nos ícones do Windows, nos dois temas
+            _root.Tag = "cor-fixa";
+            TextElement.SetForeground(_root, Brushes.White);
             Content = _root;
 
             _tile.MouseEnter += (_, __) => _hover.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
@@ -257,7 +259,7 @@ namespace Utilo.Addons.Caixas
             double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
             byte a = lum > 0.8 ? (byte)0x2A : lum < 0.25 ? (byte)0x70 : (byte)0x5C;
             _tile.Background = new LinearGradientBrush(Color.FromArgb((byte)Math.Min(255, a + 0x10), c.R, c.G, c.B), Color.FromArgb(a, c.R, c.G, c.B), 90);
-            _tile.BorderBrush = new LinearGradientBrush(Color.FromArgb(0x48, 255, 255, 255), Color.FromArgb(0x16, 255, 255, 255), 90);
+            _tile.BorderBrush = new LinearGradientBrush(Color.FromArgb(0x2C, 255, 255, 255), Color.FromArgb(0x12, 255, 255, 255), 90);
             _label.Text = _halo.Text = Box.Name;
             _label.Visibility = _halo.Visibility = Box.HideName ? Visibility.Hidden : Visibility.Visible;
             Title = Box.Name;
@@ -460,19 +462,19 @@ namespace Utilo.Addons.Caixas
 
         void ItemMenu(FrameworkElement anchor, string path)
         {
-            Menus.Show(anchor, FontFamily, new()
+            MenuDeContexto.Abrir(anchor, new MenuDeContexto.Item[]
             {
-                ("", "Abrir", () => Open(path)),
-                ("", "Mostrar no Explorador", () => Process.Start("explorer.exe", "/select,\"" + path + "\"")),
-                ("", "Tirar da pasta", () => { Files.MoveInto(path, _desk); Reload(); }),
-                ("", "Excluir", () => { Files.Recycle(path); Reload(); })
+                new("", "Abrir", () => Open(path)),
+                new("", "Mostrar no Explorador", () => Process.Start("explorer.exe", "/select,\"" + path + "\"")),
+                new("", "Tirar da pasta", () => { Files.MoveInto(path, _desk); Reload(); }),
+                new("", "Excluir", () => { Files.Recycle(path); Reload(); })
             });
         }
 
         /// <summary>Botão direito na pasta: tamanho, cor, nome e excluir, no padrão do menu do Windows 11.</summary>
         void OptionsMenu()
         {
-            var pop = new Popup { PlacementTarget = _tile, Placement = PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade };
+            var pop = SemSombra.Vestir(new Popup { PlacementTarget = _tile, Placement = PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade });
             var list = new StackPanel { Margin = new Thickness(4), MinWidth = 236 };
             list.Children.Add(new TextBlock { Text = "Tamanho", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(10, 6, 0, 6) });
             var sizes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 6) };
@@ -481,9 +483,9 @@ namespace Utilo.Addons.Caixas
                 bool on = sz == N;
                 var chip = new Border
                 {
-                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
                     Background = new SolidColorBrush(on ? Color.FromArgb(0x30, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x10, 255, 255, 255)),
-                    BorderBrush = new SolidColorBrush(on ? Color.FromArgb(0x90, Accent.R, Accent.G, Accent.B) : Color.FromArgb(0x18, 255, 255, 255)), BorderThickness = new Thickness(1),
+                    Borda = on ? Bordas.Escolhida : Bordas.Cartao, BorderThickness = new Thickness(1),
                     Child = new TextBlock { Text = sz + " × " + sz, FontSize = 13, Foreground = Brushes.White }
                 };
                 int v = sz;
@@ -494,17 +496,19 @@ namespace Utilo.Addons.Caixas
             list.Children.Add(Sep());
             list.Children.Add(new TextBlock { Text = "Cor", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xA8)), Margin = new Thickness(10, 4, 0, 6) });
             var colors = new WrapPanel { Margin = new Thickness(10, 0, 6, 6), MaxWidth = 230 };
+            static void Escolher(Border o) { o.Borda = Bordas.Escolhida; o.BorderThickness = new Thickness(2); }
             foreach (var (hex, name) in Palette)
             {
                 var c = Parse(hex);
-                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
-                    BorderThickness = new Thickness(2), BorderBrush = string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase) ? new SolidColorBrush(Accent) : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)) };
+                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = ThemeKit.Fixa(new SolidColorBrush(c)), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = name,
+                    BorderThickness = new Thickness(1) };
+                if (string.Equals(hex, Box.Color, StringComparison.OrdinalIgnoreCase)) Escolher(dot); else dot.Borda = Bordas.Destaque;
                 var h = hex;
                 dot.MouseLeftButtonUp += (_, __) =>
                 {
                     Box.Color = h; Entry.Changed(Box); Paint();
-                    foreach (Border o in colors.Children) o.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255));
-                    dot.BorderBrush = new SolidColorBrush(Accent);
+                    foreach (Border o in colors.Children) { o.Borda = Bordas.Destaque; o.BorderThickness = new Thickness(1); }
+                    Escolher(dot);
                 };
                 colors.Children.Add(dot);
             }
@@ -526,8 +530,7 @@ namespace Utilo.Addons.Caixas
             var box = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2C)), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), Child = list, Margin = new Thickness(8),
-                Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 }
+                Borda = Bordas.Janela, Child = list
             };
             TextElement.SetFontFamily(box, FontFamily);
             pop.Child = box;
@@ -545,17 +548,17 @@ namespace Utilo.Addons.Caixas
             Entry.Evict();
         }
 
-        static Border Sep() => new() { Height = 1, Margin = new Thickness(4), Background = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)) };
+        static Border Sep() => new() { Height = 1, Margin = new Thickness(4), Risco = Bordas.Divisor };
 
         static Border MenuRow(string glyph, string text, Action act)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)) });
             row.Children.Add(new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White });
-            var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = bg, Cursor = Cursors.Hand };
-            b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x14, 255, 255, 255);
-            b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
+            var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var sobre = new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255));
+            b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, sobre);
+            b.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Brushes.Transparent);
             if (act != null) b.MouseLeftButtonUp += (_, __) => { try { act(); } catch (Exception ex) { Shell.Log("menu: " + ex.Message); } };
             return b;
         }
@@ -621,13 +624,17 @@ namespace Utilo.Addons.Caixas
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false; Topmost = true; Title = box.Name; FontFamily = owner.FontFamily; Foreground = Brushes.White; UseLayoutRounding = true;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch { }
+            try { Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Utilo.Caixas;component/Theme.xaml") }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
 
             var head = new DockPanel { Height = HeadH, Margin = new Thickness(Pad + 4, 0, Pad, 0) };
             var glyph = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
             var c = FolderWindow.Parse(box.Color);
             double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
             glyph.Foreground = lum < 0.25 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)) : new SolidColorBrush(c);
+            var engrenagem = Aparencia.Icone();
+            engrenagem.Margin = new Thickness(8, 0, -2, 0);
+            DockPanel.SetDock(engrenagem, Dock.Right);
+            head.Children.Add(engrenagem);
             head.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { glyph, new TextBlock { Text = box.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, _count } });
             _sv = new ScrollViewer { Content = _grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
             _sv.SetResourceReference(StyleProperty, "OverlayScroll");
@@ -641,9 +648,9 @@ namespace Utilo.Addons.Caixas
             _tint = Color.FromRgb(M(0x2E, c.R), M(0x2E, c.G), M(0x2E, c.B));
             _panel = new Border
             {
-                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2C, 255, 255, 255)),
-                BorderThickness = new Thickness(1), Child = body, RenderTransform = _slide, Opacity = 0
+                CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B)), Child = body, RenderTransform = _slide, Opacity = 0
             };
+            SemMoldura.Riscar(_panel);
             Content = _panel;
             Opacity = 0; // só aparece depois de posicionado (sem piscar no lugar errado)
             SmoothWheel.Attach(this);
@@ -656,9 +663,8 @@ namespace Utilo.Addons.Caixas
             {
                 var h = new WindowInteropHelper(this).Handle;
                 HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Colors.Transparent;
-                int v = 2; DwmSetWindowAttribute(h, 33, ref v, 4); // cantos arredondados do Windows 11
-                v = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(h, 34, ref v, 4);
-                Glass(h);
+                Vidro.Vestir(this, _panel, Color.FromArgb(0xC4, _tint.R, _tint.G, _tint.B), _tint);
+                SemSombra.Painel(this, Tokens.Cantos);
                 Position();
             };
             Fill();
@@ -720,27 +726,6 @@ namespace Utilo.Addons.Caixas
             Activate();
         }
 
-        /// <summary>Desfoque atrás do painel que continua mesmo sem foco (o mesmo do Lumo).</summary>
-        static void Glass(IntPtr h)
-        {
-            var accent = new AccentPolicy { State = 4 /*ACRYLICBLURBEHIND*/, Flags = 2, Gradient = 0x01000000 };
-            int size = Marshal.SizeOf(accent);
-            var ptr = Marshal.AllocHGlobal(size);
-            try
-            {
-                Marshal.StructureToPtr(accent, ptr, false);
-                var data = new WinCompData { Attribute = 19, Data = ptr, Size = size };
-                SetWindowCompositionAttribute(h, ref data);
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
-            finally { Marshal.FreeHGlobal(ptr); }
-        }
-
-        [StructLayout(LayoutKind.Sequential)] struct AccentPolicy { public int State, Flags; public uint Gradient; public int Animation; }
-        [StructLayout(LayoutKind.Sequential)] struct WinCompData { public int Attribute; public IntPtr Data; public int Size; }
-        [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref WinCompData d);
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
-
         public void Retract()
         {
             if (_closing) return;
@@ -762,7 +747,7 @@ namespace Utilo.Addons.Caixas
             var name = Store.Display(path);
             var text = new TextBlock { Text = name, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32, Margin = new Thickness(4, 0, 4, 0) };
             var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(6), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
+            var b = new Border { Child = new StackPanel { Children = { img, text } }, CornerRadius = new CornerRadius(8), Background = bg, Margin = new Thickness(2), ToolTip = name, Cursor = Cursors.Hand };
             b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x16, 255, 255, 255);
             b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
             b.MouseLeftButtonDown += (_, e) => { _dragStart = e.GetPosition(this); _dragPath = path; bg.Color = Color.FromArgb(0x30, 0x4C, 0xC2, 0xFF); };
@@ -787,12 +772,12 @@ namespace Utilo.Addons.Caixas
             b.MouseRightButtonUp += (_, e) =>
             {
                 e.Handled = true;
-                Menus.Show(b, FontFamily, new()
+                MenuDeContexto.Abrir(b, new MenuDeContexto.Item[]
                 {
-                    ("", "Abrir", () => { FolderWindow.Open(path); Retract(); }),
-                    ("", "Mostrar no Explorador", () => { Process.Start("explorer.exe", "/select,\"" + path + "\""); Retract(); }),
-                    ("", "Tirar da pasta", () => Files.MoveInto(path, _desk)),
-                    ("", "Excluir", () => Files.Recycle(path))
+                    new("", "Abrir", () => { FolderWindow.Open(path); Retract(); }),
+                    new("", "Mostrar no Explorador", () => { Process.Start("explorer.exe", "/select,\"" + path + "\""); Retract(); }),
+                    new("", "Tirar da pasta", () => Files.MoveInto(path, _desk)),
+                    new("", "Excluir", () => Files.Recycle(path))
                 });
             };
             return b;
@@ -832,38 +817,6 @@ namespace Utilo.Addons.Caixas
 
         static bool Same(string a, string b) => string.Equals(a?.TrimEnd('\\'), b?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
         static bool SameVolume(string f, string folder) => string.Equals(Path.GetPathRoot(f), Path.GetPathRoot(folder), StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>Menu do botão direito no padrão do Windows 11.</summary>
-    static class Menus
-    {
-        public static void Show(FrameworkElement anchor, FontFamily font, List<(string glyph, string text, Action act)> items)
-        {
-            var list = new StackPanel { Margin = new Thickness(4) };
-            var pop = new Popup { PlacementTarget = anchor, Placement = PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade };
-            foreach (var (glyph, text, act) in items)
-            {
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Width = 18, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)) });
-                row.Children.Add(new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(10, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White });
-                var bg = new SolidColorBrush(Colors.Transparent);
-                var b = new Border { Child = row, Padding = new Thickness(10, 7, 24, 7), CornerRadius = new CornerRadius(4), Background = bg, Cursor = Cursors.Hand };
-                b.MouseEnter += (_, __) => bg.Color = Color.FromArgb(0x14, 255, 255, 255);
-                b.MouseLeave += (_, __) => bg.Color = Colors.Transparent;
-                var a = act;
-                b.MouseLeftButtonUp += (_, __) => { pop.IsOpen = false; try { a(); } catch (Exception ex) { Shell.Log("menu: " + ex.Message); } };
-                list.Children.Add(b);
-            }
-            var box = new Border
-            {
-                Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2C)), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), Child = list, Margin = new Thickness(8),
-                Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 }
-            };
-            TextElement.SetFontFamily(box, font);
-            pop.Child = box;
-            pop.IsOpen = true;
-        }
     }
 
     /// <summary>Prende a janela à área de trabalho: some do Windows + D e fica atrás dos programas.</summary>

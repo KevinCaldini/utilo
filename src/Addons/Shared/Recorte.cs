@@ -14,7 +14,7 @@ namespace Utilo.Addons
     /// Agora a área visível é um retângulo arredondado que acompanha o conteúdo de verdade:
     /// - nas laterais, recua a mesma margem que a página do conteúdo usa (lida do <c>Margin</c>/<c>Padding</c> dele);
     /// - embaixo, recua essa mesma medida (respiro igual ao das laterais);
-    /// - os cantos têm o raio dos cartões (Tokens.Raio, 6), então o cartão que passa da borda some numa curva,
+    /// - os cantos têm o raio dos cartões (Tokens.Raio, 8), então o cartão que passa da borda some numa curva,
     ///   e o último cartão, no fim da rolagem, para exatamente no recorte, com o mesmo respiro das laterais.
     /// O recorte é refeito a cada mudança de tamanho (nada fixo) e a margem de baixo do conteúdo é ajustada sozinha para o
     /// fim da rolagem cair no recorte, sem que cada tela precise lembrar disso.
@@ -23,10 +23,18 @@ namespace Utilo.Addons
     {
         public static readonly DependencyProperty RaioProperty =
             DependencyProperty.Register(nameof(Raio), typeof(double), typeof(RecorteArredondado),
-                new FrameworkPropertyMetadata(6.0 /* Tokens.Raio */, FrameworkPropertyMetadataOptions.AffectsArrange));
+                new FrameworkPropertyMetadata(8.0 /* Tokens.Raio */, FrameworkPropertyMetadataOptions.AffectsArrange));
 
         /// <summary>Raio dos cantos da área visível (o dos cartões).</summary>
         public double Raio { get => (double)GetValue(RaioProperty); set => SetValue(RaioProperty, value); }
+
+        /// <summary>
+        /// Posto na página que rola: a margem de cima dela também é respiro de dentro. O que rola some numa curva a essa distância da borda de cima, como já
+        /// acontece embaixo, em vez de encostar no cabeçalho.
+        /// </summary>
+        public static readonly DependencyProperty EmCimaProperty = DependencyProperty.RegisterAttached("EmCima", typeof(bool), typeof(RecorteArredondado), new PropertyMetadata(false));
+        public static bool GetEmCima(DependencyObject o) => (bool)o.GetValue(EmCimaProperty);
+        public static void SetEmCima(DependencyObject o, bool v) => o.SetValue(EmCimaProperty, v);
 
         Size _tam;
         Thickness _recuo = new(-1);
@@ -85,14 +93,14 @@ namespace Utilo.Addons
             return 0;
         }
 
-        /// <summary>Recuo da área visível: laterais e embaixo iguais à margem da página; em cima, nenhum.</summary>
+        /// <summary>Recuo da área visível: laterais e embaixo iguais à margem da página; em cima, só com <see cref="EmCimaProperty"/>.</summary>
         Thickness Recuo()
         {
             var c = Conteudo();
             double l = Lado(c, out bool pad);
             if (l <= 0) return new Thickness(0);
             double r = pad ? ((Border)c).Padding.Right : c.Margin.Right;
-            return new Thickness(l, 0, Math.Max(0, r), l);
+            return new Thickness(l, GetEmCima(c) ? Math.Max(0, pad ? ((Border)c).Padding.Top : c.Margin.Top) : 0, Math.Max(0, r), l);
         }
 
         /// <summary>

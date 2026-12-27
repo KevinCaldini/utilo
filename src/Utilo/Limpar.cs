@@ -80,13 +80,11 @@ namespace Utilo
                 Shell.Log("cursores de antes de volta");
             });
             Passo("menu Novo", Sistema, NewMenu.Unregister);
+            // sem o Utilo, os cabos voltam a ter os nomes da VB-Audio e a CABLE In 16ch volta a aparecer (em outro processo: veja NomesDoCabo)
+            Passo("cabos da VB-Audio", 0, () => Shell.Log("cabos da VB-Audio: " + Task.Run(() => NomesDoCabo.Pedir(NomesDoCabo.Pedido.Originais, false, CancellationToken.None)).GetAwaiter().GetResult()));
             foreach (var chave in new[] { @"Software\Classes\*\shell\UtiloNota", @"Software\Classes\Directory\shell\UtiloNota", @"Software\Utilo" })
                 Passo(chave, Sistema, () => Registry.CurrentUser.DeleteSubKeyTree(chave, false));
-            Passo("iniciar com o Windows", Sistema, () =>
-            {
-                using var k = Registry.CurrentUser.OpenSubKey(App.RunKey, true);
-                k?.DeleteValue("Utilo", false);
-            });
+            Passo("iniciar com o Windows", Sistema, Inicio.Desfazer);
             Shell.Log("terminou com o código " + codigo);
             return codigo;
         }

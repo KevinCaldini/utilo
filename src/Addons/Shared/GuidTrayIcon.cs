@@ -23,6 +23,8 @@ namespace Utilo.Addons
         IntPtr _hIcon;
         string _tip;
         DateTime _dblAt = DateTime.MinValue;
+        System.Windows.Threading.DispatcherTimer _espera;
+        (string Titulo, string Texto, bool Mudo)? _aviso;
 
         public event Action<int> Clicked; // 0 esquerdo, 1 meio, 2 direito
         public event Action BalloonClicked;
@@ -30,7 +32,7 @@ namespace Utilo.Addons
         /// <summary>Aviso do Windows saindo do ícone (vira uma notificação no Windows 11).</summary>
         public void ShowBalloon(string title, string text, bool silent = false)
         {
-            if (!_added) return;
+            if (!_added) { _aviso = (title, text, silent); return; } // logo no logon: sai quando o ícone entrar
             var d = Data();
             d.uFlags |= 0x10; // NIF_INFO
             d.szInfoTitle = title.Length > 63 ? title[..63] : title;
@@ -50,7 +52,8 @@ namespace Utilo.Addons
         {
             if (icon != null) _hIcon = icon.Handle;
             if (tip != null) _tip = tip.Length > 120 ? tip[..120] : tip;
-            if (!_added) Add(); else Modify();
+            // esperando a barra de tarefas: quem tenta é o relógio, para não pedir mais vezes que o combinado
+            if (_added) Modify(); else if (_espera?.IsEnabled != true) Add();
         }
 
         NOTIFYICONDATA Data()
@@ -70,8 +73,25 @@ namespace Utilo.Addons
             return d;
         }
 
+        /// <summary>
+        /// No logon o Utilo costuma chegar antes da barra de tarefas (ou com ela ocupada): tenta de novo em 0,2 s, espaçando
+        /// até 15 s. O aviso TaskbarCreated do Explorer chama na hora, se vier antes.
+        /// </summary>
+        void Esperar()
+        {
+            if (_espera == null)
+            {
+                _espera = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+                _espera.Tick += (_, __) => { _espera.Stop(); if (!_added) Add(); };
+            }
+            else _espera.Interval = TimeSpan.FromMilliseconds(Math.Min(15000, _espera.Interval.TotalMilliseconds * 1.5));
+            _espera.Start();
+        }
+
         void Add()
         {
+            _useGuid = true;
+            if (FindWindow("Shell_TrayWnd", null) == IntPtr.Zero) { Esperar(); return; }
             var d = Data();
             bool ok = Shell_NotifyIcon(NIM_ADD, ref d);
             if (!ok && _useGuid)
@@ -81,11 +101,13 @@ namespace Utilo.Addons
                 ok = Shell_NotifyIcon(NIM_ADD, ref d);
                 if (!ok) { _useGuid = false; d = Data(); ok = Shell_NotifyIcon(NIM_ADD, ref d); }
             }
-            if (!ok) { Shell.Log("ícone " + _tipHint + ": NIM_ADD falhou"); return; }
+            if (!ok) { if (_espera == null) Shell.Log("ícone " + _tipHint + ": a barra de tarefas ainda não aceitou, tentando de novo"); Esperar(); return; }
+            _espera?.Stop(); _espera = null;
             _added = true;
             d.uTimeoutOrVersion = 4; // NOTIFYICON_VERSION_4
             Shell_NotifyIcon(NIM_SETVERSION, ref d);
             PromoteOnce();
+            if (_aviso is { } a) { _aviso = null; ShowBalloon(a.Titulo, a.Texto, a.Mudo); }
         }
 
         void Modify()
@@ -161,6 +183,7 @@ namespace Utilo.Addons
 
         public void Dispose()
         {
+            _espera?.Stop();
             if (_added) { var d = Data(); Shell_NotifyIcon(NIM_DELETE, ref d); _added = false; }
             DestroyHandle();
         }
@@ -181,6 +204,7 @@ namespace Utilo.Addons
             public int dwInfoFlags; public Guid guidItem; public IntPtr hBalloonIcon;
         }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool Shell_NotifyIcon(int msg, ref NOTIFYICONDATA d);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string name);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
     }
 }

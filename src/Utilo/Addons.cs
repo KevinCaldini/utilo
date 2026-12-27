@@ -45,14 +45,21 @@ namespace Utilo
         public bool NavExpanded { get; set; }
         /// <summary>Aparecer junto do aviso "Arquivo em Uso" do Windows.</summary>
         public bool AvisoArquivoEmUso { get; set; } = true;
-        /// <summary>Procura, baixa e avisa sozinho quando tem versão nova no GitHub.</summary>
+        /// <summary>Procura sozinho, em segundo plano, e pergunta quando tem versão nova no GitHub.</summary>
         public bool AutoUpdate { get; set; } = true;
+        /// <summary>"Instalar depois": a versão e quando (UTC). O aviso dela só volta um dia depois.</summary>
+        public string VersaoAdiada { get; set; }
+        public DateTime AdiadaEm { get; set; }
         /// <summary>Abre junto com o Windows (fica na setinha dos ícones ocultos).</summary>
         public bool StartWithWindows { get; set; } = true;
+        /// <summary>Com o Windows, por uma tarefa de logon em vez da chave Run (veja Inicio.cs).</summary>
+        public bool InicioRapido { get; set; } = true;
         /// <summary>Última versão que rodou: para avisar "Utilo atualizado".</summary>
         public string LastRunVersion { get; set; }
         /// <summary>Tema: "auto" (segue o Windows), "claro" ou "escuro".</summary>
         public string Theme { get; set; } = "auto";
+        /// <summary>O tema próprio de cada extensão, pelo nome do assembly ("Utilo.Notas"). Quem não está aqui segue o <see cref="Theme"/>.</summary>
+        public Dictionary<string, string> TemasDasJanelas { get; set; } = new();
         /// <summary>Tamanho da janela principal escolhido à mão (DIPs) e a versão desse formato (2: depois do tamanho novo padrão).</summary>
         public double HubW { get; set; }
         public double HubH { get; set; }
@@ -71,10 +78,13 @@ namespace Utilo
         {
             try
             {
-                global::Utilo.Addons.Disk.WriteAtomic(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                global::Utilo.Addons.Disk.WriteAtomic(FilePath, Texto());
             }
             catch (Exception ex) { Log.Write("config: " + ex.Message); }
         }
+
+        /// <summary>O que vai para o arquivo (também serve para saber se algo mudou).</summary>
+        public string Texto() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
     }
 
     /// <summary>
@@ -150,8 +160,8 @@ namespace Utilo
             return list;
         }
 
-        /// <summary>Lê o catálogo mais novo (do instalador de teste ou do GitHub). Sem internet, fica o embutido.</summary>
-        public static async Task RefreshCatalogAsync()
+        /// <summary>Lê o catálogo mais novo (do instalador de teste ou do GitHub). Sem internet, fica o embutido e devolve false.</summary>
+        public static async Task<bool> RefreshCatalogAsync()
         {
             string json = null;
             try { if (File.Exists(LocalCatalog)) json = File.ReadAllText(LocalCatalog); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
@@ -166,18 +176,19 @@ namespace Utilo
                 }
                 catch (Exception ex) { Log.Write("catálogo: " + ex.Message); }
             }
-            if (json == null) return;
+            if (json == null) return false;
             try
             {
                 var fresh = Parse(json);
-                if (fresh.Count == 0) return;
+                if (fresh.Count == 0) return false;
                 // extensões que sumiram do catálogo mas estão instaladas continuam aparecendo
                 foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) fresh.Add(old);
                 foreach (var f in fresh) f.Removed = All.FirstOrDefault(o => o.Id == f.Id)?.Removed ?? false;
                 All = fresh;
                 CatalogChanged?.Invoke();
+                return true;
             }
-            catch (Exception ex) { Log.Write("catálogo inválido: " + ex.Message); }
+            catch (Exception ex) { Log.Write("catálogo inválido: " + ex.Message); return false; }
         }
 
         // ---------------- arquivos ----------------
@@ -186,6 +197,8 @@ namespace Utilo
         public string Dir => Path.Combine(Root, Id);
         string StagingDir => Dir + ".novo";
         public string DllPath => Path.Combine(Dir, Assembly);
+        /// <summary>Tem tela para vestir: as que só acrescentam algo ao Windows (rolagem, colar) não têm tema a escolher.</summary>
+        public bool TemJanela => Id is not ("scrollsuave" or "colar" or "colagem");
         public bool OnDisk => File.Exists(DllPath);
         public bool Installed => OnDisk && !Removed;
         /// <summary>Versão nova já baixada, esperando o Utilo reabrir para trocar.</summary>
@@ -270,6 +283,19 @@ namespace Utilo
             }
         }
 
+        static readonly System.Threading.SemaphoreSlim _umaPorVez = new(1, 1);
+
+        /// <summary>
+        /// Troca pela versão nova, uma extensão por vez: a procura de hora em hora e os botões podem pedir a mesma juntos,
+        /// e dois downloads gravando na mesma pasta estragariam o pacote. Quem chega depois encontra pronto.
+        /// </summary>
+        public async Task<string> UpdateAsync(bool staged)
+        {
+            await _umaPorVez.WaitAsync();
+            try { return UpdateAvailable ? await InstallAsync(staged) : null; }
+            finally { _umaPorVez.Release(); }
+        }
+
         /// <summary>
         /// Baixa e instala. Primeiro a cópia do instalador de teste; senão o GitHub (versão da extensão e, se não achar,
         /// o arquivo do último lançamento). staged: a DLL está em uso, então fica em uma pasta ao lado até o Utilo reabrir.
@@ -289,7 +315,7 @@ namespace Utilo
                 bool mismatch = false;
                 if (File.Exists(LocalZip))
                 {
-                    pacote = Integridade.AbrirConferido(LocalZip, Sha256);
+                    pacote = await Task.Run(() => Integridade.AbrirConferido(LocalZip, Sha256));
                     if (pacote == null) { mismatch = true; Log.Write("pacote " + LocalZip + ": arquivo diferente do esperado"); }
                 }
                 else
@@ -307,7 +333,7 @@ namespace Utilo
                             using var resp = await http.GetAsync(u);
                             if (!resp.IsSuccessStatusCode) { Log.Write($"download {u}: HTTP {(int)resp.StatusCode}"); continue; }
                             await using (var fs = File.Create(tmp)) await resp.Content.CopyToAsync(fs);
-                            pacote = Integridade.AbrirConferido(tmp, Sha256);
+                            pacote = await Task.Run(() => Integridade.AbrirConferido(tmp, Sha256));
                             if (pacote != null) break;
                             mismatch = true;
                             Log.Write("download " + u + ": arquivo diferente do esperado");
@@ -470,44 +496,52 @@ namespace Utilo
 
         static readonly string[] Retired = { "print", "camadas", "pastasbarra" };
 
-        /// <summary>Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas.</summary>
-        public static void Housekeeping(Settings st)
+        /// <summary>
+        /// Antes de carregar qualquer DLL: troca as versões baixadas e apaga as removidas. O disco fica fora da linha da
+        /// interface; as configurações só são mexidas nela.
+        /// </summary>
+        public static async Task Housekeeping(Settings st)
         {
             try
             {
                 if (!Directory.Exists(Root)) return;
-                // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
-                RestoreDesktopFromLayers();
-                RestoreTaskbarFromFolders();
-                ResetFoldersTap();
-                foreach (var id in Retired)
-                {
-                    if (!st.PendingRemoval.Contains(id) && Directory.Exists(Path.Combine(Root, id))) st.PendingRemoval.Add(id);
-                    st.Pinned.Remove(id); st.Hotkeys.Remove(id); st.Paused.Remove(id);
-                }
-                foreach (var id in st.PendingRemoval.ToList())
-                {
-                    try { var d = Path.Combine(Root, id); if (Directory.Exists(d)) Directory.Delete(d, true); st.PendingRemoval.Remove(id); }
-                    catch (Exception ex) { Log.Write("remover " + id + ": " + ex.Message); }
-                }
-                foreach (var staged in Directory.GetDirectories(Root, "*.novo"))
-                {
-                    var dir = staged.Substring(0, staged.Length - 5);
-                    // o Utilo anterior pode estar terminando de fechar: tenta algumas vezes
-                    for (int i = 0; i < 6; i++)
-                    {
-                        try
-                        {
-                            if (Directory.Exists(dir)) Directory.Delete(dir, true);
-                            Directory.Move(staged, dir);
-                            Log.Write("extensão atualizada: " + Path.GetFileName(dir));
-                            break;
-                        }
-                        catch (Exception ex) { if (i == 5) Log.Write("trocar " + dir + ": " + ex.Message); else System.Threading.Thread.Sleep(400); }
-                    }
-                }
+                foreach (var id in Retired) { st.Pinned.Remove(id); st.Hotkeys.Remove(id); st.Paused.Remove(id); }
+                var apagar = st.PendingRemoval.Union(Retired).ToList();
+                foreach (var id in await Task.Run(() => Arrumar(apagar))) st.PendingRemoval.Remove(id);
             }
             catch (Exception ex) { Log.Write("arrumar extensões: " + ex.Message); }
+        }
+
+        /// <summary>Devolve as que não têm mais nada no disco.</summary>
+        static List<string> Arrumar(List<string> apagar)
+        {
+            // extensões que saíram do Utilo de vez (o Windows já faz o mesmo): somem do PC na próxima abertura
+            RestoreDesktopFromLayers();
+            RestoreTaskbarFromFolders();
+            ResetFoldersTap();
+            var foram = new List<string>();
+            foreach (var id in apagar)
+            {
+                try { var d = Path.Combine(Root, id); if (Directory.Exists(d)) Directory.Delete(d, true); foram.Add(id); }
+                catch (Exception ex) { Log.Write("remover " + id + ": " + ex.Message); }
+            }
+            foreach (var staged in Directory.GetDirectories(Root, "*.novo"))
+            {
+                var dir = staged.Substring(0, staged.Length - 5);
+                // o Utilo anterior pode estar terminando de fechar: tenta algumas vezes
+                for (int i = 0; i < 6; i++)
+                {
+                    try
+                    {
+                        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                        Directory.Move(staged, dir);
+                        Log.Write("extensão atualizada: " + Path.GetFileName(dir));
+                        break;
+                    }
+                    catch (Exception ex) { if (i == 5) Log.Write("trocar " + dir + ": " + ex.Message); else System.Threading.Thread.Sleep(400); }
+                }
+            }
+            return foram;
         }
 
         /// <summary>Até a 1.1 havia um botão de ligar/desligar por complemento: o que estava desligado vira pausado.</summary>
@@ -517,7 +551,6 @@ namespace Utilo
             foreach (var a in All)
                 if (a.OnDisk && !st.Enabled.Contains(a.Id) && !st.Paused.Contains(a.Id)) st.Paused.Add(a.Id);
             st.Enabled = null;
-            st.Save();
         }
     }
 
@@ -541,13 +574,13 @@ namespace Utilo
         /// Como administrador, nada de DLL de pasta onde o usuário grava: qualquer programa sem permissão poderia trocá-la
         /// e ganhar a do Utilo. Fora isso, só recusa a DLL que mudou desde a instalação.
         /// </summary>
-        bool Allowed(Addon a)
+        bool Allowed(Addon a, Func<bool?> confere = null)
         {
             string why = null;
             if (App.IsElevated && !Integridade.PastaProtegida(a.DllPath)) why = BlockedElevated;
             else
             {
-                var same = Integridade.ListaConfere(a.Dir, a.Assembly);
+                var same = confere != null ? confere() : Integridade.ListaConfere(a.Dir, a.Assembly);
                 if (same == false) why = BlockedChanged;
                 else if (same == null) Log.Write("extensão " + a.Id + ": instalada antes de existir a lista de hashes, carregada sem conferir");
             }
@@ -557,23 +590,69 @@ namespace Utilo
             return false;
         }
 
+        /// <summary>Só a tela, sem nada rodando por trás: a DLL entra na memória quando a pessoa abre (veja <see cref="Running"/>).</summary>
+        static readonly HashSet<string> Dormentes = new() { "faixas", "docs", "pdf", "fotos", "pip", "contagotas" };
+        /// <summary>As do teclado, as primeiras a fazer falta: não dependem da barra de tarefas.</summary>
+        static readonly string[] DoTeclado = { "colagem", "colar", "historico", "copia", "espiar", "atalhos" };
+
+        bool _subindo;
+
+        static bool Quer(Addon a, Settings st) => a.Installed && !st.Paused.Contains(a.Id);
+
         public void Apply(Settings st)
         {
             foreach (var a in Addon.All)
             {
-                bool want = a.Installed && !st.Paused.Contains(a.Id);
-                if (want && !_running.ContainsKey(a.Id)) Start(a);
-                else if (!want) Stop(a);
+                if (!Quer(a, st)) Stop(a);
+                // enquanto o Utilo sobe, quem liga é o SubirAsync, uma por vez
+                else if (!_subindo && !_running.ContainsKey(a.Id) && (!Dormentes.Contains(a.Id) || _loaded.ContainsKey(a.Id))) Start(a);
             }
         }
 
-        void Start(Addon a)
+        /// <summary>
+        /// Ao abrir o Utilo: uma extensão por vez, devolvendo a interface entre uma e outra, com a conferência das DLLs em
+        /// segundo plano. Primeiro as do teclado; as outras esperam a barra de tarefas existir. Quem for pedida antes da vez
+        /// (atalho, menu rápido, ícone fixado) entra na hora por <see cref="Running"/>.
+        /// </summary>
+        public async Task SubirAsync(Settings st)
+        {
+            _subindo = true;
+            try
+            {
+                var todas = Addon.All.Where(a => !Dormentes.Contains(a.Id))
+                    .Select(a => a.Id).OrderBy(id => { int i = Array.IndexOf(DoTeclado, id); return i < 0 ? DoTeclado.Length : i; }).ToList();
+                bool barra = false;
+                foreach (var id in todas)
+                {
+                    if (Addon.Find(id) is not { } a || !Quer(a, st) || _running.ContainsKey(a.Id)) continue;
+                    if (!barra && !DoTeclado.Contains(a.Id)) { await BarraDeTarefas(); barra = true; }
+                    bool? confere = null;
+                    if (!_loaded.ContainsKey(a.Id))
+                        try { confere = await Task.Run(() => Integridade.ListaConfere(a.Dir, a.Assembly)); }
+                        catch (Exception ex) { Log.Write("conferir " + a.Id + ": " + ex.Message); continue; }
+                    if (!Quer(a, st) || _running.ContainsKey(a.Id)) continue; // mudou enquanto conferia
+                    Start(a, () => confere);
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                }
+            }
+            finally { _subindo = false; }
+        }
+
+        /// <summary>No logon o Utilo pode chegar antes do Explorer.</summary>
+        static async Task BarraDeTarefas()
+        {
+            for (int i = 0; i < 200 && FindWindow("Shell_TrayWnd", null) == IntPtr.Zero; i++) await Task.Delay(100);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string name);
+
+        void Start(Addon a, Func<bool?> confere = null)
         {
             try
             {
                 if (!_loaded.TryGetValue(a.Id, out var t))
                 {
-                    if (!Allowed(a)) return;
+                    if (!Allowed(a, confere)) return;
                     var asm = System.Reflection.Assembly.LoadFrom(a.DllPath);
                     t = asm.GetTypes().FirstOrDefault(x => x.Name == "Entry" && x.GetMethod("Start") != null);
                     if (t == null) { Log.Write("extensão sem Entry: " + a.Id); return; }

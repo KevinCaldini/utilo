@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
 namespace Utilo.Addons.Lembretes
@@ -167,6 +167,8 @@ namespace Utilo.Addons.Lembretes
             w.Show();
         }
 
+        const double Vao = 12;      // do cartão até a borda da área de trabalho
+
         AlertWindow(Reminder r, Action open)
         {
             _r = r; _open = open;
@@ -175,22 +177,18 @@ namespace Utilo.Addons.Lembretes
             var sub = new SolidColorBrush(light ? Color.FromRgb(0x5C, 0x5C, 0x5C) : Color.FromRgb(0xC8, 0xC8, 0xC8));
             var dim = new SolidColorBrush(light ? Color.FromRgb(0x70, 0x70, 0x70) : Color.FromRgb(0x9A, 0x9A, 0x9A));
 
+            Resources.MergedDictionaries.Add(Bordas.DoTema(light));
             WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = false; Topmost = true; ShowActivated = false; Width = 392; SizeToContent = SizeToContent.Height; UseLayoutRounding = true;
+            ShowInTaskbar = false; Topmost = true; ShowActivated = false; Width = 360 + Vao; SizeToContent = SizeToContent.Height; UseLayoutRounding = true;
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; Foreground = fg;
             WindowStartupLocation = WindowStartupLocation.Manual; Left = -32000; Top = -32000; Opacity = 0;
 
-            // cabeçalho: sino + "Lembrete · 14:30" + fechar
+            // cabeçalho: ícone + "Lembrete · 14:30" + fechar
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new TextBlock
-            {
-                Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14,
-                Foreground = new SolidColorBrush(light ? Color.FromRgb(0x9D, 0x5D, 0x00) : Color.FromRgb(0xFF, 0xC8, 0x3D)),
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 9, 0)
-            });
+            head.Children.Add(new Border { Name = "HeadIcon", Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) }); // o Utilo põe o ícone da Loja
             var cap = new TextBlock { Text = "Lembrete  ·  " + DateTime.Now.ToString("HH:mm"), FontSize = 12, Foreground = dim, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(cap, 1); head.Children.Add(cap);
             var close = IconButton("", light);
@@ -217,11 +215,10 @@ namespace Utilo.Addons.Lembretes
 
             var card = new Border
             {
-                Margin = new Thickness(16),
+                Margin = new Thickness(0, 0, Vao, Vao),
                 Background = new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x2B, 0x2B, 0x2B)),
-                BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x1F, 255, 255, 255)),
+                Borda = Bordas.Janela,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 12, 14),
-                Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Direction = 270, Opacity = light ? 0.16 : 0.4 },
                 RenderTransform = _shift, Cursor = Cursors.Hand,
                 Child = body
             };
@@ -233,6 +230,7 @@ namespace Utilo.Addons.Lembretes
                 _open?.Invoke();
             };
             Content = card;
+            SourceInitialized += (_, __) => SemSombra.Menu(new WindowInteropHelper(this).Handle);
             ContentRendered += (_, __) => Place();
             Closed += (_, __) => { Open.Remove(this); Restack(); };
         }
@@ -243,7 +241,7 @@ namespace Utilo.Addons.Lembretes
             var b = new Button { Width = 28, Height = 28, Margin = new Thickness(0, -4, -2, -4), Focusable = false, Cursor = Cursors.Hand, Foreground = normal };
             var bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "Bd";
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
             var tb = new FrameworkElementFactory(typeof(TextBlock));
             tb.SetValue(TextBlock.TextProperty, glyph);
@@ -271,10 +269,10 @@ namespace Utilo.Addons.Lembretes
             var b = new Button { Height = 32, Focusable = false, Cursor = Cursors.Hand, Foreground = fg };
             var bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "Bd";
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.BackgroundProperty, bg);
             bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            bd.SetValue(Border.BorderBrushProperty, accent ? new SolidColorBrush(accentBg) : new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x17, 255, 255, 255)));
+            if (accent) bd.SetValue(Border.BorderBrushProperty, new SolidColorBrush(accentBg)); else bd.SetResourceReference(Border.BorderBrushProperty, Bordas.Cartao);
             var tb = new FrameworkElementFactory(typeof(TextBlock));
             tb.SetValue(TextBlock.TextProperty, text);
             tb.SetValue(TextBlock.FontSizeProperty, 13.0);
@@ -315,9 +313,9 @@ namespace Utilo.Addons.Lembretes
                 if (!w.IsLoaded || w.ActualHeight == 0) continue;
                 var c = w.Corner();
                 if (double.IsNaN(bottom)) bottom = c.Y;
-                w.Left = Math.Round(c.X - w.ActualWidth + 4);
-                w.Top = Math.Round(bottom - w.ActualHeight + 4);
-                bottom = w.Top + 20;
+                w.Left = Math.Round(c.X - w.ActualWidth);
+                w.Top = Math.Round(bottom - w.ActualHeight);
+                bottom = w.Top + Vao - 8;
             }
         }
 

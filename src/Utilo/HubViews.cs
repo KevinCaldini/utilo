@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Utilo.Addons;
 
 namespace Utilo
 {
@@ -35,6 +36,7 @@ namespace Utilo
         async Task UpdateOne(Addon a, Button b, TextBlock status)
         {
             void Label(string t) { if (b?.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = t; }
+            if (_todosEstado != null) { Toast("As extensões já estão sendo atualizadas."); return; }
             if (b != null) b.IsEnabled = false;
             Label("Baixando...");
             var err = await _app.UpdateAddon(a);
@@ -81,7 +83,7 @@ namespace Utilo
                 return Page("Meus Apps", list);
             }
             foreach (var (cat, itens) in Categoria.Agrupar(mine)) list.Children.Add(Folder(cat, itens));
-            return Page("Meus Apps", list);
+            return Page("Meus Apps", list, UpdateAllButton("Atualizar todos"));
         }
 
         /// <summary>Pasta de uma categoria: o retângulo abre e fecha para baixo mostrando as extensões dela.</summary>
@@ -241,7 +243,7 @@ namespace Utilo
         // ======================= tela da extensão (entra pela direita) =======================
 
         Addon _cfgFor;
-        MediaElement _cfgVideo;
+        VideoDePrevia _cfgVideo;
 
         /// <summary>Abre a tela da extensão (pedido de fora, como a engrenagem do painel dela).</summary>
         public void ShowConfig(Addon a)
@@ -268,7 +270,7 @@ namespace Utilo
 
         void StopConfigVideo()
         {
-            try { _cfgVideo?.Stop(); _cfgVideo?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            _cfgVideo?.Soltar();
             _cfgVideo = null;
         }
 
@@ -293,22 +295,15 @@ namespace Utilo
             sp.Children.Add(head);
 
             // prévia: o vídeo da extensão em loop (sem vídeo, a capa com o ícone dela)
+            // a faixa é larga e corta o vídeo: nestas, o que importa (a neve em cima da barra, o relógio, a página, os controles) não fica no alto
+            (double altura, double? sobra) = a.Id switch { "clima" => (240, 0), "mesalimpa" => (288, .128), "docs" => (240, .42), "pdf" => (240, .55), "fotos" => (240, .3), "brilho" => (240, .5), "rgb" => (240, .35), _ => (240, (double?)null) };
             var inner = new Grid();
-            inner.Children.Add(Poster(a, 54));
-            var frame = new Border { Height = 240, CornerRadius = new CornerRadius(8), BorderBrush = Ui.B("#24FFFFFF"), BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
+            inner.Children.Add(Poster(a, 54, sobra));
+            var frame = new Border { Height = altura, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A") };
             frame.SizeChanged += (_, e) => inner.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
-            try
-            {
-                var v = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Close, IsMuted = true, Stretch = Stretch.UniformToFill, Opacity = 0 };
-                v.MediaOpened += (_, __) => v.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
-                v.MediaEnded += (_, __) => { v.Position = TimeSpan.Zero; v.Play(); };
-                v.MediaFailed += (_, __) => inner.Children.Remove(v);
-                inner.Children.Add(v);
-                v.Source = new Uri(a.VideoSource);
-                v.Play();
-                _cfgVideo = v;
-            }
-            catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            inner.Children.Add(_cfgVideo = new VideoDePrevia(a));
+            Enquadrar(_cfgVideo, sobra);
+            _cfgVideo.Tocar();
             sp.Children.Add(frame);
 
             // o que ela faz e como usar
@@ -331,7 +326,9 @@ namespace Utilo
                 if (!on) App.Config.Paused.Add(a.Id);
                 _app.ApplySettings();
                 RebuildUnderPanel();
+                if (on && a.Id == "sound") PrepararSom(true);
             }), "\uE7E8"));
+            if (a.TemJanela) sp.Children.Add(LinhaDoTema(System.IO.Path.GetFileNameWithoutExtension(a.Assembly)));
             if (_app.Host.CanLaunch(a))
             {
                 sp.Children.Add(Ui.SettingRow("Favorito", "Aparece no menu da esquerda para abrir com um clique.", Ui.Switch(App.Config.Pinned.Contains(a.Id), on =>
@@ -347,6 +344,7 @@ namespace Utilo
             {
                 sp.Children.Add(Ui.Section("Configurações da extensão"));
                 own.Margin = new Thickness(0);
+                AddonTheme.Parte(own);
                 sp.Children.Add(own);
             }
             else if (_app.Host.HasOwnSettings(a))
@@ -376,33 +374,35 @@ namespace Utilo
             sp.Children.Add(foot);
 
             var sv = new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
-            sv.Unloaded += (_, __) => { if (_cfgVideo != null && !_host.Children.Contains(sv)) StopConfigVideo(); };
+            // só o vídeo desta tela: a que entrou no lugar já tem o dela tocando
+            var video = _cfgVideo;
+            sv.Unloaded += (_, __) => { if (_host.Children.Contains(sv)) return; video.Soltar(); if (_cfgVideo == video) _cfgVideo = null; };
             return sv;
         }
 
         /// <summary>Ícone "i": ao passar o mouse, abre um vídeo curto mostrando a diferença entre as opções.</summary>
         static FrameworkElement InfoVideo(string file)
         {
-            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
+            var icon = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), Child = Ui.Icon("\uE946", 14, "#B8B8B8") };
             var path = System.IO.Path.Combine(AppContext.BaseDirectory, "videos", file);
             if (!System.IO.File.Exists(path)) return icon;
             MediaElement media = null;
             var frame = new Border
             {
                 Width = 360, Height = 202, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Ui.B("#202020"),
-                BorderBrush = Ui.B("#22FFFFFF"), BorderThickness = new Thickness(1), Margin = new Thickness(12),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0.35 }
+                Borda = Bordas.Janela, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10)      // o espaço em que ele sobe ao aparecer
             };
             var shift = new TranslateTransform();
             var holder = new Grid { Children = { frame }, RenderTransform = shift, Opacity = 0 };
             var pop = new System.Windows.Controls.Primitives.Popup
             {
                 Child = holder, PlacementTarget = icon, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, AllowsTransparency = true,
-                HorizontalOffset = -170, VerticalOffset = 4, StaysOpen = true
+                HorizontalOffset = -158, VerticalOffset = 2, StaysOpen = true
             };
+            Utilo.Addons.SemSombra.Vestir(pop);
             icon.MouseEnter += (_, __) =>
             {
-                icon.Background = Ui.B("#14FFFFFF");
+                Utilo.Addons.Hover.Fundo(icon, Ui.B("#14FFFFFF"));
                 media = new MediaElement { Source = new Uri(path), LoadedBehavior = MediaState.Manual, IsMuted = true, Stretch = Stretch.UniformToFill };
                 media.MediaEnded += (_, ___) => { media.Position = TimeSpan.Zero; media.Play(); };
                 // o vídeo é recortado no mesmo canto arredondado da moldura (Border não recorta o filho sozinho)
@@ -413,13 +413,16 @@ namespace Utilo
                 holder.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
                 shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
             };
-            icon.MouseLeave += (_, __) =>
+            void Sair()
             {
-                icon.Background = Brushes.Transparent;
+                Utilo.Addons.Hover.Fundo(icon, Brushes.Transparent);
                 pop.IsOpen = false;
                 try { media?.Stop(); media?.Close(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                 frame.Child = null; media = null;
-            };
+            }
+            icon.MouseLeave += (_, __) => Sair();
+            // a tela trocou ou a janela sumiu com o mouse ainda em cima: o MouseLeave não vem
+            icon.IsVisibleChanged += (_, __) => { if (!icon.IsVisible && media != null) Sair(); };
             return icon;
         }
 
@@ -545,13 +548,17 @@ namespace Utilo
             g.Children.Add(logo);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(new TextBlock { Text = "Utilo " + Updater.CurrentText, FontSize = 13.5 });
-            var status = Ui.Muted(_updateStatus ?? (Updater.Ready != null ? $"A versão {Updater.Ready.Version} está pronta." : "Procura versões novas do Utilo e das extensões instaladas."));
+            var status = Ui.Muted(_updateStatus ?? (Updater.Ready != null ? $"A versão {Updater.Ready.Version} já está baixada e pronta para instalar." : Updater.Disponivel != null ? $"A versão {Updater.Disponivel.Version} está disponível." : "Procura versões novas do Utilo e das extensões instaladas."));
             status.Margin = new Thickness(0, 2, 0, 0);
             info.Children.Add(status);
             Grid.SetColumn(info, 1); g.Children.Add(info);
             Button btn;
-            if (Updater.Ready != null)
-                btn = Ui.Button("Atualizar agora", "\uE896", "accent", (_, __) => { if (!_app.InstallUpdate()) { _updateStatus = Updater.Erro ?? "A atualização foi cancelada."; Refresh(); } });
+            if ((Updater.Ready ?? Updater.Disponivel) is { } nova)
+            {
+                btn = Ui.Button(_atualizando ? "Baixando..." : "Atualizar agora", "\uE896", "accent");
+                btn.IsEnabled = !_atualizando;
+                btn.Click += async (_, __) => await Atualizar(nova);
+            }
             else
             {
                 btn = Ui.Button(_checking ? "Procurando..." : "Procurar atualizações", "\uE895");
@@ -573,24 +580,18 @@ namespace Utilo
                 n.Margin = new Thickness(0, 2, 12, 0);
                 names.Children.Add(n);
                 eg.Children.Add(names);
-                var all = Ui.Button("Atualizar tudo", "\uE896", "accent");
-                all.Click += async (_, __) => await UpdateAll(all);
+                var all = UpdateAllButton("Atualizar todos");
                 Grid.SetColumn(all, 1); eg.Children.Add(all);
                 sp.Children.Add(Ui.Card(eg));
             }
 
-            sp.Children.Add(Ui.SettingRow("Atualizar sozinho", "Procura a cada hora. As extensões se atualizam sozinhas; quando for o próprio Utilo, ele avisa.", Ui.Switch(App.Config.AutoUpdate, on =>
+            sp.Children.Add(Ui.SettingRow("Atualizar sozinho", "Procura ao ligar o PC e a cada hora. As extensões se atualizam sozinhas; quando for o próprio Utilo, ele pergunta.", Ui.Switch(App.Config.AutoUpdate, on =>
             {
                 App.Config.AutoUpdate = on; App.Config.Save();
             }), "\uE895"));
 
             sp.Children.Add(Ui.Section("Geral"));
-            var themes = new[] { "auto", "claro", "escuro" };
-            sp.Children.Add(Ui.SettingRow("Tema", null, Ui.Segmented(new[] { "Automático", "Claro", "Escuro" }, Math.Max(0, Array.IndexOf(themes, App.Config.Theme ?? "auto")), i =>
-            {
-                App.Config.Theme = themes[i]; App.Config.Save();
-                Dispatcher.BeginInvoke(new Action(_app.ApplyTheme), System.Windows.Threading.DispatcherPriority.Background);
-            }), "\uE790"));
+            sp.Children.Add(LinhaDoTema(ThemeKit.Dona));
             {
                 var seg = Ui.Segmented(new[] { "Ajustar automaticamente", "Largura máxima" }, App.Config.TrayWide ? 1 : 0, i => { App.Config.TrayWide = i == 1; App.Config.Save(); });
                 var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -611,7 +612,15 @@ namespace Utilo
             sp.Children.Add(Ui.SettingRow("Iniciar com o Windows", null, Ui.Switch(App.Config.StartWithWindows, on =>
             {
                 App.Config.StartWithWindows = on; _app.ApplySettings();
+                Inicio.Acertar(App.Config, pelaPessoa: true);
+                Refresh();
             }), "\uE7E8"));
+            if (App.Config.StartWithWindows)
+                sp.Children.Add(Ui.SettingRow("Inicialização rápida com o Windows", "Abre assim que você entra no Windows, sem esperar a fila dos outros programas.", Ui.Switch(App.Config.InicioRapido, on =>
+                {
+                    App.Config.InicioRapido = on; _app.ApplySettings();
+                    Inicio.Acertar(App.Config, pelaPessoa: true);
+                }), "\uE945"));
             sp.Children.Add(Ui.SettingRow("Quem está usando?", "Aparece junto do aviso \"Arquivo em Uso\" do Windows para fechar o programa que está segurando.", Ui.Switch(App.Config.AvisoArquivoEmUso, on =>
             {
                 App.Config.AvisoArquivoEmUso = on; _app.ApplySettings();
@@ -622,6 +631,14 @@ namespace Utilo
             exit.Margin = new Thickness(0, 18, 0, 0);
             sp.Children.Add(exit);
             return Page("Configurações", sp);
+        }
+
+        /// <summary>Automático, Escuro ou Claro: o do Utilo ou o das janelas de uma extensão (o mesmo da engrenagem delas).</summary>
+        FrameworkElement LinhaDoTema(string dona)
+        {
+            int agora = Math.Max(0, Array.FindIndex(ThemeKit.Temas, t => t.Id == ThemeKit.De(dona)));
+            return Ui.SettingRow("Tema", null, Ui.Segmented(ThemeKit.Temas.Select(t => t.Nome).ToArray(), agora, i =>
+                Dispatcher.BeginInvoke(new Action(() => _app.EscolherTema(dona, ThemeKit.Temas[i].Id)), System.Windows.Threading.DispatcherPriority.Background)), "\uE790");
         }
 
         /// <summary>
@@ -700,6 +717,20 @@ namespace Utilo
             Montar();
         }
 
+        bool _atualizando;
+
+        async Task Atualizar(UpdateInfo info)
+        {
+            if (_atualizando) return;
+            _atualizando = Updater.Ready == null;       // já baixada: vai direto para o instalador
+            if (_atualizando) { _updateStatus = $"Baixando a versão {info.Version}..."; Refresh(); }
+            var erro = await _app.AtualizarAsync(info, null);
+            if (erro == null) return;
+            _atualizando = false;
+            _updateStatus = erro;
+            if (_page == "config") Refresh();
+        }
+
         async Task CheckUpdates()
         {
             if (_checking) return;
@@ -727,24 +758,64 @@ namespace Utilo
             finally { _checking = false; if (_page == "config") Refresh(); }
         }
 
-        async Task UpdateAll(Button b)
+        /// <summary>O que o "Atualizar todos" está fazendo agora (null: parado). Vale para a janela nova quando o tema troca no meio.</summary>
+        static string _todosEstado;
+        Button _todosBtn;
+
+        /// <summary>
+        /// Um botão só para todas as extensões: em destaque quando há versão nova (ou já baixada, esperando reabrir).
+        /// Sem nada pendente, o clique procura versões novas.
+        /// </summary>
+        Button UpdateAllButton(string text)
         {
-            void Label(string t) { if (b?.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = t; }
-            if (b != null) b.IsEnabled = false;
-            Label("Baixando...");
-            bool restart = false;
+            bool pending = Addon.All.Any(a => a.ShowUpdate || (a.Installed && a.Staged));
+            var b = Ui.Button(_todosEstado ?? text, "\uE896", pending ? "accent" : null, async (_, __) => await UpdateAll());
+            b.IsEnabled = _todosEstado == null && !Addon.Settling;
+            return _todosBtn = b;
+        }
+
+        void UpdateAllState(string text)
+        {
+            _todosEstado = text;
+            if (text == null || _todosBtn == null) return; // ao terminar, a tela é refeita
+            _todosBtn.IsEnabled = false;
+            if (_todosBtn.Content is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = text;
+        }
+
+        /// <summary>Baixa todas as versões novas e só então reabre o Utilo, uma vez, para as que estavam em uso.</summary>
+        async Task UpdateAll()
+        {
+            if (_todosEstado != null || Addon.Settling) return;
+            bool online = false;
+            int done = 0;
             var errors = new List<string>();
-            foreach (var a in Addon.All.Where(a => a.ShowUpdate).ToList())
+            UpdateAllState("Procurando...");
+            try
             {
-                bool loaded = _app.Host.IsLoaded(a.Id);
-                var err = await a.InstallAsync(staged: loaded);
-                if (err != null) errors.Add(a.Title);
-                else if (loaded) restart = true;
+                online = await Addon.RefreshCatalogAsync();
+                var list = Addon.All.Where(a => a.UpdateAvailable).OrderBy(a => a.Title, StringComparer.CurrentCulture).ToList();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var a = list[i];
+                    UpdateAllState($"Atualizando {i + 1} de {list.Count}...");
+                    var err = await a.UpdateAsync(staged: _app.Host.IsLoaded(a.Id));
+                    Log.Write("atualizar todos, " + a.Id + ": " + (err ?? "ok"));
+                    if (err == null) done++; else errors.Add(a.Title);
+                }
+                if (done > 0) _app.ApplySettings();
             }
-            if (restart) { _app.Restart("config"); return; }
-            _app.ApplySettings();
-            _updateStatus = errors.Count == 0 ? "Extensões atualizadas." : "Não consegui atualizar: " + string.Join(", ", errors) + ".";
-            Refresh();
+            finally { UpdateAllState(null); }
+
+            bool staged = Addon.All.Any(a => a.Installed && a.Staged);
+            string result = errors.Count > 2 ? $"Não consegui atualizar {errors.Count} extensões. Tente de novo."
+                : errors.Count > 0 ? "Não consegui atualizar: " + string.Join(", ", errors) + "."
+                : done > 0 || staged ? "Extensões atualizadas."
+                : online ? "Todas as extensões estão em dia." : "Sem conexão com a internet. Tente de novo mais tarde.";
+            _updateStatus = result;
+            _app.RefreshHub();
+            // com falha não reabre: o recado sumiria, e as que baixaram já mostram "Reabrir"
+            if (staged && errors.Count == 0 && _app.HubVisible) { _app.Restart(_page == "config" ? "config" : "meusapps"); return; }
+            Toast(result);
         }
 
         // ======================= Sobre =======================
