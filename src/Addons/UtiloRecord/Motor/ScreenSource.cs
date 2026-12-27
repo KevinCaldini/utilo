@@ -39,6 +39,9 @@ namespace Utilo.Addons.Record
             else g.Ctx.CopySubresourceRegion(Imagem.Tex, 0, 0, 0, 0, t, 0, new Vortice.Mathematics.Box(0, 0, 0, (int)Math.Min(d.Width, w), (int)Math.Min(d.Height, h), 1));
         }
 
+        /// <summary>O Windows acabou de entregar uma imagem: a prévia a desenha na hora, em vez de esperar a batida do relógio.</summary>
+        public static readonly System.Threading.AutoResetEvent Nova = new(false);
+
         /// <summary>De quantos em quantos segundos o Windows manda uma imagem nova, no máximo. Só a prévia não precisa de todas.</summary>
         public virtual void Ritmo(double segundos) { }
 
@@ -182,11 +185,12 @@ namespace Utilo.Addons.Record
             // sem a borda amarela em volta do que é gravado (Windows 11)
             if (ApiInformation.IsPropertyPresent(tipo, "IsBorderRequired")) try { _sessao.IsBorderRequired = false; } catch (Exception ex) { Fala.Falha("borda do WGC", ex); }
             _temRitmo = ApiInformation.IsPropertyPresent(tipo, "MinUpdateInterval");
-            _item.Closed += Fechou;
+            _item.Closed += Fechou; _quadros.FrameArrived += Avisar;
             _sessao.StartCapture();
         }
 
         void Fechou(GraphicsCaptureItem i, object o) => _fechou = true;
+        static void Avisar(Direct3D11CaptureFramePool q, object o) => Nova.Set();
 
         // no Windows 11 24H2 a captura vem limitada a 60 por segundo e pode ser solta; sem limite nenhum, porém, num monitor de 165 Hz o Windows monta a
         // área de trabalho inteira de novo 165 vezes por segundo, e o mouse e as outras janelas sentem
@@ -235,7 +239,7 @@ namespace Utilo.Addons.Record
 
         public override void Dispose()
         {
-            _item.Closed -= Fechou;
+            _item.Closed -= Fechou; _quadros.FrameArrived -= Avisar;
             _sessao.Dispose(); _quadros.Dispose(); (_disp as IDisposable)?.Dispose();
             base.Dispose();
         }

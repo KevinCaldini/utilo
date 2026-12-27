@@ -23,8 +23,8 @@ namespace Utilo.Addons.Record
         /// <summary>Algo que se pode pegar. R: onde aparece, em frações da imagem. Preso: ocupa a imagem inteira e não anda.</summary>
         readonly record struct Item(string Id, Lugar L, Rect R, bool Preso = false);
 
-        readonly Border _imagem = new() { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Background = Brushes.Black };
-        readonly ImageBrush _pincel = new() { Stretch = Stretch.Fill };
+        readonly Border _fundo = new() { CornerRadius = Tokens.Raio, Background = Brushes.Black }, _imagem = new() { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), IsHitTestVisible = false };
+        readonly Superficie _viva = new();
         readonly Canvas _por = new() { Background = Brushes.Transparent, ClipToBounds = true };
         readonly Rectangle _sob = Contorno(1), _escolhido = Contorno(1.5);
         readonly Ellipse[] _alcas = new Ellipse[4];
@@ -74,7 +74,7 @@ namespace Utilo.Addons.Record
             var frase = Kit.Meio("Arraste a webcam para escolher o que aparece. A roda aproxima."); frase.FontSize = 12.5;
             _pilula = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Padding = new Thickness(14, 7, 7, 7), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(12), Visibility = Visibility.Collapsed, Child = Kit.Fila(frase, ok) };
             Cores.Pintar(_pilula, Border.BackgroundProperty, Tokens.SuperficieSolida); Cores.Pintar(_pilula, Border.BorderBrushProperty, Bordas.Janela);
-            Children.Add(_imagem); Children.Add(_vazio); Children.Add(_por); Children.Add(_pilula);
+            Children.Add(_fundo); Children.Add(_viva); Children.Add(_imagem); Children.Add(_vazio); Children.Add(_por); Children.Add(_pilula);
             _por.MouseMove += Mexeu; _por.MouseLeftButtonDown += Apertou; _por.MouseLeftButtonUp += (_, e) => { Largar(true); e.Handled = true; };
             _por.MouseLeave += (_, __) => _sob.Visibility = Visibility.Collapsed;
             _por.LostMouseCapture += (_, __) => Largar(true);
@@ -95,16 +95,27 @@ namespace Utilo.Addons.Record
         {
             if (!IsVisible || ActualWidth < 8 || PresentationSource.FromVisual(this) == null) return (0, 0);
             var v = PointToScreen(new Point(ActualWidth, ActualHeight)) - PointToScreen(new Point());
-            return ((int)Math.Clamp(v.X, 64, 1280), (int)Math.Clamp(v.Y, 64, 720));
+            return ((int)Math.Round(Math.Clamp(v.X, 64, Mural.LarguraMaior)), (int)Math.Round(Math.Clamp(v.Y, 64, Mural.AlturaMaior)));
         }
 
-        /// <summary>Chegou um quadro novo.</summary>
-        public void Quadro()
+        /// <summary>A placa de vídeo do Utilo não abriu as imagens do motor: até a próxima abertura elas vêm pela memória.</summary>
+        public event Action SemPlaca;
+        /// <summary>As imagens podem vir direto pela placa de vídeo.</summary>
+        public static bool PorPlaca => Superficie.PorPlaca;
+        public int Hz() => _viva.Hz();
+
+        /// <summary>Como a prévia está agora, para as Configurações.</summary>
+        public string Ritmo => _viva.Mostradas == 0 ? "" : $"{_viva.Mostradas} por segundo, {(_viva.NaPlaca ? "pela placa de vídeo" : "pela memória")}";
+
+        /// <summary>Acompanha o que o motor diz da imagem: tamanho, formato e se há webcam. Quem mostra os quadros é a <see cref="Superficie"/>, na linha dela.</summary>
+        public void Acompanhar()
         {
-            var im = Quadros.Imagem; if (im == null) return;
-            if (_pincel.ImageSource != im) { _pincel.ImageSource = im; _imagem.Background = _pincel; }
-            double p = im.PixelWidth / (double)im.PixelHeight;
-            if (Math.Abs(p - _proporcao) > 0.004) { _proporcao = p; Formato?.Invoke(); Acomodar(); Repegar(); }
+            if (Quadros.Nome is not { } nome) return;
+            _viva.Abrir(nome, () => SemPlaca?.Invoke());
+            var im = Quadros.Imagem; if (im.W < 2 || im.H < 2) return;
+            double p = im.W / (double)im.H; _viva.Encaixar(_viva.RenderSize, im);
+            // o tamanho vai em pontos inteiros, então a proporção oscila um pouco: só conta uma mudança que um ponto não explica
+            if (Math.Abs(p - _proporcao) > Math.Max(0.004, 1.5 * p / im.H)) { _proporcao = p; Formato?.Invoke(); Acomodar(); Repegar(); }
             if (!_tem) { _tem = true; Atualizar(); }
             // a fonte mudou de formato (outra janela, ou a mesma esticada): o contorno acompanha
             if (Quadros.Tela != _fonte) { _fonte = Quadros.Tela; Repegar(); Marcar(); }
@@ -112,7 +123,7 @@ namespace Utilo.Addons.Record
         }
 
         /// <summary>Sem imagem (o motor fechou ou a janela se escondeu): nada fica guardado aqui.</summary>
-        public void Apagar() { _tem = false; _pincel.ImageSource = null; _imagem.Background = Brushes.Black; Largar(false); Enquadrar(false); Dizer("Abrindo a prévia…"); }
+        public void Apagar() { _tem = false; _viva.Fechar(); Largar(false); Enquadrar(false); Dizer("Abrindo a prévia…"); }
 
         void Dizer(string t) { _recado.Text = t; _vazio.Visibility = Peca.Se(t.Length > 0); }
 
@@ -121,9 +132,9 @@ namespace Utilo.Addons.Record
         {
             double w = ActualWidth, h = ActualHeight; if (w < 8 || h < 8) return;
             double iw = Math.Min(w, h * _proporcao), ih = iw / _proporcao;
-            foreach (var x in new FrameworkElement[] { _imagem, _por }) { x.Width = iw; x.Height = ih; x.HorizontalAlignment = HorizontalAlignment.Center; x.VerticalAlignment = VerticalAlignment.Center; }
+            foreach (var x in new FrameworkElement[] { _fundo, _viva, _imagem, _por }) { x.Width = iw; x.Height = ih; x.HorizontalAlignment = HorizontalAlignment.Center; x.VerticalAlignment = VerticalAlignment.Center; }
             // o que passa da borda some na mesma curva
-            _por.Clip = new RectangleGeometry(new Rect(0, 0, iw, ih), Tokens.Raio.TopLeft, Tokens.Raio.TopLeft);
+            _por.Clip = _viva.Clip = new RectangleGeometry(new Rect(0, 0, iw, ih), Tokens.Raio.TopLeft, Tokens.Raio.TopLeft);
             Marcar();
         }
 

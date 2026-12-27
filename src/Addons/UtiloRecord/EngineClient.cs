@@ -31,7 +31,7 @@ namespace Utilo.Addons.Record
 
         static Process _p; static Channel<string> _fila;
         static DispatcherTimer _sono;
-        static bool _vista, _mandando; static int _w, _h, _quedas; static long _ultimaQueda;
+        static bool _vista, _mandando; static int _w, _h, _quedas, _hz; static bool _placa; static long _ultimaQueda;
 
         public static Fase Fase { get; private set; }
         public static bool Replay { get; private set; }
@@ -60,11 +60,11 @@ namespace Utilo.Addons.Record
         // ---------------- pedidos da tela ----------------
 
         /// <summary>A janela apareceu, mudou de tamanho ou sumiu. O tamanho é o da prévia, em pixels.</summary>
-        public static void Tela(bool vista, int w = 0, int h = 0)
+        public static void Tela(bool vista, int w = 0, int h = 0, int hz = 0, bool placa = false)
         {
-            _vista = vista; if (w > 0) (_w, _h) = (w, h);
+            _vista = vista; if (w > 0) (_w, _h, _hz, _placa) = (w, h, hz, placa);
             if (vista) Acordar();
-            if (_p != null) Dizer(new { c = "previa", on = vista, w = _w, h = _h });
+            if (_p != null) Dizer(new { c = "previa", on = vista, w = _w, h = _h, hz = _hz, placa = _placa });
             Conferir();
         }
 
@@ -73,7 +73,7 @@ namespace Utilo.Addons.Record
         {
             if (_p == null || _mandando) return;
             _mandando = true;
-            Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { _mandando = false; if (_p != null) MandarJa(); });
+            Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { _mandando = false; if (_p != null) MandarJa(); });
         }
 
         static void MandarJa() => Dizer(new { c = "ajustes", a = Escolhas.A });
@@ -148,7 +148,7 @@ namespace Utilo.Addons.Record
             _ = Task.Run(() => Escrever(p, fila.Reader)); _ = Task.Run(() => Ler(p)); _ = Task.Run(() => Registro(p));
             Janelas.Garantir(Escolhas.A);
             MandarJa();
-            if (_vista) Dizer(new { c = "previa", on = true, w = _w, h = _h });
+            if (_vista) Dizer(new { c = "previa", on = true, w = _w, h = _h, hz = _hz, placa = _placa });
             if (Replay) Dizer(new { c = "replay", on = true });
             Recuperar();
         }

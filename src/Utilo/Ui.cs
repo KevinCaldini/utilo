@@ -137,6 +137,7 @@ namespace Utilo
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
                 "rgb" => "fan",
+                "record" => "rec",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -173,8 +174,8 @@ namespace Utilo
             // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
             if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
 
-            // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
-            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
+            // Utilo RGB e Utilo Record: mexem enquanto o mouse está em cima (VentoinhaNoIcone, PontoNoIcone); os outros gestos tocam uma vez
+            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : kind == "rec" ? PontoNoIcone.Ligar(vb, canvas) : null;
 
             void Play()
             {

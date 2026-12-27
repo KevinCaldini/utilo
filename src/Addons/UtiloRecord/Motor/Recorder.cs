@@ -25,7 +25,7 @@ namespace Utilo.Addons.Record
         Gpu _g; Compositor _comp; readonly FontesDasCenas _fontes = new(); string _fonteDe; (int W, int H) _medida; double _medidaEm = -9;
         FonteDeSom _mic, _som;
         Sessao _s; Maquina _maq; Task _sonda;
-        bool _previa, _replay, _gravar, _sair, _foto, _avisouPerda; string _semFonte, _metodo; int _pw = 1280, _ph = 720;
+        bool _previa, _replay, _gravar, _sair, _foto, _avisouPerda; string _semFonte, _metodo; int _pw = 1280, _ph = 720; bool _placa, _chegou; double _ritmo = 60;
         double _t0 = Relogio.Segundos, _ultimaPrevia, _umSegundo, _mexidaAte; long _n; int _quadros; long _perdidosAntes;
         string _motivo; int _embalando;
 
@@ -47,7 +47,13 @@ namespace Utilo.Addons.Record
         });
         /// <summary>Mostra a entrada da cena de agora, vinda de outra, sem trocar nada do que está escolhido.</summary>
         public void Ensaiar(string de) => Pedir(() => { if (_comp != null && _a.Cenas.FirstOrDefault(c => c.Id == de) is { } c) _comp.Trocar(_a, c, Relogio.Segundos); });
-        public void Previa(bool sim, int w, int h) => Pedir(() => { _previa = sim; if (w > 0) (_pw, _ph) = (w, h); Mexida(); if (!sim) _painel.Soltar(); });
+        public void Previa(bool sim, int w, int h, int hz, bool placa) => Pedir(() =>
+        {
+            _previa = sim; _placa = placa; if (w > 0) (_pw, _ph) = (w, h);
+            // um número inteiro de atualizações do monitor por imagem (165 Hz: 82,5 por segundo; 144: 72; 60 e 120: 60): numa conta quebrada, umas imagens ficariam mais tempo que outras
+            if (hz >= 24) _ritmo = hz / (double)Math.Max(1, (hz + 2) / 60);
+            Mexida(); if (!sim) _painel.Soltar();
+        });
         public void Gravar() => Pedir(() => { if (_s?.Atual == null) { _gravar = true; _motivo = null; } });
         public void Parar() => Pedir(() => Acabar(null));
         public void Pausar(bool sim) => Pedir(() =>
@@ -75,7 +81,7 @@ namespace Utilo.Addons.Record
         // ---------------- o laço ----------------
 
         /// <summary>Quantas vezes por segundo a prévia olha se há algo novo, sem gravação: metade quando quem desenha é o processador.</summary>
-        int Livre => _g is { PeloProcessador: true } ? 30 : 60;
+        double Livre => _g is { PeloProcessador: true } ? 30 : _ritmo;
 
         public void Rodar()
         {
@@ -121,18 +127,28 @@ namespace Utilo.Addons.Record
         /// <summary>Dorme até a hora do próximo quadro. Verdadeiro: chegou um pedido antes.</summary>
         bool Esperar()
         {
-            double alvo = _s != null ? _s.T0 + _s.Proximo / (double)_s.Plano.Fps : _t0 + _n / (double)Livre;
+            bool livre = _s == null; double alvo = livre ? _t0 + _n / Livre : _s.T0 + _s.Proximo / (double)_s.Plano.Fps;
             while (true)
             {
-                double falta = alvo - Relogio.Segundos;
+                double agora = Relogio.Segundos, falta = alvo - agora;
+                // só com a prévia, quem dá o ritmo é a própria captura: a imagem que chega é desenhada já, e não na batida seguinte. Com um relógio à parte, umas imagens apareciam
+                // duas vezes e outras nenhuma, e a janela arrastada pulava
+                if (livre && _chegou)
+                {
+                    falta = Math.Min(falta, _ultimaPrevia + (_g is { PeloProcessador: true } ? 0.95 : 0.55) / Livre - agora);
+                    if (falta <= 0.0002) { _t0 = agora + 0.25 / Livre; _n = 0; }
+                }
                 if (falta <= 0.0002) return false;
                 // a prévia pedida à placa fica pronta em um ou dois milésimos: é entregue assim que dá, em vez de esperar a volta seguinte
                 bool espia = !_painel.Entregar(_g); if (espia) falta = Math.Min(falta, 0.001);
                 if (_timer == IntPtr.Zero) { if (_acorda.WaitOne((int)Math.Ceiling(falta * 1000))) return true; continue; }
                 long quando = -(long)(falta * 1e7); SetWaitableTimer(_timer, in quando, 0, IntPtr.Zero, IntPtr.Zero, false);
-                if (WaitForMultipleObjects(2, new[] { _acorda.SafeWaitHandle.DangerousGetHandle(), _timer }, false, 1000) == 0) return true;
+                _alcas[0] = _acorda.SafeWaitHandle.DangerousGetHandle(); _alcas[1] = _timer; _alcas[2] = Tela.Nova.SafeWaitHandle.DangerousGetHandle();
+                switch (WaitForMultipleObjects(livre && !_chegou ? 3u : 2u, _alcas, false, 1000)) { case 0: return true; case 2: _chegou = true; break; }
             }
         }
+
+        readonly IntPtr[] _alcas = new IntPtr[3];
 
         void Quadro()
         {
@@ -146,15 +162,15 @@ namespace Utilo.Addons.Record
             }
             else { _n++; if ((agora - _t0) * Livre - _n > 2) { _t0 = agora; _n = 1; } }
 
-            if (_fontes.Atualizar()) Fechou();
+            _chegou = false; if (_fontes.Atualizar()) Fechou();
             bool mudou = _comp.Andar(_a, _fontes, agora, _ap.Lido ? _ap.Cameras : null) || _fontes.Mudou || agora < _mexidaAte;
-            var plano = _s?.Plano; int w, h;
+            var plano = _s?.Plano; int w, h; _comp.ParaVer = plano == null && !_foto; bool placa = _placa && !_g.PeloProcessador;
             if (plano != null) (w, h) = (plano.Largura, plano.Altura);
             else
             {
                 var (fw, fh) = Medida(agora); var p = Plano.Fazer(_a, _maq ?? new Maquina { Nucleos = 8, RamGB = 8 }, fw, fh);
-                // só a prévia: a mesma imagem, em tamanho menor
-                double k = _foto ? 1 : Math.Min(1, 720.0 / Math.Min(p.Largura, p.Altura)); (w, h) = ((int)(p.Largura * k) & ~1, (int)(p.Altura * k) & ~1);
+                // só a prévia: a mesma imagem, já montada no tamanho exato em que aparece na tela
+                (w, h) = _foto ? (p.Largura, p.Altura) : Mural.Caber(p.Largura, p.Altura, _pw, _ph, placa);
             }
             // nada se mexeu e ninguém grava: a imagem que já está na tela é esta mesma
             if (_s == null && !_foto && !mudou && w == _comp.W && h == _comp.H && agora - _ultimaPrevia < 0.5) { Medidores(); if (agora - _umSegundo >= 1) UmSegundo(agora); return; }
@@ -171,8 +187,12 @@ namespace Utilo.Addons.Record
                 Vigiar();
             }
             if (_foto) { _foto = false; TirarFoto(); }
-            // gravando a 120, um quadro sim e outro não: ninguém vê mais que 60 na prévia
-            if (_previa && agora - _ultimaPrevia > 0.75 / Livre) { _ultimaPrevia = agora; _painel.Pedir(_g, _comp.Imagem, _pw, _ph, Stopwatch.GetTimestamp()); }
+            // gravando a 120, um quadro sim e outro não: ninguém vê mais que isso na prévia
+            if (_previa && (_s == null || agora - _ultimaPrevia > 0.75 / Livre))
+            {
+                _ultimaPrevia = agora; var (vw, vh) = !_comp.ParaVer ? Mural.Caber(w, h, _pw, _ph, placa) : (w, h);
+                _painel.Pedir(_g, _comp.Imagem, vw, vh, placa, Stopwatch.GetTimestamp());
+            }
             Medidores();
             _quadros += vezes;
             if (agora - _umSegundo >= 1) UmSegundo(agora);
@@ -219,7 +239,7 @@ namespace Utilo.Addons.Record
                 if (placa != 0 && placa != _g.Luid) { SoltarPlaca(); Fonte(); return; }
             }
             _g.Pressa(_s != null);
-            _fontes.Preparar(_g, _a, _comp.Sai, agora, 0.5 / (_s?.Plano.Fps ?? 60));
+            _fontes.Preparar(_g, _a, _comp.Sai, agora, _s != null ? 0.5 / _s.Plano.Fps : 0.85 / Livre);
             var erro = _fontes.Erro(_a, cena); var metodo = _fontes.De(_a, cena)?.Metodo ?? "";
             if (erro == _semFonte && metodo == _metodo) return;
             _semFonte = erro; _metodo = metodo; Mexida(); Fala.Dizer(new { e = "fonte", texto = erro, metodo });

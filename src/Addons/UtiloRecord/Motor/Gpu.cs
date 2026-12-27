@@ -14,6 +14,8 @@ namespace Utilo.Addons.Record
     sealed class Textura : IDisposable
     {
         public ID3D11Texture2D Tex; public ID3D11ShaderResourceView Le; public ID3D11RenderTargetView Alvo; public int W, H;
+        /// <summary>A alça com que outro programa abre esta mesma textura (0: não é dividida).</summary>
+        public IntPtr Alca;
         public void Dispose() { Alvo?.Dispose(); Le?.Dispose(); Tex?.Dispose(); Alvo = null; Le = null; Tex = null; }
     }
 
@@ -107,7 +109,7 @@ namespace Utilo.Addons.Record
             return r;
         }
 
-        static readonly string[] Programas = { "PsOpaca", "PsImagem", "PsBorrar", "PsDisco", "PsTroca", "PsY", "PsUV" };
+        static readonly string[] Programas = { "PsOpaca", "PsImagem", "PsBorrar", "PsDisco", "PsTroca", "PsY", "PsUV", "PsEixo" };
 
         /// <summary>Traduz todos os programas antes da hora: feito no meio de uma gravação, o primeiro uso de uma transição comeria quadros.</summary>
         public static void Aquecer() { try { Compilar("Vs", "vs_5_0"); foreach (var p in Programas) Compilar(p, "ps_5_0"); } catch (InvalidOperationException ex) { Fala.Falha("programas da placa", ex); } }
@@ -130,10 +132,12 @@ namespace Utilo.Addons.Record
             return p;
         }
 
-        public Textura Nova(int w, int h, Format f = Format.B8G8R8A8_UNorm, bool alvo = true)
+        /// <param name="dividida">A tela do Utilo, que é outro programa, abre a mesma textura na placa.</param>
+        public Textura Nova(int w, int h, Format f = Format.B8G8R8A8_UNorm, bool alvo = true, bool dividida = false)
         {
             var t = new Textura { W = w, H = h };
-            t.Tex = Disp.CreateTexture2D(new Texture2DDescription(f, (uint)w, (uint)h, 1, 1, BindFlags.ShaderResource | (alvo ? BindFlags.RenderTarget : 0)));
+            t.Tex = Disp.CreateTexture2D(new Texture2DDescription(f, (uint)w, (uint)h, 1, 1, BindFlags.ShaderResource | (alvo ? BindFlags.RenderTarget : 0), miscFlags: dividida ? ResourceOptionFlags.Shared : ResourceOptionFlags.None));
+            if (dividida) using (var r = t.Tex.QueryInterface<IDXGIResource>()) t.Alca = r.SharedHandle;
             t.Le = Disp.CreateShaderResourceView(t.Tex);
             if (alvo) t.Alvo = Disp.CreateRenderTargetView(t.Tex);
             return t;
@@ -174,9 +178,37 @@ namespace Utilo.Addons.Record
             Pintar("PsOpaca", new Parametros { Ret = Inteiro, Uv = Inteiro, Tam = new(w, h, de.W, de.H) }, de.Le);
         }
 
+        Textura _eixo;
+
+        /// <summary>
+        /// Diminui um pedaço da imagem mantendo as letras nítidas: curva cúbica do tamanho certo para a redução, um eixo de cada vez. A média comum, em uma passada, borrava os
+        /// textos da prévia.
+        /// </summary>
+        /// <param name="uv">O pedaço, em frações da imagem.</param>
+        /// <param name="ret">Onde ele fica no alvo, em frações.</param>
+        /// <param name="w">A largura dele no alvo, em pixels.</param>
+        public void Reduzir(Textura de, Vector4 uv, ID3D11RenderTargetView alvo, int aw, int ah, Vector4 ret, double w, double h)
+        {
+            double x0 = uv.X * de.W, x1 = (uv.X + uv.Z) * de.W, y0 = uv.Y * de.H, y1 = (uv.Y + uv.W) * de.H; int l0 = (int)Math.Floor(y0 + 0.001), l1 = Math.Min(de.H, (int)Math.Ceiling(y1 - 0.001)), linhas = Math.Max(1, l1 - l0), lado = (int)Math.Ceiling(w - 0.001);
+            if (_eixo == null || _eixo.W < lado || _eixo.H < linhas) { int nw = Math.Max(lado, _eixo?.W ?? 0), nh = Math.Max(linhas, _eixo?.H ?? 0); _eixo?.Dispose(); _eixo = Nova(nw, nh, Format.R16G16B16A16_Float); }
+            float tw = _eixo.W, th = _eixo.H;
+            Alvo(_eixo.Alvo, _eixo.W, _eixo.H);
+            Pintar("PsEixo", new Parametros { Ret = new(0, 0, (float)w / tw, linhas / th), Uv = new(uv.X, l0 / (float)de.H, uv.Z, linhas / (float)de.H), Tam = new((float)w, linhas, de.W, de.H), A = new(1, 0, (float)((x1 - x0) / w), 0), B = new((float)Math.Floor(x0 + 0.001) + 0.5f, (float)Math.Ceiling(x1 - 0.001) - 0.5f, 0, 0) }, de.Le);
+            Alvo(alvo, aw, ah);
+            Pintar("PsEixo", new Parametros { Ret = ret, Uv = new(0, (float)((y0 - l0) / th), (float)w / tw, (float)((y1 - y0) / th)), Tam = new((float)w, (float)h, tw, th), A = new(0, 1, (float)((y1 - y0) / h), 0), B = new(0.5f, linhas - 0.5f, 0, 0) }, _eixo.Le);
+        }
+
+        /// <summary>Leva a imagem inteira para um alvo de outro tamanho, nítida tanto para menos quanto para mais. Sem placa de vídeo vale a conta simples, que é bem mais leve.</summary>
+        public void Levar(Textura de, Textura para)
+        {
+            if (de.W == para.W && de.H == para.H) Ctx.CopyResource(para.Tex, de.Tex);
+            else if (de.W > para.W && !PeloProcessador) Reduzir(de, Inteiro, para.Alvo, para.W, para.H, Inteiro, para.W, para.H);
+            else Copiar(de, para.Alvo, para.W, para.H);
+        }
+
         public void Dispose()
         {
-            foreach (var p in _ps.Values) p.Dispose();
+            _eixo?.Dispose(); foreach (var p in _ps.Values) p.Dispose();
             _cheio.Dispose(); _mistura.Dispose(); _suave.Dispose(); _par.Dispose(); _vs.Dispose();
             Ctx.ClearState(); Ctx.Flush(); Ctx.Dispose(); Disp.Dispose();
         }

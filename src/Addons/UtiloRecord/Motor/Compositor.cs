@@ -30,6 +30,9 @@ namespace Utilo.Addons.Record
         public bool TemCam { get; private set; }
         public (int W, int H) TamanhoDaCam => _cam is { Pronto: true } c ? (c.W, c.H) : default;
 
+        /// <summary>A imagem é só para a prévia: a tela gravada é diminuída com a conta que deixa as letras mais nítidas.</summary>
+        public bool ParaVer { get; set; }
+
         /// <summary>A cena que está saindo, enquanto a troca dura (nulo: nenhuma).</summary>
         public Cena Sai => _sai;
         /// <summary>A troca foi pedida, mas a fonte da cena nova ainda não mandou imagem: a de antes continua à vista.</summary>
@@ -173,9 +176,12 @@ namespace Utilo.Addons.Record
                 double lx = l.X * W, ly = l.Y * H, lw = l.W * W, lh = l.H * H; var px = Caber(tela.W, tela.H, lx, ly, lw, lh);
                 // uma sobra de menos de 2 px vem só do arredondamento: preenche, em vez de deixar um risco do fundo
                 if (lw - px.Z < 2 && lh - px.W < 2) px = new((float)lx, (float)ly, (float)lw, (float)lh);
+                // na prévia o retângulo começa e acaba em pontos inteiros: meio ponto fora do lugar já amacia tudo
+                if (ParaVer) { float x0 = MathF.Round(px.X), y0 = MathF.Round(px.Y); px = new(x0, y0, Math.Max(1, MathF.Round(px.X + px.Z) - x0), Math.Max(1, MathF.Round(px.Y + px.W) - y0)); }
                 var r = new Vector4(px.X / W, px.Y / H, px.Z / W, px.W / H);
                 var uv = new Vector4(p.X + v.X * p.Z, p.Y + v.Y * p.W, v.Z * p.Z, v.W * p.W);
-                _g.Pintar("PsOpaca", new Parametros { Ret = r, Uv = uv, Tam = new(px.Z, px.W, im.W, im.H) }, im.Le);
+                if (ParaVer && !_g.PeloProcessador && uv.Z * im.W > px.Z * 1.02) _g.Reduzir(im, uv, alvo.Alvo, W, H, r, px.Z, px.W);
+                else _g.Pintar("PsOpaca", new Parametros { Ret = r, Uv = uv, Tam = new(px.Z, px.W, im.W, im.H) }, im.Le);
                 // o desfoque é preso à tela gravada: anda com ela, e o zoom no clique não descobre o que ele esconde
                 foreach (var d in a.Camadas)
                     if (d.Tipo == "desfoque" && d.Visivel && !c.Ocultas.Contains(d.Id)) Borrar(alvo, d, r, new(r.X + (float)(d.X - v.X) / v.Z * r.Z, r.Y + (float)(d.Y - v.Y) / v.W * r.W, (float)d.W / v.Z * r.Z, (float)d.H / v.W * r.W));

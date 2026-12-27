@@ -88,6 +88,20 @@ float4 PsImagem(V i) : SV_Target
 }
 float4 PsOpaca(V i) : SV_Target { return float4(Ler(T0, i.uv, Tam.zw).rgb, 1); }
 
+// diminui num eixo só, com a curva cúbica esticada pela redução: cada ponto lê tudo o que cai nele, e as bordas das letras continuam firmes. A.xy: o eixo, A.z: quantas vezes
+// diminui, B.xy: a primeira e a última leitura que valem
+float4 PsEixo(V i) : SV_Target
+{
+    float2 tam = Tam.zw; float p = dot(i.uv * tam, A.xy), f = max(A.z, 1), c = floor(p - 0.5) + 0.5, t = 0; float3 s = 0; int n = min(24, (int)ceil(2 * f));
+    [loop] for (int k = -n; k <= n; k++)
+    {
+        float q = c + k, x = abs(q - p) / f; if (x >= 2) continue;
+        float w = x < 1 ? 1 + x * x * (1.5 * x - 2.5) : 2 + x * (-4 + x * (2.5 - 0.5 * x));
+        s += T0.SampleLevel(S, i.uv * (1 - A.xy) + A.xy * clamp(q, B.x, B.y) / tam, 0).rgb * w; t += w;
+    }
+    return float4(s / t, 1);
+}
+
 // um passo do desfoque; A.xy: direção em frações, A.z: raio em leituras
 float4 PsBorrar(V i) : SV_Target
 {

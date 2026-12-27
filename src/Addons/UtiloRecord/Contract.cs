@@ -478,11 +478,26 @@ namespace Utilo.Addons.Record
     /// </summary>
     public static class Mural
     {
-        public const int LarguraMaior = 1280, AlturaMaior = 1280, Imagens = 3, Cabecalho = 256, UmaImagem = 1280 * 720 * 4;
+        public const int LarguraMaior = 3840, AlturaMaior = 2160, Imagens = 3, NaPlaca = 4, Cabecalho = 256, UmaImagem = 1920 * 1080 * 4;
         public const long Tamanho = Cabecalho + (long)Imagens * UmaImagem;
+
+        /// <summary>
+        /// O tamanho exato da prévia: a maior imagem daquele formato que cabe na área, em pontos da tela. O motor desenha nele e a tela mostra um ponto por ponto, sem esticar
+        /// nem encolher de novo: era a segunda conta que borrava. Na memória há um teto; na placa, não.
+        /// </summary>
+        public static (int W, int H) Caber(int w, int h, int areaW, int areaH, bool placa)
+        {
+            double p = w / (double)h, aw = Math.Clamp(areaW, 64, LarguraMaior), ah = Math.Clamp(areaH, 64, AlturaMaior), cw = Math.Min(aw, ah * p);
+            if (!placa) cw = Math.Min(cw, Math.Sqrt(UmaImagem / 4.0 * p) - 1);
+            int r = Math.Max(16, (int)Math.Round(cw)); return (r, Math.Max(16, (int)Math.Round(r / p)));
+        }
+
         /// <summary>O nome do aviso "há imagem nova" é o do mural com isto no fim.</summary>
         public const string AvisoDeQuadro = ".novo";
         // deslocamentos no cabeçalho ("Quando": a hora em que a imagem foi pega da tela, no contador do Windows)
         public const int Vez = 0, Qual = 4, Largura = 8, Altura = 12, NivelMic = 16, NivelSaida = 20, Estado = 24, Fps = 28, Tempo = 32, Bytes = 40, Perdidos = 48, Cpu = 52, RamMB = 56, Lendo = 60, ReplaySeg = 64, ReplayMB = 68, FonteW = 72, FonteH = 76, TemCam = 80, TelaW = 84, TelaH = 88, Quando = 96, CamW = 104, CamH = 108;
+        // a prévia que não sai da placa de vídeo: "Remessa" muda quando as texturas são outras (0: a imagem está na memória, aqui embaixo), "Placa" é o número da placa no
+        // Windows e "Alcas" são as NaPlaca alças divididas, uma por textura
+        public const int Remessa = 112, Placa = 120, Alcas = 128;
     }
 }

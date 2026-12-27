@@ -29,7 +29,7 @@ namespace Utilo.Addons.Record
         readonly Previa _previa = new(); readonly BarraDaPrevia _barra = new(); readonly CartaoDasCenas _cenas; readonly Palco _palco; readonly PainelDeControle _painel;
         readonly SettingsDrawer _configuracoes; readonly NoticeBar _recado = new(); readonly Grid _corpo = new() { ClipToBounds = true };
         readonly DispatcherTimer _anda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
-        Tutorial _tutorial; QuestionDialog _pergunta; bool _minimizada, _vista, _refazendo, _adiantando; int _passo; (int, int) _pedida;
+        Tutorial _tutorial; QuestionDialog _pergunta; bool _minimizada, _vista, _refazendo, _adiantando; int _passo; (int, int, int, bool) _pedida; bool _semPlaca;
 
         /// <summary>A mesma tela está passando de uma janela para a outra: não é hora de parar a prévia.</summary>
         public bool Trocando { get; set; }
@@ -46,20 +46,19 @@ namespace Utilo.Addons.Record
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) });
             RowDefinitions.Add(new RowDefinition());
 
-            // ---- barra de cima: engrenagem, Modo avançado e Tutorial | ícone e nome, no meio da janela | botões da janela ----
+            // ---- barra de cima: engrenagem e Modo avançado | ícone e nome, no meio da janela | Tutorial e os botões da janela ----
             var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent;
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
             _avancado = Kit.Estilo(new CheckBox { Content = "Modo avançado", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Tokens.Respiro, 0, 0, 0), IsChecked = Escolhas.A.Avancado }, "ChaveDeModo");
             _avancado.Click += (_, __) => Modo(_avancado.IsChecked == true);
-            var ajuda = Tutorial.Botao("Utilo Record", "record-tutorial.mp4", () => Ajudar(true)); ajuda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var esquerda = Kit.Fila(_configurar, _avancado, ajuda); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var esquerda = Kit.Fila(_configurar, _avancado); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             var titulo = Kit.Texto("Utilo Record", "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
             var meio = Kit.Fila(PanelWindow.IconeDaLoja(), titulo); meio.IsHitTestVisible = false;
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { Escolhas.A.Fixado = sim; Escolhas.Guardar(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
-            var direita = Kit.Fila(_fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
+            var direita = Kit.Fila(Tutorial.Botao("Utilo Record", "record-tutorial.mp4", () => Ajudar(true)), _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
             for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
@@ -84,7 +83,7 @@ namespace Utilo.Addons.Record
             _previa.Escolheu += id => { if (id is not (null or Previa.Cam or Previa.Tela) && Escolhas.A.Avancado) _painel.Aba(PainelDeControle.AbaDeCenas); Refazer(); };
             _previa.Abrir += _ => EditarCena();
             _previa.Mediu += () => { if (!_palco.Andando) PedirPrevia(); }; _palco.Chegou += PedirPrevia;
-            _anda.Tick += (_, __) => Andar(); Quadros.Chegou += Imagem;
+            _anda.Tick += (_, __) => Andar(); _previa.SemPlaca += () => { _semPlaca = true; Shell.Log("Utilo Record: a prévia passou a vir pela memória."); PedirPrevia(); };
             Kit.FecharDicas(this);
             Escolhas.Mudou += Refazer; Motor.Mudou += Refazer; Motor.Recado += Avisar;
             _painel.Modo(false); _palco.Modo(Escolhas.A.Avancado, false); Janela(); Atualizar();
@@ -124,38 +123,32 @@ namespace Utilo.Addons.Record
         {
             bool sim = AVista;
             if (sim == _anda.IsEnabled) return;
-            if (sim) { var (w, h) = _previa.Pixels(); _pedida = (w, h); Motor.Tela(true, w == 0 ? 960 : w, h == 0 ? 540 : h); _anda.Start(); Refazer(); Adiantar(); }
-            else { _anda.Stop(); Motor.Tela(false); _previa.Apagar(); Quadros.Largar(); }
+            if (sim) { _semPlaca = false; var (w, h) = _previa.Pixels(); if (w == 0) (w, h) = (960, 540); _pedida = (w, h, _previa.Hz(), PelaPlaca); Pedir(); _anda.Start(); Refazer(); Adiantar(); }
+            else { _anda.Stop(); Motor.Tela(false); _previa.Apagar(); }
         }
 
         void PedirPrevia()
         {
-            var p = _previa.Pixels(); if (!_anda.IsEnabled || p.W == 0 || p == _pedida) return;
-            _pedida = p; Motor.Tela(true, p.W, p.H);
+            var p = _previa.Pixels(); var novo = (p.W, p.H, _previa.Hz(), PelaPlaca); if (!_anda.IsEnabled || p.W == 0 || novo == _pedida) return;
+            _pedida = novo; Pedir();
         }
+
+        bool PelaPlaca => !_semPlaca && Previa.PorPlaca;
+        void Pedir() => Motor.Tela(true, _pedida.Item1, _pedida.Item2, _pedida.Item3, _pedida.Item4);
 
         public void Soltar()
         {
             _vista = false; Olhar(); _tutorial?.Soltar(); _configuracoes.Soltar();
-            Quadros.Chegou -= Imagem; Escolhas.Mudou -= Refazer; Motor.Mudou -= Refazer; Motor.Recado -= Avisar;
+            Escolhas.Mudou -= Refazer; Motor.Mudou -= Refazer; Motor.Recado -= Avisar;
         }
 
-        /// <summary>O motor avisou que há uma imagem nova: ela é mostrada na hora, sem esperar o relógio.</summary>
-        void Imagem()
-        {
-            if (!_anda.IsEnabled) return;
-            try { if (Quadros.Ler()) _previa.Quadro(); }
-            catch (Exception ex) { Falha.Registrar(ex); }
-        }
-
-        /// <summary>Os medidores a 30 por segundo e os números uma vez por segundo. A imagem que chegou com a tela ocupada também é mostrada aqui.</summary>
+        /// <summary>Os medidores a 30 por segundo e os números uma vez por segundo. A imagem da prévia não depende daqui.</summary>
         void Andar()
         {
-            Imagem();
             try
             {
-                _painel.Medir(); _barra.Medir();
-                if (++_passo % 30 == 0) { _configuracoes.Medir(); PedirPrevia(); }
+                _previa.Acompanhar(); _painel.Medir(); _barra.Medir();
+                if (++_passo % 30 == 0) { _configuracoes.Medir(_previa.Ritmo); PedirPrevia(); }
             }
             catch (Exception ex) { Falha.Registrar(ex); }
         }

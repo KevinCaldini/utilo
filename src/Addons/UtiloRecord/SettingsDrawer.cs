@@ -66,10 +66,10 @@ namespace Utilo.Addons.Record
         }
 
         /// <summary>Uma vez por segundo, com a gaveta aberta.</summary>
-        public void Medir()
+        public void Medir(string previa)
         {
             if (!Aberta) return;
-            var t = $"Processador: {Quadros.Cpu:0.0}%\nMemória: {Quadros.RamMB:0} MB\nQuadros por segundo: {Quadros.Fps:0}\nAtraso da prévia: {Quadros.Atraso:0} ms" + (Motor.Metodo.Length > 0 ? "\nCaptura: " + Motor.Metodo.ToUpperInvariant() : "") + (Motor.Fase != Fase.Parado ? $"\nQuadros perdidos: {Quadros.Perdidos}\nArquivo: {Quadros.Bytes / 1048576.0:0} MB" : "");
+            var t = $"Processador: {Quadros.Cpu:0.0}%\nMemória: {Quadros.RamMB:0} MB\nQuadros por segundo: {Quadros.Fps:0}" + (previa.Length > 0 ? $"\nPrévia: {previa}\nAtraso da prévia: {Quadros.Atraso:0} ms" : "") + (Motor.Metodo.Length > 0 ? "\nCaptura: " + Motor.Metodo.ToUpperInvariant() : "") + (Motor.Fase != Fase.Parado ? $"\nQuadros perdidos: {Quadros.Perdidos}\nArquivo: {Quadros.Bytes / 1048576.0:0} MB" : "");
             if (t != _antes) _uso.Text = _antes = t;
         }
     }

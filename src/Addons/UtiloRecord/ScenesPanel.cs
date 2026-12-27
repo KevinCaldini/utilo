@@ -88,8 +88,10 @@ namespace Utilo.Addons.Record
             {
                 var atalho = Atalhos.De(Atalhos.DaCena(c)); var sinal = string.Join("|", _vista, _edita, unica, c.Nome, Desenho(c), atalho, _vista == "pilulas" ? "" : Resumo(c)); var era = Item(c.Id);
                 if (era != null && era.Sinal == sinal && era.Cena == c) continue;
-                if (era != null && era == (_arrasta ?? _apertou)) Largar(false);
+                if (era != null && era == _arrasta) Largar(false);
                 var novo = new ItemDaCena(c, sinal, Montar(c, atalho, unica));
+                // refeita entre apertar e soltar (o clique guardou o nome que estava sendo escrito): o clique continua valendo
+                if (era != null && era == _apertou) _apertou = novo;
                 if (era != null) { novo.Lugar = era.Lugar; novo.Parar(era.Anda.X, era.Anda.Y); if (era.Anda.X != 0 || era.Anda.Y != 0) novo.Deslizar(era.Anda.X, era.Anda.Y); Children.Remove(era); } else if (!primeira) { _anima = true; Aparecer(novo); }
                 Children.Add(novo); InvalidateMeasure();
             }
@@ -219,7 +221,8 @@ namespace Utilo.Addons.Record
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             if (_apertou is not { } i) return;
-            e.Handled = true; bool clicou = _arrasta == null && i.IsMouseOver; Largar(true); if (clicou) _v.IrParaCena(i.Cena);
+            // o painel prende o mouse, e com ele preso nenhum filho tem IsMouseOver: o clique é conferido pelo lugar do ponteiro
+            e.Handled = true; bool clicou = _arrasta == null && new Rect(i.RenderSize).Contains(e.GetPosition(i)); Largar(true); if (clicou) _v.IrParaCena(i.Cena);
         }
 
         protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); Largar(false); }
