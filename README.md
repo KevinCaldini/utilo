@@ -101,7 +101,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 |---|---|
 | Histórico da área de transferência | Tudo o que você copia fica guardado, com pesquisa e filtros. Atalho: Windows + V. |
 | Histórico do PC | O que foi criado, baixado, renomeado, movido ou apagado no PC. Atalho: Windows + H. |
-| Prateleira | Guarde arquivos, prints, links e textos para depois. Atalho: Ctrl + Shift + Espaço. |
+| Prateleira | Guarde arquivos, prints, links e textos para depois. Abre chacoalhando o mouse com um arquivo ou por um atalho que você define. |
 | Atalhos de texto | Digite um código como /mcd e ele vira o texto que você salvou. |
 | Notas em arquivos e pastas | Deixe um recado em qualquer arquivo ou pasta. |
 | Cartão do arquivo | Tipo, tamanho, autor, nota e de onde veio ao parar o mouse. |

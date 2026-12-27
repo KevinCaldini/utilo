@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace Utilo.Addons.Prateleira
 {
-    /// <summary>A tela da Prateleira dentro do Utilo: abrir, chacoalho, atalho, o que guardar, quando apagar e para onde minimizar.</summary>
+    /// <summary>A tela da Prateleira dentro do Utilo: abrir, chacoalho, o que guardar, quando apagar e para onde minimizar.</summary>
     public sealed class SettingsView : UserControl
     {
         readonly PanelWindow _panel;
@@ -85,10 +85,6 @@ namespace Utilo.Addons.Prateleira
             _body.Children.Add(Options("forca", new[] { ("Leve: abre fácil", "0"), ("Média", "1"), ("Forte: precisa chacoalhar bem", "2") }, st.Strength.ToString(),
                 v => { st.Strength = int.Parse(v); Entry.ApplySettings(); }));
 
-            var keys = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var k in new[] { "Ctrl", "Shift", "Espaço" }) keys.Children.Add(Key(k));
-            _body.Children.Add(Card("Atalho de teclado", Hint("Abre e minimiza a prateleira."), keys));
-
             _body.Children.Add(Aparencia.Secao());
 
             _body.Children.Add(Section("Guardar"));
@@ -143,13 +139,6 @@ namespace Utilo.Addons.Prateleira
             b.Click += click;
             return b;
         }
-
-        static Border Key(string k) => new()
-        {
-            CornerRadius = new CornerRadius(4), Background = Visuals.Gray(0xFF, 0x14), Borda = Bordas.Cartao,
-            BorderThickness = new Thickness(1, 1, 1, 2), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(4, 0, 0, 0),
-            Child = new TextBlock { Text = k, FontSize = 11.5, Foreground = Visuals.Gray(0xE6) }
-        };
 
         Border Options(string group, (string label, string value)[] items, string current, Action<string> changed)
         {
