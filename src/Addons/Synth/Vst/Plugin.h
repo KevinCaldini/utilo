@@ -1,5 +1,6 @@
 // Um instrumento VST3 aberto: o som, os controles e a janela dele.
 #pragma once
+#include <map>
 #include "Modulo.h"
 #include "Sons.h"
 #include "Troca.h"
@@ -46,6 +47,9 @@ public:
     /// Os controles que a tela do Utilo mostra: muda um, e conta os que mudaram (aqui, na janela do plugin ou por um controle do teclado).
     void Ajustar(ParamID id, double v);
     void ContarValores();
+    /// Os sons antigos (LABS) mostram o controle da reverberação, mas só obedecem ao ajuste guardado no estado. Trocá-lo leva uns 6 ms e cala o que
+    /// está soando, então espera a mão parar e as teclas subirem (no máximo 0,6 s); "ja" não espera.
+    void PorAjustes(bool ja);
     bool TemControles() const { return !controles.empty(); }
     void OutroSom(const std::string& arquivo, const std::string& versao, const std::string& nome);
 
@@ -100,9 +104,16 @@ private:
 
     // o que já foi contado ao Utilo
     ParamID programa = kNoParamId; int32 programas = 0, programaDito = -1;
-    struct Controle { ParamID id; std::string titulo, unidade; int32 passos; double padrao, valor; std::string texto; };
+    struct Controle { ParamID id; std::string titulo, unidade; int32 passos; double padrao, valor; std::string texto; std::string ajuste; double guardado = 0; };
     std::vector<Controle> controles;
     std::string TextoDe(ParamID id, double v);
+    // os controles que moram no estado (Controle::ajuste): "guardado" é o que está lá, e "espera" o que ainda vai
+    static const ParamID SoNoEstado = 0xFFFFFF00;
+    bool pelosAjustes = false; std::map<std::string, double> espera; DWORD mexeu = 0, calma = 0;
+    void Esperar(Controle& c, double v, DWORD quanto);
+    void DizerValor(Controle& c, double v, const std::string& texto);
+    void TrocarEstado(const std::vector<char>& novo);
+    std::atomic<bool> pedalNoPlugin{false};
     bool contaOSom = false, perguntar = true; SomDoPlugin somDito;
 
     // a janela do próprio plugin

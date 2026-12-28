@@ -16,3 +16,6 @@ bool LerSom(const std::vector<char>& estado, SomDoPlugin& som);
 
 /// O mesmo estado, pedindo outro som da biblioteca (versao "1.0.4"). Vazio: o formato não é o conhecido, e nada deve ser trocado.
 std::vector<char> ComOutroSom(const std::vector<char>& estado, const std::string& arquivo, const std::string& versao, const std::string& nome);
+
+/// O mesmo estado com outro valor (de 0 a 1) num ajuste do som em uso, como "i_reverb". Vazio: ele não tem esse ajuste.
+std::vector<char> ComAjuste(const std::vector<char>& estado, const std::string& ajuste, double valor);

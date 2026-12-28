@@ -1,4 +1,5 @@
 #include "Plugin.h"
+#include <cmath>
 
 static const ParamID SemParametro = kNoParamId;
 
@@ -134,6 +135,7 @@ static void Bloco(std::vector<char>& r, const std::vector<char>& d) {
 }
 
 std::vector<char> Plugin::Guardar() {
+    PorAjustes(true);
     std::vector<char> r = {'U', 'S', 'Y', '1'};
     Ref<Fluxo> a(new Fluxo()), b(new Fluxo());
     if (som->getState(a.get()) != kResultOk) a->dados.clear();
@@ -194,6 +196,23 @@ void Plugin::LerProgramas() {
             break;
         }
     }
+    // som sem o controle da dinâmica, mas que conta os ajustes no estado: a dinâmica e a reverberação são mudadas lá (PorAjustes)
+    SomDoPlugin s; Ref<Fluxo> e(new Fluxo());
+    pelosAjustes = contaOSom && som->getState(e.get()) == kResultOk && LerSom(e->dados, s) && s.dinamica >= 0 && s.reverb >= 0;
+    if (!pelosAjustes || !achados[0].empty()) espera.clear();
+    else {
+        achados[0].push_back({SoNoEstado, "Dynamics", "", 0, 0, s.dinamica, Numero(s.dinamica), "i_dynamics", s.dinamica});
+        if (achados[2].empty()) achados[2].push_back({SoNoEstado + 1, "Reverb", "", 0, 0, s.reverb, Numero(s.reverb), "i_reverb", s.reverb});
+        else {
+            // os dois lados do mesmo controle: vale o do plugin, a não ser que ele esteja como veio de fábrica
+            auto& c = achados[2][0]; c.ajuste = "i_reverb"; c.guardado = s.reverb;
+            if (!espera.count(c.ajuste) && fabs(c.valor - s.reverb) > 0.005) {
+                if (fabs(c.valor - c.padrao) > 0.005) Esperar(c, c.valor, 1500);
+                else { controle->setParamNormalized(c.id, s.reverb); praOSom.Por(c.id, s.reverb); c.valor = s.reverb; c.texto = TextoDe(c.id, s.reverb); }
+            }
+        }
+        for (int k : {0, 2}) for (auto& c : achados[k]) if (auto p = espera.find(c.ajuste); c.id >= SoNoEstado && p != espera.end()) c.valor = p->second, c.texto = Numero(c.valor);
+    }
     for (auto& l : achados) for (auto& c : l) if (controles.size() < MaximoDeControles) controles.push_back(c);
     std::vector<std::string> l; bool algum = false;
     for (int32 i = 0; i < programas; i++) {
@@ -215,17 +234,55 @@ std::string Plugin::TextoDe(ParamID id, double v) {
 void Plugin::ContarValores() {
     if (!controle) return;
     for (auto& c : controles) {
+        if (c.id >= SoNoEstado) continue;
         double v = controle->getParamNormalized(c.id);
         if (v == c.valor) continue;
-        c.valor = v; c.texto = TextoDe(c.id, v);
-        Dizer("valor\t" + std::to_string(c.id) + "\t" + Numero(v) + "\t" + c.texto);
+        DizerValor(c, v, TextoDe(c.id, v));
+        // mexido na janela do plugin; a diferença pequena é só o arredondamento do que acabou de ser guardado
+        if (!c.ajuste.empty() && fabs(v - c.guardado) > 0.005) Esperar(c, v, 120);
     }
+}
+
+void Plugin::DizerValor(Controle& c, double v, const std::string& texto) {
+    c.valor = v; c.texto = texto;
+    Dizer("valor\t" + std::to_string(c.id) + "\t" + Numero(v) + "\t" + texto);
+}
+
+void Plugin::Esperar(Controle& c, double v, DWORD quanto) { espera[c.ajuste] = v; mexeu = GetTickCount(); calma = quanto; }
+
+void Plugin::PorAjustes(bool ja) {
+    if (espera.empty()) return;
+    DWORD faz = GetTickCount() - mexeu;
+    if (!ja) {
+        if (faz < calma || (Mostrando() && GetAsyncKeyState(VK_LBUTTON) < 0)) return;
+        if (faz < calma + 600) for (bool t : tocando) if (t) return;
+    }
+    Ref<Fluxo> e(new Fluxo()); auto vao = espera; espera.clear();
+    if (som->getState(e.get()) != kResultOk) return;
+    auto novo = e->dados;
+    for (auto& a : vao) {
+        for (auto& c : controles) if (c.ajuste == a.first) c.guardado = a.second;
+        auto d = ComAjuste(novo, a.first, a.second); if (!d.empty()) novo.swap(d);
+    }
+    TrocarEstado(novo);
+}
+
+void Plugin::TrocarEstado(const std::vector<char>& novo) {
+    Ref<Fluxo> f(new Fluxo(novo));
+    som->setState(f.get());
+    if (controle) { f->DoComeco(); controle->setComponentState(f.get()); }
+    // o som recomeça sem saber do pedal, que o teclado só conta quando ele se mexe
+    if (pedalNoPlugin && mapa[kCtrlSustainOnOff] != SemParametro) praOSom.Por(mapa[kCtrlSustainOnOff], 1);
 }
 
 /// O mesmo que a janela do plugin faz: muda o controle e põe o valor novo no próximo bloco de som.
 void Plugin::Ajustar(ParamID id, double v) {
     v = v < 0 ? 0 : v > 1 ? 1 : v;
-    for (auto& c : controles) if (c.id == id) { controle->setParamNormalized(id, v); praOSom.Por(id, v); ContarValores(); return; }
+    for (auto& c : controles) if (c.id == id) {
+        if (!c.ajuste.empty()) Esperar(c, v, 120);
+        if (id >= SoNoEstado) { DizerValor(c, v, Numero(v)); return; }
+        controle->setParamNormalized(id, v); praOSom.Por(id, v); ContarValores(); return;
+    }
 }
 
 double Plugin::Contar() {
@@ -241,6 +298,11 @@ double Plugin::Contar() {
         Ref<Fluxo> e(new Fluxo()); SomDoPlugin s;
         contaOSom = som->getState(e.get()) == kResultOk && LerSom(e->dados, s);
         if (contaOSom && !(s == somDito)) { somDito = s; char v[64]; snprintf(v, sizeof v, "\t%.3f\t%.3f", s.dinamica, s.reverb); Dizer("som\t" + s.nome + "\t" + s.arquivo + v); }
+        if ((contaOSom && s.dinamica >= 0 && s.reverb >= 0) != pelosAjustes) PostMessageW(tela, WM_PROGRAMAS, 0, 0);
+        else if (contaOSom && espera.empty()) for (auto& c : controles) if (!c.ajuste.empty()) {
+            c.guardado = c.ajuste == "i_reverb" ? s.reverb : s.dinamica;
+            if (c.id >= SoNoEstado && fabs(c.valor - c.guardado) > 0.0005) DizerValor(c, c.guardado, Numero(c.guardado));
+        }
     }
     QueryPerformanceCounter(&b);
     return (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart;
@@ -257,9 +319,8 @@ void Plugin::OutroSom(const std::string& arquivo, const std::string& versao, con
     if (!contaOSom || som->getState(e.get()) != kResultOk) return;
     auto novo = ComOutroSom(e->dados, arquivo, versao, nome);
     if (novo.empty()) return;
-    Ref<Fluxo> f(new Fluxo(novo));
-    som->setState(f.get());
-    if (controle) { f->DoComeco(); controle->setComponentState(f.get()); }
+    espera.clear();
+    TrocarEstado(novo);
 }
 
 // ---------------- a linha do áudio ----------------
@@ -286,7 +347,7 @@ void Plugin::Midi(uint32 m) {
     if (tipo == 0xD0) { Controlar(kAfterTouch, a / 127.0); return; }
     if (tipo != 0xB0) return;
     if (a == kCtrlAllNotesOff || a == kCtrlAllSoundsOff) {
-        pedal = false; Controlar(kCtrlSustainOnOff, 0);
+        pedal = pedalNoPlugin = false; Controlar(kCtrlSustainOnOff, 0);
         for (int i = 0; i < 128; i++) { presas[i] = false; if (tocando[i]) Nota(i, 0); }
         return;
     }
@@ -296,6 +357,7 @@ void Plugin::Midi(uint32 m) {
         if (!pedal) for (int i = 0; i < 128; i++) if (presas[i]) { presas[i] = false; Nota(i, 0); }
         return;
     }
+    if (a == kCtrlSustainOnOff) pedalNoPlugin = b >= 64;
     Controlar(a, b / 127.0);
 }
 

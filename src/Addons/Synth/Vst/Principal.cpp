@@ -128,7 +128,7 @@ static LRESULT CALLBACK Receber(HWND h, UINT m, WPARAM w, LPARAM l) {
         case Plugin::WM_CONTAR: ContarLogo(); return 0;
         case Plugin::WM_PROGRAMAS: LerControles(); ContarLogo(); return 0;
         case WM_TIMER:
-            if (w == RelogioDoSom) Contar(); else if (w == RelogioDosControles) { plugin->AcertarTela(); plugin->ContarValores(); } else if (plugin->Mostrando()) plugin->AcertarTela(); else { KillTimer(h, RelogioDaTela); ContarLogo(); }
+            if (w == RelogioDoSom) Contar(); else if (w == RelogioDosControles) { plugin->AcertarTela(); plugin->ContarValores(); plugin->PorAjustes(false); } else if (plugin->Mostrando()) plugin->AcertarTela(); else { KillTimer(h, RelogioDaTela); ContarLogo(); }
             return 0;
         case WM_ORDEM:
             if (w == 1 || w == 2) plugin->Mostrar(true, w == 2);

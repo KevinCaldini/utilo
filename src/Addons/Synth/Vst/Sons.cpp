@@ -1,5 +1,6 @@
 #include "Sons.h"
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -58,6 +59,25 @@ bool LerSom(const std::vector<char>& d, SomDoPlugin& som) {
     return true;
 }
 
+/// O estado com este texto no lugar do antigo, e os tamanhos dele refeitos.
+static std::vector<char> ComTexto(const std::vector<char>& d, const Lugar& l, const std::string& x) {
+    std::vector<char> r(d.begin(), d.begin() + l.texto);
+    r.insert(r.end(), x.begin(), x.end()); r.insert(r.end(), d.begin() + l.texto + l.tamanho, d.end());
+    uint32_t n = (uint32_t)x.size(), mais = n - (uint32_t)l.tamanho;
+    memcpy(r.data() + l.texto - 4, &n, 4);
+    Maior(r, l.miolo, Maior(d.data() + l.miolo) + mais); Maior(r, l.banco + 4, Maior(d.data() + l.banco + 4) + mais);
+    return r;
+}
+
+std::vector<char> ComAjuste(const std::vector<char>& d, const std::string& ajuste, double valor) {
+    Lugar l; if (!Localizar(d, l) || l.banco == std::string::npos) return {};
+    std::string x(d.data() + l.texto, l.tamanho), etiqueta = "<SETTING id=\"" + ajuste + "\""; size_t a, b; bool achou = false;
+    char v[24]; snprintf(v, sizeof v, "%.4f", valor);
+    // um som com várias articulações repete o ajuste em cada uma
+    for (size_t p = 0; (p = x.find(etiqueta, p)) != std::string::npos; p += etiqueta.size()) if (Atributo(x, p, "value", a, b)) { x.replace(a, b - a, v); achou = true; }
+    return achou ? ComTexto(d, l, x) : std::vector<char>();
+}
+
 std::vector<char> ComOutroSom(const std::vector<char>& d, const std::string& arquivo, const std::string& versao, const std::string& nome) {
     Lugar l; if (!Localizar(d, l) || l.banco == std::string::npos) return {};
     std::string x(d.data() + l.texto, l.tamanho); size_t a, b;
@@ -80,10 +100,5 @@ std::vector<char> ComOutroSom(const std::vector<char>& d, const std::string& arq
     size_t p = x.find("<PARAMETERS>"), f = x.find("</PARAMETERS>");
     if (p != std::string::npos && f != std::string::npos && f > p) x.erase(p, f + 13 - p);
 
-    std::vector<char> r(d.begin(), d.begin() + l.texto);
-    r.insert(r.end(), x.begin(), x.end()); r.insert(r.end(), d.begin() + l.texto + l.tamanho, d.end());
-    uint32_t n = (uint32_t)x.size(), mais = n - (uint32_t)l.tamanho;
-    memcpy(r.data() + l.texto - 4, &n, 4);
-    Maior(r, l.miolo, Maior(d.data() + l.miolo) + mais); Maior(r, l.banco + 4, Maior(d.data() + l.banco + 4) + mais);
-    return r;
+    return ComTexto(d, l, x);
 }
