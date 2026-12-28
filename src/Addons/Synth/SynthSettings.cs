@@ -36,7 +36,7 @@ namespace Utilo.Addons.Synth
         public const int VersaoAtual = 2;
         /// <summary>Os tamanhos do bloco de som, em amostras. Quanto menor, mais rápido o som sai depois da tecla.</summary>
         public static readonly int[] Blocos = { 32, 64, 128, 256, 512 };
-        public const int BlocoRapido = 128, BlocoFolgado = 512, BlocoExclusivo = 512, MaximoDeTom = 24;
+        public const int BlocoRapido = 128, BlocoFolgado = 512, MaximoDeTom = 24;
 
         public int Versao { get; set; } = VersaoAtual;
         public bool Avancado { get; set; }
@@ -46,6 +46,8 @@ namespace Utilo.Addons.Synth
         /// <summary>O teclado que toca as músicas do Reprodutor. Nulo: o mesmo da entrada.</summary>
         public string PianoId { get; set; }
         public string PianoNome { get; set; }
+        /// <summary>A saída MIDI está calada: nada vai para o piano, que continua escolhido.</summary>
+        public bool PianoMudo { get; set; }
         /// <summary>Os nomes que a pessoa deu aos teclados, presos ao aparelho e não à porta.</summary>
         public List<Apelido> Apelidos { get; set; } = new();
         public Destino Destino { get; set; }

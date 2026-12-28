@@ -94,6 +94,18 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
   escolha de área na tela, a Tela de Descanso e os efeitos por cima da área de trabalho. Eles seguem o tema de quem os abriu.
 - Tela nova: confira escuro, claro e escuro de novo **sem fechar a janela**, e o Automático com o Windows nos dois modos.
 
+## Interruptores: só o próprio interruptor (regra global, obrigatória)
+
+**Em todos os módulos do Utilo, o interruptor (liga/desliga) SÓ responde ao clique em cima dele mesmo.** Nunca deixe a linha inteira, o texto da opção, o espaço vazio nem o cartão em volta ligar ou desligar
+um interruptor: a pessoa muda sem querer algo que só foi ler.
+
+- Na linha de opção, quem recebe o clique é só o `CheckBox` da chave (36 a 40 px por 18 a 20): nada de `MouseLeftButtonUp` na linha, `Label` com `Target`, texto dentro do `Content` da chave, nem mãozinha ou
+  hover na linha. O "i" de explicação continua sendo dele mesmo.
+- Chave com ícone e texto no mesmo modelo (`ChaveDeModo`, o "Modo avançado"): fundo, ícone e texto com `IsHitTestVisible="False"`; só o desenho da chave reage, e o hover aparece só nela.
+- Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB e Synth), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
+- **Não é interruptor** e continua valendo na linha toda: item de lista para escolher ou marcar (`LinhaMarcar`), aba, botão e linha que abre outra tela. Nesta, a chave dentro da linha não abre a tela, e a linha não mexe na chave.
+- Tela nova ou mexida: clique no texto, no espaço vazio e no cartão, e confira que nada muda; depois clique na chave.
+
 ## Barra azul lateral: só no selecionado
 
 - A barrinha azul à esquerda (`Mark` nos estilos `Row`/`ListRow`) marca **só** o item selecionado/ativo (página atual,
@@ -572,11 +584,20 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Quem é o teclado** (`DeviceIdentity.cs`): a chave guardada nunca é o número da porta do WinMM. Do endereço dela (`DRV_QUERYDEVICEINTERFACE`, o mesmo texto do `DeviceInformation.Id`) o Utilo sobe até o aparelho USB: com número de
   série, `VID&PID\série`, que vale em qualquer porta USB; sem ele (o número que o Windows inventa tem `&`), modelo e porta, e o apelido só passa para outra porta quando não há dúvida. Um projeto do Windows Runtime daria o mesmo
   texto e somaria 25 MB. O apelido (`Apelidos`) aparece sempre com o nome de fábrica junto: "Meu Yamaha — Digital Piano-1".
-- **Som** (`AudioLine.cs`): WASAPI compartilhado, por evento, na linha "Pro Audio". Com "Baixa latência", o `IAudioClient3` pede o período mais perto do bloco; se o driver não deixa, o modo comum de 10 ms. Bluetooth usa sempre o
-  comum, com mais reserva. A **Saída exclusiva** (só no Modo avançado, desligada de fábrica) usa sempre o bloco de 512 (`Preferencias.BlocoExclusivo`) e cala os outros programas nela; recusada, volta ao comum e a tela diz por quê. Com ela
-  ligada, os botões de 32 a 256 ficam apagados e o "i" explica; a escolha da pessoa continua guardada (`OutputCard.Prender`). Não foi falta de alinhamento, de "Pro Audio" nem do plugin: no PC do Kevin o Splice gera um bloco em
-  0,2 ms e, nas saídas de verdade, 32 a 512 não perderam nenhum. O som picotava na saída que ele usa, um cabo virtual. Antes de liberar os menores, confira nela, ouvindo. O texto da tela nunca fala do Utilo Sound. Quase
-  todo driver só aceita 10 ms no modo comum, também com o bloco em 32. Faltou som três vezes seguidas: a reserva cresce sozinha. Nessa linha nada é criado, nada espera a interface e nada vai ao disco. (O bloco curto é só da **saída**: o microfone do Sound continua sem ele.)
+- **Entrada (MIDI) e Saída MIDI** (`DeviceCards.cs`): o estado ("Pronto para tocar • Pedal ativo") fica na linha do título, à direita, ao lado da bolinha; nunca embaixo da lista. A Saída MIDI tem o mesmo cabeçalho e, ao lado
+  da lista, o botão **Mudo** (`PianoMudo`). Mudo é na porta (`PortaAberta.Muda`), por onde passam a tela e o Reprodutor: ao ligar, vão CC 64 = 0, o soltar de cada nota que saiu daqui e o CC 123 (soltar todas), em cada canal
+  usado; depois **nada** sai, e o piano continua escolhido e com a porta aberta.
+- **Som** (`AudioLine.cs`): WASAPI compartilhado, por evento, na linha "Pro Audio". Com "Baixa latência", o `IAudioClient3` pede o período mais perto do bloco; se o driver não deixa, o modo comum de 10 ms (quase todo driver só
+  aceita isso, também com o bloco em 32). Bluetooth usa sempre o comum, com mais reserva. Faltou som três vezes seguidas: a reserva cresce sozinha. Nessa linha nada é criado, nada espera a interface e nada vai ao disco. (O
+  bloco curto é só da **saída**: o microfone do Sound continua sem ele.)
+- **Saída exclusiva** (só no Modo avançado, desligada de fábrica; cala os outros programas): de 32 a 512. **Quem dá o ritmo é o relógio do Utilo** (`PeloRelogio`, `CreateWaitableTimerEx` de alta resolução, a cada 1 ms), nunca o
+  aviso do driver. Motivo, medido no PC do Kevin: a saída que ele usa (um cabo virtual) só avisa a cada 5 ou 10 ms, seja qual for o bloco pedido; no modo por avisos, abaixo de 480 quadros chegava só metade deles, e o aparelho
+  repetia o pedaço antigo. Era o picote e a nota "tocada três vezes": as notas nunca foram mandadas de novo, quem se repetia era o som. Uma reserva curta (o bloco e mais 3,3 ms) é reposta em blocos inteiros, e cada bloco tira da
+  fila, uma vez só, as teclas que chegaram. Reserva que acabou cresce 1 ms; aparelho que se perdeu depois de um engasgo recomeça na mesma ligação.
+  - Se o aparelho não aceitar o relógio, vale o modo por avisos, com o alinhamento do driver (`AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED`), e aí `OutputCard.Limitar` apaga só os tamanhos abaixo do mínimo dele (`MenorBloco`) e o "i"
+    explica. Recusada de vez (o Windows não deixa, ou outro programa a usa), volta ao comum e a tela diz por quê.
+  - Um cabo virtual soma o atraso dele (uns 40 ms no do Kevin): a tela sugere escolher direto o fone ou as caixas, sem falar do Utilo Sound. Mexeu nesta linha: meça de novo num cabo virtual e numa saída de verdade, contando
+    as falhas, as emendas do som e as notas mandadas e recebidas. O Wine não tem modo exclusivo.
 - **Abrir, trocar e fechar** é sempre na `Serie` do `SynthEngine` (uma linha de fundo, um passo de cada vez). A interface diz o que quer e lê o `EstadoDoSom`, que nunca muda depois de criado.
 - **Piano** (`Assets/utilo-piano.sf2`, 12 MB, no pacote da extensão): sai do FluidR3 (MIT) por `tools/piano/enxugar.py`, com sete timbres; quem toca é o MeltySynth (MIT). Biblioteca grande nunca entra no pacote nem no instalador.
 - **Plugins** (`Vst/`, em C++; `VstVoice`, `Vst3HostService`): rodam no `Utilo.Synth.Vst.exe`, nunca no processo do Utilo. Som e notas passam por memória dividida e dois eventos. Travou ou caiu: volta o piano, com aviso, e
@@ -584,7 +605,11 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   cabeçalhos `pluginterfaces` (MIT) são da Steinberg.
 - **O som em uso no plugin** (`Vst/Sons.cpp`, `PluginSounds.cs`): a lista de programas do VST3, quando há. O Splice não tem uma, mas o estado que ele entrega a qualquer programa traz em XML o nome do som, a dinâmica e a
   reverberação, e trocar o nome ali troca o som. A biblioteca é lida só pelos **nomes** dos arquivos, nas pastas do `INSTRUMENT.locations`: o conteúdo é cifrado e nunca é aberto, e os arquivos de acesso dele nunca são tocados.
+  Os números desse estado **não** são os dos controles: nunca os mostre como valor de Dinâmica ou Reverberação (era o "0.00" parado na tela).
   Formato que mudou ou plugin que não conta nada: a tela mostra só o nome do plugin, sem erro. O ícone de abrir a tela (`PluginWindowButton`) segue o que o programa do plugin diz (`janela 1`, `janela 0`), nunca o clique.
+- **Controles do plugin** (`Plugin::LerProgramas`, `PluginControls.cs`): barras embaixo do Som, com os parâmetros de tocar que o plugin mostra pelo nome (`IEditController`; no máximo seis, na ordem da tabela `nomes`). Valem nos dois
+  sentidos: arrastar faz `setParamNormalized` e põe o valor na fila do próximo `process`; o que muda na janela do plugin, no teclado ou no próprio som volta pelo relógio de 50 ms (`ContarValores`). Dois cliques: valor de
+  fábrica do plugin. A lista muda com o som (`kParamTitlesChanged`): o Splice só dá nome aos controles que aquele som tem, e barra sem função nunca aparece. Ordem para o plugin sai sempre de uma linha de fundo (`VstVoice`).
 - **Splice INSTRUMENT e LABS:** nunca baixar, copiar ou empacotar. O Utilo só abre a página oficial (`Externo`) e carrega o `.vst3` que a pessoa instalou. O mesmo vale para os drivers da Yamaha, Casio, Roland e Korg.
 - **Teclas da tela no piano** (`LivePiano.cs`): `SynthEngine.Tocar` é só da tela e toca no PC e na Saída MIDI; o que chega do teclado entra por `Receber` e **nunca** é mandado de volta. Assim não há eco, e o que um piano
   repetir em até 300 ms é ignorado (`Eco`). O pedal só vai para o piano junto de uma nota da tela. Ao fechar, solta as notas uma a uma: nada de `midiOutReset`, que cortaria a sustentação do próprio piano.

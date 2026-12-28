@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using NAudio.Wave;
@@ -11,7 +12,8 @@ namespace Utilo.Addons.Synth
     /// <summary>
     /// A saída WASAPI e a linha do áudio. A cada aviso do aparelho ela pega as teclas que chegaram, pede o som ao instrumento e o entrega.
     /// Aqui nada é criado, nada espera a interface e nada vai ao disco. O modo é o compartilhado, em que os outros programas continuam
-    /// tocando; o exclusivo, mais rápido, só quando a pessoa pede.
+    /// tocando; o exclusivo, mais rápido, só quando a pessoa pede, e nele quem marca o compasso é um relógio do Utilo, não o aparelho (veja
+    /// <see cref="SoNosso"/>).
     /// </summary>
     sealed unsafe class LinhaDeSom : IDisposable
     {
@@ -25,7 +27,8 @@ namespace Utilo.Addons.Synth
         readonly Tocador _tocador = new();
         Thread _linha;
         AudioClient _c; AudioRenderClient _r; WaveFormat _f; Tipo _tipo;
-        int _periodo, _tamanho; volatile int _cheio;
+        int _periodo, _tamanho, _maximo; volatile int _cheio;
+        WaitHandle _relogio; long _antesDoAviso;
         Teto _teto, _tetoFinal;
         float _volumeAgora;
         Gravador _gravadorDe; int _desvio; long _antes;
@@ -40,6 +43,8 @@ namespace Utilo.Addons.Synth
         public double AtrasoMs => Taxa == 0 ? 0 : (_cheio + 16) * 1000.0 / Taxa;
         /// <summary>Abriu no modo exclusivo.</summary>
         public bool Exclusivo { get; private set; }
+        /// <summary>O menor bloco que esta saída aceita de verdade, em amostras. Zero: todos.</summary>
+        public int MenorBloco { get; private set; }
         /// <summary>Por que o modo exclusivo pedido não valeu (nulo: valeu, ou ninguém pediu).</summary>
         public string SemExclusivo { get; private set; }
         /// <summary>O bloco que o aparelho aceitou, em amostras.</summary>
@@ -78,7 +83,7 @@ namespace Utilo.Addons.Synth
             Caiu = null;
             _parar.Set();
             if (_linha != null && !_linha.Join(2000)) { Shell.Log("som: a linha não parou a tempo"); return; }
-            _aparelho.Dispose(); _parar.Dispose(); _aberta.Dispose();
+            _aparelho.Dispose(); _parar.Dispose(); _aberta.Dispose(); _relogio?.Dispose();
         }
 
         /// <summary>Espera a linha do áudio largar este instrumento, para ele poder ser solto.</summary>
@@ -128,10 +133,11 @@ namespace Utilo.Addons.Synth
             _tipo = De(_f);
             _tamanho = _c.BufferSize;
             // o que o aparelho leva de cada vez, mais a folga pedida: é nela que cabe o tempo de calcular
-            // no exclusivo há dois pedaços do mesmo tamanho: um tocando e outro sendo preenchido
-            _cheio = Exclusivo ? _tamanho * 2 : Math.Min(_tamanho, _periodo + (_bluetooth ? _periodo * 3 : _bloco));
+            // no exclusivo pelo relógio, um bloco e uma folga curta; pelos avisos, há dois pedaços do mesmo tamanho: um tocando e outro sendo preenchido
+            _cheio = _relogio != null ? Math.Min(_tamanho, _bloco + _f.SampleRate / FolgaDoRelogio) : Exclusivo ? _tamanho * 2 : Math.Min(_tamanho, _periodo + (_bluetooth ? _periodo * 3 : _bloco));
+            _maximo = Math.Min(_tamanho, _cheio + _f.SampleRate / 100);
             _r = _c.AudioRenderClient;
-            int comeco = Exclusivo ? _tamanho : _cheio;
+            int comeco = Exclusivo && _relogio == null ? _tamanho : _cheio;
             _r.GetBuffer(comeco); _r.ReleaseBuffer(comeco, AudioClientBufferFlags.Silent);
             Taxa = _f.SampleRate;
             _teto = new Teto(Taxa); _tetoFinal = new Teto(Taxa);
@@ -175,45 +181,82 @@ namespace Utilo.Addons.Synth
             catch { c.Dispose(); throw; }
         }
 
+        /// <summary>A folga da reserva no modo pelo relógio: 1/300 de segundo (160 amostras a 48000 Hz).</summary>
+        const int FolgaDoRelogio = 300;
+
         /// <summary>
-        /// O modo exclusivo fala direto com o aparelho, sem o misturador do Windows, no menor bloco que o driver aceita (quase sempre 3 ms).
-        /// Nulo: esta saída não deixa, e vale o modo comum.
+        /// O modo exclusivo fala direto com o aparelho, sem o misturador do Windows. Nulo: esta saída não deixa, e vale o modo comum.
+        ///
+        /// Quem marca o compasso é um relógio de 1 ms, com uma reserva pequena, e não os avisos do aparelho. Pelos avisos a memória são dois
+        /// pedaços que se revezam, e um aviso que não chega faz o aparelho tocar de novo o pedaço velho: um estalo ou, em blocos de 3 ms, a mesma
+        /// nota duas ou três vezes. Os cabos virtuais avisam a cada 5 ou 10 ms, seja qual for o bloco (medido: com 144 e com 256 amostras só
+        /// 60% e 53% dos avisos chegam). Pelo relógio não há pedaço para repetir, e o bloco pode ser menor que o período mínimo do driver. Os
+        /// avisos só valem quando o driver recusa o outro jeito, e aí o bloco não desce do mínimo dele.
         /// </summary>
         AudioClient SoNosso(MMDevice d)
         {
-            AudioClient c = null;
-            try
+            for (int jeito = 0; jeito < 2; jeito++)
             {
-                c = d.CreateAudioClient();
-                var mix = c.MixFormat;
-                _f = Array.Find(FormatosExclusivos(mix.SampleRate, mix.Channels), f => c.IsFormatSupported(AudioClientShareMode.Exclusive, f));
-                if (_f == null) { SemExclusivo = "Esta saída não aceita o modo exclusivo."; c.Dispose(); return null; }
-                long dura = Math.Max(c.MinimumDevicePeriod, (long)Math.Ceiling(1e7 * Preferencias.BlocoExclusivo / _f.SampleRate));
-                for (int vez = 0; ; vez++)
-                    try { c.Initialize(AudioClientShareMode.Exclusive, AudioClientStreamFlags.EventCallback, dura, dura, _f, Guid.Empty); break; }
-                    catch (COMException ex) when ((uint)ex.HResult == 0x88890019 /*BUFFER_SIZE_NOT_ALIGNED*/ && vez == 0)
-                    {
-                        // o driver quer um múltiplo dele: diz qual, e pede para começar de novo
-                        dura = (long)(1e7 * c.BufferSize / _f.SampleRate + 0.5);
-                        c.Dispose(); c = d.CreateAudioClient();
-                    }
-                c.SetEventHandle(_aparelho.SafeWaitHandle.DangerousGetHandle());
-                _periodo = c.BufferSize; Exclusivo = true;
-                return c;
-            }
-            catch (Exception ex) when (ex is COMException && ex is not AudioDeviceDisconnectedException)
-            {
-                SemExclusivo = (uint)ex.HResult switch
+                AudioClient c = null;
+                try
                 {
-                    0x8889000E => "O Windows não deixa esta saída ser usada no modo exclusivo.",
-                    0x8889000A => "Outro programa está usando esta saída, e o modo exclusivo não abriu.",
-                    _ => "Esta saída não abriu no modo exclusivo.",
-                };
-                Shell.Log($"som: exclusivo recusado, 0x{(uint)ex.HResult:X8}");
-                c?.Dispose();
-                return null;
+                    c = d.CreateAudioClient();
+                    var mix = c.MixFormat;
+                    _f = Array.Find(FormatosExclusivos(mix.SampleRate, mix.Channels), f => c.IsFormatSupported(AudioClientShareMode.Exclusive, f));
+                    if (_f == null) { SemExclusivo = "Esta saída não aceita o modo exclusivo."; c.Dispose(); return null; }
+                    long minimo = c.MinimumDevicePeriod;
+                    if (jeito == 0)
+                    {
+                        if ((_relogio = Relogio()) == null) { c.Dispose(); continue; }
+                        Exclusiva(d, ref c, AudioClientStreamFlags.None, Math.Max(300000, minimo * 2), _ => minimo);
+                        _periodo = _bloco;
+                    }
+                    else
+                    {
+                        Exclusiva(d, ref c, AudioClientStreamFlags.EventCallback, Math.Max(minimo, (long)Math.Ceiling(1e7 * _bloco / _f.SampleRate)), dura => dura);
+                        c.SetEventHandle(_aparelho.SafeWaitHandle.DangerousGetHandle());
+                        _periodo = c.BufferSize; MenorBloco = (int)Math.Round(minimo * (double)_f.SampleRate / 1e7);
+                    }
+                    Exclusivo = true; SemExclusivo = null;
+                    return c;
+                }
+                catch (Exception ex) when (ex is COMException && ex is not AudioDeviceDisconnectedException)
+                {
+                    uint erro = (uint)ex.HResult;
+                    Shell.Log($"som: exclusivo recusado, 0x{erro:X8}{(jeito == 0 ? " pelo relógio" : "")}");
+                    c?.Dispose(); _relogio?.Dispose(); _relogio = null;
+                    SemExclusivo = erro switch
+                    {
+                        0x8889000E => "O Windows não deixa esta saída ser usada no modo exclusivo. Dá para liberar nas propriedades dela, na aba Avançado.",
+                        0x8889000A => "Outro programa está usando esta saída, e o modo exclusivo não abriu.",
+                        _ => "Esta saída não abriu no modo exclusivo.",
+                    };
+                    if (erro is 0x8889000E or 0x8889000A) return null;
+                }
             }
+            return null;
         }
+
+        /// <summary>O driver pode querer um múltiplo dele: diz qual, e pede para começar de novo num cliente novo.</summary>
+        void Exclusiva(MMDevice d, ref AudioClient c, AudioClientStreamFlags jeito, long dura, Func<long, long> periodo)
+        {
+            for (int vez = 0; ; vez++)
+                try { c.Initialize(AudioClientShareMode.Exclusive, jeito, dura, periodo(dura), _f, Guid.Empty); return; }
+                catch (COMException ex) when ((uint)ex.HResult == 0x88890019 /*BUFFER_SIZE_NOT_ALIGNED*/ && vez == 0)
+                {
+                    dura = (long)(1e7 * c.BufferSize / _f.SampleRate + 0.5);
+                    c.Dispose(); c = d.CreateAudioClient();
+                }
+        }
+
+        /// <summary>O relógio fino do Windows, que acorda a linha a cada 1 ms sem mudar o do PC inteiro. Nulo: este Windows não tem.</summary>
+        static WaitHandle Relogio()
+        {
+            nint h = CreateWaitableTimerExW(0, 0, 2 /*CREATE_WAITABLE_TIMER_HIGH_RESOLUTION*/, 0x1F0003);
+            return h == 0 ? null : new EventWaitHandle(false, EventResetMode.AutoReset) { SafeWaitHandle = new SafeWaitHandle(h, true) };
+        }
+        [DllImport("kernel32.dll")] static extern nint CreateWaitableTimerExW(nint seguranca, nint nome, uint jeito, uint acesso);
+        [DllImport("kernel32.dll")] static extern bool SetWaitableTimer(SafeWaitHandle h, ref long quando, int repete, nint aviso, nint dado, bool acorda);
 
         /// <summary>Do melhor ao mais simples. Sem o misturador do Windows, o som tem de sair já no formato do aparelho.</summary>
         static WaveFormat[] FormatosExclusivos(int taxa, int canais)
@@ -240,6 +283,7 @@ namespace Utilo.Addons.Synth
 
         void Laco()
         {
+            if (_relogio != null) { PeloRelogio(); return; }
             var esperas = new WaitHandle[] { _parar, _aparelho };
             long marca = Environment.TickCount64; int seguidas = 0;
             bool primeira = true;
@@ -247,10 +291,11 @@ namespace Utilo.Addons.Synth
             {
                 if (Exclusivo)
                 {
-                    // passou do tempo de um pedaço: o aparelho já repetiu o som antigo, e é isso que se ouve como estalo
-                    long comeco = Stopwatch.GetTimestamp();
+                    // um aviso que não chegou, ou um som que demorou: o aparelho já repetiu o pedaço antigo, e é isso que se ouve como estalo
+                    long agora = Stopwatch.GetTimestamp();
+                    if (!primeira && Stopwatch.GetElapsedTime(_antesDoAviso, agora).TotalSeconds * Taxa > _tamanho * 1.6) _falhas++;
+                    _antesDoAviso = agora;
                     Preencher(_tamanho);
-                    if (!primeira && Stopwatch.GetElapsedTime(comeco).TotalSeconds * Taxa > _tamanho) _falhas++;
                     primeira = false;
                     continue;
                 }
@@ -274,7 +319,39 @@ namespace Utilo.Addons.Synth
             }
         }
 
-        /// <summary>Exclusivo: a cada aviso o aparelho troca de pedaço, e o outro tem de ser entregue inteiro.</summary>
+        /// <summary>
+        /// Exclusivo: a cada 1 ms confere quanto falta tocar e repõe a reserva, sempre em blocos inteiros do tamanho escolhido. Cada bloco leva uma
+        /// vez só as teclas que chegaram. Se um dia a reserva acabar (o PC engasgou), ela cresce 1 ms, até 10 a mais. Há aparelho que, depois
+        /// disso, passa na frente do que foi escrito e não pede mais nada: ele recomeça do zero, na mesma ligação.
+        /// </summary>
+        void PeloRelogio()
+        {
+            var esperas = new[] { _parar, _relogio };
+            long marca = 0, andou = Environment.TickCount64, recomeco = 0; int seguidos = 0;
+            for (;;)
+            {
+                long quando = -5000;       // em 100 ns: meio milissegundo, que o Windows arredonda para perto de 1
+                SetWaitableTimer(_relogio.SafeWaitHandle, ref quando, 0, 0, 0, false);
+                if (WaitHandle.WaitAny(esperas, 50) == 0) return;
+                int resta = _c.CurrentPadding;      // se o aparelho saiu, é esta chamada que diz
+                long agora = Environment.TickCount64;
+                bool perdido = resta > _cheio || agora - andou > 50;        // nunca há mais escrito do que a reserva
+                if ((resta == 0 || perdido) && agora - marca > 100) { marca = agora; _falhas++; _cheio = Math.Min(_maximo, _cheio + Taxa / 1000); }
+                if (perdido)
+                {
+                    seguidos = agora - recomeco < 1000 ? seguidos + 1 : 1; recomeco = andou = agora;
+                    if (seguidos > 5) throw new System.IO.IOException("a saída parou de andar no modo exclusivo");      // abre de novo sozinha
+                    _c.Stop(); _c.Reset();
+                    _r.GetBuffer(_cheio); _r.ReleaseBuffer(_cheio, AudioClientBufferFlags.Silent);
+                    _c.Start();
+                    continue;
+                }
+                if (_cheio - resta >= _bloco) andou = agora;
+                for (; _cheio - resta >= _bloco; resta += _bloco) Preencher(_bloco);
+            }
+        }
+
+        /// <summary>Um bloco entregue inteiro. Pelos avisos, é o pedaço que o aparelho acabou de largar.</summary>
         void Preencher(int quadros)
         {
             var p = (byte*)_r.GetBuffer(quadros);

@@ -20,7 +20,8 @@ namespace Utilo.Addons.Synth
         readonly Button _arquivo, _timbreDoSf, _plugins, _outraVez, _somDoPlugin;
         readonly PluginWindowButton _tela;
         readonly FrameworkElement _rotuloDoSf, _rotuloDoSom;
-        readonly TextBlock _avisoSf, _avisoVst, _nomeDoSom, _ajustes;
+        readonly TextBlock _avisoSf, _avisoVst, _nomeDoSom;
+        readonly PluginControls _controles;
         OrigemDoSom _aba = P.Instrumento.Origem;
         List<PluginVst> _achados; List<SomInstalado> _biblioteca; bool _lendoBiblioteca, _janelaAberta; string _pedido; CancellationTokenSource _procura; string _lendo;
 
@@ -41,14 +42,12 @@ namespace Utilo.Addons.Synth
             _plugins = Caixa("Instrumentos VST3 deste PC", ListarPlugins); _plugins.Margin = new Thickness(0, 0, 4, 0);
             _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado;
             _tela = new PluginWindowButton(() => V.TelaDoPlugin(!V.Motor.Estado.JanelaAberta));
-            // o som é parte do plugin: um risco fino separa, e o que ele conta do som fica na linha do nome
-            var som = Rotulo("Som", "O som que está em uso dentro do plugin. No Splice INSTRUMENT, a lista traz os que já estão baixados neste PC. Para baixar outros, abra a tela do plugin.", 0);
+            // o som é parte do plugin: um risco fino separa, e os controles dele ficam logo embaixo do nome
+            var som = Rotulo("Som", "O som que está em uso dentro do plugin. No Splice INSTRUMENT, a lista traz os que já estão baixados neste PC. Para baixar outros, abra a tela do plugin. As barras embaixo mudam o som na hora e acompanham a tela do plugin. Dois cliques voltam ao valor de fábrica.", 0);
             _somDoPlugin = Caixa(null, ListarSons);
             _nomeDoSom = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            _ajustes = Peca.Fraco(); _ajustes.TextWrapping = TextWrapping.NoWrap; _ajustes.TextTrimming = TextTrimming.CharacterEllipsis; _ajustes.HorizontalAlignment = HorizontalAlignment.Right; _ajustes.VerticalAlignment = VerticalAlignment.Center; _ajustes.Margin = new Thickness(Assunto, 0, 0, Junto);
-            var nome = Kit.Colunas("Auto", "*"); nome.Children.Add(som); nome.Children.Add(Kit.Em(_ajustes, 1));
-            var risco = Cores.Pintar(new Border { Height = 1, Margin = new Thickness(0, Assunto, 0, Assunto), SnapsToDevicePixels = true }, BackgroundProperty, Bordas.Divisor);
-            _rotuloDoSom = new StackPanel { Children = { risco, nome } };
+            _controles = new PluginControls(V.Motor.AjustarPlugin);
+            _rotuloDoSom = new StackPanel { Children = { Risco(), som } };
             _avisoVst = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, Assunto, 0, 0) }, "Aviso");
             var linha = Kit.Colunas("*", "Auto", "Auto"); linha.Children.Add(_plugins); linha.Children.Add(Kit.Em(_tela, 1)); linha.Children.Add(Kit.Em(_outraVez, 2));
             var baixar = Peca.Botao("BotaoPrincipal", "Baixar", "Abre o site oficial, splice.com", () => Externo.Abrir(Externo.Splice));
@@ -61,7 +60,7 @@ namespace Utilo.Addons.Synth
             {
                 _timbres,
                 new StackPanel { Children = { _arquivo, _rotuloDoSf, _timbreDoSf, _avisoSf } },
-                new StackPanel { Children = { linha, _rotuloDoSom, _somDoPlugin, _nomeDoSom, _avisoVst, _splice } },
+                new StackPanel { Children = { linha, _rotuloDoSom, _somDoPlugin, _nomeDoSom, _controles, _avisoVst, _splice } },
             };
             corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); corpo.RowDefinitions.Add(new RowDefinition());
             foreach (var p in _paginas) p.VerticalAlignment = VerticalAlignment.Top;
@@ -123,11 +122,14 @@ namespace Utilo.Addons.Synth
             if (_pedido != null && s?.Arquivo == _pedido || s?.Arquivo == null) _pedido = null;
             if (_pedido != null) nome = _biblioteca?.Find(x => x.Arquivo == _pedido)?.Nome ?? nome;
             bool lista = s != null && (s.Arquivo != null ? _biblioteca?.Count > 0 : s.Programas.Count > 1);
-            _rotuloDoSom.Visibility = Peca.Se(lista || nome != null || s?.Ajustes != null);
+            _rotuloDoSom.Visibility = Peca.Se(lista || nome != null || s?.Controles.Count > 0);
             _somDoPlugin.Visibility = Peca.Se(lista); _nomeDoSom.Visibility = Peca.Se(!lista && nome != null);
             Escrever(_somDoPlugin, nome ?? "Escolher um som"); _nomeDoSom.Text = nome ?? "";
-            _ajustes.Text = s?.Ajustes ?? ""; if (s?.Ajustes == null) _ajustes.ToolTip = null; else Kit.Dica(_ajustes, "Ajustes do som", s.Ajustes);
+            _controles.Mostrar(s?.Controles ?? Array.Empty<ControleDoPlugin>()); Valores();
         }
+
+        /// <summary>Os controles andaram: só as barras são refeitas, não o cartão.</summary>
+        public void Valores() => _controles.Por(V.Motor.ValorNoPlugin);
 
         void ListarSons(Suspensa s)
         {

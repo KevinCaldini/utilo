@@ -22,17 +22,27 @@ namespace Utilo.Addons.Synth
             V = v;
             CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(Dentro);
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
-            var g = Kit.Glifo(glifo, 15); g.Margin = new Thickness(0, 0, 10, 0);
-            _nome = Kit.Fila(g, new TextBlock { Text = titulo, FontSize = 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            _topo = Kit.Colunas("*", "Auto"); _topo.MinHeight = 24; _topo.Margin = new Thickness(0, 0, 0, Junto);
-            _topo.Children.Add(_nome);
+            _topo = Cabecalho(glifo, titulo, out _nome);
             corpo = new Grid();
             var tudo = new Grid(); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); tudo.RowDefinitions.Add(new RowDefinition());
             tudo.Children.Add(_topo); tudo.Children.Add(Kit.Em(corpo, 0, 1));
             Child = tudo;
         }
 
-        protected void NoCanto(FrameworkElement el) { el.VerticalAlignment = VerticalAlignment.Center; _topo.Children.Add(Kit.Em(el, 1)); }
+        /// <summary>Ícone e nome à esquerda e um lugar à direita: o alto do cartão e de cada parte dele.</summary>
+        protected static Grid Cabecalho(string glifo, string titulo, out StackPanel nome)
+        {
+            var g = Kit.Glifo(glifo, 15); g.Margin = new Thickness(0, 0, 10, 0);
+            nome = Kit.Fila(g, new TextBlock { Text = titulo, FontSize = 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var topo = Kit.Colunas("Auto", "*"); topo.MinHeight = 24; topo.Margin = new Thickness(0, 0, 0, Junto);
+            topo.Children.Add(nome);
+            return topo;
+        }
+
+        /// <summary>O risco fino entre duas partes do mesmo cartão.</summary>
+        protected static Border Risco() => Cores.Pintar(new Border { Height = 1, Margin = new Thickness(0, Assunto, 0, Assunto), SnapsToDevicePixels = true }, BackgroundProperty, Bordas.Divisor);
+
+        protected void NoCanto(FrameworkElement el) { el.VerticalAlignment = VerticalAlignment.Center; el.HorizontalAlignment = HorizontalAlignment.Right; _topo.Children.Add(Kit.Em(el, 1)); }
         /// <summary>Encosta uma peça no nome do cartão.</summary>
         protected void NoNome(FrameworkElement el) { el.VerticalAlignment = VerticalAlignment.Center; el.Margin = new Thickness(10, 1, 0, 0); _nome.Children.Add(el); }
 

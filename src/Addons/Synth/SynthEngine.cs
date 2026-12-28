@@ -18,6 +18,8 @@ namespace Utilo.Addons.Synth
         public int Periodo { get; init; }
         public int Taxa { get; init; }
         public bool Exclusivo { get; init; }
+        /// <summary>O menor bloco que a saída aceita de verdade no modo exclusivo. Zero: todos.</summary>
+        public int MenorBloco { get; init; }
         /// <summary>O modo exclusivo foi pedido e não valeu, com o motivo.</summary>
         public string SemExclusivo { get; init; }
         /// <summary>Por que não há som.</summary>
@@ -114,7 +116,7 @@ namespace Utilo.Addons.Synth
         /// <summary>Tudo de uma vez, sem abrir nada ainda.</summary>
         public void Preparar(Preferencias p, bool simples)
         {
-            _querId = p.SaidaId; _querNome = p.SaidaNome; _querBloco = p.Bloco; _querSo = !simples && p.Exclusivo; Volume(p.Volume); Modo(p, simples, false);
+            _querId = p.SaidaId; _querNome = p.SaidaNome; _querBloco = p.Bloco; _querSo = !simples && p.Exclusivo; Pianos.Mudo = p.PianoMudo; Volume(p.Volume); Modo(p, simples, false);
         }
 
         /// <summary>No Modo Simples o instrumento é o piano e a tecla vale como ela é; o que foi escolhido no avançado fica guardado.</summary>
@@ -179,6 +181,11 @@ namespace Utilo.Addons.Synth
         public void GuardarPlugin() => (_som as VstVoice)?.Guardar();
         /// <summary>Um dos programas que o plugin tem.</summary>
         public void ProgramaDoPlugin(int qual) => (_som as VstVoice)?.IrPara(qual);
+        /// <summary>Um controle do plugin (de 0 a 1): vale já no próximo bloco de som.</summary>
+        public void AjustarPlugin(uint controle, double v) => (_som as VstVoice)?.Ajustar(controle, v);
+        public (double Valor, string Texto)? ValorNoPlugin(uint controle) => (_som as VstVoice)?.Valor(controle);
+        /// <summary>Um controle do plugin andou, venha de onde vier (linha de fundo, várias vezes por segundo).</summary>
+        public event Action AndouControle;
         public void TrocarSomDoPlugin(SomInstalado s) => (_som as VstVoice)?.OutroSom(s);
 
         // ---------------- gravar e ouvir ----------------
@@ -317,12 +324,13 @@ namespace Utilo.Addons.Synth
             Shell.Log($"som: {quer.Nome}, {l.Taxa} Hz, bloco de {l.Periodo}, {l.AtrasoMs:0.0} ms{(l.Exclusivo ? ", exclusivo" : "")}");
             if (_gravador is { } g) { if (g.Taxa == l.Taxa) l.Gravador = g; else Interromper("A saída de som mudou, e a gravação foi guardada."); }
             if (_som != null && _som.Taxa == l.Taxa) l.Som = _som;
-            Mudar(e => e with { Atual = quer, AtrasoMs = l.AtrasoMs, Periodo = l.Periodo, Taxa = l.Taxa, Exclusivo = l.Exclusivo, SemExclusivo = l.SemExclusivo, Erro = null });
+            Mudar(e => e with { Atual = quer, AtrasoMs = l.AtrasoMs, Periodo = l.Periodo, Taxa = l.Taxa, Exclusivo = l.Exclusivo, MenorBloco = l.MenorBloco, SemExclusivo = l.SemExclusivo, Erro = null });
         }
 
         void FecharSaida()
         {
             if (_saida == null) return;
+            if (_saida.Falhas > 0) Shell.Log($"som: faltou {_saida.Falhas} vez(es) em {_saidaDe.Nome}, bloco de {_saidaBloco}; a reserva terminou em {_saida.AtrasoMs:0.0} ms");
             PararDeOuvir();
             var s = _saida; _saida = null; _saidaDe = null;
             s.Dispose();
@@ -372,6 +380,7 @@ namespace Utilo.Addons.Synth
                     _abrindo = null; _sf = null;
                     v.Caiu += () => _linha.Por(() => { if (_som == v) { Shell.Log("vst: " + v.Nome + " fechou sozinho"); Reserva("O plugin fechou sozinho. O Utilo Synth continua com o piano."); } });
                     v.MudouJanela += () => { if (_som == v) Mudar(e => e with { TemJanela = v.TemJanela, JanelaAberta = v.JanelaAberta }); };
+                    v.MudouValor += () => { if (_som == v) AndouControle?.Invoke(); };
                     v.MudouSom += () => { if (_som == v) Mudar(e => e with { SomDoPlugin = v.EmUso }); };
                     Trocar(v, v, false);
                 }).ConfigureAwait(false);

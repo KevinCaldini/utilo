@@ -83,6 +83,7 @@ namespace Utilo.Addons.Synth
             _abrindo = true;
             if (arquivo != _arquivo) { _arquivo = arquivo; _nomeDado = nome; _barra.Andar(0, 0); }
             Atualizar(); Marcar();
+            if (P.PianoMudo && P.Destino != Destino.Pc) V.Dizer("A Saída MIDI está mutada, e o piano não vai tocar.");
             try { await V.Motor.TocarMusica(arquivo, P.Destino, V.Piano, de); }
             catch (SemSom ex) { V.Dizer(ex.Message, true); }
             catch (Exception ex) { Falha.Registrar(ex); V.Dizer("Esta música não tocou.", true); }

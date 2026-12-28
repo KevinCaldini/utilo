@@ -41,7 +41,7 @@ namespace Utilo.Addons.Synth
         readonly PianoKeys _teclado;
         readonly DispatcherTimer _compasso = new(DispatcherPriority.Background);
         Guide _guia;
-        int _avisado, _tocado;
+        int _avisado, _tocado, _andou;
 
         static Preferencias P => SynthSettings.Valor;
         public SynthEngine Motor { get; } = new();
@@ -104,7 +104,7 @@ namespace Utilo.Addons.Synth
             tudo.PreviewMouseLeftButtonDown += (_, e) => { if (_configuracoes.Aberta) { Gaveta(false); e.Handled = true; } };
 
             Motor.Preparar(P, !P.Avancado);
-            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Pianos.Mudou += Avisar; Motor.NoPiano.Mudou += Avisar; Motor.Tocou += Tocou;
+            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Pianos.Mudou += Avisar; Motor.NoPiano.Mudou += Avisar; Motor.Tocou += Tocou; Motor.AndouControle += AndouControle;
             Motor.GravacaoParou += (g, motivo) => Dispatcher.BeginInvoke(() => { _gravador.Parou(g); Dizer(motivo, true); });
             Motor.PedalRevelado += ja => Dispatcher.BeginInvoke(() => Pedal(ja));
             _compasso.Tick += (_, _) => Andar();
@@ -173,7 +173,7 @@ namespace Utilo.Addons.Synth
         {
             _compasso.Stop();
             Cores.Mudou -= _teclado.Repintar;
-            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Pianos.Mudou -= Avisar; Motor.NoPiano.Mudou -= Avisar; Motor.Tocou -= Tocou;
+            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Pianos.Mudou -= Avisar; Motor.NoPiano.Mudou -= Avisar; Motor.Tocou -= Tocou; Motor.AndouControle -= AndouControle;
             _instrumento.Escondendo();
             Motor.Encerrar();
         }
@@ -293,6 +293,9 @@ namespace Utilo.Addons.Synth
             if (Interlocked.Exchange(ref _tocado, 1) != 0) return;
             Dispatcher.BeginInvoke(DispatcherPriority.Render, () => { Interlocked.Exchange(ref _tocado, 0); if (!_aVista) return; _teclado.Conferir(); _entrada.Piscar(); });
         }
+
+        /// <summary>Um controle do plugin andou: vários avisos viram uma leitura só.</summary>
+        void AndouControle() { if (Interlocked.Exchange(ref _andou, 1) == 0) Dispatcher.BeginInvoke(() => { Interlocked.Exchange(ref _andou, 0); if (_aVista) _instrumento.Valores(); }); }
 
         public void Atualizar()
         {

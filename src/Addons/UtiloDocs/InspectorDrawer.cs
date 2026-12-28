@@ -86,13 +86,12 @@ namespace Utilo.Addons.Docs
         public static TextBlock Titulo(string t) => new() { Text = t, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         public static TextBlock Fraco(string t = "") => Cores.Pintar(new TextBlock { Text = t, FontSize = 11.5, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, Tokens.TextoFraco);
 
-        /// <summary>Nome à esquerda e interruptor à direita; a linha inteira liga e desliga.</summary>
+        /// <summary>Nome à esquerda e interruptor à direita. Só o interruptor liga e desliga: clicar no nome ou no vazio da linha não faz nada.</summary>
         public static CheckBox Interruptor(string nome, bool ligado, Action<bool> mudou, out FrameworkElement linha)
         {
             var c = Kit.Estilo(new CheckBox { IsChecked = ligado }, "Switch"); c.Click += (_, __) => mudou(c.IsChecked == true);
-            var g = Kit.Colunas("*", "Auto"); g.Background = Brushes.Transparent; g.MinHeight = 28; g.Cursor = Cursors.Hand;
+            var g = Kit.Colunas("*", "Auto"); g.Background = Brushes.Transparent; g.MinHeight = 28;
             g.Children.Add(new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) }); g.Children.Add(Kit.Em(c, 1));
-            g.MouseLeftButtonUp += (_, e) => { if (e.Handled) return; c.IsChecked = c.IsChecked != true; mudou(c.IsChecked == true); };
             linha = g;
             return c;
         }

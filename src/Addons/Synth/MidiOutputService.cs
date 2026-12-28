@@ -12,7 +12,13 @@ namespace Utilo.Addons.Synth
     {
         readonly Serie _linha = new();
         readonly object _trava = new();
-        PortaAberta _porta; string _portaId;
+        PortaAberta _porta; string _portaId; volatile bool _mudo;
+
+        /// <summary>
+        /// Calada, nenhuma mensagem vai para o piano, venha da tela ou do Reprodutor, e ele continua escolhido e com a porta aberta. Ao calar,
+        /// o que estiver soando lá é solto na hora.
+        /// </summary>
+        public bool Mudo { get => _mudo; set { _mudo = value; _linha.Por(() => { lock (_trava) if (_porta != null) _porta.Muda = _mudo; }); } }
 
         public IReadOnlyList<PortaMidi> Lista { get; private set; } = Array.Empty<PortaMidi>();
         /// <summary>A lista mudou. Vem da linha de fundo.</summary>
@@ -42,7 +48,7 @@ namespace Utilo.Addons.Synth
             {
                 if (_porta != null && _portaId == p.Id && _porta.Dividir()) return _porta;
                 var a = AbrirNova(p);
-                if (a != null) { _porta = a; _portaId = p.Id; }
+                if (a != null) { _porta = a; _portaId = p.Id; a.Muda = _mudo; }
                 return a;
             }
         }
@@ -63,7 +69,8 @@ namespace Utilo.Addons.Synth
     sealed class PortaAberta : IDisposable
     {
         readonly object _trava = new();
-        nint _h; int _donos = 1;
+        nint _h; int _donos = 1; bool _muda;
+        readonly bool[] _soando = new bool[16 * 128]; int _canais;      // o que foi daqui e ainda não foi solto
         public PortaAberta(nint h) => _h = h;
         /// <summary>O aparelho saiu da USB.</summary>
         public bool Caiu { get; private set; }
@@ -71,7 +78,43 @@ namespace Utilo.Addons.Synth
         /// <summary>Mais um dono. Falso: ela já fechou ou caiu.</summary>
         public bool Dividir() { lock (_trava) { if (_h == 0 || Caiu) return false; _donos++; return true; } }
 
-        public void Mandar(uint m) { lock (_trava) if (_h != 0 && MidiNative.Mandar(_h, m) is 2 /*MMSYSERR_BADDEVICEID*/ or 5 /*INVALHANDLE*/ or 6 /*NODRIVER*/) Caiu = true; }
+        /// <summary>Nada passa enquanto estiver muda. Ao emudecer, o piano solta o que recebeu daqui: o pedal, cada nota e, por garantia, todas.</summary>
+        public bool Muda
+        {
+            get { lock (_trava) return _muda; }
+            set
+            {
+                lock (_trava)
+                {
+                    if (_muda == value) return;
+                    if (value)
+                        for (uint c = 0; c < 16; c++)
+                        {
+                            if (c > 0 && (_canais & 1 << (int)c) == 0) continue;
+                            Enviar(0xB0 | c | Mensagem.Sustentar << 8);
+                            for (uint n = 0; n < 128; n++) if (_soando[c * 128 + n]) Enviar(0x80 | c | n << 8 | 64 << 16);
+                            Enviar(0xB0 | c | 123 << 8);
+                        }
+                    Array.Clear(_soando); _canais = 0;
+                    _muda = value;
+                }
+            }
+        }
+
+        public void Mandar(uint m)
+        {
+            lock (_trava)
+            {
+                if (_muda) return;
+                int c = (int)(m & 0xF);
+                if (Mensagem.Aperta(m)) { _soando[c * 128 + Mensagem.Um(m)] = true; _canais |= 1 << c; }
+                else if (Mensagem.Solta(m)) _soando[c * 128 + Mensagem.Um(m)] = false;
+                else if (Mensagem.Tipo(m) == 0xB0) _canais |= 1 << c;
+                Enviar(m);
+            }
+        }
+
+        void Enviar(uint m) { if (_h != 0 && MidiNative.Mandar(_h, m) is 2 /*MMSYSERR_BADDEVICEID*/ or 5 /*INVALHANDLE*/ or 6 /*NODRIVER*/) Caiu = true; }
         public void Dispose() { lock (_trava) { if (_h == 0 || --_donos > 0) return; MidiNative.FecharSaida(_h); _h = 0; } }
     }
 }

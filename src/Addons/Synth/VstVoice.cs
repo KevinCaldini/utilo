@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
@@ -98,8 +100,13 @@ namespace Utilo.Addons.Synth
                 case "programas": _programas = new List<string>(); _faltam = c.Length > 1 && int.TryParse(c[1], out int n) ? n : 0; if (_faltam == 0) Contar(EmUso with { Programas = Array.Empty<string>(), Programa = -1 }); break;
                 case "programa": if (_faltam > 0) { _programas.Add(c.Length > 1 ? c[1] : ""); if (--_faltam == 0) Contar(EmUso with { Programas = _programas }); } break;
                 case "atual": Contar(EmUso with { Programa = c.Length > 1 && int.TryParse(c[1], out int i) ? i : -1 }); break;
-                case "ajustes": Contar(EmUso with { Ajustes = SomDoPlugin.DosParametros(c) }); break;
-                case "som" when c.Length > 4: Contar(EmUso with { Nome = c[1], Arquivo = c[2], Ajustes = SomDoPlugin.DoEstado(c[3], c[4]) }); break;
+                case "controles": _controles = new(); _faltamControles = c.Length > 1 && int.TryParse(c[1], out int q) ? q : 0; if (_faltamControles == 0) Contar(EmUso with { Controles = Array.Empty<ControleDoPlugin>() }); break;
+                case "controle" when c.Length > 7 && _faltamControles > 0 && uint.TryParse(c[1], out uint id):
+                    _valores[id] = (Numero(c[6]), c[7]); _controles.Add(new ControleDoPlugin(id, c[2], c[3], int.TryParse(c[4], out int passos) ? passos : 0, Numero(c[5])));
+                    if (--_faltamControles == 0) { Contar(EmUso with { Controles = _controles }); MudouValor?.Invoke(); }
+                    break;
+                case "valor" when c.Length > 3 && uint.TryParse(c[1], out uint qual): _valores[qual] = (Numero(c[2]), c[3]); MudouValor?.Invoke(); break;
+                case "som" when c.Length > 2: Contar(EmUso with { Nome = c[1], Arquivo = c[2] }); break;
             }
         }
 
@@ -108,12 +115,39 @@ namespace Utilo.Addons.Synth
         public SomDoPlugin EmUso { get; private set; } = new();
         /// <summary>Vem da linha que lê a saída do outro programa.</summary>
         public event Action MudouSom;
+        static double Numero(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : 0;
+
+        List<ControleDoPlugin> _controles; int _faltamControles;
+        readonly ConcurrentDictionary<uint, (double, string)> _valores = new();
+        /// <summary>Onde está um controle do plugin e como ele escreve esse valor (nulo: ele não tem esse controle).</summary>
+        public (double Valor, string Texto)? Valor(uint id) => _valores.TryGetValue(id, out var v) ? v : null;
+        /// <summary>Um controle andou, aqui ou na janela do plugin. Vem da linha que lê a saída do outro programa, até 20 vezes por segundo.</summary>
+        public event Action MudouValor;
+
+        readonly ConcurrentDictionary<uint, double> _pedidos = new(); int _mandando;
+        /// <summary>
+        /// Muda um controle. Um arrasto pede dezenas por segundo: numa linha de fundo vai sempre o último de cada um, e a tela nunca espera o plugin.
+        /// </summary>
+        public void Ajustar(uint id, double v)
+        {
+            _pedidos[id] = v;
+            if (Interlocked.Exchange(ref _mandando, 1) != 0) return;
+            _ordens.Por(() =>
+            {
+                Volatile.Write(ref _mandando, 0);
+                foreach (var k in _pedidos.Keys) if (_pedidos.TryRemove(k, out var x)) Escrever("ajuste " + k + " " + x.ToString("0.#####", CultureInfo.InvariantCulture));
+            });
+        }
+
         void Contar(SomDoPlugin s) { EmUso = s; MudouSom?.Invoke(); }
 
         public void IrPara(int qual) => Ordem("programa " + qual);
         public void OutroSom(SomInstalado s) => Ordem($"som\t{s.Arquivo}\t{s.Versao}\t{s.Nome}");
 
-        void Ordem(string o)
+        // uma ordem de cada vez, na sequência em que foram pedidas, e nunca na linha da interface: um plugin travado não lê o que lhe mandam
+        readonly Serie _ordens = new();
+        Task Ordem(string o) => _ordens.Por(() => Escrever(o));
+        void Escrever(string o)
         {
             try { _p.StandardInput.Write(o + "\n"); _p.StandardInput.Flush(); }
             catch (Exception ex) when (ex is IOException or InvalidOperationException) { if (!_morreu) Falha.Registrar(ex); }
@@ -165,10 +199,10 @@ namespace Utilo.Addons.Synth
         public override void Dispose()
         {
             if (_saindo) return;
-            _saindo = true; Caiu = null; MudouJanela = null; MudouSom = null;
+            _saindo = true; Caiu = null; MudouJanela = null; MudouSom = null; MudouValor = null;
             try
             {
-                if (!_morreu) { Ordem("sair"); if (!_p.WaitForExit(5000)) { Shell.Log($"vst: {Nome} não saiu sozinho"); _p.Kill(); _p.WaitForExit(2000); } }
+                if (!_morreu) { Ordem("sair").Wait(2000); if (!_p.WaitForExit(5000)) { Shell.Log($"vst: {Nome} não saiu sozinho"); _p.Kill(); _p.WaitForExit(2000); } }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Falha.Registrar(ex); }
             _p.Dispose(); _pede.Dispose(); _pronto.Dispose();

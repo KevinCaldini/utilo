@@ -116,7 +116,7 @@ void Plugin::LerMapa() {
 
 void Plugin::AcertarTela() {
     ParamID id; ParamValue v;
-    while (praTela.Tirar(id, v)) if (controle && janela) controle->setParamNormalized(id, v);
+    while (praTela.Tirar(id, v)) if (controle) controle->setParamNormalized(id, v);
 }
 
 tresult PLUGIN_API Plugin::restartComponent(int32 o) {
@@ -169,20 +169,32 @@ static std::string Limpo(const TChar* t) {
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
 }
 
+static std::string Numero(double v) { char s[32]; snprintf(s, sizeof s, "%.5f", v); return s; }
+
 void Plugin::LerProgramas() {
     static const int32 Maximo = 1024;
-    programa = kNoParamId; programas = 0; programaDito = -1; ajustes.clear(); ajustesDitos.clear();
+    programa = kNoParamId; programas = 0; programaDito = -1; controles.clear();
     if (!controle) return;
-    // plugins grandes têm milhares de parâmetros: os que interessam vêm no começo
-    static const char* const nomes[] = {"dynamics", "expression", "reverb"}; bool ja[3] = {};
+    // plugins grandes têm milhares de parâmetros: só vão para a tela os de tocar, reconhecidos pelo nome, nesta ordem e no máximo seis
+    static const char* const nomes[] = {"dynamics", "expression", "reverb", "release", "attack", "tightness", "vibrato", "variation", "decay", "sustain", "tone", "brightness", "macro",
+        "global gain", "global pan", "global tune"};
+    static const int Nomes = sizeof nomes / sizeof *nomes; static const size_t MaximoDeControles = 6;
+    std::vector<Controle> achados[Nomes];
     for (int32 i = 0, n = std::min<int32>(controle->getParameterCount(), 4096); i < n; i++) {
         ParameterInfo p; memset((void*)&p, 0, sizeof p);
         if (controle->getParameterInfo(i, p) != kResultOk) continue;
         if (p.flags & ParameterInfo::kIsProgramChange) { if (programa == kNoParamId && p.stepCount > 0) { programa = p.id; programas = std::min(p.stepCount + 1, Maximo); } continue; }
-        if (i >= 512 || (p.flags & ParameterInfo::kIsHidden)) continue;
-        std::string t = Limpo(p.title); for (auto& c : t) c = (char)tolower((unsigned char)c);
-        for (int k = 0; k < 3; k++) if (!ja[k] && t == nomes[k]) { ja[k] = true; ajustes.push_back(p.id); }
+        if (i >= 512 || (p.flags & (ParameterInfo::kIsHidden | ParameterInfo::kIsReadOnly | ParameterInfo::kIsBypass))) continue;
+        std::string t = Limpo(p.title), m = t; for (auto& c : m) c = (char)tolower((unsigned char)c);
+        for (int k = 0; k < Nomes; k++) {
+            size_t c = strlen(nomes[k]);
+            // "Reverb" e "Reverb Amount", "Macro 1" e "Macro 2", mas não "Reverberate"
+            if (m.compare(0, c, nomes[k]) || (m.size() > c && isalpha((unsigned char)m[c]))) continue;
+            if (achados[k].empty() || !strcmp(nomes[k], "macro")) { double v = controle->getParamNormalized(p.id); achados[k].push_back({p.id, t, Limpo(p.units), p.stepCount, p.defaultNormalizedValue, v, TextoDe(p.id, v)}); }
+            break;
+        }
     }
+    for (auto& l : achados) for (auto& c : l) if (controles.size() < MaximoDeControles) controles.push_back(c);
     std::vector<std::string> l; bool algum = false;
     for (int32 i = 0; i < programas; i++) {
         String128 t = {}; if (controle->getParamStringByValue(programa, programas > 1 ? (double)i / (programas - 1) : 0, t) != kResultOk) t[0] = 0;
@@ -191,6 +203,29 @@ void Plugin::LerProgramas() {
     if (!algum) { programa = kNoParamId; programas = 0; l.clear(); }
     Dizer("programas\t" + std::to_string(l.size()));
     for (size_t i = 0; i < l.size(); i++) Dizer("programa\t" + l[i]);
+    Dizer("controles\t" + std::to_string(controles.size()));
+    for (auto& c : controles) Dizer("controle\t" + std::to_string(c.id) + "\t" + c.titulo + "\t" + c.unidade + "\t" + std::to_string(c.passos) + "\t" + Numero(c.padrao) + "\t" + Numero(c.valor) + "\t" + c.texto);
+}
+
+std::string Plugin::TextoDe(ParamID id, double v) {
+    String128 t = {};
+    return controle->getParamStringByValue(id, v, t) == kResultOk ? Limpo(t) : "";
+}
+
+void Plugin::ContarValores() {
+    if (!controle) return;
+    for (auto& c : controles) {
+        double v = controle->getParamNormalized(c.id);
+        if (v == c.valor) continue;
+        c.valor = v; c.texto = TextoDe(c.id, v);
+        Dizer("valor\t" + std::to_string(c.id) + "\t" + Numero(v) + "\t" + c.texto);
+    }
+}
+
+/// O mesmo que a janela do plugin faz: muda o controle e põe o valor novo no próximo bloco de som.
+void Plugin::Ajustar(ParamID id, double v) {
+    v = v < 0 ? 0 : v > 1 ? 1 : v;
+    for (auto& c : controles) if (c.id == id) { controle->setParamNormalized(id, v); praOSom.Por(id, v); ContarValores(); return; }
 }
 
 double Plugin::Contar() {
@@ -198,15 +233,6 @@ double Plugin::Contar() {
     if (programa != kNoParamId && controle) {
         int32 i = (int32)(controle->getParamNormalized(programa) * (programas - 1) + 0.5);
         if (i != programaDito) { programaDito = i; Dizer("atual\t" + std::to_string(i)); }
-    }
-    if (!ajustes.empty() && controle) {
-        std::string s;
-        for (auto id : ajustes) {
-            String128 t = {}; ParameterInfo p; memset((void*)&p, 0, sizeof p);
-            for (int32 i = 0, n = std::min<int32>(controle->getParameterCount(), 512); i < n; i++) if (controle->getParameterInfo(i, p) == kResultOk && p.id == id) break;
-            if (controle->getParamStringByValue(id, controle->getParamNormalized(id), t) == kResultOk) s += "\t" + Limpo(p.title) + "\t" + Limpo(t) + (p.units[0] ? " " + Limpo(p.units) : "");
-        }
-        if (s != ajustesDitos) { ajustesDitos = s; Dizer("ajustes" + s); }
     }
     // o estado de alguns plugins tem centenas de MB: só volta a ser pedido a quem conta o nome do som
     // nele, e uma vez a cada fechada da tela (a pessoa pode ter escolhido o primeiro som ali)

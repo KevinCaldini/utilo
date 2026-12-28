@@ -4,7 +4,7 @@
 //   --tocar  <arquivo.vst3> <classe> <nome> <estado>     toca; as notas e o som passam pela memória dividida "Local\<nome>"
 //
 // Ordens pela entrada, uma por linha: "janela 0|1" (1: por cima das outras), "fechar", "guardar", "programa <n>",
-// "som<TAB>arquivo<TAB>versão<TAB>nome" e "sair". Entrada fechada: o Utilo se foi, e este programa vai junto.
+// "ajuste <parâmetro> <valor de 0 a 1>", "som<TAB>arquivo<TAB>versão<TAB>nome" e "sair". Entrada fechada: o Utilo se foi, e este programa vai junto.
 // os do Windows primeiro: há nomes iguais (IConnectionPoint) nos dois lados
 #include <windows.h>
 #include <objbase.h>
@@ -50,6 +50,7 @@ static DWORD WINAPI Ordens(void*) {
             WPARAM o = s == "janela 0" ? 1 : s == "janela 1" ? 2 : s == "fechar" ? 3 : s == "guardar" ? 4 : s == "sair" ? 5 : 0;
             if (o) PostMessageW(ordens, WM_ORDEM, o, 0);
             else if (!s.compare(0, 9, "programa ")) PostMessageW(ordens, WM_ORDEM, 6, atoi(s.c_str() + 9));
+            else if (!s.compare(0, 7, "ajuste ")) PostMessageW(ordens, WM_ORDEM, 8, (LPARAM)new std::string(s.substr(7)));
             else if (!s.compare(0, 4, "som\t")) PostMessageW(ordens, WM_ORDEM, 7, (LPARAM)new std::string(s.substr(4)));
             s.clear();
         }
@@ -94,7 +95,7 @@ static int Listar(const wchar_t* caminho) {
 
 static bool aberto;             // o plugin já responde
 
-static const UINT_PTR RelogioDaTela = 1, RelogioDoSom = 2;
+static const UINT_PTR RelogioDaTela = 1, RelogioDoSom = 2, RelogioDosControles = 3;
 
 /// Pergunta que som está em uso daqui a pouco: vários avisos seguidos viram uma pergunta só.
 static void ContarLogo() { SetTimer(ordens, RelogioDoSom, 350, nullptr); }
@@ -106,6 +107,13 @@ static void Contar() {
     if (plugin->Mostrando()) SetTimer(ordens, RelogioDoSom, (UINT)std::min(60000.0, std::max(1000.0, ms * 50)), nullptr); else KillTimer(ordens, RelogioDoSom);
 }
 
+/// Os programas e os controles deste plugin. Com algum controle na tela do Utilo, o valor deles é conferido 20 vezes por segundo: é uma leitura
+/// de memória, e assim eles seguem a janela do plugin e os controles do teclado mesmo quando o plugin não avisa.
+static void LerControles() {
+    plugin->LerProgramas();
+    if (plugin->TemControles()) SetTimer(ordens, RelogioDosControles, 50, nullptr); else KillTimer(ordens, RelogioDosControles);
+}
+
 static void OutroSom(std::string* pedido) {
     size_t a = pedido->find('\t'), b = a == std::string::npos ? a : pedido->find('\t', a + 1);
     if (b != std::string::npos) plugin->OutroSom(pedido->substr(0, a), pedido->substr(a + 1, b - a - 1), pedido->substr(b + 1));
@@ -113,14 +121,14 @@ static void OutroSom(std::string* pedido) {
 
 static LRESULT CALLBACK Receber(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_ORDEM && w == 5) { if (aberto) PostQuitMessage(0); else TerminateProcess(GetCurrentProcess(), 0); return 0; }
-    if (!aberto) { if (m == WM_ORDEM && w == 7) delete (std::string*)l; return DefWindowProcW(h, m, w, l); }
+    if (!aberto) { if (m == WM_ORDEM && (w == 7 || w == 8)) delete (std::string*)l; return DefWindowProcW(h, m, w, l); }
     switch (m) {
         case Plugin::WM_REFAZER: plugin->Refazer(); return 0;
         case Plugin::WM_MAPA: plugin->LerMapa(); return 0;
         case Plugin::WM_CONTAR: ContarLogo(); return 0;
-        case Plugin::WM_PROGRAMAS: plugin->LerProgramas(); ContarLogo(); return 0;
+        case Plugin::WM_PROGRAMAS: LerControles(); ContarLogo(); return 0;
         case WM_TIMER:
-            if (w == RelogioDoSom) Contar(); else if (plugin->Mostrando()) plugin->AcertarTela(); else { KillTimer(h, RelogioDaTela); ContarLogo(); }
+            if (w == RelogioDoSom) Contar(); else if (w == RelogioDosControles) { plugin->AcertarTela(); plugin->ContarValores(); } else if (plugin->Mostrando()) plugin->AcertarTela(); else { KillTimer(h, RelogioDaTela); ContarLogo(); }
             return 0;
         case WM_ORDEM:
             if (w == 1 || w == 2) plugin->Mostrar(true, w == 2);
@@ -128,7 +136,8 @@ static LRESULT CALLBACK Receber(HWND h, UINT m, WPARAM w, LPARAM l) {
             else if (w == 4) { Gravar(guardado, plugin->Guardar()); Dizer("guardado"); }
             else if (w == 6) { plugin->Programa((int)l); ContarLogo(); }
             else if (w == 7) { auto s = (std::string*)l; OutroSom(s); delete s; ContarLogo(); }
-            // o relógio dos controles só existe com a janela aberta
+            else if (w == 8) { auto s = (std::string*)l; size_t v = s->find(' '); if (v != std::string::npos) plugin->Ajustar((ParamID)strtoul(s->c_str(), nullptr, 10), atof(s->c_str() + v + 1)); delete s; }
+            // o relógio da tela só existe com a janela aberta
             if (w <= 2 && plugin->Mostrando()) { SetTimer(h, RelogioDaTela, 33, nullptr); ContarLogo(); }
             return 0;
     }
@@ -157,7 +166,7 @@ static int Tocar(const wchar_t* caminho, const wchar_t* classe, const std::wstri
     p.Devolver(Ler(estado)); aberto = true;
     HANDLE audio = CreateThread(nullptr, 0, Audio, nullptr, 0, nullptr);
     Dizer(p.TemJanela() ? "pronto\t1" : "pronto\t0");
-    p.LerProgramas(); ContarLogo();
+    LerControles(); ContarLogo();
 
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }

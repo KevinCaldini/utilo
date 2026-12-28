@@ -7,7 +7,8 @@ using NAudio.CoreAudioApi;
 namespace Utilo.Addons.Synth
 {
     /// <summary>Uma saída de som do Windows ligada agora: fone, caixa, monitor, Bluetooth ou a do Utilo Sound.</summary>
-    sealed record Saida(string Id, string Nome, bool Padrao, bool Bluetooth);
+    /// <param name="Virtual">Um cabo virtual ou outro aparelho que só existe em programa: o som ainda passa por outro lugar antes de chegar ao ouvido.</param>
+    sealed record Saida(string Id, string Nome, bool Padrao, bool Bluetooth, bool Virtual = false);
 
     static class OutputDevices
     {
@@ -31,7 +32,7 @@ namespace Utilo.Addons.Synth
                     using var d = lista[i];
                     string id = d.ID, nome = d.FriendlyName ?? "";
                     if (id != padrao && nome.StartsWith("Utilo Sound", StringComparison.Ordinal) && nome.Contains("Não usar", StringComparison.Ordinal)) continue;
-                    r.Add(new Saida(id, Limpo(nome), id == padrao, Bluetooth(d)));
+                    r.Add(new Saida(id, Limpo(nome), id == padrao, Bluetooth(d, out bool programa), programa));
                 }
                 catch (Exception ex) when (ex is COMException or InvalidCastException) { Falha.Registrar(ex); }     // saiu no meio da leitura
             return r.OrderBy(x => !x.Padrao).ToList();
@@ -41,12 +42,14 @@ namespace Utilo.Addons.Synth
         static string Limpo(string nome) => nome.StartsWith("Utilo Sound - ", StringComparison.Ordinal) && nome.IndexOf(" (", StringComparison.Ordinal) is > 0 and var i ? nome[..i] : nome;
 
         /// <summary>Só lê propriedades: abrir o aparelho já mexeria no fone.</summary>
-        static bool Bluetooth(MMDevice d)
+        static bool Bluetooth(MMDevice d, out bool programa)
         {
+            programa = false;
             try
             {
                 using var p = d.Properties;
                 p.TryGetValue(Barramento, out string por);
+                programa = por != null && por.Equals("ROOT", StringComparison.OrdinalIgnoreCase);
                 bool deFora = p.TryGetValue(Recipiente, out Guid g) && g != Guid.Empty && g != OProprioPc;
                 // em muitos notebooks o som Bluetooth passa pela placa da Intel, que também cuida das caixas internas
                 return por != null && (por.StartsWith("BTH", StringComparison.OrdinalIgnoreCase) || deFora && por.Equals("INTELAUDIO", StringComparison.OrdinalIgnoreCase));

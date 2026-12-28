@@ -19,24 +19,43 @@ namespace Utilo.Addons.Synth
         public string Arquivo { get; init; }
         public IReadOnlyList<string> Programas { get; init; } = Array.Empty<string>();
         public int Programa { get; init; } = -1;
-        /// <summary>"Dinâmica 45%  ·  Reverberação 30%". Nulo: o plugin não diz.</summary>
-        public string Ajustes { get; init; }
+        /// <summary>Os controles de tocar que ele oferece (vazia: nenhum conhecido).</summary>
+        public IReadOnlyList<ControleDoPlugin> Controles { get; init; } = Array.Empty<ControleDoPlugin>();
 
         public string Mostra => !string.IsNullOrWhiteSpace(Nome) ? Nome : Programa >= 0 && Programa < Programas.Count && Programas[Programa].Length > 0 ? Programas[Programa] : null;
+    }
 
-        static string Junta(IEnumerable<string> l) { var s = string.Join("  ·  ", l); return s.Length > 0 ? s : null; }
-
-        /// <summary>Números de 0 a 1 (negativo: não disse).</summary>
-        public static string DoEstado(string dinamica, string reverb) =>
-            Junta(new[] { ("Dinâmica", dinamica), ("Reverberação", reverb) }.Where(x => double.TryParse(x.Item2, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v >= 0)
-                .Select(x => x.Item1 + " " + Math.Round(double.Parse(x.Item2, CultureInfo.InvariantCulture) * 100) + "%"));
-
-        /// <summary>"ajustes", nome, valor, nome, valor… como o plugin os escreve.</summary>
-        public static string DosParametros(string[] c)
+    /// <summary>Um controle de tocar do plugin (dinâmica, reverberação…), como ele o descreve. Os valores vão de 0 a 1.</summary>
+    sealed record ControleDoPlugin(uint Id, string Titulo, string Unidade, int Passos, double Padrao)
+    {
+        /// <summary>O nome em português, quando é um dos conhecidos.</summary>
+        public string Nome
         {
-            var r = new List<string>();
-            for (int i = 1; i + 1 < c.Length; i += 2) if (c[i + 1].Length > 0) r.Add((c[i].ToLowerInvariant() switch { "dynamics" => "Dinâmica", "expression" => "Expressão", "reverb" => "Reverberação", _ => c[i] }) + " " + c[i + 1]);
-            return Junta(r);
+            get
+            {
+                foreach (var (em, por) in Nomes) if (Titulo.StartsWith(em, StringComparison.OrdinalIgnoreCase))
+                {
+                    string resto = Titulo[em.Length..];
+                    return resto.Trim().ToLowerInvariant() is "amount" or "level" or "mix" ? por : por + resto;
+                }
+                return Titulo;
+            }
+        }
+        static readonly (string, string)[] Nomes =
+        {
+            ("Dynamics", "Dinâmica"), ("Expression", "Expressão"), ("Reverb", "Reverberação"), ("Release", "Soltura"), ("Tightness", "Precisão"), ("Vibrato", "Vibrato"),
+            ("Variation", "Variação"), ("Attack", "Ataque"), ("Decay", "Decaimento"), ("Sustain", "Sustentação"), ("Global Gain", "Ganho"), ("Global Pan", "Panorama"), ("Global Tune", "Afinação"), ("Tone", "Timbre"), ("Brightness", "Brilho"),
+        };
+
+        /// <summary>
+        /// O valor como a pessoa lê. O plugin que só escreve um número de 0 a 1, igual ao do controle, aparece em porcentagem; o que tem unidade ou
+        /// texto próprio fica como ele escreve.
+        /// </summary>
+        public string Escrever(double v, string texto)
+        {
+            if (string.IsNullOrEmpty(texto) || double.TryParse(texto, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && Math.Abs(n - v) < 0.011 && Unidade.Length == 0)
+                return Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + "%";
+            return Unidade.Length == 0 || texto.EndsWith(Unidade, StringComparison.OrdinalIgnoreCase) ? texto : texto + " " + Unidade;
         }
     }
 

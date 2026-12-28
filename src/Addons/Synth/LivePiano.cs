@@ -132,7 +132,8 @@ namespace Utilo.Addons.Synth
                 if (Mensagem.Aperta(m))
                 {
                     Sustentar(true); _teclas++;
-                    int n = Mensagem.Um(m); Volatile.Write(ref _d._forca[n], Mensagem.Dois(m)); Volatile.Write(ref _d._quando[n], Stopwatch.GetTimestamp());
+                    // calada, a nota não vai, e a mesma tecla tocada no piano não é a repetição dela
+                    if (!_porta.Muda) { int n = Mensagem.Um(m); Volatile.Write(ref _d._forca[n], Mensagem.Dois(m)); Volatile.Write(ref _d._quando[n], Stopwatch.GetTimestamp()); }
                 }
                 else _teclas--;
                 _porta.Mandar(m);

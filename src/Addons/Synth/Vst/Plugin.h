@@ -43,6 +43,10 @@ public:
     /// Diz ao Utilo que som está em uso, se mudou desde a última vez. Volta com o quanto a pergunta demorou, em ms.
     double Contar();
     void Programa(int qual);
+    /// Os controles que a tela do Utilo mostra: muda um, e conta os que mudaram (aqui, na janela do plugin ou por um controle do teclado).
+    void Ajustar(ParamID id, double v);
+    void ContarValores();
+    bool TemControles() const { return !controles.empty(); }
     void OutroSom(const std::string& arquivo, const std::string& versao, const std::string& nome);
 
     void Mostrar(bool sim, bool porCima);
@@ -96,8 +100,10 @@ private:
 
     // o que já foi contado ao Utilo
     ParamID programa = kNoParamId; int32 programas = 0, programaDito = -1;
-    std::vector<ParamID> ajustes;
-    bool contaOSom = false, perguntar = true; SomDoPlugin somDito; std::string ajustesDitos;
+    struct Controle { ParamID id; std::string titulo, unidade; int32 passos; double padrao, valor; std::string texto; };
+    std::vector<Controle> controles;
+    std::string TextoDe(ParamID id, double v);
+    bool contaOSom = false, perguntar = true; SomDoPlugin somDito;
 
     // a janela do próprio plugin
     HWND janela = nullptr;
