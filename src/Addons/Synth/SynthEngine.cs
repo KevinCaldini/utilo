@@ -55,6 +55,8 @@ namespace Utilo.Addons.Synth
 
         public MidiInputService Midi { get; }
         public MidiOutputService Pianos { get; } = new();
+        /// <summary>O teclado da tela tocando também no piano ligado pela USB.</summary>
+        public PianoAoVivo NoPiano { get; }
         public EstadoDoSom Estado { get; private set; } = new();
         /// <summary>O estado mudou (linha de fundo).</summary>
         public event Action Mudou;
@@ -63,7 +65,28 @@ namespace Utilo.Addons.Synth
         /// <summary>A gravação parou sem ninguém pedir, com o motivo.</summary>
         public event Action<Gravacao, string> GravacaoParou;
 
-        public SynthEngine() => Midi = new MidiInputService(m => { Receber(m); Tocou?.Invoke(); });
+        public SynthEngine()
+        {
+            NoPiano = new PianoAoVivo(Pianos);
+            Midi = new MidiInputService(m =>
+            {
+                if (NoPiano.Eco(m)) return;
+                if (Mensagem.EhPedal(m) || m == Mensagem.Silencio)
+                {
+                    int antes = _pedal; _pedal = m == Mensagem.Silencio ? -1 : Mensagem.Dois(m);
+                    NoPiano.Pedal(_pedal);
+                    // o primeiro aviso conta como ele estava antes: quem começa soltando já sustentava sem ninguém pisar
+                    if (antes < 0 && _pedal >= 0) PedalRevelado?.Invoke(_pedal < 64);
+                }
+                Receber(m); Tocou?.Invoke();
+            });
+        }
+
+        /// <summary>As notas continuam ao soltar as teclas, pelo pedal ou pelo modo escolhido.</summary>
+        public bool Sustentando => _toque.Sustenta(_pedal) >= 64;
+        volatile int _pedal = -1;       // onde está o pedal do teclado; -1: ele ainda não disse nada
+        /// <summary>O primeiro aviso do pedal; verdadeiro: o teclado já sustentava sozinho (linha do driver).</summary>
+        public event Action<bool> PedalRevelado;
 
         /// <summary>A força com que a tecla está apertada agora, no teclado MIDI ou na tela (zero: solta).</summary>
         public int Apertada(int tecla) => _apertadas[tecla];
@@ -77,8 +100,10 @@ namespace Utilo.Addons.Synth
 
         // ---------------- a interface pede ----------------
 
-        /// <summary>Toca uma tecla pela tela, ou recebe uma do teclado.</summary>
-        public void Receber(uint m)
+        /// <summary>Uma tecla da tela: soa no PC e no piano da Saída MIDI. O que vem do teclado nunca passa por aqui.</summary>
+        public void Tocar(uint m) { Receber(m); NoPiano.Tocar(m); }
+
+        void Receber(uint m)
         {
             if (Mensagem.Aperta(m)) _apertadas[Mensagem.Um(m)] = (byte)Mensagem.Dois(m);
             else if (Mensagem.Solta(m)) _apertadas[Mensagem.Um(m)] = 0;
@@ -96,7 +121,7 @@ namespace Utilo.Addons.Synth
         public void Modo(Preferencias p, bool simples, bool confere = true)
         {
             _querSom = simples ? new Instrumento() : p.Instrumento.Copia(); _querSo = !simples && p.Exclusivo;
-            Ajustar(simples ? Toque.Puro : new Toque(p.Curva, p.Pedal, p.Tom));
+            Ajustar(simples ? Toque.Simples(p.Pedal) : new Toque(p.Curva, p.Pedal, p.Tom));
             if (confere) _linha.Por(Conferir);
         }
 
@@ -105,7 +130,7 @@ namespace Utilo.Addons.Synth
         public void Exclusivo(bool sim) { _querSo = sim; _linha.Por(Conferir); }
         /// <summary>Na barra, metade do caminho é metade do volume que se ouve, não da onda.</summary>
         public void Volume(double v) { _volume = (float)(v * v); if (_saida is { } s) s.Volume = _volume; }
-        public void Ajustar(Toque t) { _toque = t; if (_saida is { } s) s.Toque = t; }
+        public void Ajustar(Toque t) { _toque = t; NoPiano.Toque = t; if (_saida is { } s) s.Toque = t; }
         public void Escolher(Instrumento i) { _querSom = i.Copia(); _linha.Por(Conferir); }
         /// <summary>O mesmo instrumento, do começo: depois de um plugin que caiu ou de um arquivo que faltava.</summary>
         public void TentarDeNovo() => _linha.Por(() => { _somDe = null; Conferir(); });
@@ -122,6 +147,7 @@ namespace Utilo.Addons.Synth
         public void Dormir()
         {
             _acordado = false;
+            NoPiano.Usar(null, false);
             PararDeOuvir();
             if (_musica is { Tocando: false }) PararMusica();
             Adormecer();
@@ -139,14 +165,14 @@ namespace Utilo.Addons.Synth
         public void Encerrar()
         {
             _acordado = false; PararDeOuvir(); PararMusica();
-            var t = PararDeGravar();
+            var p = NoPiano.Usar(null, false); var t = PararDeGravar();
             Midi.Desligar();
             _linha.Por(Conferir).Wait(8000);
-            t.Wait(1000);
+            t.Wait(1000); p.Wait(1000);
         }
 
         /// <summary>Um aparelho entrou ou saiu do PC.</summary>
-        public void Reler() { Midi.Reler(); Pianos.Reler(); }
+        public void Reler() { Midi.Reler(); NoPiano.TentarDeNovo(); Pianos.Reler(); }
 
         public void MostrarPlugin(bool porCima) => (_som as VstVoice)?.MostrarJanela(porCima);
         public void EsconderPlugin() => (_som as VstVoice)?.FecharJanela();
@@ -218,7 +244,8 @@ namespace Utilo.Addons.Synth
             }).ConfigureAwait(false);
             // a pessoa já pediu outra, parou ou fechou a janela
             if (vez != Interlocked.Read(ref _pedidos) || !_acordado) { porta?.Dispose(); return null; }
-            var r = new MidiPlayer(m, arquivo, onde, _doArquivo.Por, porta);
+            // o pedal do piano só é assunto dele quando as teclas também vêm de lá
+            var r = new MidiPlayer(m, arquivo, onde, _doArquivo.Por, porta, noPiano => !noPiano || piano.Id == Midi.Atual?.Id && _toque.DoTeclado ? _toque.Sustenta(_pedal) : 0);
             if (de > 0) r.Ir(de);
             _musica = r;
             return r;
@@ -276,7 +303,7 @@ namespace Utilo.Addons.Synth
             if (_saida != null && _saidaDe.Id == quer.Id && _saidaBloco == _querBloco && _saidaSo == _querSo) return;
 
             FecharSaida();
-            var l = new LinhaDeSom(quer.Id, quer.Bluetooth, _querBloco, _querSo, _teclas, _doArquivo) { Volume = _volume, Toque = _toque };
+            var l = new LinhaDeSom(quer.Id, quer.Bluetooth, _querBloco, _querSo, _teclas, _doArquivo) { Volume = _volume, Toque = _toque, Pedal = _pedal };
             if (!l.Abrir())
             {
                 var ex = l.Erro; l.Dispose();

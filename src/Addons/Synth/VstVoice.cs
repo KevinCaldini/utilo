@@ -153,8 +153,8 @@ namespace Utilo.Addons.Synth
             _t->Eventos = _quantos; _t->Quadros = e.Length; _t->Pedido = ++_volta; _quantos = 0;
             Thread.MemoryBarrier();
             _pede.Set();
-            // o dobro da duração do bloco: passando disso o som já falhou, e a linha não pode ficar presa num plugin parado
-            if (!_pronto.WaitOne(Math.Max(4, 2000 * e.Length / Taxa + 2)) || _t->Resposta != _volta) { _devendo = _t->Resposta != _volta; return false; }
+            // a duração do bloco: passando disso o som já falhou, e esperar mais faria os próximos falharem também
+            if (!_pronto.WaitOne(Math.Max(3, 1000 * e.Length / Taxa)) || _t->Resposta != _volta) { _devendo = _t->Resposta != _volta; return false; }
             new ReadOnlySpan<float>(_t->Esquerda, e.Length).CopyTo(e); new ReadOnlySpan<float>(_t->Direita, d.Length).CopyTo(d);
             return true;
         }

@@ -15,10 +15,13 @@ namespace Utilo.Addons.Synth
     sealed class MidiPlayer : IDisposable
     {
         const int Percussao = 9;
+        /// <summary>O pedal de sustentação, o do meio e o abafador.</summary>
+        static readonly int[] Pedais = { Mensagem.Sustentar, 66, 67 };
         readonly object _trava = new();
         readonly AutoResetEvent _acorda = new(false);
         readonly Action<uint> _pc;
         readonly PortaAberta _piano;
+        readonly Func<bool, int> _pedalDela;
         readonly bool[] _soando = new bool[16 * 128];
         readonly byte[] _acesas = new byte[128];
         readonly Stopwatch _relogio = new();
@@ -39,10 +42,11 @@ namespace Utilo.Addons.Synth
 
         /// <param name="pc">Recebe as notas do instrumento do Utilo Synth.</param>
         /// <param name="piano">A saída MIDI aberta (nulo: só no PC). Passa a ser deste objeto.</param>
-        public MidiPlayer(Musica m, string arquivo, Destino onde, Action<uint> pc, PortaAberta piano)
+        /// <param name="pedal">A sustentação de quem toca, fora da música: no piano (verdadeiro) ou no PC.</param>
+        public MidiPlayer(Musica m, string arquivo, Destino onde, Action<uint> pc, PortaAberta piano, Func<bool, int> pedal = null)
         {
-            Musica = m; Arquivo = arquivo; Nome = System.IO.Path.GetFileNameWithoutExtension(arquivo); _pc = pc; _piano = piano; _destino = onde;
-            _relogio.Start();
+            Musica = m; Arquivo = arquivo; Nome = System.IO.Path.GetFileNameWithoutExtension(arquivo); _pc = pc; _piano = piano; _pedalDela = pedal; _destino = onde;
+            Pular(0); _relogio.Start();
             new Thread(Andar) { IsBackground = true, Name = "Utilo Synth reprodutor", Priority = ThreadPriority.Highest }.Start();
         }
 
@@ -54,9 +58,9 @@ namespace Utilo.Addons.Synth
                 lock (_trava)
                 {
                     if (_tocando == value || _sair) return;
-                    if (value && _acabou) Pular(0);
                     _tocando = value;
-                    if (value) _relogio.Start(); else { _relogio.Stop(); Calar(); }
+                    // a pausa soltou o pedal: ele volta ao que a música pede neste ponto
+                    if (value) { Pular(_acabou ? 0 : Agora); _relogio.Start(); } else { _relogio.Stop(); Calar(); Dela(false); }
                 }
                 _acorda.Set();
             }
@@ -66,20 +70,21 @@ namespace Utilo.Addons.Synth
 
         public void Dispose()
         {
-            lock (_trava) { if (_sair) return; _sair = true; _relogio.Stop(); Calar(); }
+            lock (_trava) { if (_sair) return; _sair = true; _relogio.Stop(); Calar(); Dela(false); }
             _acorda.Set(); _piano?.Dispose();
         }
 
         void Pular(long us)
         {
             Calar();
+            Dela(true);
             _de = us; if (_relogio.IsRunning) _relogio.Restart(); else _relogio.Reset();
             _acabou = false;
             var n = Musica.Notas; _proxima = 0;
             // o pedal que já estava apertado naquele ponto continua apertado
-            var pedal = new uint[16];
-            for (; _proxima < n.Count && n[_proxima].Quadro < us; _proxima++) if (n[_proxima].Msg is var m && Mensagem.Tipo(m) == 0xB0 && Mensagem.Um(m) == 64) pedal[m & 0xF] = m;
-            foreach (var m in pedal) if (Mensagem.Dois(m) >= 64) Mandar(m);
+            var pedal = new uint[16 * 128];
+            for (; _proxima < n.Count && n[_proxima].Quadro < us; _proxima++) if (n[_proxima].Msg is var m && Mensagem.Tipo(m) == 0xB0) pedal[(m & 0xF) << 7 | (uint)Mensagem.Um(m)] = m;
+            for (int c = 0; c < 16; c++) foreach (int p in Pedais) if (pedal[c << 7 | p] is var m && Mensagem.Dois(m) > 0) Mandar(m);
         }
 
         void Andar()
@@ -97,7 +102,7 @@ namespace Utilo.Addons.Synth
                             for (; _proxima < n.Count && n[_proxima].Quadro <= agora; _proxima++) Mandar(n[_proxima].Msg);
                             if (_proxima < n.Count) espera = (int)Math.Clamp((n[_proxima].Quadro - agora) / 1000, 1, 200);
                             else if (agora < Segundos * 1e6) espera = 50;
-                            else { Calar(); _relogio.Stop(); _tocando = false; _acabou = true; }
+                            else { Calar(); Dela(false); _relogio.Stop(); _tocando = false; _acabou = true; }
                         }
                     _acorda.WaitOne(espera);
                 }
@@ -121,17 +126,25 @@ namespace Utilo.Addons.Synth
             if (_destino != Destino.Pc) _piano?.Mandar(m);
         }
 
-        /// <summary>Solta o que está soando e o pedal, sem mexer no que a pessoa toca por cima.</summary>
+        /// <summary>Solta o que está soando e os pedais, sem mexer no que a pessoa toca por cima.</summary>
         void Calar()
         {
             for (int c = 0; c < 16; c++)
             {
                 if ((_canais & 1 << c) == 0) continue;
                 for (int n = 0; n < 128; n++) if (_soando[c * 128 + n]) Mandar((uint)(0x80 | c | n << 8 | 64 << 16));
-                Mandar((uint)(0xB0 | c | 64 << 8));
+                foreach (int p in Pedais) Mandar((uint)(0xB0 | c | p << 8));
                 if (_destino != Destino.Pc) _piano?.Mandar((uint)(0xB0 | c | 123 << 8));
             }
             _canais = 0; Array.Clear(_acesas);
+        }
+
+        /// <summary>O pedal de quem toca sai de cena quando a música começa, para não borrar tudo, e volta a valer quando ela para.</summary>
+        void Dela(bool sai)
+        {
+            if (_pedalDela == null) return;
+            if (_destino != Destino.Piano && _pedalDela(false) is > 0 and var a) _pc(Mensagem.Controle(Mensagem.Sustentar, sai ? 0 : a));
+            if (_destino != Destino.Pc && _pedalDela(true) is > 0 and var b) _piano?.Mandar(Mensagem.Controle(Mensagem.Sustentar, sai ? 0 : b));
         }
 
         [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);

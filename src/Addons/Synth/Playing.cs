@@ -9,6 +9,17 @@ namespace Utilo.Addons.Synth
         /// <summary>O do Modo Simples: a tecla como ela é.</summary>
         public static readonly Toque Puro = new(CurvaDeToque.Normal, ModoDoPedal.Pedal, 0);
 
+        /// <summary>O do Modo Simples. Como o piano foi ligado não é questão de gosto, e continua valendo.</summary>
+        public static Toque Simples(ModoDoPedal pedal) => pedal == ModoDoPedal.JaAtivo ? Puro with { Pedal = pedal } : Puro;
+
+        /// <summary>
+        /// A sustentação que vale, de 0 a 127, com o pedal do teclado onde ele está (menos de zero: ele ainda não disse nada). Um piano ligado com o
+        /// pé no pedal passa a sustentar sozinho e só corta quando a pessoa pisa, mas não avisa ninguém: é disso que cuida o <see cref="ModoDoPedal.JaAtivo"/>.
+        /// </summary>
+        public int Sustenta(int pe) => Pedal switch { ModoDoPedal.Ligado => 127, ModoDoPedal.Pedal => Math.Max(0, pe), ModoDoPedal.JaAtivo => pe < 0 ? 127 : pe, _ => 0 };
+        /// <summary>Quem manda é o pedal do teclado.</summary>
+        public bool DoTeclado => Pedal is ModoDoPedal.Pedal or ModoDoPedal.JaAtivo;
+
         static readonly byte[] _leve = Tabela(0.6), _firme = Tabela(1.7);
         static byte[] Tabela(double k)
         {
@@ -27,29 +38,44 @@ namespace Utilo.Addons.Synth
     {
         readonly byte[] _soa = new byte[128];     // a nota de cada tecla, mais um (0: solta)
         Toque _t = Toque.Puro;
+        int _pe = -1;                             // onde está o pedal do teclado, valendo ou não (-1: ainda não se sabe)
 
         /// <summary>O que sai para o instrumento e para a gravação.</summary>
         public Action<uint> Sai;
 
+        public int Pedal => _t.Sustenta(_pe);
+
+        /// <summary>Onde o pedal já estava antes de este objeto existir.</summary>
+        public void JaApertado(int pedal) => _pe = pedal;
+
         public void Trocar(Toque t)
         {
             if (ReferenceEquals(t, _t)) return;
-            bool pedal = t.Pedal != _t.Pedal;
+            int antes = Pedal;
             _t = t;
-            if (pedal) Sai(Mensagem.Controle(64, t.Pedal == ModoDoPedal.Ligado ? 127 : 0));
+            if (Pedal != antes) Sai(Mensagem.Controle(Mensagem.Sustentar, Pedal));
         }
 
-        /// <summary>O instrumento é novo e não sabe do pedal.</summary>
+        /// <summary>O instrumento é novo: solta o que soava no antigo e conta a ele do pedal que já está apertado.</summary>
         public void Recomecar()
         {
-            Array.Clear(_soa);
-            if (_t.Pedal == ModoDoPedal.Ligado) Sai(Mensagem.Controle(64, 127));
+            SoltarTudo();
+            if (Pedal > 0) Sai(Mensagem.Controle(Mensagem.Sustentar, Pedal));
         }
+
+        public void SoltarTudo() { for (int i = 0; i < 128; i++) Soltar(i); }
 
         public void Entrar(uint m)
         {
             int a = Mensagem.Um(m);
-            if (m == Mensagem.Silencio) { Sai(m); Recomecar(); return; }
+            if (m == Mensagem.Silencio)
+            {
+                // o teclado saiu da USB: nem as teclas nem o pedal dele continuam apertados
+                SoltarTudo(); _pe = -1;
+                Sai(Mensagem.Controle(Mensagem.Sustentar, 0)); Sai(m);
+                if (Pedal > 0) Sai(Mensagem.Controle(Mensagem.Sustentar, Pedal));
+                return;
+            }
             if (Mensagem.Aperta(m))
             {
                 Soltar(a);
@@ -59,7 +85,7 @@ namespace Utilo.Addons.Synth
                 Sai(Mensagem.Nota(n, _t.Forca(Mensagem.Dois(m))));
             }
             else if (Mensagem.Solta(m)) Soltar(a);
-            else if (Mensagem.Tipo(m) == 0xB0 && a == 64) { if (_t.Pedal == ModoDoPedal.Pedal) Sai(m); }
+            else if (Mensagem.EhPedal(m)) { _pe = Mensagem.Dois(m); if (_t.DoTeclado) Sai(m); }
             else Sai(m);
         }
 

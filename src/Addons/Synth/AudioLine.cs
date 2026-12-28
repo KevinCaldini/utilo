@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using NAudio.CoreAudioApi;
@@ -27,6 +28,7 @@ namespace Utilo.Addons.Synth
         int _periodo, _tamanho; volatile int _cheio;
         Teto _teto, _tetoFinal;
         float _volumeAgora;
+        Gravador _gravadorDe; int _desvio; long _antes;
         volatile Som _som, _emUso; volatile Toque _toque = Toque.Puro; volatile Gravador _gravador; volatile Reprodutor _reprodutor;
         volatile float _volume; volatile int _falhas; volatile bool _parou;
 
@@ -53,6 +55,8 @@ namespace Utilo.Addons.Synth
         public float Volume { set => _volume = value; }
         public Gravador Gravador { set => _gravador = value; }
         public Reprodutor Reprodutor { set => _reprodutor = value; }
+        /// <summary>Onde está o pedal do teclado (-1: não se sabe). Só antes de abrir.</summary>
+        public int Pedal { set => _tocador.JaApertado(value); }
 
         /// <param name="bloco">O tamanho pedido, em amostras (32 a 512).</param>
         /// <param name="teclas">O que a pessoa toca, que passa pela curva, pelo pedal e pela transposição.</param>
@@ -101,6 +105,8 @@ namespace Utilo.Addons.Synth
             finally
             {
                 _parou = true; _emUso = null;
+                // a gravação pode seguir em outra saída: as teclas que esta segurava não ficam presas nela
+                if (_tocador.Sai != null) _tocador.SoltarTudo();
                 if (prioridade != 0) AvRevertMmThreadCharacteristics(prioridade);
                 try { _c?.Stop(); } catch (COMException) { /* o aparelho já saiu */ }
                 try { _r?.Dispose(); _c?.Dispose(); } catch (COMException ex) { Falha.Registrar(ex); }
@@ -182,7 +188,7 @@ namespace Utilo.Addons.Synth
                 var mix = c.MixFormat;
                 _f = Array.Find(FormatosExclusivos(mix.SampleRate, mix.Channels), f => c.IsFormatSupported(AudioClientShareMode.Exclusive, f));
                 if (_f == null) { SemExclusivo = "Esta saída não aceita o modo exclusivo."; c.Dispose(); return null; }
-                long dura = Math.Max(c.MinimumDevicePeriod, (long)Math.Ceiling(1e7 * _bloco / _f.SampleRate));
+                long dura = Math.Max(c.MinimumDevicePeriod, (long)Math.Ceiling(1e7 * Preferencias.BlocoExclusivo / _f.SampleRate));
                 for (int vez = 0; ; vez++)
                     try { c.Initialize(AudioClientShareMode.Exclusive, AudioClientStreamFlags.EventCallback, dura, dura, _f, Guid.Empty); break; }
                     catch (COMException ex) when ((uint)ex.HResult == 0x88890019 /*BUFFER_SIZE_NOT_ALIGNED*/ && vez == 0)
@@ -239,7 +245,15 @@ namespace Utilo.Addons.Synth
             bool primeira = true;
             while (WaitHandle.WaitAny(esperas, 1000) != 0)
             {
-                if (Exclusivo) { Preencher(_tamanho); continue; }
+                if (Exclusivo)
+                {
+                    // passou do tempo de um pedaço: o aparelho já repetiu o som antigo, e é isso que se ouve como estalo
+                    long comeco = Stopwatch.GetTimestamp();
+                    Preencher(_tamanho);
+                    if (!primeira && Stopwatch.GetElapsedTime(comeco).TotalSeconds * Taxa > _tamanho) _falhas++;
+                    primeira = false;
+                    continue;
+                }
                 int resta = _c.CurrentPadding;      // se o aparelho saiu, é esta chamada que diz
                 if (resta == 0 && !primeira)
                 {
@@ -276,14 +290,21 @@ namespace Utilo.Addons.Synth
         void Sair(uint m)
         {
             _emUso?.Midi(m);
-            _gravador?.Tecla(m);
+            _gravador?.Tecla(m, _desvio);
         }
+
+        /// <summary>
+        /// Em que quadro do bloco a tecla chegou, contado do bloco anterior. Só a gravação em MIDI usa: sem isto, tudo o que cai no mesmo bloco
+        /// (até 11 ms) ficaria no mesmo instante, e o pedal se misturaria com as teclas.
+        /// </summary>
+        int Desvio(long quando, int n) => (int)Math.Clamp((quando - _antes) * (double)Taxa / Stopwatch.Frequency, 0, n - 1);
 
         void Preparar(int n)
         {
             var e = _e.AsSpan(0, n); var d = _d.AsSpan(0, n);
             var som = _som; var antes = _emUso;
             bool trocou = !ReferenceEquals(som, antes);
+            _desvio = 0;
             if (trocou)
             {
                 // o instrumento antigo some numa rampa curta, por baixo do começo do novo: sem estalo
@@ -292,8 +313,12 @@ namespace Utilo.Addons.Synth
                 _tocador.Recomecar();
             }
             _tocador.Trocar(_toque);
-            while (_teclas.Tirar(out uint m)) _tocador.Entrar(m);
-            while (_musica.Tirar(out uint nota)) Sair(nota);
+            // uma gravação que começa com o pedal já apertado não receberia a mensagem dele, que veio antes
+            var grava = _gravador;
+            if (!ReferenceEquals(grava, _gravadorDe)) { _gravadorDe = grava; if (_tocador.Pedal > 0) grava?.Tecla(Mensagem.Controle(Mensagem.Sustentar, _tocador.Pedal), 0); }
+            while (_teclas.Tirar(out uint m, out long quando)) { _desvio = Desvio(quando, n); _tocador.Entrar(m); }
+            while (_musica.Tirar(out uint nota, out long quando)) { _desvio = Desvio(quando, n); Sair(nota); }
+            _antes = Stopwatch.GetTimestamp();
             if (som != null) som.Gerar(e, d); else { e.Clear(); d.Clear(); }
             if (trocou)
                 for (int i = 0; i < n; i++) { float g = 1 - (i + 1f) / n; e[i] += _e2[i] * g; d[i] += _d2[i] * g; }

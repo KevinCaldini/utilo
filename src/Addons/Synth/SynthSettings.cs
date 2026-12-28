@@ -9,7 +9,8 @@ using System.Windows.Threading;
 namespace Utilo.Addons.Synth
 {
     enum CurvaDeToque { Leve, Normal, Firme, Fixa }
-    enum ModoDoPedal { Pedal, Ligado, Desligado }
+    /// <summary>Os números estão no disco: nome novo entra no fim.</summary>
+    enum ModoDoPedal { Pedal, Ligado, Desligado, JaAtivo }
     enum OrigemDoSom { Utilo, SoundFont, Plugin }
 
     /// <summary>O instrumento escolhido no Modo avançado. No simples é sempre o piano.</summary>
@@ -35,7 +36,7 @@ namespace Utilo.Addons.Synth
         public const int VersaoAtual = 2;
         /// <summary>Os tamanhos do bloco de som, em amostras. Quanto menor, mais rápido o som sai depois da tecla.</summary>
         public static readonly int[] Blocos = { 32, 64, 128, 256, 512 };
-        public const int BlocoRapido = 128, BlocoFolgado = 512, MaximoDeTom = 24;
+        public const int BlocoRapido = 128, BlocoFolgado = 512, BlocoExclusivo = 512, MaximoDeTom = 24;
 
         public int Versao { get; set; } = VersaoAtual;
         public bool Avancado { get; set; }

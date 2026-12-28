@@ -22,7 +22,7 @@ namespace Utilo.Addons.Synth
         readonly Border _destino;
         readonly Button _tocar, _parar, _mais, _pasta;
         readonly TextBlock _nome, _tempo, _vazio, _deOnde;
-        readonly BarraDeTempo _barra = new() { Margin = new Thickness(MusicCard.Lado, 10, MusicCard.Lado, 0) };
+        readonly BarraDeTempo _barra = new() { Margin = new Thickness(MusicCard.Lado, Card.Junto, MusicCard.Lado, 0) };
         readonly StackPanel _linhas = new();
         List<string> _lista = new(); string _arquivo; bool? _achou; bool _abrindo; int _mostra = PorVez, _leitura;
 
@@ -39,14 +39,14 @@ namespace Utilo.Addons.Synth
             _nome = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             _tempo = Kit.Fixos(Peca.Fraco()); _tempo.Margin = new Thickness(0, 2, 0, 0);
             var textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 8, 0), Children = { _nome, _tempo } };
-            var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(MusicCard.Lado, 10, MusicCard.Lado, 0);
+            var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(MusicCard.Lado, Card.Assunto, MusicCard.Lado, 0);
             topo.Children.Add(_tocar); topo.Children.Add(Kit.Em(textos, 1)); topo.Children.Add(Kit.Em(_parar, 2));
             _barra.Ir += s => { V.Motor.Musica?.Ir(s); Andar(); };
 
             _pasta = Peca.Botao("BotaoLargo", "Escolher pasta", "Lista todas as músicas .mid de uma pasta", EscolherPasta);
             var botoes = Kit.Colunas("*", Tokens.Respiro.ToString(), "*"); botoes.Margin = new Thickness(MusicCard.Lado, 8, MusicCard.Lado, 0);
             botoes.Children.Add(Peca.Botao("BotaoLargo", "Abrir música", "Toca um arquivo .mid", Abrir)); botoes.Children.Add(Kit.Em(_pasta, 2));
-            _deOnde = Peca.Fraco(); _deOnde.TextWrapping = TextWrapping.NoWrap; _deOnde.TextTrimming = TextTrimming.CharacterEllipsis; _deOnde.Margin = new Thickness(MusicCard.Lado, 10, MusicCard.Lado, 0);
+            _deOnde = Peca.Fraco(); _deOnde.TextWrapping = TextWrapping.NoWrap; _deOnde.TextTrimming = TextTrimming.CharacterEllipsis; _deOnde.Margin = new Thickness(MusicCard.Lado, Card.Assunto, MusicCard.Lado, 0);
 
             _vazio = Peca.Fraco("Abra uma música .mid ou escolha a pasta em que elas estão."); _vazio.TextAlignment = TextAlignment.Center;
             _vazio.HorizontalAlignment = HorizontalAlignment.Center; _vazio.VerticalAlignment = VerticalAlignment.Center; _vazio.Margin = new Thickness(24, 0, 24, 0);
@@ -161,7 +161,7 @@ namespace Utilo.Addons.Synth
                 _linhas.Children.Add(b);
             }
             Marcar();
-            _mais.Visibility = Peca.Se(_lista.Count > _mostra); _mais.Margin = new Thickness(0, 6, 0, 0);
+            _mais.Visibility = Peca.Se(_lista.Count > _mostra); _mais.Margin = new Thickness(0, Card.Junto, 0, 0);
             _vazio.Visibility = Peca.Se(_lista.Count == 0);
             string pasta = P.PastaDeMusicas;
             if (pasta != null) _vazio.Text = _achou switch { null => "Lendo a pasta…", false => "A pasta das músicas não está mais no lugar.", _ => "Nenhuma música .mid nesta pasta." };

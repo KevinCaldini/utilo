@@ -32,7 +32,7 @@ namespace Utilo.Addons.Synth
         readonly float[] _junto = new float[2048];
         readonly List<Tecla> _guardadas = new(4096);
         readonly Thread _disco;
-        long _quadros;
+        long _quadros, _ultima;
         volatile bool _fim, _cheio; volatile string _erro;
 
         public int Taxa { get; }
@@ -50,7 +50,8 @@ namespace Utilo.Addons.Synth
 
         // ---------------- linha do áudio ----------------
 
-        public void Tecla(uint m) => _teclas.Escrever([new Tecla(_quadros, m)]);
+        /// <param name="desvio">Quantos quadros depois do começo do próximo bloco. A ordem em que chegaram nunca muda.</param>
+        public void Tecla(uint m, int desvio) { _ultima = Math.Max(_ultima, _quadros + desvio); _teclas.Escrever([new Tecla(_ultima, m)]); }
 
         public void Som(float[] e, float[] d, int n)
         {
@@ -90,6 +91,19 @@ namespace Utilo.Addons.Synth
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _erro = ex.Message; Falha.Registrar(ex); }
         }
 
+        /// <summary>Quem para com o pedal apertado corta o som no meio: os últimos 60 ms somem numa rampa, e o fim não estala.</summary>
+        void Apagar()
+        {
+            using var f = new FileStream(Arquivo, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            int n = (int)Math.Min(Taxa * 6L / 100, Volatile.Read(ref _quadros)) * 4;
+            if (n <= 0 || f.Length < 44 + n) return;
+            var b = new byte[n];
+            f.Position = f.Length - n; f.ReadExactly(b);
+            var s = MemoryMarshal.Cast<byte, short>(b.AsSpan());
+            for (int i = 0; i < s.Length; i++) s[i] = (short)(s[i] * (1 - (i / 2 + 1f) / (s.Length / 2)));
+            f.Position = f.Length - n; f.Write(b);
+        }
+
         /// <summary>Fecha os arquivos (linha de fundo). Nulo: não sobrou nada que preste.</summary>
         public Gravacao Fechar()
         {
@@ -99,6 +113,7 @@ namespace Utilo.Addons.Synth
             try
             {
                 if (!File.Exists(Arquivo)) return null;
+                Apagar();
                 if (_guardadas.Any(x => Mensagem.Aperta(x.Msg))) MidiFile.Gravar(Path.ChangeExtension(Arquivo, ".mid"), _guardadas, Taxa, _quadros);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }

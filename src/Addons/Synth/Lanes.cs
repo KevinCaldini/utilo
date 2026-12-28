@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -28,6 +29,7 @@ namespace Utilo.Addons.Synth
     {
         const int Tamanho = 1024;       // potência de 2
         readonly uint[] _f = new uint[Tamanho];
+        readonly long[] _quando = new long[Tamanho];
         readonly object _escrita = new();
         uint _w, _r;
 
@@ -37,16 +39,19 @@ namespace Utilo.Addons.Synth
             {
                 uint w = _w;
                 if (w - Volatile.Read(ref _r) >= Tamanho) return;
-                _f[w & Tamanho - 1] = msg;
+                _f[w & Tamanho - 1] = msg; _quando[w & Tamanho - 1] = Stopwatch.GetTimestamp();
                 Volatile.Write(ref _w, w + 1);
             }
         }
 
-        public bool Tirar(out uint msg)
+        public bool Tirar(out uint msg) => Tirar(out msg, out _);
+
+        /// <param name="quando">O instante em que ela chegou, no relógio do <see cref="Stopwatch"/>.</param>
+        public bool Tirar(out uint msg, out long quando)
         {
             uint r = _r;
-            if (r == Volatile.Read(ref _w)) { msg = 0; return false; }
-            msg = _f[r & Tamanho - 1];
+            if (r == Volatile.Read(ref _w)) { msg = 0; quando = 0; return false; }
+            msg = _f[r & Tamanho - 1]; quando = _quando[r & Tamanho - 1];
             Volatile.Write(ref _r, r + 1);
             return true;
         }
@@ -92,11 +97,14 @@ namespace Utilo.Addons.Synth
     static class Mensagem
     {
         public const uint Silencio = 0x00007BB0;
+        /// <summary>O pedal de sustentação (Control Change 64).</summary>
+        public const int Sustentar = 64;
         public static uint Nota(int nota, int forca) => (uint)(0x90 | nota << 8 | forca << 16);
         public static uint Controle(int qual, int valor) => (uint)(0xB0 | qual << 8 | valor << 16);
         public static int Tipo(uint m) => (int)(m & 0xF0);
         public static int Um(uint m) => (int)(m >> 8 & 0x7F);
         public static int Dois(uint m) => (int)(m >> 16 & 0x7F);
+        public static bool EhPedal(uint m) => Tipo(m) == 0xB0 && Um(m) == Sustentar;
         /// <summary>Nota apertada (força zero é nota solta).</summary>
         public static bool Aperta(uint m) => Tipo(m) == 0x90 && Dois(m) > 0;
         public static bool Solta(uint m) => Tipo(m) == 0x80 || Tipo(m) == 0x90 && Dois(m) == 0;

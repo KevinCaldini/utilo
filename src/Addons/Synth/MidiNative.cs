@@ -69,7 +69,8 @@ namespace Utilo.Addons.Synth
 
         public static uint AbrirSaida(uint i, out nint h) { nint x = 0; uint r = midiOutOpen(&x, i, 0, 0, 0); h = x; return r; }
         public static uint Mandar(nint h, uint m) => midiOutShortMsg(h, m);
-        public static void FecharSaida(nint h) { midiOutReset(h); midiOutClose(h); }
+        /// <summary>Sem midiOutReset: ele solta o pedal em todos os canais, também o que o piano sustenta por conta própria. Quem usa a porta solta o que tocou.</summary>
+        public static void FecharSaida(nint h) => midiOutClose(h);
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
         static void Aviso(nint h, uint oque, nint dono, nint p1, nint p2)
@@ -88,7 +89,6 @@ namespace Utilo.Addons.Synth
         [DllImport("winmm.dll")] static extern uint midiOutMessage(nint h, uint m, nint a, nint b);
         [DllImport("winmm.dll")] static extern uint midiOutOpen(nint* h, uint i, nint aviso, nint dono, uint opcoes);
         [DllImport("winmm.dll")] static extern uint midiOutShortMsg(nint h, uint m);
-        [DllImport("winmm.dll")] static extern uint midiOutReset(nint h);
         [DllImport("winmm.dll")] static extern uint midiOutClose(nint h);
         [DllImport("winmm.dll")] static extern uint midiInGetNumDevs();
         [DllImport("winmm.dll")] static extern uint midiInGetDevCapsW(nint i, MIDIINCAPSW* c, uint n);

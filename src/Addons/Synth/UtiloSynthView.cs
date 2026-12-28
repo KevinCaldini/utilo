@@ -104,8 +104,9 @@ namespace Utilo.Addons.Synth
             tudo.PreviewMouseLeftButtonDown += (_, e) => { if (_configuracoes.Aberta) { Gaveta(false); e.Handled = true; } };
 
             Motor.Preparar(P, !P.Avancado);
-            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Pianos.Mudou += Avisar; Motor.Tocou += Tocou;
+            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Pianos.Mudou += Avisar; Motor.NoPiano.Mudou += Avisar; Motor.Tocou += Tocou;
             Motor.GravacaoParou += (g, motivo) => Dispatcher.BeginInvoke(() => { _gravador.Parou(g); Dizer(motivo, true); });
+            Motor.PedalRevelado += ja => Dispatcher.BeginInvoke(() => Pedal(ja));
             _compasso.Tick += (_, _) => Andar();
             Cores.Mudou += _teclado.Repintar;
             Colunas(false);
@@ -172,7 +173,7 @@ namespace Utilo.Addons.Synth
         {
             _compasso.Stop();
             Cores.Mudou -= _teclado.Repintar;
-            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Pianos.Mudou -= Avisar; Motor.Tocou -= Tocou;
+            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Pianos.Mudou -= Avisar; Motor.NoPiano.Mudou -= Avisar; Motor.Tocou -= Tocou;
             _instrumento.Escondendo();
             Motor.Encerrar();
         }
@@ -204,7 +205,23 @@ namespace Utilo.Addons.Synth
 
         public void TelaDoPlugin(bool sim) { if (sim) Motor.MostrarPlugin(_j.PorCima); else Motor.EsconderPlugin(); }
 
-        /// <summary>O teclado que toca as músicas (nulo: nenhum ligado).</summary>
+        /// <summary>A força das teclas, o pedal ou a transposição mudou.</summary>
+        public void MudouToque() { SynthSettings.Touch(); Motor.Ajustar(P.Avancado ? new Toque(P.Curva, P.Pedal, P.Tom) : Toque.Simples(P.Pedal)); }
+
+        /// <summary>
+        /// O pedal do teclado não está como a tela supunha. O piano não avisa que foi ligado com o pé no pedal: só dá para saber na primeira pisada,
+        /// e quem decide é a pessoa.
+        /// </summary>
+        void Pedal(bool jaAtivo)
+        {
+            if (!_aVista || P.Pedal != (jaAtivo ? ModoDoPedal.Pedal : ModoDoPedal.JaAtivo)) return;
+            Dizer(jaAtivo ? "O piano foi ligado com o pedal já ativo." : "O piano foi ligado com o pedal comum.", false, jaAtivo ? "Usar assim" : "Usar do teclado", () =>
+            {
+                P.Pedal = jaAtivo ? ModoDoPedal.JaAtivo : ModoDoPedal.Pedal; MudouToque(); Atualizar();
+            });
+        }
+
+        /// <summary>O piano que recebe as notas da tela e as músicas (nulo: nenhum ligado).</summary>
         public PortaMidi Piano => Motor.Pianos.Qual(P.PianoId, P.PianoNome, Motor.Midi.Atual);
 
         /// <summary>A escolha da saída MIDI mudou: a música que tocava segue no outro piano.</summary>
@@ -279,6 +296,8 @@ namespace Utilo.Addons.Synth
 
         public void Atualizar()
         {
+            var piano = _aVista ? Piano : null;
+            Motor.NoPiano.Usar(piano, piano != null && piano.Id == Motor.Midi.Atual?.Id);
             _entrada.Atualizar(); _saida.Atualizar(); _instrumento.Atualizar(); _toque.Atualizar(); _musica.Atualizar(); _gravador.Atualizar(); _tocador.Atualizar(); _teclado.Conferir();
             Compassar();
         }

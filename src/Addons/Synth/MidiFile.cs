@@ -35,7 +35,7 @@ namespace Utilo.Addons.Synth
             Tempo(0); pista.Write([0xC0, 0]);                               // piano, para quem abrir em outro programa
 
             long antes = 0, fim = Passos(quadros);
-            var abertas = new bool[128];
+            var abertas = new bool[128]; var pedais = new bool[128];
             void Por(long passo, uint m)
             {
                 passo = Math.Max(antes, passo);
@@ -44,11 +44,13 @@ namespace Utilo.Addons.Synth
                 pista.WriteByte((byte)(m & 0xFF)); pista.WriteByte((byte)Mensagem.Um(m));
                 if (tipo != 0xD0 && tipo != 0xC0) pista.WriteByte((byte)Mensagem.Dois(m));
                 if (Mensagem.Aperta(m)) abertas[Mensagem.Um(m)] = true; else if (Mensagem.Solta(m)) abertas[Mensagem.Um(m)] = false;
+                else if (tipo == 0xB0 && Mensagem.Um(m) is Mensagem.Sustentar or 66 or 67) pedais[Mensagem.Um(m)] = Mensagem.Dois(m) > 0;
             }
             long Passos(long q) => (long)Math.Round(q * (double)PorSegundo / taxa);
             foreach (var t in teclas) Por(Passos(t.Quadro), t.Msg);
-            // parou com teclas apertadas: elas soltam no fim
+            // parou com teclas ou pedais apertados: eles soltam no fim, para nada ficar soando em quem tocar o arquivo
             for (int i = 0; i < 128; i++) if (abertas[i]) Por(fim, Mensagem.Nota(i, 0));
+            for (int i = 0; i < 128; i++) if (pedais[i]) Por(fim, Mensagem.Controle(i, 0));
             Tempo(Math.Max(0, fim - antes)); pista.Write([0xFF, 0x2F, 0]);
 
             using var f = new FileStream(arquivo, FileMode.Create, FileAccess.Write, FileShare.None);
@@ -88,21 +90,37 @@ namespace Utilo.Addons.Synth
                 if (formato == 2) depois = ultimo;
                 p = fim;
             }
-            // na mesma hora: andamento primeiro, soltar antes de apertar, e o resto na ordem do arquivo
-            static int Vez(uint m) => (m & 0xFF) == 0xFF ? 0 : Mensagem.Solta(m) ? 1 : 2;
+            // na mesma hora: andamento primeiro e o resto na ordem do arquivo. A tecla que solta junto com o pedal que aperta tem de vir depois dele,
+            // senão a nota morre seca
+            static int Vez(uint m) => (m & 0xFF) == 0xFF ? 0 : 1;
             tudo.Sort((x, y) => x.Passo != y.Passo ? x.Passo.CompareTo(y.Passo) : Vez(x.Msg) != Vez(y.Msg) ? Vez(x.Msg).CompareTo(Vez(y.Msg)) : x.Ordem.CompareTo(y.Ordem));
 
             // divisão negativa: quadros de vídeo por segundo, sem andamento
             double porPasso = divisao > 0 ? 500_000.0 / divisao : 1_000_000.0 / (-(divisao >> 8) * Math.Max(1, divisao & 0xFF)), agora = 0; long antes = 0;
-            var notas = new List<Tecla>(tudo.Count); var soa = new bool[16 * 128]; var vazia = new long[16 * 128]; Array.Fill(vazia, -1);
-            foreach (var (passo, _, m) in tudo)
+            var notas = new List<Tecla>(tudo.Count); var soa = new bool[16 * 128]; var solta = new int[16 * 128]; var pula = new int[16 * 128];
+            static int Qual(uint m) => (int)(m & 0xF) << 7 | Mensagem.Um(m);
+            int contado = 0;
+            for (int i = 0; i < tudo.Count; i++)
             {
+                var (passo, _, m) = tudo[i];
+                // quantas vezes cada nota ainda solta neste mesmo instante
+                for (; contado < tudo.Count && tudo[contado].Passo == passo; contado++) if (tudo[contado].Msg is var x && (x & 0xFF) != 0xFF && Mensagem.Solta(x)) solta[Qual(x)]++;
                 agora += (passo - antes) * porPasso; antes = passo;
                 if ((m & 0xFF) == 0xFF) { if (divisao > 0) porPasso = (m >> 8) / (double)divisao; continue; }
-                // nota sem duração: o soltar veio na mesma hora e já passou na frente, e ela ficaria presa
-                int qual = (int)(m & 0xF) << 7 | Mensagem.Um(m);
-                if (Mensagem.Solta(m)) { if (!soa[qual]) vazia[qual] = passo; soa[qual] = false; }
-                else if (Mensagem.Aperta(m)) { if (vazia[qual] == passo) continue; soa[qual] = true; }
+                int qual = Qual(m);
+                if (Mensagem.Solta(m)) { solta[qual]--; if (pula[qual] > 0) { pula[qual]--; continue; } soa[qual] = false; }
+                else if (Mensagem.Aperta(m))
+                {
+                    if (solta[qual] > pula[qual])
+                    {
+                        // o soltar vem depois, no mesmo instante. Se a nota já soava, ele é dela, e passa na frente da nova; senão, a nota não tem
+                        // duração nenhuma e fica de fora
+                        pula[qual]++;
+                        if (!soa[qual]) continue;
+                        notas.Add(new Tecla((long)agora, 0x80 | m & 0xF | (uint)Mensagem.Um(m) << 8 | 64 << 16));
+                    }
+                    soa[qual] = true;
+                }
                 notas.Add(new Tecla((long)agora, m));
             }
             agora += (ultimo - antes) * porPasso;

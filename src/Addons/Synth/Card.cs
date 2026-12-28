@@ -5,9 +5,13 @@ using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Synth
 {
-    /// <summary>Um cartão da tela: ícone e nome em cima, com um lugar à direita, e o conteúdo embaixo.</summary>
+    /// <summary>
+    /// Um cartão da tela: ícone e nome em cima, com um lugar à direita, e o conteúdo embaixo. Os espaços são os mesmos em todos: 12 da borda ao
+    /// conteúdo e entre um assunto e outro, 8 entre as peças do mesmo assunto.
+    /// </summary>
     abstract class Card : Border
     {
+        public const double Dentro = 12, Assunto = 12, Junto = Tokens.Respiro;
         readonly StackPanel _nome;
         readonly Grid _topo;
         protected readonly UtiloSynthView V;
@@ -16,11 +20,11 @@ namespace Utilo.Addons.Synth
         protected Card(UtiloSynthView v, string glifo, string titulo, out Grid corpo)
         {
             V = v;
-            CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(12, 8, 12, 12);
+            CornerRadius = Tokens.Raio; BorderThickness = new Thickness(1); Padding = new Thickness(Dentro);
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             var g = Kit.Glifo(glifo, 15); g.Margin = new Thickness(0, 0, 10, 0);
             _nome = Kit.Fila(g, new TextBlock { Text = titulo, FontSize = 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            _topo = Kit.Colunas("*", "Auto"); _topo.MinHeight = 32; _topo.Margin = new Thickness(0, 0, 0, 6);
+            _topo = Kit.Colunas("*", "Auto"); _topo.MinHeight = 24; _topo.Margin = new Thickness(0, 0, 0, Junto);
             _topo.Children.Add(_nome);
             corpo = new Grid();
             var tudo = new Grid(); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); tudo.RowDefinitions.Add(new RowDefinition());
@@ -43,10 +47,10 @@ namespace Utilo.Addons.Synth
         }
 
         /// <summary>O nome de um controle, em cima dele, com a explicação no "i".</summary>
-        public static FrameworkElement Rotulo(string nome, string explica = null, double emCima = 12)
+        public static FrameworkElement Rotulo(string nome, string explica = null, double emCima = Assunto)
         {
             var t = new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
-            var f = Kit.Fila(t); f.Margin = new Thickness(0, emCima, 0, 6);
+            var f = Kit.Fila(t); f.Margin = new Thickness(0, emCima, 0, Junto);
             if (explica != null) f.Children.Add(Info(nome, explica));
             return f;
         }
@@ -75,13 +79,12 @@ namespace Utilo.Addons.Synth
         protected static Preferencias P => SynthSettings.Valor;
         protected Pagina(UtiloSynthView v) => V = v;
 
-        /// <summary>A lista encosta nas beiradas do cartão, com os mesmos 8 px dos dois lados, e a barra fina flutua nessa folga.</summary>
+        /// <summary>As linhas ficam alinhadas com o resto do cartão, com os mesmos 12 px dos quatro lados, e a barra fina flutua nessa folga.</summary>
         protected static FrameworkElement Lista(params UIElement[] itens)
         {
-            var pagina = new StackPanel { Margin = new Thickness(Tokens.Respiro) }; foreach (var i in itens) pagina.Children.Add(i);
+            var pagina = new StackPanel { Margin = new Thickness(Card.Dentro) }; foreach (var i in itens) pagina.Children.Add(i);
             RecorteArredondado.SetEmCima(pagina, true);
-            var r = Peca.Rolagem(pagina); r.Margin = new Thickness(0, 4, 0, 0);
-            return r;
+            return Kit.Estilo(Peca.Rolagem(pagina), "OverlayScroll");
         }
     }
 
@@ -91,9 +94,9 @@ namespace Utilo.Addons.Synth
     /// </summary>
     sealed class MusicCard : Card
     {
-        public const double Lado = 12;
+        public const double Lado = Dentro;
         readonly Border _abas;
-        readonly Palco _palco = new() { Margin = new Thickness(-Lado, 10, -Lado, -Lado) };
+        readonly Palco _palco = new() { Margin = new Thickness(-Lado, Assunto, -Lado, -Lado) };
         readonly Pagina[] _paginas;
         int _qual;
 

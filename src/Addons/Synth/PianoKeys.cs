@@ -143,9 +143,9 @@ namespace Utilo.Addons.Synth
         {
             int n = Embaixo(p);
             if (n == _mouse) return;
-            if (_mouse >= 0) _motor.Receber(Mensagem.Nota(_mouse, 0));
+            if (_mouse >= 0) _motor.Tocar(Mensagem.Nota(_mouse, 0));
             _mouse = n;
-            if (n >= 0) _motor.Receber(Mensagem.Nota(n, (int)Math.Clamp(45 + 70 * p.Y / _onde[n].Height, 45, 115)));
+            if (n >= 0) _motor.Tocar(Mensagem.Nota(n, (int)Math.Clamp(45 + 70 * p.Y / _onde[n].Height, 45, 115)));
             Conferir();
         }
 
@@ -158,7 +158,7 @@ namespace Utilo.Addons.Synth
         public void Soltar()
         {
             int n = _mouse; _mouse = -1;
-            if (n >= 0) _motor.Receber(Mensagem.Nota(n, 0));
+            if (n >= 0) _motor.Tocar(Mensagem.Nota(n, 0));
             if (IsMouseCaptured) ReleaseMouseCapture();
             Conferir();
         }
