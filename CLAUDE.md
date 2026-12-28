@@ -565,8 +565,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 
 **Utilo Synth** (`src/Addons/Synth`, `Utilo.Synth.dll`, id `synth`): teclado MIDI com um piano que já vem pronto, SoundFont, plugins VST3 e gravador. Separado do Utilo Sound: usa por link as peças de tela dele, a
 `NoticeBar` do Faixas e a `InspectorDrawer` do Docs, nunca o motor de som de lá.
-- **Janela** (`UtiloSynthWindow`): 60 % da largura e 68 % da altura da área de trabalho, centralizada acima da barra, Mica, sem redimensionar. A escala é a de `UtiloSynthView.Ajustar` (mínimo de 1040 x 696). Abre no Modo
-  Simples; o **Modo avançado** acrescenta o cartão Instrumento, o Toque (força, pedal e transposição) e o Bloco de som. No Simples toca sempre o piano do Utilo; o que foi escolhido no avançado fica guardado.
+- **Janela** (`UtiloSynthWindow`): 60 % da largura e 68 % da altura da área de trabalho, centralizada acima da barra, Mica, sem redimensionar. A escala é a de `UtiloSynthView.Ajustar` (mínimo de 1040 x 696). Nasce no Modo
+  Simples e lembra a última escolha; o **Modo avançado** acrescenta o cartão Instrumento, o Toque (força, pedal e transposição) e o Bloco de som. No Simples toca sempre o piano do Utilo; o que foi escolhido no avançado fica guardado.
 - **Entrada só MIDI** (`MidiInputService`, `MidiNative`): a lista vem do WinMM (`midiInGetDevCaps`), que não conhece microfone. Nunca liste aparelho de som ali. Quem entra ou sai chega pelo `WM_DEVICECHANGE` da janela
   (300 ms, e de novo 1,2 s depois, porque o driver demora). Sem escolha, vale o primeiro teclado; o escolhido que saiu volta sozinho. O aviso do driver só põe a nota numa fila: nada de WPF, disco ou memória nova nele.
 - **Som** (`AudioLine.cs`): WASAPI compartilhado, por evento, na linha "Pro Audio". Com "Baixa latência", o `IAudioClient3` pede o período mais perto do bloco; se o driver não deixa, o modo comum de 10 ms. Bluetooth usa sempre o
