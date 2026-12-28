@@ -132,7 +132,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "desligar" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -320,6 +320,13 @@ namespace Utilo
                         case "fotos": // a foto de trás sai de debaixo da frente e o sol nasce atrás das montanhas
                             Keys(Part(0, 10, 10).m, TranslateTransform.XProperty, (0, -2.6), (380, 0)); Keys(Part(0, 10, 10).m, TranslateTransform.YProperty, (0, 3), (380, 0));
                             Keys(Part(4, 12, 8.7).m, TranslateTransform.YProperty, (0, 4.5), (120, 4.5), (540, 0));
+                            break;
+                        case "desligar": // a haste do botão dá uma volta como um ponteiro de relógio, e o botão pulsa quando ela chega
+                            Keys(Part(2, 10, 10).r, RotateTransform.AngleProperty, (0, 0), (560, 360));
+                            Keys(Part(1, 10, 10).s, ScaleTransform.ScaleXProperty, (0, 1), (440, 1), (590, 1.14), (760, 1));
+                            Keys(Part(1, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (440, 1), (590, 1.14), (760, 1));
+                            Keys(Part(0, 10, 10).s, ScaleTransform.ScaleXProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
+                            Keys(Part(0, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));

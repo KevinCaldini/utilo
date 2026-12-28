@@ -235,7 +235,7 @@ Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Foto
   tema próprio põe as cores dela em `PecasDoPainel.Cor`.
 - **Explicação** fica no "i", nunca num parágrafo embaixo da opção. Texto solto só para um limite que a pessoa precisa saber antes de usar.
 - **Navegação:** entre a principal e as de dentro, o deslize de sempre. A altura não muda na troca.
-- **Já seguem:** Prévia de Dispositivos e Brilho e Tela. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
+- **Já seguem:** Prévia de Dispositivos, Brilho e Tela e Desligar PC. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -546,6 +546,17 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
   (`Config.Acertar`). Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
 - **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
 
+**Desligar PC** (`src/Addons/DesligarPC`, `Utilo.DesligarPC.dll`, id `desligar`): desliga o PC em dias da semana, pela escala de trabalho ou num timer. É um painel da direita, nas cores do escuro (quem converte é o `AddonTheme`).
+- **Contas** (`Agenda.cs`, sem relógio nem tela): na escala por **horas**, o turno k começa em data + Início do turno + k x (trabalho + descanso), e o PC desliga sempre à mesma distância do começo. Por **dias**, desliga
+  em cada dia de trabalho do ciclo; "Desligar às" antes do Início do turno vale para o dia seguinte. De 1 a 720 horas ou de 1 a 30 dias, nunca zero. Mexeu aqui: confira contra a conta feita por força bruta.
+- **Timer:** no máximo 30 dias exatos (`Agenda.Limitar`): com 30 em Dias, o resto vira zero e trava. Andando, guarda o instante em UTC; pausado, o que falta.
+- **Um relógio só** (`Vigia.cs`), marcado para o próximo aviso e refeito ao voltar da suspensão ou mudar a hora. Sem nada agendado, nem ele existe. Horário perdido há mais de 1 minuto não vale: ligar o PC de manhã
+  nunca o desliga pelo horário da noite. O que já foi tratado fica em `Config.Resolvido`, gravado **antes** de desligar.
+- **Aviso** (`Aviso.cs`): 60 s antes, no canto de baixo, sem tomar o foco e sem sombra, com Adiar 10 min e Cancelar. PC que dormiu no meio do minuto refaz a conta em vez de desligar.
+- **Desligar** (`Desligamento.cs`): `shutdown.exe /s /t 0` pelo caminho inteiro do System32, fora da linha da interface. O `/f` só com "Fechar programas que impedirem", que nasce desligada.
+- **Editor** (`PaginaDoPerfil.cs`): tudo num rascunho; o perfil só muda no Salvar. **Ícones** (`Desenhos.cs`): 56, em vetor (Lucide, licença em `LICENCAS.txt`), nunca glifo de fonte. **Cores** (`Paleta.cs`): 9 prontas e a livre.
+- **Não** entra em `Dormentes`: os horários valem com o painel fechado.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
@@ -622,6 +633,7 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **Aviso:** cartão do próprio Utilo no canto de baixo, à direita, nunca a notificação do Windows. Sem som, sem tomar o foco, 8 px por dentro, sem sombra, e troca de tema aberto.
 - **Nunca em cima de tela cheia:** `TelaCheia.Livre()` (o estado do Windows por `SHQueryUserNotificationState` e as janelas que cobrem a tela principal). Janela maximizada comum não conta. Com um jogo aberto o
   aviso espera; se um abre depois, ele some na hora e volta quando terminar. Aviso novo que aparece por conta própria passa por ela.
+  Só o cartão do Desligar PC aparece também por cima dela: sem ele, o PC desligaria no meio de um jogo sem ninguém saber.
 - **Atualizar agora:** baixa com andamento, confere e abre o instalador. **Instalar depois:** baixa e confere em silêncio; o aviso daquela versão só volta um dia depois, e o "Atualizar agora" das Configurações
   vai direto para o instalador.
 - **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
@@ -634,6 +646,7 @@ transferência): pílula → lista curta (Todos os dias, Hoje, Ontem, Anteontem,
 que desliza para um calendário do mês no estilo do Windows 11 (dias com registro com pontinho, hoje com anel azul,
 escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros). Período `[De, Ate)`. A tela só reage a
 `Mudou` e consulta **fora da linha da interface** (`Task.Run` + `CancellationToken`, a consulta nova cancela a velha).
+Tela que só precisa **escolher um dia** usa o mesmo calendário sozinho, o `CalendarioDoMes` (com `futuro: true` quando o dia pode ser depois de hoje).
 
 ## Rotina obrigatória ao criar ou mexer numa extensão
 

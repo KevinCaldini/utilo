@@ -118,6 +118,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
 | Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
+| Desligar PC (próxima versão) | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |

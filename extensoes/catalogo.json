@@ -973,6 +973,32 @@
       "sha256": "2212f002e78a0f705341878f49ae3eeb366d16ba9acee10165565c5754776734"
     },
     {
+      "id": "desligar",
+      "assembly": "Utilo.DesligarPC.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Desligar PC",
+      "resumo": "Desligue o PC sozinho: em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias.",
+      "detalhes": "Crie um perfil para cada rotina, com nome, ícone e cor. Cada um desliga o PC no horário e nos dias da semana que você escolher ou segue a sua escala: informe o trabalho e o descanso, em horas ou dias, e a data de início, e o Utilo calcula os próximos desligamentos. Para uma vez só, use o timer, que pode ser pausado e aceita até 30 dias. Um minuto antes aparece um aviso para adiar 10 minutos ou cancelar.",
+      "glyph": "M10,1.5 A8.5,8.5 0 0 1 10,18.5 A8.5,8.5 0 0 1 10,1.5 Z M10,3.3 A6.7,6.7 0 0 0 10,16.7 A6.7,6.7 0 0 0 10,3.3 Z M9.15,5.4 H10.85 V10.4 H9.15 Z",
+      "icone": [
+        [
+          "M10,1.5 A8.5,8.5 0 0 1 10,18.5 A8.5,8.5 0 0 1 10,1.5 Z",
+          "g"
+        ],
+        [
+          "S:M6.9,6.9 A4.4,4.4 0 1 0 13.1,6.9",
+          "w"
+        ],
+        [
+          "S:M10,4.7 V9.6",
+          "w"
+        ]
+      ],
+      "cor": "#E5484D",
+      "categoria": "ferramentas"
+    },
+    {
       "id": "mesalimpa",
       "assembly": "Utilo.MesaLimpa.dll",
       "versao": "1.2.3",
