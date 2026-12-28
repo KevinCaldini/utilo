@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Synth</RootNamespace>
+    <AssemblyName>Utilo.Synth</AssemblyName>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <NoWarn>CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ThemeKit.cs" Link="ThemeKit.cs" />
+    <Compile Include="..\Shared\Bordas.cs" Link="Bordas.cs" />
+    <Compile Include="..\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
+    <Compile Include="..\Shared\SemSombra.cs" Link="SemSombra.cs" />
+    <Compile Include="..\Shared\MenuDeContexto.cs" Link="MenuDeContexto.cs" />
+    <Compile Include="..\Shared\Recorte.cs" Link="Recorte.cs" />
+    <Compile Include="..\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
+    <Compile Include="..\Shared\SlideAnimator.cs" Link="SlideAnimator.cs" />
+    <Compile Include="..\Shared\PanelWindow.cs" Link="PanelWindow.cs" />
+    <Compile Include="..\Shared\SmoothWheel.cs" Link="SmoothWheel.cs" />
+    <Compile Include="..\Shared\RenderKit.cs" Link="RenderKit.cs" />
+    <Compile Include="..\Shared\SemMoldura.cs" Link="SemMoldura.cs" />
+    <Compile Include="..\Shared\Vidro.cs" Link="Vidro.cs" />
+    <Compile Include="..\Shared\Tokens.cs" Link="Tokens.cs" />
+    <!-- as peças de tela do Utilo Sound, do Utilo Faixas e do Utilo Docs: a mesma aparência em todas as janelas grandes, sem copiar
+         código. Nada do som do Utilo Sound vem junto -->
+    <Compile Include="..\Sound\Cores.cs" Link="Mesa\Cores.cs" />
+    <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
+    <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
+    <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
+    <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
+    <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
+    <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
+    <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />
+    <EmbeddedResource Include="..\Sound\SoundTheme.xaml" Link="SoundTheme.xaml.txt" LogicalName="SoundTheme.xaml.txt" />
+    <EmbeddedResource Include="..\UtiloDocs\DocsTheme.xaml" Link="DocsTheme.xaml.txt" LogicalName="DocsTheme.xaml.txt" />
+    <EmbeddedResource Include="Assets\utilo-synth.ico" LogicalName="utilo-synth.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- a mesma versão do Utilo Sound e do Utilo Faixas: as três vivem no mesmo processo, que só carrega uma -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <!-- toca os SoundFonts (.sf2), todo em C#, licença MIT -->
+    <PackageReference Include="MeltySynth" Version="2.4.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- os timbres de fábrica: um recorte de 13 MB do FluidR3 GM (MIT), feito por tools/piano/enxugar.py -->
+    <None Include="Assets\utilo-piano.sf2" Link="utilo-piano.sf2" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- o programa que abre os plugins VST3, à parte: sai de terceiros/vst3/construir.sh -->
+    <None Include="..\..\..\terceiros\vst3\Utilo.Synth.Vst.exe" Link="Utilo.Synth.Vst.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="LICENCAS.txt" Link="licencas\LICENCAS.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="ConferirVst" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('..\..\..\terceiros\vst3\Utilo.Synth.Vst.exe')" Text="Falta o Utilo.Synth.Vst.exe: rode terceiros/vst3/construir.sh (o build.sh já faz isso)." />
+  </Target>
+</Project>

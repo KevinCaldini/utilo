@@ -1,0 +1,288 @@
+using System;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Utilo.Addons.Docs;
+using Utilo.Addons.Faixas;
+using Utilo.Addons.Sound;
+
+namespace Utilo.Addons.Synth
+{
+    /// <summary>
+    /// A tela: a barra de cima, os cartões e o teclado embaixo. É a mesma na janela acoplada e na solta. O Modo Simples tem entrada, saída e
+    /// gravador; o avançado abre no meio a coluna do instrumento e do toque. Aqui ficam a janela, os modos e o compasso do que se mexe; cada
+    /// cartão cuida do seu assunto.
+    /// </summary>
+    sealed class UtiloSynthView : Grid
+    {
+        /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
+        const double LarguraMinima = 1040, AlturaMinima = 610, LarguraBoa = 1240, AlturaBoa = 700, VaoDosBotoes = 2;
+
+        readonly UtiloSynthWindow _j;
+        readonly SynthSettingsDrawer _configuracoes;
+        readonly NoticeBar _recado = new();
+        readonly ToggleButton _configurar, _fixar, _soltar;
+        readonly CheckBox _modo;
+        readonly Grid _corpo = new() { ClipToBounds = true }, _cartoes;
+        readonly ColumnDefinition _colunaDoMeio;
+        readonly FrameworkElement _meio;
+        readonly InputCard _entrada;
+        readonly OutputCard _saida;
+        readonly InstrumentCard _instrumento;
+        readonly TouchCard _toque;
+        readonly RecorderCard _gravador;
+        readonly PianoKeys _teclado;
+        readonly DispatcherTimer _compasso = new(DispatcherPriority.Background);
+        Guide _guia;
+        int _avisado, _tocado;
+
+        static Preferencias P => SynthSettings.Valor;
+        public SynthEngine Motor { get; } = new();
+        /// <summary>A mesma tela está passando de uma janela para a outra: não é hora de soltar o som.</summary>
+        public bool Trocando { get; set; }
+        bool _aVista;
+
+        public UtiloSynthView(UtiloSynthWindow j)
+        {
+            _j = j;
+            Cores.Vestir(this);
+            UseLayoutRounding = true; SnapsToDevicePixels = true;
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(Tokens.BarraDoTopo) });
+            RowDefinitions.Add(new RowDefinition());
+
+            // ---- barra de cima: engrenagem e modo | ícone e nome, no meio da janela | Tutorial e botões da janela ----
+            var cab = Kit.Colunas("*", "Auto", "*"); cab.Background = Brushes.Transparent;
+            cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
+            _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
+            _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
+            _modo = Kit.Estilo(new CheckBox { Content = "Modo avançado", IsChecked = P.Avancado, Margin = new Thickness(Tokens.Respiro, 0, 0, 0) }, "ChaveDeModo");
+            Kit.Dica(_modo, "Modo avançado", "Mostra outros instrumentos, SoundFonts, plugins VST3, a força das teclas, o pedal e a transposição. Desligado, o Utilo Synth volta a ser só o piano, e o que você escolheu fica guardado.");
+            _modo.Click += (_, _) => Avancado(_modo.IsChecked == true);
+            var titulo = Kit.Texto(NaBarraDeTarefas.Nome, "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
+            var meio = Kit.Fila(PanelWindow.IconeDaLoja(), titulo); meio.IsHitTestVisible = false;
+            var tocar = Icone.TocarNoCirculo(); tocar.Margin = new Thickness(0, 0, 8, 0);
+            var ajuda = Kit.Botao("BotaoDoCabecalho", Kit.Fila(tocar, Kit.Meio("Tutorial")), "Como usar o Utilo Synth", () => Guiar(Guide.Uso(FecharGuia)));
+            ((FrameworkElement)ajuda.Content).Height = 30;
+            _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; SynthSettings.Touch(); _j.Fixar(sim); Janela(); });
+            _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
+            var direita = Kit.Fila(ajuda, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
+            for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
+            direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
+            var esquerda = Kit.Fila(_configurar, _modo); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));
+            var faixa = new Border { Child = cab, BorderThickness = new Thickness(0, 0, 0, 1) };
+            Cores.Pintar(faixa, Border.BackgroundProperty, Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF)); Cores.Pintar(faixa, Border.BorderBrushProperty, Bordas.Divisor);
+            Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
+
+            // ---- os cartões e o teclado, com 8 px em volta e entre eles ----
+            _entrada = new InputCard(this); _saida = new OutputCard(this); _instrumento = new InstrumentCard(this); _toque = new TouchCard(this); _gravador = new RecorderCard(this);
+            _teclado = new PianoKeys(Motor);
+            _cartoes = Kit.Colunas("*", "0", "*");
+            _colunaDoMeio = _cartoes.ColumnDefinitions[1];
+            _cartoes.Children.Add(EmPe(_entrada, _saida, false));
+            _meio = EmPe(_instrumento, _toque, true); _meio.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _cartoes.Children.Add(Kit.Em(_meio, 1));
+            _gravador.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _cartoes.Children.Add(Kit.Em(_gravador, 2));
+            var tudo = new Grid { Margin = new Thickness(Tokens.Respiro) };
+            tudo.RowDefinitions.Add(new RowDefinition()); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            tudo.Children.Add(_cartoes);
+            tudo.Children.Add(Kit.Em(Card.Moldura(_teclado, new Thickness(Tokens.Respiro), new Thickness(0, Tokens.Respiro, 0, 0)), 0, 1));
+
+            _configuracoes = new SynthSettingsDrawer(this);
+            _configuracoes.Fechou += () => _configurar.IsChecked = false;
+            _corpo.Children.Add(tudo); _corpo.Children.Add(_recado); _corpo.Children.Add(_configuracoes);
+            Children.Add(Kit.Em(_corpo, 0, 1));
+            // um clique fora fecha a gaveta
+            tudo.PreviewMouseLeftButtonDown += (_, e) => { if (_configuracoes.Aberta) { Gaveta(false); e.Handled = true; } };
+
+            Motor.Preparar(P, !P.Avancado);
+            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Tocou += Tocou;
+            Motor.GravacaoParou += (g, motivo) => Dispatcher.BeginInvoke(() => { _gravador.Parou(g); Dizer(motivo, true); });
+            _compasso.Tick += (_, _) => Andar();
+            Cores.Mudou += _teclado.Repintar;
+            Colunas(false);
+            Kit.FecharDicas(this);
+            Janela();
+        }
+
+        /// <summary>Dois cartões um embaixo do outro. "Primeiro": é ele que ocupa a sobra; senão, o de baixo.</summary>
+        static Grid EmPe(FrameworkElement cima, FrameworkElement baixo, bool primeiro)
+        {
+            var g = new Grid();
+            g.RowDefinitions.Add(new RowDefinition { Height = primeiro ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = primeiro ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
+            baixo.Margin = new Thickness(0, Tokens.Respiro, 0, 0);
+            g.Children.Add(cima); g.Children.Add(Kit.Em(baixo, 0, 1));
+            return g;
+        }
+
+        // ---------------- janela ----------------
+
+        /// <summary>Botões que dependem de onde a tela está.</summary>
+        public void Janela()
+        {
+            _fixar.IsChecked = P.Fixado;
+            _fixar.Content = Kit.Glifo(P.Fixado ? Icone.AlfinetePreso : Icone.Alfinete);
+            _fixar.ToolTip = P.Fixado ? "Soltar do topo" : "Fixar no topo";
+            _soltar.IsChecked = _j.Solta;
+            _soltar.ToolTip = _j.Solta ? "Voltar para a barra de tarefas" : "Soltar em uma janela";
+        }
+
+        /// <summary>
+        /// A janela vai aparecer. Em telas pequenas (resolução baixa ou escala alta) tudo diminui por igual; em monitores grandes cresce um pouco. É
+        /// também a hora de abrir o teclado e o som, que não existem com ela fechada.
+        /// </summary>
+        public void Ajustar(double w, double h)
+        {
+            double k = Math.Min(1, Math.Min(w / LarguraMinima, h / AlturaMinima));
+            if (k == 1) k = Math.Clamp(Math.Min(w / LarguraBoa, h / AlturaBoa), 1, 1.35);
+            LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
+            if (_aVista) return;
+            _aVista = true;
+            Motor.Acordar(P.MidiId, P.MidiNome);
+            _gravador.Abrindo(); _instrumento.Abrindo();
+            Compassar();
+        }
+
+        /// <summary>A janela sumiu: o teclado, o som e o plugin são soltos, a não ser que haja uma gravação andando.</summary>
+        public void Escondida()
+        {
+            if (Trocando) return;
+            _aVista = false;
+            Suspensa.Fechar(); MenuDeContexto.Fechar();
+            _teclado.Soltar();
+            if (_configuracoes.Aberta) Gaveta(false);
+            if (_guia != null) { _corpo.Children.Remove(_guia); _guia = null; }
+            _instrumento.Escondendo();
+            Motor.Dormir();
+            _gravador.Escondendo();
+            Compassar();
+        }
+
+        public void Soltar()
+        {
+            _compasso.Stop();
+            Cores.Mudou -= _teclado.Repintar;
+            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Tocou -= Tocou;
+            _instrumento.Escondendo();
+            Motor.Encerrar();
+        }
+
+        public void Gaveta(bool sim) { _configuracoes.Mostrar(sim); _configurar.IsChecked = sim; }
+
+        /// <summary>Uma tecla com a janela em foco. Verdadeiro: era nossa.</summary>
+        public bool Tecla(Key k)
+        {
+            if (k != Key.Escape) return false;
+            if (_guia != null) { FecharGuia(); return true; }
+            if (_configuracoes.Aberta) { Gaveta(false); return true; }
+            return false;
+        }
+
+        public void Dizer(string texto, bool problema = false, string acao = null, Action faz = null) => _recado.Dizer(texto, problema, acao, faz);
+
+        /// <summary>Janela de escolher arquivo ou pasta: enquanto aberta, o painel não desce.</summary>
+        public bool Dialogo(Microsoft.Win32.CommonDialog d)
+        {
+            var w = _j.Atual;
+            w.Hold++;
+            try { return d.ShowDialog(w) == true; }
+            finally { w.Hold--; w.Activate(); }
+        }
+
+        /// <summary>A pasta de plugins mudou: a lista é outra.</summary>
+        public void MudouPasta() { if (P.Avancado) _instrumento.Procurar(false); }
+
+        public void TelaDoPlugin(bool sim) { if (sim) Motor.MostrarPlugin(_j.PorCima); else Motor.EsconderPlugin(); }
+
+        // ---------------- guias ----------------
+
+        /// <summary>Um passo a passo por cima da tela: entra pela direita e sai por onde veio.</summary>
+        public void Guiar(Guide g)
+        {
+            if (_guia != null) return;
+            Suspensa.Fechar(); MenuDeContexto.Fechar(); if (_configuracoes.Aberta) Gaveta(false);
+            _guia = g; _corpo.Children.Add(g);
+            Deslizar(g, true, null);
+        }
+
+        public void FecharGuia()
+        {
+            if (_guia is not { } g) return;
+            _guia = null; g.IsHitTestVisible = false;
+            Deslizar(g, false, () => _corpo.Children.Remove(g));
+        }
+
+        void Deslizar(FrameworkElement el, bool entra, Action fim)
+        {
+            double w = Math.Max(1, _corpo.ActualWidth); var move = new TranslateTransform(entra ? w : 0, 0); el.RenderTransform = move;
+            var a = new DoubleAnimation(entra ? w : 0, entra ? 0 : w, TimeSpan.FromMilliseconds(Tokens.TrocaDePagina)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            if (fim != null) a.Completed += (_, _) => fim();
+            move.BeginAnimation(TranslateTransform.XProperty, a);
+        }
+
+        // ---------------- modos ----------------
+
+        void Avancado(bool sim)
+        {
+            Suspensa.Fechar();
+            P.Avancado = sim; SynthSettings.Touch();
+            Motor.Modo(P, !sim);
+            Colunas(true);
+            if (sim) _instrumento.Abrindo(); else _instrumento.Escondendo();
+            Atualizar();
+        }
+
+        /// <summary>A coluna do meio só existe no Modo avançado. Ela entra deslizando da direita, por baixo do gravador.</summary>
+        void Colunas(bool animada)
+        {
+            bool sim = P.Avancado;
+            _colunaDoMeio.Width = sim ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            _meio.Visibility = Peca.Se(sim);
+            if (!animada || !sim) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var t = TimeSpan.FromMilliseconds(Tokens.TrocaDePagina);
+            var move = new TranslateTransform(); _meio.RenderTransform = move;
+            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(60, 0, t) { EasingFunction = ease });
+            _meio.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, t) { EasingFunction = ease });
+        }
+
+        // ---------------- o que o motor diz ----------------
+
+        /// <summary>Vem de linhas de fundo, às vezes várias vezes seguidas: a tela se atualiza uma vez só.</summary>
+        void Avisar() { if (Interlocked.Exchange(ref _avisado, 1) == 0) Dispatcher.BeginInvoke(() => { Interlocked.Exchange(ref _avisado, 0); Atualizar(); }); }
+
+        /// <summary>Vem da linha do driver do teclado: nada de trabalho aqui, só o pedido de um desenho.</summary>
+        void Tocou()
+        {
+            if (Interlocked.Exchange(ref _tocado, 1) != 0) return;
+            Dispatcher.BeginInvoke(DispatcherPriority.Render, () => { Interlocked.Exchange(ref _tocado, 0); if (!_aVista) return; _teclado.Conferir(); _entrada.Piscar(); });
+        }
+
+        public void Atualizar()
+        {
+            _entrada.Atualizar(); _saida.Atualizar(); _instrumento.Atualizar(); _toque.Atualizar(); _gravador.Atualizar(); _teclado.Conferir();
+            Compassar();
+        }
+
+        /// <summary>O relógio só existe gravando ou ouvindo uma gravação.</summary>
+        public void Compassar()
+        {
+            bool grava = Motor.Gravando, ouve = Motor.Reprodutor != null;
+            if (!grava && !(ouve && _aVista)) { if (_compasso.IsEnabled) { _compasso.Stop(); Andar(); } return; }
+            _compasso.Interval = TimeSpan.FromMilliseconds(!_aVista ? 1000 : ouve ? 33 : 100);
+            if (!_compasso.IsEnabled) _compasso.Start();
+        }
+
+        void Andar()
+        {
+            try { if (Motor.Gravando) Motor.ConferirGravacao(); if (!_aVista) return; _gravador.Andar(); _teclado.Conferir(); }
+            catch (Exception ex) { Falha.Registrar(ex); }
+        }
+    }
+}

@@ -1,0 +1,164 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Utilo.Addons.Synth
+{
+    /// <summary>
+    /// Um instrumento VST3 tocando no Utilo.Synth.Vst.exe, um programa à parte: plugin que trava ou cai não leva o Utilo junto. A cada bloco
+    /// as notas vão e o som volta por uma memória dividida entre os dois, com dois sinais do Windows no lugar de qualquer espera.
+    /// </summary>
+    sealed class VstVoice : Som
+    {
+        /// <summary>Igual ao Vst/Troca.h: mudou lá, mude aqui e suba a Versao dos dois.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        unsafe struct Troca
+        {
+            public const uint VersaoAtual = 1;
+            public const int MaxQuadros = 1024, MaxEventos = 512;
+            public uint Versao; public int Taxa, Quadros, Eventos, Pedido, Resposta, Vazio1, Vazio2;
+            public fixed uint Midi[MaxEventos];
+            public fixed float Esquerda[MaxQuadros], Direita[MaxQuadros];
+        }
+
+        public static string Programa => Path.Combine(Path.GetDirectoryName(typeof(VstVoice).Assembly.Location) ?? "", "Utilo.Synth.Vst.exe");
+
+        readonly MemoryMappedFile _mapa; readonly MemoryMappedViewAccessor _vista; readonly unsafe Troca* _t;
+        readonly EventWaitHandle _pede, _pronto;
+        readonly Process _p;
+        readonly TaskCompletionSource<string> _abriu = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly uint[] _midi = new uint[Troca.MaxEventos];
+        int _quantos, _volta; bool _devendo;
+        volatile bool _morreu, _saindo;
+
+        /// <summary>O plugin tem uma tela própria.</summary>
+        public bool TemJanela { get; private set; }
+        public bool JanelaAberta { get; private set; }
+        public int Pid => _p.Id;
+        /// <summary>O plugin fechou sem ninguém pedir.</summary>
+        public event Action Caiu;
+        /// <summary>A janela do plugin abriu ou fechou.</summary>
+        public event Action MudouJanela;
+
+        unsafe VstVoice(string arquivo, string classe, string nome, int taxa)
+        {
+            Taxa = taxa; Nome = nome;
+            string id = "Utilo.Synth." + Guid.NewGuid().ToString("N");
+            _mapa = MemoryMappedFile.CreateNew("Local\\" + id, sizeof(Troca)); _vista = _mapa.CreateViewAccessor();
+            byte* b = null; _vista.SafeMemoryMappedViewHandle.AcquirePointer(ref b); _t = (Troca*)b;
+            _t->Versao = Troca.VersaoAtual; _t->Taxa = taxa;
+            _pede = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + id + ".pede");
+            _pronto = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + id + ".pronto");
+
+            Directory.CreateDirectory(SynthSettings.Plugins);
+            var i = new ProcessStartInfo(Programa) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = SynthSettings.Plugins };
+            foreach (var a in new[] { "--tocar", arquivo, classe, id, Estado(classe) }) i.ArgumentList.Add(a);
+            i.Environment["UTILO_SYNTH_TITULO"] = nome + " – Utilo Synth";
+            _p = new Process { StartInfo = i, EnableRaisingEvents = true };
+            _p.OutputDataReceived += (_, e) => { if (e.Data != null) Linha(e.Data); };
+            _p.Exited += (_, _) => { _morreu = true; _abriu.TrySetResult("O plugin fechou enquanto abria."); if (!_saindo) Caiu?.Invoke(); };
+            _p.Start(); _p.BeginOutputReadLine();
+        }
+
+        /// <summary>Um arquivo por plugin: o que a pessoa escolheu dentro dele volta na próxima vez.</summary>
+        static string Estado(string classe) => Path.Combine(SynthSettings.Plugins, classe + ".estado");
+
+        /// <summary>Abre e espera o plugin responder. Os grandes levam dezenas de segundos na primeira vez (linha de fundo).</summary>
+        public static async Task<VstVoice> Abrir(string arquivo, string classe, string nome, int taxa, CancellationToken fim)
+        {
+            if (!File.Exists(arquivo) && !Directory.Exists(arquivo)) throw new SemSom("O plugin não está mais na pasta em que estava.");
+            VstVoice v;
+            try { v = new VstVoice(arquivo, classe, nome, taxa); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { Falha.Registrar(ex); throw new SemSom("Não deu para abrir o programa que carrega os plugins."); }
+            string erro;
+            try { erro = await v._abriu.Task.WaitAsync(TimeSpan.FromSeconds(120), fim).ConfigureAwait(false); }
+            catch (TimeoutException) { erro = "O plugin não respondeu em 2 minutos."; }
+            catch (OperationCanceledException) { v.Dispose(); throw; }
+            if (erro == null) return v;
+            v.Dispose();
+            Shell.Log($"vst: {nome}: {erro}");
+            throw new SemSom(erro);
+        }
+
+        void Linha(string s)
+        {
+            var c = s.Split('\t');
+            switch (c[0])
+            {
+                case "pronto": TemJanela = c.Length > 1 && c[1] == "1"; _abriu.TrySetResult(null); break;
+                case "erro": if (!_abriu.TrySetResult("O plugin não abriu: " + (c.Length > 1 ? c[1] : "sem motivo") + ".")) Shell.Log($"vst: {Nome}: {s}"); break;
+                case "janela": JanelaAberta = c.Length > 1 && c[1] == "1"; MudouJanela?.Invoke(); break;
+                case "semjanela": TemJanela = false; MudouJanela?.Invoke(); break;
+            }
+        }
+
+        void Ordem(string o)
+        {
+            try { _p.StandardInput.Write(o + "\n"); _p.StandardInput.Flush(); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException) { if (!_morreu) Falha.Registrar(ex); }
+        }
+
+        /// <param name="porCima">O painel fica por cima de tudo, e a janela do plugin tem de ficar também.</param>
+        public void MostrarJanela(bool porCima) { AllowSetForegroundWindow(_p.Id); Ordem(porCima ? "janela 1" : "janela 0"); }
+        public void FecharJanela() => Ordem("fechar");
+        /// <summary>Guarda em disco o que a pessoa ajustou no plugin.</summary>
+        public void Guardar() => Ordem("guardar");
+
+        // ---------------- linha do áudio ----------------
+
+        public override void Midi(uint m)
+        {
+            if (_quantos < Troca.MaxEventos) _midi[_quantos++] = m;
+            // cheia de propósito ninguém enche; se acontecer, soltar tudo é o que não pode faltar
+            else if (m == Mensagem.Silencio) { _midi[0] = m; _quantos = 1; }
+        }
+
+        public override void Gerar(Span<float> e, Span<float> d)
+        {
+            for (int feito = 0; feito < e.Length;)
+            {
+                int n = Math.Min(Troca.MaxQuadros, e.Length - feito);
+                if (!Bloco(e.Slice(feito, n), d.Slice(feito, n))) { e[feito..].Clear(); d[feito..].Clear(); return; }
+                feito += n;
+            }
+        }
+
+        unsafe bool Bloco(Span<float> e, Span<float> d)
+        {
+            if (_morreu) { _quantos = 0; return false; }
+            // o bloco de antes não ficou pronto a tempo: enquanto ele não voltar, a memória é do plugin
+            if (_devendo) { if (!_pronto.WaitOne(0)) return false; _devendo = false; }
+            fixed (uint* m = _midi) Buffer.MemoryCopy(m, _t->Midi, Troca.MaxEventos * 4, _quantos * 4);
+            _t->Eventos = _quantos; _t->Quadros = e.Length; _t->Pedido = ++_volta; _quantos = 0;
+            Thread.MemoryBarrier();
+            _pede.Set();
+            // o dobro da duração do bloco: passando disso o som já falhou, e a linha não pode ficar presa num plugin parado
+            if (!_pronto.WaitOne(Math.Max(4, 2000 * e.Length / Taxa + 2)) || _t->Resposta != _volta) { _devendo = _t->Resposta != _volta; return false; }
+            new ReadOnlySpan<float>(_t->Esquerda, e.Length).CopyTo(e); new ReadOnlySpan<float>(_t->Direita, d.Length).CopyTo(d);
+            return true;
+        }
+
+        // ---------------- fim ----------------
+
+        /// <summary>Pede para o plugin guardar o que tem e sair; se ele não sair, é encerrado (linha de fundo).</summary>
+        public override void Dispose()
+        {
+            if (_saindo) return;
+            _saindo = true; Caiu = null; MudouJanela = null;
+            try
+            {
+                if (!_morreu) { Ordem("sair"); if (!_p.WaitForExit(5000)) { Shell.Log($"vst: {Nome} não saiu sozinho"); _p.Kill(); _p.WaitForExit(2000); } }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Falha.Registrar(ex); }
+            _p.Dispose(); _pede.Dispose(); _pronto.Dispose();
+            _vista.SafeMemoryMappedViewHandle.ReleasePointer(); _vista.Dispose(); _mapa.Dispose();
+        }
+
+        [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    }
+}

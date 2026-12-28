@@ -601,6 +601,60 @@
       "sha256": "e512a428705ee4ebbbb34350e479232fcb13fb3f5eeb3db144485dbe93713348"
     },
     {
+      "id": "synth",
+      "assembly": "Utilo.Synth.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Utilo Synth",
+      "resumo": "Ligue um teclado MIDI e toque: o piano já vem pronto, e dá para gravar com um clique.",
+      "detalhes": "Conecte um teclado MIDI pela USB e toque: o Utilo Synth acha o teclado sozinho e o piano já vem pronto, sem programa de música nem configuração. Sem teclado, o mini-piano da tela funciona com o mouse. Escolha em qual saída ouvir, com baixa latência para o som sair quase junto com a tecla, e grave com um clique: cada gravação guarda o som e as notas, para ouvir de novo e salvar em WAV, MP3 ou MIDI. No Modo avançado há outros seis timbres, SoundFonts (.sf2), força das teclas, pedal de sustentação, transposição, o tamanho do bloco de som e os plugins VST3 instalados no PC, como o Splice INSTRUMENT, que rodam num programa separado: se um plugin travar, o Utilo continua. Com a janela fechada nada fica aberto: o teclado e a saída de som são soltos na hora.",
+      "glyph": "M4.6,3 H15.4 A2.6,2.6 0 0 1 18,5.6 V14.4 A2.6,2.6 0 0 1 15.4,17 H4.6 A2.6,2.6 0 0 1 2,14.4 V5.6 A2.6,2.6 0 0 1 4.6,3 Z M2,9 H18 M6,9 V17 M10,13.2 V17 M14,9 V17 M10,9 V13.2",
+      "icone": [
+        [
+          "M4.6,2.4 H15.4 A3.2,3.2 0 0 1 18.6,5.6 V14.4 A3.2,3.2 0 0 1 15.4,17.6 H4.6 A3.2,3.2 0 0 1 1.4,14.4 V5.6 A3.2,3.2 0 0 1 4.6,2.4 Z",
+          "g"
+        ],
+        [
+          "S:M4.7,6.5 C5.6,4.3 6.9,4.3 7.9,6 C8.9,7.7 10.2,7.7 11.2,6 C12.2,4.3 13.5,4.3 15.3,6.3",
+          "w"
+        ],
+        [
+          "M3.3,9.5 H5.7 V15 A0.6,0.6 0 0 1 5.1,15.6 H3.9 A0.6,0.6 0 0 1 3.3,15 Z",
+          "w"
+        ],
+        [
+          "M6.05,9.5 H8.45 V15 A0.6,0.6 0 0 1 7.85,15.6 H6.65 A0.6,0.6 0 0 1 6.05,15 Z",
+          "w"
+        ],
+        [
+          "M8.8,9.5 H11.2 V15 A0.6,0.6 0 0 1 10.6,15.6 H9.4 A0.6,0.6 0 0 1 8.8,15 Z",
+          "w"
+        ],
+        [
+          "M11.55,9.5 H13.95 V15 A0.6,0.6 0 0 1 13.35,15.6 H12.15 A0.6,0.6 0 0 1 11.55,15 Z",
+          "w"
+        ],
+        [
+          "M14.3,9.5 H16.7 V15 A0.6,0.6 0 0 1 16.1,15.6 H14.9 A0.6,0.6 0 0 1 14.3,15 Z",
+          "w"
+        ],
+        [
+          "M5.08,9.5 H6.68 V12.6 A0.4,0.4 0 0 1 6.28,13 H5.48 A0.4,0.4 0 0 1 5.08,12.6 Z",
+          "dd"
+        ],
+        [
+          "M7.83,9.5 H9.43 V12.6 A0.4,0.4 0 0 1 9.03,13 H8.22 A0.4,0.4 0 0 1 7.83,12.6 Z",
+          "dd"
+        ],
+        [
+          "M13.32,9.5 H14.92 V12.6 A0.4,0.4 0 0 1 14.52,13 H13.72 A0.4,0.4 0 0 1 13.32,12.6 Z",
+          "dd"
+        ]
+      ],
+      "cor": "#E14B8A",
+      "categoria": "ferramentas"
+    },
+    {
       "id": "contagotas",
       "assembly": "Utilo.ContaGotas.dll",
       "versao": "1.0.6",

@@ -1,0 +1,32 @@
+Utilo Synth: programas e sons de terceiros
+
+No pacote da extensão, todos sob a licença MIT (texto no fim)
+- MeltySynth 2.4.1 (toca os SoundFonts). https://github.com/sinshu/meltysynth
+  Copyright (C) 2014 Alex Veltsistas
+  Copyright (C) 2017, 2018 Bernhard Schelling
+  Copyright (C) 2021 Nobuaki Tanaka
+- NAudio (som e MP3 do Windows). https://github.com/naudio/NAudio
+  Copyright Mark Heath e colaboradores
+- Fluid R3 GM, de onde saem os sete timbres do utilo-piano.sf2, reduzidos por tools/piano/enxugar.py.
+  Copyright (c) 2000-2002, 2008 Frank Wen
+- VST 3 Interfaces (terceiros/vst3), usadas pelo Utilo.Synth.Vst.exe.
+  Copyright (c) 2026, Steinberg Media Technologies GmbH
+  VST é uma marca registrada da Steinberg Media Technologies GmbH.
+
+Não vão no pacote nem no instalador
+- Splice INSTRUMENT, LABS e qualquer outro plugin: cada pessoa instala o seu pelo site oficial, com a licença de lá. O Utilo Synth só abre o
+  que já está no PC. Splice e LABS são marcas dos seus donos, sem relação com o Utilo.
+
+Licença MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

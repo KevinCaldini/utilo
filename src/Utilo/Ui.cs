@@ -132,7 +132,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "desligar" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -320,6 +320,10 @@ namespace Utilo
                         case "fotos": // a foto de trás sai de debaixo da frente e o sol nasce atrás das montanhas
                             Keys(Part(0, 10, 10).m, TranslateTransform.XProperty, (0, -2.6), (380, 0)); Keys(Part(0, 10, 10).m, TranslateTransform.YProperty, (0, 3), (380, 0));
                             Keys(Part(4, 12, 8.7).m, TranslateTransform.YProperty, (0, 4.5), (120, 4.5), (540, 0));
+                            break;
+                        case "synth": // as teclas descem uma depois da outra, e a onda balança com elas
+                            foreach (var (tecla, quando) in new[] { (2, 0), (3, 90), (4, 180), (5, 270), (6, 360) }) Press(tecla, quando);
+                            Keys(Part(1, 10, 6).s, ScaleTransform.ScaleYProperty, (0, 1), (120, 1.5), (250, 0.6), (380, 1.35), (510, 1));
                             break;
                         case "desligar": // a haste do botão dá uma volta como um ponteiro de relógio, e o botão pulsa quando ela chega
                             Keys(Part(2, 10, 10).r, RotateTransform.AngleProperty, (0, 0), (560, 360));
