@@ -234,6 +234,8 @@ Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Foto
 - **Peças prontas:** `PecasDoPainel` (`src/Addons/Shared`): `Secao`, `Cartao`, `Linha`, `Explica`, `Chave`, `Escolha` e `Botao`. Painel novo monta a tela com elas e não desenha outra versão. Extensão com
   tema próprio põe as cores dela em `PecasDoPainel.Cor`.
 - **Explicação** fica no "i", nunca num parágrafo embaixo da opção. Texto solto só para um limite que a pessoa precisa saber antes de usar.
+- **Texto da dica:** herda a fonte e a cor do controle dono. Dica montada com um elemento (`TextBlock`, painel) fixa `FontFamily`, `FontSize` e `Foreground`; num ícone, sem isso, sai uma fila de quadrados azuis. O "i" não
+  troca o cursor.
 - **Navegação:** entre a principal e as de dentro, o deslize de sempre. A altura não muda na troca.
 - **Já seguem:** Prévia de Dispositivos, Brilho e Tela e Desligar PC. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
 

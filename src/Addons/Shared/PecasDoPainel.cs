@@ -14,6 +14,7 @@ namespace Utilo.Addons
     static class PecasDoPainel
     {
         static readonly FontFamily Icones = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+        static readonly FontFamily Letra = new("Segoe UI Variable Text, Segoe UI");
 
         /// <summary>
         /// De onde sai cada cor (a do escuro e, se não for a do mapa, a do claro). A extensão com tema próprio põe a dela aqui; nas outras vale a do
@@ -70,8 +71,8 @@ namespace Utilo.Addons
             var t = Glifo("\uE946", 13, Cor("#8A8A8A", null));
             t.IsHitTestVisible = true;
             t.Margin = new Thickness(7, 1, 0, 0);
-            t.Cursor = Cursors.Help;
-            t.ToolTip = new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, MaxWidth = 240 };
+            // o texto da dica herda a letra e a cor do dono dela, que aqui é um ícone: sem estas, sairia na fonte de ícones (uma fila de quadrados) e em azul
+            t.ToolTip = new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, MaxWidth = 240, FontFamily = Letra, FontSize = 12, Foreground = Cor("#F2F2F2", null) };
             ToolTipService.SetInitialShowDelay(t, 150);
             ToolTipService.SetShowDuration(t, 20000);
             t.MouseEnter += (_, __) => Hover.Texto(t, Cor("#4CC2FF", null));
