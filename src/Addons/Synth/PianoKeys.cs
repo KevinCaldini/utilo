@@ -14,7 +14,8 @@ namespace Utilo.Addons.Synth
     sealed class PianoKeys : FrameworkElement
     {
         const int Primeira = 21, Ultima = 108, Brancas = 52;
-        const double Alto = 124, RaioDaTecla = 3;
+        const double RaioDaTecla = 3;
+        public const double Baixo = 124, Grande = 172;
         static readonly bool[] Preta = { false, true, false, true, false, false, true, false, true, false, true, false };
 
         readonly SynthEngine _motor;
@@ -22,10 +23,14 @@ namespace Utilo.Addons.Synth
         readonly Rect[] _onde = new Rect[128];
         readonly bool[] _acesas = new bool[128];
         int _mouse = -1;
+        double _alto = Baixo;
+
+        /// <summary>No Modo Simples sobra lugar, e o piano, que é o assunto, cresce.</summary>
+        public double Alto { get => _alto; set { if (_alto == value) return; Height = _alto = value; } }
 
         public PianoKeys(SynthEngine motor)
         {
-            _motor = motor; Height = Alto; ClipToBounds = true; Cursor = Cursors.Hand;
+            _motor = motor; Height = _alto; ClipToBounds = true; Cursor = Cursors.Hand;
             foreach (var v in new[] { _brancas, _brancasAcesas, _pretas, _pretasAcesas }) { AddVisualChild(v); AddLogicalChild(v); }
             SizeChanged += (_, _) => { Medir(); Repintar(); };
         }
@@ -40,15 +45,16 @@ namespace Utilo.Addons.Synth
 
         void Medir()
         {
-            double w = ActualWidth / Brancas, p = Math.Round(w * 0.6); int b = 0;
+            // 1 px de fundo em volta e entre as teclas: é ele que as separa do cartão no tema claro
+            double w = (ActualWidth - 1) / Brancas, p = Math.Round(w * 0.6); int b = 0;
             for (int n = Primeira; n <= Ultima; n++)
             {
-                if (!EhPreta(n)) { double x = Math.Round(b * w); _onde[n] = new Rect(x, 0, Math.Max(1, Math.Round((b + 1) * w) - x - 1), Alto); b++; }
+                if (!EhPreta(n)) { double x = Math.Round(b * w) + 1; _onde[n] = new Rect(x, 1, Math.Max(1, Math.Round((b + 1) * w) - x), Alto - 2); b++; }
                 else
                 {
                     // num piano as pretas não ficam bem no meio: abrem para os lados em cada grupo
                     double desvio = (n % 12) switch { 1 or 6 => -0.12, 3 or 10 => 0.12, _ => 0 };
-                    _onde[n] = new Rect(Math.Round(b * w - p / 2 + desvio * p - 0.5), 0, p, Math.Round(Alto * 0.62));
+                    _onde[n] = new Rect(Math.Round(b * w - p / 2 + desvio * p + 0.5), 1, p, Math.Round(Alto * 0.62));
                 }
             }
         }
@@ -74,20 +80,23 @@ namespace Utilo.Addons.Synth
         {
             if (_onde[Primeira].Width <= 0) return;
             var branca = Tokens.Pincel(Cores.Claro ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0xE9, 0xE9, 0xE9)); var preta = Tokens.Pincel(Color.FromRgb(0x1E, 0x1E, 0x1E));
-            var letra = Tokens.Pincel(Color.FromRgb(0x8A, 0x8A, 0x8A)); var risco = new Pen(Tokens.Pincel(Color.FromArgb(0x30, 0, 0, 0)), 1); risco.Freeze();
+            var letra = Tokens.Pincel(Color.FromRgb(0x8A, 0x8A, 0x8A)); var fundo = Tokens.Pincel(Cores.Claro ? Color.FromRgb(0xB9, 0xB9, 0xB9) : Color.FromRgb(0x1E, 0x1E, 0x1E));
             var fonte = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             using (var d = _brancas.RenderOpen())
+            {
+                d.DrawRoundedRectangle(fundo, null, new Rect(0, 0, ActualWidth, Alto), RaioDaTecla, RaioDaTecla);
                 for (int n = Primeira; n <= Ultima; n++)
                 {
                     if (EhPreta(n)) continue;
                     var r = _onde[n];
-                    d.DrawGeometry(branca, Cores.Claro ? risco : null, Forma(r));
+                    d.DrawGeometry(branca, null, Forma(r));
                     // o nome só nos dós, para se achar; o do meio do piano é o C4
                     if (n % 12 != 0 || r.Width < 13) continue;
                     var t = new FormattedText("C" + (n / 12 - 1), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, fonte, 9, letra, dpi);
-                    d.DrawText(t, new Point(Math.Round(r.Left + (r.Width - t.Width) / 2), Alto - 17));
+                    d.DrawText(t, new Point(Math.Round(r.Left + (r.Width - t.Width) / 2), Alto - 18));
                 }
+            }
             using (var d = _pretas.RenderOpen())
                 for (int n = Primeira; n <= Ultima; n++) if (EhPreta(n)) d.DrawGeometry(preta, null, Forma(_onde[n]));
             Acender();
@@ -121,7 +130,7 @@ namespace Utilo.Addons.Synth
             int branca = -1;
             for (int n = Primeira; n <= Ultima; n++)
             {
-                var r = _onde[n]; bool dentro = p.X >= r.Left && p.X <= r.Right + 1 && p.Y <= r.Bottom;
+                var r = _onde[n]; bool dentro = p.X >= r.Left && p.X < r.Right + 1 && p.Y <= r.Bottom;
                 if (!dentro) continue;
                 if (EhPreta(n)) return n;
                 if (branca < 0) branca = n;

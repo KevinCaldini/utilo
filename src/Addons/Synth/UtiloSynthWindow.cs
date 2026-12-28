@@ -15,7 +15,7 @@ namespace Utilo.Addons.Synth
     /// </summary>
     sealed class UtiloSynthWindow
     {
-        const double Largura = 0.6, Altura = 0.64;      // da área de trabalho do monitor
+        const double Largura = 0.6, Altura = 0.68;      // da área de trabalho do monitor
         Janela _acoplada, _solta;
         UtiloSynthView _v;
         bool _encerrando;

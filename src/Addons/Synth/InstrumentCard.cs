@@ -43,7 +43,7 @@ namespace Utilo.Addons.Synth
             var linha = Kit.Colunas("*", "Auto"); linha.Children.Add(_plugins); linha.Children.Add(Kit.Em(_outraVez, 1));
             var baixar = Peca.Botao("BotaoPrincipal", "Baixar", "Abre o site oficial, splice.com", () => Externo.Abrir(Externo.Splice));
             var como = Peca.Botao("BotaoLargo", "Passo a passo", null, () => V.Guiar(Guide.Splice(V.FecharGuia))); como.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            var texto = Peca.Fraco("Centenas de instrumentos gravados de verdade, do mesmo time do LABS, que ele substitui. É grátis para começar e toca aqui dentro como plugin."); texto.Margin = new Thickness(0, 0, 0, 10);
+            var texto = Peca.Fraco("Centenas de instrumentos gravados de verdade, grátis para começar. Substitui o LABS e toca aqui dentro."); texto.Margin = new Thickness(0, 0, 0, 10);
             var titulo = Peca.Titulo("Splice INSTRUMENT não está neste PC"); titulo.Margin = new Thickness(0, 0, 0, 4);
             _splice = Moldura(new StackPanel { Children = { titulo, texto, Kit.Fila(baixar, como) } }, new Thickness(12, 10, 12, 12), new Thickness(0, 12, 0, 0));
 
@@ -117,8 +117,9 @@ namespace Utilo.Addons.Synth
             {
                 var l = await Vst3HostService.Procurar(P.PastaDeVst, deNovo, n => Dispatcher.BeginInvoke(() => { if (_procura != fim) return; _lendo = n; Atualizar(); }), fim.Token);
                 if (_procura != fim) return;
-                _achados = l.OrderByDescending(p => p.Splice).ThenBy(p => p.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
-                if (deNovo) V.Dizer(l.Count switch { 0 => "Nenhum instrumento VST3 encontrado.", 1 => "1 instrumento VST3 encontrado.", var n => $"{n} instrumentos VST3 encontrados." });
+                // o mesmo plugin em duas pastas é um só
+                _achados = l.DistinctBy(p => p.Classe).OrderByDescending(p => p.Splice).ThenBy(p => p.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+                if (deNovo) V.Dizer(_achados.Count switch { 0 => "Nenhum instrumento VST3 encontrado.", 1 => "1 instrumento VST3 encontrado.", var n => $"{n} instrumentos VST3 encontrados." });
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Falha.Registrar(ex); }
@@ -143,7 +144,7 @@ namespace Utilo.Addons.Synth
             _tela.Visibility = Peca.Se(vst && e.TemJanela);
             ((TextBlock)_tela.Content).Text = e.JanelaAberta ? "Fechar a tela do plugin" : "Abrir a tela do plugin";
             Avisar(_avisoVst, vst && e.Abrindo ? "Abrindo o plugin. Os maiores demoram um pouco na primeira vez." : vst && e.ErroDoInstrumento != null ? e.ErroDoInstrumento : _procura != null && _lendo != null ? "Lendo " + _lendo + "…" : null, vst && !e.Abrindo && e.ErroDoInstrumento != null);
-            _splice.Visibility = Peca.Se(_achados != null && _procura == null && !_achados.Any(p => p.Splice));
+            _splice.Visibility = Peca.Se(!vst && _achados != null && _procura == null && !_achados.Any(p => p.Splice));
         }
 
         static void Avisar(TextBlock t, string texto, bool atencao) { t.Text = texto; t.Tag = atencao ? "atencao" : null; t.Visibility = Peca.Se(texto != null); }

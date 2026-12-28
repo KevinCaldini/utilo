@@ -117,6 +117,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
 | Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
+| Utilo Synth (próxima versão) | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI e, no Modo avançado, abre SoundFonts e plugins VST3 instalados no PC. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Desligar PC (próxima versão) | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
@@ -167,3 +168,5 @@ O Utilo PDF usa o [PDFium](https://pdfium.googlesource.com/pdfium) (BSD e Apache
 O Utilo Fotos usa o [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) para abrir, gravar e escrever nas imagens e o [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com a DirectML para a IA. Os modelos não vão no pacote. A lista está em [LICENCAS.txt](src/Addons/UtiloFotos/LICENCAS.txt).
 
 O Utilo RGB conversa com o [OpenRGB](https://openrgb.org) (GPL 2.0) pela rede local do próprio PC. O OpenRGB é um programa à parte: nenhum pedaço dele vai no Utilo. Com o clique em Instalar, o Utilo RGB baixa a versão oficial dele e, se faltarem, o [PawnIO](https://pawnio.eu) (GPL 2.0) e o Visual C++ da Microsoft, confere cada um e abre o instalador.
+
+O Utilo Synth usa o [MeltySynth](https://github.com/sinshu/meltysynth) (MIT), o [NAudio](https://github.com/naudio/NAudio) (MIT), as interfaces [VST3](https://github.com/steinbergmedia/vst3_pluginterfaces) da Steinberg (MIT) e um piano tirado do SoundFont FluidR3 (MIT). Nenhum plugin vai junto: ele só abre os que a pessoa instalou. A lista está em [LICENCAS.txt](src/Addons/Synth/LICENCAS.txt).

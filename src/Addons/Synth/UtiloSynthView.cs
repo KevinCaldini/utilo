@@ -21,7 +21,7 @@ namespace Utilo.Addons.Synth
     sealed class UtiloSynthView : Grid
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
-        const double LarguraMinima = 1040, AlturaMinima = 610, LarguraBoa = 1240, AlturaBoa = 700, VaoDosBotoes = 2;
+        const double LarguraMinima = 1040, AlturaMinima = 696, LarguraBoa = 1240, AlturaBoa = 760, VaoDosBotoes = 2;
 
         readonly UtiloSynthWindow _j;
         readonly SynthSettingsDrawer _configuracoes;
@@ -245,6 +245,7 @@ namespace Utilo.Addons.Synth
             bool sim = P.Avancado;
             _colunaDoMeio.Width = sim ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             _meio.Visibility = Peca.Se(sim);
+            _teclado.Alto = sim ? PianoKeys.Baixo : PianoKeys.Grande;
             if (!animada || !sim) return;
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var t = TimeSpan.FromMilliseconds(Tokens.TrocaDePagina);
             var move = new TranslateTransform(); _meio.RenderTransform = move;

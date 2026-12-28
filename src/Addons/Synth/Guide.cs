@@ -38,8 +38,8 @@ namespace Utilo.Addons.Synth
             var titulo = Kit.Fila(numero, new TextBlock { Text = p.Titulo, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); titulo.Margin = new Thickness(0, 10, 0, 4);
             var texto = Peca.Fraco(p.Texto); texto.FontSize = 12; texto.LineHeight = 17;
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 56 });
-            // o desenho ocupa o que sobra do cartão, sem passar do tamanho em que foi feito
-            var quadro = new Border { CornerRadius = Tokens.Raio, Child = new Viewbox { Child = p.Desenho, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(8) } };
+            // o desenho ocupa o que sobra do cartão, em vetores: cresce sem perder nitidez
+            var quadro = new Border { CornerRadius = Tokens.Raio, Child = new Viewbox { Child = p.Desenho, Margin = new Thickness(12) } };
             Cores.Pintar(quadro, BackgroundProperty, System.Windows.Media.Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
             g.Children.Add(quadro); g.Children.Add(Kit.Em(titulo, 0, 1)); g.Children.Add(Kit.Em(texto, 0, 2));
             return Card.Moldura(g, new Thickness(12), new Thickness(margem));

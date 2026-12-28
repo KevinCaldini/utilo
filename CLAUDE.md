@@ -86,7 +86,7 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
   - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
   - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
-  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB): o cartão Aparência no alto da gaveta;
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
 - **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
@@ -394,7 +394,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **seis** extensões (também o Utilo PDF, o Utilo Fotos e o Utilo RGB).
+  mexer nelas compila as **sete** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB e o Utilo Synth).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -563,6 +563,27 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Barra de tarefas:** identidade `Utilo.RGB`, `--open-utilo-rgb` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js rgb src/Addons/UtiloRGB/Assets/utilo-rgb.ico`.
 - **Ícone:** uma ventoinha de três luzes. Com o mouse em cima ela gira e as pás passam pelas três cores (`VentoinhaNoIcone`, no Utilo); ao sair, freia até o desenho parado. Conta com a ordem das camadas do catálogo: pás em 2, 3 e 4.
 
+**Utilo Synth** (`src/Addons/Synth`, `Utilo.Synth.dll`, id `synth`): teclado MIDI com um piano que já vem pronto, SoundFont, plugins VST3 e gravador. Separado do Utilo Sound: usa por link as peças de tela dele, a
+`NoticeBar` do Faixas e a `InspectorDrawer` do Docs, nunca o motor de som de lá.
+- **Janela** (`UtiloSynthWindow`): 60 % da largura e 68 % da altura da área de trabalho, centralizada acima da barra, Mica, sem redimensionar. A escala é a de `UtiloSynthView.Ajustar` (mínimo de 1040 x 696). Abre no Modo
+  Simples; o **Modo avançado** acrescenta o cartão Instrumento, o Toque (força, pedal e transposição) e o Bloco de som. No Simples toca sempre o piano do Utilo; o que foi escolhido no avançado fica guardado.
+- **Entrada só MIDI** (`MidiInputService`, `MidiNative`): a lista vem do WinMM (`midiInGetDevCaps`), que não conhece microfone. Nunca liste aparelho de som ali. Quem entra ou sai chega pelo `WM_DEVICECHANGE` da janela
+  (300 ms, e de novo 1,2 s depois, porque o driver demora). Sem escolha, vale o primeiro teclado; o escolhido que saiu volta sozinho. O aviso do driver só põe a nota numa fila: nada de WPF, disco ou memória nova nele.
+- **Som** (`AudioLine.cs`): WASAPI compartilhado, por evento, na linha "Pro Audio". Com "Baixa latência", o `IAudioClient3` pede o período mais perto do bloco; se o driver não deixa, o modo comum de 10 ms. Bluetooth usa sempre o
+  comum, com mais reserva. Faltou som três vezes seguidas: a reserva cresce sozinha. Nessa linha nada é criado, nada espera a interface e nada vai ao disco. (O bloco curto é só da **saída**: o microfone do Sound continua sem ele.)
+- **Abrir, trocar e fechar** é sempre na `Serie` do `SynthEngine` (uma linha de fundo, um passo de cada vez). A interface diz o que quer e lê o `EstadoDoSom`, que nunca muda depois de criado.
+- **Piano** (`Assets/utilo-piano.sf2`, 12 MB, no pacote da extensão): sai do FluidR3 (MIT) por `tools/piano/enxugar.py`, com sete timbres; quem toca é o MeltySynth (MIT). Biblioteca grande nunca entra no pacote nem no instalador.
+- **Plugins** (`Vst/`, em C++; `VstVoice`, `Vst3HostService`): rodam no `Utilo.Synth.Vst.exe`, nunca no processo do Utilo. Som e notas passam por memória dividida e dois eventos. Travou ou caiu: volta o piano, com aviso, e
+  o Utilo continua. A procura roda em outro processo, só nas pastas VST3 padrão (e na que a pessoa acrescentar), e o resultado fica guardado. O `.exe` não vai para o Git: sai de `terceiros/vst3/construir.sh`, que o `build.sh` chama. Só os
+  cabeçalhos `pluginterfaces` (MIT) são da Steinberg.
+- **Splice INSTRUMENT e LABS:** nunca baixar, copiar ou empacotar. O Utilo só abre a página oficial (`Externo`) e carrega o `.vst3` que a pessoa instalou. O mesmo vale para os drivers da Yamaha, Casio, Roland e Korg.
+- **Gravador** (`MidiRecorderService`): o que sai do instrumento vai para um anel e outra linha grava o WAV; as notas saem num `.mid` ao lado. Tudo em `%LocalAppData%\Utilo\Synth\Gravacoes`. O MP3 é o do Windows
+  (Media Foundation), só ao salvar. Apagar manda para a Lixeira.
+- **Dorme de verdade:** escondida ou fechada e sem gravar, solta teclado, saída e programa de plugin. Gravando, continua até parar. Está em `Dormentes`.
+- **Tutorial:** guia ilustrado em vetores dentro da janela (`Guide.cs`, `GuideScenes.cs`), não um vídeo. O do Splice usa a mesma peça.
+- **Barra de tarefas:** identidade `Utilo.Synth`, `--open-utilo-synth` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js synth src/Addons/Synth/Assets/utilo-synth.ico`, copiado para
+  `%LocalAppData%\Utilo\assets\utilo-synth.ico`.
+
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
@@ -602,7 +623,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
@@ -657,7 +678,7 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **`--background`** (e os antigos `--tray`, `--minimized`): sobe só na bandeja. Nenhuma tela, vídeo ou miniatura é criada.
 - **Ordem do `RunResident`:** avisos de instância única, `CreateTray`, atalhos globais, tema; só então as extensões (`AddonHost.SubirAsync`), uma por vez e em prioridade `Background`: primeiro as `DoTeclado`, as outras
   quando a barra de tarefas existe. Memória, atualizações e catálogo ficam para 45 s depois. O registro diz "bandeja e atalhos prontos em X ms" e "extensões no ar em X ms".
-- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
+- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, Synth, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
 - **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
 - **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
 
@@ -810,7 +831,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 | Tem Tutorial | Não tem, de propósito |
 |---|---|
-| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB e Utilo Synth (este com um guia ilustrado, sem vídeo) | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
 
 - **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
   mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.
