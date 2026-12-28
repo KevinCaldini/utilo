@@ -4,6 +4,8 @@ static const ParamID SemParametro = kNoParamId;
 
 tresult PLUGIN_API Plugin::queryInterface(const TUID iid, void** obj) {
     if (Igual(iid, IPlugFrame_iid)) *obj = static_cast<IPlugFrame*>(this);
+    else if (Igual(iid, IComponentHandler2_iid)) *obj = static_cast<IComponentHandler2*>(this);
+    else if (Igual(iid, IUnitHandler_iid)) *obj = static_cast<IUnitHandler*>(this);
     else if (Igual(iid, IComponentHandler_iid) || Igual(iid, FUnknown_iid)) *obj = static_cast<IComponentHandler*>(this);
     else { *obj = nullptr; return kNoInterface; }
     return kResultOk;
@@ -120,6 +122,8 @@ void Plugin::AcertarTela() {
 tresult PLUGIN_API Plugin::restartComponent(int32 o) {
     if (o & (kReloadComponent | kIoChanged | kLatencyChanged)) PostMessageW(tela, WM_REFAZER, 0, 0);
     if (o & kMidiCCAssignmentChanged) PostMessageW(tela, WM_MAPA, 0, 0);
+    if (o & (kReloadComponent | kParamTitlesChanged)) PostMessageW(tela, WM_PROGRAMAS, 0, 0);
+    PostMessageW(tela, WM_CONTAR, 0, 0);
     return kResultOk;
 }
 
@@ -154,6 +158,82 @@ void Plugin::Devolver(const std::vector<char>& d) {
         if (controle) { f->DoComeco(); controle->setComponentState(f.get()); }
     }
     if (controle && !parte[1].empty()) { Ref<Fluxo> f(new Fluxo(parte[1])); controle->setState(f.get()); }
+}
+
+// ---------------- que som está em uso ----------------
+
+static std::string Limpo(const TChar* t) {
+    std::string s = Utf8((const wchar_t*)t);
+    for (auto& c : s) if ((unsigned char)c < 32) c = ' ';
+    size_t a = s.find_first_not_of(' '), b = s.find_last_not_of(' ');
+    return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+
+void Plugin::LerProgramas() {
+    static const int32 Maximo = 1024;
+    programa = kNoParamId; programas = 0; programaDito = -1; ajustes.clear(); ajustesDitos.clear();
+    if (!controle) return;
+    // plugins grandes têm milhares de parâmetros: os que interessam vêm no começo
+    static const char* const nomes[] = {"dynamics", "expression", "reverb"}; bool ja[3] = {};
+    for (int32 i = 0, n = std::min<int32>(controle->getParameterCount(), 4096); i < n; i++) {
+        ParameterInfo p; memset((void*)&p, 0, sizeof p);
+        if (controle->getParameterInfo(i, p) != kResultOk) continue;
+        if (p.flags & ParameterInfo::kIsProgramChange) { if (programa == kNoParamId && p.stepCount > 0) { programa = p.id; programas = std::min(p.stepCount + 1, Maximo); } continue; }
+        if (i >= 512 || (p.flags & ParameterInfo::kIsHidden)) continue;
+        std::string t = Limpo(p.title); for (auto& c : t) c = (char)tolower((unsigned char)c);
+        for (int k = 0; k < 3; k++) if (!ja[k] && t == nomes[k]) { ja[k] = true; ajustes.push_back(p.id); }
+    }
+    std::vector<std::string> l; bool algum = false;
+    for (int32 i = 0; i < programas; i++) {
+        String128 t = {}; if (controle->getParamStringByValue(programa, programas > 1 ? (double)i / (programas - 1) : 0, t) != kResultOk) t[0] = 0;
+        l.push_back(Limpo(t)); if (!l.back().empty()) algum = true;
+    }
+    if (!algum) { programa = kNoParamId; programas = 0; l.clear(); }
+    Dizer("programas\t" + std::to_string(l.size()));
+    for (size_t i = 0; i < l.size(); i++) Dizer("programa\t" + l[i]);
+}
+
+double Plugin::Contar() {
+    LARGE_INTEGER a, b, f; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a);
+    if (programa != kNoParamId && controle) {
+        int32 i = (int32)(controle->getParamNormalized(programa) * (programas - 1) + 0.5);
+        if (i != programaDito) { programaDito = i; Dizer("atual\t" + std::to_string(i)); }
+    }
+    if (!ajustes.empty() && controle) {
+        std::string s;
+        for (auto id : ajustes) {
+            String128 t = {}; ParameterInfo p; memset((void*)&p, 0, sizeof p);
+            for (int32 i = 0, n = std::min<int32>(controle->getParameterCount(), 512); i < n; i++) if (controle->getParameterInfo(i, p) == kResultOk && p.id == id) break;
+            if (controle->getParamStringByValue(id, controle->getParamNormalized(id), t) == kResultOk) s += "\t" + Limpo(p.title) + "\t" + Limpo(t) + (p.units[0] ? " " + Limpo(p.units) : "");
+        }
+        if (s != ajustesDitos) { ajustesDitos = s; Dizer("ajustes" + s); }
+    }
+    // o estado de alguns plugins tem centenas de MB: só volta a ser pedido a quem conta o nome do som
+    // nele, e uma vez a cada fechada da tela (a pessoa pode ter escolhido o primeiro som ali)
+    if (perguntar || contaOSom) {
+        perguntar = false;
+        Ref<Fluxo> e(new Fluxo()); SomDoPlugin s;
+        contaOSom = som->getState(e.get()) == kResultOk && LerSom(e->dados, s);
+        if (contaOSom && !(s == somDito)) { somDito = s; char v[64]; snprintf(v, sizeof v, "\t%.3f\t%.3f", s.dinamica, s.reverb); Dizer("som\t" + s.nome + "\t" + s.arquivo + v); }
+    }
+    QueryPerformanceCounter(&b);
+    return (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart;
+}
+
+void Plugin::Programa(int qual) {
+    if (programa == kNoParamId || qual < 0 || qual >= programas || programas < 2) return;
+    double v = (double)qual / (programas - 1);
+    controle->setParamNormalized(programa, v); praOSom.Por(programa, v);
+}
+
+void Plugin::OutroSom(const std::string& arquivo, const std::string& versao, const std::string& nome) {
+    Ref<Fluxo> e(new Fluxo());
+    if (!contaOSom || som->getState(e.get()) != kResultOk) return;
+    auto novo = ComOutroSom(e->dados, arquivo, versao, nome);
+    if (novo.empty()) return;
+    Ref<Fluxo> f(new Fluxo(novo));
+    som->setState(f.get());
+    if (controle) { f->DoComeco(); controle->setComponentState(f.get()); }
 }
 
 // ---------------- a linha do áudio ----------------

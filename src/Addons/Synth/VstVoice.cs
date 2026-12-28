@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
@@ -56,7 +57,7 @@ namespace Utilo.Addons.Synth
             _pronto = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + id + ".pronto");
 
             Directory.CreateDirectory(SynthSettings.Plugins);
-            var i = new ProcessStartInfo(Programa) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = SynthSettings.Plugins };
+            var i = new ProcessStartInfo(Programa) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, StandardInputEncoding = new UTF8Encoding(false), WorkingDirectory = SynthSettings.Plugins };
             foreach (var a in new[] { "--tocar", arquivo, classe, id, Estado(classe) }) i.ArgumentList.Add(a);
             i.Environment["UTILO_SYNTH_TITULO"] = nome + " – Utilo Synth";
             _p = new Process { StartInfo = i, EnableRaisingEvents = true };
@@ -94,8 +95,23 @@ namespace Utilo.Addons.Synth
                 case "erro": if (!_abriu.TrySetResult("O plugin não abriu: " + (c.Length > 1 ? c[1] : "sem motivo") + ".")) Shell.Log($"vst: {Nome}: {s}"); break;
                 case "janela": JanelaAberta = c.Length > 1 && c[1] == "1"; MudouJanela?.Invoke(); break;
                 case "semjanela": TemJanela = false; MudouJanela?.Invoke(); break;
+                case "programas": _programas = new List<string>(); _faltam = c.Length > 1 && int.TryParse(c[1], out int n) ? n : 0; if (_faltam == 0) Contar(EmUso with { Programas = Array.Empty<string>(), Programa = -1 }); break;
+                case "programa": if (_faltam > 0) { _programas.Add(c.Length > 1 ? c[1] : ""); if (--_faltam == 0) Contar(EmUso with { Programas = _programas }); } break;
+                case "atual": Contar(EmUso with { Programa = c.Length > 1 && int.TryParse(c[1], out int i) ? i : -1 }); break;
+                case "ajustes": Contar(EmUso with { Ajustes = SomDoPlugin.DosParametros(c) }); break;
+                case "som" when c.Length > 4: Contar(EmUso with { Nome = c[1], Arquivo = c[2], Ajustes = SomDoPlugin.DoEstado(c[3], c[4]) }); break;
             }
         }
+
+        List<string> _programas; int _faltam;
+        /// <summary>O som em uso dentro do plugin, até onde ele conta.</summary>
+        public SomDoPlugin EmUso { get; private set; } = new();
+        /// <summary>Vem da linha que lê a saída do outro programa.</summary>
+        public event Action MudouSom;
+        void Contar(SomDoPlugin s) { EmUso = s; MudouSom?.Invoke(); }
+
+        public void IrPara(int qual) => Ordem("programa " + qual);
+        public void OutroSom(SomInstalado s) => Ordem($"som\t{s.Arquivo}\t{s.Versao}\t{s.Nome}");
 
         void Ordem(string o)
         {
@@ -149,7 +165,7 @@ namespace Utilo.Addons.Synth
         public override void Dispose()
         {
             if (_saindo) return;
-            _saindo = true; Caiu = null; MudouJanela = null;
+            _saindo = true; Caiu = null; MudouJanela = null; MudouSom = null;
             try
             {
                 if (!_morreu) { Ordem("sair"); if (!_p.WaitForExit(5000)) { Shell.Log($"vst: {Nome} não saiu sozinho"); _p.Kill(); _p.WaitForExit(2000); } }

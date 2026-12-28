@@ -61,6 +61,7 @@ void Plugin::Mostrar(bool sim, bool porCima) {
         if (vista) { vista->setFrame(nullptr); vista->removed(); vista.Soltar(); }
         auto h = janela; janela = nullptr;
         SetWindowLongPtrW(h, GWLP_USERDATA, 0); DestroyWindow(h);
+        perguntar = true;
         Dizer("janela\t0");
         return;
     }

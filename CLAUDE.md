@@ -567,19 +567,28 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 `NoticeBar` do Faixas e a `InspectorDrawer` do Docs, nunca o motor de som de lá.
 - **Janela** (`UtiloSynthWindow`): 60 % da largura e 68 % da altura da área de trabalho, centralizada acima da barra, Mica, sem redimensionar. A escala é a de `UtiloSynthView.Ajustar` (mínimo de 1040 x 696). Nasce no Modo
   Simples e lembra a última escolha; o **Modo avançado** acrescenta o cartão Instrumento, o Toque (força, pedal e transposição) e o Bloco de som. No Simples toca sempre o piano do Utilo; o que foi escolhido no avançado fica guardado.
-- **Entrada só MIDI** (`MidiInputService`, `MidiNative`): a lista vem do WinMM (`midiInGetDevCaps`), que não conhece microfone. Nunca liste aparelho de som ali. Quem entra ou sai chega pelo `WM_DEVICECHANGE` da janela
+- **Entrada e saída só MIDI** (`MidiInputService`, `MidiOutputService`, `MidiNative`): as listas vêm do WinMM (`midiInGetDevCaps`, `midiOutGetDevCaps`), que não conhece microfone; o sintetizador do Windows fica de fora. Nunca liste aparelho de som ali. Quem entra ou sai chega pelo `WM_DEVICECHANGE` da janela
   (300 ms, e de novo 1,2 s depois, porque o driver demora). Sem escolha, vale o primeiro teclado; o escolhido que saiu volta sozinho. O aviso do driver só põe a nota numa fila: nada de WPF, disco ou memória nova nele.
+- **Quem é o teclado** (`DeviceIdentity.cs`): a chave guardada nunca é o número da porta do WinMM. Do endereço dela (`DRV_QUERYDEVICEINTERFACE`, o mesmo texto do `DeviceInformation.Id`) o Utilo sobe até o aparelho USB: com número de
+  série, `VID&PID\série`, que vale em qualquer porta USB; sem ele (o número que o Windows inventa tem `&`), modelo e porta, e o apelido só passa para outra porta quando não há dúvida. Um projeto do Windows Runtime daria o mesmo
+  texto e somaria 25 MB. O apelido (`Apelidos`) aparece sempre com o nome de fábrica junto: "Meu Yamaha — Digital Piano-1".
 - **Som** (`AudioLine.cs`): WASAPI compartilhado, por evento, na linha "Pro Audio". Com "Baixa latência", o `IAudioClient3` pede o período mais perto do bloco; se o driver não deixa, o modo comum de 10 ms. Bluetooth usa sempre o
-  comum, com mais reserva. Faltou som três vezes seguidas: a reserva cresce sozinha. Nessa linha nada é criado, nada espera a interface e nada vai ao disco. (O bloco curto é só da **saída**: o microfone do Sound continua sem ele.)
+  comum, com mais reserva. A **Saída exclusiva** (só no Modo avançado, desligada de fábrica) vai até o mínimo do aparelho (3 ms na maioria) e cala os outros programas nela; recusada, volta ao comum e a tela diz por quê. Quase
+  todo driver só aceita 10 ms no modo comum, também com o bloco em 32. Faltou som três vezes seguidas: a reserva cresce sozinha. Nessa linha nada é criado, nada espera a interface e nada vai ao disco. (O bloco curto é só da **saída**: o microfone do Sound continua sem ele.)
 - **Abrir, trocar e fechar** é sempre na `Serie` do `SynthEngine` (uma linha de fundo, um passo de cada vez). A interface diz o que quer e lê o `EstadoDoSom`, que nunca muda depois de criado.
 - **Piano** (`Assets/utilo-piano.sf2`, 12 MB, no pacote da extensão): sai do FluidR3 (MIT) por `tools/piano/enxugar.py`, com sete timbres; quem toca é o MeltySynth (MIT). Biblioteca grande nunca entra no pacote nem no instalador.
 - **Plugins** (`Vst/`, em C++; `VstVoice`, `Vst3HostService`): rodam no `Utilo.Synth.Vst.exe`, nunca no processo do Utilo. Som e notas passam por memória dividida e dois eventos. Travou ou caiu: volta o piano, com aviso, e
   o Utilo continua. A procura roda em outro processo, só nas pastas VST3 padrão (e na que a pessoa acrescentar), e o resultado fica guardado. O `.exe` não vai para o Git: sai de `terceiros/vst3/construir.sh`, que o `build.sh` chama. Só os
   cabeçalhos `pluginterfaces` (MIT) são da Steinberg.
+- **O som em uso no plugin** (`Vst/Sons.cpp`, `PluginSounds.cs`): a lista de programas do VST3, quando há. O Splice não tem uma, mas o estado que ele entrega a qualquer programa traz em XML o nome do som, a dinâmica e a
+  reverberação, e trocar o nome ali troca o som. A biblioteca é lida só pelos **nomes** dos arquivos, nas pastas do `INSTRUMENT.locations`: o conteúdo é cifrado e nunca é aberto, e os arquivos de acesso dele nunca são tocados.
+  Formato que mudou ou plugin que não conta nada: a tela mostra só o nome do plugin, sem erro. O ícone de abrir a tela (`PluginWindowButton`) segue o que o programa do plugin diz (`janela 1`, `janela 0`), nunca o clique.
 - **Splice INSTRUMENT e LABS:** nunca baixar, copiar ou empacotar. O Utilo só abre a página oficial (`Externo`) e carrega o `.vst3` que a pessoa instalou. O mesmo vale para os drivers da Yamaha, Casio, Roland e Korg.
 - **Gravador** (`MidiRecorderService`): o que sai do instrumento vai para um anel e outra linha grava o WAV; as notas saem num `.mid` ao lado. Tudo em `%LocalAppData%\Utilo\Synth\Gravacoes`. O MP3 é o do Windows
   (Media Foundation), só ao salvar. Apagar manda para a Lixeira.
-- **Dorme de verdade:** escondida ou fechada e sem gravar, solta teclado, saída e programa de plugin. Gravando, continua até parar. Está em `Dormentes`.
+- **Reprodutor** (`MidiPlayer`, `MidiFile.Abrir`, `PlayerPage`): toca .mid no instrumento, no piano (saída MIDI) ou nos dois, numa linha própria que manda cada nota na hora. A bateria (canal 10) e as trocas de timbre não são
+  mandadas. Pausar, pular, parar e fechar soltam as notas e o pedal. A porta do piano só fica aberta com uma música nela. O que vem do arquivo entra por outra fila (`_doArquivo`), sem passar pela força, pelo pedal e pela transposição.
+- **Dorme de verdade:** escondida ou fechada e sem gravar nem tocar música, solta teclado, saída e programa de plugin. Gravando ou tocando, continua até parar. Está em `Dormentes`.
 - **Tutorial:** guia ilustrado em vetores dentro da janela (`Guide.cs`, `GuideScenes.cs`), não um vídeo. O do Splice usa a mesma peça.
 - **Barra de tarefas:** identidade `Utilo.Synth`, `--open-utilo-synth` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js synth src/Addons/Synth/Assets/utilo-synth.ico`, copiado para
   `%LocalAppData%\Utilo\assets\utilo-synth.ico`.

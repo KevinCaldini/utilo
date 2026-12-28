@@ -14,8 +14,8 @@ using Utilo.Addons.Sound;
 namespace Utilo.Addons.Synth
 {
     /// <summary>
-    /// A tela: a barra de cima, os cartões e o teclado embaixo. É a mesma na janela acoplada e na solta. O Modo Simples tem entrada, saída e
-    /// gravador; o avançado abre no meio a coluna do instrumento e do toque. Aqui ficam a janela, os modos e o compasso do que se mexe; cada
+    /// A tela: a barra de cima, os cartões e o teclado embaixo. É a mesma na janela acoplada e na solta. O Modo Simples tem entrada, saída,
+    /// gravador e reprodutor; o avançado abre no meio a coluna do instrumento e do toque. Aqui ficam a janela, os modos e o compasso do que se mexe; cada
     /// cartão cuida do seu assunto.
     /// </summary>
     sealed class UtiloSynthView : Grid
@@ -35,7 +35,9 @@ namespace Utilo.Addons.Synth
         readonly OutputCard _saida;
         readonly InstrumentCard _instrumento;
         readonly TouchCard _toque;
-        readonly RecorderCard _gravador;
+        readonly MusicCard _musica;
+        readonly RecorderPage _gravador;
+        readonly PlayerPage _tocador;
         readonly PianoKeys _teclado;
         readonly DispatcherTimer _compasso = new(DispatcherPriority.Background);
         Guide _guia;
@@ -80,15 +82,15 @@ namespace Utilo.Addons.Synth
             Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- os cartões e o teclado, com 8 px em volta e entre eles ----
-            _entrada = new InputCard(this); _saida = new OutputCard(this); _instrumento = new InstrumentCard(this); _toque = new TouchCard(this); _gravador = new RecorderCard(this);
+            _entrada = new InputCard(this); _saida = new OutputCard(this); _instrumento = new InstrumentCard(this); _toque = new TouchCard(this); _gravador = new RecorderPage(this); _tocador = new PlayerPage(this); _musica = new MusicCard(this, _gravador, _tocador);
             _teclado = new PianoKeys(Motor);
             _cartoes = Kit.Colunas("*", "0", "*");
             _colunaDoMeio = _cartoes.ColumnDefinitions[1];
             _cartoes.Children.Add(EmPe(_entrada, _saida, false));
             _meio = EmPe(_instrumento, _toque, true); _meio.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             _cartoes.Children.Add(Kit.Em(_meio, 1));
-            _gravador.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            _cartoes.Children.Add(Kit.Em(_gravador, 2));
+            _musica.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _cartoes.Children.Add(Kit.Em(_musica, 2));
             var tudo = new Grid { Margin = new Thickness(Tokens.Respiro) };
             tudo.RowDefinitions.Add(new RowDefinition()); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             tudo.Children.Add(_cartoes);
@@ -102,7 +104,7 @@ namespace Utilo.Addons.Synth
             tudo.PreviewMouseLeftButtonDown += (_, e) => { if (_configuracoes.Aberta) { Gaveta(false); e.Handled = true; } };
 
             Motor.Preparar(P, !P.Avancado);
-            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Tocou += Tocou;
+            Motor.Mudou += Avisar; Motor.Midi.Mudou += Avisar; Motor.Pianos.Mudou += Avisar; Motor.Tocou += Tocou;
             Motor.GravacaoParou += (g, motivo) => Dispatcher.BeginInvoke(() => { _gravador.Parou(g); Dizer(motivo, true); });
             _compasso.Tick += (_, _) => Andar();
             Cores.Mudou += _teclado.Repintar;
@@ -146,11 +148,12 @@ namespace Utilo.Addons.Synth
             if (_aVista) return;
             _aVista = true;
             Motor.Acordar(P.MidiId, P.MidiNome);
-            _gravador.Abrindo(); _instrumento.Abrindo();
+            _gravador.Abrindo(); _tocador.Abrindo(); _instrumento.Abrindo();
+            Atualizar();
             Compassar();
         }
 
-        /// <summary>A janela sumiu: o teclado, o som e o plugin são soltos, a não ser que haja uma gravação andando.</summary>
+        /// <summary>A janela sumiu: o teclado, o som e o plugin são soltos, a não ser que haja uma gravação andando ou uma música tocando.</summary>
         public void Escondida()
         {
             if (Trocando) return;
@@ -169,7 +172,7 @@ namespace Utilo.Addons.Synth
         {
             _compasso.Stop();
             Cores.Mudou -= _teclado.Repintar;
-            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Tocou -= Tocou;
+            Motor.Mudou -= Avisar; Motor.Midi.Mudou -= Avisar; Motor.Pianos.Mudou -= Avisar; Motor.Tocou -= Tocou;
             _instrumento.Escondendo();
             Motor.Encerrar();
         }
@@ -200,6 +203,15 @@ namespace Utilo.Addons.Synth
         public void MudouPasta() { if (P.Avancado) _instrumento.Procurar(false); }
 
         public void TelaDoPlugin(bool sim) { if (sim) Motor.MostrarPlugin(_j.PorCima); else Motor.EsconderPlugin(); }
+
+        /// <summary>O teclado que toca as músicas (nulo: nenhum ligado).</summary>
+        public PortaMidi Piano => Motor.Pianos.Qual(P.PianoId, P.PianoNome, Motor.Midi.Atual);
+
+        /// <summary>A escolha da saída MIDI mudou: a música que tocava segue no outro piano.</summary>
+        public void MudouPiano() { _tocador.Continuar(); Atualizar(); }
+
+        /// <summary>Uma gravação, tocada pelo piano: abre o Reprodutor já com ela.</summary>
+        public void TocarNoPiano(Gravacao g) { _gravador.PararDeOuvir(); _musica.Ir(1); _tocador.TocarNoPiano(g.Mid, "Gravação de " + g.Quando.ToString("dd/MM, HH:mm")); }
 
         // ---------------- guias ----------------
 
@@ -267,22 +279,32 @@ namespace Utilo.Addons.Synth
 
         public void Atualizar()
         {
-            _entrada.Atualizar(); _saida.Atualizar(); _instrumento.Atualizar(); _toque.Atualizar(); _gravador.Atualizar(); _teclado.Conferir();
+            _entrada.Atualizar(); _saida.Atualizar(); _instrumento.Atualizar(); _toque.Atualizar(); _musica.Atualizar(); _gravador.Atualizar(); _tocador.Atualizar(); _teclado.Conferir();
             Compassar();
         }
 
-        /// <summary>O relógio só existe gravando ou ouvindo uma gravação.</summary>
+        /// <summary>O relógio só existe gravando, ouvindo uma gravação ou com uma música tocando.</summary>
         public void Compassar()
         {
-            bool grava = Motor.Gravando, ouve = Motor.Reprodutor != null;
-            if (!grava && !(ouve && _aVista)) { if (_compasso.IsEnabled) { _compasso.Stop(); Andar(); } return; }
-            _compasso.Interval = TimeSpan.FromMilliseconds(!_aVista ? 1000 : ouve ? 33 : 100);
+            bool grava = Motor.Gravando, ouve = Motor.Reprodutor != null, musica = Motor.Musica is { Tocando: true } or { Acabou: true };
+            if (!grava && !musica && !(ouve && _aVista)) { if (_compasso.IsEnabled) { _compasso.Stop(); Andar(); } return; }
+            _compasso.Interval = TimeSpan.FromMilliseconds(!_aVista ? 1000 : ouve || musica ? 33 : 100);
             if (!_compasso.IsEnabled) _compasso.Start();
         }
 
         void Andar()
         {
-            try { if (Motor.Gravando) Motor.ConferirGravacao(); if (!_aVista) return; _gravador.Andar(); _teclado.Conferir(); }
+            try
+            {
+                if (Motor.Gravando) Motor.ConferirGravacao();
+                if (Motor.Musica is { } m && (m.Acabou || m.PianoCaiu))
+                {
+                    Motor.PararMusica(); Atualizar();
+                    if (m.PianoCaiu) Dizer("O piano saiu da USB, e a música parou.", true);
+                }
+                if (!_aVista) return;
+                _gravador.Andar(); _tocador.Andar(); _teclado.Conferir();
+            }
             catch (Exception ex) { Falha.Registrar(ex); }
         }
     }

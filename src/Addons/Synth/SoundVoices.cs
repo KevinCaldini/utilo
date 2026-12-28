@@ -25,8 +25,8 @@ namespace Utilo.Addons.Synth
     /// </summary>
     sealed class SoundFontVoice : Som
     {
-        /// <summary>O MeltySynth calcula de 64 em 64 quadros (1,3 ms), e a mensagem que chega vale a partir do próximo pedaço.</summary>
-        const int Pedaco = 64, Notas = 128;
+        /// <summary>O MeltySynth calcula de 32 em 32 quadros (0,7 ms), e a mensagem que chega vale a partir do próximo pedaço.</summary>
+        const int Pedaco = 32, Notas = 128;
         /// <summary>O volume de fábrica dele é baixo: uma nota só mal passava de 5% da escala.</summary>
         const float Ganho = 1.25f;
         readonly Synthesizer _s;

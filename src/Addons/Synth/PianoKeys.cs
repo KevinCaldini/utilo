@@ -105,10 +105,10 @@ namespace Utilo.Addons.Synth
         /// <summary>Alguma tecla mudou? Só então desenha.</summary>
         public void Conferir()
         {
-            bool mudou = false; var ouve = _motor.Reprodutor;
+            bool mudou = false; var ouve = _motor.Reprodutor; var musica = _motor.Musica;
             for (int n = Primeira; n <= Ultima; n++)
             {
-                bool a = _motor.Apertada(n) > 0 || ouve?.Acesa(n) > 0;
+                bool a = _motor.Apertada(n) > 0 || ouve?.Acesa(n) > 0 || musica?.Acesa(n) > 0;
                 if (a != _acesas[n]) { _acesas[n] = a; mudou = true; }
             }
             if (mudou) Acender();

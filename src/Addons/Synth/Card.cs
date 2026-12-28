@@ -43,7 +43,7 @@ namespace Utilo.Addons.Synth
         }
 
         /// <summary>O nome de um controle, em cima dele, com a explicação no "i".</summary>
-        protected static FrameworkElement Rotulo(string nome, string explica = null, double emCima = 12)
+        public static FrameworkElement Rotulo(string nome, string explica = null, double emCima = 12)
         {
             var t = new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
             var f = Kit.Fila(t); f.Margin = new Thickness(0, emCima, 0, 6);
@@ -51,7 +51,7 @@ namespace Utilo.Addons.Synth
             return f;
         }
 
-        protected static FrameworkElement Info(string nome, string explica)
+        public static FrameworkElement Info(string nome, string explica)
         {
             var i = Kit.Glifo(Icone.Info, 13); i.Margin = new Thickness(7, 1, 0, 0); i.Background = System.Windows.Media.Brushes.Transparent;
             Cores.Pintar(i, TextBlock.ForegroundProperty, Tokens.TextoFraco);
@@ -59,12 +59,60 @@ namespace Utilo.Addons.Synth
         }
 
         /// <summary>Uma lista suspensa da largura do cartão, com o texto que cabe.</summary>
-        protected static Button Caixa(string dica, System.Action<Suspensa> montar)
+        public static Button Caixa(string dica, System.Action<Suspensa> montar)
         {
             Button b = null;
             b = Kit.Botao("Caixa", new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis }, dica, () => Suspensa.Abrir(b, b.ActualWidth, montar));
             return b;
         }
-        protected static void Escrever(Button caixa, string texto) => ((TextBlock)caixa.Content).Text = texto;
+        public static void Escrever(Button caixa, string texto) => ((TextBlock)caixa.Content).Text = texto;
+    }
+
+    /// <summary>Uma página dentro do cartão de gravar e tocar.</summary>
+    abstract class Pagina : Grid
+    {
+        protected readonly UtiloSynthView V;
+        protected static Preferencias P => SynthSettings.Valor;
+        protected Pagina(UtiloSynthView v) => V = v;
+
+        /// <summary>A lista encosta nas beiradas do cartão, com os mesmos 8 px dos dois lados, e a barra fina flutua nessa folga.</summary>
+        protected static FrameworkElement Lista(params UIElement[] itens)
+        {
+            var pagina = new StackPanel { Margin = new Thickness(Tokens.Respiro) }; foreach (var i in itens) pagina.Children.Add(i);
+            RecorteArredondado.SetEmCima(pagina, true);
+            var r = Peca.Rolagem(pagina); r.Margin = new Thickness(0, 4, 0, 0);
+            return r;
+        }
+    }
+
+    /// <summary>
+    /// Gravar e tocar, em duas abas: o Gravador e o Reprodutor de músicas .mid. As páginas vão até as beiradas do cartão, por isso cada uma tem a
+    /// própria margem.
+    /// </summary>
+    sealed class MusicCard : Card
+    {
+        public const double Lado = 12;
+        readonly Border _abas;
+        readonly Palco _palco = new() { Margin = new Thickness(-Lado, 10, -Lado, -Lado) };
+        readonly Pagina[] _paginas;
+        int _qual;
+
+        public MusicCard(UtiloSynthView v, Pagina gravador, Pagina tocador) : base(v, Icone.Gravar, "Gravar e tocar", out var corpo)
+        {
+            _paginas = new[] { gravador, tocador };
+            _abas = Peca.Partes<int>("Musica", 2, Ir, (0, "Gravador", null), (1, "Reprodutor", null));
+            corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); corpo.RowDefinitions.Add(new RowDefinition());
+            corpo.Children.Add(_abas); corpo.Children.Add(Kit.Em(_palco, 0, 1));
+            _palco.Trocar(_paginas[0], 0); Atualizar();
+        }
+
+        public void Ir(int qual)
+        {
+            if (qual == _qual) return;
+            int lado = System.Math.Sign(qual - _qual); _qual = qual;
+            _palco.Trocar(_paginas[qual], lado); Atualizar();
+        }
+
+        public override void Atualizar() => Peca.Marcar(_abas, _qual);
     }
 }

@@ -17,6 +17,9 @@ namespace Utilo.Addons.Synth
         public double AtrasoMs { get; init; }
         public int Periodo { get; init; }
         public int Taxa { get; init; }
+        public bool Exclusivo { get; init; }
+        /// <summary>O modo exclusivo foi pedido e não valeu, com o motivo.</summary>
+        public string SemExclusivo { get; init; }
         /// <summary>Por que não há som.</summary>
         public string Erro { get; init; }
         /// <summary>O instrumento está abrindo.</summary>
@@ -27,6 +30,8 @@ namespace Utilo.Addons.Synth
         public IReadOnlyList<ArquivoSf2.Timbre> Timbres { get; init; } = Array.Empty<ArquivoSf2.Timbre>();
         public bool TemJanela { get; init; }
         public bool JanelaAberta { get; init; }
+        /// <summary>O que o plugin diz do som que está tocando (nulo: não há plugin aberto).</summary>
+        public SomDoPlugin SomDoPlugin { get; init; }
     }
 
     /// <summary>
@@ -36,19 +41,20 @@ namespace Utilo.Addons.Synth
     sealed class SynthEngine
     {
         readonly Serie _linha = new();
-        readonly FilaMidi _teclas = new();
+        readonly FilaMidi _teclas = new(), _doArquivo = new();
         readonly byte[] _apertadas = new byte[128];
         MMDeviceEnumerator _en; MMDeviceNotificationClient _avisos;
-        LinhaDeSom _saida; Saida _saidaDe; int _saidaBloco;
+        LinhaDeSom _saida; Saida _saidaDe; int _saidaBloco; bool _saidaSo;
         ArquivoSf2 _sf; Som _som; Instrumento _somDe;
         CancellationTokenSource _abrindo;
-        volatile bool _acordado, _reler; volatile Gravador _gravador; volatile Reprodutor _reprodutor;
+        volatile bool _acordado, _reler; volatile Gravador _gravador; volatile Reprodutor _reprodutor; volatile MidiPlayer _musica;
 
         // o que a pessoa quer, escrito pela interface
-        volatile string _querId, _querNome; volatile int _querBloco = Preferencias.BlocoRapido; volatile Instrumento _querSom = new();
+        volatile string _querId, _querNome; volatile int _querBloco = Preferencias.BlocoRapido; volatile bool _querSo; volatile Instrumento _querSom = new();
         volatile Toque _toque = Toque.Puro; volatile float _volume = 0.8f;
 
         public MidiInputService Midi { get; }
+        public MidiOutputService Pianos { get; } = new();
         public EstadoDoSom Estado { get; private set; } = new();
         /// <summary>O estado mudou (linha de fundo).</summary>
         public event Action Mudou;
@@ -62,6 +68,8 @@ namespace Utilo.Addons.Synth
         /// <summary>A força com que a tecla está apertada agora, no teclado MIDI ou na tela (zero: solta).</summary>
         public int Apertada(int tecla) => _apertadas[tecla];
         public Reprodutor Reprodutor => _reprodutor;
+        /// <summary>A música .mid que está no Reprodutor (tocando ou pausada).</summary>
+        public MidiPlayer Musica => _musica;
         public bool Gravando => _gravador != null;
         public double SegundosGravados => _gravador?.Segundos ?? 0;
         public int Falhas => _saida?.Falhas ?? 0;
@@ -81,19 +89,20 @@ namespace Utilo.Addons.Synth
         /// <summary>Tudo de uma vez, sem abrir nada ainda.</summary>
         public void Preparar(Preferencias p, bool simples)
         {
-            _querId = p.SaidaId; _querNome = p.SaidaNome; _querBloco = p.Bloco; Volume(p.Volume); Modo(p, simples, false);
+            _querId = p.SaidaId; _querNome = p.SaidaNome; _querBloco = p.Bloco; _querSo = !simples && p.Exclusivo; Volume(p.Volume); Modo(p, simples, false);
         }
 
         /// <summary>No Modo Simples o instrumento é o piano e a tecla vale como ela é; o que foi escolhido no avançado fica guardado.</summary>
         public void Modo(Preferencias p, bool simples, bool confere = true)
         {
-            _querSom = simples ? new Instrumento() : p.Instrumento.Copia();
+            _querSom = simples ? new Instrumento() : p.Instrumento.Copia(); _querSo = !simples && p.Exclusivo;
             Ajustar(simples ? Toque.Puro : new Toque(p.Curva, p.Pedal, p.Tom));
             if (confere) _linha.Por(Conferir);
         }
 
         public void EscolherSaida(string id, string nome) { _querId = id; _querNome = nome; _linha.Por(Conferir); }
         public void Bloco(int n) { _querBloco = n; _linha.Por(Conferir); }
+        public void Exclusivo(bool sim) { _querSo = sim; _linha.Por(Conferir); }
         /// <summary>Na barra, metade do caminho é metade do volume que se ouve, não da onda.</summary>
         public void Volume(double v) { _volume = (float)(v * v); if (_saida is { } s) s.Volume = _volume; }
         public void Ajustar(Toque t) { _toque = t; if (_saida is { } s) s.Toque = t; }
@@ -105,16 +114,23 @@ namespace Utilo.Addons.Synth
         public void Acordar(string midiId, string midiNome)
         {
             _acordado = true; _reler = true;
-            Midi.Ligar(midiId, midiNome);
+            Midi.Ligar(midiId, midiNome); Pianos.Reler();
             _linha.Por(Conferir);
         }
 
-        /// <summary>A janela sumiu. Gravando, tudo continua até a gravação parar.</summary>
+        /// <summary>A janela sumiu. Gravando ou com uma música tocando, tudo continua até acabar.</summary>
         public void Dormir()
         {
             _acordado = false;
             PararDeOuvir();
-            if (Gravando) return;
+            if (_musica is { Tocando: false }) PararMusica();
+            Adormecer();
+        }
+
+        /// <summary>Solta tudo, se a janela está escondida e nada mais precisa do som.</summary>
+        void Adormecer()
+        {
+            if (_acordado || _gravador != null || _musica != null) return;
             Midi.Desligar();
             _linha.Por(Conferir);
         }
@@ -122,7 +138,7 @@ namespace Utilo.Addons.Synth
         /// <summary>A extensão vai parar: guarda a gravação em andamento e solta tudo antes de voltar.</summary>
         public void Encerrar()
         {
-            _acordado = false; PararDeOuvir();
+            _acordado = false; PararDeOuvir(); PararMusica();
             var t = PararDeGravar();
             Midi.Desligar();
             _linha.Por(Conferir).Wait(8000);
@@ -130,11 +146,14 @@ namespace Utilo.Addons.Synth
         }
 
         /// <summary>Um aparelho entrou ou saiu do PC.</summary>
-        public void Reler() { Midi.Reler(); }
+        public void Reler() { Midi.Reler(); Pianos.Reler(); }
 
         public void MostrarPlugin(bool porCima) => (_som as VstVoice)?.MostrarJanela(porCima);
         public void EsconderPlugin() => (_som as VstVoice)?.FecharJanela();
         public void GuardarPlugin() => (_som as VstVoice)?.Guardar();
+        /// <summary>Um dos programas que o plugin tem.</summary>
+        public void ProgramaDoPlugin(int qual) => (_som as VstVoice)?.IrPara(qual);
+        public void TrocarSomDoPlugin(SomInstalado s) => (_som as VstVoice)?.OutroSom(s);
 
         // ---------------- gravar e ouvir ----------------
 
@@ -153,7 +172,7 @@ namespace Utilo.Addons.Synth
             var g = _gravador;
             if (g == null) return Task.FromResult<Gravacao>(null);
             _gravador = null; if (_saida is { } s) s.Gravador = null;
-            if (!_acordado) { Midi.Desligar(); _linha.Por(Conferir); }
+            Adormecer();
             return Task.Run(g.Fechar);
         }
 
@@ -177,6 +196,43 @@ namespace Utilo.Addons.Synth
 
         public void PararDeOuvir() { if (_saida is { } s) s.Reprodutor = null; _reprodutor?.Dispose(); _reprodutor = null; }
 
+        // ---------------- músicas .mid ----------------
+
+        /// <summary>Lê e começa a tocar um .mid. O que houver de errado vira <see cref="SemSom"/>, com o texto para a pessoa.</summary>
+        public async Task<MidiPlayer> TocarMusica(string arquivo, Destino onde, PortaMidi piano, double de = 0)
+        {
+            PararMusica(); PararDeOuvir();
+            if (onde != Destino.Pc && piano == null) throw new SemSom("Nenhum piano ligado pela USB. Escolha Som no PC, ou ligue o cabo.");
+            if (onde != Destino.Piano && _saida == null) throw new SemSom("Nenhuma saída de som aberta.");
+            long vez = Interlocked.Increment(ref _pedidos);
+            var (m, porta) = await Task.Run(() =>
+            {
+                Musica lida;
+                try { lida = MidiFile.Abrir(arquivo); }
+                catch (Exception ex) when (ex is System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException) { throw new SemSom("Esta música não está mais no PC."); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException) { Falha.Registrar(ex); throw new SemSom("Este arquivo não é um MIDI (.mid) que dê para tocar."); }
+                if (!lida.TemNotas) throw new SemSom("Este arquivo MIDI não tem nenhuma nota.");
+                var p = onde == Destino.Pc ? null : Pianos.Abrir(piano);
+                if (onde != Destino.Pc && p == null) throw new SemSom($"{piano.Nome} não abriu para tocar. Outro programa pode estar usando a saída dele.");
+                return (lida, p);
+            }).ConfigureAwait(false);
+            // a pessoa já pediu outra, parou ou fechou a janela
+            if (vez != Interlocked.Read(ref _pedidos) || !_acordado) { porta?.Dispose(); return null; }
+            var r = new MidiPlayer(m, arquivo, onde, _doArquivo.Por, porta);
+            if (de > 0) r.Ir(de);
+            _musica = r;
+            return r;
+        }
+        long _pedidos;
+
+        public void PararMusica()
+        {
+            Interlocked.Increment(ref _pedidos);
+            var m = _musica; _musica = null;
+            m?.Dispose();
+            if (m != null) Adormecer();
+        }
+
         // ---------------- linha de fundo ----------------
 
         void Mudar(Func<EstadoDoSom, EstadoDoSom> f) { lock (_linha) Estado = f(Estado); Mudou?.Invoke(); }
@@ -184,7 +240,7 @@ namespace Utilo.Addons.Synth
         /// <summary>Deixa o que está aberto igual ao que a pessoa quer.</summary>
         void Conferir()
         {
-            if (!_acordado && _gravador == null) { FecharTudo(); return; }
+            if (!_acordado && _gravador == null && _musica == null) { FecharTudo(); return; }
             Vigiar();
             if (_reler || Estado.Saidas.Count == 0) { _reler = false; var l = OutputDevices.Listar(_en); Mudar(e => e with { Saidas = l }); }
             ConferirSaida();
@@ -217,10 +273,10 @@ namespace Utilo.Addons.Synth
                 Mudar(e => e with { Atual = null, AtrasoMs = 0, Taxa = 0, Erro = "Nenhuma saída de som ligada ao PC." });
                 return;
             }
-            if (_saida != null && _saidaDe.Id == quer.Id && _saidaBloco == _querBloco) return;
+            if (_saida != null && _saidaDe.Id == quer.Id && _saidaBloco == _querBloco && _saidaSo == _querSo) return;
 
             FecharSaida();
-            var l = new LinhaDeSom(quer.Id, quer.Bluetooth, _querBloco, _teclas) { Volume = _volume, Toque = _toque };
+            var l = new LinhaDeSom(quer.Id, quer.Bluetooth, _querBloco, _querSo, _teclas, _doArquivo) { Volume = _volume, Toque = _toque };
             if (!l.Abrir())
             {
                 var ex = l.Erro; l.Dispose();
@@ -230,11 +286,11 @@ namespace Utilo.Addons.Synth
                 return;
             }
             l.Caiu += () => { if (_saida == l) _linha.Por(() => { if (_saida != l) return; FecharSaida(); _reler = true; Conferir(); }); };
-            _saida = l; _saidaDe = quer; _saidaBloco = _querBloco;
-            Shell.Log($"som: {quer.Nome}, {l.Taxa} Hz, bloco de {l.Periodo}, {l.AtrasoMs:0.0} ms");
+            _saida = l; _saidaDe = quer; _saidaBloco = _querBloco; _saidaSo = _querSo;
+            Shell.Log($"som: {quer.Nome}, {l.Taxa} Hz, bloco de {l.Periodo}, {l.AtrasoMs:0.0} ms{(l.Exclusivo ? ", exclusivo" : "")}");
             if (_gravador is { } g) { if (g.Taxa == l.Taxa) l.Gravador = g; else Interromper("A saída de som mudou, e a gravação foi guardada."); }
             if (_som != null && _som.Taxa == l.Taxa) l.Som = _som;
-            Mudar(e => e with { Atual = quer, AtrasoMs = l.AtrasoMs, Periodo = l.Periodo, Taxa = l.Taxa, Erro = null });
+            Mudar(e => e with { Atual = quer, AtrasoMs = l.AtrasoMs, Periodo = l.Periodo, Taxa = l.Taxa, Exclusivo = l.Exclusivo, SemExclusivo = l.SemExclusivo, Erro = null });
         }
 
         void FecharSaida()
@@ -288,7 +344,8 @@ namespace Utilo.Addons.Synth
                     if (fim.IsCancellationRequested || _saida == null) { v.Dispose(); return; }
                     _abrindo = null; _sf = null;
                     v.Caiu += () => _linha.Por(() => { if (_som == v) { Shell.Log("vst: " + v.Nome + " fechou sozinho"); Reserva("O plugin fechou sozinho. O Utilo Synth continua com o piano."); } });
-                    v.MudouJanela += () => Mudar(e => e with { TemJanela = v.TemJanela, JanelaAberta = v.JanelaAberta });
+                    v.MudouJanela += () => { if (_som == v) Mudar(e => e with { TemJanela = v.TemJanela, JanelaAberta = v.JanelaAberta }); };
+                    v.MudouSom += () => { if (_som == v) Mudar(e => e with { SomDoPlugin = v.EmUso }); };
                     Trocar(v, v, false);
                 }).ConfigureAwait(false);
             }
@@ -315,7 +372,7 @@ namespace Utilo.Addons.Synth
             var velho = _som; _som = novo;
             if (_saida is { } s) { s.Som = novo; if (velho != null) s.Largar(velho); }
             velho?.Dispose();
-            Mudar(e => e with { Abrindo = novo == null && _abrindo != null, TemJanela = v?.TemJanela == true, JanelaAberta = false, Timbres = comTimbres ? _sf.Timbres : Array.Empty<ArquivoSf2.Timbre>() });
+            Mudar(e => e with { Abrindo = novo == null && _abrindo != null, TemJanela = v?.TemJanela == true, JanelaAberta = false, SomDoPlugin = v?.EmUso, Timbres = comTimbres ? _sf.Timbres : Array.Empty<ArquivoSf2.Timbre>() });
         }
     }
 }

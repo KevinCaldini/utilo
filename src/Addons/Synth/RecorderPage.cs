@@ -16,7 +16,7 @@ namespace Utilo.Addons.Synth
     /// Gravador: um clique começa, outro para. Cada gravação leva o som e as teclas e fica guardada na lista, para ouvir, salvar em WAV, MP3 ou
     /// MIDI, ou apagar.
     /// </summary>
-    sealed class RecorderCard : Card
+    sealed class RecorderPage : Pagina
     {
         const int PorVez = 30;
         static readonly Color Vermelho = Color.FromRgb(0xE8, 0x48, 0x3F);
@@ -28,7 +28,7 @@ namespace Utilo.Addons.Synth
         Linha _tocando;
         int _mostra = PorVez; bool _parando;
 
-        public RecorderCard(UtiloSynthView v) : base(v, Icone.Gravar, "Gravador", out var corpo)
+        public RecorderPage(UtiloSynthView v) : base(v)
         {
             // o círculo vermelho vira um quadrado enquanto grava
             _ponto = Cores.Pintar(new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11) }, BackgroundProperty, Vermelho);
@@ -36,15 +36,12 @@ namespace Utilo.Addons.Synth
             _tempo = Kit.Fixos(new TextBlock { Text = "0:00", FontSize = 26, FontWeight = FontWeights.SemiBold });
             _frase = Peca.Fraco();
             var textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Children = { _tempo, _frase } };
-            var topo = Kit.Colunas("Auto", "*"); topo.Children.Add(_gravar); topo.Children.Add(Kit.Em(textos, 1));
+            var topo = Kit.Colunas("Auto", "*"); topo.Margin = new Thickness(MusicCard.Lado, 0, MusicCard.Lado, 0); topo.Children.Add(_gravar); topo.Children.Add(Kit.Em(textos, 1));
 
             _vazio = Peca.Fraco("As gravações aparecem aqui."); _vazio.HorizontalAlignment = HorizontalAlignment.Center; _vazio.VerticalAlignment = VerticalAlignment.Center;
             _mais = Peca.Botao("BotaoLargo", "Mostrar mais", null, () => { _mostra += PorVez; Montar(); });
-            // a lista encosta nas beiradas do cartão, com os mesmos 8 px dos dois lados, e a barra fina flutua nessa folga
-            var pagina = new StackPanel { Margin = new Thickness(Tokens.Respiro), Children = { _linhas, _mais } }; RecorteArredondado.SetEmCima(pagina, true);
-            var rolagem = Peca.Rolagem(pagina); rolagem.Margin = new Thickness(-12, 4, -12, -12);
-            corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); corpo.RowDefinitions.Add(new RowDefinition());
-            corpo.Children.Add(topo); corpo.Children.Add(Kit.Em(_vazio, 0, 1)); corpo.Children.Add(Kit.Em(rolagem, 0, 1));
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition());
+            Children.Add(topo); Children.Add(Kit.Em(_vazio, 0, 1)); Children.Add(Kit.Em(Lista(_linhas, _mais), 0, 1));
         }
 
         // ---------------- gravar ----------------
@@ -84,7 +81,7 @@ namespace Utilo.Addons.Synth
 
         public void Escondendo() { _tocando = null; foreach (Linha l in _linhas.Children) l.Fechar(); }
 
-        public override void Atualizar()
+        public void Atualizar()
         {
             bool grava = V.Motor.Gravando;
             _ponto.CornerRadius = new CornerRadius(grava ? 4 : 11); _ponto.Width = _ponto.Height = grava ? 18 : 22;
@@ -114,7 +111,7 @@ namespace Utilo.Addons.Synth
             _mais.Visibility = Peca.Se(_lista.Count > _mostra); _vazio.Visibility = Peca.Se(_lista.Count == 0);
         }
 
-        void PararDeOuvir()
+        public void PararDeOuvir()
         {
             V.Motor.PararDeOuvir();
             _tocando?.Fechar(); _tocando = null;
@@ -124,7 +121,7 @@ namespace Utilo.Addons.Synth
         void Ouvir(Linha l)
         {
             if (_tocando == l) { PararDeOuvir(); return; }
-            PararDeOuvir();
+            PararDeOuvir(); V.Motor.PararMusica();
             if (V.Motor.Gravando) { V.Dizer("Pare de gravar para ouvir.", true); return; }
             if (!File.Exists(l.G.Wav)) { V.Dizer("O arquivo desta gravação não está mais no PC.", true); Tirar(l.G); return; }
             if (V.Motor.Ouvir(l.G) == null) { V.Dizer("Nenhuma saída de som aberta.", true); return; }
@@ -167,17 +164,19 @@ namespace Utilo.Addons.Synth
             readonly Button _ouvir;
             readonly TextBlock _dura;
             readonly BarraDeTempo _barra = new() { Margin = new Thickness(4, 4, 8, 2), Visibility = Visibility.Collapsed };
-            readonly RecorderCard _c;
+            readonly RecorderPage _c;
 
-            public Linha(RecorderCard c, Gravacao g)
+            public Linha(RecorderPage c, Gravacao g)
             {
                 _c = c; G = g; Focusable = false; Kit.Estilo(this, "LinhaGravacao");
                 _ouvir = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Tocar, 13), "Ouvir", () => c.Ouvir(this)); _ouvir.Margin = new Thickness(-6, 0, 8, 0);
                 var nome = new TextBlock { Text = Quando(g.Quando), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
                 _dura = Kit.Fixos(Peca.Fraco(Kit.Relogio(g.Segundos))); _dura.VerticalAlignment = VerticalAlignment.Center; _dura.Margin = new Thickness(8, 0, 6, 0);
                 Button salvar = null; salvar = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Salvar, 13), "Salvar em WAV, MP3 ou MIDI", () => c.Salvar(salvar, g));
-                var t = Kit.Colunas("Auto", "*", "Auto", "Auto", "Auto");
-                int i = 0; foreach (var el in new UIElement[] { _ouvir, nome, _dura, salvar, Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Apagar", () => c.Apagar(this)) }) t.Children.Add(Kit.Em(el, i++));
+                // as teclas gravadas voltam para o teclado, que toca sozinho
+                var piano = Kit.Botao("BotaoIcone", Kit.Glifo("\uE765", 13), "Tocar no piano ligado pela USB", () => c.V.TocarNoPiano(g)); piano.Visibility = Peca.Se(g.TemMid);
+                var t = Kit.Colunas("Auto", "*", "Auto", "Auto", "Auto", "Auto");
+                int i = 0; foreach (var el in new UIElement[] { _ouvir, nome, _dura, piano, salvar, Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Apagar", () => c.Apagar(this)) }) t.Children.Add(Kit.Em(el, i++));
                 _barra.Ir += s => _c.V.Motor.Reprodutor?.Ir(s);
                 Content = new StackPanel { Children = { t, _barra } };
             }

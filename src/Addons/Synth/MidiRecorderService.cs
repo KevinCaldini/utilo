@@ -14,7 +14,8 @@ namespace Utilo.Addons.Synth
     sealed record Gravacao(string Wav, DateTime Quando, double Segundos)
     {
         public string Mid => Path.ChangeExtension(Wav, ".mid");
-        public bool TemMid => File.Exists(Mid);
+        /// <summary>Lido na linha de fundo, junto com o arquivo de som.</summary>
+        public bool TemMid { get; } = File.Exists(Path.ChangeExtension(Wav, ".mid"));
         public string Nome => Path.GetFileNameWithoutExtension(Wav);
     }
 

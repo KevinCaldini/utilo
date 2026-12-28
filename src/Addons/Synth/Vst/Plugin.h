@@ -1,6 +1,7 @@
 // Um instrumento VST3 aberto: o som, os controles e a janela dele.
 #pragma once
 #include "Modulo.h"
+#include "Sons.h"
 #include "Troca.h"
 
 /// O que o plugin pergunta ao programa em que está: o nome, e mensagens vazias para as duas metades dele conversarem.
@@ -19,10 +20,10 @@ public:
     }
 };
 
-class Plugin : public IComponentHandler, public IPlugFrame {
+class Plugin : public IComponentHandler, public IComponentHandler2, public IUnitHandler, public IPlugFrame {
 public:
     /// Mensagens que o plugin manda à linha da tela.
-    static const UINT WM_REFAZER = WM_APP + 1, WM_MAPA = WM_APP + 2;
+    static const UINT WM_REFAZER = WM_APP + 1, WM_MAPA = WM_APP + 2, WM_CONTAR = WM_APP + 3, WM_PROGRAMAS = WM_APP + 4;
 
     explicit Plugin(HWND ordens) : tela(ordens) {}
     virtual ~Plugin() {}
@@ -37,6 +38,13 @@ public:
     std::vector<char> Guardar();
     void Devolver(const std::vector<char>& d);
 
+    /// Diz ao Utilo os programas que o plugin tem (nada, quando ele não tem ou não lhes dá nome).
+    void LerProgramas();
+    /// Diz ao Utilo que som está em uso, se mudou desde a última vez. Volta com o quanto a pergunta demorou, em ms.
+    double Contar();
+    void Programa(int qual);
+    void OutroSom(const std::string& arquivo, const std::string& versao, const std::string& nome);
+
     void Mostrar(bool sim, bool porCima);
     bool Mostrando() const { return janela != nullptr; }
     bool TemJanela() const { return (bool)controle; }
@@ -44,7 +52,7 @@ public:
     // ---- linha do áudio ----
     void Tocar(Troca& t);
 
-    // ---- IComponentHandler e IPlugFrame ----
+    // ---- IComponentHandler, IComponentHandler2, IUnitHandler e IPlugFrame ----
     tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override;
     uint32 PLUGIN_API addRef() override { return 1; }
     uint32 PLUGIN_API release() override { return 1; }
@@ -52,6 +60,12 @@ public:
     tresult PLUGIN_API performEdit(ParamID id, ParamValue v) override { praOSom.Por(id, v); return kResultOk; }
     tresult PLUGIN_API endEdit(ParamID) override { return kResultOk; }
     tresult PLUGIN_API restartComponent(int32 o) override;
+    tresult PLUGIN_API setDirty(TBool) override { PostMessageW(tela, WM_CONTAR, 0, 0); return kResultOk; }
+    tresult PLUGIN_API requestOpenEditor(FIDString) override { return kNotImplemented; }
+    tresult PLUGIN_API startGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API finishGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API notifyUnitSelection(UnitID) override { PostMessageW(tela, WM_CONTAR, 0, 0); return kResultOk; }
+    tresult PLUGIN_API notifyProgramListChange(ProgramListID, int32) override { PostMessageW(tela, WM_PROGRAMAS, 0, 0); return kResultOk; }
     tresult PLUGIN_API resizeView(IPlugView* v, ViewRect* r) override;
 
 private:
@@ -79,6 +93,11 @@ private:
     void Midi(uint32 m);
     void Nota(int n, float forca);
     void Controlar(int qual, double v);
+
+    // o que já foi contado ao Utilo
+    ParamID programa = kNoParamId; int32 programas = 0, programaDito = -1;
+    std::vector<ParamID> ajustes;
+    bool contaOSom = false, perguntar = true; SomDoPlugin somDito; std::string ajustesDitos;
 
     // a janela do próprio plugin
     HWND janela = nullptr;

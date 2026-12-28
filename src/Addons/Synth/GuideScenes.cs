@@ -107,7 +107,7 @@ namespace Utilo.Addons.Synth
             Bloco(20, 12, 70, 24, Caixa, 8, Bordas.Cartao), Letra("SoundFont", 29, 16, 10.5), Bloco(96, 12, 84, 24, Tokens.Acento, 8), Letra("Plugin VST3", 108, 16, 10.5, Colors.Black),
             Bloco(208, 46, 26, 26, Caixa, 8, Bordas.Escolhida), Glifo(Icone.Recarregar, 214, 52, 13), Ponteiro(225, 62));
 
-        public static FrameworkElement Escolher() => Com(Lista(20, 10, 220, "Splice INSTRUMENT"),
-            Bloco(20, 46, 130, 28, Caixa, 8, Bordas.Cartao), Letra("Abrir a tela do plugin", 31, 53, 10.5), Piano(160, 44, 8, 10, 34, 1, 3, 5));
+        public static FrameworkElement Escolher() => Com(Lista(20, 12, 184, "Splice INSTRUMENT"),
+            Bloco(212, 12, 28, 26, Caixa, 8, Bordas.Escolhida), Glifo(Icone.Soltar, 219, 18, 13), Bloco(20, 48, 130, 26, Caixa, 8, Bordas.Cartao), Letra("Soft Piano", 31, 54, 10.5), Piano(160, 48, 8, 10, 34, 1, 3, 5));
     }
 }

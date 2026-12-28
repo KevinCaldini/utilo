@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 namespace Utilo.Addons.Synth
 {
     /// <summary>
-    /// As entradas MIDI do Windows (winmm). É uma lista à parte da de som: só entra nela quem tem porta MIDI, então microfone, webcam e fone
-    /// nunca aparecem aqui.
+    /// As entradas e as saídas MIDI do Windows (winmm). São listas à parte das de som: só entra nelas quem tem porta MIDI, então microfone,
+    /// webcam e fone nunca aparecem aqui.
     /// </summary>
     static unsafe class MidiNative
     {
@@ -47,6 +47,30 @@ namespace Utilo.Addons.Synth
 
         public static void Fechar(nint h) { midiInStop(h); midiInReset(h); midiInClose(h); }
 
+        // ---------------- saídas ----------------
+
+        public static uint QuantasSaidas() => midiOutGetNumDevs();
+
+        /// <summary>O nome de uma saída que é um aparelho de verdade. Nulo no sintetizador do próprio Windows, que é só um programa.</summary>
+        public static string NomeDaSaida(uint i)
+        {
+            MIDIOUTCAPSW c = default;
+            if (midiOutGetDevCapsW((nint)i, &c, (uint)sizeof(MIDIOUTCAPSW)) != 0 || c.wTechnology is 5 /*MOD_MAPPER*/ or 7 /*MOD_SWSYNTH*/) return null;
+            return new string(c.szPname).Trim();
+        }
+
+        public static string EnderecoDaSaida(uint i)
+        {
+            uint bytes = 0;
+            if (midiOutMessage((nint)i, 0x80D, (nint)(&bytes), 0) != 0 || bytes < 4 || bytes > 4096) return null;
+            var b = new char[bytes / 2 + 1];
+            fixed (char* p = b) return midiOutMessage((nint)i, 0x80C, (nint)p, (nint)bytes) == 0 ? new string(p) : null;
+        }
+
+        public static uint AbrirSaida(uint i, out nint h) { nint x = 0; uint r = midiOutOpen(&x, i, 0, 0, 0); h = x; return r; }
+        public static uint Mandar(nint h, uint m) => midiOutShortMsg(h, m);
+        public static void FecharSaida(nint h) { midiOutReset(h); midiOutClose(h); }
+
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
         static void Aviso(nint h, uint oque, nint dono, nint p1, nint p2)
         {
@@ -56,6 +80,16 @@ namespace Utilo.Addons.Synth
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         struct MIDIINCAPSW { public ushort wMid, wPid; public uint vDriverVersion; public fixed char szPname[32]; public uint dwSupport; }
 
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        struct MIDIOUTCAPSW { public ushort wMid, wPid; public uint vDriverVersion; public fixed char szPname[32]; public ushort wTechnology, wVoices, wNotes, wChannelMask; public uint dwSupport; }
+
+        [DllImport("winmm.dll")] static extern uint midiOutGetNumDevs();
+        [DllImport("winmm.dll")] static extern uint midiOutGetDevCapsW(nint i, MIDIOUTCAPSW* c, uint n);
+        [DllImport("winmm.dll")] static extern uint midiOutMessage(nint h, uint m, nint a, nint b);
+        [DllImport("winmm.dll")] static extern uint midiOutOpen(nint* h, uint i, nint aviso, nint dono, uint opcoes);
+        [DllImport("winmm.dll")] static extern uint midiOutShortMsg(nint h, uint m);
+        [DllImport("winmm.dll")] static extern uint midiOutReset(nint h);
+        [DllImport("winmm.dll")] static extern uint midiOutClose(nint h);
         [DllImport("winmm.dll")] static extern uint midiInGetNumDevs();
         [DllImport("winmm.dll")] static extern uint midiInGetDevCapsW(nint i, MIDIINCAPSW* c, uint n);
         [DllImport("winmm.dll")] static extern uint midiInMessage(nint h, uint m, nint a, nint b);

@@ -5,8 +5,33 @@ using System.Threading;
 
 namespace Utilo.Addons.Synth
 {
-    /// <summary>Uma porta de entrada MIDI ligada agora.</summary>
-    sealed record Teclado(string Id, string Nome);
+    /// <summary>Uma porta MIDI ligada agora, de entrada ou de saída. O Id é do aparelho físico: o teclado tem o mesmo nas duas listas.</summary>
+    sealed record PortaMidi(string Id, string Modelo, bool TemSerie, string Nome)
+    {
+        /// <summary>Lê uma das listas do Windows, na ordem dele (linha de fundo). "Índices" diz o número de cada uma agora, que não vale depois.</summary>
+        public static List<PortaMidi> Ler(uint n, Func<uint, string> nome, Func<uint, string> endereco, out List<uint> indices)
+        {
+            var nomes = new List<string>(); indices = new List<uint>(); var r = new List<PortaMidi>();
+            for (uint i = 0; i < n; i++) if (nome(i) is { Length: > 0 } x) { nomes.Add(x); indices.Add(i); }
+            var limpos = DeviceIdentity.NomesLimpos(nomes);
+            for (int i = 0; i < nomes.Count; i++)
+            {
+                var q = DeviceIdentity.De(endereco(indices[i]), limpos[i]);
+                // um aparelho com várias portas tem a mesma chave em todas: a ordem delas dentro dele as separa
+                string id = q.Chave; for (int k = 2; r.Any(x => x.Id == id); k++) id = q.Chave + "#" + k;
+                r.Add(new PortaMidi(id, q.Modelo + id[q.Chave.Length..], q.TemSerie, limpos[i]));
+            }
+            return r;
+        }
+
+        /// <summary>A que a pessoa escolheu: a mesma; ou, em outra porta USB, a única do mesmo modelo; ou a do mesmo nome.</summary>
+        public static int Achar(List<PortaMidi> l, string id, string nome)
+        {
+            int i = id == null ? -1 : l.FindIndex(x => x.Id == id);
+            if (i < 0 && id != null && l.Count(x => id.StartsWith(x.Modelo + "\\", StringComparison.Ordinal)) == 1) i = l.FindIndex(x => id.StartsWith(x.Modelo + "\\", StringComparison.Ordinal));
+            return i < 0 && nome != null ? l.FindIndex(x => x.Nome == nome) : i;
+        }
+    }
 
     enum SituacaoMidi { Desligado, Procurando, Nenhum, Pronto, EmUso, Falhou }
 
@@ -27,9 +52,9 @@ namespace Utilo.Addons.Synth
         public MidiInputService(Action<uint> chegou) => _chegou = chegou;
 
         /// <summary>Os teclados ligados agora, na ordem do Windows.</summary>
-        public IReadOnlyList<Teclado> Lista { get; private set; } = Array.Empty<Teclado>();
+        public IReadOnlyList<PortaMidi> Lista { get; private set; } = Array.Empty<PortaMidi>();
         /// <summary>O que está em uso (ou o que não abriu, com o motivo em <see cref="Situacao"/>).</summary>
-        public Teclado Atual { get; private set; }
+        public PortaMidi Atual { get; private set; }
         public SituacaoMidi Situacao { get; private set; }
         /// <summary>Quando chegou a última tecla (para a luz do cartão).</summary>
         public long Ultima => Volatile.Read(ref _ultima);
@@ -48,23 +73,10 @@ namespace Utilo.Addons.Synth
         void Conferir()
         {
             if (!_ligado) return;
-            uint n = MidiNative.Quantos();
-            var lista = new List<Teclado>(); var indices = new List<uint>();
-            for (uint i = 0; i < n; i++)
-            {
-                if (MidiNative.Nome(i) is not { Length: > 0 } nome) continue;
-                // um aparelho com várias portas tem o mesmo endereço em todas: o nome as separa
-                string id = MidiNative.Endereco(i) + "|" + nome, mostra = nome;
-                for (int k = 2; lista.Any(x => x.Id == id); k++) id = id.TrimEnd('#') + "#";
-                for (int k = 2; lista.Any(x => x.Nome == mostra); k++) mostra = $"{nome} ({k})";
-                lista.Add(new Teclado(id, mostra)); indices.Add(i);
-            }
+            var lista = PortaMidi.Ler(MidiNative.Quantos(), MidiNative.Nome, MidiNative.Endereco, out var indices);
             Lista = lista;
 
-            string quero = _quero, queroNome = _queroNome;
-            int qual = quero == null ? -1 : lista.FindIndex(x => x.Id == quero);
-            // ligado em outra porta USB o endereço muda, e o nome não
-            if (qual < 0 && queroNome != null) qual = lista.FindIndex(x => x.Nome == queroNome);
+            int qual = PortaMidi.Achar(lista, _quero, _queroNome);
             // sem o escolhido por perto, continua no que já está tocando; senão, o primeiro
             if (qual < 0 && _aberto != null) qual = lista.FindIndex(x => x.Id == _aberto);
             if (qual < 0 && lista.Count > 0) qual = 0;

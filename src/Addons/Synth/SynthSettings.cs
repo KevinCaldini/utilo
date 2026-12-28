@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -31,21 +32,31 @@ namespace Utilo.Addons.Synth
     /// <summary>O que fica guardado entre uma abertura e outra.</summary>
     sealed class Preferencias
     {
-        public const int VersaoAtual = 1;
+        public const int VersaoAtual = 2;
         /// <summary>Os tamanhos do bloco de som, em amostras. Quanto menor, mais rápido o som sai depois da tecla.</summary>
-        public static readonly int[] Blocos = { 64, 128, 256, 512 };
+        public static readonly int[] Blocos = { 32, 64, 128, 256, 512 };
         public const int BlocoRapido = 128, BlocoFolgado = 512, MaximoDeTom = 24;
 
         public int Versao { get; set; } = VersaoAtual;
         public bool Avancado { get; set; }
-        /// <summary>O teclado escolhido: o endereço dele no Windows e o nome, para achar de novo em outra porta. Nulo: o primeiro que aparecer.</summary>
+        /// <summary>O teclado escolhido: a chave do aparelho (<see cref="Identidade"/>) e o nome. Nulo: o primeiro que aparecer.</summary>
         public string MidiId { get; set; }
         public string MidiNome { get; set; }
+        /// <summary>O teclado que toca as músicas do Reprodutor. Nulo: o mesmo da entrada.</summary>
+        public string PianoId { get; set; }
+        public string PianoNome { get; set; }
+        /// <summary>Os nomes que a pessoa deu aos teclados, presos ao aparelho e não à porta.</summary>
+        public List<Apelido> Apelidos { get; set; } = new();
+        public Destino Destino { get; set; }
+        /// <summary>A pasta de músicas .mid que o Reprodutor lista.</summary>
+        public string PastaDeMusicas { get; set; }
         /// <summary>A saída de som. Nulo: a padrão do Windows, seja qual for.</summary>
         public string SaidaId { get; set; }
         public string SaidaNome { get; set; }
         public double Volume { get; set; } = 0.8;
         public int Bloco { get; set; } = BlocoRapido;
+        /// <summary>A saída só para o Utilo Synth enquanto ele está aberto: o caminho mais curto até o aparelho.</summary>
+        public bool Exclusivo { get; set; }
         public Instrumento Instrumento { get; set; } = new();
         /// <summary>O último escolhido em cada origem: trocar de aba e voltar não pede para procurar de novo.</summary>
         public Instrumento DoUtilo { get; set; } = new();
@@ -64,7 +75,11 @@ namespace Utilo.Addons.Synth
         /// <summary>Um arquivo mexido à mão ou de outra versão nunca deixa um valor que a tela não conhece.</summary>
         public void Conferir()
         {
+            // até a versão 1 a chave do teclado era o endereço inteiro da porta: o nome, que continua, acha o mesmo teclado
+            if (Versao < 2) MidiId = null;
             Versao = VersaoAtual;
+            Apelidos = (Apelidos ?? new()).Where(a => a?.Chave != null && !string.IsNullOrWhiteSpace(a.Texto)).ToList();
+            if (!Enum.IsDefined(Destino)) Destino = Destino.Pc;
             if (!Blocos.Contains(Bloco)) Bloco = BlocoRapido;
             Volume = double.IsFinite(Volume) ? Math.Clamp(Volume, 0, 1) : 0.8;
             Tom = Math.Clamp(Tom, -MaximoDeTom, MaximoDeTom);

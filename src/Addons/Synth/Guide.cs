@@ -50,7 +50,7 @@ namespace Utilo.Addons.Synth
             new("Confira a luz", "Toque uma tecla: a luz verde de Entrada (MIDI) acende. Com mais de um teclado, escolha na lista.", GuideScenes.Luz()),
             new("Escolha onde ouvir", "Em Saída (Áudio), escolha o fone ou a caixa. Com a Baixa latência, o som sai quase junto com a tecla.", GuideScenes.Ouvir()),
             new("Toque", "O piano já vem pronto. As teclas acendem na tela e também funcionam com o mouse.", GuideScenes.Tocar()),
-            new("Grave e salve", "Um clique no botão vermelho começa, outro para. Depois, salve em WAV, MP3 ou MIDI.", GuideScenes.Gravar()),
+            new("Grave e salve", "Um clique no botão vermelho começa, outro para. Salve em WAV, MP3 ou MIDI. No Reprodutor, as músicas .mid tocam no PC ou no seu piano.", GuideScenes.Gravar()),
             new("Vá além do piano", "O Modo avançado tem outros sons, SoundFonts, plugins VST3, pedal e transposição.", GuideScenes.Avancado()));
 
         public static Guide Splice(Action voltar) => new("Splice INSTRUMENT no Utilo Synth", voltar,
@@ -60,6 +60,6 @@ namespace Utilo.Addons.Synth
             new("Entre na conta", "Abra o Splice INSTRUMENT uma vez pelo menu Iniciar e entre com o mesmo e-mail.", GuideScenes.Entrar()),
             new("Baixe um som", "Na aba Discover, baixe um instrumento. A pasta dos sons fica em Account, Preferences, Content.", GuideScenes.Som()),
             new("Procure aqui", "No Modo avançado, abra Plugin VST3 e clique em Procurar de novo.", GuideScenes.Procurar()),
-            new("Escolha e toque", "Selecione o Splice INSTRUMENT na lista e abra a tela dele para trocar de som.", GuideScenes.Escolher()));
+            new("Escolha e toque", "Selecione o Splice INSTRUMENT na lista. Os sons baixados aparecem logo embaixo, e o botão ao lado abre a tela dele.", GuideScenes.Escolher()));
     }
 }
