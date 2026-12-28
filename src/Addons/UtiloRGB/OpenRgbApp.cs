@@ -44,7 +44,7 @@ namespace Utilo.Addons.Rgb
             var (servico, doServico) = DoServico();
             // o instalado vale mais que o que está aberto: é o que a tarefa e o início do Windows abrem
             var exe = doServico ?? Instalado() ?? rodando;
-            return new(exe, servico, nomes.Contains("OpenRGB"), Outros.Where(o => nomes.Contains(o.Processo)).Select(o => o.Nome).Distinct().ToList(), InicioRapido(), OpenRgbInstaller.TemPawnIo, admin, exe != null && Pedir("ver", exe) == Permissao.Pronta);
+            return new(exe, servico, nomes.Contains("OpenRGB"), Outros.Where(o => nomes.Contains(o.Processo)).Select(o => o.Nome).Distinct().ToList(), InicioRapido(), OpenRgbInstaller.TemPawnIo, admin || servico && nomes.Contains("OpenRGB"), exe != null && Pedir("ver", exe) == Permissao.Pronta);
         }
 
         static (bool Automatico, string Exe) DoServico()
@@ -117,6 +117,14 @@ namespace Utilo.Addons.Rgb
                 using (p)
                     try { if (!ComoAdmin(p.Id)) { p.Kill(); p.WaitForExit(3000); } }
                     catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { Falha.Registrar(ex); }
+        }
+
+        /// <summary>O OpenRGB aberto agora roda como administrador ou como serviço do Windows.</summary>
+        public static bool AlcancaRam()
+        {
+            bool sim = false;
+            foreach (var p in Process.GetProcessesByName("OpenRGB")) using (p) sim |= ComoAdmin(p.Id);
+            return sim;
         }
 
         /// <summary>O processo roda com privilégio de administrador? O Windows não deixar olhar também quer dizer que sim.</summary>

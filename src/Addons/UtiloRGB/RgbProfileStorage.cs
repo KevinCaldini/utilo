@@ -146,6 +146,10 @@ namespace Utilo.Addons.Rgb
         public const int LedsDeInicio = 16;
         /// <summary>Quantos LEDs tem a fita de cada saída ("aparelho|zona"), nas que a pessoa escreveu. Zero também é escolha dela.</summary>
         public Dictionary<string, int> Fitas { get; set; } = [];
+        /// <summary>A memória RAM já apareceu neste PC: se um dia faltar, vale procurar de novo sem ninguém pedir.</summary>
+        public bool ViuRam { get; set; }
+        /// <summary>Já procurou a memória uma vez num PC em que ela nunca apareceu: não procura mais sozinho.</summary>
+        public bool ProcurouRam { get; set; }
         /// <summary>Com um efeito em uso, o Utilo abre também o OpenRGB ao entrar no Windows.</summary>
         public bool AbrirOpenRgb { get; set; }
         public bool Solta { get; set; }

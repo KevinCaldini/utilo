@@ -53,7 +53,7 @@ namespace Utilo.Addons.Rgb
             // como serviço do Windows ele já alcança a memória, e não há o que ligar
             _linhaRam.Visibility = Peca.Se(OpenRgbApp.PodeAutorizar && prog is { Exe: not null, Servico: false }); _ram.IsChecked = prog?.Autorizado == true;
             bool? r = prog?.InicioRapido;
-            _rapida.Text = prog?.Servico == true ? "O OpenRGB já abre com o Windows, como serviço. " + Rapida(r) : Rapida(r);
+            _rapida.Text = prog?.Servico == true ? (prog.PawnIo ? "O OpenRGB já abre com o Windows, como serviço, e alcança a memória RAM sem pedir permissão. " : "O OpenRGB já abre com o Windows, como serviço. ") + Rapida(r) : Rapida(r);
             _energia.Visibility = Peca.Se(r != true);
         }
 

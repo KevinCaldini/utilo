@@ -145,6 +145,8 @@ namespace Utilo.Addons.Rgb
                 yield return new(Peso.Atencao, "Placa-mãe não reconhecida", "O OpenRGB não achou o controle de luz da placa. Ela pode não ter RGB, ou ainda não ser compatível com ele.");
             if (!pc.Tem(Parte.Ram) && _v.Programa is { PawnIo: false } && OpenRgbInstaller.Serve)
                 yield return new(Peso.Atencao, "Memória RAM não reconhecida", "O OpenRGB só alcança as memórias pelo PawnIO, um driver livre e gratuito que não está neste PC. Se as suas memórias têm luz, instale.", ("Instalar o PawnIO", _v.InstalarOpenRgb));
+            else if (RgbEffectEngine.BuscandoRam && _v.Programa is { Admin: true })
+                yield return new(Peso.Informa, "Procurando a memória RAM", "Logo depois de ligar o PC, ela pode demorar a responder. O Utilo RGB procura de novo sozinho.", ("Procurar agora", _v.TentarDeNovo));
             else if (!pc.Tem(Parte.Ram) && _v.Programa is { Admin: true })
                 yield return new(Peso.Informa, "Nenhuma luz achada na memória RAM", "O OpenRGB já roda com a permissão que ela exige. As suas memórias podem não ter luz, ou ainda não ser compatíveis com ele.", ("Tentar de novo", _v.TentarDeNovo));
             else if (!pc.Tem(Parte.Ram) && Falta(false) == null)

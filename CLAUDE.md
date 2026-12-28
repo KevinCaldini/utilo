@@ -536,6 +536,9 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   não pode servir de atalho para outro programa virar administrador: só aceita o `OpenRGB.exe` de Arquivos de Programas, usa as configurações de `C:\Program Files\Utilo\OpenRGB` (`--config`, porque ele carrega
   plugins dessa pasta) e a conta não consegue mudá-la. Mudou a tarefa: suba `Versao`. O desinstalador apaga as duas coisas. A extensão pede por `Utilo.OpenRgbAdmin` (AppDomain); sem ele (Utilo antigo), vale o jeito de antes.
 - **O OpenRGB acha as peças aos poucos**, e a memória pode vir por último: o motor escuta por mais 45 s depois de ele abrir (`VemMaisPecas`), para nenhuma ficar sem a luz em uso.
+- **A memória que falta ao ligar o PC** (`RgbEffectEngine.BuscarRam`): mesmo como serviço do Windows (já administrador), o OpenRGB pode procurar antes de o barramento da memória responder, e não tenta de novo.
+  O motor pede outra procura sozinho aos 4, 8, 15 e 30 s, só onde a memória já apareceu (`Preferencias.ViuRam`) e com o OpenRGB alcançando a memória; onde ela nunca apareceu, uma vez só na vida, porque cada
+  procura apaga as luzes por um instante. Achou: a luz em uso é mandada de novo, sem gravar na peça.
 - **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem e Tutorial | ícone e nome no centro da janela | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
   Maximizar e sem Modo avançado. A escala do conteúdo é a de `UtiloRgbView.Ajustar` (mínimo de 1060 x 690).
 - **Início** (`HomePage`, `PresetCard`): os dez cartões fecham a grade em quatro linhas (2, 3, 3 e 2), largos e baixos, com 8 px entre eles. Clicar aplica; o contorno azul e "Em uso" dizem qual está nas luzes. O texto
