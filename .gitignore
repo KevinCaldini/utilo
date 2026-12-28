@@ -11,3 +11,4 @@ terceiros/vst3/*.exe
 *.pfx
 *.p12
 tools/videos/cursores.js
+*_wpftmp.csproj
