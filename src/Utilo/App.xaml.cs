@@ -84,6 +84,12 @@ namespace Utilo
                 Shutdown(Utilo.Addons.TaxaDoHiFi.Executar());
                 return;
             }
+            // ajudante elevado que autoriza o OpenRGB a abrir sempre como administrador: cria a tarefa e sai (sem janela)
+            if (args.Count >= 1 && args[0] == OpenRgbAdmin.Argumento)
+            {
+                Shutdown(OpenRgbAdmin.Executar(args.Skip(1).ToArray()));
+                return;
+            }
             RenderRecovery.Start();
             Vigia.Start(Dispatcher);
 
@@ -712,6 +718,8 @@ namespace Utilo
                 if (quer is { } sim && sim != Config.StartWithWindows) { Config.StartWithWindows = sim; ApplySettings(); Inicio.Acertar(Config, pelaPessoa: true); }
                 return Config.StartWithWindows;
             }));
+            // o OpenRGB como administrador, para o Utilo RGB alcançar as memórias: a extensão chama fora da linha da interface
+            AppDomain.CurrentDomain.SetData("Utilo.OpenRgbAdmin", new Func<string, string, int>(OpenRgbAdmin.Pedir));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {

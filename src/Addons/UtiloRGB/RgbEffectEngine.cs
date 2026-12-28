@@ -53,7 +53,7 @@ namespace Utilo.Addons.Rgb
 
         public static void Iniciar()
         {
-            _fim = false;
+            _fim = false; _abrindo = true;      // junto com o Windows, o OpenRGB também acabou de abrir
             var p = RgbProfileStorage.Valor;
             Fitas();
             SystemEvents.PowerModeChanged += Energia;
@@ -97,7 +97,16 @@ namespace Utilo.Addons.Rgb
             Acordar();
         }
 
-        static bool Quer => _tela || _cena != null && (_feito != _pedido || _animando);
+        static bool Quer => _tela || _cena != null && (_feito != _pedido || _animando || Agora < _escuta);
+
+        // o OpenRGB que acabou de abrir vai achando as peças aos poucos, a memória às vezes por último: a linha fica mais um pouco para que nenhuma
+        // perca a luz em uso, mesmo que ela seja uma cor parada
+        const double Escuta = 45000;
+        static double _escuta;
+        static bool _abrindo;
+
+        /// <summary>O OpenRGB está sendo aberto agora.</summary>
+        public static void VemMaisPecas() { lock (_vez) _abrindo = true; Acordar(); }
         static volatile bool _animando;
 
         static void Acordar()
@@ -132,7 +141,7 @@ namespace Utilo.Addons.Rgb
                             var c = new OpenRgbClient();
                             try { c.Conectar(); } catch { c.Dispose(); throw; }
                             _c = c;
-                            lock (_vez) { _procurar = false; _refazFitas = true; }
+                            lock (_vez) { _procurar = false; _refazFitas = true; if (_abrindo) { _abrindo = false; _escuta = Agora + Escuta; } }
                             Listar();
                             // o servidor caiu e voltou, ou há um efeito andando: a luz em uso é mandada de novo. Uma cor parada que já está na peça, não
                             if (falhas > 0 || _animando) _feito = -1;
@@ -141,7 +150,7 @@ namespace Utilo.Addons.Rgb
                         Atender();
                         if (_animando) { Quadro(); ritmo.Esperar(Intervalo); }
                         // nada se mexendo: só escuta se as peças mudaram, com a janela à vista
-                        else if (_tela) _acorda.WaitOne(1000);
+                        else if (_tela || Agora < _escuta) _acorda.WaitOne(1000);
                     }
                     catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException or ObjectDisposedException)
                     {

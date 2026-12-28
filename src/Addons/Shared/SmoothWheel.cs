@@ -72,10 +72,12 @@ namespace Utilo.Addons
             LastWheel = DateTime.Now;
             if (sv != _sv || !_running)
             {
-                if (_sv != null && _sv != sv) { Place(_sv, Math.Round(_pos)); SoltarCache(); }
+                if (_sv != null && _sv != sv) { Place(_sv, Math.Round(_pos)); Destampar(); SoltarCache(); Rolagem.Parou(_sv); }
                 _sv = sv; _target = _pos = sv.VerticalOffset;
             }
+            Rolagem.Andou(sv);   // daqui até parar, hover sem transição e o conversor de tema espera (HoverBorder.cs)
             Cache(sv);
+            Tampar(sv);
             // ~48 px por clique da roda (o mesmo passo do Windows com 3 linhas por clique)
             double step = e.Delta / 120.0 * 16 * Math.Max(1, SystemParameters.WheelScrollLines);
             _target = Math.Round(Math.Max(0, Math.Min(sv.ScrollableHeight, _target - step)));
@@ -87,10 +89,6 @@ namespace Utilo.Addons
                 // responde já neste clique (sem esperar o próximo quadro): um primeiro passo de ~1/3 do caminho
                 _pos += (_target - _pos) * 0.3;
                 Place(sv, _pos);
-                // enquanto rola, os itens sob o mouse não trocam de destaque: cada troca refaria a imagem da lista
-                // inteira em cache (com o hover animado, a cada quadro). Volta ao parar.
-                Hover.Pausado = true;
-                if (sv.Content is UIElement c) { _semHover = c; c.IsHitTestVisible = false; c.IsVisibleChanged += SoltarAoSumir; }
                 CompositionTarget.Rendering += OnFrame;
             }
         }
@@ -109,6 +107,8 @@ namespace Utilo.Addons
             double now = _clock.Elapsed.TotalMilliseconds;
             double dt = Math.Min(50, Math.Max(1, now - _lastMs));
             _lastMs = now;
+            Rolagem.Andou(sv);
+            _quadros++; _soma += dt; _pior = Math.Max(_pior, dt);
             _target = Math.Min(_target, sv.ScrollableHeight);
             double diff = _target - _pos;
             if (Math.Abs(diff) < 0.05) { _pos = _target; Place(sv, _pos); Stop(); return; }
@@ -164,7 +164,30 @@ namespace Utilo.Addons
             _cacheEl = null;
         }
 
+        // enquanto rola, os itens sob o mouse não trocam de destaque: cada troca refaria a imagem da lista inteira em cache. Quem recebe o mouse
+        // é uma tampa vazia por cima do conteúdo (RecorteArredondado): desligar o próprio conteúdo faz o WPF passar por cada elemento dele, no
+        // começo e no fim de cada giro, e numa lista cheia o primeiro clique da roda chegava atrasado
         UIElement _semHover;
+        RecorteArredondado _tampado;
+
+        void Tampar(ScrollViewer sv)
+        {
+            if (_semHover != null || sv.Content is not UIElement c) return;
+            _semHover = c;
+            c.IsVisibleChanged += SoltarAoSumir;
+            DependencyObject d = c;
+            while (d != null && d != sv && d is not RecorteArredondado) d = VisualTreeHelper.GetParent(d);
+            _tampado = d as RecorteArredondado;
+            if (_tampado != null) _tampado.Tampado = true; else c.IsHitTestVisible = false;
+        }
+
+        void Destampar()
+        {
+            if (_semHover == null) return;
+            _semHover.IsVisibleChanged -= SoltarAoSumir;
+            if (_tampado != null) _tampado.Tampado = false; else _semHover.IsHitTestVisible = true;
+            _semHover = null; _tampado = null;
+        }
 
         void SoltarAoSumir(object sender, DependencyPropertyChangedEventArgs e)
         {
@@ -175,9 +198,26 @@ namespace Utilo.Addons
         {
             _running = false;
             CompositionTarget.Rendering -= OnFrame;
-            if (_semHover != null) { _semHover.IsVisibleChanged -= SoltarAoSumir; _semHover.IsHitTestVisible = true; _semHover = null; }
+            Destampar();
             SoltarCache();
-            Hover.Pausado = false;
+            Rolagem.Parou(_sv);
+            Anotar();
+        }
+
+        // quanto demorou cada quadro deste giro. Vai para o registro o primeiro giro de verdade de cada extensão e, no máximo um por minuto, os que
+        // engasgarem: é por aí que se confere, no PC de quem usa, se a rolagem piorou de uma versão para outra
+        int _quadros;
+        double _soma, _pior;
+        static bool _primeiro;
+        static DateTime _anotou;
+
+        void Anotar()
+        {
+            int n = _quadros; double meio = _soma / Math.Max(1, n), pior = _pior;
+            _quadros = 0; _soma = _pior = 0;
+            if (n < 15 || _primeiro && (meio < 20 && pior < 45 || (DateTime.Now - _anotou).TotalSeconds < 60)) return;
+            _primeiro = true; _anotou = DateTime.Now;
+            RegistroDisco.Escrever(typeof(SmoothWheel).Assembly.GetName().Name, $"rolagem: {n} quadros, {meio:0.0} ms cada, o pior {pior:0} ms ({(_host as Window)?.Title ?? _host.GetType().Name}, desenho {RenderCapability.Tier >> 16})");
         }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject

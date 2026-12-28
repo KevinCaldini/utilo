@@ -45,6 +45,30 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 - O tema que vale é `ThemeKit.Light` (a escolha desta extensão ou, sem uma, a do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
 - Mudou o conversor ou uma tela, confira escuro, claro e escuro de novo: a primeira e a última imagem têm de ser iguais.
 
+## Pre-Update & Pre-Feature Regression Checklist (obrigatório, sempre)
+
+**Antes de dar por pronto QUALQUER módulo novo, correção ou atualização, o Claude confere os cinco itens abaixo, um por um, e diz no relatório o que conferiu e como.** Vale também para mudança pequena: a
+rolagem já piorou duas vezes por causa de código que não tinha nada a ver com rolagem. Item que não deu para conferir é dito como não conferido, nunca dado por certo.
+
+1. **Rolagem lisa em todo menu e popup.** Sem `ScrollViewer` dentro de `ScrollViewer` à toa, sem `OpacityMask`, `VisualBrush` ou desenho pelo processador (`SoftwareOnly`), sem atraso no `PreviewMouseWheel`: o
+   primeiro clique da roda já move a lista. Nada pesado em `LayoutUpdated`, `ScrollChanged` ou `CompositionTarget.Rendering` (veja "Rolagem: o que não pode voltar").
+2. **Sombra zero** em todo popup, lista suspensa, menu e dica.
+3. **Cantos de 8 px, respiro interno de 8 px iguais nos quatro lados e recorte arredondado** do que rola (`RecorteArredondado`) intactos. Nunca tire um deles para esconder lentidão: conserte a causa. (Painéis
+   da direita e telas antigas seguem com 12 dos lados, como dizem as seções delas.)
+4. **Escuro, Claro e Automático** (`AppsUseLightTheme`: 1 é claro, 0 é escuro) trocam na hora, com a janela aberta, sem nenhum texto, borda ou ícone preso na cor do tema antigo.
+5. **Nenhum ícone quebrado:** nada de quadradinho `[]`, `?` ou glifo sem mapa na fonte. Abra também as dicas: dica montada com um elemento fixa a fonte e a cor dela.
+
+### Rolagem: o que não pode voltar
+
+- **`LayoutUpdated` do WPF avisa todas as janelas, não só a que mudou**, e rolar refaz o layout a cada quadro. Era a causa do engasgo de dez/2026: cada painel já aberto ouvia o aviso e varria a própria árvore
+  inteira (`AddonTheme`), também escondido, a cada quadro; com 8 painéis abertos, um quadro custava de 3 a 5 vezes mais. Hoje ouve **um só** por todas (`AddonTheme.MudouLayout`), só varre as janelas à vista e
+  espera a rolagem acabar. Código novo nunca põe trabalho em `LayoutUpdated`; se for inevitável, sai na primeira linha quando `Rolagem.Atual` não é nulo.
+- **`Rolagem`** (`HoverBorder.cs`) diz, para o processo inteiro, que lista está rolando. O `Hover.Pausado` sai dela.
+- **Durante a rolagem, o mouse para numa tampa vazia** (`RecorteArredondado.Tampado`). Nunca ligue e desligue `IsHitTestVisible` no conteúdo: o WPF passa por cada elemento dele, e numa lista cheia o primeiro
+  clique da roda atrasava.
+- **Lista virtualizada:** as linhas que nascem rolando são convertidas para o tema no mesmo layout, antes de aparecer.
+- **Confira com números:** o registro traz "rolagem: N quadros, X ms cada, o pior Y ms" no primeiro giro de cada extensão e quando engasga. Compare antes e depois, com vários painéis já abertos, no escuro e no claro.
+
 ## Tema e engrenagem em todo menu (obrigatório)
 
 **Todo menu, painel, janela e popup do Utilo e das extensões, novo ou existente, tem a engrenagem de Configurações, e nela o seletor de tema com as três opções, sempre nesta ordem e com estes nomes:**
@@ -150,7 +174,7 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
   margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
 - Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
   não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
-- Enquanto a `SmoothWheel` rola, `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
+- Enquanto a `SmoothWheel` rola (`Rolagem.Atual`), `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
   em cache obrigaria a refazer a imagem inteira a cada quadro).
 
 ## Simetria lateral (conferida pixel a pixel, dez/2026)
@@ -507,6 +531,11 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Botão Instalar** (`OpenRgbInstaller`): baixa a versão oficial fixa do OpenRGB, o PawnIO (só se faltar) e o Visual C++ da Microsoft (só se faltar; o `.msi` não o traz). Baixa e confere **tudo antes** de rodar o
   primeiro: SHA-256 fixo ou assinatura da Microsoft (`PacoteBaixado`, em Shared, o mesmo do `CaboVirtual`), com o arquivo travado. Só no clique, um pedido do Windows por programa. Sem o PawnIO as outras luzes
   funcionam. Subiu a versão do OpenRGB: troque endereço, espelho e SHA-256 juntos e confira os nomes dos recursos do `.msi`.
+- **Memória RAM sem pedir de novo** (`src/Utilo/OpenRgbAdmin.cs`): só um programa de administrador fala com ela. "Ativar memória RAM" cria, com **um** pedido do Windows, uma tarefa do Agendador com privilégio alto
+  (`HighestAvailable`) que abre o OpenRGB e mais nada; depois o Utilo comum só manda a tarefa rodar (`OpenRgbApp.AbrirQuieto`), ao abrir com uma luz em uso ou com a janela. **O Utilo nunca roda elevado.** A tarefa
+  não pode servir de atalho para outro programa virar administrador: só aceita o `OpenRGB.exe` de Arquivos de Programas, usa as configurações de `C:\Program Files\Utilo\OpenRGB` (`--config`, porque ele carrega
+  plugins dessa pasta) e a conta não consegue mudá-la. Mudou a tarefa: suba `Versao`. O desinstalador apaga as duas coisas. A extensão pede por `Utilo.OpenRgbAdmin` (AppDomain); sem ele (Utilo antigo), vale o jeito de antes.
+- **O OpenRGB acha as peças aos poucos**, e a memória pode vir por último: o motor escuta por mais 45 s depois de ele abrir (`VemMaisPecas`), para nenhuma ficar sem a luz em uso.
 - **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem e Tutorial | ícone e nome no centro da janela | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
   Maximizar e sem Modo avançado. A escala do conteúdo é a de `UtiloRgbView.Ajustar` (mínimo de 1060 x 690).
 - **Início** (`HomePage`, `PresetCard`): os dez cartões fecham a grade em quatro linhas (2, 3, 3 e 2), largos e baixos, com 8 px entre eles. Clicar aplica; o contorno azul e "Em uso" dizem qual está nas luzes. O texto

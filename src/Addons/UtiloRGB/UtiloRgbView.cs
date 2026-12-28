@@ -119,13 +119,30 @@ namespace Utilo.Addons.Rgb
             if (k == 1) k = Math.Clamp(Math.Min(w / LarguraBoa, h / AlturaBoa), 1, 1.35);
             LayoutTransform = Math.Abs(k - 1) < 0.01 ? null : new ScaleTransform(k, k);
             RgbEffectEngine.Tela(true);
-            Conferir();
+            AbrirSozinho();
+        }
+
+        bool _abriu;
+
+        /// <summary>Com a permissão já dada, abrir a janela basta: o OpenRGB fechado, ou aberto sem alcançar as memórias, volta como administrador.</summary>
+        async void AbrirSozinho()
+        {
+            try
+            {
+                Programa = await Task.Run(OpenRgbApp.Ver); Atualizar();
+                if (_abriu || Programa is not { Autorizado: true }) return;
+                _abriu = true;
+                await Task.Run(OpenRgbApp.AbrirQuieto);
+                Conferir();
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
         }
 
         /// <summary>A janela sumiu: a conexão fica só se há um efeito andando nas luzes.</summary>
         public void Escondida()
         {
             if (Trocando) return;
+            _abriu = false;
             Suspensa.Fechar(); MenuDeContexto.Fechar(); LedCountHelp.Fechar(); _pergunta?.Sair(null); _flutua?.Sair();
             if (_configuracoes.Aberta) Gaveta(false);
             if (_tutorial != null) { var t = _tutorial; _tutorial = null; t.Soltar(); _corpo.Children.Remove(t); AcertarCenas(); }
@@ -220,9 +237,62 @@ namespace Utilo.Addons.Rgb
             try
             {
                 if (Programa?.Exe == null) { if (OpenRgbInstaller.Serve) InstalarOpenRgb(); else OpenRgbApp.AbrirSite(); return; }
+                if (OpenRgbApp.PodeAutorizar) { AtivarRam(); return; }
                 if (OpenRgbApp.Abrir(Programa.Exe)) RgbEffectEngine.TentarDeNovo();
             }
             catch (Exception ex) { Falha.Registrar(ex); Dizer("Não deu para abrir o OpenRGB.", true); }
+        }
+
+        bool _autorizando;
+
+        /// <summary>
+        /// "Ativar memória RAM": o Windows pede a permissão uma vez, e o OpenRGB passa a abrir como administrador sozinho, junto com o Utilo. Já
+        /// autorizado, só abre.
+        /// </summary>
+        public async void AtivarRam()
+        {
+            if (_autorizando) return;
+            _autorizando = true;
+            try
+            {
+                var p = Programa ?? await Task.Run(OpenRgbApp.Ver);
+                if (p.Exe == null) return;
+                var r = OpenRgbApp.Permissao.Pronta;
+                if (p.Autorizado) await Task.Run(OpenRgbApp.AbrirQuieto);
+                else r = await Task.Run(() => OpenRgbApp.Autorizar(p.Exe));
+                switch (r)
+                {
+                    case OpenRgbApp.Permissao.Pronta:
+                        P.AbrirOpenRgb = true; RgbProfileStorage.Touch();
+                        RgbEffectEngine.TentarDeNovo();
+                        Dizer(p.Autorizado ? "Abrindo o OpenRGB. As luzes aparecem em alguns segundos." : "Pronto. O Windows não vai mais perguntar: a memória RAM é detectada automaticamente.");
+                        break;
+                    case OpenRgbApp.Permissao.LugarInseguro:
+                        // uma pasta que qualquer programa altera não pode abrir como administrador sem perguntar: só desta vez, com a pergunta
+                        if (OpenRgbApp.Abrir(p.Exe)) { RgbEffectEngine.TentarDeNovo(); Dizer("O OpenRGB abriu só desta vez. Para não pedir de novo, instale-o em Arquivos de Programas.", true); }
+                        break;
+                    case OpenRgbApp.Permissao.OutraConta: Dizer("Esta conta do Windows não é de administrador, e a memória RAM só responde a uma que seja.", true); break;
+                    case OpenRgbApp.Permissao.Recusada: Dizer("Sem a permissão, a memória RAM fica de fora. As outras luzes continuam funcionando.", true); break;
+                    default: Dizer("Não deu para ativar a memória RAM. Tente de novo.", true); break;
+                }
+                Programa = await Task.Run(OpenRgbApp.Ver);
+            }
+            catch (Exception ex) { Falha.Registrar(ex); Dizer("Não deu para ativar a memória RAM. Tente de novo.", true); }
+            finally { _autorizando = false; Atualizar(); }
+        }
+
+        /// <summary>O interruptor da gaveta: ligar é o mesmo botão dos avisos; desligar tira a permissão.</summary>
+        public async void DetectarRam(bool sim)
+        {
+            if (sim) { AtivarRam(); return; }
+            try
+            {
+                bool foi = await Task.Run(OpenRgbApp.Desautorizar);
+                Dizer(foi ? "Permissão retirada. A partir da próxima vez, o OpenRGB abre sem alcançar a memória RAM." : "Não deu para retirar a permissão. Tente de novo.", !foi);
+                Programa = await Task.Run(OpenRgbApp.Ver);
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
+            Atualizar();
         }
 
         /// <summary>O andamento da instalação do OpenRGB. Nulo: não está instalando.</summary>

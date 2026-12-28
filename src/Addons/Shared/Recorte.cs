@@ -40,6 +40,34 @@ namespace Utilo.Addons
         Thickness _recuo = new(-1);
         Geometry _forma;
 
+        // só existe para receber o mouse no lugar do conteúdo enquanto ele rola (SmoothWheel)
+        sealed class Tampa : FrameworkElement
+        {
+            protected override void OnRender(DrawingContext dc) => dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        }
+        Tampa _tampa;
+
+        /// <summary>
+        /// Rolando: o mouse para nesta tampa vazia e nenhum item troca de destaque. Um elemento só muda; desligar o conteúdo passaria por cada item dele.
+        /// </summary>
+        internal bool Tampado
+        {
+            set
+            {
+                if (_tampa == null)
+                {
+                    if (!value) return;
+                    AddVisualChild(_tampa = new Tampa());
+                    _tampa.Measure(RenderSize);
+                    _tampa.Arrange(new Rect(RenderSize));
+                }
+                _tampa.IsHitTestVisible = value;
+            }
+        }
+
+        protected override int VisualChildrenCount => base.VisualChildrenCount + (_tampa == null ? 0 : 1);
+        protected override Visual GetVisualChild(int index) => _tampa != null && index == base.VisualChildrenCount ? _tampa : base.GetVisualChild(index);
+
         FrameworkElement _visto;
 
         protected override Size MeasureOverride(Size constraint)
@@ -64,6 +92,7 @@ namespace Utilo.Addons
         protected override Size ArrangeOverride(Size arrangeSize)
         {
             var s = base.ArrangeOverride(arrangeSize);
+            _tampa?.Arrange(new Rect(s));
             var r = Recuo();
             if (s != _tam || r != _recuo || _forma == null)
             {
