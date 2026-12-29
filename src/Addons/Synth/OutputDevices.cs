@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using NAudio.CoreAudioApi;
 
 namespace Utilo.Addons.Synth
@@ -37,6 +39,34 @@ namespace Utilo.Addons.Synth
                 catch (Exception ex) when (ex is COMException or InvalidCastException) { Falha.Registrar(ex); }     // saiu no meio da leitura
             return r.OrderBy(x => !x.Padrao).ToList();
         }
+
+        /// <summary>
+        /// O aparelho de verdade em que uma saída virtual acaba. Os cabos da VB-Audio guardam de 80 a 130 ms de som por dentro, e nenhum ajuste
+        /// daqui tira isso: para tocar no tempo, só indo direto ao fone. Quem sabe qual ele é são as saídas escolhidas no Utilo Sound. Nulo: não há
+        /// como saber, e o som segue pelo cabo.
+        /// </summary>
+        public static Saida PorTras(Saida s, IReadOnlyList<Saida> todas, string config = null)
+        {
+            if (s is not { Virtual: true }) return null;
+            try
+            {
+                var f = new FileInfo(config ?? Path.Combine(Disk.AppData("Sound"), "config.json"));
+                if (!f.Exists || f.Length > 8 << 20) return null;
+                using var j = JsonDocument.Parse(File.ReadAllText(f.FullName));
+                bool Sim(JsonElement e, string nome) => e.TryGetProperty(nome, out var v) && v.ValueKind == JsonValueKind.True;
+                string Texto(JsonElement e, string nome) => e.TryGetProperty(nome, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                if (!j.RootElement.TryGetProperty("Canais", out var canais) || canais.ValueKind != JsonValueKind.Array) return null;
+                bool avancado = Sim(j.RootElement, "Avancado");
+                return canais.EnumerateArray()
+                    .Where(c => c.TryGetProperty("Tipo", out var t) && t.ValueKind == JsonValueKind.Number && t.GetInt32() == SaidaNoSound && !Sim(c, "Mudo"))
+                    .Select(c => (Numero: c.TryGetProperty("Numero", out var n) && n.ValueKind == JsonValueKind.Number ? n.GetInt32() : 0, Id: Texto(c, "AparelhoId"), Nome: Texto(c, "AparelhoNome"), OuveOPc: Sim(c, "OuvirHiFi") || Sim(c, "OuvirPc")))
+                    // no Modo Simples dele só a primeira toca
+                    .Where(c => c.OuveOPc && (avancado || c.Numero == 1)).OrderBy(c => c.Numero)
+                    .Select(c => todas.FirstOrDefault(x => x.Id == c.Id) ?? todas.FirstOrDefault(x => x.Nome == c.Nome)).FirstOrDefault(x => x is { Virtual: false });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException) { Falha.Registrar(ex); return null; }
+        }
+        const int SaidaNoSound = 2;      // TipoCanal.Saida, em ChannelModels.cs
 
         /// <summary>"Utilo Sound - Saída (VB-Audio Hi-Fi Cable)": o nome já diz tudo.</summary>
         static string Limpo(string nome) => nome.StartsWith("Utilo Sound - ", StringComparison.Ordinal) && nome.IndexOf(" (", StringComparison.Ordinal) is > 0 and var i ? nome[..i] : nome;

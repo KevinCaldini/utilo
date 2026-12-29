@@ -13,7 +13,10 @@ namespace Utilo.Addons.Synth
     enum ModoDoPedal { Pedal, Ligado, Desligado, JaAtivo }
     enum OrigemDoSom { Utilo, SoundFont, Plugin }
 
-    /// <summary>O instrumento escolhido no Modo avançado. No simples é sempre o piano.</summary>
+    /// <summary>Os cinco ajustes que todo timbre tem na tela.</summary>
+    enum Ajuste { Dinamica, Reverberacao, Ganho, Panorama, Afinacao }
+
+    /// <summary>Um timbre escolhido no Modo avançado, com os ajustes dele. No simples é sempre o piano.</summary>
     sealed class Instrumento
     {
         public OrigemDoSom Origem { get; set; }
@@ -26,14 +29,39 @@ namespace Utilo.Addons.Synth
         public string Classe { get; set; }
         public string Nome { get; set; }
 
+        /// <summary>Quem é este na lista: dois podem vir do mesmo plugin.</summary>
+        public string Id { get; set; } = NovoId();
+        public static string NovoId() => Guid.NewGuid().ToString("N")[..8];
+        /// <summary>O som dentro do plugin, quando ele diz: o arquivo e a versão na biblioteca do Splice, ou o número do programa (-1: não se sabe).</summary>
+        public string Som { get; set; }
+        public string VersaoDoSom { get; set; }
+        public int Programa { get; set; } = -1;
+        /// <summary>O arquivo em que o plugin guarda este timbre, sem o fim do nome. Nulo: o de antes, um por plugin.</summary>
+        public string Estado { get; set; }
+        /// <summary>Os ajustes que são do Utilo, de 0 a 1. Os que o plugin tem moram no estado dele.</summary>
+        public double Dinamica { get; set; } = 0.5;
+        public double Reverberacao { get; set; } = SoundFontVoice.EcoDeFabrica;
+        public double Ganho { get; set; } = 0.5;
+        public double Panorama { get; set; } = 0.5;
+        public double Afinacao { get; set; } = 0.5;
+
+        public static double DeFabrica(Ajuste a) => a == Ajuste.Reverberacao ? SoundFontVoice.EcoDeFabrica : 0.5;
+        public double Valor(Ajuste a) => a switch { Ajuste.Dinamica => Dinamica, Ajuste.Reverberacao => Reverberacao, Ajuste.Ganho => Ganho, Ajuste.Panorama => Panorama, _ => Afinacao };
+        public void Por(Ajuste a, double v)
+        {
+            v = double.IsFinite(v) ? Math.Clamp(v, 0, 1) : DeFabrica(a);
+            switch (a) { case Ajuste.Dinamica: Dinamica = v; break; case Ajuste.Reverberacao: Reverberacao = v; break; case Ajuste.Ganho: Ganho = v; break; case Ajuste.Panorama: Panorama = v; break; default: Afinacao = v; break; }
+        }
+
         public Instrumento Copia() => (Instrumento)MemberwiseClone();
-        public bool Igual(Instrumento o) => o != null && Origem == o.Origem && Arquivo == o.Arquivo && Banco == o.Banco && Timbre == o.Timbre && Classe == o.Classe;
+        /// <summary>A mesma fonte de som, sem contar os ajustes nem o som escolhido dentro do plugin.</summary>
+        public bool Igual(Instrumento o) => o != null && Origem == o.Origem && Arquivo == o.Arquivo && Banco == o.Banco && Timbre == o.Timbre && Classe == o.Classe && Estado == o.Estado;
     }
 
     /// <summary>O que fica guardado entre uma abertura e outra.</summary>
     sealed class Preferencias
     {
-        public const int VersaoAtual = 2;
+        public const int VersaoAtual = 3;
         /// <summary>Os tamanhos do bloco de som, em amostras. Quanto menor, mais rápido o som sai depois da tecla.</summary>
         public static readonly int[] Blocos = { 32, 64, 128, 256, 512 };
         public const int BlocoRapido = 128, BlocoFolgado = 512, MaximoDeTom = 24;
@@ -60,11 +88,19 @@ namespace Utilo.Addons.Synth
         public int Bloco { get; set; } = BlocoRapido;
         /// <summary>A saída só para o Utilo Synth enquanto ele está aberto: o caminho mais curto até o aparelho.</summary>
         public bool Exclusivo { get; set; }
-        public Instrumento Instrumento { get; set; } = new();
-        /// <summary>O último escolhido em cada origem: trocar de aba e voltar não pede para procurar de novo.</summary>
-        public Instrumento DoUtilo { get; set; } = new();
-        public Instrumento DoSoundFont { get; set; }
+        /// <summary>Quantos timbres cabem ao mesmo tempo: cada plugin é um programa a mais aberto.</summary>
+        public const int MaximoDeSons = 8;
+        /// <summary>Os timbres que tocam juntos no Modo avançado, na ordem em que foram marcados. Pode ficar vazia.</summary>
+        public List<Instrumento> Sons { get; set; }
+        /// <summary>O timbre que os botões circulares mudam.</summary>
+        public string Editando { get; set; }
+        /// <summary>A lista que a tela mostra: de onde vêm os sons que dá para marcar.</summary>
+        public OrigemDoSom Catalogo { get; set; }
+        /// <summary>O SoundFont e o plugin abertos nela.</summary>
+        public string SoundFont { get; set; }
         public Instrumento DoPlugin { get; set; }
+        /// <summary>Até a versão 2 havia um instrumento só. Lido uma vez, para a escolha não se perder.</summary>
+        public Instrumento Instrumento { get; set; }
         public CurvaDeToque Curva { get; set; } = CurvaDeToque.Normal;
         public ModoDoPedal Pedal { get; set; }
         public int Tom { get; set; }
@@ -88,23 +124,34 @@ namespace Utilo.Addons.Synth
             Tom = Math.Clamp(Tom, -MaximoDeTom, MaximoDeTom);
             if (!Enum.IsDefined(Curva)) Curva = CurvaDeToque.Normal;
             if (!Enum.IsDefined(Pedal)) Pedal = ModoDoPedal.Pedal;
-            Instrumento = Inteiro(Instrumento, Instrumento?.Origem ?? OrigemDoSom.Utilo) ?? new();
-            DoUtilo = Inteiro(DoUtilo, OrigemDoSom.Utilo) ?? new(); DoSoundFont = Inteiro(DoSoundFont, OrigemDoSom.SoundFont); DoPlugin = Inteiro(DoPlugin, OrigemDoSom.Plugin);
+            if (Sons == null)
+            {
+                Sons = new() { Inteiro(Instrumento) ?? new() };
+                Catalogo = Sons[0].Origem;
+                if (Catalogo == OrigemDoSom.SoundFont) SoundFont = Sons[0].Arquivo;
+            }
+            Instrumento = null;
+            Sons = Sons.Where(i => Inteiro(i) != null).DistinctBy(i => i.Id).Take(MaximoDeSons).ToList();
+            DoPlugin = DoPlugin is { Origem: OrigemDoSom.Plugin } ? Inteiro(DoPlugin) : null;
+            if (!Enum.IsDefined(Catalogo)) Catalogo = OrigemDoSom.Utilo;
+            Acertar();
         }
 
-        static Instrumento Inteiro(Instrumento i, OrigemDoSom origem)
+        /// <summary>Quem os botões circulares mudam é sempre um da lista.</summary>
+        public void Acertar() { if (!Sons.Exists(i => i.Id == Editando)) Editando = Sons.LastOrDefault()?.Id; }
+        public Instrumento EmEdicao => Sons.Find(i => i.Id == Editando);
+
+        static Instrumento Inteiro(Instrumento i)
         {
-            if (i == null || i.Origem != origem || !Enum.IsDefined(origem) || origem != OrigemDoSom.Utilo && i.Arquivo == null || origem == OrigemDoSom.Plugin && i.Classe == null) return null;
-            if (origem == OrigemDoSom.Utilo) i.Timbre = Math.Clamp(i.Timbre, 0, Timbres.Nomes.Length - 1);
+            if (i == null || !Enum.IsDefined(i.Origem) || i.Origem != OrigemDoSom.Utilo && i.Arquivo == null || i.Origem == OrigemDoSom.Plugin && i.Classe == null) return null;
+            if (string.IsNullOrEmpty(i.Id)) i.Id = Instrumento.NovoId();
+            // o nome vira arquivo: nada que saia da pasta
+            if (i.Estado != null && i.Estado.AsSpan().ContainsAnyExcept(_letras)) i.Estado = null;
+            if (i.Origem == OrigemDoSom.Utilo) { i.Timbre = Math.Clamp(i.Timbre, 0, Timbres.Nomes.Length - 1); i.Nome = Timbres.Nomes[i.Timbre]; }
+            foreach (var a in Enum.GetValues<Ajuste>()) i.Por(a, i.Valor(a));
             return i;
         }
-
-        /// <summary>Toca este a partir de agora, e volta nele quando a pessoa voltar à aba dele.</summary>
-        public void Usar(Instrumento i)
-        {
-            Instrumento = i;
-            if (i.Origem == OrigemDoSom.Utilo) DoUtilo = i; else if (i.Origem == OrigemDoSom.SoundFont) DoSoundFont = i; else DoPlugin = i;
-        }
+        static readonly System.Buffers.SearchValues<char> _letras = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
     }
 
     /// <summary>Os timbres de fábrica, na ordem em que estão no utilo-piano.sf2 (tools/piano/enxugar.py).</summary>

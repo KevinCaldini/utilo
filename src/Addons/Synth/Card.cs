@@ -90,7 +90,7 @@ namespace Utilo.Addons.Synth
         protected Pagina(UtiloSynthView v) => V = v;
 
         /// <summary>As linhas ficam alinhadas com o resto do cartão, com os mesmos 12 px dos quatro lados, e a barra fina flutua nessa folga.</summary>
-        protected static FrameworkElement Lista(params UIElement[] itens)
+        public static FrameworkElement Lista(params UIElement[] itens)
         {
             var pagina = new StackPanel { Margin = new Thickness(Card.Dentro) }; foreach (var i in itens) pagina.Children.Add(i);
             RecorteArredondado.SetEmCima(pagina, true);

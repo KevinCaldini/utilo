@@ -17,6 +17,7 @@ namespace Utilo.Addons.Sound
         double _nivel, _alvo, _aceso = -1;
         double _y, _de;
 
+        /// <param name="nome">Nulo: só o valor, no meio do círculo (o nome fica do lado de fora).</param>
         public CirculoDial(string nome, double minimo, double maximo) : base(minimo, maximo)
         {
             _nome = nome;
@@ -64,6 +65,14 @@ namespace Utilo.Addons.Sound
             {
                 double a = Mostra / (Mostra < 0 ? -Minimo : Maximo) * 360, traco = Tam * 0.085;
                 if (Math.Abs(a) >= 0.3) Volta(dc, Misto(Color.FromRgb(0xC4, 0xC4, 0xC4), Tokens.Acento, Sob), traco, Raio - traco / 2, a);
+                if (_nome == null)
+                {
+                    var so = Letra(Escrito, Fonte, Math.Clamp(Tam * 0.25, 12, 26), Tokens.Texto);
+                    var meio = new Rect(c.X - so.Width / 2, c.Y - so.Height / 2, so.Width, so.Height);
+                    Cursorzinho(dc, meio);
+                    dc.DrawText(so, meio.TopLeft);
+                    return;
+                }
                 double cabe = (Raio - traco) * 1.72, corpo = Math.Clamp(Tam * 0.135, 9.5, 14);
                 var rot = Letra(_nome, FonteTexto, corpo, Color.FromRgb(0xD0, 0xD0, 0xD0));
                 if (rot.Width > cabe) rot.SetFontSize(Math.Max(8.5, corpo * cabe / rot.Width));

@@ -46,6 +46,13 @@ namespace Utilo.Addons.Synth
             for (int i = 0; i < 4; i++) _s.Render(e, d);
         }
 
+        /// <summary>A mandada para o eco com que todo SoundFont começa: 40 de 127.</summary>
+        public const double EcoDeFabrica = 40 / 127.0;
+        volatile int _eco = -1, _tom = -1;
+
+        /// <summary>A reverberação e a afinação deste timbre, de 0 a 1 (no meio, afinado; nas pontas, meio tom). Vale no próximo bloco.</summary>
+        public void Ajustar(Ajuste a, double v) { if (a == Ajuste.Reverberacao) _eco = (int)Math.Round(v * 127); else if (a == Ajuste.Afinacao) _tom = (int)Math.Min(16383, Math.Round(v * 16384)); }
+
         public override void Midi(uint m)
         {
             int tipo = Mensagem.Tipo(m), a = Mensagem.Um(m), b = Mensagem.Dois(m);
@@ -55,7 +62,16 @@ namespace Utilo.Addons.Synth
             _s.ProcessMidiMessage(0, tipo, a, b);
         }
 
-        public override void Gerar(Span<float> e, Span<float> d) => _s.Render(e, d);
+        public override void Gerar(Span<float> e, Span<float> d)
+        {
+            if (_eco is >= 0 and var eco) { _eco = -1; _s.ProcessMidiMessage(0, 0xB0, 91, eco); }
+            if (_tom is >= 0 and var tom)
+            {
+                _tom = -1;
+                foreach (var (c, v) in stackalloc (int, int)[] { (101, 0), (100, 1), (6, tom >> 7), (38, tom & 127), (101, 127), (100, 127) }) _s.ProcessMidiMessage(0, 0xB0, c, v);
+            }
+            _s.Render(e, d);
+        }
     }
 
     /// <summary>Um SoundFont na memória, com os nomes dos timbres.</summary>
@@ -89,6 +105,42 @@ namespace Utilo.Addons.Synth
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); throw new SemSom("Não deu para ler o SoundFont."); }
             catch (Exception ex) when (ex is not SemSom and not OutOfMemoryException) { Falha.Registrar(ex); throw new SemSom("O arquivo não é um SoundFont (.sf2) que dê para tocar."); }
             catch (OutOfMemoryException ex) { Falha.Registrar(ex); throw new SemSom("Não há memória livre para este SoundFont."); }
+        }
+    }
+
+    /// <summary>Só os nomes dos timbres de um .sf2, sem trazer as gravações para a memória: é o que a lista da tela mostra.</summary>
+    static class NomesDoSf2
+    {
+        public static List<ArquivoSf2.Timbre> Ler(string caminho)
+        {
+            using var f = new BinaryReader(new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read));
+            var s = f.BaseStream;
+            static string Quatro(BinaryReader f) => System.Text.Encoding.ASCII.GetString(f.ReadBytes(4));
+            var r = new List<ArquivoSf2.Timbre>();
+            if (Quatro(f) != "RIFF") return r;
+            s.Position = 12;
+            while (s.Position + 12 <= s.Length)
+            {
+                string bloco = Quatro(f); long fim = f.ReadUInt32() + s.Position;
+                if (bloco != "LIST" || Quatro(f) != "pdta") { s.Position = fim + (fim & 1); continue; }
+                while (s.Position + 8 <= Math.Min(fim, s.Length))
+                {
+                    string parte = Quatro(f); int n = f.ReadInt32();
+                    if (parte != "phdr") { s.Position += n + (n & 1); continue; }
+                    // 38 bytes cada; o último é só a marca do fim
+                    for (int i = 0; i < n / 38 - 1; i++)
+                    {
+                        var b = f.ReadBytes(38);
+                        if (b.Length < 38) return r;
+                        int fimDoNome = Array.IndexOf(b, (byte)0, 0, 20);
+                        r.Add(new(BitConverter.ToUInt16(b, 22), BitConverter.ToUInt16(b, 20), System.Text.Encoding.ASCII.GetString(b, 0, fimDoNome < 0 ? 20 : fimDoNome).Trim()));
+                    }
+                    var comuns = r.Where(t => t.Banco < 128).OrderBy(t => t.Banco).ThenBy(t => t.Numero).ToList();
+                    return comuns.Count > 0 ? comuns : r;
+                }
+                break;
+            }
+            return r;
         }
     }
 

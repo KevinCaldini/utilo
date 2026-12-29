@@ -15,7 +15,7 @@ namespace Utilo.Addons.Synth
 {
     /// <summary>
     /// A tela: a barra de cima, os cartões e o teclado embaixo. É a mesma na janela acoplada e na solta. O Modo Simples tem entrada, saída,
-    /// gravador e reprodutor; o avançado abre no meio a coluna do instrumento e do toque. Aqui ficam a janela, os modos e o compasso do que se mexe; cada
+    /// gravador e reprodutor; o avançado abre no meio a coluna do instrumento e põe o toque em cima do gravador. Aqui ficam a janela, os modos e o compasso do que se mexe; cada
     /// cartão cuida do seu assunto.
     /// </summary>
     sealed class UtiloSynthView : Grid
@@ -30,7 +30,7 @@ namespace Utilo.Addons.Synth
         readonly CheckBox _modo;
         readonly Grid _corpo = new() { ClipToBounds = true }, _cartoes;
         readonly ColumnDefinition _colunaDoMeio;
-        readonly FrameworkElement _meio;
+        readonly FrameworkElement _meio, _direita;
         readonly InputCard _entrada;
         readonly OutputCard _saida;
         readonly InstrumentCard _instrumento;
@@ -87,10 +87,10 @@ namespace Utilo.Addons.Synth
             _cartoes = Kit.Colunas("*", "0", "*");
             _colunaDoMeio = _cartoes.ColumnDefinitions[1];
             _cartoes.Children.Add(EmPe(_entrada, _saida, false));
-            _meio = EmPe(_instrumento, _toque, true); _meio.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _meio = _instrumento; _meio.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             _cartoes.Children.Add(Kit.Em(_meio, 1));
-            _musica.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
-            _cartoes.Children.Add(Kit.Em(_musica, 2));
+            _direita = EmPe(_toque, _musica, false); _direita.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            _cartoes.Children.Add(Kit.Em(_direita, 2));
             var tudo = new Grid { Margin = new Thickness(Tokens.Respiro) };
             tudo.RowDefinitions.Add(new RowDefinition()); tudo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             tudo.Children.Add(_cartoes);
@@ -203,7 +203,7 @@ namespace Utilo.Addons.Synth
         /// <summary>A pasta de plugins mudou: a lista é outra.</summary>
         public void MudouPasta() { if (P.Avancado) _instrumento.Procurar(false); }
 
-        public void TelaDoPlugin(bool sim) { if (sim) Motor.MostrarPlugin(_j.PorCima); else Motor.EsconderPlugin(); }
+        public void TelaDoPlugin(string timbre, bool sim) { if (sim) Motor.MostrarPlugin(timbre, _j.PorCima); else Motor.EsconderPlugin(timbre); }
 
         /// <summary>A força das teclas, o pedal ou a transposição mudou.</summary>
         public void MudouToque() { SynthSettings.Touch(); Motor.Ajustar(P.Avancado ? new Toque(P.Curva, P.Pedal, P.Tom) : Toque.Simples(P.Pedal)); }
@@ -273,7 +273,8 @@ namespace Utilo.Addons.Synth
         {
             bool sim = P.Avancado;
             _colunaDoMeio.Width = sim ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-            _meio.Visibility = Peca.Se(sim);
+            _meio.Visibility = _toque.Visibility = Peca.Se(sim);
+            _musica.Margin = new Thickness(0, sim ? Tokens.Respiro : 0, 0, 0);      // sem o Toque em cima, nenhum vão sobra
             _teclado.Alto = sim ? PianoKeys.Baixo : PianoKeys.Grande;
             if (!animada || !sim) return;
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var t = TimeSpan.FromMilliseconds(Tokens.TrocaDePagina);
@@ -294,7 +295,7 @@ namespace Utilo.Addons.Synth
             Dispatcher.BeginInvoke(DispatcherPriority.Render, () => { Interlocked.Exchange(ref _tocado, 0); if (!_aVista) return; _teclado.Conferir(); _entrada.Piscar(); });
         }
 
-        /// <summary>Um controle do plugin andou: vários avisos viram uma leitura só.</summary>
+        /// <summary>Um ajuste do som andou: vários avisos viram uma leitura só.</summary>
         void AndouControle() { if (Interlocked.Exchange(ref _andou, 1) == 0) Dispatcher.BeginInvoke(() => { Interlocked.Exchange(ref _andou, 0); if (_aVista) _instrumento.Valores(); }); }
 
         public void Atualizar()

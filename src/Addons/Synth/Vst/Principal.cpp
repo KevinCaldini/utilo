@@ -1,6 +1,7 @@
 // Utilo.Synth.Vst.exe: abre um plugin VST3 fora do Utilo. Se o plugin travar ou cair, só este programa cai; o Utilo continua tocando.
 //
 //   --listar <arquivo.vst3>                              diz o que há dentro e sai
+//   --escrever, com os mesmos de --tocar                 o mesmo, sem pressa: o som vai para um arquivo, e o estado não é guardado de volta
 //   --tocar  <arquivo.vst3> <classe> <nome> <estado>     toca; as notas e o som passam pela memória dividida "Local\<nome>"
 //
 // Ordens pela entrada, uma por linha: "janela 0|1" (1: por cima das outras), "fechar", "guardar", "programa <n>",
@@ -144,7 +145,7 @@ static LRESULT CALLBACK Receber(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
-static int Tocar(const wchar_t* caminho, const wchar_t* classe, const std::wstring& nome, const wchar_t* estado) {
+static int Tocar(const wchar_t* caminho, const wchar_t* classe, const std::wstring& nome, const wchar_t* estado, bool semPressa) {
     TUID cid; if (!DeHex(classe, cid)) { Dizer("erro\tclasse inválida"); return 2; }
     HANDLE mapa = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, (L"Local\\" + nome).c_str());
     troca = mapa ? (Troca*)MapViewOfFile(mapa, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Troca)) : nullptr;
@@ -161,7 +162,7 @@ static int Tocar(const wchar_t* caminho, const wchar_t* classe, const std::wstri
     Modulo mod; auto erro = mod.Abrir(caminho);
     if (!erro.empty()) { Dizer("erro\t" + erro); return 1; }
     Plugin p(ordens); plugin = &p;
-    erro = p.Abrir(mod, cid, troca->taxa);
+    erro = p.Abrir(mod, cid, troca->taxa, semPressa);
     if (!erro.empty()) { Dizer("erro\t" + erro); TerminateProcess(GetCurrentProcess(), 1); }
     p.Devolver(Ler(estado)); aberto = true;
     HANDLE audio = CreateThread(nullptr, 0, Audio, nullptr, 0, nullptr);
@@ -170,8 +171,8 @@ static int Tocar(const wchar_t* caminho, const wchar_t* classe, const std::wstri
 
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
-    Gravar(estado, p.Guardar());
-    Dizer("guardado");
+    // para um vídeo, o estado é uma cópia: não há o que guardar
+    if (!semPressa) { Gravar(estado, p.Guardar()); Dizer("guardado"); }
     SetEvent(fim); WaitForSingleObject(audio, 1000);
     p.Fechar();
     Dizer("fim");
@@ -188,6 +189,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     OleInitialize(nullptr);
     int n = 0; auto a = CommandLineToArgvW(GetCommandLineW(), &n);
     if (n == 3 && !wcscmp(a[1], L"--listar")) return Listar(a[2]);
-    if (n == 6 && !wcscmp(a[1], L"--tocar")) return Tocar(a[2], a[3], a[4], a[5]);
+    if (n == 6 && (!wcscmp(a[1], L"--tocar") || !wcscmp(a[1], L"--escrever"))) return Tocar(a[2], a[3], a[4], a[5], a[1][2] == L'e');
     return 2;
 }

@@ -30,7 +30,8 @@ public:
     virtual ~Plugin() {}
 
     // ---- linha da tela ----
-    std::string Abrir(Modulo& m, const TUID cid, int taxa);
+    /// "semPressa": o som vai para um arquivo, e o plugin pode levar o tempo que quiser em cada bloco.
+    std::string Abrir(Modulo& m, const TUID cid, int taxa, bool semPressa);
     void Fechar();
     void Refazer();
     void LerMapa();
@@ -83,7 +84,7 @@ private:
     Ref<IAudioProcessor> processo;
     Ref<IEditController> controle;
     bool controleAParte = false, ligado = false;
-    int taxa = 48000;
+    int taxa = 48000; int32 modo = kRealtime;
 
     // os sons de saída e de entrada do plugin: a saída principal é a que se ouve
     struct Barramentos { std::vector<AudioBusBuffers> b; std::vector<std::vector<float>> dados; std::vector<std::vector<float*>> canais; };

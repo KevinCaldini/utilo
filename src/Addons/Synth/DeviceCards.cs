@@ -145,9 +145,10 @@ namespace Utilo.Addons.Synth
         readonly StackPanel _linhaBloco;
         readonly Border _blocos;
         readonly TextBlock _estado;
-        readonly FrameworkElement _porqueDoBloco;
+        readonly FrameworkElement _porqueDoBloco, _porqueSo;
         const string BlocoLivre = "Quantas amostras o Utilo Synth prepara de cada vez. Quanto menor o número, mais rápido o som sai depois da tecla, e mais o PC trabalha. Se o som estalar, suba um degrau. O Windows usa o valor mais próximo que a sua placa de som aceita.";
-        int _menor;
+        const string Exclusiva = "Envia o áudio direto para o dispositivo, sem passar pelo mixer do Windows, para o som sair o mais rápido possível depois da tecla. Enquanto o Utilo Synth estiver aberto, os outros programas ficam sem som nesse dispositivo.";
+        int _menor; string _dito, _agora;
 
         public OutputCard(UtiloSynthView v) : base(v, Icone.Som, "Saída (Áudio)", out var corpo)
         {
@@ -167,10 +168,13 @@ namespace Utilo.Addons.Synth
             _linhaBloco = new StackPanel { Children = { nomeDoBloco, _blocos } };
             _so = Peca.Interruptor("Saída exclusiva", P.Exclusivo, sim => { P.Exclusivo = sim; SynthSettings.Touch(); V.Motor.Exclusivo(sim); Atualizar(); }, out _linhaSo);
             _linhaSo.Margin = new Thickness(0, 8, 0, 0);
-            Kit.Dica(_linhaSo, "Saída exclusiva", "Envia o áudio direto para o dispositivo selecionado, ignorando o mixer do Windows para reduzir o atraso. Enquanto o Utilo Synth estiver aberto, os outros programas ficam sem som nesse dispositivo.");
+            // o "i" encosta no nome; a explicação e o que está valendo agora moram nele
+            var nomeSo = (TextBlock)((Grid)_linhaSo).Children[0]; nomeSo.Margin = new Thickness(0);
+            ((Grid)_linhaSo).Children.Remove(nomeSo); ((Grid)_linhaSo).Children.Insert(0, Kit.Fila(nomeSo, _porqueSo = Info("Saída exclusiva", Exclusiva)));
 
-            _estado = Peca.Fraco(); _estado.Margin = new Thickness(0, Junto, 0, 0);
-            corpo.Children.Add(new StackPanel { Children = { _lista, volume, _linhaRapida, _linhaBloco, _linhaSo, _estado } });
+            _estado = Peca.Fraco(); _estado.TextWrapping = TextWrapping.NoWrap; _estado.TextTrimming = TextTrimming.CharacterEllipsis; _estado.Margin = new Thickness(Assunto, 0, 0, 0);
+            NoCanto(_estado);
+            corpo.Children.Add(new StackPanel { Children = { _lista, volume, _linhaRapida, _linhaBloco, _linhaSo } });
         }
 
         void Bloco(int n) { P.Bloco = n; SynthSettings.Touch(); V.Motor.Bloco(n); Atualizar(); }
@@ -192,10 +196,14 @@ namespace Utilo.Addons.Synth
             Limitar(P.Avancado && e.Exclusivo ? e.MenorBloco : 0);
             _rapida.IsChecked = P.Bloco <= 256; Peca.Marcar(_blocos, Serve(P.Bloco) ? P.Bloco : Array.Find(Preferencias.Blocos, Serve));
             bool trocou = P.SaidaId != null && e.Atual != null && e.Atual.Id != P.SaidaId;
-            _estado.Text = e.Erro ?? (e.Taxa == 0 ? "Abrindo o som…"
-                : e.Atual.Bluetooth ? "Fones Bluetooth atrasam o som. Para tocar, prefira um fone com fio."
-                : trocou ? $"{P.SaidaNome} não está ligada. Tocando em {e.Atual.Nome}."
-                : $"O som sai cerca de {Math.Max(1, Math.Round(e.AtrasoMs))} ms depois da tecla." + Porque(e));
+            _estado.Text = e.Erro != null ? "Sem som" : e.Taxa == 0 ? "Abrindo o som…" : $"Atraso: {Math.Max(1, Math.Round(e.AtrasoMs))} ms{(e.Exclusivo ? ", exclusiva" : "")}";
+            _estado.ToolTip = e.Erro ?? (e.Taxa == 0 ? null : trocou ? $"{P.SaidaNome} não está ligada. Tocando em {e.Atual.Nome}." : "O som sai em " + (e.Direto ?? e.Atual).Nome);
+            // o que está valendo vem depois da explicação, só quando há o que contar
+            string agora = !P.Exclusivo || e.Taxa == 0 ? null : e.SemExclusivo ?? (e.Direto != null ? $"Agora o som vai direto para {e.Direto.Nome}." : null);
+            if (agora != _agora) { _agora = agora; Kit.Dica(_porqueSo, "Saída exclusiva", agora == null ? Exclusiva : Exclusiva + " " + agora); }
+            // um problema novo é dito uma vez, com todas as letras: no alto do cartão só cabe um resumo
+            string problema = e.Erro ?? (P.Avancado && P.Exclusivo && e.Taxa > 0 && !e.Exclusivo ? e.SemExclusivo : null);
+            if (problema != _dito) { _dito = problema; if (problema != null) V.Dizer(problema, true); }
         }
 
         /// <summary>Cabe no mínimo do aparelho? O mínimo raramente é um dos cinco números: 144 vale como 128.</summary>
@@ -212,12 +220,5 @@ namespace Utilo.Addons.Synth
             foreach (RadioButton r in ((Panel)_blocos.Child).Children) r.IsEnabled = Serve((int)r.Tag);
             Kit.Dica(_porqueDoBloco, "Bloco de som", menor == 0 ? BlocoLivre : $"Nesta saída, o driver não aceita blocos menores que {menor} amostras no modo exclusivo. Os menores ficam apagados, porque o som estalaria.");
         }
-
-        /// <summary>O que ainda segura o atraso, quando há o que fazer.</summary>
-        static string Porque(EstadoDoSom e) =>
-            P.Avancado && P.Exclusivo && e.SemExclusivo != null ? " " + e.SemExclusivo
-            : e.Atual.Virtual ? " Ela é um cabo virtual, que soma o atraso dele. Para o som mais rápido, escolha direto o seu fone ou as caixas."
-            : P.Avancado && !e.Exclusivo && e.Periodo > P.Bloco * 1.5 ? " O driver desta saída não vai abaixo disso no modo comum."
-            : "";
     }
 }

@@ -8,7 +8,7 @@ namespace Utilo.Addons.Sound
 {
     /// <summary>
     /// O que os dials têm em comum: o valor (roda do mouse em qualquer ponto do círculo, arrastar, clicar para digitar,
-    /// dois cliques voltam ao zero) e a animação.
+    /// dois cliques voltam ao valor de fábrica) e a animação.
     ///
     /// O desenho corre atrás do valor no ritmo do monitor (<see cref="CompositionTarget.Rendering"/>), só enquanto há o que
     /// mover: cada clique da roda soma ao destino e o ponteiro desliza até lá. Ele anda como uma mola que guarda a
@@ -46,6 +46,8 @@ namespace Utilo.Addons.Sound
         public Func<double, string> Texto { get; init; } = v => v.ToString("0.#", PtBr);
         /// <summary>Quanto muda a cada clique da roda.</summary>
         public double Passo { get; init; } = 0.5;
+        /// <summary>Para onde dois cliques levam.</summary>
+        public double Padrao { get; set; }
         public double Minimo { get; }
         public double Maximo { get; }
 
@@ -75,6 +77,8 @@ namespace Utilo.Addons.Sound
         /// <summary>0 (longe) a 1 (mouse em cima, arrastando ou digitando).</summary>
         protected double Sob => _sob;
         protected bool Digitando => _digita != null;
+        /// <summary>A pessoa está com a mão nele: arrastando ou digitando.</summary>
+        public bool NaMao => _apertado || _digita != null;
 
         // o círculo inteiro recebe o mouse, também onde não há nada desenhado
         protected override HitTestResult HitTestCore(PointHitTestParameters p) =>
@@ -136,7 +140,7 @@ namespace Utilo.Addons.Sound
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             e.Handled = true;
-            if (e.ClickCount == 2) { _digita = null; Terminou(); _tempo = TempoCurto; Mudar(0); return; }
+            if (e.ClickCount == 2) { _digita = null; Terminou(); _tempo = TempoCurto; Mudar(Padrao); return; }
             _aperto = e.GetPosition(this);
             _moveu = false;
             _apertado = CaptureMouse();
@@ -321,6 +325,8 @@ namespace Utilo.Addons.Sound
         /// <summary>O que só muda com o tamanho ou o tema.</summary>
         protected abstract void Refazer();
         protected abstract void Frente();
+        /// <summary>O texto mudou sem o valor mudar.</summary>
+        public void Reescrever() { Sujo = true; if (IsLoaded) Desenhar(); }
         void Desenhar() { if (Tam < 10) return; Sujo = false; Frente(); }
 
         // ---------------- desenho ----------------

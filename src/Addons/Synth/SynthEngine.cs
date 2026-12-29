@@ -14,6 +14,8 @@ namespace Utilo.Addons.Synth
         public IReadOnlyList<Saida> Saidas { get; init; } = Array.Empty<Saida>();
         /// <summary>A saída que está tocando (nulo: nenhuma).</summary>
         public Saida Atual { get; init; }
+        /// <summary>O aparelho em que o som sai de verdade, quando <see cref="Atual"/> é virtual e o Utilo vai direto a ele. Nulo: sai na própria.</summary>
+        public Saida Direto { get; init; }
         public double AtrasoMs { get; init; }
         public int Periodo { get; init; }
         public int Taxa { get; init; }
@@ -24,16 +26,9 @@ namespace Utilo.Addons.Synth
         public string SemExclusivo { get; init; }
         /// <summary>Por que não há som.</summary>
         public string Erro { get; init; }
-        /// <summary>O instrumento está abrindo.</summary>
-        public bool Abrindo { get; init; }
-        /// <summary>O escolhido não abriu ou caiu, e quem toca é o piano do Utilo.</summary>
-        public string ErroDoInstrumento { get; init; }
-        /// <summary>Os timbres do SoundFont aberto.</summary>
-        public IReadOnlyList<ArquivoSf2.Timbre> Timbres { get; init; } = Array.Empty<ArquivoSf2.Timbre>();
-        public bool TemJanela { get; init; }
-        public bool JanelaAberta { get; init; }
-        /// <summary>O que o plugin diz do som que está tocando (nulo: não há plugin aberto).</summary>
-        public SomDoPlugin SomDoPlugin { get; init; }
+        /// <summary>Os timbres que tocam juntos, na ordem da lista.</summary>
+        public IReadOnlyList<EstadoDoTimbre> Timbres { get; init; } = Array.Empty<EstadoDoTimbre>();
+        public EstadoDoTimbre Timbre(string id) => Timbres.FirstOrDefault(t => t.Id == id);
     }
 
     /// <summary>
@@ -46,13 +41,12 @@ namespace Utilo.Addons.Synth
         readonly FilaMidi _teclas = new(), _doArquivo = new();
         readonly byte[] _apertadas = new byte[128];
         MMDeviceEnumerator _en; MMDeviceNotificationClient _avisos;
-        LinhaDeSom _saida; Saida _saidaDe; int _saidaBloco; bool _saidaSo;
-        ArquivoSf2 _sf; Som _som; Instrumento _somDe;
-        CancellationTokenSource _abrindo;
+        LinhaDeSom _saida; Saida _saidaDe; string _saidaQuis; int _saidaBloco; bool _saidaSo;
+        readonly LayerRack _sons;
         volatile bool _acordado, _reler; volatile Gravador _gravador; volatile Reprodutor _reprodutor; volatile MidiPlayer _musica;
 
         // o que a pessoa quer, escrito pela interface
-        volatile string _querId, _querNome; volatile int _querBloco = Preferencias.BlocoRapido; volatile bool _querSo; volatile Instrumento _querSom = new();
+        volatile string _querId, _querNome; volatile int _querBloco = Preferencias.BlocoRapido; volatile bool _querSo; volatile Instrumento[] _querSons = { new() };
         volatile Toque _toque = Toque.Puro; volatile float _volume = 0.8f;
 
         public MidiInputService Midi { get; }
@@ -70,6 +64,8 @@ namespace Utilo.Addons.Synth
         public SynthEngine()
         {
             NoPiano = new PianoAoVivo(Pianos);
+            _sons = new LayerRack(_linha, () => Mudar(e => e with { Timbres = _sons.Estado() })) { Tocando = () => _saida is { Parada: false } };
+            _sons.Andou += () => AndouControle?.Invoke();
             Midi = new MidiInputService(m =>
             {
                 if (NoPiano.Eco(m)) return;
@@ -98,7 +94,6 @@ namespace Utilo.Addons.Synth
         public bool Gravando => _gravador != null;
         public double SegundosGravados => _gravador?.Segundos ?? 0;
         public int Falhas => _saida?.Falhas ?? 0;
-        public int PidDoPlugin => (_som as VstVoice)?.Pid ?? 0;
 
         // ---------------- a interface pede ----------------
 
@@ -122,7 +117,7 @@ namespace Utilo.Addons.Synth
         /// <summary>No Modo Simples o instrumento é o piano e a tecla vale como ela é; o que foi escolhido no avançado fica guardado.</summary>
         public void Modo(Preferencias p, bool simples, bool confere = true)
         {
-            _querSom = simples ? new Instrumento() : p.Instrumento.Copia(); _querSo = !simples && p.Exclusivo;
+            _querSons = simples ? _soOPiano : Copias(p.Sons); _querSo = !simples && p.Exclusivo;
             Ajustar(simples ? Toque.Simples(p.Pedal) : new Toque(p.Curva, p.Pedal, p.Tom));
             if (confere) _linha.Por(Conferir);
         }
@@ -133,9 +128,12 @@ namespace Utilo.Addons.Synth
         /// <summary>Na barra, metade do caminho é metade do volume que se ouve, não da onda.</summary>
         public void Volume(double v) { _volume = (float)(v * v); if (_saida is { } s) s.Volume = _volume; }
         public void Ajustar(Toque t) { _toque = t; NoPiano.Toque = t; if (_saida is { } s) s.Toque = t; }
-        public void Escolher(Instrumento i) { _querSom = i.Copia(); _linha.Por(Conferir); }
-        /// <summary>O mesmo instrumento, do começo: depois de um plugin que caiu ou de um arquivo que faltava.</summary>
-        public void TentarDeNovo() => _linha.Por(() => { _somDe = null; Conferir(); });
+        static readonly Instrumento[] _soOPiano = { new() };
+        static Instrumento[] Copias(IEnumerable<Instrumento> l) => l.Select(i => i.Copia()).ToArray();
+        /// <summary>Os timbres que tocam juntos. Os que já estavam continuam soando, sem falha.</summary>
+        public void Escolher(IEnumerable<Instrumento> l) { _querSons = Copias(l); _linha.Por(Conferir); }
+        /// <summary>O mesmo timbre, do começo: depois de um plugin que caiu ou de um arquivo que faltava.</summary>
+        public void TentarDeNovo(string id) => _linha.Por(() => { _sons.Esquecer(id); Conferir(); });
 
         /// <summary>A janela apareceu: teclado e som prontos.</summary>
         public void Acordar(string midiId, string midiNome)
@@ -176,17 +174,22 @@ namespace Utilo.Addons.Synth
         /// <summary>Um aparelho entrou ou saiu do PC.</summary>
         public void Reler() { Midi.Reler(); NoPiano.TentarDeNovo(); Pianos.Reler(); }
 
-        public void MostrarPlugin(bool porCima) => (_som as VstVoice)?.MostrarJanela(porCima);
-        public void EsconderPlugin() => (_som as VstVoice)?.FecharJanela();
-        public void GuardarPlugin() => (_som as VstVoice)?.Guardar();
-        /// <summary>Um dos programas que o plugin tem.</summary>
-        public void ProgramaDoPlugin(int qual) => (_som as VstVoice)?.IrPara(qual);
-        /// <summary>Um controle do plugin (de 0 a 1): vale já no próximo bloco de som.</summary>
-        public void AjustarPlugin(uint controle, double v) => (_som as VstVoice)?.Ajustar(controle, v);
-        public (double Valor, string Texto)? ValorNoPlugin(uint controle) => (_som as VstVoice)?.Valor(controle);
-        /// <summary>Um controle do plugin andou, venha de onde vier (linha de fundo, várias vezes por segundo).</summary>
+        /// <summary>O programa é o de um dos plugins abertos: a janela dele em foco não faz o painel descer.</summary>
+        public bool EhPlugin(int pid) => _sons.EhPlugin(pid);
+        public void MostrarPlugin(string id, bool porCima) => _sons.Plugin(id)?.MostrarJanela(porCima);
+        public void EsconderPlugin(string id) => _sons.Plugin(id)?.FecharJanela();
+        /// <summary>O estado do plugin em disco, como está agora: o vídeo abre uma cópia dele.</summary>
+        public Task GuardarPlugin(string id) => _sons.Plugin(id)?.Guardar() ?? Task.CompletedTask;
+        /// <summary>Um ajuste de um timbre só (de 0 a 1): vale já no próximo bloco de som. Verdadeiro: é a tela que o guarda, não o plugin.</summary>
+        public bool Ajustar(string id, Ajuste a, double v)
+        {
+            if (!_sons.Ajustar(id, a, v)) return false;
+            Array.Find(_querSons, i => i.Id == id)?.Por(a, v);      // a mesma cópia volta se a saída reabrir
+            return true;
+        }
+        public (double Valor, string Texto, double Padrao)? Valor(string id, Ajuste a) => _sons.Valor(id, a);
+        /// <summary>Um ajuste andou, venha de onde vier (linha de fundo, várias vezes por segundo).</summary>
         public event Action AndouControle;
-        public void TrocarSomDoPlugin(SomInstalado s) => (_som as VstVoice)?.OutroSom(s);
 
         // ---------------- gravar e ouvir ----------------
 
@@ -278,7 +281,10 @@ namespace Utilo.Addons.Synth
             Vigiar();
             if (_reler || Estado.Saidas.Count == 0) { _reler = false; var l = OutputDevices.Listar(_en); Mudar(e => e with { Saidas = l }); }
             ConferirSaida();
-            ConferirSom();
+            if (_saida is not { Taxa: > 0 } s) return;
+            // o conjunto é outro quando a taxa muda; na mesma, os timbres entram e saem dele sem a saída perceber
+            _sons.Conferir(_querSons, s.Taxa);
+            s.Som = _sons.Conjunto;
         }
 
         void Vigiar()
@@ -304,27 +310,39 @@ namespace Utilo.Addons.Synth
             if (quer == null)
             {
                 FecharSaida();
-                Mudar(e => e with { Atual = null, AtrasoMs = 0, Taxa = 0, Erro = "Nenhuma saída de som ligada ao PC." });
+                Mudar(e => e with { Atual = null, Direto = null, AtrasoMs = 0, Taxa = 0, Erro = "Nenhuma saída de som ligada ao PC." });
                 return;
             }
-            if (_saida != null && _saidaDe.Id == quer.Id && _saidaBloco == _querBloco && _saidaSo == _querSo) return;
+            // a saída virtual segura o som quase um décimo de segundo: vai direto ao aparelho em que ela acaba. Só não vai se a pessoa escolheu a
+            // virtual na lista, a não ser no modo exclusivo, que é o de quem quer o menor atraso
+            var direto = id == null || _querSo ? OutputDevices.PorTras(quer, s) : null;
+            string vai = (direto ?? quer).Id;
+            if (_saida != null && _saidaDe.Id == quer.Id && _saidaQuis == vai && _saidaBloco == _querBloco && _saidaSo == _querSo) return;
 
             FecharSaida();
-            var l = new LinhaDeSom(quer.Id, quer.Bluetooth, _querBloco, _querSo, _teclas, _doArquivo) { Volume = _volume, Toque = _toque, Pedal = _pedal };
-            if (!l.Abrir())
+            var l = Linha(direto ?? quer);
+            if (l.Erro != null && direto != null) { l.Dispose(); direto = null; l = Linha(quer); }
+            if (l.Erro is { } ex)
             {
-                var ex = l.Erro; l.Dispose();
-                Mudar(e => e with { Atual = quer, AtrasoMs = 0, Taxa = 0, Erro = (uint)ex.HResult == 0x8889000A ? "Outro programa está usando esta saída sozinho." : "Esta saída não abriu." });
+                l.Dispose();
+                Mudar(e => e with { Atual = quer, Direto = null, AtrasoMs = 0, Taxa = 0, Erro = (uint)ex.HResult == 0x8889000A ? "Outro programa está usando esta saída sozinho." : "Esta saída não abriu." });
                 // quem prendeu pode soltar: tenta de novo daqui a pouco, enquanto a janela estiver aberta
                 Task.Delay(3000).ContinueWith(_ => { if (_acordado && _saida == null) _linha.Por(Conferir); });
                 return;
             }
             l.Caiu += () => { if (_saida == l) _linha.Por(() => { if (_saida != l) return; FecharSaida(); _reler = true; Conferir(); }); };
-            _saida = l; _saidaDe = quer; _saidaBloco = _querBloco; _saidaSo = _querSo;
-            Shell.Log($"som: {quer.Nome}, {l.Taxa} Hz, bloco de {l.Periodo}, {l.AtrasoMs:0.0} ms{(l.Exclusivo ? ", exclusivo" : "")}");
+            _saida = l; _saidaDe = quer; _saidaQuis = vai; _saidaBloco = _querBloco; _saidaSo = _querSo;
+            Shell.Log($"som: {(direto ?? quer).Nome}{(direto != null ? $" (direto, sem passar por {quer.Nome})" : "")}, {l.Taxa} Hz, bloco de {l.Periodo}, {l.AtrasoMs:0.0} ms{(l.Exclusivo ? ", exclusivo" : "")}");
             if (_gravador is { } g) { if (g.Taxa == l.Taxa) l.Gravador = g; else Interromper("A saída de som mudou, e a gravação foi guardada."); }
-            if (_som != null && _som.Taxa == l.Taxa) l.Som = _som;
-            Mudar(e => e with { Atual = quer, AtrasoMs = l.AtrasoMs, Periodo = l.Periodo, Taxa = l.Taxa, Exclusivo = l.Exclusivo, MenorBloco = l.MenorBloco, SemExclusivo = l.SemExclusivo, Erro = null });
+            if (_sons.Conjunto is { } c && c.Taxa == l.Taxa) l.Som = c;
+            Mudar(e => e with { Atual = quer, Direto = direto, AtrasoMs = l.AtrasoMs, Periodo = l.Periodo, Taxa = l.Taxa, Exclusivo = l.Exclusivo, MenorBloco = l.MenorBloco, SemExclusivo = l.SemExclusivo, Erro = null });
+        }
+
+        LinhaDeSom Linha(Saida s)
+        {
+            var l = new LinhaDeSom(s.Id, s.Bluetooth, _querBloco, _querSo, _teclas, _doArquivo) { Volume = _volume, Toque = _toque, Pedal = _pedal };
+            l.Abrir();
+            return l;
         }
 
         void FecharSaida()
@@ -338,77 +356,11 @@ namespace Utilo.Addons.Synth
 
         void FecharTudo()
         {
-            _abrindo?.Cancel(); _abrindo = null;
             FecharSaida();
-            Trocar(null, null, false); _sf = null;
+            _sons.FecharTudo();
             _avisos?.Dispose(); _avisos = null; _en?.Dispose(); _en = null;
             Array.Clear(_apertadas);
             Mudar(e => new EstadoDoSom { Saidas = e.Saidas });
-        }
-
-        // ---------------- instrumento ----------------
-
-        void ConferirSom()
-        {
-            if (_saida == null) return;
-            var quer = _querSom; int taxa = _saida.Taxa;
-            if (_somDe != null && quer.Igual(_somDe) && (_abrindo != null || _som?.Taxa == taxa)) return;
-            _abrindo?.Cancel(); _abrindo = null; _somDe = quer;
-            Mudar(e => e with { Abrindo = true, ErroDoInstrumento = null });
-            if (quer.Origem == OrigemDoSom.Plugin) { AbrirPlugin(quer, taxa); return; }
-            try
-            {
-                var caminho = quer.Origem == OrigemDoSom.SoundFont ? quer.Arquivo : ArquivoSf2.DeFabrica;
-                if (_sf?.Caminho != caminho) { _sf = null; _sf = ArquivoSf2.Ler(caminho); }
-                var t = _sf.Timbres.FirstOrDefault(x => x.Banco == quer.Banco && x.Numero == quer.Timbre) ?? _sf.Timbres[0];
-                Trocar(new SoundFontVoice(_sf.Dados, t.Banco, t.Numero, taxa) { Nome = quer.Nome ?? t.Nome }, null, quer.Origem == OrigemDoSom.SoundFont);
-            }
-            catch (SemSom ex) { Reserva(ex.Message); }
-        }
-
-        async void AbrirPlugin(Instrumento quer, int taxa)
-        {
-            var fim = _abrindo = new CancellationTokenSource();
-            try
-            {
-                // o mesmo plugin em outra taxa: o antigo sai antes, para guardar o que a pessoa ajustou
-                if (_som is VstVoice) Trocar(null, null, false);
-                var v = await VstVoice.Abrir(quer.Arquivo, quer.Classe, quer.Nome, taxa, fim.Token).ConfigureAwait(false);
-                await _linha.Por(() =>
-                {
-                    if (fim.IsCancellationRequested || _saida == null) { v.Dispose(); return; }
-                    _abrindo = null; _sf = null;
-                    v.Caiu += () => _linha.Por(() => { if (_som == v) { Shell.Log("vst: " + v.Nome + " fechou sozinho"); Reserva("O plugin fechou sozinho. O Utilo Synth continua com o piano."); } });
-                    v.MudouJanela += () => { if (_som == v) Mudar(e => e with { TemJanela = v.TemJanela, JanelaAberta = v.JanelaAberta }); };
-                    v.MudouValor += () => { if (_som == v) AndouControle?.Invoke(); };
-                    v.MudouSom += () => { if (_som == v) Mudar(e => e with { SomDoPlugin = v.EmUso }); };
-                    Trocar(v, v, false);
-                }).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) { }
-            catch (SemSom ex) { await _linha.Por(() => { if (!fim.IsCancellationRequested) { _abrindo = null; Reserva(ex.Message); } }).ConfigureAwait(false); }
-            catch (Exception ex) { Falha.Registrar(ex); }
-        }
-
-        /// <summary>O escolhido não deu: o teclado não fica mudo, toca o piano do Utilo.</summary>
-        void Reserva(string motivo)
-        {
-            try
-            {
-                if (_saida == null) return;
-                if (_sf?.Caminho != ArquivoSf2.DeFabrica) _sf = ArquivoSf2.Ler(ArquivoSf2.DeFabrica);
-                Trocar(new SoundFontVoice(_sf.Dados, 0, 0, _saida.Taxa) { Nome = Timbres.Nomes[0] }, null, false);
-            }
-            catch (SemSom ex) { Trocar(null, null, false); motivo = ex.Message; }
-            Mudar(e => e with { ErroDoInstrumento = motivo });
-        }
-
-        void Trocar(Som novo, VstVoice v, bool comTimbres)
-        {
-            var velho = _som; _som = novo;
-            if (_saida is { } s) { s.Som = novo; if (velho != null) s.Largar(velho); }
-            velho?.Dispose();
-            Mudar(e => e with { Abrindo = novo == null && _abrindo != null, TemJanela = v?.TemJanela == true, JanelaAberta = false, SomDoPlugin = v?.EmUso, Timbres = comTimbres ? _sf.Timbres : Array.Empty<ArquivoSf2.Timbre>() });
         }
     }
 }

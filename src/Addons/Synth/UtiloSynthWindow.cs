@@ -33,7 +33,7 @@ namespace Utilo.Addons.Synth
                 _barra = new NaBarraDeTarefas(this);
                 Resources[Cores.Marca] = new Action(() => { Cores.Conferir(); Retemar(); });
                 // a tela do plugin é de outro programa, mas faz parte daqui: clicar nela não fecha o painel
-                Tolera = h => Body is UtiloSynthView v && v.Motor.PidDoPlugin is > 0 and var pid && GetWindowThreadProcessId(h, out uint dono) != 0 && dono == pid;
+                Tolera = h => Body is UtiloSynthView v && GetWindowThreadProcessId(h, out uint dono) != 0 && v.Motor.EhPlugin((int)dono);
             }
 
             protected override void OnSourceInitialized(EventArgs e)

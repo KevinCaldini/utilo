@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Utilo.Addons.Docs;
+using Utilo.Addons.Sound;
+
+namespace Utilo.Addons.Synth
+{
+    /// <summary>
+    /// Os ajustes do timbre que está sendo editado: Dinâmica, Reverberação e Ganho nos botões circulares do Utilo Sound e, à direita deles, Panorama
+    /// em cima de Afinação. Valem nos dois sentidos: mexer muda o som na hora, e o que muda na janela do plugin aparece aqui.
+    /// </summary>
+    sealed class SoundKnobs : Grid
+    {
+        const double Lado = 60;
+        readonly List<Ajustavel> _pecas = new();
+
+        /// <param name="mudou">A pessoa mexeu: o ajuste e o valor, de 0 a 1.</param>
+        public SoundKnobs(Action<Ajuste, double> mudou)
+        {
+            foreach (var l in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) }) ColumnDefinitions.Add(new ColumnDefinition { Width = l });
+            int i = 0;
+            foreach (var (a, nome) in new[] { (Ajuste.Dinamica, "Dinâmica"), (Ajuste.Reverberacao, "Reverberação"), (Ajuste.Ganho, "Ganho") })
+            {
+                var c = new Circulo(a, nome, mudou) { Margin = new Thickness(0, 0, Card.Junto, 0) };
+                _pecas.Add(c); Children.Add(Kit.Em(c, i++));
+            }
+            var lado = new Barra(Ajuste.Panorama, "Panorama", mudou); var tom = new Barra(Ajuste.Afinacao, "Afinação", mudou) { Margin = new Thickness(0, Card.Junto, 0, 0) };
+            _pecas.Add(lado); _pecas.Add(tom);
+            Children.Add(Kit.Em(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Card.Assunto - Card.Junto, 0, 0, 0), Children = { lado, tom } }, i));
+        }
+
+        /// <summary>O que o timbre em edição diz agora (nulo num ajuste: ele não deixa mexer nisso).</summary>
+        /// <param name="outro">É outro timbre: o que a mão fazia antes não vale para ele.</param>
+        public void Por(Func<Ajuste, (double Valor, string Texto, double Padrao)?> valores, bool outro) { foreach (var p in _pecas) p.Chegou(valores(p.Qual), outro); }
+
+        abstract class Ajustavel : StackPanel
+        {
+            /// <summary>Depois de um arrasto, o plugin ainda responde aos valores do caminho: eles não puxam o botão de volta.</summary>
+            static readonly TimeSpan Calma = TimeSpan.FromMilliseconds(300);
+            readonly DispatcherTimer _depois = new(DispatcherPriority.Background) { Interval = Calma };
+            readonly Action<Ajuste, double> _mudou; readonly string _nome;
+            (double, string, double)? _espera; bool? _tem;
+            public Ajuste Qual { get; }
+
+            protected Ajustavel(Ajuste a, string nome, Action<Ajuste, double> mudou)
+            {
+                Qual = a; _nome = nome; _mudou = mudou;
+                _depois.Tick += (_, _) => { if (NaMao) return; _depois.Stop(); if (_espera is { } v) { _espera = null; Mostrar(v.Item1, v.Item2, v.Item3); } };
+                Unloaded += (_, _) => { _depois.Stop(); _espera = null; };
+            }
+
+            protected abstract bool NaMao { get; }
+            protected virtual FrameworkElement ComDica => this;
+            protected abstract void Mostrar(double v, string texto, double padrao);
+            protected abstract void Texto(string dele);
+            protected abstract void Ter(bool sim);
+
+            protected void Mexeu(double v) { _depois.Stop(); _depois.Start(); _espera = null; _mudou(Qual, v); }
+
+            public void Chegou((double Valor, string Texto, double Padrao)? v, bool outro)
+            {
+                if (outro) { _depois.Stop(); _espera = null; }
+                if (_tem != v.HasValue)
+                {
+                    _tem = v.HasValue; IsEnabled = _tem.Value; Opacity = _tem.Value ? 1 : 0.4; Ter(_tem.Value);
+                    Background = System.Windows.Media.Brushes.Transparent; ToolTipService.SetShowOnDisabled(ComDica, true);
+                    Kit.Dica(ComDica, _nome, _tem.Value ? Explica(Qual) : "O som escolhido não deixa mudar isso por fora da tela dele.");
+                }
+                if (v is not { } x) return;
+                if (_depois.IsEnabled) { _espera = x; Texto(x.Texto); return; }
+                Mostrar(x.Valor, x.Texto, x.Padrao);
+            }
+
+            static string Explica(Ajuste a) => a switch
+            {
+                Ajuste.Dinamica => "O quanto o som é forte e brilhante, do mais suave ao mais intenso. Arraste para cima ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
+                Ajuste.Reverberacao => "O tamanho da sala em volta do som. Dois cliques voltam ao valor de fábrica.",
+                Ajuste.Ganho => "O volume só deste timbre, para equilibrar uns com os outros. Dois cliques voltam ao valor de fábrica.",
+                Ajuste.Panorama => "Põe este timbre mais à esquerda ou mais à direita. Dois cliques voltam ao centro.",
+                _ => "Sobe ou desce só um pouco este timbre, para combinar com outro instrumento. Dois cliques voltam ao afinado.",
+            };
+        }
+
+        sealed class Circulo : Ajustavel
+        {
+            readonly CirculoDial _d; bool _vale = true;
+
+            public Circulo(Ajuste a, string nome, Action<Ajuste, double> mudou) : base(a, nome, mudou)
+            {
+                _d = new CirculoDial(null, 0, 100) { Width = Lado, Height = Lado, Passo = 1, HorizontalAlignment = HorizontalAlignment.Center, Texto = v => _vale ? Math.Round(v) + "%" : "–" };
+                _d.Mudou += v => Mexeu(v / 100);
+                Children.Add(_d);
+                Children.Add(new TextBlock { Text = nome, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, Card.Junto, 0, 0) });
+            }
+
+            protected override bool NaMao => _d.NaMao;
+            // a dica é do próprio círculo: ele a fecha assim que o valor anda
+            protected override FrameworkElement ComDica => _d;
+            protected override void Mostrar(double v, string texto, double padrao) { _d.Padrao = padrao * 100; _d.Valor = v * 100; }
+            protected override void Texto(string dele) { }
+            protected override void Ter(bool sim) { _vale = sim; if (!sim) _d.Valor = 0; _d.Reescrever(); }
+        }
+
+        sealed class Barra : Ajustavel
+        {
+            readonly Slider _s; readonly TextBlock _valor; string _dele; double _padrao = 0.5;
+
+            public Barra(Ajuste a, string nome, Action<Ajuste, double> mudou) : base(a, nome, mudou)
+            {
+                _valor = Kit.Fixos(Peca.Fraco()); _valor.TextWrapping = TextWrapping.NoWrap; _valor.TextAlignment = TextAlignment.Right; _valor.VerticalAlignment = VerticalAlignment.Bottom; _valor.Margin = new Thickness(4, 0, 0, 0);
+                _s = Kit.Estilo(new Slider { Maximum = 1, Value = 0.5, LargeChange = 0.05, SmallChange = 0.01, Margin = new Thickness(-1, 2, -1, 0) }, "Deslizante");
+                _s.ValueChanged += (_, e) => { Escrever(); if (!Equals(_s.Tag, "quieto")) Mexeu(e.NewValue); };
+                // depois do clique, senão o segundo aperto levaria a bolinha para o ponteiro de novo
+                _s.MouseDoubleClick += (_, e) => { if (e.ChangedButton == MouseButton.Left) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _s.Value = _padrao); };
+                var topo = Kit.Colunas("Auto", "*"); topo.Children.Add(new TextBlock { Text = nome, FontSize = 12 }); topo.Children.Add(Kit.Em(_valor, 1));
+                Children.Add(topo); Children.Add(_s);
+                Escrever();
+            }
+
+            void Escrever()
+            {
+                double v = _s.Value;
+                if (Qual == Ajuste.Panorama) { int n = (int)Math.Round(Math.Abs(v - 0.5) * 200); _valor.Text = n == 0 ? "Centro" : (v < 0.5 ? "E " : "D ") + n + "%"; return; }
+                int c = (int)Math.Round((v - 0.5) * 200);
+                _valor.Text = _dele ?? (c == 0 ? "Afinado" : c.ToString("+0;-0") + " cents");
+            }
+
+            protected override bool NaMao => _s.IsMouseCaptureWithin;
+            protected override void Mostrar(double v, string texto, double padrao) { _padrao = padrao; _dele = texto; Peca.Por(_s, v); Escrever(); }
+            protected override void Texto(string dele) { _dele = dele; Escrever(); }
+            protected override void Ter(bool sim) { if (!sim) { _dele = null; Peca.Por(_s, 0.5); Escrever(); } }
+        }
+    }
+}

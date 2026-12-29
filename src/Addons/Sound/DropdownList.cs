@@ -93,6 +93,9 @@ namespace Utilo.Addons.Sound
         /// <summary>Tira as linhas para pôr outras no lugar. A rolagem fica onde estava.</summary>
         public void Limpar() => _itens.Children.Clear();
 
+        /// <summary>As mesmas linhas, montadas de novo com o estado de agora. A lista não fecha.</summary>
+        public void Refazer(Action<Suspensa> montar) => _caixa.Dispatcher.BeginInvoke(() => { if (!Aberta) return; Limpar(); montar(this); });
+
         static TextBlock Fraco(TextBlock t) => Cores.Pintar(t, TextBlock.ForegroundProperty, Tokens.TextoFraco);
 
         /// <summary>O nome de um grupo de linhas, com um botão opcional na ponta direita.</summary>

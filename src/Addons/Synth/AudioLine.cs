@@ -17,7 +17,8 @@ namespace Utilo.Addons.Synth
     /// </summary>
     sealed unsafe class LinhaDeSom : IDisposable
     {
-        const int Maior = 1024;
+        /// <summary>O maior bloco que se pede de uma vez ao instrumento.</summary>
+        public const int Maior = 1024;
         readonly string _id; readonly int _bloco; readonly bool _bluetooth, _querExclusivo;
         readonly FilaMidi _teclas, _musica;
         readonly AutoResetEvent _aparelho = new(false);
@@ -28,7 +29,7 @@ namespace Utilo.Addons.Synth
         Thread _linha;
         AudioClient _c; AudioRenderClient _r; WaveFormat _f; Tipo _tipo;
         int _periodo, _tamanho, _maximo; volatile int _cheio;
-        WaitHandle _relogio; long _antesDoAviso;
+        WaitHandle _relogio, _despertador; WaitHandle[] _paradaOuHora; volatile int _cedo; long _antesDoAviso;
         Teto _teto, _tetoFinal;
         float _volumeAgora;
         Gravador _gravadorDe; int _desvio; long _antes;
@@ -39,8 +40,8 @@ namespace Utilo.Addons.Synth
 
         /// <summary>A taxa do aparelho. Zero: não abriu.</summary>
         public int Taxa { get; private set; }
-        /// <summary>Quanto o som demora da tecla ao aparelho, pelo que está reservado na saída (sem contar o próprio fone, se for Bluetooth).</summary>
-        public double AtrasoMs => Taxa == 0 ? 0 : (_cheio + 16) * 1000.0 / Taxa;
+        /// <summary>Quanto o som demora, em média, da tecla ao aparelho, pelo que está reservado na saída (sem contar o próprio fone, se for Bluetooth).</summary>
+        public double AtrasoMs => Taxa == 0 ? 0 : (_cedo > 0 ? _cedo + _periodo * 1.5 : Exclusivo ? _cheio + 16 : _cheio + _periodo * 0.5) * 1000.0 / Taxa;
         /// <summary>Abriu no modo exclusivo.</summary>
         public bool Exclusivo { get; private set; }
         /// <summary>O menor bloco que esta saída aceita de verdade, em amostras. Zero: todos.</summary>
@@ -52,6 +53,8 @@ namespace Utilo.Addons.Synth
         /// <summary>Quantas vezes o som faltou desde que abriu.</summary>
         public int Falhas => _falhas;
         public Exception Erro { get; private set; }
+        /// <summary>A linha do áudio já acabou.</summary>
+        public bool Parada => _parou;
         /// <summary>A linha acabou sozinha: o aparelho saiu ou recusou.</summary>
         public event Action Caiu;
 
@@ -66,7 +69,11 @@ namespace Utilo.Addons.Synth
         /// <param name="bloco">O tamanho pedido, em amostras (32 a 512).</param>
         /// <param name="teclas">O que a pessoa toca, que passa pela curva, pelo pedal e pela transposição.</param>
         /// <param name="musica">O que o Reprodutor toca, que vai direto ao instrumento.</param>
-        public LinhaDeSom(string id, bool bluetooth, int bloco, bool exclusivo, FilaMidi teclas, FilaMidi musica) { _id = id; _bluetooth = bluetooth; _bloco = bloco; _querExclusivo = exclusivo && !bluetooth; _teclas = teclas; _musica = musica; }
+        public LinhaDeSom(string id, bool bluetooth, int bloco, bool exclusivo, FilaMidi teclas, FilaMidi musica)
+        {
+            _id = id; _bluetooth = bluetooth; _bloco = bloco; _teclas = teclas; _musica = musica; _querExclusivo = exclusivo && !bluetooth;
+            if (exclusivo && bluetooth) SemExclusivo = "Fones e caixas Bluetooth não aceitam o modo exclusivo.";
+        }
 
         /// <summary>Abre o aparelho e começa. Volta quando ele respondeu (linha de fundo).</summary>
         public bool Abrir()
@@ -83,13 +90,7 @@ namespace Utilo.Addons.Synth
             Caiu = null;
             _parar.Set();
             if (_linha != null && !_linha.Join(2000)) { Shell.Log("som: a linha não parou a tempo"); return; }
-            _aparelho.Dispose(); _parar.Dispose(); _aberta.Dispose(); _relogio?.Dispose();
-        }
-
-        /// <summary>Espera a linha do áudio largar este instrumento, para ele poder ser solto.</summary>
-        public void Largar(Som velho)
-        {
-            for (int i = 0; i < 100 && !_parou && ReferenceEquals(_emUso, velho); i++) Thread.Sleep(5);
+            _aparelho.Dispose(); _parar.Dispose(); _aberta.Dispose(); _relogio?.Dispose(); _despertador?.Dispose();
         }
 
         void Rodar()
@@ -135,6 +136,8 @@ namespace Utilo.Addons.Synth
             // o que o aparelho leva de cada vez, mais a folga pedida: é nela que cabe o tempo de calcular
             // no exclusivo pelo relógio, um bloco e uma folga curta; pelos avisos, há dois pedaços do mesmo tamanho: um tocando e outro sendo preenchido
             _cheio = _relogio != null ? Math.Min(_tamanho, _bloco + _f.SampleRate / FolgaDoRelogio) : Exclusivo ? _tamanho * 2 : Math.Min(_tamanho, _periodo + (_bluetooth ? _periodo * 3 : _bloco));
+            int cedo = _bloco + _f.SampleRate / 500;
+            if (!Exclusivo && !_bluetooth && cedo < _periodo * 0.8 && (_despertador = Relogio()) != null) { _cedo = cedo; _cheio = Math.Min(_tamanho, _periodo); _paradaOuHora = [_parar, _despertador]; }
             _maximo = Math.Min(_tamanho, _cheio + _f.SampleRate / 100);
             _r = _c.AudioRenderClient;
             int comeco = Exclusivo && _relogio == null ? _tamanho : _cheio;
@@ -299,6 +302,7 @@ namespace Utilo.Addons.Synth
                     primeira = false;
                     continue;
                 }
+                if (_cedo > 0) { if (!NaHora()) return; continue; }
                 int resta = _c.CurrentPadding;      // se o aparelho saiu, é esta chamada que diz
                 if (resta == 0 && !primeira)
                 {
@@ -308,14 +312,46 @@ namespace Utilo.Addons.Synth
                     if (++seguidas >= 3 && _cheio < Math.Min(_tamanho, 2 * (_periodo + _bloco))) { seguidas = 0; _cheio = Math.Min(_tamanho, _cheio + Math.Max(32, _periodo / 2)); }
                 }
                 primeira = false;
-                for (int n = _cheio - resta; n > 0;)
+                Encher(resta);
+            }
+        }
+
+        void Encher(int resta)
+        {
+            for (int n = _cheio - resta; n > 0;)
+            {
+                int k = Math.Min(Maior, n);
+                Preparar(k);
+                Entregar((byte*)_r.GetBuffer(k), k);
+                _r.ReleaseBuffer(k, AudioClientBufferFlags.None);
+                n -= k;
+            }
+        }
+
+        /// <summary>
+        /// No modo comum o Windows leva um pedaço inteiro de cada vez, em geral de 10 ms, e avisa logo depois da retirada. Escrever o próximo já ali
+        /// deixava o som pronto e parado quase 10 ms, e a tecla apertada nesse meio tempo ainda ficava para o seguinte. Então a linha espera até
+        /// <see cref="_cedo"/> antes da próxima retirada, e só aí faz a conta, com tudo o que chegou até ela. Não deu tempo: a folga cresce 1 ms.
+        /// </summary>
+        /// <returns>Falso: é para parar.</returns>
+        bool NaHora()
+        {
+            for (;;)
+            {
+                long quando = -(long)((_periodo - _cedo) * 1e7 / Taxa);
+                if (quando < -5000)
                 {
-                    int k = Math.Min(Maior, n);
-                    Preparar(k);
-                    Entregar((byte*)_r.GetBuffer(k), k);
-                    _r.ReleaseBuffer(k, AudioClientBufferFlags.None);
-                    n -= k;
+                    SetWaitableTimer(_despertador.SafeWaitHandle, ref quando, 0, 0, 0, false);
+                    if (WaitHandle.WaitAny(_paradaOuHora, 1000) == 0) return false;
                 }
+                Encher(_c.CurrentPadding);
+                // o aviso da retirada seguinte já veio: ela levou o pedaço pela metade
+                if (!_aparelho.WaitOne(0)) return true;
+                _falhas++;
+                if (_cedo + Taxa / 1000 < _periodo) _cedo += Taxa / 1000;
+                else { _cedo = 0; _cheio = Math.Min(_tamanho, _periodo + Math.Max(_bloco, 32)); }      // este PC não acompanha: reserva inteira, como era
+                Encher(_c.CurrentPadding);
+                if (_cedo == 0) return true;
             }
         }
 

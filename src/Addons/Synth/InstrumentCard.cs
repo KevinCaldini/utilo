@@ -2,102 +2,200 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Utilo.Addons.Docs;
 using Utilo.Addons.Sound;
 
 namespace Utilo.Addons.Synth
 {
-    /// <summary>De onde vem o som no Modo avançado: os timbres do Utilo, um SoundFont ou um plugin VST3 instalado no PC.</summary>
+    /// <summary>
+    /// Os timbres do Modo avançado. Vários tocam juntos: a lista "Som" marca quais, e embaixo dela cada um tem o lápis, que põe os botões circulares
+    /// para mudar só ele, e a lixeira, que o tira. As três abas só dizem de onde vêm os sons que a lista mostra: os do Utilo, os de um SoundFont ou os
+    /// de um plugin VST3. Trocar de aba não muda o que está tocando.
+    /// </summary>
     sealed class InstrumentCard : Card
     {
-        readonly Border _abas, _timbres, _splice;
-        readonly Palco _palco = new();
-        readonly FrameworkElement[] _paginas;
-        readonly Button _arquivo, _timbreDoSf, _plugins, _outraVez, _somDoPlugin;
+        readonly Border _abas, _splice;
+        readonly SoundKnobs _botoes;
+        readonly Button _arquivo, _plugins, _outraVez, _sons;
         readonly PluginWindowButton _tela;
-        readonly FrameworkElement _rotuloDoSf, _rotuloDoSom;
-        readonly TextBlock _avisoSf, _avisoVst, _nomeDoSom;
-        readonly PluginControls _controles;
-        OrigemDoSom _aba = P.Instrumento.Origem;
-        List<PluginVst> _achados; List<SomInstalado> _biblioteca; bool _lendoBiblioteca, _janelaAberta; string _pedido; CancellationTokenSource _procura; string _lendo;
+        readonly TextBlock _editando, _aviso, _vazio;
+        readonly StackPanel _linhas = new();
+        List<PluginVst> _achados; List<SomInstalado> _biblioteca; List<ArquivoSf2.Timbre> _doSf; string _lidoSf;
+        bool _lendoBiblioteca, _janelaAberta; string _mostrado; CancellationTokenSource _procura; string _lendo;
 
         public InstrumentCard(UtiloSynthView v) : base(v, "\uE8D6", "Instrumento", out var corpo)
         {
             _abas = Peca.Partes<OrigemDoSom>("Origem", 3, Aba, (OrigemDoSom.Utilo, "Utilo", null), (OrigemDoSom.SoundFont, "SoundFont", null), (OrigemDoSom.Plugin, "Plugin VST3", null));
+            _editando = Peca.Fraco(); _editando.TextWrapping = TextWrapping.NoWrap; _editando.TextTrimming = TextTrimming.CharacterEllipsis; _editando.Margin = new Thickness(Assunto, 0, 0, 0);
+            NoCanto(_editando);
 
-            // ---- os timbres do Utilo ----
-            _timbres = Peca.Partes<int>("Timbre", 2, i => Usar(new Instrumento { Timbre = i, Nome = Timbres.Nomes[i] }), Array.ConvertAll(Enumerable.Range(0, Timbres.Nomes.Length).ToArray(), i => (i, Timbres.Nomes[i], (Func<RadioButton, RadioButton>)null)));
+            _botoes = new SoundKnobs(Mexer) { Margin = new Thickness(0, Assunto, 0, 0) };
 
-            // ---- SoundFont ----
-            _arquivo = Peca.Botao("BotaoLargo", "Abrir SoundFont (.sf2)", null, AbrirSf);
-            _timbreDoSf = Caixa("Timbre do SoundFont", ListarTimbres);
-            _rotuloDoSf = Rotulo("Timbre");
-            _avisoSf = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, Assunto, 0, 0) }, "Aviso");
+            // ---- o nome da lista e, na mesma linha, de onde ela vem ----
+            _arquivo = Peca.Botao("BotaoLargo", "Abrir SoundFont", null, AbrirSf); _arquivo.Height = PluginWindowButton.Lado;
+            _plugins = Caixa(null, ListarPlugins);
+            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado;
+            _tela = new PluginWindowButton(() => { if (DaTela is { } t) V.TelaDoPlugin(t.Id, !t.JanelaAberta); });
+            var nome = Rotulo("Som", "Marque um ou mais sons: todos tocam juntos, com a mesma tecla. No Splice INSTRUMENT aparecem os que já estão baixados neste PC; para baixar outros, abra a tela do plugin.", 0); nome.Margin = new Thickness(0);
+            var linha = Kit.Colunas("Auto", "*", "Auto", "Auto"); linha.MinHeight = PluginWindowButton.Lado; linha.Margin = new Thickness(0, Assunto, 0, Junto);
+            var deOnde = new Grid { Margin = new Thickness(Assunto, 0, 0, 0), Children = { _arquivo, _plugins } };
+            linha.Children.Add(nome); linha.Children.Add(Kit.Em(deOnde, 1)); linha.Children.Add(Kit.Em(_tela, 2)); linha.Children.Add(Kit.Em(_outraVez, 3));
 
-            // ---- plugin ----
-            _plugins = Caixa("Instrumentos VST3 deste PC", ListarPlugins); _plugins.Margin = new Thickness(0, 0, 4, 0);
-            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado;
-            _tela = new PluginWindowButton(() => V.TelaDoPlugin(!V.Motor.Estado.JanelaAberta));
-            // o som é parte do plugin: um risco fino separa, e os controles dele ficam logo embaixo do nome
-            var som = Rotulo("Som", "O som que está em uso dentro do plugin. No Splice INSTRUMENT, a lista traz os que já estão baixados neste PC. Para baixar outros, abra a tela do plugin. As barras embaixo mudam o som na hora e acompanham a tela do plugin. Dois cliques voltam ao valor de fábrica.", 0);
-            _somDoPlugin = Caixa(null, ListarSons);
-            _nomeDoSom = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            _controles = new PluginControls(V.Motor.AjustarPlugin);
-            _rotuloDoSom = new StackPanel { Children = { Risco(), som } };
-            _avisoVst = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, Assunto, 0, 0) }, "Aviso");
-            var linha = Kit.Colunas("*", "Auto", "Auto"); linha.Children.Add(_plugins); linha.Children.Add(Kit.Em(_tela, 1)); linha.Children.Add(Kit.Em(_outraVez, 2));
+            _sons = Caixa(null, ListarSons);
+            _aviso = Kit.Estilo(new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, Junto, 0, 0) }, "Aviso");
+
+            // ---- o convite do Splice, quando ele não está no PC ----
             var baixar = Peca.Botao("BotaoPrincipal", "Baixar", "Abre o site oficial, splice.com", () => Externo.Abrir(Externo.Splice));
-            var como = Peca.Botao("BotaoLargo", "Passo a passo", null, () => V.Guiar(Guide.Splice(V.FecharGuia))); como.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
+            var como = Peca.Botao("BotaoLargo", "Passo a passo", null, () => V.Guiar(Guide.Splice(V.FecharGuia))); como.Margin = new Thickness(Junto, 0, 0, 0);
             var texto = Peca.Fraco("Centenas de instrumentos gravados de verdade, grátis para começar. Substitui o LABS e toca aqui dentro."); texto.Margin = new Thickness(0, 0, 0, 10);
             var titulo = Peca.Titulo("Splice INSTRUMENT não está neste PC"); titulo.Margin = new Thickness(0, 0, 0, 4);
-            _splice = Moldura(new StackPanel { Children = { titulo, texto, Kit.Fila(baixar, como) } }, new Thickness(Dentro), new Thickness(0, Assunto, 0, 0));
+            _splice = Moldura(new StackPanel { Children = { titulo, texto, Kit.Fila(baixar, como) } }, new Thickness(Dentro), new Thickness(0, 0, 0, Junto));
 
-            _paginas = new FrameworkElement[]
-            {
-                _timbres,
-                new StackPanel { Children = { _arquivo, _rotuloDoSf, _timbreDoSf, _avisoSf } },
-                new StackPanel { Children = { linha, _rotuloDoSom, _somDoPlugin, _nomeDoSom, _controles, _avisoVst, _splice } },
-            };
-            corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); corpo.RowDefinitions.Add(new RowDefinition());
-            foreach (var p in _paginas) p.VerticalAlignment = VerticalAlignment.Top;
-            _palco.Margin = new Thickness(0, Assunto, 0, 0);
-            corpo.Children.Add(_abas); corpo.Children.Add(Kit.Em(_palco, 0, 1));
-            _palco.Trocar(_paginas[(int)_aba], 0);
+            _vazio = Peca.Fraco("Nenhum som marcado. Abra a lista e escolha um ou mais."); _vazio.TextAlignment = TextAlignment.Center;
+            _vazio.HorizontalAlignment = HorizontalAlignment.Center; _vazio.VerticalAlignment = VerticalAlignment.Center; _vazio.Margin = new Thickness(24, 0, 24, 0);
+
+            // a lista vai até as beiradas do cartão, com a própria margem de 12 em volta: 8 embaixo da caixa "Som"
+            var lista = Pagina.Lista(_splice, _linhas); lista.Margin = new Thickness(-Dentro, Junto - Dentro, -Dentro, -Dentro);
+            for (int i = 0; i < 5; i++) corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            corpo.RowDefinitions.Add(new RowDefinition());
+            int l = 0; foreach (var el in new FrameworkElement[] { _abas, _botoes, linha, _sons, _aviso, _vazio }) corpo.Children.Add(Kit.Em(el, 0, l++));
+            corpo.Children.Add(Kit.Em(lista, 0, l - 1));
         }
 
-        // ---------------- escolher ----------------
+        // ---------------- os ajustes ----------------
 
-        /// <summary>Trocar de aba já toca o último instrumento dela. Sem nenhum ainda, o de antes continua tocando.</summary>
+        void Mexer(Ajuste a, double v)
+        {
+            if (P.EmEdicao is not { } i) return;
+            if (V.Motor.Ajustar(i.Id, a, v)) { i.Por(a, v); SynthSettings.Touch(); }
+        }
+
+        /// <summary>Os ajustes andaram: só os botões são refeitos, não o cartão.</summary>
+        public void Valores()
+        {
+            var i = P.EmEdicao; bool outro = i?.Id != _mostrado; _mostrado = i?.Id;
+            _botoes.Por(a => i == null ? null : V.Motor.Valor(i.Id, a), outro);
+        }
+
+        void Editar(string id) { P.Editando = id; SynthSettings.Touch(); Atualizar(); }
+
+        // ---------------- marcar e tirar ----------------
+
+        void Por(Instrumento i)
+        {
+            if (P.Sons.Count >= Preferencias.MaximoDeSons) { V.Dizer($"Cabem {Preferencias.MaximoDeSons} sons ao mesmo tempo. Tire um para pôr outro."); return; }
+            P.Sons.Add(i); P.Editando = i.Id;
+            Mudou();
+        }
+
+        void Tirar(Instrumento i)
+        {
+            P.Sons.Remove(i); P.Acertar();
+            Mudou();
+        }
+
+        void Mudou() { SynthSettings.Touch(); V.Motor.Escolher(P.Sons); Atualizar(); }
+
+        static Instrumento Marcado(Func<Instrumento, bool> qual) => P.Sons.Find(i => qual(i));
+
+        /// <summary>Uma linha da lista: marcada se já está tocando. A lista continua aberta; ao chegar no limite, ou sair dele, as outras linhas mudam.</summary>
+        void Linha(Suspensa s, string nome, string sub, Func<Instrumento, bool> qual, Func<Instrumento> novo) => s.Marcar(null, nome, Marcado(qual) != null, sim =>
+        {
+            int antes = P.Sons.Count; var i = Marcado(qual);
+            if (sim && i == null) Por(novo()); else if (!sim && i != null) Tirar(i);
+            if (Math.Max(antes, P.Sons.Count) == Preferencias.MaximoDeSons) s.Refazer(ListarSons);
+        }, sub, P.Sons.Count < Preferencias.MaximoDeSons || Marcado(qual) != null);
+
+        void ListarSons(Suspensa s)
+        {
+            if (P.Catalogo == OrigemDoSom.Utilo)
+            {
+                for (int n = 0; n < Timbres.Nomes.Length; n++) { int t = n; Linha(s, Timbres.Nomes[t], null, i => i.Origem == OrigemDoSom.Utilo && i.Timbre == t, () => new Instrumento { Timbre = t, Nome = Timbres.Nomes[t] }); }
+                return;
+            }
+            if (P.Catalogo == OrigemDoSom.SoundFont)
+            {
+                if (P.SoundFont is not { } f) { s.Nota("Abra um SoundFont (.sf2). Há muitos grátis na internet."); return; }
+                if (_doSf == null || _doSf.Count == 0) { s.Nota(_doSf == null ? "Lendo o SoundFont…" : "Não deu para ler este SoundFont."); return; }
+                // os maiores passam de mil: a lista leva os primeiros 400, que são os que têm nome de instrumento
+                foreach (var x in _doSf.Take(400))
+                    Linha(s, x.Nome, null, i => i.Origem == OrigemDoSom.SoundFont && i.Arquivo == f && i.Banco == x.Banco && i.Timbre == x.Numero, () => new Instrumento { Origem = OrigemDoSom.SoundFont, Arquivo = f, Banco = x.Banco, Timbre = x.Numero, Nome = x.Nome });
+                if (_doSf.Count > 400) s.Nota($"E mais {_doSf.Count - 400} timbres que não cabem aqui.");
+                return;
+            }
+            if (P.DoPlugin is not { } p) { s.Nota("Escolha um plugin ao lado."); return; }
+            if (DeSplice && _biblioteca?.Count > 0)
+            {
+                foreach (var x in _biblioteca)
+                    Linha(s, x.Nome, x.Biblioteca, i => i.Classe == p.Classe && i.Som == x.Arquivo, () => new Instrumento { Origem = OrigemDoSom.Plugin, Arquivo = p.Arquivo, Classe = p.Classe, Nome = x.Nome, Som = x.Arquivo, VersaoDoSom = x.Versao, Estado = NomeDoEstado(p.Classe, x.Arquivo) });
+                return;
+            }
+            // a lista de programas do VST3 só é conhecida com ele aberto
+            var programas = V.Motor.Estado.Timbres.Where(t => P.Sons.Exists(i => i.Id == t.Id && i.Classe == p.Classe)).Select(t => t.Som?.Programas).FirstOrDefault(l => l?.Count > 1);
+            if (programas == null) { Linha(s, p.Nome, null, i => i.Classe == p.Classe && i.Arquivo == p.Arquivo, () => DoPlugin(p)); return; }
+            for (int n = 0; n < Math.Min(programas.Count, 400); n++)
+            {
+                int q = n; string nome = programas[q] is { Length: > 0 } x ? x : "Programa " + (q + 1);
+                Linha(s, nome, null, i => i.Classe == p.Classe && i.Programa == q, () => new Instrumento { Origem = OrigemDoSom.Plugin, Arquivo = p.Arquivo, Classe = p.Classe, Nome = nome, Programa = q, Estado = NomeDoEstado(p.Classe, "programa" + q) });
+            }
+        }
+
+        static Instrumento DoPlugin(Instrumento p) => new() { Origem = OrigemDoSom.Plugin, Arquivo = p.Arquivo, Classe = p.Classe, Nome = p.Nome };
+
+        /// <summary>Cada som tem o próprio arquivo de ajustes: tirar e pôr de novo volta como estava. Só letras e números, porque vira nome de arquivo.</summary>
+        static string NomeDoEstado(string classe, string som)
+        {
+            var b = new StringBuilder(classe).Append('-');
+            foreach (char c in som) if (b.Length < 120) b.Append(char.IsAsciiLetterOrDigit(c) ? c : '_');
+            return b.ToString();
+        }
+
+        /// <summary>A pessoa trocou o som na janela do plugin: a lista e o que fica guardado acompanham.</summary>
+        void Acompanhar()
+        {
+            bool mudou = false;
+            foreach (var t in V.Motor.Estado.Timbres)
+            {
+                if (!t.Pronto || t.Som is not { } s || P.Sons.Find(i => i.Id == t.Id) is not { Origem: OrigemDoSom.Plugin } i) continue;
+                if (s.Arquivo != null && s.Arquivo != i.Som) { i.Som = s.Arquivo; i.Nome = s.Nome ?? i.Nome; i.VersaoDoSom = _biblioteca?.Find(x => x.Arquivo == s.Arquivo)?.Versao; mudou = true; }
+                else if (s.Arquivo == null && s.Programas.Count > 1 && s.Programa >= 0 && s.Programa != i.Programa) { i.Programa = s.Programa; i.Nome = s.Mostra ?? i.Nome; mudou = true; }
+            }
+            if (mudou) { SynthSettings.Touch(); V.Motor.Escolher(P.Sons); }
+        }
+
+        // ---------------- de onde vêm ----------------
+
         void Aba(OrigemDoSom o)
         {
-            if (o == _aba) return;
-            int lado = Math.Sign(o - _aba); _aba = o;
-            _palco.Trocar(_paginas[(int)o], lado);
-            if ((o switch { OrigemDoSom.SoundFont => P.DoSoundFont, OrigemDoSom.Plugin => P.DoPlugin, _ => P.DoUtilo }) is { } i) Usar(i);
-            if (o == OrigemDoSom.Plugin) Procurar(false);
+            if (o == P.Catalogo) return;
+            P.Catalogo = o; SynthSettings.Touch();
+            if (o == OrigemDoSom.Plugin) Procurar(false); else if (o == OrigemDoSom.SoundFont) LerSf();
             Atualizar();
         }
-
-        void Usar(Instrumento i) { P.Usar(i); SynthSettings.Touch(); V.Motor.Escolher(i); Atualizar(); }
 
         void AbrirSf()
         {
             var d = new Microsoft.Win32.OpenFileDialog { Title = "Abrir SoundFont", Filter = "SoundFont (*.sf2)|*.sf2" };
-            if (P.DoSoundFont is { } s) d.InitialDirectory = Path.GetDirectoryName(s.Arquivo);
-            if (V.Dialogo(d)) Usar(new Instrumento { Origem = OrigemDoSom.SoundFont, Arquivo = d.FileName });
+            if (P.SoundFont is { } s) d.InitialDirectory = Path.GetDirectoryName(s);
+            if (!V.Dialogo(d)) return;
+            P.SoundFont = d.FileName; SynthSettings.Touch(); LerSf(); Atualizar();
         }
 
-        void ListarTimbres(Suspensa s)
+        async void LerSf()
         {
-            var i = P.Instrumento; var t = V.Motor.Estado.Timbres;
-            // os maiores passam de mil: a lista leva os primeiros 400, que são os que têm nome de instrumento
-            foreach (var x in t.Take(400))
-                s.Item(x.Nome, x.Banco == i.Banco && x.Numero == i.Timbre, () => Usar(new Instrumento { Origem = OrigemDoSom.SoundFont, Arquivo = i.Arquivo, Banco = x.Banco, Timbre = x.Numero, Nome = x.Nome }));
-            if (t.Count > 400) s.Nota($"E mais {t.Count - 400} timbres que não cabem aqui.");
+            if (P.SoundFont is not { } f || f == _lidoSf) return;
+            _lidoSf = f; _doSf = null;
+            List<ArquivoSf2.Timbre> l;
+            try { l = await Task.Run(() => NomesDoSf2.Ler(f)); }
+            catch (Exception ex) { Falha.Registrar(ex); l = new(); }
+            if (_lidoSf != f) return;
+            _doSf = l; Atualizar();
         }
 
         void ListarPlugins(Suspensa s)
@@ -108,37 +206,25 @@ namespace Utilo.Addons.Synth
                 return;
             }
             foreach (var p in _achados)
-                s.Item(p.Nome, P.Instrumento.Origem == OrigemDoSom.Plugin && P.Instrumento.Classe == p.Classe && P.Instrumento.Arquivo == p.Arquivo,
-                    () => Usar(new Instrumento { Origem = OrigemDoSom.Plugin, Arquivo = p.Arquivo, Classe = p.Classe, Nome = p.Nome }), p.Marca.Length > 0 ? p.Marca : null);
+                s.Item(p.Nome, P.DoPlugin?.Classe == p.Classe && P.DoPlugin.Arquivo == p.Arquivo, () =>
+                {
+                    P.DoPlugin = new Instrumento { Origem = OrigemDoSom.Plugin, Arquivo = p.Arquivo, Classe = p.Classe, Nome = p.Nome }; SynthSettings.Touch();
+                    // sem uma lista de sons para marcar, escolher o plugin já o põe para tocar
+                    if (!(p.Splice && _biblioteca?.Count > 0) && Marcado(i => i.Classe == p.Classe) == null) Por(DoPlugin(P.DoPlugin)); else Atualizar();
+                }, p.Marca.Length > 0 ? p.Marca : null);
         }
 
-        // ---------------- o som dentro do plugin ----------------
+        bool DeSplice => P.DoPlugin is { } p && (_achados?.Find(x => x.Classe == p.Classe)?.Splice ?? p.Nome?.Contains("Splice", StringComparison.OrdinalIgnoreCase) == true);
 
-        /// <summary>Lista para trocar quando o plugin deixa; só o nome quando ele conta um; nada quando ele não conta.</summary>
-        void Som(SomDoPlugin s)
+        /// <summary>De quem é o botão de abrir a tela: do timbre em edição ou, se ele não é deste plugin, do último que é.</summary>
+        EstadoDoTimbre DaTela
         {
-            string nome = s?.Mostra;
-            if (s?.Arquivo != null && _biblioteca == null) LerBiblioteca();
-            if (_pedido != null && s?.Arquivo == _pedido || s?.Arquivo == null) _pedido = null;
-            if (_pedido != null) nome = _biblioteca?.Find(x => x.Arquivo == _pedido)?.Nome ?? nome;
-            bool lista = s != null && (s.Arquivo != null ? _biblioteca?.Count > 0 : s.Programas.Count > 1);
-            _rotuloDoSom.Visibility = Peca.Se(lista || nome != null || s?.Controles.Count > 0);
-            _somDoPlugin.Visibility = Peca.Se(lista); _nomeDoSom.Visibility = Peca.Se(!lista && nome != null);
-            Escrever(_somDoPlugin, nome ?? "Escolher um som"); _nomeDoSom.Text = nome ?? "";
-            _controles.Mostrar(s?.Controles ?? Array.Empty<ControleDoPlugin>()); Valores();
-        }
-
-        /// <summary>Os controles andaram: só as barras são refeitas, não o cartão.</summary>
-        public void Valores() => _controles.Por(V.Motor.ValorNoPlugin);
-
-        void ListarSons(Suspensa s)
-        {
-            if (V.Motor.Estado.SomDoPlugin is not { } atual) return;
-            if (atual.Arquivo != null)
-                foreach (var x in _biblioteca)
-                    s.Item(x.Nome, x.Arquivo == (_pedido ?? atual.Arquivo), () => { if (x.Arquivo == (_pedido ?? atual.Arquivo)) return; _pedido = x.Arquivo; V.Motor.TrocarSomDoPlugin(x); Atualizar(); }, x.Biblioteca);
-            else
-                for (int i = 0; i < Math.Min(atual.Programas.Count, 400); i++) { int n = i; s.Item(atual.Programas[i] is { Length: > 0 } nome ? nome : "Programa " + (i + 1), i == atual.Programa, () => V.Motor.ProgramaDoPlugin(n)); }
+            get
+            {
+                if (P.Catalogo != OrigemDoSom.Plugin || P.DoPlugin is not { } p) return null;
+                var i = P.EmEdicao?.Classe == p.Classe ? P.EmEdicao : P.Sons.FindLast(x => x.Classe == p.Classe);
+                return i == null ? null : V.Motor.Estado.Timbre(i.Id);
+            }
         }
 
         async void LerBiblioteca()
@@ -152,7 +238,13 @@ namespace Utilo.Addons.Synth
 
         // ---------------- procurar ----------------
 
-        public void Abrindo() { if (P.Avancado && _aba == OrigemDoSom.Plugin) Procurar(false); }
+        public void Abrindo()
+        {
+            if (!P.Avancado) return;
+            if (P.Catalogo == OrigemDoSom.Plugin) Procurar(false); else if (P.Catalogo == OrigemDoSom.SoundFont) LerSf();
+            if (_biblioteca == null && P.Sons.Exists(i => i.Som != null)) LerBiblioteca();
+        }
+
         public void Escondendo() { _procura?.Cancel(); _procura = null; }
 
         /// <summary>Lê as pastas de plugins numa linha de fundo. O que já é conhecido volta na hora.</summary>
@@ -166,6 +258,9 @@ namespace Utilo.Addons.Synth
                 if (_procura != fim) return;
                 // o mesmo plugin em duas pastas é um só
                 _achados = l.DistinctBy(p => p.Classe).OrderByDescending(p => p.Splice).ThenBy(p => p.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+                // a lista já abre no Splice, ou no único que existe
+                if (P.DoPlugin == null && (_achados.Find(p => p.Splice) ?? (_achados.Count == 1 ? _achados[0] : null)) is { } u) P.DoPlugin = new Instrumento { Origem = OrigemDoSom.Plugin, Arquivo = u.Arquivo, Classe = u.Classe, Nome = u.Nome };
+                if (_achados.Exists(p => p.Splice) && (_biblioteca == null || deNovo)) LerBiblioteca();
                 if (deNovo) V.Dizer(_achados.Count switch { 0 => "Nenhum instrumento VST3 encontrado.", 1 => "1 instrumento VST3 encontrado.", var n => $"{n} instrumentos VST3 encontrados." });
             }
             catch (OperationCanceledException) { }
@@ -173,30 +268,80 @@ namespace Utilo.Addons.Synth
             if (_procura == fim) { _procura = null; Atualizar(); }
         }
 
+        // ---------------- a tela ----------------
+
         public override void Atualizar()
         {
-            var e = V.Motor.Estado; var i = P.Instrumento;
-            Peca.Marcar(_abas, _aba);
-            Peca.Marcar(_timbres, i.Origem == OrigemDoSom.Utilo ? i.Timbre : -1);
-
-            bool sf = i.Origem == OrigemDoSom.SoundFont, vst = i.Origem == OrigemDoSom.Plugin;
-            ((TextBlock)_arquivo.Content).Text = sf ? Path.GetFileName(i.Arquivo) : "Abrir SoundFont (.sf2)"; ((TextBlock)_arquivo.Content).TextTrimming = TextTrimming.CharacterEllipsis;
-            _arquivo.ToolTip = sf ? "Trocar de SoundFont" : null;
-            _rotuloDoSf.Visibility = _timbreDoSf.Visibility = Peca.Se(sf && e.Timbres.Count > 0);
-            if (sf && e.Timbres.Count > 0) Escrever(_timbreDoSf, (e.Timbres.FirstOrDefault(t => t.Banco == i.Banco && t.Numero == i.Timbre) ?? e.Timbres[0]).Nome);
-            Avisar(_avisoSf, sf && e.Abrindo ? "Abrindo…" : sf ? e.ErroDoInstrumento : "Um SoundFont é um arquivo com instrumentos gravados. Há muitos grátis na internet.", sf && e.ErroDoInstrumento != null);
-
-            Escrever(_plugins, vst ? i.Nome : _procura != null ? "Procurando…" : _achados?.Count > 0 ? "Escolher um plugin" : "Nenhum plugin encontrado");
+            if (!P.Avancado) return;
+            Acompanhar();
+            var o = P.Catalogo;
+            Peca.Marcar(_abas, o);
+            _arquivo.Visibility = Peca.Se(o == OrigemDoSom.SoundFont); _plugins.Visibility = _outraVez.Visibility = Peca.Se(o == OrigemDoSom.Plugin);
+            var nomeDoArquivo = (TextBlock)_arquivo.Content; nomeDoArquivo.Text = P.SoundFont == null ? "Abrir SoundFont" : Path.GetFileName(P.SoundFont); nomeDoArquivo.TextTrimming = TextTrimming.CharacterEllipsis;
+            _arquivo.ToolTip = P.SoundFont == null ? "Abre um arquivo .sf2" : "Trocar de SoundFont";
+            Escrever(_plugins, P.DoPlugin?.Nome ?? (_procura != null ? "Procurando…" : _achados?.Count > 0 ? "Escolher um plugin" : "Nenhum plugin"));
             _outraVez.IsEnabled = _procura == null;
-            _tela.Visibility = Peca.Se(vst && e.TemJanela); _tela.Aberta = e.JanelaAberta;
-            Som(vst ? e.SomDoPlugin : null);
+            var tela = DaTela;
+            _tela.Visibility = Peca.Se(tela?.TemJanela == true); _tela.Aberta = tela?.JanelaAberta == true;
             // com a tela dele aberta a pessoa pode ter baixado outros sons
-            if (_janelaAberta && !e.JanelaAberta) LerBiblioteca();
-            _janelaAberta = e.JanelaAberta;
-            Avisar(_avisoVst, vst && e.Abrindo ? "Abrindo o plugin. Os maiores demoram um pouco na primeira vez." : vst && e.ErroDoInstrumento != null ? e.ErroDoInstrumento : _procura != null && _lendo != null ? "Lendo " + _lendo + "…" : null, vst && !e.Abrindo && e.ErroDoInstrumento != null);
-            _splice.Visibility = Peca.Se(!vst && _achados != null && _procura == null && !_achados.Any(p => p.Splice));
+            bool aberta = V.Motor.Estado.Timbres.Any(t => t.JanelaAberta);
+            if (_janelaAberta && !aberta) LerBiblioteca();
+            _janelaAberta = aberta;
+
+            Escrever(_sons, P.Sons.Count switch { 0 => "Escolher sons", 1 => P.Sons[0].Nome, var n => n + " sons tocando juntos" });
+            string aviso = o == OrigemDoSom.Plugin && _procura != null && _lendo != null ? "Lendo " + _lendo + "…" : null;
+            _aviso.Text = aviso; _aviso.Visibility = Peca.Se(aviso != null);
+            _splice.Visibility = Peca.Se(o == OrigemDoSom.Plugin && _achados != null && _procura == null && !_achados.Any(p => p.Splice));
+            _vazio.Visibility = Peca.Se(P.Sons.Count == 0 && _splice.Visibility != Visibility.Visible);
+            _editando.Text = P.Sons.Count > 1 ? "Editando " + P.EmEdicao?.Nome : "";
+            Linhas(); Valores();
         }
 
-        static void Avisar(TextBlock t, string texto, bool atencao) { t.Text = texto; t.Tag = atencao ? "atencao" : null; t.Visibility = Peca.Se(texto != null); }
+        /// <summary>As linhas que continuam não são refeitas: um clique nelas não pode encontrar outra no lugar.</summary>
+        void Linhas()
+        {
+            for (int n = _linhas.Children.Count - 1; n >= 0; n--) if (!P.Sons.Contains(((LinhaDoSom)_linhas.Children[n]).De)) _linhas.Children.RemoveAt(n);
+            for (int n = 0; n < P.Sons.Count; n++)
+            {
+                var i = P.Sons[n];
+                if (n >= _linhas.Children.Count || ((LinhaDoSom)_linhas.Children[n]).De != i) _linhas.Children.Insert(n, new LinhaDoSom(i, () => Editar(i.Id), () => Tirar(i), () => V.Motor.TentarDeNovo(i.Id)));
+                ((LinhaDoSom)_linhas.Children[n]).Mostrar(V.Motor.Estado.Timbre(i.Id), i.Id == P.Editando, _biblioteca);
+            }
+        }
+
+        /// <summary>Um timbre marcado: o nome, de onde ele vem ou por que não toca, o lápis e a lixeira.</summary>
+        sealed class LinhaDoSom : ContentControl
+        {
+            public Instrumento De { get; }
+            readonly TextBlock _nome, _sub; readonly ToggleButton _editar; readonly Button _outra; readonly Border _marca;
+
+            public LinhaDoSom(Instrumento de, Action edita, Action tira, Action tenta)
+            {
+                De = de; Focusable = false; Kit.Estilo(this, "LinhaGravacao");
+                _nome = new TextBlock { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+                _sub = Kit.Estilo(new TextBlock { Margin = new Thickness(0, 1, 0, 0) }, "Aviso");
+                _editar = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Lapis, 13), "Editar este som", _ => edita());
+                _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Tentar de novo", tenta);
+                // a barra azul fica por cima da beirada da linha, sem empurrar o texto
+                _marca = Cores.Pintar(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-Dentro, 0, 0, 0) }, BackgroundProperty, Tokens.Acento);
+                var g = Kit.Colunas("*", "Auto", "Auto", "Auto"); g.MinHeight = 30;
+                g.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0), Children = { _nome, _sub } });
+                g.Children.Add(Kit.Em(_outra, 1)); g.Children.Add(Kit.Em(_editar, 2)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Tirar este som", tira), 3));
+                g.Children.Add(_marca);
+                Content = g;
+            }
+
+            public void Mostrar(EstadoDoTimbre e, bool editando, List<SomInstalado> biblioteca)
+            {
+                _nome.Text = De.Nome ?? "Som"; _nome.FontWeight = editando ? FontWeights.SemiBold : FontWeights.Normal;
+                _marca.Visibility = Peca.Se(editando); _editar.IsChecked = editando; _editar.ToolTip = editando ? "Os botões mudam este som" : "Editar este som";
+                _sub.Text = e?.Abrindo == true ? "Abrindo…" : e?.Erro ?? De.Origem switch
+                {
+                    OrigemDoSom.Utilo => "Utilo", OrigemDoSom.SoundFont => Path.GetFileNameWithoutExtension(De.Arquivo),
+                    _ => (De.Som != null ? biblioteca?.Find(x => x.Arquivo == De.Som)?.Biblioteca : null) ?? Path.GetFileNameWithoutExtension(De.Arquivo),
+                };
+                _sub.Tag = e?.Erro != null ? "atencao" : null; _sub.ToolTip = e?.Erro; _outra.Visibility = Peca.Se(e?.Erro != null);
+            }
+        }
     }
 }

@@ -42,13 +42,13 @@ namespace Utilo.Addons.Synth
         /// <summary>O plugin tem uma tela própria.</summary>
         public bool TemJanela { get; private set; }
         public bool JanelaAberta { get; private set; }
-        public int Pid => _p.Id;
+        public int Pid { get; private init; }
         /// <summary>O plugin fechou sem ninguém pedir.</summary>
         public event Action Caiu;
         /// <summary>A janela do plugin abriu ou fechou.</summary>
         public event Action MudouJanela;
 
-        unsafe VstVoice(string arquivo, string classe, string nome, int taxa)
+        unsafe VstVoice(string arquivo, string classe, string nome, int taxa, string estado, bool semPressa)
         {
             Taxa = taxa; Nome = nome;
             string id = "Utilo.Synth." + Guid.NewGuid().ToString("N");
@@ -60,23 +60,25 @@ namespace Utilo.Addons.Synth
 
             Directory.CreateDirectory(SynthSettings.Plugins);
             var i = new ProcessStartInfo(Programa) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, StandardInputEncoding = new UTF8Encoding(false), WorkingDirectory = SynthSettings.Plugins };
-            foreach (var a in new[] { "--tocar", arquivo, classe, id, Estado(classe) }) i.ArgumentList.Add(a);
+            foreach (var a in new[] { semPressa ? "--escrever" : "--tocar", arquivo, classe, id, estado }) i.ArgumentList.Add(a);
             i.Environment["UTILO_SYNTH_TITULO"] = nome + " – Utilo Synth";
             _p = new Process { StartInfo = i, EnableRaisingEvents = true };
             _p.OutputDataReceived += (_, e) => { if (e.Data != null) Linha(e.Data); };
             _p.Exited += (_, _) => { _morreu = true; _abriu.TrySetResult("O plugin fechou enquanto abria."); if (!_saindo) Caiu?.Invoke(); };
-            _p.Start(); _p.BeginOutputReadLine();
+            _p.Start(); Pid = _p.Id; _p.BeginOutputReadLine();
         }
 
-        /// <summary>Um arquivo por plugin: o que a pessoa escolheu dentro dele volta na próxima vez.</summary>
-        static string Estado(string classe) => Path.Combine(SynthSettings.Plugins, classe + ".estado");
+        /// <summary>O que a pessoa escolheu e ajustou dentro do plugin, um arquivo por timbre.</summary>
+        public static string Estado(string nome) => Path.Combine(SynthSettings.Plugins, nome + ".estado");
 
         /// <summary>Abre e espera o plugin responder. Os grandes levam dezenas de segundos na primeira vez (linha de fundo).</summary>
-        public static async Task<VstVoice> Abrir(string arquivo, string classe, string nome, int taxa, CancellationToken fim)
+        /// <param name="estado">O arquivo com o estado dele.</param>
+        /// <param name="semPressa">O som vai para um arquivo, fora do tempo real, e o estado não é guardado de volta.</param>
+        public static async Task<VstVoice> Abrir(string arquivo, string classe, string nome, int taxa, string estado, bool semPressa, CancellationToken fim)
         {
             if (!File.Exists(arquivo) && !Directory.Exists(arquivo)) throw new SemSom("O plugin não está mais na pasta em que estava.");
             VstVoice v;
-            try { v = new VstVoice(arquivo, classe, nome, taxa); }
+            try { v = new VstVoice(arquivo, classe, nome, taxa, estado, semPressa); }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { Falha.Registrar(ex); throw new SemSom("Não deu para abrir o programa que carrega os plugins."); }
             string erro;
             try { erro = await v._abriu.Task.WaitAsync(TimeSpan.FromSeconds(120), fim).ConfigureAwait(false); }
@@ -96,6 +98,7 @@ namespace Utilo.Addons.Synth
                 case "pronto": TemJanela = c.Length > 1 && c[1] == "1"; _abriu.TrySetResult(null); break;
                 case "erro": if (!_abriu.TrySetResult("O plugin não abriu: " + (c.Length > 1 ? c[1] : "sem motivo") + ".")) Shell.Log($"vst: {Nome}: {s}"); break;
                 case "janela": JanelaAberta = c.Length > 1 && c[1] == "1"; MudouJanela?.Invoke(); break;
+                case "guardado": Interlocked.Exchange(ref _guardou, null)?.TrySetResult(); break;
                 case "semjanela": TemJanela = false; MudouJanela?.Invoke(); break;
                 case "programas": _programas = new List<string>(); _faltam = c.Length > 1 && int.TryParse(c[1], out int n) ? n : 0; if (_faltam == 0) Contar(EmUso with { Programas = Array.Empty<string>(), Programa = -1 }); break;
                 case "programa": if (_faltam > 0) { _programas.Add(c.Length > 1 ? c[1] : ""); if (--_faltam == 0) Contar(EmUso with { Programas = _programas }); } break;
@@ -156,8 +159,15 @@ namespace Utilo.Addons.Synth
         /// <param name="porCima">O painel fica por cima de tudo, e a janela do plugin tem de ficar também.</param>
         public void MostrarJanela(bool porCima) { AllowSetForegroundWindow(_p.Id); Ordem(porCima ? "janela 1" : "janela 0"); }
         public void FecharJanela() => Ordem("fechar");
-        /// <summary>Guarda em disco o que a pessoa ajustou no plugin.</summary>
-        public void Guardar() => Ordem("guardar");
+        /// <summary>Guarda em disco o que a pessoa ajustou no plugin. A tarefa acaba quando o arquivo está pronto, ou em 5 s.</summary>
+        public Task Guardar()
+        {
+            var t = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _guardou, t)?.TrySetResult();
+            Ordem("guardar");
+            return Task.WhenAny(t.Task, Task.Delay(5000));
+        }
+        TaskCompletionSource _guardou;
 
         // ---------------- linha do áudio ----------------
 
@@ -170,25 +180,33 @@ namespace Utilo.Addons.Synth
 
         public override void Gerar(Span<float> e, Span<float> d)
         {
-            for (int feito = 0; feito < e.Length;)
-            {
-                int n = Math.Min(Troca.MaxQuadros, e.Length - feito);
-                if (!Bloco(e.Slice(feito, n), d.Slice(feito, n))) { e[feito..].Clear(); d[feito..].Clear(); return; }
-                feito += n;
-            }
+            if (!Pedir(e.Length) || !Receber(e, d, Stopwatch.GetTimestamp() + Stopwatch.Frequency * Math.Max(3, 1000L * e.Length / Taxa) / 1000)) { e.Clear(); d.Clear(); }
         }
 
-        unsafe bool Bloco(Span<float> e, Span<float> d)
+        /// <summary>Manda as notas e pede os próximos quadros (até <see cref="Troca.MaxQuadros"/>), sem esperar. Falso: o plugin não está respondendo.</summary>
+        public unsafe bool Pedir(int n)
         {
             if (_morreu) { _quantos = 0; return false; }
             // o bloco de antes não ficou pronto a tempo: enquanto ele não voltar, a memória é do plugin
             if (_devendo) { if (!_pronto.WaitOne(0)) return false; _devendo = false; }
             fixed (uint* m = _midi) Buffer.MemoryCopy(m, _t->Midi, Troca.MaxEventos * 4, _quantos * 4);
-            _t->Eventos = _quantos; _t->Quadros = e.Length; _t->Pedido = ++_volta; _quantos = 0;
+            _t->Eventos = _quantos; _t->Quadros = n; _t->Pedido = ++_volta; _quantos = 0;
             Thread.MemoryBarrier();
             _pede.Set();
-            // a duração do bloco: passando disso o som já falhou, e esperar mais faria os próximos falharem também
-            if (!_pronto.WaitOne(Math.Max(3, 1000 * e.Length / Taxa)) || _t->Resposta != _volta) { _devendo = _t->Resposta != _volta; return false; }
+            return true;
+        }
+
+        /// <param name="prazo">Até quando esperar, no relógio do <see cref="Stopwatch"/>.</param>
+        public unsafe bool Receber(Span<float> e, Span<float> d, long prazo)
+        {
+            for (;;)
+            {
+                int resta = prazo == long.MaxValue ? 200 : (int)Math.Clamp((prazo - Stopwatch.GetTimestamp()) * 1000 / Stopwatch.Frequency, 0, 1000);
+                if (_pronto.WaitOne(resta) && _t->Resposta == _volta) break;
+                if (prazo == long.MaxValue && !_morreu) continue;
+                _devendo = _t->Resposta != _volta;
+                return false;
+            }
             new ReadOnlySpan<float>(_t->Esquerda, e.Length).CopyTo(e); new ReadOnlySpan<float>(_t->Direita, d.Length).CopyTo(d);
             return true;
         }

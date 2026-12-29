@@ -12,8 +12,8 @@ tresult PLUGIN_API Plugin::queryInterface(const TUID iid, void** obj) {
     return kResultOk;
 }
 
-std::string Plugin::Abrir(Modulo& m, const TUID cid, int taxaDoAparelho) {
-    taxa = taxaDoAparelho;
+std::string Plugin::Abrir(Modulo& m, const TUID cid, int taxaDoAparelho, bool semPressa) {
+    taxa = taxaDoAparelho; modo = semPressa ? kOffline : kRealtime;
     for (auto& x : mapa) x = SemParametro;
     if (auto f3 = Ref<IPluginFactory3>(); m.Fabrica()->queryInterface(IPluginFactory3_iid, f3.Lugar()) == kResultOk && f3) f3->setHostContext(&casa);
     if (m.Fabrica()->createInstance(cid, IComponent_iid, som.Lugar()) != kResultOk || !som) return "o plugin não criou o instrumento";
@@ -60,7 +60,7 @@ std::string Plugin::Ligar() {
     if (ns < 1) return "o plugin não tem saída de som";
     std::vector<SpeakerArrangement> e(ne, SpeakerArr::kStereo), s(ns, SpeakerArr::kStereo);
     processo->setBusArrangements(e.data(), ne, s.data(), ns);
-    ProcessSetup p{kRealtime, kSample32, Troca::MaxQuadros, (double)taxa};
+    ProcessSetup p{modo, kSample32, Troca::MaxQuadros, (double)taxa};
     if (processo->setupProcessing(p) != kResultOk) return "o plugin não aceitou a taxa de " + std::to_string(taxa) + " Hz";
     Montar(entradas, kInput); Montar(saidas, kOutput);
     if (saidas.b[0].numChannels < 1) return "o plugin não tem saída de som";
@@ -177,10 +177,10 @@ void Plugin::LerProgramas() {
     static const int32 Maximo = 1024;
     programa = kNoParamId; programas = 0; programaDito = -1; controles.clear();
     if (!controle) return;
-    // plugins grandes têm milhares de parâmetros: só vão para a tela os de tocar, reconhecidos pelo nome, nesta ordem e no máximo seis
-    static const char* const nomes[] = {"dynamics", "expression", "reverb", "release", "attack", "tightness", "vibrato", "variation", "decay", "sustain", "tone", "brightness", "macro",
-        "global gain", "global pan", "global tune"};
-    static const int Nomes = sizeof nomes / sizeof *nomes; static const size_t MaximoDeControles = 6;
+    // plugins grandes têm milhares de parâmetros: só vão para a tela os de tocar, reconhecidos pelo nome, nesta ordem (a dinâmica é a primeira e a
+    // reverberação, a terceira: é por esses lugares que o resto desta função as acha)
+    static const char* const nomes[] = {"dynamics", "global gain", "reverb", "global pan", "global tune"};
+    static const int Nomes = sizeof nomes / sizeof *nomes;
     std::vector<Controle> achados[Nomes];
     for (int32 i = 0, n = std::min<int32>(controle->getParameterCount(), 4096); i < n; i++) {
         ParameterInfo p; memset((void*)&p, 0, sizeof p);
@@ -190,9 +190,9 @@ void Plugin::LerProgramas() {
         std::string t = Limpo(p.title), m = t; for (auto& c : m) c = (char)tolower((unsigned char)c);
         for (int k = 0; k < Nomes; k++) {
             size_t c = strlen(nomes[k]);
-            // "Reverb" e "Reverb Amount", "Macro 1" e "Macro 2", mas não "Reverberate"
+            // "Reverb" e "Reverb Amount", mas não "Reverberate"
             if (m.compare(0, c, nomes[k]) || (m.size() > c && isalpha((unsigned char)m[c]))) continue;
-            if (achados[k].empty() || !strcmp(nomes[k], "macro")) { double v = controle->getParamNormalized(p.id); achados[k].push_back({p.id, t, Limpo(p.units), p.stepCount, p.defaultNormalizedValue, v, TextoDe(p.id, v)}); }
+            if (achados[k].empty()) { double v = controle->getParamNormalized(p.id); achados[k].push_back({p.id, t, Limpo(p.units), p.stepCount, p.defaultNormalizedValue, v, TextoDe(p.id, v)}); }
             break;
         }
     }
@@ -213,7 +213,7 @@ void Plugin::LerProgramas() {
         }
         for (int k : {0, 2}) for (auto& c : achados[k]) if (auto p = espera.find(c.ajuste); c.id >= SoNoEstado && p != espera.end()) c.valor = p->second, c.texto = Numero(c.valor);
     }
-    for (auto& l : achados) for (auto& c : l) if (controles.size() < MaximoDeControles) controles.push_back(c);
+    for (auto& l : achados) for (auto& c : l) controles.push_back(c);
     std::vector<std::string> l; bool algum = false;
     for (int32 i = 0; i < programas; i++) {
         String128 t = {}; if (controle->getParamStringByValue(programa, programas > 1 ? (double)i / (programas - 1) : 0, t) != kResultOk) t[0] = 0;
@@ -374,7 +374,7 @@ void Plugin::Tocar(Troca& t) {
     for (auto& b : entradas.b) b.silenceFlags = b.numChannels >= 64 ? ~0ull : (1ull << b.numChannels) - 1;
 
     ProcessData d;
-    d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = n;
+    d.processMode = modo; d.symbolicSampleSize = kSample32; d.numSamples = n;
     d.numInputs = (int32)entradas.b.size(); d.inputs = entradas.b.empty() ? nullptr : entradas.b.data();
     d.numOutputs = (int32)saidas.b.size(); d.outputs = saidas.b.data();
     d.inputEvents = &notas; d.inputParameterChanges = &vao; d.outputParameterChanges = &vem; d.processContext = &contexto;

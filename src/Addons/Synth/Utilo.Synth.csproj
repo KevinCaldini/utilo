@@ -37,6 +37,8 @@
     <Compile Include="..\Sound\SoundKit.cs" Link="Mesa\SoundKit.cs" />
     <Compile Include="..\Sound\DropdownList.cs" Link="Mesa\DropdownList.cs" />
     <Compile Include="..\Sound\Drawer.cs" Link="Mesa\Drawer.cs" />
+    <Compile Include="..\Sound\DialBase.cs" Link="Mesa\DialBase.cs" />
+    <Compile Include="..\Sound\CircleDialControl.cs" Link="Mesa\CircleDialControl.cs" />
     <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
     <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
     <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
