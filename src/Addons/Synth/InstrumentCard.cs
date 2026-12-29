@@ -304,7 +304,12 @@ namespace Utilo.Addons.Synth
             for (int n = 0; n < P.Sons.Count; n++)
             {
                 var i = P.Sons[n];
-                if (n >= _linhas.Children.Count || ((LinhaDoSom)_linhas.Children[n]).De != i) _linhas.Children.Insert(n, new LinhaDoSom(i, () => Editar(i.Id), () => Tirar(i), () => V.Motor.TentarDeNovo(i.Id)));
+                if (n >= _linhas.Children.Count || ((LinhaDoSom)_linhas.Children[n]).De != i)
+                {
+                    var nova = new LinhaDoSom(i, () => Editar(i.Id), () => Tirar(i), () => V.Motor.TentarDeNovo(i.Id)); _linhas.Children.Insert(n, nova);
+                    // o som recém-marcado é o que os botões mudam: a linha dele aparece
+                    if (i.Id == P.Editando) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => nova.BringIntoView());
+                }
                 ((LinhaDoSom)_linhas.Children[n]).Mostrar(V.Motor.Estado.Timbre(i.Id), i.Id == P.Editando, _biblioteca);
             }
         }

@@ -230,7 +230,7 @@ namespace Utilo.Addons.Synth
                     c?.Dispose(); _relogio?.Dispose(); _relogio = null;
                     SemExclusivo = erro switch
                     {
-                        0x8889000E => "O Windows não deixa esta saída ser usada no modo exclusivo. Dá para liberar nas propriedades dela, na aba Avançado.",
+                        0x8889000E => "Esta saída não está liberada para o modo exclusivo nas propriedades dela, no Windows.",
                         0x8889000A => "Outro programa está usando esta saída, e o modo exclusivo não abriu.",
                         _ => "Esta saída não abriu no modo exclusivo.",
                     };

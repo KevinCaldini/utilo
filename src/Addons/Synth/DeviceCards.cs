@@ -196,7 +196,7 @@ namespace Utilo.Addons.Synth
             Limitar(P.Avancado && e.Exclusivo ? e.MenorBloco : 0);
             _rapida.IsChecked = P.Bloco <= 256; Peca.Marcar(_blocos, Serve(P.Bloco) ? P.Bloco : Array.Find(Preferencias.Blocos, Serve));
             bool trocou = P.SaidaId != null && e.Atual != null && e.Atual.Id != P.SaidaId;
-            _estado.Text = e.Erro != null ? "Sem som" : e.Taxa == 0 ? "Abrindo o som…" : $"Atraso: {Math.Max(1, Math.Round(e.AtrasoMs))} ms{(e.Exclusivo ? ", exclusiva" : "")}";
+            _estado.Text = e.Erro != null ? "Sem som" : e.Taxa == 0 ? "Abrindo o som…" : $"Atraso: {Math.Max(1, Math.Round(e.AtrasoMs))} ms{((e.Direto ?? e.Atual)?.Bluetooth == true ? " + Bluetooth" : e.Exclusivo ? ", exclusiva" : "")}";
             _estado.ToolTip = e.Erro ?? (e.Taxa == 0 ? null : trocou ? $"{P.SaidaNome} não está ligada. Tocando em {e.Atual.Nome}." : "O som sai em " + (e.Direto ?? e.Atual).Nome);
             // o que está valendo vem depois da explicação, só quando há o que contar
             string agora = !P.Exclusivo || e.Taxa == 0 ? null : e.SemExclusivo ?? (e.Direto != null ? $"Agora o som vai direto para {e.Direto.Nome}." : null);
