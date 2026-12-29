@@ -14,7 +14,7 @@ namespace Utilo.Addons.Synth
     sealed class LessonSound : IDisposable
     {
         public const int Taxa = 48000;
-        const int Bateria = 9, Bloco = 128; const float Teto = 0.89f, MaisForte = 4;
+        const int Bateria = 9, Bloco = 128; const float Teto = 0.89f, MaisForte = 10;
         readonly FileStream _f; float _ganho = 1; readonly float[] _le = new float[4096];
 
         LessonSound() => _f = new FileStream(Path.Combine(Path.GetTempPath(), "Utilo.Synth." + Guid.NewGuid().ToString("N") + ".som"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);

@@ -21,6 +21,8 @@ namespace Utilo.Addons.Synth
         /// <summary>As notas andam um número inteiro de pontos por quadro: sem isso a queda treme.</summary>
         const int Passo = 4;
         const int CartaoX = (Largura - LessonScore.Largura) / 2, CartaoY = 32, Canto = 12, Toque = 844, Curva = 8;
+        /// <summary>As notas nascem atrás do cartão: em cima dele não aparece sobra nenhuma.</summary>
+        const int Nasce = CartaoY + LessonScore.Altura - Canto;
         /// <summary>A espera antes da primeira nota: o tempo que ela leva para descer do cartão às teclas.</summary>
         public const double Antes = 2.4, Depois = 3;
         static readonly Color Fundo = Cor(0x202327), Escura = Cor(0x1A1D20), Separa = Cor(0x2D3136), Compasso = Cor(0x2A2E33), Branca = Cor(0xF2F2F0), Preta = Cor(0x111315), Vao = Cor(0x15171A);
@@ -205,7 +207,7 @@ namespace Utilo.Addons.Synth
         {
             _base.P.CopyTo(px, 0);
             int anda = quadro * Passo;
-            foreach (int c in _linhas) { int y = Toque - (c - anda); if (y is > 0 and < Toque) px.AsSpan(y * Largura, Largura).Fill(Num(Compasso)); }
+            foreach (int c in _linhas) { int y = Toque - (c - anda); if (y is > Nasce and < Toque) px.AsSpan(y * Largura, Largura).Fill(Num(Compasso)); }
 
             // os blocos à vista: o primeiro que ainda pode aparecer é achado pelo começo
             int i0 = Primeiro(anda - _maior); var acesas = new sbyte[128]; Array.Fill(acesas, (sbyte)-1);
@@ -228,7 +230,7 @@ namespace Utilo.Addons.Synth
         {
             var (x, l) = _tecla[b.Tecla]; bool preta = EhPreta(b.Tecla); if (!preta) { x += 2; l -= 4; }
             uint cor = Num((preta ? MaoNaPreta : Mao)[b.Mao]); int r = Math.Min(Curva, Math.Min(l, baixo - cima) / 2);
-            for (int y = Math.Max(0, cima); y < Math.Min(Toque, baixo); y++)
+            for (int y = Math.Max(Nasce, cima); y < Math.Min(Toque, baixo); y++)
             {
                 int n = Math.Min(y - cima, baixo - 1 - y), linha = y * Largura;
                 if (n >= r) { px.AsSpan(linha + x, l).Fill(cor); continue; }
@@ -237,7 +239,7 @@ namespace Utilo.Addons.Synth
             }
             if (baixo - cima < 28) return;
             var t = _letras[b.Tecla]; int tx = _tecla[b.Tecla].X, ty = baixo - 28;
-            for (int y = Math.Max(0, ty); y < Math.Min(Toque, ty + t.A); y++) for (int k = 0; k < t.L; k++) if (t.P[(y - ty) * t.L + k] is var p && p != 0) px[y * Largura + tx + k] = PorCima(px[y * Largura + tx + k], p);
+            for (int y = Math.Max(Nasce, ty); y < Math.Min(Toque, ty + t.A); y++) for (int k = 0; k < t.L; k++) if (t.P[(y - ty) * t.L + k] is var p && p != 0) px[y * Largura + tx + k] = PorCima(px[y * Largura + tx + k], p);
         }
 
         void Acender(uint[] px, int t, int mao)

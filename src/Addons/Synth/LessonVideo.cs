@@ -39,7 +39,7 @@ namespace Utilo.Addons.Synth
             var e = new Escrita(); Musica m;
             try { m = MidiFile.Abrir(arquivo, e); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { throw new SemSom("A música não está mais no lugar."); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); throw new SemSom("Não deu para ler este arquivo .mid."); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Falha.Registrar(ex); throw new SemSom("Não deu para ler este arquivo .mid."); }
             return (m, new LessonRenderer(Licao.De(e) ?? throw new SemSom("Esta música não tem notas de piano para mostrar.")));
         }
 
