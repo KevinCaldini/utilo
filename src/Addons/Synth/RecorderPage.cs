@@ -69,7 +69,7 @@ namespace Utilo.Addons.Synth
         /// <summary>A gravação terminou e está no disco.</summary>
         public void Parou(Gravacao g)
         {
-            _lista.Insert(0, g); Montar();
+            _lista.Insert(0, g); Montar(); V.Gravou(g);
             V.Atualizar();
         }
 
@@ -129,6 +129,12 @@ namespace Utilo.Addons.Synth
             V.Compassar();
         }
 
+        public static string Quando(DateTime d)
+        {
+            int dias = (DateTime.Today - d.Date).Days;
+            return (dias switch { 0 => "Hoje", 1 => "Ontem", _ => d.ToString(d.Year == DateTime.Today.Year ? "dd/MM" : "dd/MM/yyyy") }) + " às " + d.ToString("HH:mm");
+        }
+
         void Tirar(Gravacao g) { _lista.Remove(g); Montar(); }
 
         async void Apagar(Linha l)
@@ -179,12 +185,6 @@ namespace Utilo.Addons.Synth
                 int i = 0; foreach (var el in new UIElement[] { _ouvir, nome, _dura, piano, salvar, Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Apagar", () => c.Apagar(this)) }) t.Children.Add(Kit.Em(el, i++));
                 _barra.Ir += s => _c.V.Motor.Reprodutor?.Ir(s);
                 Content = new StackPanel { Children = { t, _barra } };
-            }
-
-            static string Quando(DateTime d)
-            {
-                int dias = (DateTime.Today - d.Date).Days;
-                return (dias switch { 0 => "Hoje", 1 => "Ontem", _ => d.ToString(d.Year == DateTime.Today.Year ? "dd/MM" : "dd/MM/yyyy") }) + " às " + d.ToString("HH:mm");
             }
 
             public void Abrir() { _ouvir.Content = Kit.Glifo(Icone.Parar, 13); _ouvir.ToolTip = "Parar"; _barra.Visibility = Visibility.Visible; _barra.Andar(0, G.Segundos); }

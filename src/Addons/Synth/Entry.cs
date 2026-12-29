@@ -20,6 +20,7 @@ namespace Utilo.Addons.Synth
 
         public static void Stop()
         {
+            LessonVideo.Encerrar();
             _janela?.Encerrar();
             _janela = null;
             SynthSettings.Flush();

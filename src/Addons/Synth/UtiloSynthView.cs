@@ -38,6 +38,7 @@ namespace Utilo.Addons.Synth
         readonly MusicCard _musica;
         readonly RecorderPage _gravador;
         readonly PlayerPage _tocador;
+        readonly LessonPage _video;
         readonly PianoKeys _teclado;
         readonly DispatcherTimer _compasso = new(DispatcherPriority.Background);
         Guide _guia;
@@ -82,7 +83,7 @@ namespace Utilo.Addons.Synth
             Children.Add(Cores.Pintar(new Border { Child = faixa }, Border.BackgroundProperty, Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)));
 
             // ---- os cartões e o teclado, com 8 px em volta e entre eles ----
-            _entrada = new InputCard(this); _saida = new OutputCard(this); _instrumento = new InstrumentCard(this); _toque = new TouchCard(this); _gravador = new RecorderPage(this); _tocador = new PlayerPage(this); _musica = new MusicCard(this, _gravador, _tocador);
+            _entrada = new InputCard(this); _saida = new OutputCard(this); _instrumento = new InstrumentCard(this); _toque = new TouchCard(this); _gravador = new RecorderPage(this); _tocador = new PlayerPage(this); _video = new LessonPage(this); _musica = new MusicCard(this, _gravador, _tocador, _video);
             _teclado = new PianoKeys(Motor);
             _cartoes = Kit.Colunas("*", "0", "*");
             _colunaDoMeio = _cartoes.ColumnDefinitions[1];
@@ -149,7 +150,7 @@ namespace Utilo.Addons.Synth
             if (_aVista) return;
             _aVista = true;
             Motor.Acordar(P.MidiId, P.MidiNome);
-            _gravador.Abrindo(); _tocador.Abrindo(); _instrumento.Abrindo();
+            _gravador.Abrindo(); _tocador.Abrindo(); _video.Abrindo(); _instrumento.Abrindo();
             Atualizar();
             Compassar();
         }
@@ -230,6 +231,9 @@ namespace Utilo.Addons.Synth
         /// <summary>Uma gravação, tocada pelo piano: abre o Reprodutor já com ela.</summary>
         public void TocarNoPiano(Gravacao g) { _gravador.PararDeOuvir(); _musica.Ir(1); _tocador.TocarNoPiano(g.Mid, "Gravação de " + g.Quando.ToString("dd/MM, HH:mm")); }
 
+        /// <summary>Uma gravação nova já pode virar vídeo.</summary>
+        public void Gravou(Gravacao g) => _video.Chegou(g);
+
         // ---------------- guias ----------------
 
         /// <summary>Um passo a passo por cima da tela: entra pela direita e sai por onde veio.</summary>
@@ -302,15 +306,16 @@ namespace Utilo.Addons.Synth
         {
             var piano = _aVista ? Piano : null;
             Motor.NoPiano.Usar(piano, piano != null && piano.Id == Motor.Midi.Atual?.Id);
-            _entrada.Atualizar(); _saida.Atualizar(); _instrumento.Atualizar(); _toque.Atualizar(); _musica.Atualizar(); _gravador.Atualizar(); _tocador.Atualizar(); _teclado.Conferir();
+            _entrada.Atualizar(); _saida.Atualizar(); _instrumento.Atualizar(); _toque.Atualizar(); _musica.Atualizar(); _gravador.Atualizar(); _tocador.Atualizar(); _video.Atualizar(); _teclado.Conferir();
             Compassar();
         }
 
-        /// <summary>O relógio só existe gravando, ouvindo uma gravação ou com uma música tocando.</summary>
+        /// <summary>O relógio só existe gravando, ouvindo uma gravação, com uma música tocando ou com um vídeo sendo criado.</summary>
         public void Compassar()
         {
             bool grava = Motor.Gravando, ouve = Motor.Reprodutor != null, musica = Motor.Musica is { Tocando: true } or { Acabou: true };
-            if (!grava && !musica && !(ouve && _aVista)) { if (_compasso.IsEnabled) { _compasso.Stop(); Andar(); } return; }
+            bool cria = _video.Criando && _aVista;
+            if (!grava && !musica && !cria && !(ouve && _aVista)) { if (_compasso.IsEnabled) { _compasso.Stop(); Andar(); } return; }
             _compasso.Interval = TimeSpan.FromMilliseconds(!_aVista ? 1000 : ouve || musica ? 33 : 100);
             if (!_compasso.IsEnabled) _compasso.Start();
         }
@@ -326,7 +331,7 @@ namespace Utilo.Addons.Synth
                     if (m.PianoCaiu) Dizer("O piano saiu da USB, e a música parou.", true);
                 }
                 if (!_aVista) return;
-                _gravador.Andar(); _tocador.Andar(); _teclado.Conferir();
+                _gravador.Andar(); _tocador.Andar(); _video.Andar(); _teclado.Conferir();
             }
             catch (Exception ex) { Falha.Registrar(ex); }
         }

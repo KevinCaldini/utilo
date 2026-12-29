@@ -37,7 +37,9 @@ namespace Utilo.Addons.Synth
         readonly TaskCompletionSource<string> _abriu = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly uint[] _midi = new uint[Troca.MaxEventos];
         int _quantos, _volta; bool _devendo;
-        volatile bool _morreu, _saindo;
+        volatile bool _morreu, _saindo, _travou; readonly bool _semPressa;
+        /// <summary>Fechou sozinho ou, fora do tempo real, ficou um minuto sem responder.</summary>
+        public bool Morreu => _morreu || _travou;
 
         /// <summary>O plugin tem uma tela própria.</summary>
         public bool TemJanela { get; private set; }
@@ -50,7 +52,7 @@ namespace Utilo.Addons.Synth
 
         unsafe VstVoice(string arquivo, string classe, string nome, int taxa, string estado, bool semPressa)
         {
-            Taxa = taxa; Nome = nome;
+            Taxa = taxa; Nome = nome; _semPressa = semPressa;
             string id = "Utilo.Synth." + Guid.NewGuid().ToString("N");
             _mapa = MemoryMappedFile.CreateNew("Local\\" + id, sizeof(Troca)); _vista = _mapa.CreateViewAccessor();
             byte* b = null; _vista.SafeMemoryMappedViewHandle.AcquirePointer(ref b); _t = (Troca*)b;
@@ -180,13 +182,13 @@ namespace Utilo.Addons.Synth
 
         public override void Gerar(Span<float> e, Span<float> d)
         {
-            if (!Pedir(e.Length) || !Receber(e, d, Stopwatch.GetTimestamp() + Stopwatch.Frequency * Math.Max(3, 1000L * e.Length / Taxa) / 1000)) { e.Clear(); d.Clear(); }
+            if (!Pedir(e.Length) || !Receber(e, d, _semPressa ? long.MaxValue : Stopwatch.GetTimestamp() + Stopwatch.Frequency * Math.Max(3, 1000L * e.Length / Taxa) / 1000)) { e.Clear(); d.Clear(); }
         }
 
         /// <summary>Manda as notas e pede os próximos quadros (até <see cref="Troca.MaxQuadros"/>), sem esperar. Falso: o plugin não está respondendo.</summary>
         public unsafe bool Pedir(int n)
         {
-            if (_morreu) { _quantos = 0; return false; }
+            if (_morreu || _travou) { _quantos = 0; return false; }
             // o bloco de antes não ficou pronto a tempo: enquanto ele não voltar, a memória é do plugin
             if (_devendo) { if (!_pronto.WaitOne(0)) return false; _devendo = false; }
             fixed (uint* m = _midi) Buffer.MemoryCopy(m, _t->Midi, Troca.MaxEventos * 4, _quantos * 4);
@@ -199,11 +201,11 @@ namespace Utilo.Addons.Synth
         /// <param name="prazo">Até quando esperar, no relógio do <see cref="Stopwatch"/>.</param>
         public unsafe bool Receber(Span<float> e, Span<float> d, long prazo)
         {
-            for (;;)
+            for (int voltas = 0; ; voltas++)
             {
                 int resta = prazo == long.MaxValue ? 200 : (int)Math.Clamp((prazo - Stopwatch.GetTimestamp()) * 1000 / Stopwatch.Frequency, 0, 1000);
                 if (_pronto.WaitOne(resta) && _t->Resposta == _volta) break;
-                if (prazo == long.MaxValue && !_morreu) continue;
+                if (prazo == long.MaxValue && !_morreu) { if (voltas < 300) continue; _travou = true; }
                 _devendo = _t->Resposta != _volta;
                 return false;
             }

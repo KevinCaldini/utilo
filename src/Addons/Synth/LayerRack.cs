@@ -200,14 +200,60 @@ namespace Utilo.Addons.Synth
             catch (Exception ex) { Falha.Registrar(ex); }
         }
 
+        static Dictionary<Ajuste, ControleDoPlugin> Dos(VstVoice v)
+        {
+            var d = new Dictionary<Ajuste, ControleDoPlugin>();
+            foreach (var k in v.EmUso.Controles) if (_nomes.TryGetValue(k.Nome, out var a)) d.TryAdd(a, k);
+            return d;
+        }
+
+        /// <summary>
+        /// O mesmo timbre, com os mesmos ajustes, aberto à parte para gerar som fora do tempo real. O que está tocando não é mexido: o plugin abre
+        /// outra vez, com uma cópia do estado dele. Quem pede solta a voz (<see cref="Som.Dispose"/>).
+        /// </summary>
+        /// <param name="arquivos">Os SoundFonts já lidos por quem pede.</param>
+        public static async Task<Voz> Avulso(Instrumento i, int taxa, Dictionary<string, ArquivoSf2> arquivos, CancellationToken fim)
+        {
+            var c = new Camada { De = i, Pronto = true };
+            if (i.Origem != OrigemDoSom.Plugin)
+            {
+                string f = Caminho(i); if (!arquivos.TryGetValue(f, out var a)) arquivos[f] = a = ArquivoSf2.Ler(f);
+                c.Som = DeSoundFont(a, i, taxa);
+            }
+            else
+            {
+                string copia = Path.Combine(Path.GetTempPath(), "Utilo.Synth." + Guid.NewGuid().ToString("N") + ".estado");
+                VstVoice v = null;
+                try
+                {
+                    if (Estado(i) is var e && File.Exists(e)) File.Copy(e, copia);
+                    v = await VstVoice.Abrir(i.Arquivo, i.Classe, i.Nome, taxa, copia, true, fim).ConfigureAwait(false);
+                    bool Certo() => i.Som != null ? v.EmUso.Arquivo == i.Som : i.Programa < 0 || v.EmUso.Programa == i.Programa;
+                    bool pediu = false;
+                    // ele conta o que tem aos poucos; se não for o som certo, pede uma vez
+                    for (int n = 0; n < 60 && !Certo(); n++)
+                    {
+                        await Task.Delay(100, fim).ConfigureAwait(false);
+                        if (pediu || Certo()) continue;
+                        if (i.Som != null && v.EmUso.Arquivo != null) { v.OutroSom(new SomInstalado(i.Som, i.VersaoDoSom, i.Nome, null)); pediu = true; }
+                        else if (i.Som == null && v.EmUso.Programa >= 0 && v.EmUso.Programas.Count > i.Programa) { v.IrPara(i.Programa); pediu = true; }
+                    }
+                    await Task.Delay(300, fim).ConfigureAwait(false);
+                    c.Som = v; c.Controles = Dos(v);
+                }
+                catch { v?.Dispose(); throw; }
+                finally { try { File.Delete(copia); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); } }
+            }
+            c.Voz = new Voz(c.Som); AplicarTudo(c);
+            return c.Voz;
+        }
+
         void Soltar(Camada c) { if (c.Pronto) return; c.Pronto = true; if (c.Voz is { } z) z.Calado = false; _mudou(); }
 
         /// <summary>O plugin contou o que tem: liga os ajustes da tela aos controles dele e confere se o som é o pedido.</summary>
         void Ligar(Camada c, VstVoice v)
         {
-            var antes = c.Controles; var d = new Dictionary<Ajuste, ControleDoPlugin>();
-            foreach (var k in v.EmUso.Controles) if (_nomes.TryGetValue(k.Nome, out var a)) d.TryAdd(a, k);
-            c.Controles = d;
+            var antes = c.Controles; var d = c.Controles = Dos(v);
             if (c.Voz != null && !antes.Keys.ToHashSet().SetEquals(d.Keys)) AplicarTudo(c);
             if (c.Pronto || c.Voz == null) return;
             var i = c.De;

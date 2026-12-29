@@ -16,6 +16,8 @@ namespace Utilo.Addons.Synth
     /// </summary>
     static class MidiFile
     {
+        /// <summary>O nome da pista do que é gravado aqui: diz que o andamento do arquivo é só uma régua, não o da música.</summary>
+        const string Assinatura = "Utilo Synth";
         const int PorTempo = 480, PorSegundo = PorTempo * 2;
 
         public static void Gravar(string arquivo, IReadOnlyList<Tecla> teclas, int taxa, long quadros)
@@ -29,7 +31,7 @@ namespace Utilo.Addons.Synth
                 pista.Write(b[n..]);
             }
             void Texto(byte tipo, string s) { var b = Encoding.UTF8.GetBytes(s); Tempo(0); pista.Write([0xFF, tipo]); Tempo(b.Length); pista.Write(b); }
-            Texto(3, "Utilo Synth");
+            Texto(3, Assinatura);
             Tempo(0); pista.Write([0xFF, 0x51, 3, 0x07, 0xA1, 0x20]);       // 500000 µs por tempo
             Tempo(0); pista.Write([0xFF, 0x58, 4, 4, 2, 24, 8]);
             Tempo(0); pista.Write([0xC0, 0]);                               // piano, para quem abrir em outro programa
@@ -70,7 +72,10 @@ namespace Utilo.Addons.Synth
         /// Qualquer arquivo MIDI: uma ou várias pistas, com as mudanças de andamento. O "quadro" de cada mensagem é o instante dela, em
         /// milionésimos de segundo, e os três bytes levam o canal. <see cref="InvalidDataException"/>: não é um .mid que dê para ler.
         /// </summary>
-        public static Musica Abrir(string arquivo)
+        public static Musica Abrir(string arquivo) => Abrir(arquivo, null);
+
+        /// <param name="escrita">Recebe também o que só interessa a quem escreve a partitura: as notas de cada pista, os compassos e o tom.</param>
+        public static Musica Abrir(string arquivo, Escrita escrita)
         {
             if (new FileInfo(arquivo).Length > Maximo) throw new InvalidDataException("grande demais");
             var b = File.ReadAllBytes(arquivo); int p = 0;
@@ -82,14 +87,20 @@ namespace Utilo.Addons.Synth
             p += 8 + cabecalho;
 
             // (passo, ordem de chegada, mensagem); o andamento entra como mensagem de tipo 0xFF, com os milionésimos por tempo no resto
-            var tudo = new List<(long Passo, int Ordem, uint Msg)>(); long depois = 0, ultimo = 0;
+            var tudo = new List<(long Passo, int Ordem, uint Msg)>(); long depois = 0, ultimo = 0; int pista = 0;
             while (p >= 0 && p + 8 <= b.Length)
             {
                 int tamanho = BinaryPrimitives.ReadInt32BigEndian(b.AsSpan(p + 4)), fim = (int)Math.Min(b.Length, p + 8L + (tamanho < 0 ? int.MaxValue : tamanho));
-                if (b.AsSpan(p, 4).SequenceEqual("MTrk"u8)) ultimo = Math.Max(ultimo, Pista(b, p + 8, fim, formato == 2 ? depois : 0, tudo));
+                if (b.AsSpan(p, 4).SequenceEqual("MTrk"u8))
+                {
+                    int desde = tudo.Count;
+                    ultimo = Math.Max(ultimo, Pista(b, p + 8, fim, formato == 2 ? depois : 0, tudo, escrita));
+                    if (escrita != null) { escrita.PorPista(tudo, desde, pista); pista++; }
+                }
                 if (formato == 2) depois = ultimo;
                 p = fim;
             }
+            if (escrita != null) { escrita.PorTempo = divisao > 0 ? divisao : 0; escrita.Fim = ultimo; }
             // na mesma hora: andamento primeiro e o resto na ordem do arquivo. A tecla que solta junto com o pedal que aperta tem de vir depois dele,
             // senão a nota morre seca
             static int Vez(uint m) => (m & 0xFF) == 0xFF ? 0 : 1;
@@ -106,6 +117,7 @@ namespace Utilo.Addons.Synth
                 // quantas vezes cada nota ainda solta neste mesmo instante
                 for (; contado < tudo.Count && tudo[contado].Passo == passo; contado++) if (tudo[contado].Msg is var x && (x & 0xFF) != 0xFF && Mensagem.Solta(x)) solta[Qual(x)]++;
                 agora += (passo - antes) * porPasso; antes = passo;
+                escrita?.Relogio(passo, agora);
                 if ((m & 0xFF) == 0xFF) { if (divisao > 0) porPasso = (m >> 8) / (double)divisao; continue; }
                 int qual = Qual(m);
                 if (Mensagem.Solta(m)) { solta[qual]--; if (pula[qual] > 0) { pula[qual]--; continue; } soa[qual] = false; }
@@ -123,12 +135,12 @@ namespace Utilo.Addons.Synth
                 }
                 notas.Add(new Tecla((long)agora, m));
             }
-            agora += (ultimo - antes) * porPasso;
+            agora += (ultimo - antes) * porPasso; escrita?.Relogio(ultimo, agora);
             return new Musica(notas, agora / 1_000_000);
         }
 
         /// <summary>Uma pista. Um arquivo cortado no meio vale até onde dá para ler. Volta com o passo em que ela acaba.</summary>
-        static long Pista(byte[] b, int p, int fim, long passo, List<(long, int, uint)> tudo)
+        static long Pista(byte[] b, int p, int fim, long passo, List<(long, int, uint)> tudo, Escrita escrita)
         {
             byte estado = 0;
             long Numero() { long v = 0; for (int i = 0; i < 4 && p < fim; i++) { byte x = b[p++]; v = v << 7 | (uint)(x & 0x7F); if (x < 0x80) break; } return v; }
@@ -143,6 +155,12 @@ namespace Utilo.Addons.Synth
                     byte tipo = b[p + 1]; p += 2; int n = (int)Numero();
                     if (tipo == 0x2F) break;
                     if (tipo == 0x51 && n == 3 && p + 3 <= fim) tudo.Add((passo, tudo.Count, 0xFF | (uint)(b[p] << 16 | b[p + 1] << 8 | b[p + 2]) << 8));
+                    if (escrita != null && n >= 2 && p + n <= fim)
+                    {
+                        if (tipo == 0x58 && b[p] > 0 && b[p + 1] <= 6) escrita.Compassos.Add((passo, b[p], 1 << b[p + 1]));
+                        else if (tipo == 3 && n == Assinatura.Length && b.AsSpan(p, n).SequenceEqual(Encoding.UTF8.GetBytes(Assinatura))) escrita.Livre = true;
+                        else if (tipo == 0x59 && (sbyte)b[p] is >= -7 and <= 7) escrita.Tons.Add((passo, (sbyte)b[p], b[p + 1] == 1));
+                    }
                     p += n; estado = 0; continue;
                 }
                 if (s is 0xF0 or 0xF7) { p++; int n = (int)Numero(); p += n; estado = 0; continue; }
@@ -162,5 +180,52 @@ namespace Utilo.Addons.Synth
     sealed record Musica(List<Tecla> Notas, double Segundos)
     {
         public bool TemNotas => Notas.Exists(n => Mensagem.Aperta(n.Msg));
+    }
+
+    /// <summary>O que um .mid diz além das notas: em que pista e canal cada uma está, os compassos, o tom e onde cada passo cai no tempo.</summary>
+    sealed class Escrita
+    {
+        public readonly record struct Nota(long De, long Ate, int Tecla, int Forca, int Canal, int Pista);
+        /// <summary>Passos por tempo (semínima). Zero: o arquivo conta em quadros de vídeo, sem andamento.</summary>
+        public int PorTempo; public long Fim;
+        /// <summary>Tocado à vontade e gravado aqui: os tempos do arquivo não são os da música.</summary>
+        public bool Livre;
+        public readonly List<Nota> Notas = new();
+        public readonly List<(long Passo, int Em, int Por)> Compassos = new();
+        /// <summary>Quantos sustenidos (ou bemóis, negativo) e se é menor.</summary>
+        public readonly List<(long Passo, int Quintas, bool Menor)> Tons = new();
+        readonly List<(long Passo, double Micro)> _relogio = new() { (0, 0) };
+
+        internal void Relogio(long passo, double micro) { if (_relogio[^1].Passo < passo) _relogio.Add((passo, micro)); else _relogio[^1] = (passo, micro); }
+
+        /// <summary>Um instante em segundos, também entre dois eventos.</summary>
+        public double Segundos(double passo)
+        {
+            int i = 0, j = _relogio.Count - 1;
+            while (i < j) { int m = (i + j + 1) / 2; if (_relogio[m].Passo <= passo) i = m; else j = m - 1; }
+            var a = _relogio[i];
+            if (i + 1 >= _relogio.Count)
+            {
+                if (i == 0) return a.Micro / 1e6;
+                var z = _relogio[i - 1]; return (a.Micro + (passo - a.Passo) * (a.Micro - z.Micro) / (a.Passo - z.Passo)) / 1e6;
+            }
+            var b = _relogio[i + 1];
+            return passo <= a.Passo ? a.Micro / 1e6 : (a.Micro + (passo - a.Passo) * (b.Micro - a.Micro) / (b.Passo - a.Passo)) / 1e6;
+        }
+
+        internal void PorPista(List<(long Passo, int Ordem, uint Msg)> tudo, int desde, int pista)
+        {
+            var aberta = new Dictionary<int, (long De, int Forca)>(); long passo = 0;
+            void Fechar(int qual, long ate) { if (aberta.Remove(qual, out var a) && ate > a.De) Notas.Add(new(a.De, ate, qual & 0x7F, a.Forca, qual >> 7, pista)); }
+            for (int i = desde; i < tudo.Count; i++)
+            {
+                uint m = tudo[i].Msg; passo = tudo[i].Passo;
+                if ((m & 0xFF) == 0xFF) continue;
+                int qual = (int)(m & 0xF) << 7 | Mensagem.Um(m);
+                if (Mensagem.Solta(m)) Fechar(qual, passo);
+                else if (Mensagem.Aperta(m)) { Fechar(qual, passo); aberta[qual] = (passo, Mensagem.Dois(m)); }
+            }
+            foreach (int q in aberta.Keys.ToList()) Fechar(q, passo);
+        }
     }
 }

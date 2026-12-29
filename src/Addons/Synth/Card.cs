@@ -99,7 +99,7 @@ namespace Utilo.Addons.Synth
     }
 
     /// <summary>
-    /// Gravar e tocar, em duas abas: o Gravador e o Reprodutor de músicas .mid. As páginas vão até as beiradas do cartão, por isso cada uma tem a
+    /// Gravar e tocar, em três abas: o Gravador, o Reprodutor de músicas .mid e o Vídeo tutorial. As páginas vão até as beiradas do cartão, por isso cada uma tem a
     /// própria margem.
     /// </summary>
     sealed class MusicCard : Card
@@ -110,10 +110,10 @@ namespace Utilo.Addons.Synth
         readonly Pagina[] _paginas;
         int _qual;
 
-        public MusicCard(UtiloSynthView v, Pagina gravador, Pagina tocador) : base(v, Icone.Gravar, "Gravar e tocar", out var corpo)
+        public MusicCard(UtiloSynthView v, Pagina gravador, Pagina tocador, Pagina video) : base(v, Icone.Gravar, "Gravar e tocar", out var corpo)
         {
-            _paginas = new[] { gravador, tocador };
-            _abas = Peca.Partes<int>("Musica", 2, Ir, (0, "Gravador", null), (1, "Reprodutor", null));
+            _paginas = new[] { gravador, tocador, video };
+            _abas = Peca.Partes<int>("Musica", 3, Ir, (0, "Gravador", null), (1, "Reprodutor", null), (2, "Vídeo tutorial", null));
             corpo.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); corpo.RowDefinitions.Add(new RowDefinition());
             corpo.Children.Add(_abas); corpo.Children.Add(Kit.Em(_palco, 0, 1));
             _palco.Trocar(_paginas[0], 0); Atualizar();
