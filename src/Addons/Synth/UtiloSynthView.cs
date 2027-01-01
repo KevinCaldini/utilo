@@ -25,7 +25,7 @@ namespace Utilo.Addons.Synth
 
         readonly UtiloSynthWindow _j;
         readonly SynthSettingsDrawer _configuracoes;
-        readonly NoticeBar _recado = new();
+        readonly NoticeBar _recado = new() { Inteiro = true };
         readonly ToggleButton _configurar, _fixar, _soltar;
         readonly CheckBox _modo;
         readonly Grid _corpo = new() { ClipToBounds = true }, _cartoes;
@@ -186,6 +186,7 @@ namespace Utilo.Addons.Synth
         public bool Tecla(Key k)
         {
             if (k != Key.Escape) return false;
+            if (MenuDeContexto.Aberto) { MenuDeContexto.Fechar(); return true; }      // só o menu, não a tela embaixo dele
             if (_guia is HandEditor ed) { ed.Sair(); return true; }
             if (_guia != null) { FecharGuia(); return true; }
             if (_configuracoes.Aberta) { Gaveta(false); return true; }
@@ -209,7 +210,7 @@ namespace Utilo.Addons.Synth
         public void TelaDoPlugin(string timbre, bool sim) { if (sim) Motor.MostrarPlugin(timbre, _j.PorCima); else Motor.EsconderPlugin(timbre); }
 
         /// <summary>A força das teclas, o pedal ou a transposição mudou.</summary>
-        public void MudouToque() { SynthSettings.Touch(); Motor.Ajustar(P.Avancado ? new Toque(P.Curva, P.Pedal, P.Tom) : Toque.Simples(P.Pedal)); }
+        public void MudouToque() { SynthSettings.Touch(); Motor.Ajustar(P.Avancado ? P.DoToque() : Toque.Simples(P.Pedal)); _instrumento.Valores(); }
 
         /// <summary>
         /// O pedal do teclado não está como a tela supunha. O piano não avisa que foi ligado com o pé no pedal: só dá para saber na primeira pisada,

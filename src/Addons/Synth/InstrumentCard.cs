@@ -20,6 +20,8 @@ namespace Utilo.Addons.Synth
     /// </summary>
     sealed class InstrumentCard : Card
     {
+        /// <summary>Entre a lista de plugins e os dois botões ao lado dela: o realce de um nunca encosta no do outro.</summary>
+        const double VaoDosBotoes = 6;
         readonly Border _abas, _splice;
         readonly SoundKnobs _botoes;
         readonly Button _arquivo, _plugins, _outraVez, _sons;
@@ -27,7 +29,7 @@ namespace Utilo.Addons.Synth
         readonly TextBlock _editando, _aviso, _vazio;
         readonly StackPanel _linhas = new();
         List<PluginVst> _achados; List<SomInstalado> _biblioteca; List<ArquivoSf2.Timbre> _doSf; string _lidoSf;
-        bool _lendoBiblioteca, _janelaAberta; string _mostrado; CancellationTokenSource _procura; string _lendo;
+        bool _lendoBiblioteca, _janelaAberta, _copiando; string _mostrado; CancellationTokenSource _procura; string _lendo;
 
         public InstrumentCard(UtiloSynthView v) : base(v, "\uE8D6", "Instrumento", out var corpo)
         {
@@ -40,8 +42,8 @@ namespace Utilo.Addons.Synth
             // ---- o nome da lista e, na mesma linha, de onde ela vem ----
             _arquivo = Peca.Botao("BotaoLargo", "Abrir SoundFont", null, AbrirSf); _arquivo.Height = PluginWindowButton.Lado;
             _plugins = Caixa(null, ListarPlugins);
-            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado;
-            _tela = new PluginWindowButton(() => { if (DaTela is { } t) V.TelaDoPlugin(t.Id, !t.JanelaAberta); });
+            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado; _outraVez.Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
+            _tela = new PluginWindowButton(() => { if (DaTela is { } t) V.TelaDoPlugin(t.Id, !t.JanelaAberta); }) { Margin = new Thickness(VaoDosBotoes, 0, 0, 0) };
             var nome = Rotulo("Som", "Marque um ou mais sons: todos tocam juntos, com a mesma tecla. No Splice INSTRUMENT aparecem os que já estão baixados neste PC; para baixar outros, abra a tela do plugin.", 0); nome.Margin = new Thickness(0);
             var linha = Kit.Colunas("Auto", "*", "Auto", "Auto"); linha.MinHeight = PluginWindowButton.Lado; linha.Margin = new Thickness(0, Assunto, 0, Junto);
             var deOnde = new Grid { Margin = new Thickness(Assunto, 0, 0, 0), Children = { _arquivo, _plugins } };
@@ -80,7 +82,7 @@ namespace Utilo.Addons.Synth
         public void Valores()
         {
             var i = P.EmEdicao; bool outro = i?.Id != _mostrado; _mostrado = i?.Id;
-            _botoes.Por(a => i == null ? null : V.Motor.Valor(i.Id, a), outro);
+            _botoes.Por(a => i == null || a == Ajuste.Pedal && P.Pedal == ModoDoPedal.Desligado ? null : V.Motor.Valor(i.Id, a), outro);
         }
 
         void Editar(string id) { P.Editando = id; SynthSettings.Touch(); Atualizar(); }
@@ -185,8 +187,30 @@ namespace Utilo.Addons.Synth
         {
             var d = new Microsoft.Win32.OpenFileDialog { Title = "Abrir SoundFont", Filter = "SoundFont (*.sf2)|*.sf2" };
             if (P.SoundFont is { } s) d.InitialDirectory = Path.GetDirectoryName(s);
-            if (!V.Dialogo(d)) return;
-            P.SoundFont = d.FileName; SynthSettings.Touch(); LerSf(); Atualizar();
+            if (V.Dialogo(d)) Guardar(d.FileName);
+        }
+
+        /// <summary>O arquivo é copiado para a pasta do Utilo, numa linha de fundo, e é a cópia que toca: o da pessoa pode mudar de lugar ou ser excluído.</summary>
+        async void Guardar(string f)
+        {
+            if (_copiando) return;
+            _copiando = true; Atualizar(); string usa = f;
+            try
+            {
+                usa = await Task.Run(() => NomesDoSf2.Guardar(f));
+                V.Dizer("Arquivo carregado com sucesso e copiado para a pasta interna do Utilo. Caso queira, você pode excluir o arquivo original.");
+            }
+            catch (SemSom ex) { V.Dizer(ex.Message, true); usa = null; }
+            catch (Exception ex) { Falha.Registrar(ex); V.Dizer("Não deu para copiar o SoundFont para a pasta do Utilo. Ele vai ser lido de onde está: não o exclua.", true); }
+            _copiando = false;
+            if (usa != null)
+            {
+                P.SoundFont = usa; bool troca = false;
+                foreach (var i in P.Sons) if (i.Origem == OrigemDoSom.SoundFont && usa != f && string.Equals(i.Arquivo, f, StringComparison.OrdinalIgnoreCase)) { i.Arquivo = usa; troca = true; }
+                if (troca) V.Motor.Escolher(P.Sons);
+                SynthSettings.Touch(); LerSf();
+            }
+            Atualizar();
         }
 
         async void LerSf()
@@ -267,6 +291,8 @@ namespace Utilo.Addons.Synth
                 // a lista já abre no Splice, ou no único que existe
                 if (P.DoPlugin == null && (_achados.Find(p => p.Splice) ?? (_achados.Count == 1 ? _achados[0] : null)) is { } u) P.DoPlugin = new Instrumento { Origem = OrigemDoSom.Plugin, Arquivo = u.Arquivo, Classe = u.Classe, Nome = u.Nome };
                 if (_achados.Exists(p => p.Splice) && (_biblioteca == null || deNovo)) LerBiblioteca();
+                // uma biblioteca reinstalada: os sons que não tinham aberto tentam outra vez
+                if (deNovo) foreach (var t in V.Motor.Estado.Timbres) if (t.ComProblema && P.Sons.Exists(i => i.Id == t.Id && i.Origem == OrigemDoSom.Plugin)) V.Motor.TentarDeNovo(t.Id);
                 if (deNovo) V.Dizer(_achados.Count switch { 0 => "Nenhum instrumento VST3 encontrado.", 1 => "1 instrumento VST3 encontrado.", var n => $"{n} instrumentos VST3 encontrados." });
             }
             catch (OperationCanceledException) { }
@@ -283,10 +309,10 @@ namespace Utilo.Addons.Synth
             var o = P.Catalogo;
             Peca.Marcar(_abas, o);
             _arquivo.Visibility = Peca.Se(o == OrigemDoSom.SoundFont); _plugins.Visibility = _outraVez.Visibility = Peca.Se(o == OrigemDoSom.Plugin);
-            var nomeDoArquivo = (TextBlock)_arquivo.Content; nomeDoArquivo.Text = P.SoundFont == null ? "Abrir SoundFont" : Path.GetFileName(P.SoundFont); nomeDoArquivo.TextTrimming = TextTrimming.CharacterEllipsis;
+            var nomeDoArquivo = (TextBlock)_arquivo.Content; nomeDoArquivo.Text = _copiando ? "Copiando…" : P.SoundFont == null ? "Abrir SoundFont" : Path.GetFileName(P.SoundFont); nomeDoArquivo.TextTrimming = TextTrimming.CharacterEllipsis;
             _arquivo.ToolTip = P.SoundFont == null ? "Abre um arquivo .sf2" : "Trocar de SoundFont";
             Escrever(_plugins, P.DoPlugin?.Nome ?? (_procura != null ? "Procurando…" : _achados?.Count > 0 ? "Escolher um plugin" : "Nenhum plugin"));
-            _outraVez.IsEnabled = _procura == null;
+            _outraVez.IsEnabled = _procura == null; _arquivo.IsEnabled = !_copiando;
             var tela = DaTela;
             _tela.Visibility = Peca.Se(tela?.TemJanela == true); _tela.Aberta = tela?.JanelaAberta == true;
             // com a tela dele aberta a pessoa pode ter baixado outros sons
@@ -324,7 +350,7 @@ namespace Utilo.Addons.Synth
         sealed class LinhaDoSom : ContentControl
         {
             public Instrumento De { get; }
-            readonly TextBlock _nome, _sub; readonly ToggleButton _editar, _mudo; readonly StackPanel _textos; readonly Button _outra; readonly Border _marca;
+            readonly TextBlock _nome, _sub; readonly ToggleButton _editar, _mudo; readonly StackPanel _textos; readonly Button _outra; readonly Border _marca; readonly FrameworkElement _problema;
 
             public LinhaDoSom(Instrumento de, Action edita, Action<bool> cala, Action tira, Action tenta)
             {
@@ -336,9 +362,12 @@ namespace Utilo.Addons.Synth
                 _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Tentar de novo", tenta);
                 // a barra azul fica por cima da beirada da linha, sem empurrar o texto
                 _marca = Cores.Pintar(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-Dentro, 0, 0, 0) }, BackgroundProperty, Tokens.Acento);
-                var g = Kit.Colunas("*", "Auto", "Auto", "Auto", "Auto"); g.MinHeight = 30;
+                _problema = Kit.Dica(Kit.Estilo(new TextBlock { Text = Icone.Info, FontFamily = Icone.Fonte, FontSize = 15, Tag = "atencao", Background = System.Windows.Media.Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0) }, "Aviso"),
+                    "Este som não carregou", "A biblioteca dele pode estar incompleta ou ter mudado. Se escolher o som na tela do plugin não resolver, reinstale:",
+                    "Abra a tela do Splice INSTRUMENT.", "Desinstale a extensão ou biblioteca afetada.", "Baixe e instale novamente.", "Clique em recarregar, ao lado da lista de plugins, aqui no Utilo Synth.");
+                var g = Kit.Colunas("*", "Auto", "Auto", "Auto", "Auto", "Auto"); g.MinHeight = 30;
                 g.Children.Add(_textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0), Children = { _nome, _sub } });
-                g.Children.Add(Kit.Em(_outra, 1)); g.Children.Add(Kit.Em(_mudo, 2)); g.Children.Add(Kit.Em(_editar, 3)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Tirar este som", tira), 4));
+                g.Children.Add(Kit.Em(_problema, 1)); g.Children.Add(Kit.Em(_outra, 2)); g.Children.Add(Kit.Em(_mudo, 3)); g.Children.Add(Kit.Em(_editar, 4)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Tirar este som", tira), 5));
                 g.Children.Add(_marca);
                 Content = g;
             }
@@ -359,7 +388,8 @@ namespace Utilo.Addons.Synth
                     OrigemDoSom.Utilo => "Utilo", OrigemDoSom.SoundFont => Path.GetFileNameWithoutExtension(De.Arquivo),
                     _ => (De.Som != null ? biblioteca?.Find(x => x.Arquivo == De.Som)?.Biblioteca : null) ?? Path.GetFileNameWithoutExtension(De.Arquivo),
                 };
-                _sub.Tag = e?.Erro != null || e?.NaoTrocou == true && !De.Mudo ? "atencao" : null; _sub.ToolTip = e?.Erro; _outra.Visibility = Peca.Se(e?.Erro != null);
+                bool problema = e?.ComProblema == true && !(e.Erro == null && De.Mudo); _problema.Visibility = Peca.Se(problema && De.Origem == OrigemDoSom.Plugin);
+                _sub.Tag = problema ? "atencao" : null; _sub.ToolTip = e?.Erro; _outra.Visibility = Peca.Se(e?.Erro != null);
             }
         }
     }

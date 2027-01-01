@@ -180,6 +180,8 @@ namespace Utilo.Addons.Synth
     sealed record Musica(List<Tecla> Notas, double Segundos)
     {
         public bool TemNotas => Notas.Exists(n => Mensagem.Aperta(n.Msg));
+        /// <summary>Há notas encurtadas no editor, que acabam também com o pedal apertado.</summary>
+        public bool TemCorte => Notas.Exists(n => (n.Msg & Mensagem.DeVez) != 0);
     }
 
     /// <summary>O que um .mid diz além das notas: em que pista e canal cada uma está, os compassos, o tom e onde cada passo cai no tempo.</summary>

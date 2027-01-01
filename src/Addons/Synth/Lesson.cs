@@ -4,8 +4,11 @@ using System.Linq;
 
 namespace Utilo.Addons.Synth
 {
-    /// <summary>Uma nota do vídeo tutorial, em segundos, com a mão que a toca.</summary>
-    readonly record struct NotaDaLicao(double De, double Ate, int Tecla, bool Direita);
+    /// <summary>Uma nota do vídeo tutorial, em segundos, com a mão que a toca. "Fora": a pessoa a excluiu.</summary>
+    readonly record struct NotaDaLicao(double De, double Ate, int Tecla, bool Direita, bool Fora = false)
+    {
+        public bool MesmoTamanho(NotaDaLicao o) => De == o.De && Ate == o.Ate;
+    }
 
     /// <summary>Um compasso: onde começa e acaba, em segundos e em passos do arquivo.</summary>
     sealed record Compasso(int Numero, long De, long Ate, double Comeca, double Acaba, int Em, int Por);
@@ -23,15 +26,17 @@ namespace Utilo.Addons.Synth
         public const int Semibreve = 48, Seminima = 12, Colcheia = 6, Semicolcheia = 3;
         const int Bateria = 9, DoCentral = 60;
 
+        /// <summary>Todas as notas da música, com o que a pessoa mudou nelas. As excluídas continuam aqui: o lugar na lista é o nome de cada uma.</summary>
         public List<NotaDaLicao> Notas { get; } = new();
-        /// <summary>A mão que cada nota teria sem a pessoa dizer nada: verdadeiro é a direita.</summary>
-        public bool[] Automatico { get; }
+        /// <summary>As mesmas notas como vieram do arquivo, na mão que teriam sem a pessoa dizer nada.</summary>
+        public NotaDaLicao[] Originais { get; }
+        readonly (Escrita.Nota Nota, double De, double Ate)[] _doArquivo;
         public List<Compasso> Compassos { get; } = new();
         public int Quintas { get; private set; }
         public bool Menor { get; private set; }
         /// <summary>A última nota soltou aqui, em segundos.</summary>
         public double Fim { get; private set; }
-        public double Comeco => Notas[0].De;
+        public double Comeco { get; }
         /// <summary>Os compassos de cada página: quatro, ou menos quando são compridos.</summary>
         public List<(int De, int Quantos)> Paginas { get; } = new();
         readonly List<Figura>[] _direita, _esquerda;
@@ -40,12 +45,13 @@ namespace Utilo.Addons.Synth
         public IReadOnlyList<Figura> Pauta(int compasso, bool direita) => (direita ? _direita : _esquerda)[compasso];
 
         /// <summary>Nulo: o arquivo não tem nenhuma nota de tecla (só bateria, por exemplo).</summary>
-        /// <param name="escolhidas">Recebe quantas notas há e diz as mãos que a pessoa escolheu (<see cref="HandOverrides"/>). Nulo: tudo no automático.</param>
-        public static Licao De(Escrita e, Func<int, IReadOnlyDictionary<int, bool>> escolhidas = null) => e.Notas.Any(n => n.Canal != Bateria) ? new Licao(e, escolhidas) : null;
+        /// <param name="escolhidas">Recebe quantas notas há e diz o que a pessoa mudou nelas (<see cref="HandOverrides"/>). Nulo: nada.</param>
+        public static Licao De(Escrita e, Func<int, Edicoes> escolhidas = null) => e.Notas.Any(n => n.Canal != Bateria) ? new Licao(e, escolhidas) : null;
 
-        Licao(Escrita e, Func<int, IReadOnlyDictionary<int, bool>> escolhidas)
+        Licao(Escrita e, Func<int, Edicoes> escolhidas)
         {
             var notas = e.Notas.Where(n => n.Canal != Bateria).OrderBy(n => n.De).ThenBy(n => n.Tecla).ToList();
+            _doArquivo = notas.ConvertAll(n => (n, e.Segundos(n.De), e.Segundos(n.Ate))).ToArray();
             // sem andamento de verdade (tocado à vontade, ou contado em quadros de vídeo) os tempos são os que se ouvem nas notas
             int porTempo = e.PorTempo; Func<long, long> passo = p => p; _segundos = e.Segundos;
             if (e.Livre || porTempo <= 0)
@@ -54,11 +60,18 @@ namespace Utilo.Addons.Synth
                 porTempo = Pulsacao.PorTempo; passo = p => t.Passo(e.Segundos(p)); _segundos = t.Segundos;
                 notas = notas.ConvertAll(n => n with { De = passo(n.De), Ate = passo(n.Ate) });
             }
-            Automatico = notas.Select(Maos(notas)).ToArray();
-            var direita = (bool[])Automatico.Clone();
-            foreach (var (n, d) in escolhidas?.Invoke(notas.Count) ?? new Dictionary<int, bool>()) direita[n] = d;
-            for (int i = 0; i < notas.Count; i++) { var n = notas[i]; Notas.Add(new(_segundos(n.De), Math.Max(_segundos(n.Ate), _segundos(n.De) + 0.04), n.Tecla, direita[i])); }
-            Fim = Notas.Max(n => n.Ate);
+            var mao = Maos(notas);
+            Originais = notas.Select(n => new NotaDaLicao(_segundos(n.De), Math.Max(_segundos(n.Ate), _segundos(n.De) + 0.04), n.Tecla, mao(n))).ToArray();
+            Notas.AddRange(Originais); escolhidas?.Invoke(notas.Count).Por(Notas);
+            // daqui em diante, a música é a que a pessoa deixou
+            var direita = new List<bool>(); var vivas = new List<Escrita.Nota>();
+            foreach (var (n, i) in Notas.Select((n, i) => (n, i)).Where(x => !x.n.Fora).OrderBy(x => x.n.De))
+            {
+                var o = notas[i]; direita.Add(n.Direita);
+                long de = n.De == Originais[i].De ? o.De : Passo(n.De);
+                vivas.Add(n.MesmoTamanho(Originais[i]) ? o : o with { De = de, Ate = Math.Max(de + 1, n.Ate == Originais[i].Ate ? o.Ate : Passo(n.Ate)) });
+            }
+            notas = vivas; Comeco = Notas.Where(n => !n.Fora).Min(n => n.De); Fim = Notas.Where(n => !n.Fora).Max(n => n.Ate);
             Contar(e, porTempo, notas[0].De, notas.Max(n => n.Ate), passo);
             for (int i = 0; i < Compassos.Count;)
             {
@@ -69,6 +82,35 @@ namespace Utilo.Addons.Synth
             var tom = e.Tons.FirstOrDefault();
             if (e.Tons.Count > 0 && (tom.Quintas != 0 || tom.Menor)) (Quintas, Menor) = (tom.Quintas, tom.Menor); else (Quintas, Menor) = Tonalidade(notas);
             _direita = Escrever(notas.Where((_, i) => direita[i]).ToList(), porTempo); _esquerda = Escrever(notas.Where((_, i) => !direita[i]).ToList(), porTempo);
+        }
+
+        /// <summary>O passo do arquivo que cai neste instante.</summary>
+        long Passo(double s)
+        {
+            double a = 0, b = 1; while (b < 1e12 && _segundos(b) < s) b *= 2;
+            for (int i = 0; i < 60; i++) { double m = (a + b) / 2; if (_segundos(m) <= s) a = m; else b = m; }
+            return (long)Math.Round(a);
+        }
+
+        /// <summary>
+        /// A música como ela soa com as notas mudadas: sem as excluídas e com o começo e o fim novos. A encurtada leva uma marca no soltar, para acabar
+        /// ali também com o pedal apertado. Sem nada mudado, é a do arquivo, mensagem por mensagem.
+        /// </summary>
+        /// <param name="notas">As do editor, ainda não guardadas. Nulo: as desta lição.</param>
+        public Musica Soar(Musica m, IReadOnlyList<NotaDaLicao> notas = null)
+        {
+            notas ??= Notas;
+            if (!notas.Where((n, i) => n.Fora || !n.MesmoTamanho(Originais[i])).Any()) return m;
+            // no mesmo instante: o pedal, depois quem solta, depois quem aperta
+            var l = m.Notas.Where(t => !Mensagem.Aperta(t.Msg) && !Mensagem.Solta(t.Msg)).Select(t => (t.Quadro, Vez: 0, t.Msg)).ToList(); double fim = m.Segundos;
+            for (int i = 0; i < notas.Count; i++)
+            {
+                var n = notas[i]; if (n.Fora) continue;
+                var (x, de, ate) = _doArquivo[i]; var o = Originais[i]; uint tecla = (uint)(x.Canal | x.Tecla << 8);
+                de = Math.Max(0, de + n.De - o.De); ate = Math.Max(de + 0.01, ate + n.Ate - o.Ate); fim = Math.Max(fim, ate);
+                l.Add(((long)(de * 1e6), 2, 0x90 | tecla | (uint)x.Forca << 16)); l.Add(((long)(ate * 1e6), 1, 0x80 | tecla | 64 << 16 | (n.Ate < o.Ate ? Mensagem.DeVez : 0)));
+            }
+            return new Musica(l.OrderBy(t => t.Quadro).ThenBy(t => t.Vez).Select(t => new Tecla(t.Quadro, t.Msg)).ToList(), fim);
         }
 
         // ---------------- as mãos ----------------

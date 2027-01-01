@@ -108,5 +108,9 @@ namespace Utilo.Addons.Synth
         /// <summary>Nota apertada (força zero é nota solta).</summary>
         public static bool Aperta(uint m) => Tipo(m) == 0x90 && Dois(m) > 0;
         public static bool Solta(uint m) => Tipo(m) == 0x80 || Tipo(m) == 0x90 && Dois(m) == 0;
+        /// <summary>Marca no soltar de uma nota que a pessoa encurtou no editor: ela acaba ali também com o pedal apertado. Só existe dentro do Utilo.</summary>
+        public const uint DeVez = 1u << 24;
+        /// <summary>Os três bytes sem o canal, e a marca.</summary>
+        public const uint SemCanal = 0x01FFFFF0;
     }
 }

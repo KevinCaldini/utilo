@@ -111,6 +111,28 @@ namespace Utilo.Addons.Synth
     /// <summary>Só os nomes dos timbres de um .sf2, sem trazer as gravações para a memória: é o que a lista da tela mostra.</summary>
     static class NomesDoSf2
     {
+        /// <summary>
+        /// Copia o arquivo para <see cref="SynthSettings.SoundFonts"/> e volta com o caminho da cópia. O mesmo arquivo não é copiado duas vezes, e um
+        /// diferente de mesmo nome ganha um número. O original nunca é mexido. <see cref="SemSom"/>: não é um SoundFont.
+        /// </summary>
+        public static string Guardar(string caminho)
+        {
+            caminho = Path.GetFullPath(caminho); string pasta = SynthSettings.SoundFonts;
+            if (string.Equals(Path.GetDirectoryName(caminho), pasta, StringComparison.OrdinalIgnoreCase)) return caminho;
+            if (Ler(caminho).Count == 0) throw new SemSom("Este arquivo não é um SoundFont (.sf2) que dê para abrir.");
+            Directory.CreateDirectory(pasta);
+            static byte[] Conta(string f) { using var s = File.OpenRead(f); return System.Security.Cryptography.SHA256.HashData(s); }
+            long tamanho = new FileInfo(caminho).Length; byte[] dele = null;
+            foreach (var f in new DirectoryInfo(pasta).GetFiles("*.sf2")) if (f.Length == tamanho && (dele ??= Conta(caminho)).AsSpan().SequenceEqual(Conta(f.FullName))) return f.FullName;
+            string nome = Path.GetFileNameWithoutExtension(caminho), vai = Path.Combine(pasta, nome + ".sf2");
+            for (int n = 2; File.Exists(vai); n++) vai = Path.Combine(pasta, $"{nome} ({n}).sf2");
+            // uma cópia que parou no meio nunca fica com o nome certo
+            string parte = vai + ".copiando";
+            try { File.Copy(caminho, parte, true); File.Move(parte, vai); }
+            catch { File.Delete(parte); throw; }
+            return vai;
+        }
+
         public static List<ArquivoSf2.Timbre> Ler(string caminho)
         {
             using var f = new BinaryReader(new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read));

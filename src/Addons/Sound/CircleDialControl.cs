@@ -72,7 +72,8 @@ namespace Utilo.Addons.Sound
                 if (Math.Abs(a) >= 0.3) Volta(dc, Misto(Color.FromRgb(0xC4, 0xC4, 0xC4), Tokens.Acento, Sob), traco, Raio - traco / 2, a);
                 if (_nome == null)
                 {
-                    var so = Letra(Escrito, Fonte, Math.Clamp(Tam * 0.25, 12, 26), Tokens.Texto);
+                    double maior = Math.Clamp(Tam * 0.25, 12, 26), dentro = (Raio - traco) * 1.72; var so = Letra(Escrito, Fonte, maior, Tokens.Texto);
+                    if (so.Width > dentro) so.SetFontSize(maior * dentro / so.Width);      // uma palavra no lugar do número
                     var meio = new Rect(c.X - so.Width / 2, c.Y - so.Height / 2, so.Width, so.Height);
                     Cursorzinho(dc, meio);
                     dc.DrawText(so, meio.TopLeft);

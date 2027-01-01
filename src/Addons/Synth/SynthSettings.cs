@@ -13,8 +13,8 @@ namespace Utilo.Addons.Synth
     enum ModoDoPedal { Pedal, Ligado, Desligado, JaAtivo }
     enum OrigemDoSom { Utilo, SoundFont, Plugin }
 
-    /// <summary>Os cinco ajustes que todo timbre tem na tela.</summary>
-    enum Ajuste { Dinamica, Reverberacao, Ganho, Panorama, Afinacao }
+    /// <summary>Os ajustes que todo timbre tem na tela.</summary>
+    enum Ajuste { Dinamica, Reverberacao, Ganho, Pedal, Panorama, Afinacao }
 
     /// <summary>Um timbre escolhido no Modo avançado, com os ajustes dele. No simples é sempre o piano.</summary>
     sealed class Instrumento
@@ -46,13 +46,18 @@ namespace Utilo.Addons.Synth
         public double Ganho { get; set; } = 0.5;
         public double Panorama { get; set; } = 0.5;
         public double Afinacao { get; set; } = 0.5;
+        /// <summary>Quanto a nota dura depois de a tecla subir com o pedal ativo: de 0 (meio segundo) a 1 (sem limite).</summary>
+        public double Pedal { get; set; } = 1;
+        public const double MenorPedal = 0.5, MaiorPedal = 8;
+        /// <summary>O tempo em segundos. Zero: sem limite.</summary>
+        public static double SegundosDoPedal(double v) => Math.Round((MenorPedal + v * MaiorPedal) * 2) / 2 is var s && s > MaiorPedal ? 0 : s;
 
-        public static double DeFabrica(Ajuste a) => a == Ajuste.Reverberacao ? SoundFontVoice.EcoDeFabrica : 0.5;
-        public double Valor(Ajuste a) => a switch { Ajuste.Dinamica => Dinamica, Ajuste.Reverberacao => Reverberacao, Ajuste.Ganho => Ganho, Ajuste.Panorama => Panorama, _ => Afinacao };
+        public static double DeFabrica(Ajuste a) => a switch { Ajuste.Reverberacao => SoundFontVoice.EcoDeFabrica, Ajuste.Pedal => 1, _ => 0.5 };
+        public double Valor(Ajuste a) => a switch { Ajuste.Dinamica => Dinamica, Ajuste.Reverberacao => Reverberacao, Ajuste.Ganho => Ganho, Ajuste.Pedal => Pedal, Ajuste.Panorama => Panorama, _ => Afinacao };
         public void Por(Ajuste a, double v)
         {
             v = double.IsFinite(v) ? Math.Clamp(v, 0, 1) : DeFabrica(a);
-            switch (a) { case Ajuste.Dinamica: Dinamica = v; break; case Ajuste.Reverberacao: Reverberacao = v; break; case Ajuste.Ganho: Ganho = v; break; case Ajuste.Panorama: Panorama = v; break; default: Afinacao = v; break; }
+            switch (a) { case Ajuste.Dinamica: Dinamica = v; break; case Ajuste.Reverberacao: Reverberacao = v; break; case Ajuste.Ganho: Ganho = v; break; case Ajuste.Pedal: Pedal = v; break; case Ajuste.Panorama: Panorama = v; break; default: Afinacao = v; break; }
         }
 
         public Instrumento Copia() => (Instrumento)MemberwiseClone();
@@ -106,8 +111,11 @@ namespace Utilo.Addons.Synth
         /// <summary>Até a versão 2 havia um instrumento só. Lido uma vez, para a escolha não se perder.</summary>
         public Instrumento Instrumento { get; set; }
         public CurvaDeToque Curva { get; set; } = CurvaDeToque.Normal;
+        /// <summary>Com que força sai cada faixa do toque. Nulo: os de fábrica.</summary>
+        public NiveisDeForca Niveis { get; set; }
         public ModoDoPedal Pedal { get; set; }
         public int Tom { get; set; }
+        public Toque DoToque() => new(Curva, Pedal, Tom, Niveis ?? NiveisDeForca.DeFabrica);
         /// <summary>Uma pasta de plugins além das do Windows.</summary>
         public string PastaDeVst { get; set; }
         public bool Solta { get; set; }
@@ -128,6 +136,8 @@ namespace Utilo.Addons.Synth
             Tom = Math.Clamp(Tom, -MaximoDeTom, MaximoDeTom);
             if (!Enum.IsDefined(Curva)) Curva = CurvaDeToque.Normal;
             if (!Enum.IsDefined(Pedal)) Pedal = ModoDoPedal.Pedal;
+            Niveis = (Niveis ?? NiveisDeForca.DeFabrica).Certos();
+            if (Niveis == NiveisDeForca.DeFabrica) Niveis = null;
             if (Sons == null)
             {
                 Sons = new() { Inteiro(Instrumento) ?? new() };
@@ -178,6 +188,8 @@ namespace Utilo.Addons.Synth
         public static string Local => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Utilo", "Synth");
         /// <summary>O que a pessoa ajustou dentro de cada plugin.</summary>
         public static string Plugins => Path.Combine(Disk.AppData("Synth"), "plugins");
+        /// <summary>A cópia dos SoundFonts que a pessoa abriu.</summary>
+        public static string SoundFonts => Path.Combine(Disk.AppData("Synth"), "SoundFonts");
 
         public static void Load() { Valor = Disk.Load<Preferencias>(Arquivo) ?? new Preferencias(); Valor.Conferir(); }
 

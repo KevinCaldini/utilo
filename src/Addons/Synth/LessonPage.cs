@@ -23,6 +23,7 @@ namespace Utilo.Addons.Synth
         readonly Button _musica, _sons, _maos, _criar, _cancelar;
         readonly CheckBox _partitura;
         readonly Border _foto = new() { CornerRadius = Tokens.Raio, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, _cheio;
+        readonly Border _palco = new() { CornerRadius = Tokens.Raio, Background = ThemeKit.Fixa(new SolidColorBrush(LessonRenderer.Fundo)) };
         readonly Grid _quadro, _andando;
         readonly TextBlock _vazio, _frase;
         List<Gravacao> _gravacoes = new(); string _arquivo, _nome; int _vez; bool _pronta, _abrindoMaos;
@@ -38,17 +39,20 @@ namespace Utilo.Addons.Synth
             alto.Children.Add(Kit.Em(Coluna("Sons", "Os sons que tocam a música no vídeo. Marque um ou mais.", _sons), 2));
 
             // só a chave liga e desliga: o nome e o vazio da linha não fazem nada
-            _partitura = Peca.Interruptor("Mostrar partitura no topo", P.VideoComPartitura, sim => { P.VideoComPartitura = sim; SynthSettings.Touch(); Refazer(); }, out var linha);
-            _maos = Peca.Botao("BotaoLargo", "Editar mãos (Cores)", null, EditarMaos); _maos.Height = 32; _maos.MinWidth = 140;
-            Kit.Dica(_maos, "Editar mãos (Cores)", "Mostra as notas caindo para você pintar quem toca cada uma: laranja é a mão esquerda e azul, a direita. O vídeo usa o que você escolher.");
+            _partitura = Peca.Interruptor("Mostrar partitura no topo", P.VideoComPartitura, sim => { P.VideoComPartitura = sim; SynthSettings.Touch(); Refazer(); }, out var linha); linha.VerticalAlignment = VerticalAlignment.Center;
+            var nomeDela = (TextBlock)((Grid)linha).Children[0]; nomeDela.Margin = new Thickness(0, 0, Tokens.Respiro, 0); nomeDela.TextWrapping = TextWrapping.NoWrap;
+            _maos = Peca.Botao("BotaoLargo", "Editar mãos (Cores)", null, EditarMaos); _maos.Height = 32; _maos.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Kit.Dica(_maos, "Editar mãos (Cores)", "Mostra as notas caindo para você pintar quem toca cada uma (laranja é a mão esquerda e azul, a direita), mudar o tamanho delas ou excluir. O vídeo usa o que você escolher.");
             ToolTipService.SetShowOnDisabled(_maos, true);
-            var opcoes = Kit.Colunas("*", Tokens.Respiro.ToString(), "Auto"); opcoes.Margin = new Thickness(MusicCard.Lado, Card.Junto, MusicCard.Lado, 0);
-            linha.VerticalAlignment = VerticalAlignment.Center; opcoes.Children.Add(linha); opcoes.Children.Add(Kit.Em(_maos, 2));
+            // de beirada a beirada, como as listas: a partitura embaixo da Música, as mãos no resto da linha
+            var opcoes = Kit.Colunas("Auto", Card.Assunto.ToString(), "*"); opcoes.Margin = new Thickness(MusicCard.Lado, Card.Junto, MusicCard.Lado, 0);
+            opcoes.Children.Add(linha); opcoes.Children.Add(Kit.Em(_maos, 2));
 
             RenderOptions.SetBitmapScalingMode(_foto, BitmapScalingMode.HighQuality);
             _vazio = Peca.Fraco("Escolha uma gravação sua ou um arquivo .mid."); _vazio.TextAlignment = TextAlignment.Center;
             _vazio.HorizontalAlignment = HorizontalAlignment.Center; _vazio.VerticalAlignment = VerticalAlignment.Center; _vazio.Margin = new Thickness(12, 0, 12, 0);
-            _quadro = new Grid { Margin = new Thickness(MusicCard.Lado, Card.Assunto, MusicCard.Lado, Card.Assunto), ClipToBounds = true, Children = { _vazio, _foto } };
+            // a prévia ocupa a linha inteira: o que sobra dos lados da imagem tem a mesma cor do fundo dela
+            _quadro = new Grid { Margin = new Thickness(MusicCard.Lado, Card.Assunto, MusicCard.Lado, Card.Assunto), ClipToBounds = true, Children = { _palco, _vazio, _foto } };
             _quadro.SizeChanged += (_, _) => Caber();
 
             _criar = Peca.Botao("BotaoPrincipal", "Criar vídeo", null, Criar); _criar.Height = 32; _criar.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -134,9 +138,11 @@ namespace Utilo.Addons.Synth
             _abrindoMaos = true; string arquivo = _arquivo, nome = _nome;
             try
             {
-                var (_, r, l) = await Task.Run(() => LessonVideo.Ler(arquivo, false));
-                if (arquivo != _arquivo || !IsVisible) r.Dispose();
-                else V.Guiar(new HandEditor(V, arquivo, nome, r, l, guardou => { if (guardou && arquivo == _arquivo) Refazer(); }));
+                // o editor toca com o que está marcado em Sons, como está agora
+                var sons = Escolhidos().ConvertAll(i => i.Copia()); foreach (var i in sons) if (i.Origem == OrigemDoSom.Plugin) await V.Motor.GuardarPlugin(i.Id);
+                var lida = await Task.Run(() => LessonVideo.Ler(arquivo, false, true));
+                if (arquivo != _arquivo || !IsVisible) lida.Quadros.Dispose();
+                else V.Guiar(new HandEditor(V, arquivo, nome, lida, sons, guardou => { if (guardou && arquivo == _arquivo) Refazer(); }));
             }
             catch (SemSom ex) { V.Dizer(ex.Message, true); }
             catch (Exception ex) { Falha.Registrar(ex); V.Dizer("Não deu para abrir as notas desta música.", true); }
@@ -198,7 +204,7 @@ namespace Utilo.Addons.Synth
         {
             Card.Escrever(_musica, _nome ?? "Escolher música"); _musica.ToolTip = _nome;
             var l = Escolhidos(); Card.Escrever(_sons, l.Count switch { 0 => "Escolher sons", 1 => l[0].Nome ?? "Som", var n => n + " sons juntos" });
-            _vazio.Visibility = Peca.Se(!_pronta); _foto.Visibility = Peca.Se(_pronta);
+            _vazio.Visibility = Peca.Se(!_pronta); _foto.Visibility = _palco.Visibility = Peca.Se(_pronta);
             bool cria = _video != null;
             _criar.Visibility = cria ? Visibility.Hidden : Visibility.Visible; _andando.Visibility = Peca.Se(cria); _musica.IsEnabled = _sons.IsEnabled = _partitura.IsEnabled = !cria; _maos.IsEnabled = _pronta && !cria;
             _criar.IsEnabled = _pronta && l.Count > 0;

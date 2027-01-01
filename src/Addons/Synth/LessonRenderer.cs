@@ -26,7 +26,8 @@ namespace Utilo.Addons.Synth
         /// <summary>A espera antes da primeira nota: o tempo que ela leva para descer até as teclas.</summary>
         public double Antes { get; }
         public const double Depois = 3;
-        static readonly Color Fundo = Cor(0x202327), Escura = Cor(0x1A1D20), Separa = Cor(0x2D3136), Compasso = Cor(0x2A2E33), Branca = Cor(0xF2F2F0), Preta = Cor(0x111315), Vao = Cor(0x15171A);
+        public static readonly Color Fundo = Cor(0x202327);
+        static readonly Color Escura = Cor(0x1A1D20), Separa = Cor(0x2D3136), Compasso = Cor(0x2A2E33), Branca = Cor(0xF2F2F0), Preta = Cor(0x111315), Vao = Cor(0x15171A);
         public static Color CorDa(bool direita) => Mao[direita ? 1 : 0];
         static readonly Color[] Mao = { Cor(0xFFB454), Cor(0x4CC2FF) }, MaoNaPreta = { Cor(0xE29738), Cor(0x2FA6E6) };
         static readonly Color LetraDoBloco = Cor(0x14202A);
@@ -35,11 +36,17 @@ namespace Utilo.Addons.Synth
         static bool EhPreta(int t) => (t % 12) is 1 or 3 or 6 or 8 or 10;
 
         sealed record Imagem(int L, int A, uint[] P);
-        /// <summary>Uma nota já em pontos: de onde a onde, na régua que desce.</summary>
-        readonly record struct Bloco(int De, int Ate, int Tecla, int Mao, int Nota);
+        /// <summary>Uma nota já em pontos: de onde a onde, na régua que desce. "De0" e "Ate0" são o tamanho original, que só o editor mostra.</summary>
+        readonly record struct Bloco(int De, int Ate, int Tecla, int Mao, int Nota, int De0, int Ate0)
+        {
+            public int Base => Math.Min(De, De0);
+            public int Topo => Math.Max(Ate, Ate0);
+        }
+        /// <summary>Os blocos pela ordem em que chegam, e as notas que dividem um bloco com outra. Nunca muda: o editor troca a cena inteira.</summary>
+        sealed record Cena(Bloco[] Blocos, List<(int Nota, int Dona)> Juntas, int Maior);
 
         readonly Licao _l; readonly LessonScore _partitura; readonly Dispatcher _d;
-        readonly Bloco[] _blocos; readonly List<(int Nota, int Dona)> _juntas = new(); readonly int[] _linhas; readonly int _maior;
+        volatile Cena _cena; readonly bool _editor; readonly int[] _linhas;
         readonly int _de, _ate; readonly (int X, int L)[] _tecla = new (int, int)[128];
         Imagem _base; readonly Imagem[] _brancas = new Imagem[2], _pretas = new Imagem[2]; readonly Dictionary<int, Imagem> _letras = new();
         readonly ConcurrentDictionary<int, Lazy<uint[]>> _paginas = new(); readonly byte[] _curva = Quina(Curva), _canto = Quina(Canto);
@@ -50,36 +57,48 @@ namespace Utilo.Addons.Synth
         public double Zero { get; }
 
         /// <param name="partitura">O cartão da partitura em cima. Sem ele, as notas ocupam a altura toda.</param>
-        public LessonRenderer(Licao l, bool partitura = true)
+        /// <param name="editor">Mostra o tamanho original das notas mudadas.</param>
+        public LessonRenderer(Licao l, bool partitura = true, bool editor = false)
         {
-            _l = l; Antes = partitura ? 2.4 : 3.7; Zero = l.Comeco - Antes; Quadros = (int)Math.Ceiling((l.Fim - Zero + Depois) * PorSegundo);
+            _l = l; _editor = editor; Antes = partitura ? 2.4 : 3.7; Zero = l.Comeco - Antes; Quadros = (int)Math.Ceiling((l.Fim - Zero + Depois) * PorSegundo);
             // ---- o teclado: inteiro nas pontas, de cinco oitavas para cima ----
-            int menor = l.Notas.Min(n => n.Tecla), maior = l.Notas.Max(n => n.Tecla);
+            // no editor uma nota excluída pode voltar: o lugar dela continua lá
+            var teclas = l.Notas.Where(n => editor || !n.Fora).Select(n => n.Tecla).Distinct().ToArray(); int menor = teclas.Min(), maior = teclas.Max();
             _de = Math.Max(21, menor / 12 * 12); _ate = Math.Min(108, maior / 12 * 12 + 11);
             if (menor < 21) _de = menor / 12 * 12; if (maior > 108) _ate = Math.Min(127, maior / 12 * 12 + 11);
             for (bool baixo = true; _ate - _de < 59; baixo = !baixo) if (baixo && _de >= 36) _de -= 12; else if (_ate <= 96) _ate += 12; else if (_de >= 33) _de -= 12; else break;
             while (EhPreta(_ate)) _ate++;
             Teclas();
 
-            int Pontos(double s) => (int)Math.Round((s - Zero) * PorSegundo * Passo);
-            var seguinte = new int[128]; Array.Fill(seguinte, int.MaxValue); var b = new List<Bloco>();
-            var dona = new int[128];
-            foreach (var (n, i) in l.Notas.Select((n, i) => (n, i)).OrderByDescending(x => x.n.De))
-            {
-                // a mesma tecla de novo: um vão entre as duas, e nenhuma nota some por ser curta
-                int de = Pontos(n.De), ate = Math.Min(Math.Max(Pontos(n.Ate), de + 30), seguinte[n.Tecla] - 6);
-                // a mesma tecla ao mesmo tempo em duas pistas é um bloco só
-                if (ate < de + 4) { _juntas.Add((i, dona[n.Tecla])); continue; }
-                b.Add(new(de, ate, n.Tecla, n.Direita ? 1 : 0, i)); dona[n.Tecla] = i; seguinte[n.Tecla] = de;
-            }
-            b.Reverse(); _blocos = b.ToArray(); _maior = b.Max(x => x.Ate - x.De);
+            Montar(l.Notas);
             _linhas = l.Compassos.ConvertAll(c => Pontos(c.Comeca)).ToArray();
 
             Dispatcher feito = null; using var tem = new ManualResetEventSlim();
             var linha = new Thread(() => { feito = Dispatcher.CurrentDispatcher; tem.Set(); Dispatcher.Run(); }) { IsBackground = true, Name = "Utilo Synth vídeo" };
             linha.SetApartmentState(ApartmentState.STA); linha.Start(); tem.Wait(); _d = feito;
             if (partitura) _partitura = new(l);
-            try { _d.Invoke(Pecas); } catch { Dispose(); throw; }
+            try { _d.Invoke(() => Pecas(teclas)); } catch { Dispose(); throw; }
+        }
+
+        int Pontos(double s) => (int)Math.Round((s - Zero) * PorSegundo * Passo);
+
+        /// <summary>Refaz os blocos com as notas como estão agora. Vale a partir do próximo quadro; a partitura não é refeita.</summary>
+        public void Montar(IReadOnlyList<NotaDaLicao> notas)
+        {
+            const int Curta = 30, MaisCurta = 12;
+            var seguinte = new int[128]; Array.Fill(seguinte, int.MaxValue); var b = new List<Bloco>(); var juntas = new List<(int, int)>(); var dona = new int[128];
+            foreach (var (n, i) in notas.Select((n, i) => (n, i)).Where(x => !x.n.Fora).OrderByDescending(x => x.n.De))
+            {
+                var o = _l.Originais[i]; bool mudou = !n.MesmoTamanho(o);
+                // a mesma tecla de novo: um vão entre as duas, e nenhuma nota some por ser curta
+                int de = Pontos(n.De), ate = Math.Min(Math.Max(Pontos(n.Ate), de + (mudou ? MaisCurta : Curta)), seguinte[n.Tecla] - 6);
+                // a mesma tecla ao mesmo tempo em duas pistas é um bloco só
+                if (ate < de + 4) { juntas.Add((i, dona[n.Tecla])); continue; }
+                bool guia = _editor && mudou; int de0 = guia ? Pontos(o.De) : de, ate0 = !guia || n.Ate == o.Ate ? ate : Math.Max(Pontos(o.Ate), de0 + Curta);
+                b.Add(new(de, ate, n.Tecla, n.Direita ? 1 : 0, i, de0, ate0)); dona[n.Tecla] = i; seguinte[n.Tecla] = de;
+            }
+            b.Sort((x, y) => x.Base != y.Base ? x.Base.CompareTo(y.Base) : x.Nota.CompareTo(y.Nota));
+            _cena = new(b.ToArray(), juntas, b.Max(x => x.Topo - x.Base));
         }
 
         public void Dispose() => _d.BeginInvokeShutdown(DispatcherPriority.Send);
@@ -110,7 +129,7 @@ namespace Utilo.Addons.Synth
         static Brush Pincel(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
         const int AltoDoTeclado = Altura - Toque;
 
-        void Pecas()
+        void Pecas(int[] teclas)
         {
             _base = Tirar(Largura, Altura, d =>
             {
@@ -125,7 +144,7 @@ namespace Utilo.Addons.Synth
                 _brancas[m] = Tirar(Largura, AltoDoTeclado, d => { Brancas(d, Mao[k]); Pretas(d, Preta); });
                 _pretas[m] = Tirar(Largura, AltoDoTeclado, d => Pretas(d, MaoNaPreta[k]));
             }
-            foreach (int t in _blocos.Select(b => b.Tecla).Distinct())
+            foreach (int t in teclas)
             {
                 int l = _tecla[t].L; string nome = _l.Nome(t); double corpo = Math.Min(20, l * (EhPreta(t) ? 0.6 : 0.44));
                 double largo = LessonScore.Nome(null, nome, 0, 0, corpo, null); if (largo > l - 3) { corpo *= (l - 3) / largo; largo = l - 3; }
@@ -207,64 +226,91 @@ namespace Utilo.Addons.Synth
             uint n = 255 - a; return p + ((((fundo & 0xFF00FF) * n + 0x800080) >> 8 & 0xFF00FF) | (((fundo & 0xFF00) * n + 0x8000) >> 8 & 0xFF00)) | 0xFF000000;
         }
 
-        /// <summary>O bloco que aparece neste ponto do quadro, ou o da tecla acesa (-1: nenhum). A folga ajuda a acertar os estreitos.</summary>
+        /// <summary>A nota do bloco que aparece neste ponto do quadro, ou a da tecla acesa (-1: nenhuma). A folga ajuda a acertar os estreitos.</summary>
         public int Achar(int quadro, double x, double y)
         {
-            const int Folga = 3; int anda = quadro * Passo;
+            const int Folga = 5; int anda = quadro * Passo; var c = _cena;
             for (int volta = 1; volta >= 0; volta--)      // as pretas ficam por cima
-                for (int i = Primeiro(anda - _maior); i < _blocos.Length && _blocos[i].De - anda <= Toque; i++)
+                for (int i = Primeiro(c, anda); i < c.Blocos.Length && c.Blocos[i].Base - anda <= Toque; i++)
                 {
-                    var b = _blocos[i]; if (EhPreta(b.Tecla) != (volta == 1)) continue;
+                    var b = c.Blocos[i]; if (EhPreta(b.Tecla) != (volta == 1)) continue;
                     int cima = Toque - (b.Ate - anda), baixo = Toque - (b.De - anda); if (cima >= Toque) continue;
                     var (bx, bl) = _tecla[b.Tecla]; if (x < bx || x >= bx + bl) continue;
-                    if (y < Toque ? y >= cima - Folga && y <= baixo + Folga : baixo >= Toque && (volta == 0 || y < Toque + AltoDoTeclado * 0.6)) return i;
+                    if (y < Toque ? y >= cima - Folga && y <= baixo + Folga : baixo >= Toque && (volta == 0 || y < Toque + AltoDoTeclado * 0.6)) return b.Nota;
                 }
             return -1;
         }
 
-        /// <summary>As notas da música que este bloco mostra.</summary>
-        public IEnumerable<int> Notas(int bloco) { int n = _blocos[bloco].Nota; yield return n; foreach (var (j, d) in _juntas) if (d == n) yield return j; }
-        public bool DaDireita(int bloco) => _blocos[bloco].Mao == 1;
-        /// <summary>Troca a mão de um bloco. Vale a partir do próximo quadro; a partitura não é refeita.</summary>
-        public void Trocar(int bloco, bool direita) => _blocos[bloco] = _blocos[bloco] with { Mao = direita ? 1 : 0 };
-        public int Blocos => _blocos.Length;
+        /// <summary>As notas da música que o bloco desta nota mostra.</summary>
+        public List<int> Notas(int nota) { nota = Dona(nota); var l = new List<int> { nota }; foreach (var (j, d) in _cena.Juntas) if (d == nota) l.Add(j); return l; }
+        int Dona(int nota) { foreach (var (j, d) in _cena.Juntas) if (j == nota) return d; return nota; }
+
+        /// <summary>Em que beirada do bloco está este ponto: 1 no fim da nota (em cima), -1 no começo (embaixo), 0 em nenhuma.</summary>
+        public int Beirada(int quadro, int nota, double y)
+        {
+            nota = Dona(nota);
+            if (y >= Toque || Array.Find(_cena.Blocos, x => x.Nota == nota) is not { Ate: > 0 } b) return 0;
+            int cima = Toque - (b.Ate - quadro * Passo), baixo = Toque - (b.De - quadro * Passo); double perto = Math.Min(10, (baixo - cima) * 0.3);
+            return Math.Abs(y - cima) <= Math.Max(5, perto) ? 1 : Math.Abs(y - baixo) <= Math.Max(5, perto) ? -1 : 0;
+        }
+
+        /// <summary>O instante da música que está nesta altura do quadro.</summary>
+        public double Instante(int quadro, double y) => Zero + (quadro * Passo + Toque - y) / (PorSegundo * Passo);
 
         /// <param name="px">O quadro inteiro, em BGRA.</param>
-        /// <param name="claro">O bloco sob o mouse, um pouco mais claro (-1: nenhum).</param>
-        public void Desenhar(int quadro, uint[] px, int claro = -1)
+        /// <param name="claro">A nota sob o mouse, um pouco mais clara (-1: nenhuma).</param>
+        /// <param name="escolhida">A nota escolhida, com um contorno branco (-1: nenhuma).</param>
+        public void Desenhar(int quadro, uint[] px, int claro = -1, int escolhida = -1)
         {
-            _base.P.CopyTo(px, 0);
+            _base.P.CopyTo(px, 0); escolhida = Dona(escolhida);
             int anda = quadro * Passo;
             foreach (int c in _linhas) { int y = Toque - (c - anda); if (y > Nasce && y < Toque) px.AsSpan(y * Largura, Largura).Fill(Num(Compasso)); }
 
             // os blocos à vista: o primeiro que ainda pode aparecer é achado pelo começo
-            int i0 = Primeiro(anda - _maior); var acesas = new sbyte[128]; Array.Fill(acesas, (sbyte)-1);
+            var cena = _cena; var l = cena.Blocos; int i0 = Primeiro(cena, anda); var acesas = new sbyte[128]; Array.Fill(acesas, (sbyte)-1);
             for (int volta = 0; volta < 2; volta++)
-                for (int i = i0; i < _blocos.Length && _blocos[i].De - anda <= Toque; i++)
+                for (int i = i0; i < l.Length && l[i].Base - anda <= Toque; i++)
                 {
-                    var b = _blocos[i]; if (EhPreta(b.Tecla) != (volta == 1)) continue;
+                    var b = l[i]; if (EhPreta(b.Tecla) != (volta == 1)) continue;
                     int cima = Toque - (b.Ate - anda), baixo = Toque - (b.De - anda);
-                    if (cima >= Toque) continue;
-                    if (baixo >= Toque) acesas[b.Tecla] = (sbyte)b.Mao;
-                    Pintar(px, b, cima, baixo, i == claro);
+                    // o tamanho original, em cinza, por baixo do de agora
+                    if (b.Ate0 > b.Ate || b.De0 < b.De) Caixa(px, b.Tecla, Toque - (b.Ate0 - anda), Toque - (b.De0 - anda), 0xFF9AA0A6, 88);
+                    if (b.Nota == escolhida) Caixa(px, b.Tecla, cima - 3, baixo + 3, 0xFFFFFFFF, 255, 3);
+                    if (cima < Toque) Pintar(px, b, cima, baixo, b.Nota == claro);
+                    if (b.Ate0 < b.Ate) Tracos(px, b.Tecla, Toque - (b.Ate0 - anda)); if (b.De0 > b.De) Tracos(px, b.Tecla, Toque - (b.De0 - anda));
+                    if (cima < Toque && baixo >= Toque) acesas[b.Tecla] = (sbyte)b.Mao;
                 }
             if (_partitura != null) Cartao(px, quadro);
             for (int volta = 0; volta < 2; volta++) for (int t = _de; t <= _ate; t++) if (acesas[t] >= 0 && EhPreta(t) == (volta == 1)) Acender(px, t, acesas[t]);
         }
 
-        int Primeiro(int de) { int a = 0, b = _blocos.Length; while (a < b) { int m = (a + b) / 2; if (_blocos[m].De < de) a = m + 1; else b = m; } return a; }
+        static int Primeiro(Cena c, int anda) { int a = 0, b = c.Blocos.Length; while (a < b) { int m = (a + b) / 2; if (c.Blocos[m].Base < anda - c.Maior) a = m + 1; else b = m; } return a; }
+
+        /// <summary>Um retângulo de quinas redondas na coluna de uma tecla, cheio ou deixando ver o que há embaixo.</summary>
+        void Caixa(uint[] px, int tecla, int cima, int baixo, uint cor, int alfa, int folga = 0)
+        {
+            var (x, l) = _tecla[tecla]; if (!EhPreta(tecla)) { x += 2; l -= 4; }
+            x -= folga; l += 2 * folga; if (x < 0) { l += x; x = 0; } l = Math.Min(l, Largura - x);
+            int r = Math.Min(Curva, Math.Min(l, baixo - cima) / 2);
+            for (int y = Math.Max(Nasce, cima); y < Math.Min(Toque, baixo); y++)
+            {
+                int n = Math.Min(y - cima, baixo - 1 - y), linha = y * Largura, q = n >= r ? 0 : r;
+                if (alfa == 255) px.AsSpan(linha + x + q, l - 2 * q).Fill(cor); else for (int k = q; k < l - q; k++) px[linha + x + k] = Mistura(px[linha + x + k], cor, alfa);
+                for (int k = 0; k < q; k++) { int a = _curva[n * Curva / r * Curva + k * Curva / r] * alfa / 255; px[linha + x + k] = Mistura(px[linha + x + k], cor, a); px[linha + x + l - 1 - k] = Mistura(px[linha + x + l - 1 - k], cor, a); }
+            }
+        }
+
+        /// <summary>A linha azul tracejada onde a nota acabava (ou começava) antes de ser estendida.</summary>
+        void Tracos(uint[] px, int tecla, int y)
+        {
+            const int Traco = 12, Vazio = 7, Grosso = 6, Sobra = 12; var (x, l) = _tecla[tecla]; int de = Math.Max(0, x - Sobra), ate = Math.Min(Largura, x + l + Sobra);
+            for (int j = Math.Max(Nasce, y - Grosso / 2); j < Math.Min(Toque, y + Grosso / 2); j++) for (int k = de; k < ate; k++) if ((k - de) % (Traco + Vazio) < Traco) px[j * Largura + k] = 0xFF1F5FFF;
+        }
 
         void Pintar(uint[] px, Bloco b, int cima, int baixo, bool claro)
         {
-            var (x, l) = _tecla[b.Tecla]; bool preta = EhPreta(b.Tecla); if (!preta) { x += 2; l -= 4; }
-            uint cor = Num((preta ? MaoNaPreta : Mao)[b.Mao]); if (claro) cor = Mistura(cor, 0xFFFFFFFF, 90); int r = Math.Min(Curva, Math.Min(l, baixo - cima) / 2);
-            for (int y = Math.Max(Nasce, cima); y < Math.Min(Toque, baixo); y++)
-            {
-                int n = Math.Min(y - cima, baixo - 1 - y), linha = y * Largura;
-                if (n >= r) { px.AsSpan(linha + x, l).Fill(cor); continue; }
-                px.AsSpan(linha + x + r, l - 2 * r).Fill(cor);
-                for (int k = 0; k < r; k++) { int a = _curva[n * Curva / r * Curva + k * Curva / r]; px[linha + x + k] = Mistura(px[linha + x + k], cor, a); px[linha + x + l - 1 - k] = Mistura(px[linha + x + l - 1 - k], cor, a); }
-            }
+            bool preta = EhPreta(b.Tecla); uint cor = Num((preta ? MaoNaPreta : Mao)[b.Mao]); if (claro) cor = Mistura(cor, 0xFFFFFFFF, 90);
+            Caixa(px, b.Tecla, cima, baixo, cor, 255);
             if (baixo - cima < 28) return;
             var t = _letras[b.Tecla]; int tx = _tecla[b.Tecla].X, ty = baixo - 28;
             for (int y = Math.Max(Nasce, ty); y < Math.Min(Toque, ty + t.A); y++) for (int k = 0; k < t.L; k++) if (t.P[(y - ty) * t.L + k] is var p && p != 0) px[y * Largura + tx + k] = PorCima(px[y * Largura + tx + k], p);

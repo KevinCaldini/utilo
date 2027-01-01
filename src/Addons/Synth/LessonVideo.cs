@@ -35,17 +35,18 @@ namespace Utilo.Addons.Synth
         public static void Encerrar() { if (Atual is not { } v) return; v.Cancelar(); try { v.Pronto.Wait(5000); } catch (AggregateException) { } }
 
         /// <summary>
-        /// Lê a música e prepara os quadros dela, já com as mãos que a pessoa escolheu no editor: a prévia, o editor e o vídeo passam todos por aqui. As
+        /// Lê a música e prepara os quadros dela, já com o que a pessoa mudou no editor: a prévia, o editor e o vídeo passam todos por aqui. As
         /// frases são para a pessoa.
         /// </summary>
-        public static (Musica Musica, LessonRenderer Quadros, Licao Licao) Ler(string arquivo, bool partitura)
+        /// <param name="editor">A música volta como está no arquivo, e os quadros mostram também o tamanho original das notas mudadas.</param>
+        public static (Musica Musica, LessonRenderer Quadros, Licao Licao) Ler(string arquivo, bool partitura, bool editor = false)
         {
             var e = new Escrita(); Musica m;
             try { m = MidiFile.Abrir(arquivo, e); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { throw new SemSom("A música não está mais no lugar."); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Falha.Registrar(ex); throw new SemSom("Não deu para ler este arquivo .mid."); }
             var l = Licao.De(e, n => HandOverrides.Ler(arquivo, n)) ?? throw new SemSom("Esta música não tem notas de piano para mostrar.");
-            return (m, new LessonRenderer(l, partitura), l);
+            return (editor ? m : l.Soar(m), new LessonRenderer(l, partitura, editor), l);
         }
 
         async Task Criar(string musica, IReadOnlyList<Instrumento> sons, bool partitura)

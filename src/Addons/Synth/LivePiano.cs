@@ -107,7 +107,7 @@ namespace Utilo.Addons.Synth
                     {
                         // a força e a transposição são as do PC; o pedal tem as próprias regras, logo abaixo
                         var t = _d._toque;
-                        if (t.Curva != _curva || t.Tom != _tom) { _curva = t.Curva; _tom = t.Tom; _tocador.Trocar(new Toque(t.Curva, ModoDoPedal.Desligado, t.Tom)); }
+                        if (!ReferenceEquals(t, _dele)) { _dele = t; _tocador.Trocar(t with { Pedal = ModoDoPedal.Desligado }); }
                         Sustentar(false);
                         while (_fila.Tirar(out uint m)) _tocador.Entrar(m);
                         _acorda.WaitOne();
@@ -123,7 +123,7 @@ namespace Utilo.Addons.Synth
                     _porta.Dispose();
                 }
             }
-            CurvaDeToque _curva; int _tom;
+            Toque _dele;
 
             bool Quer => _d._toque.Sustenta(_d._pe) >= 64;
 

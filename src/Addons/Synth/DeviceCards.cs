@@ -143,7 +143,7 @@ namespace Utilo.Addons.Synth
         readonly CheckBox _rapida, _so;
         readonly FrameworkElement _linhaRapida, _linhaSo;
         readonly StackPanel _linhaBloco;
-        readonly Border _blocos;
+        readonly Border _blocos, _riscoDoSo;
         readonly TextBlock _estado;
         readonly FrameworkElement _porqueDoBloco, _porqueSo;
         const string BlocoLivre = "Quantas amostras o Utilo Synth prepara de cada vez. Quanto menor o número, mais rápido o som sai depois da tecla, e mais o PC trabalha. Se o som estalar, suba um degrau. O Windows usa o valor mais próximo que a sua placa de som aceita.";
@@ -155,26 +155,24 @@ namespace Utilo.Addons.Synth
             NoNome(Info("Atraso do som", "Fones e caixas Bluetooth, como a Alexa, somam de 100 a 250 ms por conta própria, seja qual for o bloco escolhido. Para tocar no tempo certo, use um fone com fio ou as caixas ligadas no PC."));
             _lista = Caixa(null, Montar);
             _volume = Peca.Barra("Volume", 0, 100, x => { P.Volume = x / 100; SynthSettings.Touch(); V.Motor.Volume(P.Volume); }, out var volume, x => Math.Round(x) + "%");
-            ((FrameworkElement)volume).Margin = new Thickness(0, Assunto, 0, 0);
             Peca.Por(_volume, P.Volume * 100);
 
             _rapida = Peca.Interruptor("Baixa latência", true, sim => Bloco(sim ? Preferencias.BlocoRapido : Preferencias.BlocoFolgado), out _linhaRapida);
-            _linhaRapida.Margin = new Thickness(0, 8, 0, 0);
             Kit.Dica(_linhaRapida, "Baixa latência", "O som sai quase junto com a tecla. Se ele estalar ou falhar neste PC, desligue: o som sai um pouco depois, com mais folga.");
 
             _blocos = Peca.Partes<int>("Bloco", 5, Bloco, Array.ConvertAll(Preferencias.Blocos, n => (n, n.ToString(), (Func<RadioButton, RadioButton>)null)));
             var nomeDoBloco = Kit.Fila(new TextBlock { Text = "Bloco de som (latência)", FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center }, _porqueDoBloco = Info("Bloco de som", BlocoLivre));
-            nomeDoBloco.Margin = new Thickness(0, Assunto, 0, Junto);
+            nomeDoBloco.Margin = new Thickness(0, 0, 0, Junto);
             _linhaBloco = new StackPanel { Children = { nomeDoBloco, _blocos } };
             _so = Peca.Interruptor("Saída exclusiva", P.Exclusivo, sim => { P.Exclusivo = sim; SynthSettings.Touch(); V.Motor.Exclusivo(sim); Atualizar(); }, out _linhaSo);
-            _linhaSo.Margin = new Thickness(0, 8, 0, 0);
             // o "i" encosta no nome; a explicação e o que está valendo agora moram nele
             var nomeSo = (TextBlock)((Grid)_linhaSo).Children[0]; nomeSo.Margin = new Thickness(0);
             ((Grid)_linhaSo).Children.Remove(nomeSo); ((Grid)_linhaSo).Children.Insert(0, Kit.Fila(nomeSo, _porqueSo = Info("Saída exclusiva", Exclusiva)));
 
             _estado = Peca.Fraco(); _estado.TextWrapping = TextWrapping.NoWrap; _estado.TextTrimming = TextTrimming.CharacterEllipsis; _estado.Margin = new Thickness(Assunto, 0, 0, 0);
             NoCanto(_estado);
-            corpo.Children.Add(new StackPanel { Children = { _lista, volume, _linhaRapida, _linhaBloco, _linhaSo } });
+            _riscoDoSo = Risco();
+            corpo.Children.Add(new StackPanel { Children = { _lista, Risco(), volume, Risco(), _linhaRapida, _linhaBloco, _riscoDoSo, _linhaSo } });
         }
 
         void Bloco(int n) { P.Bloco = n; SynthSettings.Touch(); V.Motor.Bloco(n); Atualizar(); }
@@ -192,7 +190,7 @@ namespace Utilo.Addons.Synth
         {
             var e = V.Motor.Estado;
             Escrever(_lista, P.SaidaId == null ? e.Atual == null ? "Padrão do Windows" : $"Padrão do Windows ({e.Atual.Nome})" : e.Atual?.Id == P.SaidaId || e.Atual == null ? P.SaidaNome : e.Atual.Nome);
-            _linhaRapida.Visibility = Peca.Se(!P.Avancado); _linhaBloco.Visibility = _linhaSo.Visibility = Peca.Se(P.Avancado); _so.IsChecked = P.Exclusivo;
+            _linhaRapida.Visibility = Peca.Se(!P.Avancado); _linhaBloco.Visibility = _riscoDoSo.Visibility = _linhaSo.Visibility = Peca.Se(P.Avancado); _so.IsChecked = P.Exclusivo;
             Limitar(P.Avancado && e.Exclusivo ? e.MenorBloco : 0);
             _rapida.IsChecked = P.Bloco <= 256; Peca.Marcar(_blocos, Serve(P.Bloco) ? P.Bloco : Array.Find(Preferencias.Blocos, Serve));
             bool trocou = P.SaidaId != null && e.Atual != null && e.Atual.Id != P.SaidaId;

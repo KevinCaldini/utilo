@@ -122,7 +122,7 @@ namespace Utilo.Addons.Synth
             _canais |= 1 << canal;
             if (Mensagem.Aperta(m)) { _soando[canal * 128 + a] = true; _acesas[a] = (byte)Mensagem.Dois(m); }
             else if (Mensagem.Solta(m)) { _soando[canal * 128 + a] = false; _acesas[a] = 0; }
-            if (_destino != Destino.Piano) _pc(m & 0x00FFFFF0);
+            if (_destino != Destino.Piano) _pc(m & Mensagem.SemCanal);
             if (_destino != Destino.Pc) _piano?.Mandar(m);
         }
 

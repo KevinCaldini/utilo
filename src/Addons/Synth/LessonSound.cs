@@ -27,7 +27,7 @@ namespace Utilo.Addons.Synth
             try
             {
                 foreach (var i in sons) { var v = await LayerRack.Avulso(i, Taxa, arquivos, fim).ConfigureAwait(false); vozes.Add(v); c.Entrar(v); }
-                Esquentar(c, vozes, m, fim);
+                Esquentar(c, vozes, m, fim); c.Segura = m.TemCorte;
                 s = new LessonSound(); s.Escrever(c, vozes, m, zero, (long)(segundos * Taxa), anda, fim);
                 return s;
             }
@@ -81,7 +81,7 @@ namespace Utilo.Addons.Synth
                     if ((x & 0xF) == Bateria || tipo == 0xC0 || tipo == 0xB0 && a is 0 or 32 or >= 120) continue;
                     // a mesma tecla em duas pistas ao mesmo tempo é uma só: ela solta quando a última soltar
                     if (Mensagem.Aperta(x)) soa[a]++; else if (Mensagem.Solta(x) && soa[a] > 0 && --soa[a] > 0) continue;
-                    c.Midi(x & 0x00FFFFF0);
+                    c.Midi(x & Mensagem.SemCanal);
                 }
                 int n = (int)(ate - q);
                 c.Gerar(e.AsSpan(0, n), d.AsSpan(0, n));

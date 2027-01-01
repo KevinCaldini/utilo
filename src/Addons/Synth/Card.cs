@@ -65,11 +65,11 @@ namespace Utilo.Addons.Synth
             return f;
         }
 
-        public static FrameworkElement Info(string nome, string explica)
+        public static FrameworkElement Info(string nome, string explica, params string[] passos)
         {
             var i = Kit.Glifo(Icone.Info, 13); i.Margin = new Thickness(7, 1, 0, 0); i.Background = System.Windows.Media.Brushes.Transparent;
             Cores.Pintar(i, TextBlock.ForegroundProperty, Tokens.TextoFraco);
-            return Kit.Dica(i, nome, explica);
+            return Kit.Dica(i, nome, explica, passos);
         }
 
         /// <summary>Uma lista suspensa da largura do cartão, com o texto que cabe.</summary>

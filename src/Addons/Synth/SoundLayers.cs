@@ -27,11 +27,49 @@ namespace Utilo.Addons.Synth
         public volatile bool Sai;
         public volatile bool Saiu;
 
+        volatile float _pedal; volatile bool _segura;
+        /// <summary>Com o pedal ativo, quanto a nota ainda soa depois de a tecla subir (<see cref="Instrumento.SegundosDoPedal"/>).</summary>
+        public double Pedal { set => _pedal = (float)Instrumento.SegundosDoPedal(value); }
+        /// <summary>O pedal fica sempre por conta daqui: só assim uma nota sozinha pode acabar com ele apertado (<see cref="Mensagem.DeVez"/>).</summary>
+        public bool Segura { set => _segura = value; }
+
         // ---- só da linha do áudio ----
         internal bool Conhecida, Andando; float _e, _d;
+        // o pedal por conta do Utilo: o instrumento não sabe dele, e cada tecla que sobe espera aqui a hora do soltar dela
+        bool _daqui, _pisado; uint _doPedal = Mensagem.Controle(Mensagem.Sustentar, 0); readonly long[] _falta = new long[128]; readonly uint[] _solta = new uint[128];
+
+        void Soltar(int n) { if (_falta[n] == 0) return; _falta[n] = 0; Som.Midi(_solta[n]); }
+
+        /// <summary>
+        /// Passa o tempo das notas presas pelo pedal, antes de cada bloco. Quem acaba recebe um soltar comum, e o fim é o do próprio instrumento:
+        /// serve igual ao plugin e ao SoundFont, e não toca nas notas que ainda estão no prazo.
+        /// </summary>
+        internal void Passar(int quadros)
+        {
+            float s = _pedal; bool quer = s > 0 || _segura;
+            if (quer != _daqui)
+            {
+                _daqui = quer;
+                if (quer) { if (_pisado) Som.Midi(Mensagem.Controle(Mensagem.Sustentar, 0)); }
+                else { Som.Midi(_doPedal); for (int n = 0; n < 128; n++) Soltar(n); }
+            }
+            if (!_daqui) return;
+            long teto = s > 0 ? (long)(s * Som.Taxa) : long.MaxValue;
+            for (int n = 0; n < 128; n++) if (_falta[n] > 0 && (_falta[n] = Math.Min(_falta[n], teto) - quadros) <= 0) { _falta[n] = 0; Som.Midi(_solta[n]); }
+        }
 
         internal void Midi(uint m)
         {
+            int nota = Mensagem.Um(m); bool deVez = (m & Mensagem.DeVez) != 0; m &= ~Mensagem.DeVez;
+            if (Mensagem.EhPedal(m))
+            {
+                _doPedal = m; _pisado = Mensagem.Dois(m) >= 64;
+                if (_daqui) { if (!_pisado) for (int n = 0; n < 128; n++) Soltar(n); return; }
+            }
+            else if (m == Mensagem.Silencio) { _pisado = false; _doPedal = Mensagem.Controle(Mensagem.Sustentar, 0); Array.Clear(_falta); }
+            // a mesma tecla de novo: a nota de antes solta, e a nova começa do zero
+            else if (Mensagem.Aperta(m)) Soltar(nota);
+            else if (_daqui && _pisado && !deVez && Mensagem.Solta(m)) { _falta[nota] = _pedal > 0 ? (long)(_pedal * Som.Taxa) : long.MaxValue; _solta[nota] = m; return; }
             if (_forca != 0.5f && Mensagem.Aperta(m)) m = Mensagem.Nota(Mensagem.Um(m), Math.Clamp((int)MathF.Round(Mensagem.Dois(m) * (0.5f + _forca)), 1, 127)) | m & 0xF;
             Som.Midi(m);
         }
@@ -64,6 +102,9 @@ namespace Utilo.Addons.Synth
 
         // ---------------- linha de fundo ----------------
 
+        /// <summary>A música que vai tocar tem notas que acabam com o pedal apertado.</summary>
+        public bool Segura { set { foreach (var v in _vozes) v.Segura = value; } }
+
         public void Entrar(Voz v) { var l = _vozes; Array.Resize(ref l, l.Length + 1); l[^1] = v; _vozes = l; }
 
         /// <summary>Some com um timbre sem estalo e volta quando a linha do áudio já o largou.</summary>
@@ -91,6 +132,7 @@ namespace Utilo.Addons.Synth
             e.Clear(); d.Clear();
             // quem acabou de entrar não viu o pedal descer
             foreach (var v in l) if (!v.Conhecida) { v.Conhecida = true; if (_pedal > 0) v.Midi(Mensagem.Controle(Mensagem.Sustentar, _pedal)); }
+            foreach (var v in l) v.Passar(e.Length);
             foreach (var v in l) v.Andando = !v.Saiu && (v.Som is not VstVoice p || p.Pedir(e.Length));
             // o prazo é um só para todos: a duração do bloco. Passando disso o som já falhou
             long prazo = _semPressa ? long.MaxValue : System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * Math.Max(3, 1000L * e.Length / Taxa) / 1000;

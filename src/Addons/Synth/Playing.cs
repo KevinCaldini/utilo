@@ -4,7 +4,7 @@ using System.Threading;
 namespace Utilo.Addons.Synth
 {
     /// <summary>Como a tecla vira nota. Imutável: a interface troca o objeto inteiro de uma vez.</summary>
-    sealed record Toque(CurvaDeToque Curva, ModoDoPedal Pedal, int Tom)
+    sealed record Toque(CurvaDeToque Curva, ModoDoPedal Pedal, int Tom, NiveisDeForca Niveis = null)
     {
         /// <summary>O do Modo Simples: a tecla como ela é.</summary>
         public static readonly Toque Puro = new(CurvaDeToque.Normal, ModoDoPedal.Pedal, 0);
@@ -27,7 +27,32 @@ namespace Utilo.Addons.Synth
             for (int i = 1; i < 128; i++) t[i] = (byte)Math.Clamp(Math.Round(127 * Math.Pow(i / 127.0, k)), 1, 127);
             return t;
         }
-        public int Forca(int f) => Curva switch { CurvaDeToque.Leve => _leve[f], CurvaDeToque.Firme => _firme[f], CurvaDeToque.Fixa => 100, _ => f };
+        public int Forca(int f)
+        {
+            if (Curva == CurvaDeToque.Fixa) return 100;
+            f = Curva switch { CurvaDeToque.Leve => _leve[f], CurvaDeToque.Firme => _firme[f], _ => f };
+            return Niveis?.Forca(f) ?? f;
+        }
+    }
+
+    /// <summary>
+    /// Com que força sai cada faixa do toque, em % da maior. O teclado raramente manda menos de 35 de 127, mesmo no toque mais leve: sem isto, a
+    /// parte baixa dos sons nunca é ouvida. Entre o meio de uma faixa e o da outra a força sobe por igual, sem degrau.
+    /// </summary>
+    sealed record NiveisDeForca(int Baixa, int Media, int Alta)
+    {
+        public static readonly NiveisDeForca DeFabrica = new(11, 47, 85);
+        /// <summary>O meio de cada faixa, na força que o teclado manda. As divisas ficam no meio do caminho: 48 e 84.</summary>
+        const int NaBaixa = 32, NaMedia = 64, NaAlta = 104;
+
+        public int Forca(int f)
+        {
+            double b = Baixa * 1.27, m = Media * 1.27, a = Alta * 1.27, v = f <= NaBaixa ? b * f / NaBaixa : f <= NaMedia ? b + (m - b) * (f - NaBaixa) / (NaMedia - NaBaixa) : f <= NaAlta ? m + (a - m) * (f - NaMedia) / (NaAlta - NaMedia) : a * f / NaAlta;
+            return (int)Math.Clamp(Math.Round(v), 1, 127);
+        }
+
+        /// <summary>Sempre de 1 a 100, e uma faixa nunca mais forte que a de cima.</summary>
+        public NiveisDeForca Certos() { int b = Math.Clamp(Baixa, 1, 100), m = Math.Clamp(Media, b, 100); return new(b, m, Math.Clamp(Alta, m, 100)); }
     }
 
     /// <summary>

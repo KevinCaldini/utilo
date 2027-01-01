@@ -36,6 +36,9 @@ namespace Utilo.Addons.Synth
         volatile Som _som, _emUso; volatile Toque _toque = Toque.Puro; volatile Gravador _gravador; volatile Reprodutor _reprodutor;
         volatile float _volume; volatile int _falhas; volatile bool _parou;
 
+        /// <summary>Os sons do editor de notas: a música dele toca aqui, e não nos da tela. Não entra na gravação.</summary>
+        public volatile Conjunto AParte;
+
         enum Tipo { Real32, Int16, Int24, Int32 }
 
         /// <summary>A taxa do aparelho. Zero: não abriu.</summary>
@@ -430,7 +433,8 @@ namespace Utilo.Addons.Synth
             var grava = _gravador;
             if (!ReferenceEquals(grava, _gravadorDe)) { _gravadorDe = grava; if (_tocador.Pedal > 0) grava?.Tecla(Mensagem.Controle(Mensagem.Sustentar, _tocador.Pedal), 0); }
             while (_teclas.Tirar(out uint m, out long quando)) { _desvio = Desvio(quando, n); _tocador.Entrar(m); }
-            while (_musica.Tirar(out uint nota, out long quando)) { _desvio = Desvio(quando, n); Sair(nota); }
+            var aParte = AParte;
+            while (_musica.Tirar(out uint nota, out long quando)) { _desvio = Desvio(quando, n); if (aParte != null) aParte.Midi(nota); else Sair(nota); }
             _antes = Stopwatch.GetTimestamp();
             if (som != null) som.Gerar(e, d); else { e.Clear(); d.Clear(); }
             if (trocou)
@@ -439,6 +443,12 @@ namespace Utilo.Addons.Synth
             _gravador?.Som(_e, _d, n);
             if (_reprodutor is { } r && r.Ler(_e2, _d2, n))
             {
+                for (int i = 0; i < n; i++) { e[i] += _e2[i]; d[i] += _d2[i]; }
+                _tetoFinal.Aplicar(_e, _d, n);
+            }
+            if (aParte != null)
+            {
+                aParte.Gerar(_e2.AsSpan(0, n), _d2.AsSpan(0, n));
                 for (int i = 0; i < n; i++) { e[i] += _e2[i]; d[i] += _d2[i]; }
                 _tetoFinal.Aplicar(_e, _d, n);
             }
