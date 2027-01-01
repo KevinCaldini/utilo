@@ -8,7 +8,7 @@ namespace Utilo.Addons.Sound
 {
     /// <summary>
     /// O que os dials têm em comum: o valor (roda do mouse em qualquer ponto do círculo, arrastar, clicar para digitar,
-    /// dois cliques voltam ao zero) e a animação.
+    /// dois cliques voltam ao valor de fábrica) e a animação.
     ///
     /// O desenho corre atrás do valor no ritmo do monitor (<see cref="CompositionTarget.Rendering"/>), só enquanto há o que
     /// mover: cada clique da roda soma ao destino e o ponteiro desliza até lá. Ele anda como uma mola que guarda a
@@ -46,6 +46,8 @@ namespace Utilo.Addons.Sound
         public Func<double, string> Texto { get; init; } = v => v.ToString("0.#", PtBr);
         /// <summary>Quanto muda a cada clique da roda.</summary>
         public double Passo { get; init; } = 0.5;
+        /// <summary>Para onde dois cliques levam.</summary>
+        public double Padrao { get; set; }
         public double Minimo { get; }
         public double Maximo { get; }
 
@@ -75,6 +77,8 @@ namespace Utilo.Addons.Sound
         /// <summary>0 (longe) a 1 (mouse em cima, arrastando ou digitando).</summary>
         protected double Sob => _sob;
         protected bool Digitando => _digita != null;
+        /// <summary>A pessoa está com a mão nele: arrastando ou digitando.</summary>
+        public bool NaMao => _apertado || _digita != null;
 
         // o círculo inteiro recebe o mouse, também onde não há nada desenhado
         protected override HitTestResult HitTestCore(PointHitTestParameters p) =>
@@ -130,13 +134,34 @@ namespace Utilo.Addons.Sound
         protected abstract void Pegar(Point p);
         /// <summary>O valor com o mouse em <paramref name="p"/> (nulo: não muda agora).</summary>
         protected abstract double? Arrastar(Point p);
+        // ---- arrastar em volta do centro, em graus contados do topo no sentido do relógio ----
+        double _angulo, _anguloMouse;
+
+        /// <summary>Começou a girar, com o valor no ângulo "graus".</summary>
+        protected void PegarEmVolta(Point p, double graus) { _angulo = graus; _anguloMouse = AnguloDoMouse(p); }
+
+        /// <summary>
+        /// O ângulo novo com o mouse em "p", seguindo a mão volta adentro. Nos limites ele para, em vez de recomeçar do outro lado. Nulo: bem no meio do
+        /// círculo o ângulo pula de lado, e é preciso esperar o mouse se afastar.
+        /// </summary>
+        protected double? GirarEmVolta(Point p, double menor, double maior)
+        {
+            if ((p - Centro).Length < Tam * 0.08) return null;
+            double a = AnguloDoMouse(p), d = a - _anguloMouse;
+            if (d > 180) d -= 360; else if (d < -180) d += 360;
+            _anguloMouse = a;
+            return _angulo = Math.Clamp(_angulo + d, menor, maior);
+        }
+
+        double AnguloDoMouse(Point p) { var v = p - Centro; return Math.Atan2(v.X, -v.Y) * 180 / Math.PI; }
+
         /// <summary>Um clique parado neste ponto começa a digitar?</summary>
         protected virtual bool AbreDigitacao(Point p) => true;
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             e.Handled = true;
-            if (e.ClickCount == 2) { _digita = null; Terminou(); _tempo = TempoCurto; Mudar(0); return; }
+            if (e.ClickCount == 2) { _digita = null; Terminou(); _tempo = TempoCurto; Mudar(Padrao); return; }
             _aperto = e.GetPosition(this);
             _moveu = false;
             _apertado = CaptureMouse();
@@ -321,6 +346,8 @@ namespace Utilo.Addons.Sound
         /// <summary>O que só muda com o tamanho ou o tema.</summary>
         protected abstract void Refazer();
         protected abstract void Frente();
+        /// <summary>O texto mudou sem o valor mudar.</summary>
+        public void Reescrever() { Sujo = true; if (IsLoaded) Desenhar(); }
         void Desenhar() { if (Tam < 10) return; Sujo = false; Frente(); }
 
         // ---------------- desenho ----------------

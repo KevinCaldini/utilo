@@ -92,6 +92,22 @@
     </Style>
 
     <!-- botão comum dos painéis, na largura toda -->
+    <!-- o principal que só acende com algo a aplicar: apagado, fica num azul acinzentado -->
+    <Style x:Key="BotaoDeAplicar" TargetType="Button" BasedOn="{StaticResource BotaoPrincipal}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#4CC2FF"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="14,0,14,1"/></u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#62CBFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#43ABE1"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Background" Value="#338FA9BE"/><Setter Property="Foreground" Value="#8C9DAA"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="BotaoLargo" TargetType="Button">
         <Setter Property="Foreground" Value="#F2F2F2"/>
         <Setter Property="FontSize" Value="12"/>

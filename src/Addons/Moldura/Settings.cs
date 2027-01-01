@@ -41,6 +41,8 @@ namespace Utilo.Addons.Moldura
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? EdgeRight { get; set; }
         /// <summary>Encolhe as janelas maximizadas para caberem dentro da moldura (só com "janelas").</summary>
         public bool FitMaximized { get; set; }
+        /// <summary>O mouse para na borda de dentro da moldura (TravaMouse).</summary>
+        public bool LockMouse { get; set; }
 
         /// <summary>Versão 1.0.0 da extensão: um raio só para os 4 cantos.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

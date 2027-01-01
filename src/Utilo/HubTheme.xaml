@@ -8,6 +8,10 @@
     <Style TargetType="ToolTip">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="HasDropShadow" Value="False"/>
+        <!-- aqui, e não só no modelo: a dica com um elemento dentro herda daqui; sem isto viria a letra (e a cor) do botão ou ícone dono dela -->
+        <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="#FFFFFF"/>
         <Setter Property="Placement" Value="Top"/>
         <Setter Property="VerticalOffset" Value="-6"/>
         <Setter Property="Template">

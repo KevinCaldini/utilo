@@ -72,11 +72,10 @@ namespace Utilo.Addons
         static IEasingFunction Congelar(CubicEase e) { e.Freeze(); return e; }
 
         /// <summary>
-        /// Rolagem suave andando (SmoothWheel): o item que perde o mouse troca de cor direto. Uma transição ali animaria
-        /// por 150 ms dentro da imagem em cache da lista, obrigando a placa a refazer a lista inteira a cada quadro (era o
-        /// tranco no começo de cada giro da roda).
+        /// Rolagem suave andando (SmoothWheel): o item que perde o mouse troca de cor direto. Uma lista que passa por baixo do ponteiro começaria uma
+        /// animação de 150 ms por linha.
         /// </summary>
-        public static bool Pausado { get; set; }
+        public static bool Pausado => Rolagem.Atual != null;
 
         /// <summary>Anima o pincel (criado na primeira vez) da cor que mostra agora até "para".</summary>
         internal static SolidColorBrush Animar(SolidColorBrush b, Color para, bool animar)
@@ -145,6 +144,40 @@ namespace Utilo.Addons
             Pedido(b, to);
             Animar(b, to.Color, el.IsLoaded);
         }
+    }
+
+    /// <summary>
+    /// Que lista está rolando agora, no processo inteiro (cada extensão tem a própria cópia destas classes, mas todas leem o mesmo estado). Rolar
+    /// refaz o layout a cada quadro, e o WPF avisa disso todas as janelas: quem faz trabalho nesse aviso (o conversor de tema) olha aqui e deixa para o fim.
+    /// </summary>
+    public static class Rolagem
+    {
+        const string Chave = "Utilo.Rolagem";
+        static readonly object[] Estado = Um();     // a lista, a hora do último quadro dela e o que fazer quando ela para
+        static object[] Um()
+        {
+            var d = AppDomain.CurrentDomain;
+            lock (typeof(AppDomain))
+            {
+                if (d.GetData(Chave) is not object[] e) d.SetData(Chave, e = new object[] { null, new long[1], null });
+                return e;
+            }
+        }
+
+        /// <summary>A lista que está rolando, ou nada. Sem quadro há 300 ms ela não conta mais: um desenho parado não pode prender ninguém.</summary>
+        public static ScrollViewer Atual => Estado[0] is ScrollViewer s && Environment.TickCount64 - ((long[])Estado[1])[0] < 300 ? s : null;
+
+        internal static void Andou(ScrollViewer s) { ((long[])Estado[1])[0] = Environment.TickCount64; Estado[0] = s; }
+
+        internal static void Parou(ScrollViewer s)
+        {
+            if (s == null || !ReferenceEquals(Estado[0], s)) return;
+            Estado[0] = null;
+            (Estado[2] as Action)?.Invoke();
+        }
+
+        /// <summary>O que fazer quando uma lista para de rolar (só o Utilo define).</summary>
+        internal static void AoParar(Action fazer) => Estado[2] = fazer;
     }
 
     /// <summary>

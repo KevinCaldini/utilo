@@ -7,7 +7,9 @@ installer/*.exe
 package/*.msix
 shell/*.dll
 terceiros/rnnoise/*.dll
+terceiros/vst3/*.exe
 *.pfx
 *.p12
 tools/videos/cursores.js
 terceiros/ffmpeg/dll/
+*_wpftmp.csproj

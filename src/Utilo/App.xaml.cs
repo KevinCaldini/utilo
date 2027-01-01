@@ -22,7 +22,7 @@ namespace Utilo
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
-        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs, RgbIdentity.cs e RecordIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs, RgbIdentity.cs, SynthIdentity.cs e RecordIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
         sealed record Fixavel(string Id, string Arg, string Evento);
         static readonly Fixavel[] Fixaveis =
         {
@@ -33,6 +33,7 @@ namespace Utilo
             new("fotos", "--open-utilo-fotos", "Local\\Utilo.Fotos.Abrir.5C1E"),
             new("rgb", "--open-utilo-rgb", "Local\\Utilo.Rgb.Abrir.5C1E"),
             new("record", "--open-utilo-record", "Local\\Utilo.Record.Abrir.5C1E"),
+            new("synth", "--open-utilo-synth", "Local\\Utilo.Synth.Abrir.5C1E"),
         };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -83,6 +84,12 @@ namespace Utilo
             if (args.Count >= 1 && args[0] == Utilo.Addons.TaxaDoHiFi.Argumento)
             {
                 Shutdown(Utilo.Addons.TaxaDoHiFi.Executar());
+                return;
+            }
+            // ajudante elevado que autoriza o OpenRGB a abrir sempre como administrador: cria a tarefa e sai (sem janela)
+            if (args.Count >= 1 && args[0] == OpenRgbAdmin.Argumento)
+            {
+                Shutdown(OpenRgbAdmin.Executar(args.Skip(1).ToArray()));
                 return;
             }
             RenderRecovery.Start();
@@ -713,6 +720,8 @@ namespace Utilo
                 if (quer is { } sim && sim != Config.StartWithWindows) { Config.StartWithWindows = sim; ApplySettings(); Inicio.Acertar(Config, pelaPessoa: true); }
                 return Config.StartWithWindows;
             }));
+            // o OpenRGB como administrador, para o Utilo RGB alcançar as memórias: a extensão chama fora da linha da interface
+            AppDomain.CurrentDomain.SetData("Utilo.OpenRgbAdmin", new Func<string, string, int>(OpenRgbAdmin.Pedir));
             // a mesma, sem o som do Windows (a extensão toca o próprio sino e depois fala)
             AppDomain.CurrentDomain.SetData("Utilo.NotificarMudo", new Action<string, string, Action>((t, m, click) => Dispatcher.BeginInvoke(new Action(() =>
             {

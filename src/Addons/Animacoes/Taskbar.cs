@@ -57,16 +57,29 @@ namespace Utilo.Addons.Animacoes
                 var c = new POINT((r.L + r.R) / 2, (r.T + r.B) / 2);
                 if (m.Full.Contains(c)) return c;
             }
-            // a barra deste monitor (a principal ou a de outro monitor)
-            RECT bar = default; bool found = false;
+            if (!Barra(m, out var bar)) return new POINT((m.Full.L + m.Full.R) / 2, m.Full.B - 24);
+            bool vertical = bar.H > bar.W;
+            if (vertical) return new POINT((bar.L + bar.R) / 2, bar.T + Math.Min(bar.H / 2, 40));
+            return LeftAligned() ? new POINT(bar.L + Math.Min(bar.H / 2 + 8, 48), (bar.T + bar.B) / 2) : new POINT((bar.L + bar.R) / 2, (bar.T + bar.B) / 2);
+        }
+
+        /// <summary>A barra deste monitor (a principal ou a de outro monitor).</summary>
+        static bool Barra(Monitor m, out RECT bar)
+        {
+            bar = default; bool found = false;
             var main = FindWindow("Shell_TrayWnd", null);
             if (main != IntPtr.Zero && GetWindowRect(main, out var mr) && m.Full.Contains(new POINT((mr.L + mr.R) / 2, (mr.T + mr.B) / 2))) { bar = mr; found = true; }
             for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_SecondaryTrayWnd", null); !found && h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null))
                 if (GetWindowRect(h, out var sr) && m.Full.Contains(new POINT((sr.L + sr.R) / 2, (sr.T + sr.B) / 2))) { bar = sr; found = true; }
-            if (!found) return new POINT((m.Full.L + m.Full.R) / 2, m.Full.B - 24);
-            bool vertical = bar.H > bar.W;
-            if (vertical) return new POINT((bar.L + bar.R) / 2, bar.T + Math.Min(bar.H / 2, 40));
-            return LeftAligned() ? new POINT(bar.L + Math.Min(bar.H / 2 + 8, 48), (bar.T + bar.B) / 2) : new POINT((bar.L + bar.R) / 2, (bar.T + bar.B) / 2);
+            return found;
+        }
+
+        /// <summary>O ponto da barra bem embaixo (ou ao lado) desta janela: para onde ela vai quando o botão dela não foi achado.</summary>
+        public static POINT Perto(Monitor m, RECT janela)
+        {
+            int x = Math.Clamp((janela.L + janela.R) / 2, m.Full.L + 24, m.Full.R - 24), y = Math.Clamp((janela.T + janela.B) / 2, m.Full.T + 24, m.Full.B - 24);
+            if (!Barra(m, out var bar)) return new POINT(x, m.Full.B - 24);
+            return bar.H > bar.W ? new POINT((bar.L + bar.R) / 2, y) : new POINT(x, (bar.T + bar.B) / 2);
         }
 
         static bool LeftAligned()

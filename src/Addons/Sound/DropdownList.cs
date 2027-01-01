@@ -24,11 +24,13 @@ namespace Utilo.Addons.Sound
         readonly FrameworkElement _alvo;
         /// <summary>O espaço da borda da lista até as linhas. Cada extensão tem o seu: 8 nas telas da regra dos 8 px (CLAUDE.md).</summary>
         public static double Borda { get; set; } = 4;
-        readonly StackPanel _itens = new() { Margin = new Thickness(Borda, Borda, Borda, Borda == Tokens.Respiro ? Borda : 0) };
+        readonly StackPanel _itens = new() { Margin = new Thickness(Borda) };
         readonly Border _caixa, _borda;
 
         /// <summary>A lista vai crescer depois de aberta: já nasce opaca, para rolar lisa.</summary>
         public bool Comprida { get; set; }
+        /// <summary>Num botão do rodapé: embaixo dele, a lista cairia em cima da barra de tarefas.</summary>
+        public void ParaCima() { _p.Placement = PlacementMode.Top; _p.VerticalOffset = -4; }
 
         Suspensa(FrameworkElement alvo, double largura, bool direita)
         {
@@ -92,6 +94,9 @@ namespace Utilo.Addons.Sound
 
         /// <summary>Tira as linhas para pôr outras no lugar. A rolagem fica onde estava.</summary>
         public void Limpar() => _itens.Children.Clear();
+
+        /// <summary>As mesmas linhas, montadas de novo com o estado de agora. A lista não fecha.</summary>
+        public void Refazer(Action<Suspensa> montar) => _caixa.Dispatcher.BeginInvoke(() => { if (!Aberta) return; Limpar(); montar(this); });
 
         static TextBlock Fraco(TextBlock t) => Cores.Pintar(t, TextBlock.ForegroundProperty, Tokens.TextoFraco);
 

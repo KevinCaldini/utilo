@@ -53,8 +53,8 @@ namespace Utilo.Addons.Rgb
 
         public static void Iniciar()
         {
-            _fim = false;
-            var p = RgbProfileStorage.Valor;
+            _fim = false; _abrindo = true;      // junto com o Windows, o OpenRGB também acabou de abrir
+            var p = RgbProfileStorage.Valor; _viuRam = p.ViuRam; _jaProcurou = p.ProcurouRam;
             Fitas();
             SystemEvents.PowerModeChanged += Energia;
             Aplicou += Guardar;
@@ -76,7 +76,7 @@ namespace Utilo.Addons.Rgb
         public static void Tela(bool sim) { lock (_vez) _tela = sim; Acordar(); }
 
         /// <summary>Tenta de novo já. Conectado, pede ao OpenRGB que procure as peças outra vez.</summary>
-        public static void TentarDeNovo() { lock (_vez) _procurar = true; Acordar(); }
+        public static void TentarDeNovo() { lock (_vez) { _procurar = true; _buscas = 0; _busca = 0; } Acordar(); }
 
         /// <param name="salvar">A pessoa pediu agora: quem tem memória própria guarda a luz nela.</param>
         public static void Aplicar(Cena c, bool salvar) { lock (_vez) { _cena = c.Copia(); _salvar = salvar; _pedido++; } Acordar(); }
@@ -97,7 +97,16 @@ namespace Utilo.Addons.Rgb
             Acordar();
         }
 
-        static bool Quer => _tela || _cena != null && (_feito != _pedido || _animando);
+        static bool Quer => _tela || _cena != null && (_feito != _pedido || _animando || Agora < _escuta || BuscandoRam);
+
+        // o OpenRGB que acabou de abrir vai achando as peças aos poucos, a memória às vezes por último: a linha fica mais um pouco para que nenhuma
+        // perca a luz em uso, mesmo que ela seja uma cor parada
+        const double Escuta = 45000;
+        static double _escuta;
+        static bool _abrindo;
+
+        /// <summary>O OpenRGB está sendo aberto agora.</summary>
+        public static void VemMaisPecas() { lock (_vez) _abrindo = true; Acordar(); }
         static volatile bool _animando;
 
         static void Acordar()
@@ -109,6 +118,43 @@ namespace Utilo.Addons.Rgb
                 _acorda.Set();
             }
         }
+
+        // ---------------- a memória que não apareceu ----------------
+
+        // Ligando o PC, o OpenRGB pode fazer a procura dele antes de o barramento da memória responder, mesmo como serviço do Windows, e não tenta de
+        // novo: a memória some até alguém pedir outra procura. Aqui ela é pedida sozinha, cada vez mais espaçada, onde a memória já apareceu. Onde
+        // ela nunca apareceu, uma vez só na vida: um PC sem luz na memória não pode piscar as outras peças toda vez que liga.
+        static readonly double[] Buscas = [4000, 8000, 15000, 30000];
+        static int _buscas;
+        static double _busca;
+        static volatile bool _viuRam, _jaProcurou;
+        static int Limite => _viuRam ? Buscas.Length : _jaProcurou ? 0 : 1;
+
+        /// <summary>A memória RAM deste PC não apareceu desta vez, e o Utilo RGB ainda vai pedir outra procura.</summary>
+        public static bool BuscandoRam => _buscas < Limite && Atual.Situacao is Situacao.Pronto or Situacao.SemPecas && !Atual.Pc.Tem(Parte.Ram);
+
+        static void BuscarRam()
+        {
+            if (Atual.Pc.Tem(Parte.Ram))
+            {
+                if (_buscas > 0) Shell.Log($"memória RAM achada depois de {_buscas} procura(s) a mais");
+                _buscas = 0; _busca = 0;
+                if (!_viuRam) { _viuRam = true; Guardar(p => p.ViuRam = true); }
+                return;
+            }
+            if (!BuscandoRam) return;
+            if (_busca == 0) { _busca = Agora + Buscas[_buscas]; return; }
+            if (Agora < _busca) return;
+            // sem permissão de administrador, procurar de novo não adianta: só piscaria as luzes
+            if (!OpenRgbApp.AlcancaRam()) { _buscas = Buscas.Length; return; }
+            Shell.Log($"a memória RAM não apareceu: nova procura ({_buscas + 1} de {Limite})");
+            _buscas++; _busca = 0;
+            // as peças voltam aos poucos: a linha fica de pé até a última
+            lock (_vez) { _procurar = true; _escuta = Math.Max(_escuta, Agora + 20000); }
+            if (!_viuRam) { _jaProcurou = true; Guardar(p => p.ProcurouRam = true); }
+        }
+
+        static void Guardar(Action<Preferencias> muda) => Application.Current?.Dispatcher.BeginInvoke(() => { muda(RgbProfileStorage.Valor); RgbProfileStorage.Touch(); });
 
         // ---------------- a linha ----------------
 
@@ -132,16 +178,18 @@ namespace Utilo.Addons.Rgb
                             var c = new OpenRgbClient();
                             try { c.Conectar(); } catch { c.Dispose(); throw; }
                             _c = c;
-                            lock (_vez) { _procurar = false; _refazFitas = true; }
+                            lock (_vez) { _procurar = false; _refazFitas = true; if (_abrindo) { _abrindo = false; _escuta = Agora + Escuta; } }
                             Listar();
                             // o servidor caiu e voltou, ou há um efeito andando: a luz em uso é mandada de novo. Uma cor parada que já está na peça, não
                             if (falhas > 0 || _animando) _feito = -1;
+                            if (falhas > 0) { _buscas = 0; _busca = 0; }
                             falhas = 0;
                         }
                         Atender();
+                        BuscarRam();
                         if (_animando) { Quadro(); ritmo.Esperar(Intervalo); }
-                        // nada se mexendo: só escuta se as peças mudaram, com a janela à vista
-                        else if (_tela) _acorda.WaitOne(1000);
+                        // nada se mexendo: só escuta se as peças mudaram
+                        else _acorda.WaitOne(1000);
                     }
                     catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException or ObjectDisposedException)
                     {

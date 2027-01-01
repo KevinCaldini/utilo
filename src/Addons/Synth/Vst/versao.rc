@@ -1,0 +1,22 @@
+#include <winver.h>
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041604B0"
+        BEGIN
+            VALUE "FileDescription", "Utilo Synth (plugins)"
+            VALUE "ProductName", "Utilo Synth"
+            VALUE "FileVersion", "1.0.0"
+            VALUE "OriginalFilename", "Utilo.Synth.Vst.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x416, 1200
+    END
+END

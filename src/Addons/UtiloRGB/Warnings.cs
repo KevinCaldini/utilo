@@ -63,10 +63,18 @@ namespace Utilo.Addons.Rgb
                         : new(Peso.Atencao, "Falta o OpenRGB", "É o programa livre e gratuito que conversa com as luzes; o Utilo RGB manda nelas por ele. Para o processador deste PC, a instalação é pela página dele.", ("Baixar o OpenRGB", v.AbrirOpenRgb), tentar);
                 case Situacao.SemServidor when v.Programa is { Aberto: true, Servico: true }:
                     return new(Peso.Informa, "O OpenRGB está começando", "Ele roda como serviço do Windows e ainda não respondeu. Costuma levar alguns segundos; se não passar disso, reinicie o PC.", tentar);
+                case Situacao.SemServidor when v.Programa is { Aberto: true, Admin: true, Autorizado: true }:
+                    return new(Peso.Informa, "O OpenRGB está começando", "Costuma levar alguns segundos. Se não passar disso, abra nele a aba SDK Server e clique em Start Server.", tentar);
                 case Situacao.SemServidor when v.Programa is { Aberto: true }:
                     return new(Peso.Atencao, "O OpenRGB está aberto, mas o servidor dele não", "Nele, abra a aba SDK Server e clique em Start Server. A porta é a 6742.", tentar);
+                case Situacao.SemServidor when v.Programa is { Autorizado: true }:
+                    return new(Peso.Informa, "Abrindo o OpenRGB", "Ele já tem a sua permissão, então o Windows não pergunta nada. As luzes aparecem em alguns segundos.", ("Abrir agora", v.AbrirOpenRgb));
+                case Situacao.SemServidor when OpenRgbApp.PodeAutorizar:
+                    return new(Peso.Atencao, "O OpenRGB está fechado", "O Utilo RGB manda nas luzes por ele. O Windows pede a sua permissão uma vez só; depois ele abre sozinho, já alcançando a memória RAM.", ("Abrir o OpenRGB", v.AbrirOpenRgb), tentar);
                 case Situacao.SemServidor:
                     return new(Peso.Atencao, "O OpenRGB está fechado", "O Utilo RGB manda nas luzes por ele. O Windows pede a sua permissão para abrir, porque as memórias só respondem a um programa de administrador.", ("Abrir o OpenRGB", v.AbrirOpenRgb), tentar);
+                case Situacao.SemPecas when OpenRgbApp.PodeAutorizar && v.Programa is { Exe: not null, Servico: false, Admin: false, Autorizado: false }:
+                    return new(Peso.Atencao, "O OpenRGB não achou nenhuma luz", "Ele está aberto sem permissão de administrador, e a memória RAM só responde com ela. Ative uma vez, e o Windows não pergunta de novo. Feche também outros programas de RGB.", ("Ativar memória RAM", v.AtivarRam), tentar);
                 case Situacao.SemPecas:
                     return new(Peso.Atencao, "O OpenRGB não achou nenhuma luz", "Feche outros programas de RGB e abra o OpenRGB como administrador. Se ele acabou de abrir, a procura pode demorar alguns segundos.", tentar);
                 default: return null;
@@ -113,6 +121,8 @@ namespace Utilo.Addons.Rgb
             if (Aviso.DaConexao(_v) is { } a) yield return a;
             if (_v.Programa is { Rivais.Count: > 0 } prog)
                 yield return new(Peso.Atencao, $"{Juntos(prog.Rivais)} também {(prog.Rivais.Count == 1 ? "está mandando" : "estão mandando")} nas luzes", "Dois programas na mesma peça se atropelam: a luz pisca ou volta sozinha. Feche o outro (também no ícone perto do relógio) e tire o início dele com o Windows enquanto usar o Utilo RGB.", ("Conferir de novo", _v.Conferir));
+            // a permissão da memória vem antes do que só informa: é o que tem botão e muda as luzes
+            if (e.Pronto && Falta(pc.Tem(Parte.Ram)) is { } ram) yield return ram;
             foreach (var x in DaLuz(cena, pc, e.Pronto)) yield return x;
             if (e.Pronto) foreach (var x in DasPecas(pc)) yield return x;
         }
@@ -135,10 +145,23 @@ namespace Utilo.Addons.Rgb
                 yield return new(Peso.Atencao, "Placa-mãe não reconhecida", "O OpenRGB não achou o controle de luz da placa. Ela pode não ter RGB, ou ainda não ser compatível com ele.");
             if (!pc.Tem(Parte.Ram) && _v.Programa is { PawnIo: false } && OpenRgbInstaller.Serve)
                 yield return new(Peso.Atencao, "Memória RAM não reconhecida", "O OpenRGB só alcança as memórias pelo PawnIO, um driver livre e gratuito que não está neste PC. Se as suas memórias têm luz, instale.", ("Instalar o PawnIO", _v.InstalarOpenRgb));
-            else if (!pc.Tem(Parte.Ram))
+            else if (RgbEffectEngine.BuscandoRam && _v.Programa is { Admin: true })
+                yield return new(Peso.Informa, "Procurando a memória RAM", "Logo depois de ligar o PC, ela pode demorar a responder. O Utilo RGB procura de novo sozinho.", ("Procurar agora", _v.TentarDeNovo));
+            else if (!pc.Tem(Parte.Ram) && _v.Programa is { Admin: true })
+                yield return new(Peso.Informa, "Nenhuma luz achada na memória RAM", "O OpenRGB já roda com a permissão que ela exige. As suas memórias podem não ter luz, ou ainda não ser compatíveis com ele.", ("Tentar de novo", _v.TentarDeNovo));
+            else if (!pc.Tem(Parte.Ram) && Falta(false) == null)
                 yield return new(Peso.Atencao, "Memória RAM não reconhecida", "Se as suas memórias têm luz, o OpenRGB precisa rodar como administrador ou como serviço do Windows para alcançá-las.", ("Tentar de novo", _v.TentarDeNovo));
             if (!pc.Tem(Parte.Video))
                 yield return new(Peso.Informa, "Placa de vídeo sem luz controlável", "O OpenRGB não achou RGB nela, ou o modelo ainda não é compatível.");
+        }
+
+        /// <summary>A permissão que falta para a memória RAM ser detectada sempre. Nulo: já foi dada, ou não depende dela.</summary>
+        Aviso Falta(bool aparece)
+        {
+            if (!OpenRgbApp.PodeAutorizar || _v.Programa is not { Exe: not null, Servico: false, Autorizado: false } p) return null;
+            if (aparece)
+                return new(Peso.Informa, "Memória RAM: só até o OpenRGB fechar", "Ele foi aberto como administrador à mão. Ative uma vez, e a memória passa a ser detectada automaticamente sempre que o PC ligar, sem o Windows perguntar de novo.", ("Ativar sempre", _v.AtivarRam));
+            return p.Admin || !p.PawnIo && OpenRgbInstaller.Serve ? null : new(Peso.Atencao, "Memória RAM: falta a sua permissão", "O Windows só deixa um programa de administrador falar com ela. Ative uma vez: o OpenRGB passa a abrir assim sozinho, sem perguntar de novo. O Utilo continua sem permissão de administrador.", ("Ativar memória RAM", _v.AtivarRam));
         }
 
         // ---------------- o que a luz escolhida exige ----------------

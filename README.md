@@ -101,7 +101,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 |---|---|
 | Histórico da área de transferência | Tudo o que você copia fica guardado, com pesquisa e filtros. Atalho: Windows + V. |
 | Histórico do PC | O que foi criado, baixado, renomeado, movido ou apagado no PC. Atalho: Windows + H. |
-| Prateleira | Guarde arquivos, prints, links e textos para depois. Atalho: Ctrl + Shift + Espaço. |
+| Prateleira | Guarde arquivos, prints, links e textos para depois. Abre chacoalhando o mouse com um arquivo ou por um atalho que você define. |
 | Atalhos de texto | Digite um código como /mcd e ele vira o texto que você salvou. |
 | Notas em arquivos e pastas | Deixe um recado em qualquer arquivo ou pasta. |
 | Cartão do arquivo | Tipo, tamanho, autor, nota e de onde veio ao parar o mouse. |
@@ -117,7 +117,9 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
 | Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
+| Utilo Synth | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI, toca músicas .mid no PC ou no próprio piano e, no Modo avançado, junta vários sons e abre SoundFonts e plugins VST3 instalados no PC. Também cria um vídeo tutorial de qualquer música .mid, com ou sem partitura e com a cor de cada mão do seu jeito. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
+| Desligar PC | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |
@@ -166,5 +168,7 @@ O Utilo PDF usa o [PDFium](https://pdfium.googlesource.com/pdfium) (BSD e Apache
 O Utilo Fotos usa o [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) para abrir, gravar e escrever nas imagens e o [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com a DirectML para a IA. Os modelos não vão no pacote. A lista está em [LICENCAS.txt](src/Addons/UtiloFotos/LICENCAS.txt).
 
 O Utilo RGB conversa com o [OpenRGB](https://openrgb.org) (GPL 2.0) pela rede local do próprio PC. O OpenRGB é um programa à parte: nenhum pedaço dele vai no Utilo. Com o clique em Instalar, o Utilo RGB baixa a versão oficial dele e, se faltarem, o [PawnIO](https://pawnio.eu) (GPL 2.0) e o Visual C++ da Microsoft, confere cada um e abre o instalador.
+
+O Utilo Synth usa o [MeltySynth](https://github.com/sinshu/meltysynth) (MIT), o [NAudio](https://github.com/naudio/NAudio) (MIT), as interfaces [VST3](https://github.com/steinbergmedia/vst3_pluginterfaces) da Steinberg (MIT) e um piano tirado do SoundFont FluidR3 (MIT) e os contornos da fonte musical [Bravura](https://github.com/steinbergmedia/bravura) (SIL OFL 1.1). Nenhum plugin vai junto: ele só abre os que a pessoa instalou. A lista está em [LICENCAS.txt](src/Addons/Synth/LICENCAS.txt).
 
 O Utilo Record grava com o [FFmpeg](https://ffmpeg.org) 8.1 (LGPL 2.1, sem alterações, em DLLs separadas), pelo [FFmpeg.AutoGen](https://github.com/Ruslan-B/FFmpeg.AutoGen) (LGPL 3.0), e captura com o [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) e o [NAudio](https://github.com/naudio/NAudio) (MIT). O codificador x264 (GPL) não vai no pacote: só baixa quando a pessoa pede. A lista está em [LICENCAS.txt](src/Addons/UtiloRecord/LICENCAS.txt).

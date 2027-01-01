@@ -25,11 +25,8 @@ namespace Utilo.Addons
         static readonly Brush Fundo = Tokens.Pincel(Color.FromRgb(0x2C, 0x2C, 0x2C));
         static readonly Brush Acento = Tokens.Pincel(Tokens.Acento);
         static readonly Brush AcentoHover = Tokens.Pincel(Tokens.AcentoHover);
-        static readonly Brush Hover = Tokens.Pincel(Tokens.CartaoHover);
-        static readonly Brush Fraco = Tokens.Pincel(Color.FromRgb(0x6E, 0x6E, 0x6E));
         static readonly Brush Texto = Tokens.Pincel(Tokens.Texto);
         static readonly Brush Cinza = Tokens.Pincel(Tokens.TextoFraco);
-        static readonly Brush Preto = Tokens.Pincel(Colors.Black);
 
         readonly ToggleButton _botao;
         readonly TextBlock _texto;
@@ -37,11 +34,7 @@ namespace Utilo.Addons
         readonly Popup _popup;
         readonly Grid _palco = new() { ClipToBounds = true };
         readonly StackPanel _lista = new();
-        readonly Grid _calendario = new();
-        readonly UniformGrid _grade = new() { Columns = 7, Rows = 6 };
-        readonly TextBlock _mesTexto = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        DateTime _mes;
-        HashSet<DateTime> _comRegistro = new();
+        readonly CalendarioDoMes _calendario;
         DateTime _fechou;
         string _preset = "todos";
 
@@ -63,8 +56,9 @@ namespace Utilo.Addons
                 Padding = new Thickness(4), Width = 268, Child = _palco
             };
             _palco.Children.Add(_lista);
+            _calendario = new CalendarioDoMes(IrParaLista) { Visibility = Visibility.Collapsed };
+            _calendario.Escolheu += d => Escolher("dia", Nome(d), d, d.AddDays(1));
             _palco.Children.Add(_calendario);
-            MontarCalendario();
             _popup = SemSombra.Vestir(new Popup
             {
                 PlacementTarget = botao, Placement = PlacementMode.Bottom, VerticalOffset = 6, AllowsTransparency = true,
@@ -178,52 +172,12 @@ namespace Utilo.Addons
 
         // ---------------- calendário ----------------
 
-        void MontarCalendario()
-        {
-            _calendario.Margin = new Thickness(6, 4, 6, 6);
-            _calendario.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _calendario.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _calendario.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var topo = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-            topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            topo.ColumnDefinitions.Add(new ColumnDefinition());
-            topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var voltar = Botao("\uE72B", "Voltar", () => IrParaLista());
-            topo.Children.Add(voltar);
-            Grid.SetColumn(_mesTexto, 1); topo.Children.Add(_mesTexto);
-            var ant = Botao("\uE70E", "Mês anterior", () => TrocarMes(-1));
-            Grid.SetColumn(ant, 2); topo.Children.Add(ant);
-            var prox = Botao("\uE70D", "Próximo mês", () => TrocarMes(1));
-            Grid.SetColumn(prox, 3); topo.Children.Add(prox);
-            _calendario.Children.Add(topo);
-            var semana = new UniformGrid { Columns = 7, Margin = new Thickness(0, 0, 0, 4) };
-            foreach (var n in new[] { "D", "S", "T", "Q", "Q", "S", "S" })
-                semana.Children.Add(new TextBlock { Text = n, FontSize = 11.5, Foreground = Cinza, HorizontalAlignment = HorizontalAlignment.Center });
-            Grid.SetRow(semana, 1); _calendario.Children.Add(semana);
-            var moldura = new Grid { ClipToBounds = true };
-            moldura.Children.Add(_grade);
-            Grid.SetRow(moldura, 2); _calendario.Children.Add(moldura);
-            _calendario.Visibility = Visibility.Collapsed;
-            _calendario.PreviewMouseWheel += (_, e) => { e.Handled = true; TrocarMes(e.Delta > 0 ? -1 : 1); };
-            SmoothWheel.SetOwnWheel(_calendario, true);
-        }
-
-        Button Botao(string glifo, string dica, Action clique)
-        {
-            var b = new Button { Width = 28, Height = 28, ToolTip = dica, Content = new TextBlock { Text = glifo, FontFamily = IconFont, FontSize = 11 } };
-            b.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
-            b.Click += (_, __) => clique();
-            return b;
-        }
-
         void IrParaCalendario()
         {
-            try { _comRegistro = new HashSet<DateTime>(_dias?.Invoke()?.Select(d => d.Date) ?? Enumerable.Empty<DateTime>()); }
-            catch (InvalidOperationException ex) { Falha.Registrar(ex); _comRegistro = new(); }
-            var base_ = _preset == "dia" && De is DateTime d ? d : DateTime.Today;
-            _mes = new DateTime(base_.Year, base_.Month, 1);
-            PreencherMes();
+            HashSet<DateTime> comRegistro;
+            try { comRegistro = new HashSet<DateTime>(_dias?.Invoke()?.Select(d => d.Date) ?? Enumerable.Empty<DateTime>()); }
+            catch (InvalidOperationException ex) { Falha.Registrar(ex); comRegistro = new(); }
+            _calendario.Mostrar(_preset == "dia" ? De : null, comRegistro);
             Deslizar(_lista, _calendario, 1);
         }
 
@@ -245,11 +199,89 @@ namespace Utilo.Addons
             ts.BeginAnimation(TranslateTransform.XProperty, fora);
             sai.BeginAnimation(UIElement.OpacityProperty, some);
         }
+    }
+
+    /// <summary>
+    /// O calendário do mês no estilo do Windows 11: hoje com anel azul, o escolhido em azul, a roda do mouse troca o mês. Mora no filtro de datas e também serve sozinho,
+    /// dentro de um popup, para escolher um dia (a data de início de uma escala, por exemplo).
+    /// </summary>
+    public sealed class CalendarioDoMes : Grid
+    {
+        static readonly CultureInfo PtBr = new("pt-BR");
+        static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+        static readonly Brush Acento = Tokens.Pincel(Tokens.Acento);
+        static readonly Brush AcentoHover = Tokens.Pincel(Tokens.AcentoHover);
+        static readonly Brush Hover = Tokens.Pincel(Tokens.CartaoHover);
+        static readonly Brush Fraco = Tokens.Pincel(Color.FromRgb(0x6E, 0x6E, 0x6E));
+        static readonly Brush Texto = Tokens.Pincel(Tokens.Texto);
+        static readonly Brush Cinza = Tokens.Pincel(Tokens.TextoFraco);
+        static readonly Brush Preto = Tokens.Pincel(Colors.Black);
+
+        readonly UniformGrid _grade = new() { Columns = 7, Rows = 6 };
+        readonly TextBlock _mesTexto = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        readonly bool _futuro;
+        DateTime _mes;
+        DateTime? _escolhido;
+        HashSet<DateTime> _comRegistro = new();
+
+        public event Action<DateTime> Escolheu;
+
+        /// <param name="voltar">A seta que volta para a lista de onde ele veio; nulo: sem seta.</param>
+        /// <param name="futuro">Deixa escolher um dia que ainda não chegou.</param>
+        public CalendarioDoMes(Action voltar = null, bool futuro = false)
+        {
+            _futuro = futuro;
+            Margin = new Thickness(6, 4, 6, 6);
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var topo = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topo.ColumnDefinitions.Add(new ColumnDefinition());
+            topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            if (voltar != null) topo.Children.Add(Botao("\uE72B", "Voltar", voltar));
+            else { _mesTexto.HorizontalAlignment = HorizontalAlignment.Left; _mesTexto.Margin = new Thickness(8, 0, 0, 1); }
+            Grid.SetColumn(_mesTexto, 1); topo.Children.Add(_mesTexto);
+            var ant = Botao("\uE70E", "Mês anterior", () => TrocarMes(-1));
+            Grid.SetColumn(ant, 2); topo.Children.Add(ant);
+            var prox = Botao("\uE70D", "Próximo mês", () => TrocarMes(1));
+            Grid.SetColumn(prox, 3); topo.Children.Add(prox);
+            Children.Add(topo);
+            var semana = new UniformGrid { Columns = 7, Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var n in new[] { "D", "S", "T", "Q", "Q", "S", "S" })
+                semana.Children.Add(new TextBlock { Text = n, FontSize = 11.5, Foreground = Cinza, HorizontalAlignment = HorizontalAlignment.Center });
+            Grid.SetRow(semana, 1); Children.Add(semana);
+            var moldura = new Grid { ClipToBounds = true };
+            moldura.Children.Add(_grade);
+            Grid.SetRow(moldura, 2); Children.Add(moldura);
+            PreviewMouseWheel += (_, e) => { e.Handled = true; TrocarMes(e.Delta > 0 ? -1 : 1); };
+            SmoothWheel.SetOwnWheel(this, true);
+        }
+
+        Button Botao(string glifo, string dica, Action clique)
+        {
+            var b = new Button { Width = 28, Height = 28, ToolTip = dica, Content = new TextBlock { Text = glifo, FontFamily = IconFont, FontSize = 11 } };
+            b.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
+            b.Click += (_, __) => clique();
+            return b;
+        }
+
+        /// <summary>Abre no mês do dia escolhido ou, sem um, no de hoje.</summary>
+        /// <param name="comRegistro">Os dias que ganham um pontinho.</param>
+        public void Mostrar(DateTime? escolhido, HashSet<DateTime> comRegistro = null)
+        {
+            _escolhido = escolhido?.Date; _comRegistro = comRegistro ?? new();
+            var d = _escolhido ?? DateTime.Today;
+            _mes = new DateTime(d.Year, d.Month, 1);
+            PreencherMes();
+        }
 
         void TrocarMes(int d)
         {
             var novo = _mes.AddMonths(d);
-            if (novo > new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)) return; // o futuro não tem registros
+            if (!_futuro && novo > new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)) return; // o futuro não tem registros
+            if (novo.Year is < 2000 or > 2100) return;
             _mes = novo;
             PreencherMes();
             var tt = new TranslateTransform(24 * d, 0);
@@ -269,8 +301,8 @@ namespace Utilo.Addons
             for (int i = 0; i < 42; i++)
             {
                 var dia = inicio.AddDays(i);
-                bool doMes = dia.Month == _mes.Month, futuro = dia > hoje;
-                bool escolhido = _preset == "dia" && De == dia;
+                bool doMes = dia.Month == _mes.Month, futuro = !_futuro && dia > hoje;
+                bool escolhido = _escolhido == dia;
                 bool tem = _comRegistro.Contains(dia);
                 var normal = escolhido ? Acento : Brushes.Transparent;
                 var cel = new HoverBorder
@@ -295,7 +327,7 @@ namespace Utilo.Addons
                     cel.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(cel, hover);
                     cel.MouseLeave += (_, __) => global::Utilo.Addons.Hover.Fundo(cel, normal);
                     var d = dia;
-                    cel.MouseLeftButtonUp += (_, e) => { e.Handled = true; Escolher("dia", Nome(d), d, d.AddDays(1)); };
+                    cel.MouseLeftButtonUp += (_, e) => { e.Handled = true; Escolheu?.Invoke(d); };
                 }
                 _grade.Children.Add(cel);
             }

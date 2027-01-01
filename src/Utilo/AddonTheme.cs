@@ -85,32 +85,56 @@ namespace Utilo
             var scan = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             scan.Tick += (_, __) => { foreach (Window w in Application.Current.Windows) Attach(w); };
             scan.Start();
+            Ouvinte.LayoutUpdated += (_, __) => MudouLayout();
+            Rolagem.AoParar(Depois);
         }
 
         static void Attach(Window w)
         {
             if (!IsAddonWindow(w) || Attached.TryGetValue(w, out _)) return;
             Attached.Add(w, null);
-            bool pending = false;
-            void Later()
-            {
-                if (pending) return;
-                pending = true;
-                w.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    pending = false;
-                    HeadIcons(w);
-                    if (Proprio(w) != null) return;
-                    if (Da(w) is var pele && (pele.Claro || States.TryGetValue(w, out _))) Walk(w, pele);
-                    Popups(true);
-                }), System.Windows.Threading.DispatcherPriority.Background);
-            }
             Contornos(w, Da(w));        // também nas que cuidam das próprias cores: o risco de fora é da moldura, não da tela delas
-            w.LayoutUpdated += (_, __) => { Popups(false); Later(); };
             w.SourceInitialized += (_, __) => Frame(w);
-            w.IsVisibleChanged += (_, __) => { if (w.IsVisible) Frame(w); };
+            w.IsVisibleChanged += (_, __) => { if (w.IsVisible) { Frame(w); Varrer(w); Depois(); } };   // o que mudou nela escondida, já no tema antes do primeiro quadro
             Frame(w);
-            Later();
+            Depois();
+        }
+
+        // O WPF avisa de cada layout a todos os que ouvem, de qualquer janela. Ouvir por janela fazia cada quadro da rolagem de uma lista varrer todos os
+        // painéis já abertos desde o início, também os escondidos: quanto mais se usava o Utilo, mais ela engasgava. Agora ouve um só, por todas.
+        static readonly FrameworkElement Ouvinte = new();
+        static bool _marcado;
+        static readonly HashSet<Action> Partes = new();     // as opções de extensões mostradas agora dentro do Utilo (Parte)
+
+        static void MudouLayout()
+        {
+            Popups(false);
+            // rolando, nada de novo aparece na página: a varredura espera ela parar (Rolagem.AoParar). Lista virtualizada cria linhas no caminho,
+            // e só elas são convertidas, já neste layout (antes a linha nova passava um quadro na cor do outro tema)
+            if (Rolagem.Atual is not { } sv) { Depois(); return; }
+            if (sv.CanContentScroll && States.TryGetValue(sv, out var st) && st.Pele != null && st.Version != 0) Walk(sv, st.Pele);
+        }
+
+        /// <summary>Varre as janelas de extensão que estão à vista, no fundo da fila e uma vez só por mais avisos que cheguem.</summary>
+        static void Depois()
+        {
+            if (_marcado) return;
+            _marcado = true;
+            Ouvinte.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _marcado = false;
+                if (Rolagem.Atual != null) return;  // começou a rolar neste meio-tempo: quando parar, passa de novo
+                foreach (Window w in Application.Current.Windows) if (w.IsVisible && Attached.TryGetValue(w, out _)) Varrer(w);
+                foreach (var parte in Partes.ToArray()) parte();
+                Popups(true);
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        static void Varrer(Window w)
+        {
+            HeadIcons(w);
+            if (Proprio(w) != null) return;
+            if (Da(w) is var pele && (pele.Claro || States.TryGetValue(w, out _))) Walk(w, pele);
         }
 
         /// <summary>
@@ -119,16 +143,10 @@ namespace Utilo
         /// </summary>
         public static void Parte(FrameworkElement el)
         {
-            bool pending = false;
-            void Passar() { if (Geral.Claro || States.TryGetValue(el, out _)) Walk(el, Geral); }
-            EventHandler mudou = (_, __) =>
-            {
-                if (pending) return;
-                pending = true;
-                el.Dispatcher.BeginInvoke(new Action(() => { pending = false; Passar(); }), System.Windows.Threading.DispatcherPriority.Background);
-            };
-            el.Loaded += (_, __) => { Passar(); el.LayoutUpdated -= mudou; el.LayoutUpdated += mudou; };
-            el.Unloaded += (_, __) => el.LayoutUpdated -= mudou;
+            void Passar() { if (el.IsVisible && (Geral.Claro || States.TryGetValue(el, out _))) Walk(el, Geral); }
+            Action passar = Passar;
+            el.Loaded += (_, __) => { Passar(); Partes.Add(passar); };
+            el.Unloaded += (_, __) => Partes.Remove(passar);
         }
 
         static readonly ConditionalWeakTable<FrameworkElement, object> Swapped = new();

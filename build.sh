@@ -62,6 +62,8 @@ else
 ./terceiros/rnnoise/construir.sh
 # o FFmpeg do Utilo Record, que vai no pacote dele
 ./terceiros/ffmpeg/baixar.sh
+# o programa à parte que abre os plugins VST3 do Utilo Synth, que vai no pacote dele
+./terceiros/vst3/construir.sh
 
 # publish/complementos: vão dentro do instalador de teste
 # publish/extensoes: Utilo-<id>-<versao>.zip, para o lançamento "extensoes" no GitHub

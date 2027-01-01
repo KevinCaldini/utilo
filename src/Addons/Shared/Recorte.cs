@@ -18,6 +18,8 @@ namespace Utilo.Addons
     ///   e o último cartão, no fim da rolagem, para exatamente no recorte, com o mesmo respiro das laterais.
     /// O recorte é refeito a cada mudança de tamanho (nada fixo) e a margem de baixo do conteúdo é ajustada sozinha para o
     /// fim da rolagem cair no recorte, sem que cada tela precise lembrar disso.
+    ///
+    /// Quando tudo cabe, não há recorte nenhum: a lista aparece inteira, com o respiro dela. O recorte só existe se há o que rolar.
     /// </summary>
     public sealed class RecorteArredondado : Decorator
     {
@@ -40,10 +42,47 @@ namespace Utilo.Addons
         Thickness _recuo = new(-1);
         Geometry _forma;
 
+        // só existe para receber o mouse no lugar do conteúdo enquanto ele rola (SmoothWheel)
+        sealed class Tampa : FrameworkElement
+        {
+            protected override void OnRender(DrawingContext dc) => dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        }
+        Tampa _tampa;
+
+        /// <summary>
+        /// Rolando: o mouse para nesta tampa vazia e nenhum item troca de destaque. Um elemento só muda; desligar o conteúdo passaria por cada item dele.
+        /// </summary>
+        internal bool Tampado
+        {
+            set
+            {
+                if (_tampa == null)
+                {
+                    if (!value) return;
+                    AddVisualChild(_tampa = new Tampa());
+                    _tampa.Measure(RenderSize);
+                    _tampa.Arrange(new Rect(RenderSize));
+                }
+                _tampa.IsHitTestVisible = value;
+            }
+        }
+
+        protected override int VisualChildrenCount => base.VisualChildrenCount + (_tampa == null ? 0 : 1);
+        protected override Visual GetVisualChild(int index) => _tampa != null && index == base.VisualChildrenCount ? _tampa : base.GetVisualChild(index);
+
         FrameworkElement _visto;
+        ScrollViewer _dono;
+        bool _rola;
+
+        /// <summary>Passou a caber, ou deixou de caber: o recorte entra ou sai. No meio da rolagem só a posição muda, e nada acontece aqui.</summary>
+        void Rolou(object sender, ScrollChangedEventArgs e)
+        {
+            if (e.OriginalSource == _dono && (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0) && _rola != _dono.ScrollableHeight > 0.5) InvalidateArrange();
+        }
 
         protected override Size MeasureOverride(Size constraint)
         {
+            if (_dono == null && TemplatedParent is ScrollViewer sv) { _dono = sv; sv.ScrollChanged += Rolou; }
             var c = Conteudo();
             if (c != _visto)
             {
@@ -64,10 +103,13 @@ namespace Utilo.Addons
         protected override Size ArrangeOverride(Size arrangeSize)
         {
             var s = base.ArrangeOverride(arrangeSize);
+            _tampa?.Arrange(new Rect(s));
             var r = Recuo();
-            if (s != _tam || r != _recuo || _forma == null)
+            bool rola = _dono == null || _dono.ScrollableHeight > 0.5;
+            if (!rola) { if (_rola || Clip != null) Clip = null; _rola = false; _forma = null; return s; }
+            if (s != _tam || r != _recuo || !_rola || _forma == null)
             {
-                _tam = s; _recuo = r;
+                _tam = s; _recuo = r; _rola = true;
                 _forma = Forma(new Rect(r.Left, r.Top, s.Width - r.Left - r.Right, s.Height - r.Top - r.Bottom), Raio);
                 Clip = _forma;
             }
@@ -145,6 +187,10 @@ namespace Utilo.Addons
             if (nivel > 10) return 0;
             if (el is Border b && (Desenha(b.Background) || (Desenha(b.BorderBrush) && b.BorderThickness.Bottom > 0))) return 0;
             if (el is Panel pn && Desenha(pn.Background)) return 0;
+            // a linha em que se clica vai até o fim dela: parada é transparente, mas o fundo do mouse em cima ocupa tudo. Contar o respiro de dentro
+            // dela como sobra encostava a última linha na borda, e o recorte comia o pé das letras
+            if (el is Border { Background: not null, CornerRadius.BottomLeft: > 0 }) return 0;
+            if (el is HoverBorder or System.Windows.Controls.Primitives.ButtonBase or ListBoxItem) return 0;
             double pad = el is Border bb ? bb.Padding.Bottom : el is Control k && !(el is ScrollViewer) ? k.Padding.Bottom : 0;
             int n = VisualTreeHelper.GetChildrenCount(el);
             if (n == 0) return 0;

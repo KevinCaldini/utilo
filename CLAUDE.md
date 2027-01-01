@@ -45,6 +45,33 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 - O tema que vale é `ThemeKit.Light` (a escolha desta extensão ou, sem uma, a do Utilo), nunca `ThemeKit.SystemLight()`, a não ser quando o assunto é o próprio Windows (cursores, barra de tarefas).
 - Mudou o conversor ou uma tela, confira escuro, claro e escuro de novo: a primeira e a última imagem têm de ser iguais.
 
+## Pre-Update & Pre-Feature Regression Checklist (obrigatório, sempre)
+
+**Antes de dar por pronto QUALQUER módulo novo, correção ou atualização, o Claude confere os cinco itens abaixo, um por um, e diz no relatório o que conferiu e como.** Vale também para mudança pequena: a
+rolagem já piorou duas vezes por causa de código que não tinha nada a ver com rolagem. Item que não deu para conferir é dito como não conferido, nunca dado por certo.
+
+1. **Rolagem lisa em todo menu e popup.** Sem `ScrollViewer` dentro de `ScrollViewer` à toa, sem `OpacityMask`, `VisualBrush` ou desenho pelo processador (`SoftwareOnly`), sem atraso no `PreviewMouseWheel`: o
+   primeiro clique da roda já move a lista. Nada pesado em `LayoutUpdated`, `ScrollChanged` ou `CompositionTarget.Rendering` (veja "Rolagem: o que não pode voltar").
+2. **Sombra zero** em todo popup, lista suspensa, menu e dica.
+3. **Cantos de 8 px, respiro interno de 8 px iguais nos quatro lados e recorte arredondado** do que rola (`RecorteArredondado`) intactos. Nunca tire um deles para esconder lentidão: conserte a causa. (Painéis
+   da direita e telas antigas seguem com 12 dos lados, como dizem as seções delas.)
+4. **Escuro, Claro e Automático** (`AppsUseLightTheme`: 1 é claro, 0 é escuro) trocam na hora, com a janela aberta, sem nenhum texto, borda ou ícone preso na cor do tema antigo.
+5. **Nenhum ícone quebrado:** nada de quadradinho `[]`, `?` ou glifo sem mapa na fonte. Abra também as dicas: dica montada com um elemento fixa a fonte e a cor dela.
+
+### Rolagem: o que não pode voltar
+
+- **`LayoutUpdated` do WPF avisa todas as janelas, não só a que mudou**, e rolar refaz o layout a cada quadro. Era a causa do engasgo de dez/2026: cada painel já aberto ouvia o aviso e varria a própria árvore
+  inteira (`AddonTheme`), também escondido, a cada quadro; com 8 painéis abertos, um quadro custava de 3 a 5 vezes mais. Hoje ouve **um só** por todas (`AddonTheme.MudouLayout`), só varre as janelas à vista e
+  espera a rolagem acabar. Código novo nunca põe trabalho em `LayoutUpdated`; se for inevitável, sai na primeira linha quando `Rolagem.Atual` não é nulo.
+- **Nada de `BitmapCache` para rolar** (saiu da `SmoothWheel`): a cada giro a placa pintava a página inteira numa imagem antes do primeiro quadro, também o que estava fora da vista, e pintava de novo ao soltá-la no fim. O
+  registro mostrava 30 a 36 ms parados em todo giro, com 7 ms de média: era a rolagem "travada". A lista anda em pixels inteiros pelo `ScrollToVerticalOffset`, e a fração vai num
+  `TranslateTransform` do conteúdo, zerado ao parar: só em pixels inteiros, a freada do fim vinha aos degraus (medido). O destino não é arredondado, porque o touchpad manda passos de menos de 1 px.
+- **`Rolagem`** (`HoverBorder.cs`) diz, para o processo inteiro, que lista está rolando. O `Hover.Pausado` sai dela.
+- **Durante a rolagem, o mouse para numa tampa vazia** (`RecorteArredondado.Tampado`). Nunca ligue e desligue `IsHitTestVisible` no conteúdo: o WPF passa por cada elemento dele, e numa lista cheia o primeiro
+  clique da roda atrasava.
+- **Lista virtualizada:** as linhas que nascem rolando são convertidas para o tema no mesmo layout, antes de aparecer.
+- **Confira com números:** o registro traz "rolagem: N quadros, X ms cada, o pior Y ms" no primeiro giro de cada extensão e quando engasga. Compare antes e depois, com vários painéis já abertos, no escuro e no claro.
+
 ## Tema e engrenagem em todo menu (obrigatório)
 
 **Todo menu, painel, janela e popup do Utilo e das extensões, novo ou existente, tem a engrenagem de Configurações, e nela o seletor de tema com as três opções, sempre nesta ordem e com estes nomes:**
@@ -62,13 +89,25 @@ As telas das extensões são escritas nas cores do escuro, e o `AddonTheme` conv
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
   - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
   - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
-  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Record): o cartão Aparência no alto da gaveta;
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Record): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
 - **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
 - **Sem engrenagem, de propósito**, porque duram um instante ou não têm onde clicar: avisos (atualização, lembrete, prazo de nota, recado de atalho), menu do botão direito, dicas, listas suspensas, a lupa e a
   escolha de área na tela, a Tela de Descanso e os efeitos por cima da área de trabalho. Eles seguem o tema de quem os abriu.
 - Tela nova: confira escuro, claro e escuro de novo **sem fechar a janela**, e o Automático com o Windows nos dois modos.
+
+## Interruptores: só o próprio interruptor (regra global, obrigatória)
+
+**Em todos os módulos do Utilo, o interruptor (liga/desliga) SÓ responde ao clique em cima dele mesmo.** Nunca deixe a linha inteira, o texto da opção, o espaço vazio nem o cartão em volta ligar ou desligar
+um interruptor: a pessoa muda sem querer algo que só foi ler.
+
+- Na linha de opção, quem recebe o clique é só o `CheckBox` da chave (36 a 40 px por 18 a 20): nada de `MouseLeftButtonUp` na linha, `Label` com `Target`, texto dentro do `Content` da chave, nem mãozinha ou
+  hover na linha. O "i" de explicação continua sendo dele mesmo.
+- Chave com ícone e texto no mesmo modelo (`ChaveDeModo`, o "Modo avançado"): fundo, ícone e texto com `IsHitTestVisible="False"`; só o desenho da chave reage, e o hover aparece só nela.
+- Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB e Synth), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
+- **Não é interruptor** e continua valendo na linha toda: item de lista para escolher ou marcar (`LinhaMarcar`), aba, botão e linha que abre outra tela. Nesta, a chave dentro da linha não abre a tela, e a linha não mexe na chave.
+- Tela nova ou mexida: clique no texto, no espaço vazio e no cartão, e confira que nada muda; depois clique na chave.
 
 ## Barra azul lateral: só no selecionado
 
@@ -144,14 +183,17 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
     medida: o cartão que passa da borda some numa curva, nunca num corte reto;
   - **respiro de baixo igual ao das laterais:** ajusta a margem de baixo da página (descontando a margem do último
     cartão) para o fim da rolagem parar no recorte, com o mesmo espaço das laterais.
+- **Quando tudo cabe não há recorte nenhum:** ele só existe com o que rolar. A lista que cabe aparece inteira, com 8 px dos quatro lados.
+- **A última linha conta até o fim dela** (`Sobra`): o respiro de dentro de uma linha clicável, transparente quando parada, não é sobra. Contado assim, a margem de baixo ia a zero e o recorte comia o pé das letras
+  ("Nunca — O pedal é ignorado"). Linha de lista nova é `HoverBorder`, `ButtonBase` ou `ListBoxItem`, ou uma `Border` com fundo e canto.
 - Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
   `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
 - A barra fina fica **centrada** na faixa de 12 px da direita (mesma folga dos dois lados do cartão). Não ponha
   margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
 - Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
   não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
-- Enquanto a `SmoothWheel` rola, `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
-  em cache obrigaria a refazer a imagem inteira a cada quadro).
+- Enquanto a `SmoothWheel` rola (`Rolagem.Atual`), `Hover.Pausado` faz as cores de hover trocarem direto (seria uma
+  animação de cor por linha que passa debaixo do mouse).
 
 ## Simetria lateral (conferida pixel a pixel, dez/2026)
 
@@ -234,8 +276,10 @@ Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Foto
 - **Peças prontas:** `PecasDoPainel` (`src/Addons/Shared`): `Secao`, `Cartao`, `Linha`, `Explica`, `Chave`, `Escolha` e `Botao`. Painel novo monta a tela com elas e não desenha outra versão. Extensão com
   tema próprio põe as cores dela em `PecasDoPainel.Cor`.
 - **Explicação** fica no "i", nunca num parágrafo embaixo da opção. Texto solto só para um limite que a pessoa precisa saber antes de usar.
+- **Texto da dica:** herda a fonte e a cor do controle dono. Dica montada com um elemento (`TextBlock`, painel) fixa `FontFamily`, `FontSize` e `Foreground`; num ícone, sem isso, sai uma fila de quadrados azuis. O "i" não
+  troca o cursor.
 - **Navegação:** entre a principal e as de dentro, o deslize de sempre. A altura não muda na troca.
-- **Já seguem:** Prévia de Dispositivos e Brilho e Tela. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
+- **Já seguem:** Prévia de Dispositivos, Brilho e Tela e Desligar PC. Um painel da direita mais antigo passa para este padrão quando for mexido, inteiro de uma vez.
 
 ## Painéis da barra de tarefas: tokens visuais únicos
 
@@ -368,7 +412,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **sete** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB e o Utilo Record).
+  mexer nelas compila as **oito** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB, o Utilo Synth e o Utilo Record).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -505,6 +549,14 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Botão Instalar** (`OpenRgbInstaller`): baixa a versão oficial fixa do OpenRGB, o PawnIO (só se faltar) e o Visual C++ da Microsoft (só se faltar; o `.msi` não o traz). Baixa e confere **tudo antes** de rodar o
   primeiro: SHA-256 fixo ou assinatura da Microsoft (`PacoteBaixado`, em Shared, o mesmo do `CaboVirtual`), com o arquivo travado. Só no clique, um pedido do Windows por programa. Sem o PawnIO as outras luzes
   funcionam. Subiu a versão do OpenRGB: troque endereço, espelho e SHA-256 juntos e confira os nomes dos recursos do `.msi`.
+- **Memória RAM sem pedir de novo** (`src/Utilo/OpenRgbAdmin.cs`): só um programa de administrador fala com ela. "Ativar memória RAM" cria, com **um** pedido do Windows, uma tarefa do Agendador com privilégio alto
+  (`HighestAvailable`) que abre o OpenRGB e mais nada; depois o Utilo comum só manda a tarefa rodar (`OpenRgbApp.AbrirQuieto`), ao abrir com uma luz em uso ou com a janela. **O Utilo nunca roda elevado.** A tarefa
+  não pode servir de atalho para outro programa virar administrador: só aceita o `OpenRGB.exe` de Arquivos de Programas, usa as configurações de `C:\Program Files\Utilo\OpenRGB` (`--config`, porque ele carrega
+  plugins dessa pasta) e a conta não consegue mudá-la. Mudou a tarefa: suba `Versao`. O desinstalador apaga as duas coisas. A extensão pede por `Utilo.OpenRgbAdmin` (AppDomain); sem ele (Utilo antigo), vale o jeito de antes.
+- **O OpenRGB acha as peças aos poucos**, e a memória pode vir por último: o motor escuta por mais 45 s depois de ele abrir (`VemMaisPecas`), para nenhuma ficar sem a luz em uso.
+- **A memória que falta ao ligar o PC** (`RgbEffectEngine.BuscarRam`): mesmo como serviço do Windows (já administrador), o OpenRGB pode procurar antes de o barramento da memória responder, e não tenta de novo.
+  O motor pede outra procura sozinho aos 4, 8, 15 e 30 s, só onde a memória já apareceu (`Preferencias.ViuRam`) e com o OpenRGB alcançando a memória; onde ela nunca apareceu, uma vez só na vida, porque cada
+  procura apaga as luzes por um instante. Achou: a luz em uso é mandada de novo, sem gravar na peça.
 - **Janela** (`UtiloRgbWindow`): a do Utilo Faixas (66 % por 75 %, Mica, sem redimensionar). **Uma** barra só em cima: engrenagem e Tutorial | ícone e nome no centro da janela | Fixar, Soltar, Minimizar e Fechar, com 2 px entre eles. Sem
   Maximizar e sem Modo avançado. A escala do conteúdo é a de `UtiloRgbView.Ajustar` (mínimo de 1060 x 690).
 - **Início** (`HomePage`, `PresetCard`): os dez cartões fecham a grade em quatro linhas (2, 3, 3 e 2), largos e baixos, com 8 px entre eles. Clicar aplica; o contorno azul e "Em uso" dizem qual está nas luzes. O texto
@@ -583,6 +635,106 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Ícone:** com o mouse em cima, no menu rápido, o ponto vermelho pulsa com um brilho leve e a lente cresce um pouco (`PontoNoIcone`, no Utilo); ao sair, assenta, e nenhuma animação fica ligada. Conta com a ordem das camadas do catálogo.
 - **Barra de tarefas:** identidade `Utilo.Record`, `--open-utilo-record` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js record src/Addons/UtiloRecord/Assets/utilo-record.ico`.
 
+**Utilo Synth** (`src/Addons/Synth`, `Utilo.Synth.dll`, id `synth`): teclado MIDI com um piano que já vem pronto, SoundFont, plugins VST3 e gravador. Separado do Utilo Sound: usa por link as peças de tela dele, a
+`NoticeBar` do Faixas e a `InspectorDrawer` do Docs, nunca o motor de som de lá.
+- **Janela** (`UtiloSynthWindow`): 60 % da largura e 75 % da altura da área de trabalho (a mesma do Utilo Sound), centralizada acima da barra, Mica, sem redimensionar. A escala é a de `UtiloSynthView.Ajustar` (mínimo de 1040 x 696). Nasce no Modo
+  Simples e lembra a última escolha. Nos cartões (`Card`), 12 px da borda ao conteúdo e entre um assunto e outro, 8 px entre as peças do mesmo assunto; o Toque fica em cima do Gravar e tocar, na coluna da direita. O **Modo avançado** acrescenta o cartão Instrumento, o Toque (força, pedal e transposição) e o Bloco de som. No Simples toca sempre o piano do Utilo; o que foi escolhido no avançado fica guardado.
+- **Entrada e saída só MIDI** (`MidiInputService`, `MidiOutputService`, `MidiNative`): as listas vêm do WinMM (`midiInGetDevCaps`, `midiOutGetDevCaps`), que não conhece microfone; o sintetizador do Windows fica de fora. Nunca liste aparelho de som ali. Quem entra ou sai chega pelo `WM_DEVICECHANGE` da janela
+  (300 ms, e de novo 1,2 s depois, porque o driver demora). Sem escolha, vale o primeiro teclado; o escolhido que saiu volta sozinho. O aviso do driver só põe a nota numa fila: nada de WPF, disco ou memória nova nele.
+- **Quem é o teclado** (`DeviceIdentity.cs`): a chave guardada nunca é o número da porta do WinMM. Do endereço dela (`DRV_QUERYDEVICEINTERFACE`, o mesmo texto do `DeviceInformation.Id`) o Utilo sobe até o aparelho USB: com número de
+  série, `VID&PID\série`, que vale em qualquer porta USB; sem ele (o número que o Windows inventa tem `&`), modelo e porta, e o apelido só passa para outra porta quando não há dúvida. Um projeto do Windows Runtime daria o mesmo
+  texto e somaria 25 MB. O apelido (`Apelidos`) aparece sempre com o nome de fábrica junto: "Meu Yamaha — Digital Piano-1".
+- **Entrada (MIDI) e Saída MIDI** (`DeviceCards.cs`): o estado ("Pronto para tocar • Pedal ativo") fica na linha do título, à direita, ao lado da bolinha; nunca embaixo da lista. A Saída MIDI tem o mesmo cabeçalho e, ao lado
+  da lista, o botão **Mudo** (`PianoMudo`). Mudo é na porta (`PortaAberta.Muda`), por onde passam a tela e o Reprodutor: ao ligar, vão CC 64 = 0, o soltar de cada nota que saiu daqui e o CC 123 (soltar todas), em cada canal
+  usado; depois **nada** sai, e o piano continua escolhido e com a porta aberta.
+- **Som** (`AudioLine.cs`): WASAPI compartilhado, por evento, na linha "Pro Audio". Com "Baixa latência", o `IAudioClient3` pede o período mais perto do bloco; se o driver não deixa, o modo comum de 10 ms (quase todo driver só
+  aceita isso, também com o bloco em 32). Bluetooth usa sempre o comum, com mais reserva. Faltou som três vezes seguidas: a reserva cresce sozinha. Nessa linha nada é criado, nada espera a interface e nada vai ao disco. (O
+  bloco curto é só da **saída**: o microfone do Sound continua sem ele.)
+- **Saída exclusiva** (só no Modo avançado, desligada de fábrica; cala os outros programas): de 32 a 512. **Quem dá o ritmo é o relógio do Utilo** (`PeloRelogio`, `CreateWaitableTimerEx` de alta resolução, a cada 1 ms), nunca o
+  aviso do driver. Motivo, medido no PC do Kevin: a saída que ele usa (um cabo virtual) só avisa a cada 5 ou 10 ms, seja qual for o bloco pedido; no modo por avisos, abaixo de 480 quadros chegava só metade deles, e o aparelho
+  repetia o pedaço antigo. Era o picote e a nota "tocada três vezes": as notas nunca foram mandadas de novo, quem se repetia era o som. Uma reserva curta (o bloco e mais 3,3 ms) é reposta em blocos inteiros, e cada bloco tira da
+  fila, uma vez só, as teclas que chegaram. Reserva que acabou cresce 1 ms; aparelho que se perdeu depois de um engasgo recomeça na mesma ligação.
+  - Se o aparelho não aceitar o relógio, vale o modo por avisos, com o alinhamento do driver (`AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED`), e aí `OutputCard.Limitar` apaga só os tamanhos abaixo do mínimo dele (`MenorBloco`) e o "i"
+    explica. Recusada de vez (o Windows não deixa, ou outro programa a usa), volta ao comum e a tela diz por quê.
+  - **Cabo virtual: o Utilo toca direto no aparelho de verdade** (`OutputDevices.PorTras`, `EstadoDoSom.Direto`). O cabo prende de 75 a 80 ms por dentro, seja qual for o bloco (medido no PC do Kevin: 512 por avisos,
+    68 a 78 ms; 32 pelo relógio, 90 a 98). Da tecla ao fim da fila do Windows, com o Utilo Sound no meio: 172 ms pelo cabo, 55 ms direto. Era por isso que 32 parecia mais lento que 512, e nenhum bloco menor resolve. Quem sabe qual é o aparelho são as saídas do Utilo Sound que levam o som do PC, lidas do `config.json` dele
+    (só leitura). Vale quando a saída é a padrão do Windows ou com a Saída exclusiva; quem escolheu o cabo na lista, sem exclusiva, toca nele. Se o aparelho não abrir, volta ao cabo. A tela nunca fala do Utilo Sound. A caixa Bluetooth ainda soma o atraso do rádio (100 a 250 ms), que nenhum programa mede nem tira: o estado diz "+ Bluetooth".
+  - No modo comum, o bloco é escrito o mais tarde que dá dentro do período do Windows: as teclas que chegam no meio ainda entram nele. A explicação da Saída exclusiva fica só no "i", ao lado do nome. Mexeu nesta linha: meça de novo
+    num cabo virtual e numa saída de verdade, contando as falhas, as emendas do som e as notas mandadas e recebidas. O Wine não tem modo exclusivo.
+- **Abrir, trocar e fechar** é sempre na `Serie` do `SynthEngine` (uma linha de fundo, um passo de cada vez). A interface diz o que quer e lê o `EstadoDoSom`, que nunca muda depois de criado.
+- **Piano** (`Assets/utilo-piano.sf2`, 12 MB, no pacote da extensão): sai do FluidR3 (MIT) por `tools/piano/enxugar.py`, com sete timbres; quem toca é o MeltySynth (MIT). Biblioteca grande nunca entra no pacote nem no instalador.
+- **Plugins** (`Vst/`, em C++; `VstVoice`, `Vst3HostService`): rodam no `Utilo.Synth.Vst.exe`, nunca no processo do Utilo. Som e notas passam por memória dividida e dois eventos. Travou ou caiu: volta o piano, com aviso, e
+  o Utilo continua. A procura roda em outro processo, só nas pastas VST3 padrão (e na que a pessoa acrescentar), e o resultado fica guardado. O `.exe` não vai para o Git: sai de `terceiros/vst3/construir.sh`, que o `build.sh` chama. Só os
+  cabeçalhos `pluginterfaces` (MIT) são da Steinberg.
+- **Plugin ou som que não aparece na lista** nunca é pulado calado: o motivo fica no registro ("vst: ficou de fora: …", "splice: … de fora: …") e, no plugin, na própria lista ("Ficaram de fora"). Procurar de novo joga fora a lista guardada
+  e lê tudo do disco: as pastas VST3 do sistema (também a de 32 bits), a da pessoa e `VST3_PATH`. Som do Splice: um `.zpreset` sem o `.zmulti` de mesmo nome também vale (os da Spitfire terminam em `_Pedal_Down` e `_Pedal_Up`).
+- **Som e instrumento do Splice são nomes diferentes** (`PluginSounds.PatchesDe`, `ComOutroSom`): o `a_name` do estado é o **instrumento** (`.zmulti`), não o som (`.zpreset`), e maiúsculas contam. `LABS_STRINGS_LONG`
+  toca `LABS_Strings_Long_Ensemble`; pedido pelo nome do som, o Splice aceita, mostra o nome e fica **mudo**. Sinal de mudo: o estado volta sem `i_dynamics` e `i_reverb`. Um piano com par `_Pedal_Up` e `_Pedal_Down` são dois
+  `<ARTIC>` com `t_type` 4 (CC), `t_cc` 64, e só o primeiro com `a_active` 2 (medido: com os dois ativos eles tocam juntos).
+- **Moldes** (`LayerRack.Aprender`, `<classe>-<som>.molde`): há instrumentos cujo nome por dentro o arquivo não revela (Intimate Grand Piano, Expressive Strings; 2.296 nomes tentados). A linha pede "Escolha este som uma vez na
+  janela do plugin"; escolhido, o estado do plugin fica guardado e daí em diante o som abre pela lista. "Aparece na lista" ou "em uso" não prova que toca: meça o nível.
+- **O som em uso no plugin** (`Vst/Sons.cpp`, `PluginSounds.cs`): a lista de programas do VST3, quando há. O Splice não tem uma, mas o estado que ele entrega a qualquer programa traz em XML o nome do som, a dinâmica e a
+  reverberação, e trocar o nome ali troca o som. A biblioteca é lida só pelos **nomes** dos arquivos, nas pastas do `INSTRUMENT.locations`: o conteúdo é cifrado e nunca é aberto, e os arquivos de acesso dele nunca são tocados.
+  Nos sons que têm o controle `Dynamics`, os números desse estado **não** são os dos controles: nunca os mostre como valor de Dinâmica ou Reverberação (era o "0.00" parado na tela).
+  Formato que mudou ou plugin que não conta nada: a tela mostra só o nome do plugin, sem erro. O ícone de abrir a tela (`PluginWindowButton`) segue o que o programa do plugin diz (`janela 1`, `janela 0`), nunca o clique.
+- **Vários timbres** (`SoundLayers.cs`, `LayerRack.cs`, `InstrumentCard.cs`): até `MaximoDeSons` tocam juntos com a mesma tecla. O `Conjunto` lê uma lista que nunca muda, e entrar ou sair troca a lista inteira, com rampa de 10 ms. Cada
+  plugin é um programa à parte: todos são avisados primeiro e só depois o som de cada um é esperado. Cada timbre tem o próprio arquivo de estado (`Instrumento.Estado`): dois sons do mesmo plugin não se misturam. A lista "Som" marca e
+  desmarca; embaixo dela, o lápis escolhe qual timbre os botões mudam (`Preferencias.Editando`) e a lixeira só tira. As três abas dizem de onde vem a lista, sem mudar o que toca. Um timbre que falha não cala os outros.
+- **Mudo de cada timbre** (`Instrumento.Mudo`, `Voz.Mudo`, `LayerRack.Calar`): o alto-falante na linha cala só aquele timbre, em 10 ms, sem tirá-lo da lista nem mexer nos botões dele. Ele continua recebendo as notas e o pedal, então
+  volta no ponto certo. Fica guardado, e vale também no vídeo tutorial.
+- **Botões do som** (`SoundKnobs.cs`, com o `DialBase` e o `CircleDialControl` do Sound): Dinâmica, Reverberação e Ganho em círculos, com o valor dentro e o nome 8 px embaixo, girados em volta do centro como os dials grandes do Sound (`EmVolta`, `DialBase.GirarEmVolta`); Panorama e Afinação empilhados à direita. Ficam em cima do Som.
+  O que o plugin tem é dele; o que não tem é do Utilo (`Voz`), nunca os dois juntos. O cartão é dividido ao meio: na metade esquerda, quatro círculos de 72 px em duas linhas (Dinâmica e Reverberação; Ganho e Pedal ativo);
+  na direita, Panorama ao lado da linha de cima e Afinação ao lado da de baixo. Nunca embaixo dos círculos. A roda do mouse gira o círculo e não passa adiante.
+- **Pedal ativo** (`Instrumento.Pedal`, `Voz.Passar`): de 0,5 a 8 s, ou Ilimitado, um por timbre. Com tempo, o instrumento (plugin ou `.sf2`) **nunca** vê o CC 64: a `Voz` segura o soltar de cada nota com a própria contagem, feita em
+  amostras na linha do som, e manda um soltar comum quando ela acaba, então a nota morre no ritmo do instrumento, nunca cortada. Ilimitado manda o pedal como veio. Não dependa de um controle do plugin para isso.
+  - **O tempo é de cada timbre:** mudar o de um som no mudo, ou de um que morre sozinho antes, não se ouve se outro continua em Ilimitado (foi o "não muda nada" de jan/2027: 3,0 s no Pizzicato calado, com o piano em Ilimitado). Por isso calar o
+    timbre em edição passa os botões para um que toca, e a mudança diferente da dos outros mostra um recado com "Usar em todos".
+  - **Pedal desconhecido** (`Tocador.SemNoticia`): piano ligado com o pé no pedal nunca avisa. Com um tempo escolhido e o modo "Do teclado", a contagem vale assim mesmo, até o primeiro aviso. Em Ilimitado nada é inventado. O som do alto-falante do próprio piano não passa por aqui.
+- **Níveis de força** (`NiveisDeForca`, o botão ao lado de "Força das teclas"): três pontos (Baixa 32, Média 64, Alta 104) em % da força máxima, ligados por retas, depois da curva escolhida. De fábrica 11, 47 e 85, porque o teclado do Kevin
+  quase nunca manda menos de 40. Nulo na configuração é o de fábrica. O piso de volume de um som do Splice é do próprio som (Soft Piano: 27 dB entre a força 1 e a 127, e só 10 com a Dinâmica em 50 %): nunca o force baixando o ganho.
+- **SoundFont aberto** (`NomesDoSf2.Guardar`): copiado para `%AppData%\Utilo\Synth\SoundFonts`, e o Utilo usa a cópia. O mesmo conteúdo (tamanho e SHA-256) nunca entra duas vezes, e o original nunca é mexido.
+- **Som com problema:** o "i" laranja na linha do timbre de plugin traz o passo a passo de reinstalar, e o botão de recarregar tenta de novo todos os que falharam.
+- **Vão entre ícones vizinhos** (`Card.Vao`): 2 px em todo lugar, o mesmo de Minimizar e Fechar: engrenagem e Modo avançado, Tutorial e Fixar, os dois botões ao lado da lista de plugins e os três da linha de um timbre. Ícone solto ao lado de um rótulo
+  (Força das teclas, tocar do editor) usa `BotaoDeIcone` (`SoundTheme.xaml`), que tem fundo parado. Tocar e pausar são vetores (`Icone.TocarOuPausar`), nunca glifo num `BotaoLargo`: a margem dele corta o desenho.
+- **Controles do plugin** (`Plugin::LerProgramas`, `LayerRack.Ligar`): os parâmetros de tocar que o plugin mostra pelo nome (`IEditController`) ligam-se aos botões do som. Valem nos dois
+  sentidos: arrastar faz `setParamNormalized` e põe o valor na fila do próximo `process`; o que o plugin muda (na janela dele, por exemplo) volta pelo relógio de 50 ms (`ContarValores`). No Splice, a roda e o pedal de expressão do teclado mudam o som sem mexer no controle: a barra fica onde estava. Dois cliques: valor de
+  fábrica do plugin. A lista muda com o som (`kParamTitlesChanged`): o Splice só dá nome aos controles que aquele som tem, e barra sem função nunca aparece. Ordem para o plugin sai sempre de uma linha de fundo (`VstVoice`).
+  - **Som antigo do Splice (LABS, como o Soft Piano):** ele não mostra a dinâmica, e o controle da reverberação que mostra **não muda o som** (medido). Quem muda são os ajustes `i_dynamics` e `i_reverb` do estado (`ComAjuste`, `Plugin::PorAjustes`),
+    só quando o som não tem o controle `Dynamics`. Guardar o estado leva uns 6 ms e cala o que está soando: espera a mão parar (120 ms) e as teclas subirem (no máximo 0,6 s), e devolve o pedal. Nunca o faça a cada passo da barra.
+- **Splice INSTRUMENT e LABS:** nunca baixar, copiar ou empacotar. O Utilo só abre a página oficial (`Externo`) e carrega o `.vst3` que a pessoa instalou. O mesmo vale para os drivers da Yamaha, Casio, Roland e Korg.
+- **Teclas da tela no piano** (`LivePiano.cs`): `SynthEngine.Tocar` é só da tela e toca no PC e na Saída MIDI; o que chega do teclado entra por `Receber` e **nunca** é mandado de volta. Assim não há eco, e o que um piano
+  repetir em até 300 ms é ignorado (`Eco`). O pedal só vai para o piano junto de uma nota da tela. Ao fechar, solta as notas uma a uma: nada de `midiOutReset`, que cortaria a sustentação do próprio piano.
+- **Pedal** (CC 64; `Playing.cs`): três estados, apertado, solto e **desconhecido**. O piano só avisa quando o pedal se mexe: ligado com o pé nele, fica sustentando sozinho, invertido, e o PC não tem como saber. Por isso existe
+  `ModoDoPedal.JaAtivo` ("Já ativo"), e o primeiro aviso ao contrário mostra um recado que oferece a troca. A gravação nasce com o pedal que já vale, e trocar de saída ou de instrumento o devolve.
+- **Gravador** (`MidiRecorderService`): grava depois do pedal, com a cauda inteira das notas, e o fim some em 60 ms. As mensagens guardam a hora em que chegaram, não a do bloco, e a ordem no mesmo instante é mantida. Fechando,
+  o pedal volta a zero.
+- **Arquivos da gravação:** o que sai do instrumento vai para um anel e outra linha grava o WAV; as notas saem num `.mid` ao lado. Tudo em `%LocalAppData%\Utilo\Synth\Gravacoes`. O MP3 é o do Windows
+  (Media Foundation), só ao salvar. Apagar manda para a Lixeira.
+- **Reprodutor** (`MidiPlayer`, `MidiFile.Abrir`, `PlayerPage`): toca .mid no instrumento, no piano (saída MIDI) ou nos dois, numa linha própria que manda cada nota na hora. A bateria (canal 10) e as trocas de timbre não são
+  mandadas. Pausar, pular, parar e fechar soltam as notas e o pedal. A porta do piano é a mesma das teclas da tela (`MidiOutputService.Dividir`). O que vem do arquivo entra por outra fila (`_doArquivo`), sem passar pela força, pelo pedal e pela transposição.
+- **Vídeo tutorial** (terceira aba de Gravar e tocar; `LessonPage`, `LessonVideo`): cria um .mp4 de 1920 x 1080, 60 quadros, de uma gravação ou de qualquer .mid. Não é o Tutorial do app.
+  - **Mãos escolhidas** (`HandEditor`, `HandOverrides`): "Editar mãos (Cores)" abre as notas caindo, sem a partitura. Três ferramentas: Selecionar, Alternar (troca a mão) e Adicionar (o clique numa tecla do piano cria uma nota de 1 s em cima dela; de novo, empilha). A nota é o número dela na ordem em que são tocadas; só o que difere do automático é guardado, em
+    `%AppData%\Utilo\Synth\maos`, preso ao conteúdo do .mid (SHA-256). Prévia, editor e vídeo leem a música por um lugar só, `LessonVideo.Ler`: nunca leia por fora dele, senão as mãos somem do .mp4.
+  - **Nunca duas notas da mesma tecla uma por cima da outra** (`Licao.Livre`, 20 ms de respiro): vale ao criar, mover, esticar e voltar ao original. Lugar novo para nota sai sempre dali.
+  - **Posição e tela são duas coisas:** `_s` é onde a música está; `_olho` e `_alvo`, o que se vê. A roda só mexe na tela (também com uma nota na mão), e Tocar volta para `_s`.
+  - **Cartão da nota** (`NoteCard`): mão, tempo e força, com o original ao lado e a volta só daquela parte, e o Excluir. Na beirada oposta à da nota, a 8 px. **Notas mudadas** (`ChangesPanel`): o antes e o depois de cada uma e o × que a desfaz.
+  - **Velocidade** (`Edicoes.Velocidade`, `Musica.NaVelocidade`): vale no editor e no vídeo, som e imagem. Só as da lista, que dão pontos inteiros por quadro. Um segundo da música tem sempre 240 pontos de altura.
+  - **Perguntas** (`Question`): Restaurar sempre, Voltar com algo a perder e Aplicar e voltar, que fica apagado sem mudança (`BotaoDeAplicar`).
+  - **Notas excluídas, movidas, encurtadas, estendidas, criadas e com outra força** (`Edicoes`, no mesmo arquivo das mãos): o .mid nunca muda. `Licao.Soar` refaz as mensagens sem as excluídas, com as criadas e com os tempos e as forças novos, e é dela que saem o som do editor e o do vídeo; a partitura e as
+    notas caindo usam as mesmas notas. O soltar de uma nota encurtada leva a marca `Mensagem.DeVez`: ela acaba também com o pedal apertado. Só no editor, o cinza mostra o tamanho original e a linha azul tracejada, onde a nota acabava.
+  - **Som do editor** (`SynthEngine.AbrirAParte`): os escolhidos em Sons, num conjunto à parte, aberto com o editor e fechado com ele. Os timbres da tela não são trocados nem mudados, e a música do editor nunca passa por eles.
+  - **Sem partitura** (`Preferencias.VideoComPartitura`, `LessonRenderer` com `partitura: false`): as notas nascem na beirada de cima, e a espera do começo (`Antes`) cresce junto.
+  - **Música** (`Lesson.cs`): mãos por pista ou canal (a mais aguda é a direita) e, sem isso, divididas no dó central; tom do arquivo ou o que mais combina com as notas. O que foi gravado aqui não tem andamento de verdade: `Pulsacao` acha os
+    tempos pelas notas. A partitura (`LessonScore`) é simplificada: semicolcheias e tercinas, uma voz por mão. Os sinais vêm da Bravura (`MusicGlyphs.cs`, gerado por `tools/synth/glifos.py`), nunca de uma fonte instalada.
+  - **Quadros** (`LessonRenderer`): peças desenhadas uma vez e juntadas em cada quadro, que só depende do número dele. As notas andam 4 px inteiros por quadro, senão a queda treme. Fundo cinza quase preto (`#202327`), nunca `#000000` nem
+    Mica: as teclas pretas têm de aparecer. Azul é a mão direita e laranja a esquerda.
+  - **Som** (`LessonSound`): os mesmos sintetizadores, fora do tempo real, abertos à parte (`LayerRack.Avulso`, com uma cópia do estado do plugin). O que está tocando não é mexido.
+  - **Arquivo** (`VideoFile`): H.264 e AAC pela Media Foundation do Windows, direto pela tabela COM; a placa codifica e, se recusar, o processador. Nada de FFmpeg no pacote. Sai num `.criando.mp4` que só toma o nome certo no fim.
+- **Dorme de verdade:** escondida ou fechada e sem gravar nem tocar música, solta teclado, saída e programa de plugin. Gravando, tocando ou criando um vídeo, continua até parar. Está em `Dormentes`.
+- **Tutorial:** guia ilustrado em vetores dentro da janela (`Guide.cs`, `GuideScenes.cs`), não um vídeo. O do Splice usa a mesma peça.
+- **Barra de tarefas:** identidade `Utilo.Synth`, `--open-utilo-synth` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js synth src/Addons/Synth/Assets/utilo-synth.ico`, copiado para
+  `%LocalAppData%\Utilo\assets\utilo-synth.ico`.
+
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
@@ -600,6 +752,17 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
   (`Config.Acertar`). Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
 - **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
 
+**Desligar PC** (`src/Addons/DesligarPC`, `Utilo.DesligarPC.dll`, id `desligar`): desliga o PC em dias da semana, pela escala de trabalho ou num timer. É um painel da direita, nas cores do escuro (quem converte é o `AddonTheme`).
+- **Contas** (`Agenda.cs`, sem relógio nem tela): na escala por **horas**, o turno k começa em data + Início do turno + k x (trabalho + descanso), e o PC desliga sempre à mesma distância do começo. Por **dias**, desliga
+  em cada dia de trabalho do ciclo; "Desligar às" antes do Início do turno vale para o dia seguinte. De 1 a 720 horas ou de 1 a 30 dias, nunca zero. Mexeu aqui: confira contra a conta feita por força bruta.
+- **Timer:** no máximo 30 dias exatos (`Agenda.Limitar`): com 30 em Dias, o resto vira zero e trava. Andando, guarda o instante em UTC; pausado, o que falta.
+- **Um relógio só** (`Vigia.cs`), marcado para o próximo aviso e refeito ao voltar da suspensão ou mudar a hora. Sem nada agendado, nem ele existe. Horário perdido há mais de 1 minuto não vale: ligar o PC de manhã
+  nunca o desliga pelo horário da noite. O que já foi tratado fica em `Config.Resolvido`, gravado **antes** de desligar.
+- **Aviso** (`Aviso.cs`): 60 s antes, no canto de baixo, sem tomar o foco e sem sombra, com Adiar 10 min e Cancelar. PC que dormiu no meio do minuto refaz a conta em vez de desligar.
+- **Desligar** (`Desligamento.cs`): `shutdown.exe /s /t 0` pelo caminho inteiro do System32, fora da linha da interface. O `/f` só com "Fechar programas que impedirem", que nasce desligada.
+- **Editor** (`PaginaDoPerfil.cs`): tudo num rascunho; o perfil só muda no Salvar. **Ícones** (`Desenhos.cs`): 56, em vetor (Lucide, licença em `LICENCAS.txt`), nunca glifo de fonte. **Cores** (`Paleta.cs`): 9 prontas e a livre.
+- **Não** entra em `Dormentes`: os horários valem com o painel fechado.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
@@ -611,7 +774,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Record) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Record) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
@@ -645,7 +808,7 @@ Todo painel, janela e aviso de extensão mostra no cabeçalho **o mesmo desenho*
 - **Atrás da barra, sempre:** descendo, o painel fica logo atrás dela mesmo quando o Windows a tirou da faixa das "sempre por cima" (`PanelWindow.AtrasDaBarra`; gravação de tela ou programa em tela cheia).
   Nunca `HWND_TOPMOST` ao fechar, nunca `Topmost = true; Topmost = false` para vir à frente: isso passa por cima da barra por um quadro. Use `RenderKit.Frente(hwnd)`.
 - **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
-- **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
+- **`BitmapCache` só durante a animação de abrir ou trocar de página**, nunca para rolar, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
   página antiga depois de refeita (cliques em controles invisíveis).
 - Não arranque da tela o controle que está disparando o próprio evento (interruptor que refaz a página): refaça a página
   com `Dispatcher.BeginInvoke` depois do clique.
@@ -666,7 +829,7 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **`--background`** (e os antigos `--tray`, `--minimized`): sobe só na bandeja. Nenhuma tela, vídeo ou miniatura é criada.
 - **Ordem do `RunResident`:** avisos de instância única, `CreateTray`, atalhos globais, tema; só então as extensões (`AddonHost.SubirAsync`), uma por vez e em prioridade `Background`: primeiro as `DoTeclado`, as outras
   quando a barra de tarefas existe. Memória, atualizações e catálogo ficam para 45 s depois. O registro diz "bandeja e atalhos prontos em X ms" e "extensões no ar em X ms".
-- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
+- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, Synth, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
 - **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
 - **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
 
@@ -676,6 +839,7 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **Aviso:** cartão do próprio Utilo no canto de baixo, à direita, nunca a notificação do Windows. Sem som, sem tomar o foco, 8 px por dentro, sem sombra, e troca de tema aberto.
 - **Nunca em cima de tela cheia:** `TelaCheia.Livre()` (o estado do Windows por `SHQueryUserNotificationState` e as janelas que cobrem a tela principal). Janela maximizada comum não conta. Com um jogo aberto o
   aviso espera; se um abre depois, ele some na hora e volta quando terminar. Aviso novo que aparece por conta própria passa por ela.
+  Só o cartão do Desligar PC aparece também por cima dela: sem ele, o PC desligaria no meio de um jogo sem ninguém saber.
 - **Atualizar agora:** baixa com andamento, confere e abre o instalador. **Instalar depois:** baixa e confere em silêncio; o aviso daquela versão só volta um dia depois, e o "Atualizar agora" das Configurações
   vai direto para o instalador.
 - **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
@@ -688,6 +852,7 @@ transferência): pílula → lista curta (Todos os dias, Hoje, Ontem, Anteontem,
 que desliza para um calendário do mês no estilo do Windows 11 (dias com registro com pontinho, hoje com anel azul,
 escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros). Período `[De, Ate)`. A tela só reage a
 `Mudou` e consulta **fora da linha da interface** (`Task.Run` + `CancellationToken`, a consulta nova cancela a velha).
+Tela que só precisa **escolher um dia** usa o mesmo calendário sozinho, o `CalendarioDoMes` (com `futuro: true` quando o dia pode ser depois de hoje).
 
 ## Rotina obrigatória ao criar ou mexer numa extensão
 
@@ -725,7 +890,7 @@ escolhido em azul, hover animado, roda do mouse troca o mês, sem dias futuros).
   `IsHitTestVisible=false` preso.
 - Lista suspensa travando → `DropShadowEffect` em popup transparente, consulta na linha da interface, lista sem virtualizar.
 - Lista virtualizada com todas as linhas vivas → `ScrollViewer.SetCanContentScroll(lista, true)` tem de vir no construtor da tela. Ligado no `Loaded`, quem já
-  tinha itens criava todos (800 linhas em vez de 12). A `SmoothWheel` não guarda imagem dessas listas: ela mudaria inteira a cada quadro.
+  tinha itens criava todos (800 linhas em vez de 12).
 - Rolagem aos trancos numa lista com ícones → `Popup` com `AllowsTransparency`: a cada quadro o WPF copia a lista inteira da placa para a
   memória. Use popup opaco revelado por `RenderKit.Revelar`, ícones em `Linear` e nunca refaça a lista no meio da rolagem.
 - Efeito do Clima por cima de painéis → toda janela flutuante (ferramenta/popup sem título, sempre por cima) de qualquer
@@ -817,7 +982,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 | Tem Tutorial | Não tem, de propósito |
 |---|---|
-| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB, Utilo Record | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB, Utilo Record e Utilo Synth (este com um guia ilustrado, sem vídeo) | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
 
 - **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
   mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.
