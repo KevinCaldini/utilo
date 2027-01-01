@@ -59,7 +59,7 @@
         </Setter>
     </Style>
 
-    <!-- "Modo avançado", no cabeçalho: ícone, nome e chave num botão só, no fundo do botão Gravador -->
+    <!-- "Modo avançado", no cabeçalho: ícone, nome e chave no fundo do botão Gravador. Só a chave recebe o mouse: clicar no nome não liga nada -->
     <Style x:Key="ChaveDeModo" TargetType="CheckBox">
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Focusable" Value="False"/>
@@ -70,21 +70,23 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
-                        <StackPanel Orientation="Horizontal" Margin="10,0,8,0">
-                            <TextBlock Text="&#xF0E2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ContentPresenter VerticalAlignment="Center"/>
-                            <Grid Width="36" Height="18" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Grid>
+                        <Border IsHitTestVisible="False" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1"/>
+                        <StackPanel Orientation="Horizontal" Margin="11,1,9,1">
+                            <TextBlock IsHitTestVisible="False" Text="&#xF0E2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ContentPresenter IsHitTestVisible="False" VerticalAlignment="Center"/>
+                            <Grid Width="36" Height="18" Background="Transparent" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <u:HoverBorder x:Name="Track" CornerRadius="9" Background="Transparent" BorderBrush="{DynamicResource Utilo.Borda.Controle}" BorderThickness="1"/>
                                 <Ellipse x:Name="Knob" Width="10" Height="10" Fill="#CFCFCF" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0">
                                     <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
                                 </Ellipse>
                             </Grid>
                         </StackPanel>
-                    </u:HoverBorder>
+                    </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Width" Value="12"/><Setter TargetName="Knob" Property="Height" Value="12"/><Setter TargetName="Knob" Property="Margin" Value="3,0,0,0"/>
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="#4CC2FF"/>
                             <Setter TargetName="Track" Property="BorderBrush" Value="#4CC2FF"/>
@@ -323,6 +325,30 @@
         </Setter>
     </Style>
 
+    <!-- mudo: ligado, o ícone e o fundo ficam num vermelho suave, para não passar por esquecido -->
+    <Style x:Key="ChaveMudo" TargetType="ToggleButton" BasedOn="{StaticResource ChaveIcone}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <u:HoverBorder x:Name="Bd" Background="Transparent" CornerRadius="8">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/>
+                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#5A5A5A"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#26FF99A4"/>
+                            <Setter Property="Foreground" Value="#FF99A4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- "Soltar em uma janela": solta, o fundo fica num azul claro translúcido, na mesma forma do hover -->
     <Style x:Key="ChaveJanela" TargetType="ToggleButton" BasedOn="{StaticResource ChaveIcone}">
         <Setter Property="Template">
@@ -367,6 +393,29 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0AFFFFFF"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#5A5A5A"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- só um ícone, com o fundo dos botões secundários também parado. O desenho ocupa o botão inteiro: não há folga que o corte -->
+    <Style x:Key="BotaoDeIcone" TargetType="Button">
+        <Setter Property="Foreground" Value="#E6E6E6"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

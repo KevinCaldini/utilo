@@ -36,7 +36,7 @@ namespace Utilo.Addons.Fotos
             _mais = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Mais, 13), "Adicionar moldura", MenuDeMais); _mais.Width = _mais.Height = 30; _mais.Margin = new Thickness(4, 0, 0, 0);
             var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 0); topo.Children.Add(Dicas.Molduras(new TextBlock { Text = "Molduras", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center })); topo.Children.Add(Kit.Em(_conta, 1)); topo.Children.Add(Kit.Em(Kit.Fila(_modo, _mais), 2));
             _nada = Peca.Fraco("Cada foto, cor, gradiente ou texto entra aqui como uma moldura."); _nada.TextAlignment = TextAlignment.Center; _nada.VerticalAlignment = VerticalAlignment.Center; _nada.Margin = new Thickness(24, 0, 24, 0); _nada.IsHitTestVisible = false;
-            _rola = Rolavel.De(_faixa); _rola.SizeChanged += (_, __) => Arrumar(false); SmoothWheel.SetNoCache(_rola, true); _rola.MouseLeftButtonUp += (_, e) => { if (!e.Handled && _arrasta == null) _m.Escolher(null); };
+            _rola = Rolavel.De(_faixa); _rola.SizeChanged += (_, __) => Arrumar(false); _rola.MouseLeftButtonUp += (_, e) => { if (!e.Handled && _arrasta == null) _m.Escolher(null); };
 
             _opacidade = new Regua("Opacidade", 0, 100, 100, v => _m.Mudar("opacidade", c => c with { Opacidade = Math.Round(v) / 100 }), Regua.Porcento);
             _mistura = Kit.Botao("Caixa", _nomeDaMistura, "Como ela se mistura com as de baixo", () => Suspensa.Abrir(_mistura, _mistura.ActualWidth, s => { foreach (var x in Enum.GetValues<Mistura>()) s.Item(Montar.Nome(x), _m.Camada?.Mistura == x, () => _m.Mudar(null, c => c with { Mistura = x })); }));

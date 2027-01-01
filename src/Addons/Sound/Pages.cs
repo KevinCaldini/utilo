@@ -75,8 +75,6 @@ namespace Utilo.Addons.Sound
         protected static ScrollViewer Rolagem(StackPanel conteudo)
         {
             conteudo.Margin = new Thickness(12, 0, AteABorda, 0);
-            // os medidores se mexem o tempo todo: a página não vira imagem durante a rolagem
-            SmoothWheel.SetNoCache(conteudo, true);
             return Kit.Estilo(new ScrollViewer { Content = conteudo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false }, "OverlayScroll");
         }
 

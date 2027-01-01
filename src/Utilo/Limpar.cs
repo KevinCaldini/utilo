@@ -40,6 +40,8 @@ namespace Utilo
             {
                 if (args.Length >= 2 && args[0] == "--resposta") return Atender(args[1]);
                 if (!elevado) return Agora();
+                // só um administrador vê a tarefa das outras contas e apaga a pasta protegida
+                try { OpenRgbAdmin.Desfazer(); } catch (Exception ex) { Shell.Log("OpenRGB como administrador: " + ex.Message); }
                 if (PeloExplorer() is int codigo) return codigo;
                 if (!ContaDaSessao())
                 {

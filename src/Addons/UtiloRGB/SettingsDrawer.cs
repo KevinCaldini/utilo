@@ -13,7 +13,8 @@ namespace Utilo.Addons.Rgb
         readonly UtiloRgbView _v;
         readonly PilulaDoEstado _estado = new();
         readonly TextBlock _pecas = Peca.Fraco(), _rapida = Peca.Fraco();
-        readonly CheckBox _inicio, _abrir;
+        readonly CheckBox _inicio, _abrir, _ram;
+        readonly FrameworkElement _linhaRam;
         readonly Button _programa, _energia;
 
         public SettingsDrawer(UtiloRgbView v) : base(esquerda: true)
@@ -26,11 +27,13 @@ namespace Utilo.Addons.Rgb
 
             _inicio = Peca.Interruptor("Abrir o Utilo com o Windows", false, s => { if (OpenRgbApp.PodeLigarInicio) OpenRgbApp.ComWindows = s; }, out var linha);
             _abrir = Peca.Interruptor("Abrir também o OpenRGB", false, s => { RgbProfileStorage.Valor.AbrirOpenRgb = s; RgbProfileStorage.Touch(); }, out var linha2);
+            _ram = Peca.Interruptor("Detectar a memória RAM automaticamente", false, _v.DetectarRam, out _linhaRam); _linhaRam.Margin = new Thickness(0, 8, 0, 0);
+            _linhaRam.ToolTip = Kit.Dica("Detectar a memória RAM automaticamente", "O Windows pede a sua permissão uma vez. Depois disso, o OpenRGB abre como administrador sem perguntar.");
             linha.Visibility = Peca.Se(OpenRgbApp.PodeLigarInicio);
             _rapida.Margin = new Thickness(0, 6, 0, 0);
             _energia = Peca.Botao("BotaoLargo", "Opções de energia", null, OpenRgbApp.AbrirEnergia); _energia.Margin = new Thickness(0, 10, 0, 0);
 
-            var p = Peca.Pagina(Peca.Aparencia(), Peca.Cartao(Peca.Titulo("OpenRGB"), _estado, _pecas, botoes), Peca.Cartao(Peca.Titulo("Início com o Windows"), linha, linha2, _rapida, _energia));
+            var p = Peca.Pagina(Peca.Aparencia(), Peca.Cartao(Peca.Titulo("OpenRGB"), _estado, _pecas, _linhaRam, botoes), Peca.Cartao(Peca.Titulo("Início com o Windows"), linha, linha2, _rapida, _energia));
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition());
             var topo = Topo("Configurações"); topo.Margin = new Thickness(16, 8, 8, 8);
             g.Children.Add(topo); g.Children.Add(Kit.Em(Peca.Rolagem(p), 0, 1));
@@ -47,8 +50,10 @@ namespace Utilo.Addons.Rgb
             _programa.Content = Kit.Meio(_v.Instalando != null ? "Instalando…" : prog?.Exe != null ? "Abrir o OpenRGB" : OpenRgbInstaller.Serve ? "Instalar o OpenRGB" : "Baixar o OpenRGB");
             _programa.IsEnabled = _v.Instalando == null && prog is not (null or { Aberto: true }) && !e.Pronto;
             _inicio.IsChecked = OpenRgbApp.ComWindows; _abrir.IsChecked = RgbProfileStorage.Valor.AbrirOpenRgb;
+            // como serviço do Windows ele já alcança a memória, e não há o que ligar
+            _linhaRam.Visibility = Peca.Se(OpenRgbApp.PodeAutorizar && prog is { Exe: not null, Servico: false }); _ram.IsChecked = prog?.Autorizado == true;
             bool? r = prog?.InicioRapido;
-            _rapida.Text = prog?.Servico == true ? "O OpenRGB já abre com o Windows, como serviço. " + Rapida(r) : Rapida(r);
+            _rapida.Text = prog?.Servico == true ? (prog.PawnIo ? "O OpenRGB já abre com o Windows, como serviço, e alcança a memória RAM sem pedir permissão. " : "O OpenRGB já abre com o Windows, como serviço. ") + Rapida(r) : Rapida(r);
             _energia.Visibility = Peca.Se(r != true);
         }
 

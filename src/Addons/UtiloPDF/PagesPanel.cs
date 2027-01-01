@@ -50,7 +50,6 @@ namespace Utilo.Addons.Pdf
             topo.Children.Add(new TextBlock { Text = "Páginas", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); topo.Children.Add(Kit.Em(_conta, 1)); topo.Children.Add(Kit.Em(Kit.Fila(_modo, mais), 2));
             _rola = Rolavel.De(_faixa); _rola.ScrollChanged += (_, __) => Realizar(false); _rola.SizeChanged += (_, __) => Realizar(false);
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition()); g.Children.Add(topo); g.Children.Add(Kit.Em(_rola, 0, 1)); Child = g;
-            SmoothWheel.SetNoCache(_rola, true);
 
             _m.Mudou += antes => { if (antes.Folhas != _m.Atual.Folhas || _ordem.Count != _m.Atual.Folhas.Length) Refazer(antes.Folhas.Length > 0); };
             _m.Escolheu += () => { foreach (var (id, c) in _vivas) c.Marcar(id == _m.Marcada, id == _m.FolhaId); if (_seguia != _m.FolhaId) { _seguia = _m.FolhaId; ParaVer(_ordem.IndexOf(_seguia ?? "")); } };

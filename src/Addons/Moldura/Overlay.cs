@@ -127,6 +127,7 @@ namespace Utilo.Addons.Moldura
         public static void Stop()
         {
             if (!_running) return;
+            TravaMouse.Parar(); // primeiro: nada do que vem depois pode deixar o mouse preso
             AppBars.RemoveAll();
             _running = false;
             AppDomain.CurrentDomain.SetData("Utilo.Moldura.Reafirmar", null);
@@ -190,6 +191,7 @@ namespace Utilo.Addons.Moldura
                 // Explorer reiniciando: sem a Área de Trabalho a moldura ficaria por cima dos programas; espera ela voltar
                 foreach (var m in _mons) foreach (var p in m.Pieces) p.Destroy();
                 _mons.Clear();
+                TravaMouse.Soltar();
                 _retry.Start();
                 return;
             }
@@ -225,6 +227,22 @@ namespace Utilo.Addons.Moldura
                 Layout(m, c);
             }
             CheckFullscreen();
+            TravaMouse.Aplicar(c.LockMouse && c.AnyEdge, AreasDaTrava);
+        }
+
+        /// <summary>Os monitores para a trava do mouse. Livre: a moldura não está à vista ali (tela cheia, ou uma janela
+        /// maximizada por cima da moldura que fica só na área de trabalho).</summary>
+        static List<TravaMouse.Area> AreasDaTrava()
+        {
+            var c = Settings.Current;
+            RECT? max = null;
+            if (!c.OverWindows)
+            {
+                var fg = GetAncestor(GetForegroundWindow(), 2 /*GA_ROOT*/);
+                if (fg != IntPtr.Zero && IsZoomed(fg) && GetWindowRect(fg, out var r)) max = r;
+            }
+            return _mons.Select(m => new TravaMouse.Area(m.Full, m.Work, c.Edges(m.Scale),
+                m.FullscreenHidden || m.Pieces.Count == 0 || (max is RECT x && Inside(m.Full, (x.Left + x.Right) / 2, (x.Top + x.Bottom) / 2)))).ToList();
         }
 
         static RECT Clip(RECT r, RECT m) => new()
@@ -604,7 +622,7 @@ namespace Utilo.Addons.Moldura
             if (!_running || _hooks.Count == 0) return;
             if (idObject != 0 || idChild != 0) return; // só a janela em si (não cursor, cursor de texto, barras...)
             if (ev == EVENT_OBJECT_LOCATIONCHANGE && GetAncestor(hwnd, 2 /*GA_ROOT*/) != hwnd) return;
-            if (ev == EVENT_SYSTEM_FOREGROUND) WatchForegroundMoves();
+            if (ev == EVENT_SYSTEM_FOREGROUND) { WatchForegroundMoves(); TravaMouse.Conferir(); } // o Windows solta o mouse a cada troca
             if (!_fs.IsEnabled) _fs.Start();
         }
 
@@ -679,6 +697,7 @@ namespace Utilo.Addons.Moldura
                 foreach (var p in m.Pieces) p.Place(_topmost, _owner, !fs);
             }
             CheckCorners();
+            TravaMouse.Conferir();
         }
 
         // ---------------- cantos do Transparente ----------------
@@ -790,7 +809,9 @@ namespace Utilo.Addons.Moldura
                         return;
                     case 0x02B1: // WM_WTSSESSION_CHANGE
                     case 0x0218: // WM_POWERBROADCAST
-                        if (Pausa.Mensagem(m.Msg, m.WParam, m.LParam)) _ui?.BeginInvoke(new Action(PausaMudou));
+                        bool mudou = Pausa.Mensagem(m.Msg, m.WParam, m.LParam);
+                        TravaMouse.Conferir(); // bloqueou, apagou ou vai dormir: solta já, sem esperar a fila
+                        if (mudou) _ui?.BeginInvoke(new Action(PausaMudou));
                         break;
                     default:
                         if (m.Msg == TaskbarCreated && TaskbarCreated != 0) OnExplorerRestart();

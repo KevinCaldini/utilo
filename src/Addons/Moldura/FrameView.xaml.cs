@@ -42,6 +42,7 @@ namespace Utilo.Addons.Moldura
             (c.Style switch { "preto" => StyleBlack, "branco" => StyleWhite, "transparente" => StyleClear, _ => StyleMica }).IsChecked = true;
             (c.OverWindows ? ScopeWindows : ScopeDesktop).IsChecked = true;
             FitSwitch.IsChecked = c.FitMaximized;
+            MouseSwitch.IsChecked = c.LockMouse;
             _loading = false;
             Refresh();
         }
@@ -60,8 +61,7 @@ namespace Utilo.Addons.Moldura
             ThickSlider.Visibility = ThickText.Visibility = sides ? Visibility.Visible : Visibility.Collapsed;
             SideBox.Visibility = sides ? Visibility.Collapsed : Visibility.Visible;
             bool linked = c.LinkCorners;
-            RadiusSlider.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
-            RadiusText.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
+            RadiusSlider.Visibility = RadiusText.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
             CornerBox.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
             // encolher as maximizadas só faz sentido quando a moldura fica por cima delas
             FitCard.Visibility = c.OverWindows ? Visibility.Visible : Visibility.Collapsed;
@@ -168,6 +168,13 @@ namespace Utilo.Addons.Moldura
         {
             if (_loading) return;
             Settings.Current.FitMaximized = FitSwitch.IsChecked == true;
+            Changed();
+        }
+
+        void OnMouse(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            Settings.Current.LockMouse = MouseSwitch.IsChecked == true;
             Changed();
         }
 

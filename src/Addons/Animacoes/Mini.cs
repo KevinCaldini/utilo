@@ -50,6 +50,7 @@ namespace Utilo.Addons.Animacoes
                 "flash" => Flash(),
                 "papel" => Papel(),
                 "tecido" => Tecido(),
+                "beelzebub" => Beelzebub(),
                 _ => Genio(),
             };
             _cv.Children.Add(_flash);
@@ -204,6 +205,24 @@ namespace Utilo.Addons.Animacoes
                 _r.Angle = 0;
                 _t.X = 0; _t.Y = 20 * EaseIn(Seg(t, 0.2, 0.65));
                 _item.Opacity = t < 0.66 ? 1 - 0.3 * k : 0;
+            };
+        }
+
+        /// <summary>O portal abre no meio da janela, que torce e entra nele.</summary>
+        Action<double> Beelzebub()
+        {
+            Item(10, 7, 36, 26, Cor(0xFF, 0x8F, 0x9B, 0xB3));
+            var portal = new Canvas { Width = 20, Height = 20 };
+            portal.Children.Add(new Ellipse { Width = 20, Height = 20, Fill = Cor(0xFF, 0x6D, 0x28, 0xD9) });
+            portal.Children.Add(new Path { Data = Geometry.Parse("M10,1 Q10.7,9.3 19,10 Q10.7,10.7 10,19 Q9.3,10.7 1,10 Q9.3,9.3 10,1 Z"), Fill = Cor(0xFF, 0xFF, 0xE4, 0xF5) });
+            Alvo(portal, 18, 10);
+            portal.RenderTransformOrigin = new Point(0.5, 0.5);
+            return t =>
+            {
+                double k = EaseIn(Seg(t, 0.18, 0.6));
+                _s.ScaleX = _s.ScaleY = 1 - k;
+                _r.Angle = 65 * k;
+                _alvoS.ScaleX = _alvoS.ScaleY = 0.9 * Ease(Seg(t, 0.03, 0.2)) * (1 - EaseIn(Seg(t, 0.62, 0.76)));
             };
         }
 

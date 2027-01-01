@@ -43,6 +43,16 @@ namespace Utilo.Addons.Sound
             return new Grid { Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center, Children = { aro, seta } };
         }
 
+        static readonly Geometry _tocar = Geometry.Parse("M4,2 L12,7 L4,12 Z"), _pausar = Geometry.Parse("M3,2 H6 V12 H3 Z M8,2 H11 V12 H8 Z");
+        /// <summary>Tocar e pausar desenhados em pontos inteiros de uma caixa de 14: nítidos e no centro em qualquer escala do Windows.</summary>
+        public static System.Windows.Shapes.Path TocarOuPausar()
+        {
+            var p = new System.Windows.Shapes.Path { Data = _tocar, Width = 14, Height = 14, StrokeThickness = 1, StrokeLineJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            CorDoTexto(p, System.Windows.Shapes.Shape.FillProperty); CorDoTexto(p, System.Windows.Shapes.Shape.StrokeProperty);
+            return p;
+        }
+        public static void Tocando(System.Windows.Shapes.Path p, bool sim) { p.Data = sim ? _pausar : _tocar; p.StrokeThickness = sim ? 0 : 1; }
+
         /// <summary>A cor do texto do botão em que o desenho está, também quando ele está ligado ou o tema troca.</summary>
         static void CorDoTexto(System.Windows.Shapes.Shape s, DependencyProperty p) =>
             s.SetBinding(p, new System.Windows.Data.Binding { RelativeSource = System.Windows.Data.RelativeSource.Self, Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty) });

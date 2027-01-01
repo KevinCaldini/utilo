@@ -17,6 +17,9 @@ namespace Utilo.Addons.Faixas
         readonly Button _acao, _fechar;
         readonly DispatcherTimer _some = new(DispatcherPriority.Background);
         Action _faz;
+
+        /// <summary>Recado comprido aparece inteiro, em mais de uma linha, em vez de cortado com reticências.</summary>
+        public bool Inteiro { set => _texto.TextWrapping = value ? TextWrapping.Wrap : TextWrapping.NoWrap; }
         bool _andando;
 
         public NoticeBar()
@@ -66,7 +69,7 @@ namespace Utilo.Addons.Faixas
             Aparecer();
             // com um botão de tentar de novo ele espera: a pessoa pode ter saído enquanto a música era separada
             if (problema && acao != null) return;
-            _some.Interval = TimeSpan.FromSeconds(problema ? 12 : 8); _some.Start();
+            _some.Interval = TimeSpan.FromSeconds(Math.Max(problema ? 12 : 8, texto.Length / 15.0 + 2.4)); _some.Start();
         }
 
         /// <summary>Já há uma exportação andando: pisca a linha dela.</summary>
