@@ -19,6 +19,8 @@ namespace Utilo.Addons.Synth
         public SomDoPlugin Som { get; init; }
         /// <summary>O som pedido já foi aberto dentro do plugin: daqui em diante, se ele mudar, foi a pessoa, na janela dele.</summary>
         public bool Pronto { get; init; }
+        /// <summary>O plugin abriu, mas não foi para o som pedido: o que se ouve é outro.</summary>
+        public bool NaoTrocou { get; init; }
     }
 
     /// <summary>
@@ -29,7 +31,7 @@ namespace Utilo.Addons.Synth
     {
         sealed class Camada
         {
-            public Instrumento De; public Som Som; public Voz Voz; public CancellationTokenSource Abrindo; public string Erro; public bool Pronto, JaPediu;
+            public Instrumento De; public Som Som; public Voz Voz; public CancellationTokenSource Abrindo; public string Erro; public bool Pronto, JaPediu, NaoTrocou;
             /// <summary>Quem cuida de cada ajuste: um controle do plugin ou, sem ele, o Utilo.</summary>
             public volatile Dictionary<Ajuste, ControleDoPlugin> Controles = new();
         }
@@ -52,7 +54,7 @@ namespace Utilo.Addons.Synth
 
         public IReadOnlyList<EstadoDoTimbre> Estado() => Array.ConvertAll(_camadas, c => new EstadoDoTimbre(c.De.Id)
         {
-            Abrindo = c.Abrindo != null, Erro = c.Erro, TemJanela = c.Som is VstVoice { TemJanela: true }, JanelaAberta = c.Som is VstVoice { JanelaAberta: true }, Som = (c.Som as VstVoice)?.EmUso, Pronto = c.Pronto,
+            Abrindo = c.Abrindo != null, Erro = c.Erro, TemJanela = c.Som is VstVoice { TemJanela: true }, JanelaAberta = c.Som is VstVoice { JanelaAberta: true }, Som = (c.Som as VstVoice)?.EmUso, Pronto = c.Pronto, NaoTrocou = c.NaoTrocou,
         });
 
         Camada Achar(string id) => Array.Find(_camadas, c => c.De.Id == id);
@@ -166,7 +168,13 @@ namespace Utilo.Addons.Synth
         {
             string e = VstVoice.Estado(i.Estado ?? i.Classe);
             if (i.Estado == null || File.Exists(e)) return e;
-            try { if (File.Exists(VstVoice.Estado(i.Classe))) File.Copy(VstVoice.Estado(i.Classe), e); }
+            try
+            {
+                string de = VstVoice.Estado(i.Classe);
+                // só há os dos outros sons: serve o mais novo deles. Vazio, o plugin abre sem som nenhum escolhido, e não há o que trocar
+                if (!File.Exists(de)) de = Directory.Exists(SynthSettings.Plugins) ? new DirectoryInfo(SynthSettings.Plugins).GetFiles(i.Classe + "-*.estado").MaxBy(f => f.LastWriteTimeUtc)?.FullName : null;
+                if (de != null) File.Copy(de, e);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
             return e;
         }
@@ -194,7 +202,13 @@ namespace Utilo.Addons.Synth
                     v.MudouSom += () => { Ligar(c, v); _mudou(); };
                     Entrar(c); Ligar(c, v);
                     // quem não conta que som está em uso não tem o que esperar
-                    Task.Delay(i.Som != null ? 4000 : i.Programa >= 0 ? 1500 : 0).ContinueWith(_ => Soltar(c));
+                    Task.Delay(i.Som != null ? 4000 : i.Programa >= 0 ? 1500 : 0).ContinueWith(_ => _linha.Por(() =>
+                    {
+                        if (c.Som != v || c.Pronto) return;
+                        c.NaoTrocou = i.Som != null && v.EmUso.Arquivo != i.Som;
+                        if (c.NaoTrocou) Shell.Log($"vst: {i.Nome}: o plugin não foi para este som (em uso: {v.EmUso.Nome ?? "nenhum"})");
+                        Soltar(c);
+                    }));
                     Reserva(taxa); _mudou();
                 }).ConfigureAwait(false);
             }
@@ -258,6 +272,7 @@ namespace Utilo.Addons.Synth
         {
             var antes = c.Controles; var d = c.Controles = Dos(v);
             if (c.Voz != null && !antes.Keys.ToHashSet().SetEquals(d.Keys)) AplicarTudo(c);
+            if (c.NaoTrocou && v.EmUso.Arquivo != null) c.NaoTrocou = false;      // a pessoa escolheu um na janela do plugin, ou ele demorou
             if (c.Pronto || c.Voz == null) return;
             var i = c.De;
             if (i.Som != null && v.EmUso.Arquivo != null)

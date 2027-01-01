@@ -9,8 +9,9 @@ namespace Utilo.Addons
 {
     /// <summary>
     /// Rolagem suave padrão (a mesma do Vitals): cada clique da roda soma ~48 px ao destino e a lista desliza até lá,
-    /// rápida no começo e freando no fim. O passo é pelo tempo real entre os quadros do monitor (60, 120, 144 Hz…) e a lista anda sempre em
-    /// pixels inteiros da tela: a letra fica nítida o tempo todo. Funciona sem precisar clicar antes: basta o mouse estar em cima.
+    /// rápida no começo e freando no fim. O passo é pelo tempo real entre os quadros do monitor (60, 120, 144 Hz…), e a fração de pixel também
+    /// anda: em pixels inteiros, a freada do fim vinha aos degraus. Parada, a lista fica sempre num pixel inteiro, com a letra nítida. Funciona
+    /// sem precisar clicar antes: basta o mouse estar em cima.
     ///
     /// O conteúdo NÃO vira imagem (BitmapCache) para rolar. Era assim, e a cada giro a placa pintava a página inteira numa imagem antes do
     /// primeiro quadro, também o que estava fora da vista, e a pintava de novo ao soltá-la no fim: uns 30 ms parados no começo e no fim de cada
@@ -75,7 +76,7 @@ namespace Utilo.Addons
             LastWheel = DateTime.Now;
             if (sv != _sv || !_running)
             {
-                if (_sv != null && _sv != sv) { Place(_sv, _pos); Destampar(); Rolagem.Parou(_sv); }
+                if (_sv != null && _sv != sv) { Assentar(_sv, _pos); Destampar(); Rolagem.Parou(_sv); }
                 _sv = sv; _target = _pos = sv.VerticalOffset;
             }
             Rolagem.Andou(sv);   // daqui até parar, hover sem transição e o conversor de tema espera (HoverBorder.cs)
@@ -114,16 +115,28 @@ namespace Utilo.Addons
             _quadros++; _soma += passou; _pior = Math.Max(_pior, passou);
             _target = Math.Min(_target, sv.ScrollableHeight);
             double diff = _target - _pos;
-            if (Math.Abs(diff) < 0.5) { _pos = _target; Place(sv, _pos); Stop(); return; }
+            if (Math.Abs(diff) < 0.3) { _pos = _target; Stop(); return; }
             // aproxima ~63% do caminho a cada 45 ms (desaceleração exponencial): acompanha a roda sem ficar para trás
             _pos += diff * (1 - Math.Exp(-dt / 45.0));
             Place(sv, _pos);
         }
 
+        /// <summary>No meio do caminho: o pixel inteiro é a posição da lista, e a fração é um deslocamento do conteúdo, que não refaz o layout.</summary>
         static void Place(ScrollViewer sv, double pos)
+        {
+            double e = VisualTreeHelper.GetDpi(sv).DpiScaleY, inteiro = Math.Floor(pos * e) / e;
+            sv.ScrollToVerticalOffset(inteiro);
+            if (sv.Content is not UIElement el) return;
+            if (el.RenderTransform is not TranslateTransform t || t.IsFrozen) el.RenderTransform = t = new TranslateTransform();
+            t.Y = inteiro - pos;
+        }
+
+        /// <summary>Parou: um pixel inteiro, sem sobra nenhuma no deslocamento.</summary>
+        static void Assentar(ScrollViewer sv, double pos)
         {
             double e = VisualTreeHelper.GetDpi(sv).DpiScaleY;
             sv.ScrollToVerticalOffset(Math.Round(pos * e) / e);
+            if (sv.Content is UIElement { RenderTransform: TranslateTransform { IsFrozen: false } t }) t.Y = 0;
         }
 
         // enquanto rola, os itens sob o mouse não trocam de destaque: seria uma animação de cor por linha que passa. Quem recebe o mouse
@@ -158,6 +171,7 @@ namespace Utilo.Addons
 
         void Stop()
         {
+            if (_running && _sv != null) Assentar(_sv, _pos);
             _running = false;
             CompositionTarget.Rendering -= OnFrame;
             Destampar();

@@ -354,12 +354,12 @@ namespace Utilo.Addons.Synth
                     _textos.Opacity = De.Mudo ? 0.45 : 1;
                 }
                 _marca.Visibility = Peca.Se(editando); _editar.IsChecked = editando; _editar.ToolTip = editando ? "Os botões mudam este som" : "Editar este som";
-                _sub.Text = e?.Abrindo == true ? "Abrindo…" : e?.Erro ?? (De.Mudo ? "No mudo" : null) ?? De.Origem switch
+                _sub.Text = e?.Abrindo == true ? "Abrindo…" : e?.Erro ?? (De.Mudo ? "No mudo" : e?.NaoTrocou == true ? "Escolha este som uma vez na janela do plugin" : null) ?? De.Origem switch
                 {
                     OrigemDoSom.Utilo => "Utilo", OrigemDoSom.SoundFont => Path.GetFileNameWithoutExtension(De.Arquivo),
                     _ => (De.Som != null ? biblioteca?.Find(x => x.Arquivo == De.Som)?.Biblioteca : null) ?? Path.GetFileNameWithoutExtension(De.Arquivo),
                 };
-                _sub.Tag = e?.Erro != null ? "atencao" : null; _sub.ToolTip = e?.Erro; _outra.Visibility = Peca.Se(e?.Erro != null);
+                _sub.Tag = e?.Erro != null || e?.NaoTrocou == true && !De.Mudo ? "atencao" : null; _sub.ToolTip = e?.Erro; _outra.Visibility = Peca.Se(e?.Erro != null);
             }
         }
     }

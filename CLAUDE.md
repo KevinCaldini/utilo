@@ -64,8 +64,8 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
   inteira (`AddonTheme`), também escondido, a cada quadro; com 8 painéis abertos, um quadro custava de 3 a 5 vezes mais. Hoje ouve **um só** por todas (`AddonTheme.MudouLayout`), só varre as janelas à vista e
   espera a rolagem acabar. Código novo nunca põe trabalho em `LayoutUpdated`; se for inevitável, sai na primeira linha quando `Rolagem.Atual` não é nulo.
 - **Nada de `BitmapCache` para rolar** (saiu da `SmoothWheel`): a cada giro a placa pintava a página inteira numa imagem antes do primeiro quadro, também o que estava fora da vista, e pintava de novo ao soltá-la no fim. O
-  registro mostrava 30 a 36 ms parados em todo giro, com 7 ms de média: era a rolagem "travada". A lista anda em pixels inteiros da tela pelo `ScrollToVerticalOffset`, sem `RenderTransform` e sem arredondar o destino (o
-  touchpad manda passos de menos de 1 px).
+  registro mostrava 30 a 36 ms parados em todo giro, com 7 ms de média: era a rolagem "travada". A lista anda em pixels inteiros pelo `ScrollToVerticalOffset`, e a fração vai num
+  `TranslateTransform` do conteúdo, zerado ao parar: só em pixels inteiros, a freada do fim vinha aos degraus (medido). O destino não é arredondado, porque o touchpad manda passos de menos de 1 px.
 - **`Rolagem`** (`HoverBorder.cs`) diz, para o processo inteiro, que lista está rolando. O `Hover.Pausado` sai dela.
 - **Durante a rolagem, o mouse para numa tampa vazia** (`RecorteArredondado.Tampado`). Nunca ligue e desligue `IsHitTestVisible` no conteúdo: o WPF passa por cada elemento dele, e numa lista cheia o primeiro
   clique da roda atrasava.
