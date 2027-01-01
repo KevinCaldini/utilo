@@ -709,6 +709,18 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 - **Editor** (`PaginaDoPerfil.cs`): tudo num rascunho; o perfil só muda no Salvar. **Ícones** (`Desenhos.cs`): 56, em vetor (Lucide, licença em `LICENCAS.txt`), nunca glifo de fonte. **Cores** (`Paleta.cs`): 9 prontas e a livre.
 - **Não** entra em `Dormentes`: os horários valem com o painel fechado.
 
+**Teletexto** (`src/Addons/Teletexto`, `Utilo.Teletexto.dll`, id `teletexto`): roteiros em pastas, editor por linhas e um teleprompter que a captura de tela não vê. O nome é só **Teletexto**, sem "Utilo" na frente. Painel da
+direita (460 x 680, 8 px por dentro). Usa por link a `Peca`, a `Pergunta`, a `Paleta` e o `SeletorDeCor` do Desligar PC e a `TaskbarIdentity` do Sound: quem mexer neles compila as duas.
+- **Teleprompter invisível** (`CaptureShield`, `TeletextoOverlayWindow`): `SetWindowDisplayAffinity` com `WDA_EXCLUDEFROMCAPTURE` (ou `WDA_MONITOR`) **antes** de a janela aparecer, e o valor é lido de volta. Se o Windows
+  recusar, pergunta antes de abrir. A proteção é por janela: **nunca** abra dica, lista, menu ou `Popup` a partir dele, porque seriam outra janela, e essa apareceria na gravação. Recado e opções são desenhados dentro dele.
+- **Linha** é o parágrafo. Velocidade e destaque são das linhas (`Marca`), nunca do texto. "Só estas linhas" volta sozinho à velocidade de antes na linha seguinte; "Daqui em diante" vai até a próxima marcada.
+- **Cartão da linha** (`LinePopup`): 12 px por dentro, raio 8. Abre para baixo e, sem espaço, para cima, e nunca cobre as abas: o lugar sai de `ContasDoCartao.Lugar`, uma conta pura.
+- **Imagens** (`TeletextoStore`): copiadas para a pasta do roteiro em `%AppData%\Utilo\Teletexto`. No documento, a imagem só guarda o nome (`Tag`) e a largura, e quem põe a figura é um estilo (`ScriptDocument.ComImagens`): com a
+  fonte nela mesma, desfazer e colar falhavam, porque o WPF escreve o documento em XAML.
+- **Modo inteligente** (`VoiceActivityService`, `VoiceDetector`): só contas no processador (energia, ruído de fundo e tom de voz), sem modelo e sem gravar nada. O microfone só fica aberto com o texto andando: pausou, fechou ou
+  acabou, é solto na hora. Mexeu no detector: confira silêncio, ventilador, teclado e vozes graves e agudas.
+- **Está** em `Dormentes`. **Barra de tarefas:** identidade `Utilo.Teletexto`, `--open-teletexto` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js teletexto src/Addons/Teletexto/Assets/teletexto.ico`.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
@@ -775,7 +787,7 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **`--background`** (e os antigos `--tray`, `--minimized`): sobe só na bandeja. Nenhuma tela, vídeo ou miniatura é criada.
 - **Ordem do `RunResident`:** avisos de instância única, `CreateTray`, atalhos globais, tema; só então as extensões (`AddonHost.SubirAsync`), uma por vez e em prioridade `Background`: primeiro as `DoTeclado`, as outras
   quando a barra de tarefas existe. Memória, atualizações e catálogo ficam para 45 s depois. O registro diz "bandeja e atalhos prontos em X ms" e "extensões no ar em X ms".
-- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, Synth, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
+- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, Synth, Teletexto, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
 - **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
 - **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
 

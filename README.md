@@ -120,6 +120,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo Synth | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI, toca músicas .mid no PC ou no próprio piano e, no Modo avançado, junta vários sons e abre SoundFonts e plugins VST3 instalados no PC. Também cria um vídeo tutorial de qualquer música .mid, com ou sem partitura e com a cor de cada mão do seu jeito. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Desligar PC | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
+| Teletexto | Escreva roteiros em pastas coloridas e leia num teleprompter embaixo da webcam, que não sai em gravações nem no compartilhamento de tela. Velocidade por linha e, se você quiser, o texto só anda enquanto você fala. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |

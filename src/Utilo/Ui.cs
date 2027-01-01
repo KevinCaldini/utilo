@@ -132,7 +132,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" or "teletexto" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -331,6 +331,9 @@ namespace Utilo
                             Keys(Part(1, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (440, 1), (590, 1.14), (760, 1));
                             Keys(Part(0, 10, 10).s, ScaleTransform.ScaleXProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
                             Keys(Part(0, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
+                            break;
+                        case "teletexto": // o texto sobe pela linha de leitura
+                            for (int i = 2; i < 5; i++) Keys(Part(i, 10, 12).m, TranslateTransform.YProperty, (0, 2.6), (460, 0));
                             break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
