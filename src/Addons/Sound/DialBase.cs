@@ -134,6 +134,27 @@ namespace Utilo.Addons.Sound
         protected abstract void Pegar(Point p);
         /// <summary>O valor com o mouse em <paramref name="p"/> (nulo: não muda agora).</summary>
         protected abstract double? Arrastar(Point p);
+        // ---- arrastar em volta do centro, em graus contados do topo no sentido do relógio ----
+        double _angulo, _anguloMouse;
+
+        /// <summary>Começou a girar, com o valor no ângulo "graus".</summary>
+        protected void PegarEmVolta(Point p, double graus) { _angulo = graus; _anguloMouse = AnguloDoMouse(p); }
+
+        /// <summary>
+        /// O ângulo novo com o mouse em "p", seguindo a mão volta adentro. Nos limites ele para, em vez de recomeçar do outro lado. Nulo: bem no meio do
+        /// círculo o ângulo pula de lado, e é preciso esperar o mouse se afastar.
+        /// </summary>
+        protected double? GirarEmVolta(Point p, double menor, double maior)
+        {
+            if ((p - Centro).Length < Tam * 0.08) return null;
+            double a = AnguloDoMouse(p), d = a - _anguloMouse;
+            if (d > 180) d -= 360; else if (d < -180) d += 360;
+            _anguloMouse = a;
+            return _angulo = Math.Clamp(_angulo + d, menor, maior);
+        }
+
+        double AnguloDoMouse(Point p) { var v = p - Centro; return Math.Atan2(v.X, -v.Y) * 180 / Math.PI; }
+
         /// <summary>Um clique parado neste ponto começa a digitar?</summary>
         protected virtual bool AbreDigitacao(Point p) => true;
 

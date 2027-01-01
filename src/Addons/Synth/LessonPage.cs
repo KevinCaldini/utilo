@@ -20,11 +20,12 @@ namespace Utilo.Addons.Synth
     sealed class LessonPage : Pagina
     {
         const int Recentes = 12;
-        readonly Button _musica, _sons, _criar, _cancelar;
+        readonly Button _musica, _sons, _maos, _criar, _cancelar;
+        readonly CheckBox _partitura;
         readonly Border _foto = new() { CornerRadius = Tokens.Raio, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, _cheio;
         readonly Grid _quadro, _andando;
         readonly TextBlock _vazio, _frase;
-        List<Gravacao> _gravacoes = new(); string _arquivo, _nome; int _vez; bool _pronta;
+        List<Gravacao> _gravacoes = new(); string _arquivo, _nome; int _vez; bool _pronta, _abrindoMaos;
         /// <summary>Os sons marcados: "t:3" é um timbre do Utilo e o resto, um dos que estão na lista de sons. Nulo: os que estão tocando.</summary>
         HashSet<string> _escolha;
         LessonVideo _video; Stopwatch _relogio;
@@ -35,6 +36,14 @@ namespace Utilo.Addons.Synth
             var alto = Kit.Colunas("*", Tokens.Respiro.ToString(), "*"); alto.Margin = new Thickness(MusicCard.Lado, 0, MusicCard.Lado, 0);
             alto.Children.Add(Coluna("Música", null, _musica));
             alto.Children.Add(Kit.Em(Coluna("Sons", "Os sons que tocam a música no vídeo. Marque um ou mais.", _sons), 2));
+
+            // só a chave liga e desliga: o nome e o vazio da linha não fazem nada
+            _partitura = Peca.Interruptor("Mostrar partitura no topo", P.VideoComPartitura, sim => { P.VideoComPartitura = sim; SynthSettings.Touch(); Refazer(); }, out var linha);
+            _maos = Peca.Botao("BotaoLargo", "Editar mãos (Cores)", null, EditarMaos); _maos.Height = 32; _maos.MinWidth = 140;
+            Kit.Dica(_maos, "Editar mãos (Cores)", "Mostra as notas caindo para você pintar quem toca cada uma: laranja é a mão esquerda e azul, a direita. O vídeo usa o que você escolher.");
+            ToolTipService.SetShowOnDisabled(_maos, true);
+            var opcoes = Kit.Colunas("*", Tokens.Respiro.ToString(), "Auto"); opcoes.Margin = new Thickness(MusicCard.Lado, Card.Junto, MusicCard.Lado, 0);
+            linha.VerticalAlignment = VerticalAlignment.Center; opcoes.Children.Add(linha); opcoes.Children.Add(Kit.Em(_maos, 2));
 
             RenderOptions.SetBitmapScalingMode(_foto, BitmapScalingMode.HighQuality);
             _vazio = Peca.Fraco("Escolha uma gravação sua ou um arquivo .mid."); _vazio.TextAlignment = TextAlignment.Center;
@@ -51,8 +60,8 @@ namespace Utilo.Addons.Synth
             _andando.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _frase, trilho } }); _andando.Children.Add(Kit.Em(_cancelar, 1));
             var pe = new Grid { Margin = new Thickness(MusicCard.Lado, 0, MusicCard.Lado, MusicCard.Lado), Children = { _criar, _andando } };
 
-            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition()); RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Children.Add(alto); Children.Add(Kit.Em(_quadro, 0, 1)); Children.Add(Kit.Em(pe, 0, 2));
+            foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) RowDefinitions.Add(new RowDefinition { Height = h });
+            Children.Add(alto); Children.Add(Kit.Em(opcoes, 0, 1)); Children.Add(Kit.Em(_quadro, 0, 2)); Children.Add(Kit.Em(pe, 0, 3));
             Atualizar();
         }
 
@@ -94,22 +103,44 @@ namespace Utilo.Addons.Synth
         /// <summary>Lê a música e desenha um quadro dela, numa linha de fundo.</summary>
         async void Escolher(string arquivo, string nome)
         {
-            int vez = ++_vez; _arquivo = arquivo; _nome = nome; _pronta = false; _foto.Background = null; _vazio.Text = "Lendo a música…"; Atualizar();
+            // a mesma música com outra partitura ou outras mãos: a imagem de antes fica até a nova chegar
+            int vez = ++_vez; bool mesma = arquivo == _arquivo && _pronta, partitura = P.VideoComPartitura;
+            _arquivo = arquivo; _nome = nome; if (!mesma) { _pronta = false; _foto.Background = null; _vazio.Text = "Lendo a música…"; }
+            Atualizar();
             string erro = null; BitmapSource b = null;
             try
             {
                 b = await Task.Run(() =>
                 {
-                    var (_, r) = LessonVideo.Ler(arquivo);
-                    using (r) return r.Foto((int)((LessonRenderer.Antes + 1.2) * LessonRenderer.PorSegundo));
+                    var (_, r, _) = LessonVideo.Ler(arquivo, partitura);
+                    using (r) return r.Foto((int)((r.Antes + 1.2) * LessonRenderer.PorSegundo));
                 });
             }
             catch (SemSom ex) { erro = ex.Message; }
             catch (Exception ex) { Falha.Registrar(ex); erro = "Não deu para ler este arquivo .mid."; }
             if (vez != _vez) return;
-            if (b == null) { _arquivo = _nome = null; _vazio.Text = erro; Atualizar(); return; }
+            if (b == null) { _arquivo = _nome = null; _pronta = false; _vazio.Text = erro; Atualizar(); return; }
             _pronta = true; _foto.Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill };
             Atualizar();
+        }
+
+        void Refazer() { if (_arquivo != null) Escolher(_arquivo, _nome); }
+
+        // ---------------- as mãos ----------------
+
+        async void EditarMaos()
+        {
+            if (!_pronta || _video != null || _abrindoMaos) return;
+            _abrindoMaos = true; string arquivo = _arquivo, nome = _nome;
+            try
+            {
+                var (_, r, l) = await Task.Run(() => LessonVideo.Ler(arquivo, false));
+                if (arquivo != _arquivo || !IsVisible) r.Dispose();
+                else V.Guiar(new HandEditor(V, arquivo, nome, r, l, guardou => { if (guardou && arquivo == _arquivo) Refazer(); }));
+            }
+            catch (SemSom ex) { V.Dizer(ex.Message, true); }
+            catch (Exception ex) { Falha.Registrar(ex); V.Dizer("Não deu para abrir as notas desta música.", true); }
+            _abrindoMaos = false;
         }
 
         // no Modo Simples a lista de sons do avançado está guardada, não tocando
@@ -118,8 +149,9 @@ namespace Utilo.Addons.Synth
 
         List<Instrumento> Escolhidos()
         {
-            if (_escolha == null) return Tocando.Count > 0 ? Tocando.ToList() : new() { new Instrumento { Nome = Timbres.Nomes[0] } };
-            var l = Tocando.Where(i => _escolha.Contains(i.Id)).ToList();
+            // quem está no mudo também fica calado no vídeo
+            if (_escolha == null) return Tocando.Count > 0 ? Tocando.Where(i => !i.Mudo).ToList() : new() { new Instrumento { Nome = Timbres.Nomes[0] } };
+            var l = Tocando.Where(i => !i.Mudo && _escolha.Contains(i.Id)).ToList();
             for (int t = 0; t < Timbres.Nomes.Length; t++) if (_escolha.Contains("t:" + t) && !DoUtilo(t)) l.Add(new Instrumento { Timbre = t, Nome = Timbres.Nomes[t] });
             return l;
         }
@@ -128,7 +160,7 @@ namespace Utilo.Addons.Synth
         {
             _escolha ??= Escolhidos().Select(i => Tocando.Contains(i) ? i.Id : "t:" + i.Timbre).ToHashSet();
             void Linha(string chave, string nome) => s.Marcar(null, nome, _escolha.Contains(chave), sim => { if (sim) _escolha.Add(chave); else _escolha.Remove(chave); Atualizar(); });
-            if (Tocando.Count > 0) { s.Titulo("Tocando agora"); foreach (var i in Tocando) Linha(i.Id, i.Nome ?? "Som"); s.Titulo("Sons do Utilo"); }
+            if (Tocando.Count > 0) { s.Titulo("Tocando agora"); foreach (var i in Tocando) if (i.Mudo) s.Marcar(null, i.Nome ?? "Som", false, _ => { }, "No mudo", false); else Linha(i.Id, i.Nome ?? "Som"); s.Titulo("Sons do Utilo"); }
             for (int t = 0; t < Timbres.Nomes.Length; t++) if (!DoUtilo(t)) Linha("t:" + t, Timbres.Nomes[t]);
         }
 
@@ -149,7 +181,7 @@ namespace Utilo.Addons.Synth
                 foreach (var i in sons) if (i.Origem == OrigemDoSom.Plugin) await V.Motor.GuardarPlugin(i.Id);
                 if (_video != null) return;
                 _relogio = Stopwatch.StartNew(); _cancelar.IsEnabled = true;
-                _video = LessonVideo.Atual = new LessonVideo(_arquivo, sons.ConvertAll(i => i.Copia()), destino);
+                _video = LessonVideo.Atual = new LessonVideo(_arquivo, sons.ConvertAll(i => i.Copia()), destino, P.VideoComPartitura);
                 Atualizar(); V.Compassar();
                 await _video.Pronto;
                 V.Dizer("Vídeo pronto: " + nome, false, "Mostrar na pasta", () => Externo.Mostrar(destino));
@@ -168,7 +200,7 @@ namespace Utilo.Addons.Synth
             var l = Escolhidos(); Card.Escrever(_sons, l.Count switch { 0 => "Escolher sons", 1 => l[0].Nome ?? "Som", var n => n + " sons juntos" });
             _vazio.Visibility = Peca.Se(!_pronta); _foto.Visibility = Peca.Se(_pronta);
             bool cria = _video != null;
-            _criar.Visibility = cria ? Visibility.Hidden : Visibility.Visible; _andando.Visibility = Peca.Se(cria); _musica.IsEnabled = _sons.IsEnabled = !cria;
+            _criar.Visibility = cria ? Visibility.Hidden : Visibility.Visible; _andando.Visibility = Peca.Se(cria); _musica.IsEnabled = _sons.IsEnabled = _partitura.IsEnabled = !cria; _maos.IsEnabled = _pronta && !cria;
             _criar.IsEnabled = _pronta && l.Count > 0;
             Andar();
         }

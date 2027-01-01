@@ -24,7 +24,7 @@ namespace Utilo.Addons.Sound
         readonly FrameworkElement _alvo;
         /// <summary>O espaço da borda da lista até as linhas. Cada extensão tem o seu: 8 nas telas da regra dos 8 px (CLAUDE.md).</summary>
         public static double Borda { get; set; } = 4;
-        readonly StackPanel _itens = new() { Margin = new Thickness(Borda, Borda, Borda, Borda == Tokens.Respiro ? Borda : 0) };
+        readonly StackPanel _itens = new() { Margin = new Thickness(Borda) };
         readonly Border _caixa, _borda;
 
         /// <summary>A lista vai crescer depois de aberta: já nasce opaca, para rolar lisa.</summary>

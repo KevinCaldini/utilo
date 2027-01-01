@@ -86,25 +86,56 @@ namespace Utilo.Addons.Synth
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException) { Falha.Registrar(ex); }
+            Anotar(r.Count);
             return r.DistinctBy(s => s.Arquivo).OrderBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
-        /// <summary>"…\LABS - Opia\Presets\v1.0.4\LABS_Piano_Pad.zpreset": vale a versão mais nova, e só o som que também tem o instrumento baixado.</summary>
+        /// <summary>
+        /// "…\LABS - Opia\Presets\v1.0.4\LABS_Piano_Pad.zpreset": vale a versão mais nova. O som entra se a biblioteca dele tem algum instrumento
+        /// baixado, e não só se há um com o mesmo nome: o "Intimate Grand Piano" da Spitfire Audio, por exemplo, usa arquivos terminados em
+        /// "_Pedal_Down" e "_Pedal_Up" e sumia inteiro da lista.
+        /// </summary>
         static void Pasta(string presets, List<SomInstalado> r)
         {
             var d = new DirectoryInfo(presets);
-            if (!d.Exists) return;
-            var nova = d.GetDirectories("v*").Select(x => (Pasta: x, V: Version.TryParse(x.Name[1..], out var v) ? v : null)).Where(x => x.V != null).OrderByDescending(x => x.V).FirstOrDefault();
-            if (nova.Pasta == null) return;
-            var instrumentos = Path.Combine(d.Parent.FullName, "Patches", nova.Pasta.Name);
+            if (!d.Exists) { DeFora(presets, "a pasta não existe mais"); return; }
+            if (Nova(d) is not { } nova) { DeFora(presets, "não há nenhuma versão dentro"); return; }
+            string biblioteca = d.Parent.Name.Replace(" - ", " · ");
+            var patches = new DirectoryInfo(Path.Combine(d.Parent.FullName, "Patches")); var mesma = new DirectoryInfo(Path.Combine(patches.FullName, nova.Pasta.Name));
+            var instrumentos = mesma.Exists ? mesma : patches.Exists ? Nova(patches)?.Pasta : null;
+            if (instrumentos?.EnumerateFiles("*.zmulti").Any() != true) { DeFora(d.Parent.Name, "o instrumento não foi baixado"); return; }
             foreach (var f in nova.Pasta.GetFiles("*.zpreset").Take(500))
             {
                 string nome = Path.GetFileNameWithoutExtension(f.Name);
-                if (File.Exists(Path.Combine(instrumentos, nome + ".zmulti"))) r.Add(new SomInstalado(nome, nova.V.ToString(), Limpo(nome), d.Parent.Name.Replace(" - ", " · ")));
+                r.Add(new SomInstalado(nome, nova.V.ToString(), Limpo(nome), biblioteca));
             }
         }
 
-        /// <summary>"LABS_Soft_Piano" para "Soft Piano".</summary>
-        static string Limpo(string arquivo) => Regex.Replace(arquivo, "^(LABS|SPLICE|INSTRUMENT)_", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Replace('_', ' ').Trim() is { Length: > 0 } s ? s : arquivo;
+        static (DirectoryInfo Pasta, Version V)? Nova(DirectoryInfo d)
+        {
+            var l = d.GetDirectories("v*").Select(x => (Pasta: x, V: Version.TryParse(x.Name[1..], out var v) ? v : null)).Where(x => x.V != null).OrderByDescending(x => x.V).ToList();
+            return l.Count > 0 ? l[0] : null;
+        }
+
+        // ---- o que ficou de fora vai para o registro, com o porquê; a mesma lista não é escrita duas vezes ----
+        static readonly List<string> _fora = new(); static string _escrito;
+        static void DeFora(string qual, string porque) { lock (_fora) _fora.Add(qual + " (" + porque + ")"); }
+        static void Anotar(int quantos)
+        {
+            lock (_fora)
+            {
+                string t = quantos + " sons na biblioteca do Splice" + (_fora.Count > 0 ? "; de fora: " + string.Join("; ", _fora) : ""); _fora.Clear();
+                if (t == _escrito) return;
+                _escrito = t; Shell.Log("splice: " + t);
+            }
+        }
+
+        /// <summary>"LABS_Soft_Piano" para "Soft Piano" e "LABS_INTIMATE_GRAND_PIANO_Ambient" para "Intimate Grand Piano Ambient".</summary>
+        internal static string Limpo(string arquivo)
+        {
+            var s = Regex.Replace(arquivo, "^(LABS|SPLICE|INSTRUMENT)_", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Replace('_', ' ').Trim();
+            s = string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Length > 3 && p == p.ToUpperInvariant() ? p[0] + p[1..].ToLowerInvariant() : p));
+            return s.Length > 0 ? s : arquivo;
+        }
     }
 }

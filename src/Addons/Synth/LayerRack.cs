@@ -71,6 +71,9 @@ namespace Utilo.Addons.Synth
             return true;
         }
 
+        /// <summary>Cala ou solta um timbre só. Os ajustes dele não mudam.</summary>
+        public void Calar(string id, bool sim) { if (Achar(id) is { } c) { c.De.Mudo = sim; if (c.Voz is { } z) z.Mudo = sim; } }
+
         /// <summary>Onde está um ajuste, como se lê e o valor de fábrica. Nulo: este timbre não deixa mexer nele por fora.</summary>
         public (double Valor, string Texto, double Padrao)? Valor(string id, Ajuste a)
         {
@@ -91,7 +94,7 @@ namespace Utilo.Addons.Synth
             switch (a) { case Ajuste.Dinamica: z.Forca = v; break; case Ajuste.Ganho: z.Ganho = v; break; case Ajuste.Panorama: z.Lado = v; break; default: (c.Som as SoundFontVoice)?.Ajustar(a, v); break; }
         }
 
-        static void AplicarTudo(Camada c) { foreach (var a in Enum.GetValues<Ajuste>()) Aplicar(c, a); }
+        static void AplicarTudo(Camada c) { c.Voz.Mudo = c.De.Mudo; foreach (var a in Enum.GetValues<Ajuste>()) Aplicar(c, a); }
 
         // ---------------- linha de fundo ----------------
 

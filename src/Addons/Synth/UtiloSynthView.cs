@@ -41,7 +41,7 @@ namespace Utilo.Addons.Synth
         readonly LessonPage _video;
         readonly PianoKeys _teclado;
         readonly DispatcherTimer _compasso = new(DispatcherPriority.Background);
-        Guide _guia;
+        FrameworkElement _guia;
         int _avisado, _tocado, _andou;
 
         static Preferencias P => SynthSettings.Valor;
@@ -163,7 +163,8 @@ namespace Utilo.Addons.Synth
             Suspensa.Fechar(); MenuDeContexto.Fechar();
             _teclado.Soltar();
             if (_configuracoes.Aberta) Gaveta(false);
-            if (_guia != null) { _corpo.Children.Remove(_guia); _guia = null; }
+            // o editor de mãos espera a volta: o que foi pintado e ainda não foi aplicado não se perde
+            if (_guia is HandEditor ed) ed.Parar(); else if (_guia != null) { _corpo.Children.Remove(_guia); _guia = null; }
             _instrumento.Escondendo();
             Motor.Dormir();
             _gravador.Escondendo();
@@ -185,6 +186,7 @@ namespace Utilo.Addons.Synth
         public bool Tecla(Key k)
         {
             if (k != Key.Escape) return false;
+            if (_guia is HandEditor ed) { ed.Sair(); return true; }
             if (_guia != null) { FecharGuia(); return true; }
             if (_configuracoes.Aberta) { Gaveta(false); return true; }
             return false;
@@ -236,12 +238,12 @@ namespace Utilo.Addons.Synth
 
         // ---------------- guias ----------------
 
-        /// <summary>Um passo a passo por cima da tela: entra pela direita e sai por onde veio.</summary>
-        public void Guiar(Guide g)
+        /// <summary>Um passo a passo, ou o editor de mãos, por cima da tela: entra pela direita e sai por onde veio.</summary>
+        public void Guiar(FrameworkElement g)
         {
             if (_guia != null) return;
             Suspensa.Fechar(); MenuDeContexto.Fechar(); if (_configuracoes.Aberta) Gaveta(false);
-            _guia = g; _corpo.Children.Add(g);
+            _guia = g; _corpo.Children.Insert(_corpo.Children.IndexOf(_recado), g);      // os recados ficam por cima
             Deslizar(g, true, null);
         }
 

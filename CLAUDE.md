@@ -63,6 +63,9 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
 - **`LayoutUpdated` do WPF avisa todas as janelas, não só a que mudou**, e rolar refaz o layout a cada quadro. Era a causa do engasgo de dez/2026: cada painel já aberto ouvia o aviso e varria a própria árvore
   inteira (`AddonTheme`), também escondido, a cada quadro; com 8 painéis abertos, um quadro custava de 3 a 5 vezes mais. Hoje ouve **um só** por todas (`AddonTheme.MudouLayout`), só varre as janelas à vista e
   espera a rolagem acabar. Código novo nunca põe trabalho em `LayoutUpdated`; se for inevitável, sai na primeira linha quando `Rolagem.Atual` não é nulo.
+- **Nada de `BitmapCache` para rolar** (saiu da `SmoothWheel`): a cada giro a placa pintava a página inteira numa imagem antes do primeiro quadro, também o que estava fora da vista, e pintava de novo ao soltá-la no fim. O
+  registro mostrava 30 a 36 ms parados em todo giro, com 7 ms de média: era a rolagem "travada". A lista anda em pixels inteiros da tela pelo `ScrollToVerticalOffset`, sem `RenderTransform` e sem arredondar o destino (o
+  touchpad manda passos de menos de 1 px).
 - **`Rolagem`** (`HoverBorder.cs`) diz, para o processo inteiro, que lista está rolando. O `Hover.Pausado` sai dela.
 - **Durante a rolagem, o mouse para numa tampa vazia** (`RecorteArredondado.Tampado`). Nunca ligue e desligue `IsHitTestVisible` no conteúdo: o WPF passa por cada elemento dele, e numa lista cheia o primeiro
   clique da roda atrasava.
@@ -180,14 +183,17 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
     medida: o cartão que passa da borda some numa curva, nunca num corte reto;
   - **respiro de baixo igual ao das laterais:** ajusta a margem de baixo da página (descontando a margem do último
     cartão) para o fim da rolagem parar no recorte, com o mesmo espaço das laterais.
+- **Quando tudo cabe não há recorte nenhum:** ele só existe com o que rolar. A lista que cabe aparece inteira, com 8 px dos quatro lados.
+- **A última linha conta até o fim dela** (`Sobra`): o respiro de dentro de uma linha clicável, transparente quando parada, não é sobra. Contado assim, a margem de baixo ia a zero e o recorte comia o pé das letras
+  ("Nunca — O pedal é ignorado"). Linha de lista nova é `HoverBorder`, `ButtonBase` ou `ListBoxItem`, ou uma `Border` com fundo e canto.
 - Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
   `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
 - A barra fina fica **centrada** na faixa de 12 px da direita (mesma folga dos dois lados do cartão). Não ponha
   margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
 - Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
   não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
-- Enquanto a `SmoothWheel` rola (`Rolagem.Atual`), `Hover.Pausado` faz as cores de hover trocarem direto (uma transição dentro da lista
-  em cache obrigaria a refazer a imagem inteira a cada quadro).
+- Enquanto a `SmoothWheel` rola (`Rolagem.Atual`), `Hover.Pausado` faz as cores de hover trocarem direto (seria uma
+  animação de cor por linha que passa debaixo do mouse).
 
 ## Simetria lateral (conferida pixel a pixel, dez/2026)
 
@@ -606,6 +612,8 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Plugins** (`Vst/`, em C++; `VstVoice`, `Vst3HostService`): rodam no `Utilo.Synth.Vst.exe`, nunca no processo do Utilo. Som e notas passam por memória dividida e dois eventos. Travou ou caiu: volta o piano, com aviso, e
   o Utilo continua. A procura roda em outro processo, só nas pastas VST3 padrão (e na que a pessoa acrescentar), e o resultado fica guardado. O `.exe` não vai para o Git: sai de `terceiros/vst3/construir.sh`, que o `build.sh` chama. Só os
   cabeçalhos `pluginterfaces` (MIT) são da Steinberg.
+- **Plugin ou som que não aparece na lista** nunca é pulado calado: o motivo fica no registro ("vst: ficou de fora: …", "splice: … de fora: …") e, no plugin, na própria lista ("Ficaram de fora"). Procurar de novo joga fora a lista guardada
+  e lê tudo do disco: as pastas VST3 do sistema (também a de 32 bits), a da pessoa e `VST3_PATH`. Som do Splice: um `.zpreset` sem o `.zmulti` de mesmo nome também vale (os da Spitfire terminam em `_Pedal_Down` e `_Pedal_Up`).
 - **O som em uso no plugin** (`Vst/Sons.cpp`, `PluginSounds.cs`): a lista de programas do VST3, quando há. O Splice não tem uma, mas o estado que ele entrega a qualquer programa traz em XML o nome do som, a dinâmica e a
   reverberação, e trocar o nome ali troca o som. A biblioteca é lida só pelos **nomes** dos arquivos, nas pastas do `INSTRUMENT.locations`: o conteúdo é cifrado e nunca é aberto, e os arquivos de acesso dele nunca são tocados.
   Nos sons que têm o controle `Dynamics`, os números desse estado **não** são os dos controles: nunca os mostre como valor de Dinâmica ou Reverberação (era o "0.00" parado na tela).
@@ -613,7 +621,9 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Vários timbres** (`SoundLayers.cs`, `LayerRack.cs`, `InstrumentCard.cs`): até `MaximoDeSons` tocam juntos com a mesma tecla. O `Conjunto` lê uma lista que nunca muda, e entrar ou sair troca a lista inteira, com rampa de 10 ms. Cada
   plugin é um programa à parte: todos são avisados primeiro e só depois o som de cada um é esperado. Cada timbre tem o próprio arquivo de estado (`Instrumento.Estado`): dois sons do mesmo plugin não se misturam. A lista "Som" marca e
   desmarca; embaixo dela, o lápis escolhe qual timbre os botões mudam (`Preferencias.Editando`) e a lixeira só tira. As três abas dizem de onde vem a lista, sem mudar o que toca. Um timbre que falha não cala os outros.
-- **Botões do som** (`SoundKnobs.cs`, com o `DialBase` e o `CircleDialControl` do Sound): Dinâmica, Reverberação e Ganho em círculos, com o valor dentro e o nome 8 px embaixo; Panorama e Afinação empilhados à direita. Ficam em cima do Som.
+- **Mudo de cada timbre** (`Instrumento.Mudo`, `Voz.Mudo`, `LayerRack.Calar`): o alto-falante na linha cala só aquele timbre, em 10 ms, sem tirá-lo da lista nem mexer nos botões dele. Ele continua recebendo as notas e o pedal, então
+  volta no ponto certo. Fica guardado, e vale também no vídeo tutorial.
+- **Botões do som** (`SoundKnobs.cs`, com o `DialBase` e o `CircleDialControl` do Sound): Dinâmica, Reverberação e Ganho em círculos, com o valor dentro e o nome 8 px embaixo, girados em volta do centro como os dials grandes do Sound (`EmVolta`, `DialBase.GirarEmVolta`); Panorama e Afinação empilhados à direita. Ficam em cima do Som.
   O que o plugin tem é dele; o que não tem é do Utilo (`Voz`), nunca os dois juntos.
 - **Controles do plugin** (`Plugin::LerProgramas`, `LayerRack.Ligar`): os parâmetros de tocar que o plugin mostra pelo nome (`IEditController`) ligam-se aos botões do som. Valem nos dois
   sentidos: arrastar faz `setParamNormalized` e põe o valor na fila do próximo `process`; o que o plugin muda (na janela dele, por exemplo) volta pelo relógio de 50 ms (`ContarValores`). No Splice, a roda e o pedal de expressão do teclado mudam o som sem mexer no controle: a barra fica onde estava. Dois cliques: valor de
@@ -632,6 +642,9 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Reprodutor** (`MidiPlayer`, `MidiFile.Abrir`, `PlayerPage`): toca .mid no instrumento, no piano (saída MIDI) ou nos dois, numa linha própria que manda cada nota na hora. A bateria (canal 10) e as trocas de timbre não são
   mandadas. Pausar, pular, parar e fechar soltam as notas e o pedal. A porta do piano é a mesma das teclas da tela (`MidiOutputService.Dividir`). O que vem do arquivo entra por outra fila (`_doArquivo`), sem passar pela força, pelo pedal e pela transposição.
 - **Vídeo tutorial** (terceira aba de Gravar e tocar; `LessonPage`, `LessonVideo`): cria um .mp4 de 1920 x 1080, 60 quadros, de uma gravação ou de qualquer .mid. Não é o Tutorial do app.
+  - **Mãos escolhidas** (`HandEditor`, `HandOverrides`): "Editar mãos (Cores)" abre as notas caindo, sem a partitura, para pintar quem toca cada uma. A nota é o número dela na ordem em que são tocadas; só o que difere do automático é guardado, em
+    `%AppData%\Utilo\Synth\maos`, preso ao conteúdo do .mid (SHA-256). Prévia, editor e vídeo leem a música por um lugar só, `LessonVideo.Ler`: nunca leia por fora dele, senão as mãos somem do .mp4.
+  - **Sem partitura** (`Preferencias.VideoComPartitura`, `LessonRenderer` com `partitura: false`): as notas nascem na beirada de cima, e a espera do começo (`Antes`) cresce junto.
   - **Música** (`Lesson.cs`): mãos por pista ou canal (a mais aguda é a direita) e, sem isso, divididas no dó central; tom do arquivo ou o que mais combina com as notas. O que foi gravado aqui não tem andamento de verdade: `Pulsacao` acha os
     tempos pelas notas. A partitura (`LessonScore`) é simplificada: semicolcheias e tercinas, uma voz por mão. Os sinais vêm da Bravura (`MusicGlyphs.cs`, gerado por `tools/synth/glifos.py`), nunca de uma fonte instalada.
   - **Quadros** (`LessonRenderer`): peças desenhadas uma vez e juntadas em cada quadro, que só depende do número dele. As notas andam 4 px inteiros por quadro, senão a queda treme. Fundo cinza quase preto (`#202327`), nunca `#000000` nem
@@ -716,7 +729,7 @@ Todo painel, janela e aviso de extensão mostra no cabeçalho **o mesmo desenho*
 - **Atrás da barra, sempre:** descendo, o painel fica logo atrás dela mesmo quando o Windows a tirou da faixa das "sempre por cima" (`PanelWindow.AtrasDaBarra`; gravação de tela ou programa em tela cheia).
   Nunca `HWND_TOPMOST` ao fechar, nunca `Topmost = true; Topmost = false` para vir à frente: isso passa por cima da barra por um quadro. Use `RenderKit.Frente(hwnd)`.
 - **Nenhuma exceção sai de um `CompositionTarget.Rendering`** (pararia o desenho do processo todo): `try` + `Falha.Registrar`.
-- **`BitmapCache` só durante a animação/rolagem**, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
+- **`BitmapCache` só durante a animação de abrir ou trocar de página**, nunca para rolar, nunca fixo no conteúdo: a imagem em cache pode continuar mostrando a
   página antiga depois de refeita (cliques em controles invisíveis).
 - Não arranque da tela o controle que está disparando o próprio evento (interruptor que refaz a página): refaça a página
   com `Dispatcher.BeginInvoke` depois do clique.
@@ -798,7 +811,7 @@ Tela que só precisa **escolher um dia** usa o mesmo calendário sozinho, o `Cal
   `IsHitTestVisible=false` preso.
 - Lista suspensa travando → `DropShadowEffect` em popup transparente, consulta na linha da interface, lista sem virtualizar.
 - Lista virtualizada com todas as linhas vivas → `ScrollViewer.SetCanContentScroll(lista, true)` tem de vir no construtor da tela. Ligado no `Loaded`, quem já
-  tinha itens criava todos (800 linhas em vez de 12). A `SmoothWheel` não guarda imagem dessas listas: ela mudaria inteira a cada quadro.
+  tinha itens criava todos (800 linhas em vez de 12).
 - Rolagem aos trancos numa lista com ícones → `Popup` com `AllowsTransparency`: a cada quadro o WPF copia a lista inteira da placa para a
   memória. Use popup opaco revelado por `RenderKit.Revelar`, ícones em `Linear` e nunca refaça a lista no meio da rolagem.
 - Efeito do Clima por cima de painéis → toda janela flutuante (ferramenta/popup sem título, sempre por cima) de qualquer

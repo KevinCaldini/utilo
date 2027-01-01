@@ -16,7 +16,6 @@ namespace Utilo.Addons.Sound
         readonly DrawingVisual _fundo = new(), _agua = new(), _frente = new(), _medida = new();
         readonly VisualCollection _camadas;
         double _nivel, _alvo, _fase, _nivelDesenhado = -1;
-        double _angulo, _anguloMouse;
         // o número do nível troca 8 vezes por segundo, com o maior valor do período: mais que isso não dá para ler
         float _maior; double _desde; int? _db; double _alturaDaMedida;
 
@@ -38,22 +37,14 @@ namespace Utilo.Addons.Sound
         // ---------------- arrastar em volta ----------------
 
         protected override bool AbreDigitacao(Point p) => (p - Centro).Length < RaioDentro;
-        protected override void Pegar(Point p) { _angulo = Angulo(Valor); _anguloMouse = Mouse(p); }
+        protected override void Pegar(Point p) => PegarEmVolta(p, Angulo(Valor));
 
         protected override double? Arrastar(Point p)
         {
-            // bem no meio o ângulo pula de lado: espera o mouse se afastar
-            if ((p - Centro).Length < Tam * 0.08) return null;
-            double a = Mouse(p), d = a - _anguloMouse;
-            if (d > 180) d -= 360; else if (d < -180) d += 360;
-            _anguloMouse = a;
-            // no fim da volta o anel para, em vez de recomeçar do outro lado
-            _angulo = Math.Clamp(_angulo + d, -Curso, Curso);
+            if (GirarEmVolta(p, -Curso, Curso) is not double a) return null;
             // o zero segura um pouquinho, para dar para voltar nele sem mirar
-            return Math.Abs(_angulo) < 5 ? 0 : Math.Round(DoAngulo(_angulo) * 2) / 2;
+            return Math.Abs(a) < 5 ? 0 : Math.Round(DoAngulo(a) * 2) / 2;
         }
-
-        double Mouse(Point p) { var v = p - Centro; return Math.Atan2(v.X, -v.Y) * 180 / Math.PI; }
 
         // ---------------- nível ----------------
 

@@ -23,7 +23,13 @@ namespace Utilo.Addons.Synth
     /// </summary>
     static class Vst3HostService
     {
-        sealed class Lido { public string Arquivo { get; set; } public long Quando { get; set; } public bool Falhou { get; set; } public List<PluginVst> Plugins { get; set; } = new(); }
+        sealed class Lido
+        {
+            public string Arquivo { get; set; } public long Quando { get; set; } public bool Falhou { get; set; }
+            public List<PluginVst> Plugins { get; set; } = new();
+            /// <summary>"Nome (porquê)".</summary>
+            public List<string> Fora { get; set; } = new();
+        }
 
         const int Paciencia = 30000;
         static readonly SemaphoreSlim _um = new(1, 1);
@@ -32,27 +38,41 @@ namespace Utilo.Addons.Synth
         static string Arquivo => Path.Combine(SynthSettings.Local, "plugins.json");
         /// <summary>A pasta em que quase todo instalador põe os plugins.</summary>
         public static string PastaComum => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), "VST3");
-        static IEnumerable<string> Pastas(string aMais) => new[] { PastaComum, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Common", "VST3"), aMais }
-            .Where(p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.OrdinalIgnoreCase);
+        /// <summary>As pastas que o padrão VST3 manda olhar, a da variável VST3_PATH e a que a pessoa acrescentou.</summary>
+        static IEnumerable<string> Pastas(string aMais) => new[]
+            {
+                PastaComum, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Common", "VST3"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86), "VST3"),
+            }
+            .Concat((Environment.GetEnvironmentVariable("VST3_PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Append(aMais)
+            .Where(p => !string.IsNullOrEmpty(p) && Path.IsPathRooted(p)).Select(p => p.TrimEnd(Path.DirectorySeparatorChar)).Distinct(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>O que foi achado e não entrou na lista, com o porquê: "Nome (efeito)". Nada some calado.</summary>
+        public static IReadOnlyList<string> DeFora { get; private set; } = Array.Empty<string>();
 
         /// <summary>
         /// Procura nas pastas. "diz" recebe o nome do plugin que está sendo lido agora; os já conhecidos não passam por ali.
         /// </summary>
-        /// <param name="deNovo">Lê também os que falharam da outra vez.</param>
+        /// <param name="deNovo">Esquece o que estava guardado e lê tudo outra vez do disco.</param>
         public static async Task<List<PluginVst>> Procurar(string pastaAMais, bool deNovo, Action<string> diz, CancellationToken fim)
         {
             await _um.WaitAsync(fim).ConfigureAwait(false);
             try
             {
                 _guardados ??= Disk.Load<List<Lido>>(Arquivo) ?? new();
-                var achados = new List<string>();
-                foreach (var p in Pastas(pastaAMais)) Achar(p, achados, 0);
+                if (deNovo) _guardados = new();
+                var achados = new List<string>(); var fora = new List<string>(); var vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var p in Pastas(pastaAMais))
+                {
+                    int antes = achados.Count; Achar(p, achados, fora, vistas, 0);
+                    if (deNovo) Shell.Log($"vst: {p}: {(Directory.Exists(p) ? (achados.Count - antes) + " arquivos .vst3" : "a pasta não existe")}");
+                }
                 var r = new List<Lido>(); bool mudou = false;
                 foreach (var a in achados)
                 {
                     fim.ThrowIfCancellationRequested();
                     long quando = Quando(a);
-                    if (_guardados.Find(x => x.Arquivo == a && x.Quando == quando) is { } g && !(g.Falhou && deNovo)) { r.Add(g); continue; }
+                    if (_guardados.Find(x => x.Arquivo == a && x.Quando == quando && x.Fora != null) is { } g) { r.Add(g); continue; }
                     diz(Path.GetFileNameWithoutExtension(a));
                     var l = await Ler(a, fim).ConfigureAwait(false); l.Quando = quando; r.Add(l); mudou = true;
                 }
@@ -61,28 +81,56 @@ namespace Utilo.Addons.Synth
                     _guardados = r;
                     try { Disk.WriteAtomic(Arquivo, JsonSerializer.Serialize(r)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
                 }
+                fora.AddRange(r.SelectMany(x => x.Fora ?? new()));
+                if (fora.Count > 0 && (deNovo || mudou)) foreach (var f in fora) Shell.Log("vst: ficou de fora: " + f);
+                DeFora = fora;
                 return r.SelectMany(x => x.Plugins).OrderBy(x => !x.Splice).ThenBy(x => x.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
             }
             finally { _um.Release(); }
         }
 
         /// <summary>Um .vst3 é um arquivo ou uma pasta com esse fim de nome; dentro dele não se procura mais nada.</summary>
-        static void Achar(string pasta, List<string> r, int fundo)
+        static void Achar(string pasta, List<string> r, List<string> fora, HashSet<string> vistas, int fundo)
         {
-            if (fundo > 5) return;
+            if (fundo > 6) return;
             try
             {
-                foreach (var x in new DirectoryInfo(pasta) is { Exists: true } d ? d.EnumerateFileSystemInfos() : [])
+                var d = new DirectoryInfo(pasta);
+                // muita gente muda a pasta de plugins para outro disco com um atalho de pasta: ele é seguido, e a mesma pasta nunca é lida duas vezes
+                if (!d.Exists || !vistas.Add((d.ResolveLinkTarget(true) ?? d).FullName)) return;
+                foreach (var x in d.EnumerateFileSystemInfos())
                 {
-                    if (x.Extension.Equals(".vst3", StringComparison.OrdinalIgnoreCase)) { if (x is FileInfo || File.Exists(Dentro(x.FullName))) r.Add(x.FullName); }
-                    else if (x is DirectoryInfo && (x.Attributes & FileAttributes.ReparsePoint) == 0) Achar(x.FullName, r, fundo + 1);
+                    if (!x.Extension.Equals(".vst3", StringComparison.OrdinalIgnoreCase)) { if (x is DirectoryInfo) Achar(x.FullName, r, fora, vistas, fundo + 1); continue; }
+                    string dll = x is FileInfo ? x.FullName : Dentro(x.FullName), nome = Path.GetFileNameWithoutExtension(x.Name);
+                    if (dll == null) fora.Add(nome + " (não tem a versão para Windows de 64 bits)");
+                    else if (De32(dll)) fora.Add(nome + " (é de 32 bits)");
+                    // o pacote com outro nome por dentro é aberto pelo arquivo
+                    else r.Add(x is FileInfo || Path.GetFileName(dll).Equals(x.Name, StringComparison.OrdinalIgnoreCase) ? x.FullName : dll);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); fora.Add(pasta + " (o Windows não deixou ler)"); }
         }
 
-        static string Dentro(string pacote) => Path.Combine(pacote, "Contents", "x86_64-win", Path.GetFileName(pacote));
-        static long Quando(string a) => File.GetLastWriteTimeUtc(File.Exists(a) ? a : Dentro(a)).Ticks;
+        /// <summary>O plugin dentro do pacote (nulo: não há um para este Windows).</summary>
+        static string Dentro(string pacote)
+        {
+            var d = new DirectoryInfo(Path.Combine(pacote, "Contents", "x86_64-win"));
+            if (!d.Exists) return null;
+            string certo = Path.Combine(d.FullName, Path.GetFileName(pacote));
+            return File.Exists(certo) ? certo : d.EnumerateFiles("*.vst3").FirstOrDefault()?.FullName;
+        }
+
+        /// <summary>O cabeçalho do arquivo diz para que processador ele foi feito.</summary>
+        static bool De32(string dll)
+        {
+            using var f = new BinaryReader(new FileStream(dll, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            if (f.BaseStream.Length < 0x40 || f.ReadUInt16() != 0x5A4D) return false;
+            f.BaseStream.Position = 0x3C; uint pe = f.ReadUInt32();
+            if (pe + 6 > f.BaseStream.Length) return false;
+            f.BaseStream.Position = pe + 4; return f.ReadUInt16() == 0x014C;
+        }
+
+        static long Quando(string a) => File.GetLastWriteTimeUtc(File.Exists(a) ? a : Dentro(a) ?? a).Ticks;
 
         static async Task<Lido> Ler(string arquivo, CancellationToken fim)
         {
@@ -94,27 +142,33 @@ namespace Utilo.Addons.Synth
                 i.ArgumentList.Add("--listar"); i.ArgumentList.Add(arquivo);
                 using var p = Process.Start(i);
                 using var prazo = CancellationTokenSource.CreateLinkedTokenSource(fim); prazo.CancelAfter(Paciencia);
-                bool inteiro = false;
+                bool inteiro = false; string nome = Path.GetFileNameWithoutExtension(arquivo), erro = null;
                 try
                 {
                     while (await p.StandardOutput.ReadLineAsync(prazo.Token).ConfigureAwait(false) is { } s)
                     {
                         var c = s.Split('\t');
-                        if (c[0] == "classe" && c.Length >= 5 && Toca(c[4])) l.Plugins.Add(new PluginVst(arquivo, c[1], c[2], c[3]));
+                        if (c[0] == "classe" && c.Length >= 5) { if (Toca(c[4])) l.Plugins.Add(new PluginVst(arquivo, c[1], c[2], c[3])); else l.Fora.Add($"{c[2]} (é um efeito: {c[4]})"); }
                         else if (c[0] == "fim") { inteiro = true; break; }
-                        else if (c[0] == "erro") { Shell.Log($"vst: {Path.GetFileName(arquivo)}: {s}"); break; }
+                        else if (c[0] == "erro") { erro = string.Join(' ', c.Skip(1)); break; }
                     }
                 }
                 finally { if (!p.HasExited) try { p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Falha.Registrar(ex); } }
                 l.Falhou = !inteiro;
+                if (l.Falhou) l.Fora.Add($"{nome} (não abriu{(erro is { Length: > 0 } ? ": " + erro : ", fechou sozinho")})");
+                else if (l.Plugins.Count == 0 && l.Fora.Count == 0) l.Fora.Add(nome + " (não tem nenhum instrumento dentro)");
             }
-            catch (OperationCanceledException) when (!fim.IsCancellationRequested) { l.Falhou = true; Shell.Log($"vst: {Path.GetFileName(arquivo)} não respondeu na leitura"); }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { l.Falhou = true; Falha.Registrar(ex); }
+            catch (OperationCanceledException) when (!fim.IsCancellationRequested) { l.Falhou = true; l.Fora.Add(Path.GetFileNameWithoutExtension(arquivo) + " (não respondeu na leitura)"); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { l.Falhou = true; l.Fora.Add(Path.GetFileNameWithoutExtension(arquivo) + " (não deu para ler)"); Falha.Registrar(ex); }
             return l;
         }
 
-        /// <summary>Só instrumentos: efeito não faz som sozinho.</summary>
-        static bool Toca(string tipos) => tipos.Split('|').Any(t => t.Trim().Equals("Instrument", StringComparison.OrdinalIgnoreCase));
+        /// <summary>Só instrumentos: efeito não faz som sozinho. Quem não diz o que é entra, para a pessoa decidir.</summary>
+        static bool Toca(string tipos)
+        {
+            var l = tipos.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return l.Length == 0 || l.Any(t => t.ToLowerInvariant() is "instrument" or "synth" or "sampler" or "piano" or "drum");
+        }
 
         /// <summary>Os plugins mais novos trazem um resumo em texto: aí nem é preciso abri-los.</summary>
         static Lido Resumo(string pacote)
@@ -129,7 +183,7 @@ namespace Utilo.Addons.Synth
                 {
                     if (c.GetProperty("Category").GetString() != "Audio Module Class") continue;
                     string tipos = c.TryGetProperty("Sub Categories", out var s) ? string.Join("|", s.EnumerateArray().Select(x => x.GetString())) : "";
-                    if (Toca(tipos)) l.Plugins.Add(new PluginVst(pacote, NoWindows(c.GetProperty("CID").GetString()), c.GetProperty("Name").GetString(), c.TryGetProperty("Vendor", out var v) ? v.GetString() ?? "" : ""));
+                    if (!Toca(tipos)) l.Fora.Add($"{c.GetProperty("Name").GetString()} (é um efeito: {tipos})"); else l.Plugins.Add(new PluginVst(pacote, NoWindows(c.GetProperty("CID").GetString()), c.GetProperty("Name").GetString(), c.TryGetProperty("Vendor", out var v) ? v.GetString() ?? "" : ""));
                 }
                 return l;
             }

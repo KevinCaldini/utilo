@@ -80,7 +80,6 @@ namespace Utilo.Addons.Clima
                 root.Children.Add(head);
 
                 _paginas = new Grid { ClipToBounds = true };
-                SmoothWheel.SetNoCache(_lista, true); // as miniaturas se animam: sem imagem em cache da lista
                 _scrollLista = Rolagem(_lista, _tLista);
                 _scrollAjustes = Rolagem(_ajustes, _tAjustes);
                 _scrollAjustes.Visibility = Visibility.Collapsed;

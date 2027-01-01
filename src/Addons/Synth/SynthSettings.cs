@@ -38,6 +38,8 @@ namespace Utilo.Addons.Synth
         public int Programa { get; set; } = -1;
         /// <summary>O arquivo em que o plugin guarda este timbre, sem o fim do nome. Nulo: o de antes, um por plugin.</summary>
         public string Estado { get; set; }
+        /// <summary>Calado, mas ainda na lista e com os ajustes dele.</summary>
+        public bool Mudo { get; set; }
         /// <summary>Os ajustes que são do Utilo, de 0 a 1. Os que o plugin tem moram no estado dele.</summary>
         public double Dinamica { get; set; } = 0.5;
         public double Reverberacao { get; set; } = SoundFontVoice.EcoDeFabrica;
@@ -81,6 +83,8 @@ namespace Utilo.Addons.Synth
         public Destino Destino { get; set; }
         /// <summary>A pasta de músicas .mid que o Reprodutor lista.</summary>
         public string PastaDeMusicas { get; set; }
+        /// <summary>O vídeo tutorial leva a partitura em cima.</summary>
+        public bool VideoComPartitura { get; set; } = true;
         /// <summary>A saída de som. Nulo: a padrão do Windows, seja qual for.</summary>
         public string SaidaId { get; set; }
         public string SaidaNome { get; set; }

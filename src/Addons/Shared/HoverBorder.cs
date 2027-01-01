@@ -72,9 +72,8 @@ namespace Utilo.Addons
         static IEasingFunction Congelar(CubicEase e) { e.Freeze(); return e; }
 
         /// <summary>
-        /// Rolagem suave andando (SmoothWheel): o item que perde o mouse troca de cor direto. Uma transição ali animaria
-        /// por 150 ms dentro da imagem em cache da lista, obrigando a placa a refazer a lista inteira a cada quadro (era o
-        /// tranco no começo de cada giro da roda).
+        /// Rolagem suave andando (SmoothWheel): o item que perde o mouse troca de cor direto. Uma lista que passa por baixo do ponteiro começaria uma
+        /// animação de 150 ms por linha.
         /// </summary>
         public static bool Pausado => Rolagem.Atual != null;
 

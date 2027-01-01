@@ -25,7 +25,8 @@ namespace Utilo.Addons.Synth
         /// <summary>Trocável nos testes: aqui o Windows não tem codificador.</summary>
         public static Func<string, bool, ISaidaDeVideo> Abrir = (arquivo, placa) => new VideoFile(arquivo, LessonRenderer.Largura, LessonRenderer.Altura, LessonRenderer.PorSegundo, LessonSound.Taxa, placa);
 
-        public LessonVideo(string musica, IReadOnlyList<Instrumento> sons, string destino) { Destino = destino; Pronto = Task.Run(() => Criar(musica, sons)); }
+        /// <param name="partitura">Com o cartão da partitura em cima.</param>
+        public LessonVideo(string musica, IReadOnlyList<Instrumento> sons, string destino, bool partitura = true) { Destino = destino; Pronto = Task.Run(() => Criar(musica, sons, partitura)); }
         public void Cancelar() => _fim.Cancel();
         public bool Cancelado => _fim.IsCancellationRequested;
         /// <summary>O que está sendo criado agora (nulo: nenhum). É um de cada vez.</summary>
@@ -33,20 +34,24 @@ namespace Utilo.Addons.Synth
         /// <summary>A extensão vai parar: nada de meio vídeo deixado na pasta da pessoa.</summary>
         public static void Encerrar() { if (Atual is not { } v) return; v.Cancelar(); try { v.Pronto.Wait(5000); } catch (AggregateException) { } }
 
-        /// <summary>Lê a música e prepara os quadros dela. As frases são para a pessoa.</summary>
-        public static (Musica, LessonRenderer) Ler(string arquivo)
+        /// <summary>
+        /// Lê a música e prepara os quadros dela, já com as mãos que a pessoa escolheu no editor: a prévia, o editor e o vídeo passam todos por aqui. As
+        /// frases são para a pessoa.
+        /// </summary>
+        public static (Musica Musica, LessonRenderer Quadros, Licao Licao) Ler(string arquivo, bool partitura)
         {
             var e = new Escrita(); Musica m;
             try { m = MidiFile.Abrir(arquivo, e); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { throw new SemSom("A música não está mais no lugar."); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Falha.Registrar(ex); throw new SemSom("Não deu para ler este arquivo .mid."); }
-            return (m, new LessonRenderer(Licao.De(e) ?? throw new SemSom("Esta música não tem notas de piano para mostrar.")));
+            var l = Licao.De(e, n => HandOverrides.Ler(arquivo, n)) ?? throw new SemSom("Esta música não tem notas de piano para mostrar.");
+            return (m, new LessonRenderer(l, partitura), l);
         }
 
-        async Task Criar(string musica, IReadOnlyList<Instrumento> sons)
+        async Task Criar(string musica, IReadOnlyList<Instrumento> sons, bool partitura)
         {
             var fim = _fim.Token; var relogio = System.Diagnostics.Stopwatch.StartNew();
-            var (m, r) = Ler(musica);
+            var (m, r, _) = Ler(musica, partitura);
             using (r)
             using (var som = await LessonSound.Gerar(m, r.Zero, r.Quadros / (double)LessonRenderer.PorSegundo, sons, v => Volatile.Write(ref _quanto, v * DoSom), fim).ConfigureAwait(false))
             {

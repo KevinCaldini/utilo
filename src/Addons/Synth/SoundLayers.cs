@@ -21,6 +21,8 @@ namespace Utilo.Addons.Synth
         public double Forca { set => _forca = (float)value; }
         /// <summary>Ainda não é hora de ser ouvido: o som certo está sendo aberto dentro do plugin.</summary>
         public volatile bool Calado;
+        /// <summary>A pessoa o calou: some e volta em 10 ms. Ele continua recebendo as notas e o pedal, para voltar no ponto certo.</summary>
+        public volatile bool Mudo;
         /// <summary>Vai embora: some em 10 ms, e aí a linha do áudio não olha mais para ele.</summary>
         public volatile bool Sai;
         public volatile bool Saiu;
@@ -36,7 +38,7 @@ namespace Utilo.Addons.Synth
 
         internal void Somar(ReadOnlySpan<float> e, ReadOnlySpan<float> d, Span<float> paraE, Span<float> paraD)
         {
-            float g = Sai || Calado ? 0 : _ganho, passo = 1f / (0.01f * Som.Taxa), ae = g * MathF.Min(1, 2 * (1 - _lado)), ad = g * MathF.Min(1, 2 * _lado);
+            float g = Sai || Calado || Mudo ? 0 : _ganho, passo = 1f / (0.01f * Som.Taxa), ae = g * MathF.Min(1, 2 * (1 - _lado)), ad = g * MathF.Min(1, 2 * _lado);
             for (int i = 0; i < e.Length; i++)
             {
                 _e = _e < ae ? MathF.Min(ae, _e + passo) : MathF.Max(ae, _e - passo); _d = _d < ad ? MathF.Min(ad, _d + passo) : MathF.Max(ad, _d - passo);

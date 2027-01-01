@@ -24,6 +24,8 @@ namespace Utilo.Addons.Synth
         const int Bateria = 9, DoCentral = 60;
 
         public List<NotaDaLicao> Notas { get; } = new();
+        /// <summary>A mão que cada nota teria sem a pessoa dizer nada: verdadeiro é a direita.</summary>
+        public bool[] Automatico { get; }
         public List<Compasso> Compassos { get; } = new();
         public int Quintas { get; private set; }
         public bool Menor { get; private set; }
@@ -38,9 +40,10 @@ namespace Utilo.Addons.Synth
         public IReadOnlyList<Figura> Pauta(int compasso, bool direita) => (direita ? _direita : _esquerda)[compasso];
 
         /// <summary>Nulo: o arquivo não tem nenhuma nota de tecla (só bateria, por exemplo).</summary>
-        public static Licao De(Escrita e) => e.Notas.Any(n => n.Canal != Bateria) ? new Licao(e) : null;
+        /// <param name="escolhidas">Recebe quantas notas há e diz as mãos que a pessoa escolheu (<see cref="HandOverrides"/>). Nulo: tudo no automático.</param>
+        public static Licao De(Escrita e, Func<int, IReadOnlyDictionary<int, bool>> escolhidas = null) => e.Notas.Any(n => n.Canal != Bateria) ? new Licao(e, escolhidas) : null;
 
-        Licao(Escrita e)
+        Licao(Escrita e, Func<int, IReadOnlyDictionary<int, bool>> escolhidas)
         {
             var notas = e.Notas.Where(n => n.Canal != Bateria).OrderBy(n => n.De).ThenBy(n => n.Tecla).ToList();
             // sem andamento de verdade (tocado à vontade, ou contado em quadros de vídeo) os tempos são os que se ouvem nas notas
@@ -51,8 +54,10 @@ namespace Utilo.Addons.Synth
                 porTempo = Pulsacao.PorTempo; passo = p => t.Passo(e.Segundos(p)); _segundos = t.Segundos;
                 notas = notas.ConvertAll(n => n with { De = passo(n.De), Ate = passo(n.Ate) });
             }
-            var direita = Maos(notas);
-            foreach (var n in notas) Notas.Add(new(_segundos(n.De), Math.Max(_segundos(n.Ate), _segundos(n.De) + 0.04), n.Tecla, direita(n)));
+            Automatico = notas.Select(Maos(notas)).ToArray();
+            var direita = (bool[])Automatico.Clone();
+            foreach (var (n, d) in escolhidas?.Invoke(notas.Count) ?? new Dictionary<int, bool>()) direita[n] = d;
+            for (int i = 0; i < notas.Count; i++) { var n = notas[i]; Notas.Add(new(_segundos(n.De), Math.Max(_segundos(n.Ate), _segundos(n.De) + 0.04), n.Tecla, direita[i])); }
             Fim = Notas.Max(n => n.Ate);
             Contar(e, porTempo, notas[0].De, notas.Max(n => n.Ate), passo);
             for (int i = 0; i < Compassos.Count;)
@@ -63,7 +68,7 @@ namespace Utilo.Addons.Synth
             }
             var tom = e.Tons.FirstOrDefault();
             if (e.Tons.Count > 0 && (tom.Quintas != 0 || tom.Menor)) (Quintas, Menor) = (tom.Quintas, tom.Menor); else (Quintas, Menor) = Tonalidade(notas);
-            _direita = Escrever(notas.Where(direita).ToList(), porTempo); _esquerda = Escrever(notas.Where(n => !direita(n)).ToList(), porTempo);
+            _direita = Escrever(notas.Where((_, i) => direita[i]).ToList(), porTempo); _esquerda = Escrever(notas.Where((_, i) => !direita[i]).ToList(), porTempo);
         }
 
         // ---------------- as mãos ----------------

@@ -100,6 +100,8 @@ namespace Utilo.Addons.Synth
             Mudou();
         }
 
+        void Calar(Instrumento i, bool sim) { i.Mudo = sim; SynthSettings.Touch(); V.Motor.Calar(i.Id, sim); V.Atualizar(); }
+
         void Mudou() { SynthSettings.Touch(); V.Motor.Escolher(P.Sons); Atualizar(); }
 
         static Instrumento Marcado(Func<Instrumento, bool> qual) => P.Sons.Find(i => qual(i));
@@ -203,7 +205,7 @@ namespace Utilo.Addons.Synth
             if (_achados == null || _achados.Count == 0)
             {
                 s.Nota(_procura != null ? "Ainda procurando…" : "Nenhum instrumento VST3 neste PC. Só entram instrumentos: efeitos ficam de fora.");
-                return;
+                DeFora(s); return;
             }
             foreach (var p in _achados)
                 s.Item(p.Nome, P.DoPlugin?.Classe == p.Classe && P.DoPlugin.Arquivo == p.Arquivo, () =>
@@ -212,7 +214,11 @@ namespace Utilo.Addons.Synth
                     // sem uma lista de sons para marcar, escolher o plugin já o põe para tocar
                     if (!(p.Splice && _biblioteca?.Count > 0) && Marcado(i => i.Classe == p.Classe) == null) Por(DoPlugin(P.DoPlugin)); else Atualizar();
                 }, p.Marca.Length > 0 ? p.Marca : null);
+            DeFora(s);
         }
+
+        /// <summary>O que está nas pastas e não entrou, com o porquê.</summary>
+        static void DeFora(Suspensa s) { if (Vst3HostService.DeFora is { Count: > 0 } l) { s.Titulo("Ficaram de fora"); foreach (var x in l.Take(20)) s.Nota(x); } }
 
         bool DeSplice => P.DoPlugin is { } p && (_achados?.Find(x => x.Classe == p.Classe)?.Splice ?? p.Nome?.Contains("Splice", StringComparison.OrdinalIgnoreCase) == true);
 
@@ -306,32 +312,33 @@ namespace Utilo.Addons.Synth
                 var i = P.Sons[n];
                 if (n >= _linhas.Children.Count || ((LinhaDoSom)_linhas.Children[n]).De != i)
                 {
-                    var nova = new LinhaDoSom(i, () => Editar(i.Id), () => Tirar(i), () => V.Motor.TentarDeNovo(i.Id)); _linhas.Children.Insert(n, nova);
+                    var nova = new LinhaDoSom(i, () => Editar(i.Id), sim => Calar(i, sim), () => Tirar(i), () => V.Motor.TentarDeNovo(i.Id)); _linhas.Children.Insert(n, nova);
                     // o som recém-marcado é o que os botões mudam: a linha dele aparece
-                    if (i.Id == P.Editando) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => nova.BringIntoView());
+                    if (i.Id == P.Editando) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => nova.BringIntoView(new Rect(0, 0, nova.ActualWidth, nova.ActualHeight + Tokens.Respiro)));
                 }
                 ((LinhaDoSom)_linhas.Children[n]).Mostrar(V.Motor.Estado.Timbre(i.Id), i.Id == P.Editando, _biblioteca);
             }
         }
 
-        /// <summary>Um timbre marcado: o nome, de onde ele vem ou por que não toca, o lápis e a lixeira.</summary>
+        /// <summary>Um timbre marcado: o nome, de onde ele vem ou por que não toca, o mudo, o lápis e a lixeira.</summary>
         sealed class LinhaDoSom : ContentControl
         {
             public Instrumento De { get; }
-            readonly TextBlock _nome, _sub; readonly ToggleButton _editar; readonly Button _outra; readonly Border _marca;
+            readonly TextBlock _nome, _sub; readonly ToggleButton _editar, _mudo; readonly StackPanel _textos; readonly Button _outra; readonly Border _marca;
 
-            public LinhaDoSom(Instrumento de, Action edita, Action tira, Action tenta)
+            public LinhaDoSom(Instrumento de, Action edita, Action<bool> cala, Action tira, Action tenta)
             {
                 De = de; Focusable = false; Kit.Estilo(this, "LinhaGravacao");
                 _nome = new TextBlock { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
                 _sub = Kit.Estilo(new TextBlock { Margin = new Thickness(0, 1, 0, 0) }, "Aviso");
                 _editar = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Lapis, 13), "Editar este som", _ => edita());
+                _mudo = Kit.Chave("ChaveMudo", null, null, cala);
                 _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Tentar de novo", tenta);
                 // a barra azul fica por cima da beirada da linha, sem empurrar o texto
                 _marca = Cores.Pintar(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-Dentro, 0, 0, 0) }, BackgroundProperty, Tokens.Acento);
-                var g = Kit.Colunas("*", "Auto", "Auto", "Auto"); g.MinHeight = 30;
-                g.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0), Children = { _nome, _sub } });
-                g.Children.Add(Kit.Em(_outra, 1)); g.Children.Add(Kit.Em(_editar, 2)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Tirar este som", tira), 3));
+                var g = Kit.Colunas("*", "Auto", "Auto", "Auto", "Auto"); g.MinHeight = 30;
+                g.Children.Add(_textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0), Children = { _nome, _sub } });
+                g.Children.Add(Kit.Em(_outra, 1)); g.Children.Add(Kit.Em(_mudo, 2)); g.Children.Add(Kit.Em(_editar, 3)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Tirar este som", tira), 4));
                 g.Children.Add(_marca);
                 Content = g;
             }
@@ -339,8 +346,15 @@ namespace Utilo.Addons.Synth
             public void Mostrar(EstadoDoTimbre e, bool editando, List<SomInstalado> biblioteca)
             {
                 _nome.Text = De.Nome ?? "Som"; _nome.FontWeight = editando ? FontWeights.SemiBold : FontWeights.Normal;
+                _mudo.IsChecked = De.Mudo;
+                if (!Equals(_mudo.Tag, De.Mudo))
+                {
+                    _mudo.Tag = De.Mudo; _mudo.Content = Kit.Glifo(De.Mudo ? Icone.Mudo : Icone.Som, 13);
+                    _mudo.ToolTip = De.Mudo ? "Ouvir este timbre de novo" : "Mutar timbre — silencia esta camada sem removê-la da lista";
+                    _textos.Opacity = De.Mudo ? 0.45 : 1;
+                }
                 _marca.Visibility = Peca.Se(editando); _editar.IsChecked = editando; _editar.ToolTip = editando ? "Os botões mudam este som" : "Editar este som";
-                _sub.Text = e?.Abrindo == true ? "Abrindo…" : e?.Erro ?? De.Origem switch
+                _sub.Text = e?.Abrindo == true ? "Abrindo…" : e?.Erro ?? (De.Mudo ? "No mudo" : null) ?? De.Origem switch
                 {
                     OrigemDoSom.Utilo => "Utilo", OrigemDoSom.SoundFont => Path.GetFileNameWithoutExtension(De.Arquivo),
                     _ => (De.Som != null ? biblioteca?.Find(x => x.Arquivo == De.Som)?.Biblioteca : null) ?? Path.GetFileNameWithoutExtension(De.Arquivo),

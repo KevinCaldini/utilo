@@ -77,9 +77,9 @@ namespace Utilo.Addons.Synth
 
             static string Explica(Ajuste a) => a switch
             {
-                Ajuste.Dinamica => "O quanto o som é forte e brilhante, do mais suave ao mais intenso. Arraste para cima ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
-                Ajuste.Reverberacao => "O tamanho da sala em volta do som. Dois cliques voltam ao valor de fábrica.",
-                Ajuste.Ganho => "O volume só deste timbre, para equilibrar uns com os outros. Dois cliques voltam ao valor de fábrica.",
+                Ajuste.Dinamica => "O quanto o som é forte e brilhante, do mais suave ao mais intenso. Arraste em volta do círculo, no sentido do relógio para aumentar, ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
+                Ajuste.Reverberacao => "O tamanho da sala em volta do som. Arraste em volta do círculo ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
+                Ajuste.Ganho => "O volume só deste timbre, para equilibrar uns com os outros. Arraste em volta do círculo ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
                 Ajuste.Panorama => "Põe este timbre mais à esquerda ou mais à direita. Dois cliques voltam ao centro.",
                 _ => "Sobe ou desce só um pouco este timbre, para combinar com outro instrumento. Dois cliques voltam ao afinado.",
             };
@@ -91,7 +91,7 @@ namespace Utilo.Addons.Synth
 
             public Circulo(Ajuste a, string nome, Action<Ajuste, double> mudou) : base(a, nome, mudou)
             {
-                _d = new CirculoDial(null, 0, 100) { Width = Lado, Height = Lado, Passo = 1, HorizontalAlignment = HorizontalAlignment.Center, Texto = v => _vale ? Math.Round(v) + "%" : "–" };
+                _d = new CirculoDial(null, 0, 100) { Width = Lado, Height = Lado, Passo = 1, EmVolta = true, HorizontalAlignment = HorizontalAlignment.Center, Texto = v => _vale ? Math.Round(v) + "%" : "–" };
                 _d.Mudou += v => Mexeu(v / 100);
                 Children.Add(_d);
                 Children.Add(new TextBlock { Text = nome, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, Card.Junto, 0, 0) });

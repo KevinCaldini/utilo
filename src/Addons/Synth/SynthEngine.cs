@@ -188,6 +188,8 @@ namespace Utilo.Addons.Synth
             return true;
         }
         public (double Valor, string Texto, double Padrao)? Valor(string id, Ajuste a) => _sons.Valor(id, a);
+        /// <summary>Cala ou solta um timbre só, sem fechar nada.</summary>
+        public void Calar(string id, bool sim) { if (Array.Find(_querSons, i => i.Id == id) is { } i) i.Mudo = sim; _sons.Calar(id, sim); }
         /// <summary>Um ajuste andou, venha de onde vier (linha de fundo, várias vezes por segundo).</summary>
         public event Action AndouControle;
 

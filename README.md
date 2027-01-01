@@ -117,7 +117,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
 | Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
-| Utilo Synth (próxima versão) | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI, toca músicas .mid no PC ou no próprio piano e, no Modo avançado, junta vários sons e abre SoundFonts e plugins VST3 instalados no PC. Também cria um vídeo tutorial de qualquer música .mid. |
+| Utilo Synth (próxima versão) | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI, toca músicas .mid no PC ou no próprio piano e, no Modo avançado, junta vários sons e abre SoundFonts e plugins VST3 instalados no PC. Também cria um vídeo tutorial de qualquer música .mid, com ou sem partitura e com a cor de cada mão do seu jeito. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Desligar PC (próxima versão) | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |

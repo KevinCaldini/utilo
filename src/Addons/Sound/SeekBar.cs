@@ -29,6 +29,8 @@ namespace Utilo.Addons.Sound
 
         /// <summary>A pessoa escolheu um ponto, em segundos.</summary>
         public event Action<double> Ir;
+        /// <summary>Arrastando: por onde o mouse está passando, antes de soltar.</summary>
+        public event Action<double> Passou;
         /// <summary>O ponto à mostra agora: o do som ou, arrastando, o do mouse.</summary>
         public double Ponto => _arrasta || Environment.TickCount64 - _soltou < 700 && Math.Abs(_pos - _alvo) > 1.5 ? _alvo : _pos;
 
@@ -72,7 +74,7 @@ namespace Utilo.Addons.Sound
         {
             if (ActualWidth <= 0) return;
             _alvo = Math.Clamp(e.GetPosition(this).X / ActualWidth, 0, 1) * _dur;
-            Desenhar();
+            Desenhar(); Passou?.Invoke(_alvo);
         }
 
         protected override void OnMouseEnter(MouseEventArgs e) => Acender();
