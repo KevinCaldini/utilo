@@ -11,7 +11,7 @@ namespace Utilo.Addons.Synth
 {
     /// <summary>
     /// Os ajustes do timbre que está sendo editado: Dinâmica, Reverberação, Ganho e Pedal ativo nos botões circulares do Utilo Sound, dois em cima e dois
-    /// embaixo, e depois deles Panorama e Afinação, da largura do cartão. Valem nos dois sentidos: mexer muda o som na hora, e o que muda na janela do plugin aparece aqui.
+    /// embaixo, na metade esquerda do cartão; na direita, Panorama e Afinação, cada um na altura de uma linha de botões. Valem nos dois sentidos: mexer muda o som na hora, e o que muda na janela do plugin aparece aqui.
     /// </summary>
     sealed class SoundKnobs : Grid
     {
@@ -21,18 +21,18 @@ namespace Utilo.Addons.Synth
         /// <param name="mudou">A pessoa mexeu: o ajuste e o valor, de 0 a 1.</param>
         public SoundKnobs(Action<Ajuste, double> mudou)
         {
-            for (int c = 0; c < 2; c++) ColumnDefinitions.Add(new ColumnDefinition());
-            for (int l = 0; l < 4; l++) RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            foreach (var l in new[] { new GridLength(1, GridUnitType.Star), new GridLength(1, GridUnitType.Star), new GridLength(Card.Assunto), new GridLength(2, GridUnitType.Star) }) ColumnDefinitions.Add(new ColumnDefinition { Width = l });
+            for (int l = 0; l < 2; l++) RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             int i = 0;
             foreach (var (a, nome) in new[] { (Ajuste.Dinamica, "Dinâmica"), (Ajuste.Reverberacao, "Reverberação"), (Ajuste.Ganho, "Ganho"), (Ajuste.Pedal, "Pedal ativo") })
             {
                 var c = new Circulo(a, nome, mudou) { Margin = new Thickness(0, i < 2 ? 0 : Card.Junto, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
                 _pecas.Add(c); Children.Add(Kit.Em(c, i % 2, i / 2)); i++;
             }
-            foreach (var (a, nome, linha) in new[] { (Ajuste.Panorama, "Panorama", 2), (Ajuste.Afinacao, "Afinação", 3) })
+            foreach (var (a, nome, linha) in new[] { (Ajuste.Panorama, "Panorama", 0), (Ajuste.Afinacao, "Afinação", 1) })
             {
-                var b = new Barra(a, nome, mudou) { Margin = new Thickness(0, Card.Junto, 0, 0) }; SetColumnSpan(b, 2);
-                _pecas.Add(b); Children.Add(Kit.Em(b, 0, linha));
+                var b = new Barra(a, nome, mudou) { Margin = new Thickness(0, linha * Card.Junto, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                _pecas.Add(b); Children.Add(Kit.Em(b, 3, linha));
             }
         }
 
@@ -83,7 +83,7 @@ namespace Utilo.Addons.Synth
                 Ajuste.Dinamica => "O quanto o som é forte e brilhante, do mais suave ao mais intenso. Arraste em volta do círculo, no sentido do relógio para aumentar, ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
                 Ajuste.Reverberacao => "O tamanho da sala em volta do som. Arraste em volta do círculo ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
                 Ajuste.Ganho => "O volume só deste timbre, para equilibrar uns com os outros. Arraste em volta do círculo ou gire a roda do mouse. Dois cliques voltam ao valor de fábrica.",
-                Ajuste.Pedal => "Com o pedal ativo, quanto tempo a nota ainda soa depois que você solta a tecla, só neste timbre. Vai de meio segundo a 8 segundos, e no fim da volta é Ilimitado: a nota dura o quanto o instrumento deixar. Ela termina do jeito natural dele, sem corte. Gire a roda do mouse ou arraste em volta do círculo.",
+                Ajuste.Pedal => "Com o pedal ativo, quanto tempo a nota ainda soa depois que você solta a tecla, só neste timbre (cada um tem o seu). Vai de meio segundo a 8 segundos, e no fim da volta é Ilimitado: a nota dura o quanto o instrumento deixar. Ela termina do jeito natural dele, sem corte. Gire a roda do mouse ou arraste em volta do círculo.",
                 Ajuste.Panorama => "Põe este timbre mais à esquerda ou mais à direita. Dois cliques voltam ao centro.",
                 _ => "Sobe ou desce só um pouco este timbre, para combinar com outro instrumento. Dois cliques voltam ao afinado.",
             };

@@ -51,6 +51,11 @@ namespace Utilo.Addons.Synth
             return (int)Math.Clamp(Math.Round(v), 1, 127);
         }
 
+        /// <summary>Em que faixa soa uma nota desta força, que já passou por aqui: 0 é a baixa, 1 a média e 2 a alta.</summary>
+        public int Faixa(int forca) { double p = forca / 1.27; return p < (Baixa + Media) / 2.0 ? 0 : p < (Media + Alta) / 2.0 ? 1 : 2; }
+        /// <summary>A força do meio de uma faixa, de 1 a 127.</summary>
+        public int DaFaixa(int faixa) => (int)Math.Clamp(Math.Round((faixa == 0 ? Baixa : faixa == 1 ? Media : Alta) * 1.27), 1, 127);
+
         /// <summary>Sempre de 1 a 100, e uma faixa nunca mais forte que a de cima.</summary>
         public NiveisDeForca Certos() { int b = Math.Clamp(Baixa, 1, 100), m = Math.Clamp(Media, b, 100); return new(b, m, Math.Clamp(Alta, m, 100)); }
     }
@@ -69,6 +74,8 @@ namespace Utilo.Addons.Synth
         public Action<uint> Sai;
 
         public int Pedal => _t.Sustenta(_pe);
+        /// <summary>Quem manda é o pedal do teclado, e ele ainda não contou onde está: o piano só avisa quando o pedal se mexe.</summary>
+        public bool SemNoticia => _pe < 0 && _t.Pedal == ModoDoPedal.Pedal;
 
         /// <summary>Onde o pedal já estava antes de este objeto existir.</summary>
         public void JaApertado(int pedal) => _pe = pedal;

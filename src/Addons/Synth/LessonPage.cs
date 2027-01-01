@@ -39,13 +39,13 @@ namespace Utilo.Addons.Synth
             alto.Children.Add(Kit.Em(Coluna("Sons", "Os sons que tocam a música no vídeo. Marque um ou mais.", _sons), 2));
 
             // só a chave liga e desliga: o nome e o vazio da linha não fazem nada
-            _partitura = Peca.Interruptor("Mostrar partitura no topo", P.VideoComPartitura, sim => { P.VideoComPartitura = sim; SynthSettings.Touch(); Refazer(); }, out var linha); linha.VerticalAlignment = VerticalAlignment.Center;
+            _partitura = Peca.Interruptor("Mostrar partitura", P.VideoComPartitura, sim => { P.VideoComPartitura = sim; SynthSettings.Touch(); Refazer(); }, out var linha); linha.VerticalAlignment = VerticalAlignment.Center;
             var nomeDela = (TextBlock)((Grid)linha).Children[0]; nomeDela.Margin = new Thickness(0, 0, Tokens.Respiro, 0); nomeDela.TextWrapping = TextWrapping.NoWrap;
             _maos = Peca.Botao("BotaoLargo", "Editar mãos (Cores)", null, EditarMaos); _maos.Height = 32; _maos.HorizontalAlignment = HorizontalAlignment.Stretch;
-            Kit.Dica(_maos, "Editar mãos (Cores)", "Mostra as notas caindo para você pintar quem toca cada uma (laranja é a mão esquerda e azul, a direita), mudar o tamanho delas ou excluir. O vídeo usa o que você escolher.");
+            Kit.Dica(_maos, "Editar mãos (Cores)", "Mostra as notas caindo para você pintar quem toca cada uma (laranja é a mão esquerda e azul, a direita), mudar o tamanho, o lugar e a força delas, criar notas novas, excluir e escolher a velocidade. O vídeo usa o que você escolher.");
             ToolTipService.SetShowOnDisabled(_maos, true);
-            // de beirada a beirada, como as listas: a partitura embaixo da Música, as mãos no resto da linha
-            var opcoes = Kit.Colunas("Auto", Card.Assunto.ToString(), "*"); opcoes.Margin = new Thickness(MusicCard.Lado, Card.Junto, MusicCard.Lado, 0);
+            // as mesmas duas metades das listas de cima: a partitura embaixo da Música, as mãos embaixo dos Sons
+            var opcoes = Kit.Colunas("*", Tokens.Respiro.ToString(), "*"); opcoes.Margin = new Thickness(MusicCard.Lado, Card.Junto, MusicCard.Lado, 0);
             opcoes.Children.Add(linha); opcoes.Children.Add(Kit.Em(_maos, 2));
 
             RenderOptions.SetBitmapScalingMode(_foto, BitmapScalingMode.HighQuality);
@@ -117,7 +117,7 @@ namespace Utilo.Addons.Synth
                 b = await Task.Run(() =>
                 {
                     var (_, r, _) = LessonVideo.Ler(arquivo, partitura);
-                    using (r) return r.Foto((int)((r.Antes + 1.2) * LessonRenderer.PorSegundo));
+                    using (r) return r.Foto(r.Quadro(r.Zero + r.Antes + 0.2));
                 });
             }
             catch (SemSom ex) { erro = ex.Message; }

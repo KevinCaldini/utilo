@@ -432,7 +432,9 @@ namespace Utilo.Addons.Synth
             // uma gravação que começa com o pedal já apertado não receberia a mensagem dele, que veio antes
             var grava = _gravador;
             if (!ReferenceEquals(grava, _gravadorDe)) { _gravadorDe = grava; if (_tocador.Pedal > 0) grava?.Tecla(Mensagem.Controle(Mensagem.Sustentar, _tocador.Pedal), 0); }
-            while (_teclas.Tirar(out uint m, out long quando)) { _desvio = Desvio(quando, n); _tocador.Entrar(m); }
+            var conjunto = som as Conjunto;
+            while (_teclas.Tirar(out uint m, out long quando)) { _desvio = Desvio(quando, n); if (conjunto != null) conjunto.SemNoticia = _tocador.SemNoticia; _tocador.Entrar(m); }
+            if (conjunto != null) conjunto.SemNoticia = false;      // a música traz o próprio pedal
             var aParte = AParte;
             while (_musica.Tirar(out uint nota, out long quando)) { _desvio = Desvio(quando, n); if (aParte != null) aParte.Midi(nota); else Sair(nota); }
             _antes = Stopwatch.GetTimestamp();

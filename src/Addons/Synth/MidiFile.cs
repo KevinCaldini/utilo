@@ -180,7 +180,9 @@ namespace Utilo.Addons.Synth
     sealed record Musica(List<Tecla> Notas, double Segundos)
     {
         public bool TemNotas => Notas.Exists(n => Mensagem.Aperta(n.Msg));
-        /// <summary>Há notas encurtadas no editor, que acabam também com o pedal apertado.</summary>
+        /// <summary>A mesma música mais devagar (menos de 1) ou mais depressa. As notas não mudam de altura.</summary>
+        public Musica NaVelocidade(double v) => v == 1 ? this : new(Notas.ConvertAll(t => t with { Quadro = (long)(t.Quadro / v) }), Segundos / v);
+        /// <summary>Há notas que acabam também com o pedal apertado.</summary>
         public bool TemCorte => Notas.Exists(n => (n.Msg & Mensagem.DeVez) != 0);
     }
 

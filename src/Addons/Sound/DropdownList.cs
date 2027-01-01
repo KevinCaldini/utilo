@@ -29,6 +29,8 @@ namespace Utilo.Addons.Sound
 
         /// <summary>A lista vai crescer depois de aberta: já nasce opaca, para rolar lisa.</summary>
         public bool Comprida { get; set; }
+        /// <summary>Num botão do rodapé: embaixo dele, a lista cairia em cima da barra de tarefas.</summary>
+        public void ParaCima() { _p.Placement = PlacementMode.Top; _p.VerticalOffset = -4; }
 
         Suspensa(FrameworkElement alvo, double largura, bool direita)
         {

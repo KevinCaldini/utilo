@@ -399,6 +399,29 @@
         </Setter>
     </Style>
 
+    <!-- só um ícone, com o fundo dos botões secundários também parado. O desenho ocupa o botão inteiro: não há folga que o corte -->
+    <Style x:Key="BotaoDeIcone" TargetType="Button">
+        <Setter Property="Foreground" Value="#E6E6E6"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </u:HoverBorder>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#0BFFFFFF"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- fechar e lixeira: vermelho suave sob o mouse -->
     <Style x:Key="BotaoPerigo" TargetType="Button">
         <Setter Property="Foreground" Value="#E0E0E0"/>

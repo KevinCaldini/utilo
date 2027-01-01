@@ -20,8 +20,6 @@ namespace Utilo.Addons.Synth
     /// </summary>
     sealed class InstrumentCard : Card
     {
-        /// <summary>Entre a lista de plugins e os dois botões ao lado dela: o realce de um nunca encosta no do outro.</summary>
-        const double VaoDosBotoes = 6;
         readonly Border _abas, _splice;
         readonly SoundKnobs _botoes;
         readonly Button _arquivo, _plugins, _outraVez, _sons;
@@ -42,8 +40,8 @@ namespace Utilo.Addons.Synth
             // ---- o nome da lista e, na mesma linha, de onde ela vem ----
             _arquivo = Peca.Botao("BotaoLargo", "Abrir SoundFont", null, AbrirSf); _arquivo.Height = PluginWindowButton.Lado;
             _plugins = Caixa(null, ListarPlugins);
-            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado; _outraVez.Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
-            _tela = new PluginWindowButton(() => { if (DaTela is { } t) V.TelaDoPlugin(t.Id, !t.JanelaAberta); }) { Margin = new Thickness(VaoDosBotoes, 0, 0, 0) };
+            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado; _outraVez.Margin = new Thickness(Vao, 0, 0, 0);
+            _tela = new PluginWindowButton(() => { if (DaTela is { } t) V.TelaDoPlugin(t.Id, !t.JanelaAberta); }) { Margin = new Thickness(Vao, 0, 0, 0) };
             var nome = Rotulo("Som", "Marque um ou mais sons: todos tocam juntos, com a mesma tecla. No Splice INSTRUMENT aparecem os que já estão baixados neste PC; para baixar outros, abra a tela do plugin.", 0); nome.Margin = new Thickness(0);
             var linha = Kit.Colunas("Auto", "*", "Auto", "Auto"); linha.MinHeight = PluginWindowButton.Lado; linha.Margin = new Thickness(0, Assunto, 0, Junto);
             var deOnde = new Grid { Margin = new Thickness(Assunto, 0, 0, 0), Children = { _arquivo, _plugins } };
@@ -76,6 +74,20 @@ namespace Utilo.Addons.Synth
         {
             if (P.EmEdicao is not { } i) return;
             if (V.Motor.Ajustar(i.Id, a, v)) { i.Por(a, v); SynthSettings.Touch(); }
+            if (a == Ajuste.Pedal) SoDeste(i);
+        }
+
+        string _avisei;
+        /// <summary>O tempo do pedal é de cada timbre: com outro soando por mais tempo, mudar só este não se ouve. Uma vez por timbre.</summary>
+        void SoDeste(Instrumento i)
+        {
+            if (_avisei == i.Id || !P.Sons.Exists(x => x != i && !x.Mudo && x.Pedal != i.Pedal)) return;
+            _avisei = i.Id;
+            V.Dizer($"Este tempo vale só para {i.Nome ?? "este som"}{(i.Mudo ? ", que está no mudo" : "")}. Os outros seguem com o deles.", false, "Usar em todos", () =>
+            {
+                foreach (var x in P.Sons) { x.Por(Ajuste.Pedal, i.Pedal); V.Motor.Ajustar(x.Id, Ajuste.Pedal, i.Pedal); }
+                SynthSettings.Touch(); Valores();
+            });
         }
 
         /// <summary>Os ajustes andaram: só os botões são refeitos, não o cartão.</summary>
@@ -102,7 +114,12 @@ namespace Utilo.Addons.Synth
             Mudou();
         }
 
-        void Calar(Instrumento i, bool sim) { i.Mudo = sim; SynthSettings.Touch(); V.Motor.Calar(i.Id, sim); V.Atualizar(); }
+        /// <summary>Os botões acompanham o que se ouve: calado o som em edição, eles passam para outro que toca. O lápis volta a ele.</summary>
+        void Calar(Instrumento i, bool sim)
+        {
+            i.Mudo = sim; if (sim && P.Editando == i.Id && P.Sons.Find(x => !x.Mudo) is { } outro) P.Editando = outro.Id;
+            SynthSettings.Touch(); V.Motor.Calar(i.Id, sim); V.Atualizar();
+        }
 
         void Mudou() { SynthSettings.Touch(); V.Motor.Escolher(P.Sons); Atualizar(); }
 
@@ -359,7 +376,8 @@ namespace Utilo.Addons.Synth
                 _sub = Kit.Estilo(new TextBlock { Margin = new Thickness(0, 1, 0, 0) }, "Aviso");
                 _editar = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Lapis, 13), "Editar este som", _ => edita());
                 _mudo = Kit.Chave("ChaveMudo", null, null, cala);
-                _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Tentar de novo", tenta);
+                _editar.Margin = new Thickness(Vao, 0, Vao, 0);
+                _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Tentar de novo", tenta); _outra.Margin = new Thickness(0, 0, Vao, 0);
                 // a barra azul fica por cima da beirada da linha, sem empurrar o texto
                 _marca = Cores.Pintar(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-Dentro, 0, 0, 0) }, BackgroundProperty, Tokens.Acento);
                 _problema = Kit.Dica(Kit.Estilo(new TextBlock { Text = Icone.Info, FontFamily = Icone.Fonte, FontSize = 15, Tag = "atencao", Background = System.Windows.Media.Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0) }, "Aviso"),

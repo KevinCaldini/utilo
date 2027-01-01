@@ -18,8 +18,10 @@ namespace Utilo.Addons.Synth
     sealed class LessonRenderer : IDisposable
     {
         public const int Largura = 1920, Altura = 1080, PorSegundo = 60;
-        /// <summary>As notas andam um número inteiro de pontos por quadro: sem isso a queda treme.</summary>
-        const int Passo = 4;
+        /// <summary>Um segundo da música tem sempre a mesma altura; a velocidade muda quantos pontos ela anda por quadro.</summary>
+        const int PorSegundoDaMusica = 240;
+        /// <summary>As notas andam um número inteiro de pontos por quadro: sem isso a queda treme. No editor, um: lá o quadro é só um lugar.</summary>
+        readonly int _passo;
         const int CartaoX = (Largura - LessonScore.Largura) / 2, CartaoY = 32, Canto = 12, Toque = 844, Curva = 8;
         /// <summary>As notas nascem atrás do cartão: em cima dele não aparece sobra nenhuma. Sem a partitura, nascem na beirada de cima.</summary>
         int Nasce => _partitura != null ? CartaoY + LessonScore.Altura - Canto : 0;
@@ -60,7 +62,8 @@ namespace Utilo.Addons.Synth
         /// <param name="editor">Mostra o tamanho original das notas mudadas.</param>
         public LessonRenderer(Licao l, bool partitura = true, bool editor = false)
         {
-            _l = l; _editor = editor; Antes = partitura ? 2.4 : 3.7; Zero = l.Comeco - Antes; Quadros = (int)Math.Ceiling((l.Fim - Zero + Depois) * PorSegundo);
+            _l = l; _editor = editor; Antes = partitura ? 2.4 : 3.7; Zero = l.Comeco - Antes; _passo = editor ? 1 : (int)Math.Round(l.Velocidade * PorSegundoDaMusica / PorSegundo);
+            Quadros = (int)Math.Ceiling((l.Fim - Zero) * PorSegundoDaMusica / _passo + Depois * PorSegundo);
             // ---- o teclado: inteiro nas pontas, de cinco oitavas para cima ----
             // no editor uma nota excluída pode voltar: o lugar dela continua lá
             var teclas = l.Notas.Where(n => editor || !n.Fora).Select(n => n.Tecla).Distinct().ToArray(); int menor = teclas.Min(), maior = teclas.Max();
@@ -77,10 +80,14 @@ namespace Utilo.Addons.Synth
             var linha = new Thread(() => { feito = Dispatcher.CurrentDispatcher; tem.Set(); Dispatcher.Run(); }) { IsBackground = true, Name = "Utilo Synth vídeo" };
             linha.SetApartmentState(ApartmentState.STA); linha.Start(); tem.Wait(); _d = feito;
             if (partitura) _partitura = new(l);
+            // no editor cabe uma nota nova em qualquer tecla
+            if (editor) teclas = Enumerable.Range(_de, _ate - _de + 1).ToArray();
             try { _d.Invoke(() => Pecas(teclas)); } catch { Dispose(); throw; }
         }
 
-        int Pontos(double s) => (int)Math.Round((s - Zero) * PorSegundo * Passo);
+        int Pontos(double s) => (int)Math.Round((s - Zero) * PorSegundoDaMusica);
+        /// <summary>O quadro em que este instante da música chega às teclas.</summary>
+        public int Quadro(double s) => Math.Max(0, (int)Math.Round((s - Zero) * PorSegundoDaMusica / _passo));
 
         /// <summary>Refaz os blocos com as notas como estão agora. Vale a partir do próximo quadro; a partitura não é refeita.</summary>
         public void Montar(IReadOnlyList<NotaDaLicao> notas)
@@ -89,7 +96,7 @@ namespace Utilo.Addons.Synth
             var seguinte = new int[128]; Array.Fill(seguinte, int.MaxValue); var b = new List<Bloco>(); var juntas = new List<(int, int)>(); var dona = new int[128];
             foreach (var (n, i) in notas.Select((n, i) => (n, i)).Where(x => !x.n.Fora).OrderByDescending(x => x.n.De))
             {
-                var o = _l.Originais[i]; bool mudou = !n.MesmoTamanho(o);
+                var o = _l.Original(i, n); bool mudou = !n.MesmoTamanho(o) || i >= _l.Originais.Length;
                 // a mesma tecla de novo: um vão entre as duas, e nenhuma nota some por ser curta
                 int de = Pontos(n.De), ate = Math.Min(Math.Max(Pontos(n.Ate), de + (mudou ? MaisCurta : Curta)), seguinte[n.Tecla] - 6);
                 // a mesma tecla ao mesmo tempo em duas pistas é um bloco só
@@ -98,7 +105,7 @@ namespace Utilo.Addons.Synth
                 b.Add(new(de, ate, n.Tecla, n.Direita ? 1 : 0, i, de0, ate0)); dona[n.Tecla] = i; seguinte[n.Tecla] = de;
             }
             b.Sort((x, y) => x.Base != y.Base ? x.Base.CompareTo(y.Base) : x.Nota.CompareTo(y.Nota));
-            _cena = new(b.ToArray(), juntas, b.Max(x => x.Topo - x.Base));
+            _cena = new(b.ToArray(), juntas, b.Count == 0 ? 0 : b.Max(x => x.Topo - x.Base));
         }
 
         public void Dispose() => _d.BeginInvokeShutdown(DispatcherPriority.Send);
@@ -229,7 +236,7 @@ namespace Utilo.Addons.Synth
         /// <summary>A nota do bloco que aparece neste ponto do quadro, ou a da tecla acesa (-1: nenhuma). A folga ajuda a acertar os estreitos.</summary>
         public int Achar(int quadro, double x, double y)
         {
-            const int Folga = 5; int anda = quadro * Passo; var c = _cena;
+            const int Folga = 5; int anda = quadro * _passo; var c = _cena;
             for (int volta = 1; volta >= 0; volta--)      // as pretas ficam por cima
                 for (int i = Primeiro(c, anda); i < c.Blocos.Length && c.Blocos[i].Base - anda <= Toque; i++)
                 {
@@ -250,12 +257,23 @@ namespace Utilo.Addons.Synth
         {
             nota = Dona(nota);
             if (y >= Toque || Array.Find(_cena.Blocos, x => x.Nota == nota) is not { Ate: > 0 } b) return 0;
-            int cima = Toque - (b.Ate - quadro * Passo), baixo = Toque - (b.De - quadro * Passo); double perto = Math.Min(10, (baixo - cima) * 0.3);
+            int cima = Toque - (b.Ate - quadro * _passo), baixo = Toque - (b.De - quadro * _passo); double perto = Math.Min(10, (baixo - cima) * 0.3);
             return Math.Abs(y - cima) <= Math.Max(5, perto) ? 1 : Math.Abs(y - baixo) <= Math.Max(5, perto) ? -1 : 0;
         }
 
         /// <summary>O instante da música que está nesta altura do quadro.</summary>
-        public double Instante(int quadro, double y) => Zero + (quadro * Passo + Toque - y) / (PorSegundo * Passo);
+        public double Instante(int quadro, double y) => Zero + (quadro * _passo + Toque - y) / PorSegundoDaMusica;
+        /// <summary>A tecla desenhada neste ponto do quadro (-1: nenhuma).</summary>
+        public int Tecla(double x, double y)
+        {
+            if (y < Toque) return -1;
+            for (int volta = 1; volta >= 0; volta--) for (int t = _de; t <= _ate; t++) if (EhPreta(t) == (volta == 1) && (volta == 0 || y < Toque + AltoDoTeclado * 0.6) && x >= _tecla[t].X && x < _tecla[t].X + _tecla[t].L) return t;
+            return -1;
+        }
+        /// <summary>O meio da coluna de uma tecla, de 0 (esquerda) a 1.</summary>
+        public double Meio(int tecla) => (_tecla[tecla].X + _tecla[tecla].L / 2.0) / Largura;
+        /// <summary>Onde as teclas começam, de 0 (em cima) a 1.</summary>
+        public static double AltoDasTeclas => Toque / (double)Altura;
 
         /// <param name="px">O quadro inteiro, em BGRA.</param>
         /// <param name="claro">A nota sob o mouse, um pouco mais clara (-1: nenhuma).</param>
@@ -263,7 +281,7 @@ namespace Utilo.Addons.Synth
         public void Desenhar(int quadro, uint[] px, int claro = -1, int escolhida = -1)
         {
             _base.P.CopyTo(px, 0); escolhida = Dona(escolhida);
-            int anda = quadro * Passo;
+            int anda = quadro * _passo;
             foreach (int c in _linhas) { int y = Toque - (c - anda); if (y > Nasce && y < Toque) px.AsSpan(y * Largura, Largura).Fill(Num(Compasso)); }
 
             // os blocos à vista: o primeiro que ainda pode aparecer é achado pelo começo
@@ -277,7 +295,7 @@ namespace Utilo.Addons.Synth
                     if (b.Ate0 > b.Ate || b.De0 < b.De) Caixa(px, b.Tecla, Toque - (b.Ate0 - anda), Toque - (b.De0 - anda), 0xFF9AA0A6, 88);
                     if (b.Nota == escolhida) Caixa(px, b.Tecla, cima - 3, baixo + 3, 0xFFFFFFFF, 255, 3);
                     if (cima < Toque) Pintar(px, b, cima, baixo, b.Nota == claro);
-                    if (b.Ate0 < b.Ate) Tracos(px, b.Tecla, Toque - (b.Ate0 - anda)); if (b.De0 > b.De) Tracos(px, b.Tecla, Toque - (b.De0 - anda));
+                    if (b.Ate0 < b.Ate && b.Ate0 > b.De) Tracos(px, b.Tecla, Toque - (b.Ate0 - anda)); if (b.De0 > b.De && b.De0 < b.Ate) Tracos(px, b.Tecla, Toque - (b.De0 - anda));
                     if (cima < Toque && baixo >= Toque) acesas[b.Tecla] = (sbyte)b.Mao;
                 }
             if (_partitura != null) Cartao(px, quadro);
@@ -328,7 +346,7 @@ namespace Utilo.Addons.Synth
 
         void Cartao(uint[] px, int quadro)
         {
-            double s = Zero + quadro / (double)PorSegundo; var (c, f) = _l.Onde(s); int pagina = _partitura.Pagina(c);
+            double s = Zero + quadro * _passo / (double)PorSegundoDaMusica; var (c, f) = _l.Onde(s); int pagina = _partitura.Pagina(c);
             var p = Pagina(pagina); uint[] antes = null; int quanto = 255;
             if (pagina > 0) { double ha = s - _l.Compassos[_l.Paginas[pagina].De].Comeca; if (ha < 0.25) { antes = Pagina(pagina - 1); quanto = (int)(255 * Math.Clamp(1 - Math.Pow(1 - ha / 0.25, 3), 0, 1)); } }
             const int L = LessonScore.Largura, A = LessonScore.Altura; const double Meia = 12;

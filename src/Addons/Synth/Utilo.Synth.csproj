@@ -42,6 +42,7 @@
     <Compile Include="..\Sound\SeekBar.cs" Link="Mesa\SeekBar.cs" />
     <Compile Include="..\Sound\TaskbarIdentity.cs" Link="Mesa\TaskbarIdentity.cs" />
     <Compile Include="..\Faixas\NoticeBar.cs" Link="Mesa\NoticeBar.cs" />
+    <Compile Include="..\UtiloRGB\FloatingCard.cs" Link="Mesa\FloatingCard.cs" />
     <Compile Include="..\UtiloDocs\InspectorDrawer.cs" Link="Mesa\InspectorDrawer.cs" />
     <Page Include="..\Shared\Theme.xaml" Link="Theme.xaml" />
     <EmbeddedResource Include="..\Shared\Theme.xaml" Link="Theme.xaml.txt" LogicalName="Theme.xaml.txt" />

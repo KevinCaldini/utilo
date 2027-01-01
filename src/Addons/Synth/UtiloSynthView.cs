@@ -21,7 +21,7 @@ namespace Utilo.Addons.Synth
     sealed class UtiloSynthView : Grid
     {
         /// <summary>O menor tamanho em que tudo cabe sem apertar; em janelas menores a tela inteira diminui por igual.</summary>
-        const double LarguraMinima = 1040, AlturaMinima = 696, LarguraBoa = 1240, AlturaBoa = 760, VaoDosBotoes = 2;
+        const double LarguraMinima = 1040, AlturaMinima = 696, LarguraBoa = 1240, AlturaBoa = 760;
 
         readonly UtiloSynthWindow _j;
         readonly SynthSettingsDrawer _configuracoes;
@@ -63,7 +63,7 @@ namespace Utilo.Addons.Synth
             cab.MouseLeftButtonDown += (_, e) => { if (_j.Solta && e.ButtonState == MouseButtonState.Pressed) { try { _j.Atual.DragMove(); } catch (InvalidOperationException ex) { Falha.Registrar(ex); } } };
             _configurar = Kit.Chave("Chave", Kit.Glifo(Icone.Ajustes, 14), "Configurações", sim => _configuracoes.Mostrar(sim));
             _configurar.SetResourceReference(HeightProperty, "AlturaDoCabecalho"); _configurar.SetResourceReference(WidthProperty, "AlturaDoCabecalho");
-            _modo = Kit.Estilo(new CheckBox { Content = "Modo avançado", IsChecked = P.Avancado, Margin = new Thickness(Tokens.Respiro, 0, 0, 0) }, "ChaveDeModo");
+            _modo = Kit.Estilo(new CheckBox { Content = "Modo avançado", IsChecked = P.Avancado, Margin = new Thickness(Card.Vao, 0, 0, 0) }, "ChaveDeModo");
             Kit.Dica(_modo, "Modo avançado", "Mostra outros instrumentos, SoundFonts, plugins VST3, a força das teclas, o pedal e a transposição. Desligado, o Utilo Synth volta a ser só o piano, e o que você escolheu fica guardado.");
             _modo.Click += (_, _) => Avancado(_modo.IsChecked == true);
             var titulo = Kit.Texto(NaBarraDeTarefas.Nome, "PageTitle"); titulo.Margin = new Thickness(10, 0, 0, 0); titulo.FontSize = 15; titulo.FontWeight = FontWeights.SemiBold;
@@ -74,7 +74,7 @@ namespace Utilo.Addons.Synth
             _fixar = Kit.Chave("ChaveIcone", null, null, sim => { P.Fixado = sim; SynthSettings.Touch(); _j.Fixar(sim); Janela(); });
             _soltar = Kit.Chave("ChaveJanela", Kit.Glifo(Icone.Soltar), null, _ => _j.AlternarSolta());
             var direita = Kit.Fila(ajuda, _fixar, _soltar, Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Minimizar, 10), "Minimizar", () => _j.Minimizar()), Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => _j.Fechar()));
-            for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(VaoDosBotoes, 0, 0, 0);
+            for (int i = 1; i < direita.Children.Count; i++) ((FrameworkElement)direita.Children[i]).Margin = new Thickness(Card.Vao, 0, 0, 0);
             direita.HorizontalAlignment = HorizontalAlignment.Right; direita.Margin = new Thickness(0, 0, Tokens.Respiro, 0);
             var esquerda = Kit.Fila(_configurar, _modo); esquerda.HorizontalAlignment = HorizontalAlignment.Left; esquerda.Margin = new Thickness(Tokens.Respiro, 0, 0, 0);
             cab.Children.Add(esquerda); cab.Children.Add(Kit.Em(meio, 1)); cab.Children.Add(Kit.Em(direita, 2));

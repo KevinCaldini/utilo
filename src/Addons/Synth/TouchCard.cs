@@ -23,7 +23,7 @@ namespace Utilo.Addons.Synth
         public TouchCard(UtiloSynthView v) : base(v, "\uE815", "Toque", out var corpo)
         {
             _curva = Lista(Curvas, () => P.Curva, c => P.Curva = c); _pedal = Lista(Pedais, () => P.Pedal, m => P.Pedal = m);
-            _niveis = Kit.Botao("BotaoIcone", Kit.Glifo("\uE9E9", 14), null, () => Suspensa.Abrir(_niveis, 268, Niveis));
+            _niveis = Kit.Botao("BotaoDeIcone", Kit.Glifo("\uE9E9", 14), null, () => Suspensa.Abrir(_niveis, 268, Niveis));
             _niveis.Margin = new Thickness(6, 0, 0, 0); ToolTipService.SetShowOnDisabled(_niveis, true);
             Kit.Dica(_niveis, "Níveis de força", "Com que força sai cada faixa do toque: a baixa, a média e a alta. Baixe a primeira se o toque mais leve ainda sai alto. Não vale para a força Fixa.");
             var tom = Peca.Barra("Transposição", -Preferencias.MaximoDeTom, Preferencias.MaximoDeTom, x => { P.Tom = (int)Math.Round(x); V.MudouToque(); }, out var linha,

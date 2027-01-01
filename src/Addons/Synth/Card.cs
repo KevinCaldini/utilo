@@ -12,6 +12,8 @@ namespace Utilo.Addons.Synth
     abstract class Card : Border
     {
         public const double Dentro = 12, Assunto = 12, Junto = Tokens.Respiro;
+        /// <summary>Entre dois ícones vizinhos, no cabeçalho e em toda linha: o realce de um nunca encosta no do outro.</summary>
+        public const double Vao = 2;
         readonly StackPanel _nome;
         readonly Grid _topo;
         protected readonly UtiloSynthView V;

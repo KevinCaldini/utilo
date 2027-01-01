@@ -58,7 +58,8 @@ namespace Utilo.Addons.Synth
             for (int n = 0; n < 128; n++) if (_falta[n] > 0 && (_falta[n] = Math.Min(_falta[n], teto) - quadros) <= 0) { _falta[n] = 0; Som.Midi(_solta[n]); }
         }
 
-        internal void Midi(uint m)
+        /// <param name="semNoticia">O teclado ainda não contou do pedal: com um tempo escolhido, ele vale assim mesmo.</param>
+        internal void Midi(uint m, bool semNoticia = false)
         {
             int nota = Mensagem.Um(m); bool deVez = (m & Mensagem.DeVez) != 0; m &= ~Mensagem.DeVez;
             if (Mensagem.EhPedal(m))
@@ -69,7 +70,7 @@ namespace Utilo.Addons.Synth
             else if (m == Mensagem.Silencio) { _pisado = false; _doPedal = Mensagem.Controle(Mensagem.Sustentar, 0); Array.Clear(_falta); }
             // a mesma tecla de novo: a nota de antes solta, e a nova começa do zero
             else if (Mensagem.Aperta(m)) Soltar(nota);
-            else if (_daqui && _pisado && !deVez && Mensagem.Solta(m)) { _falta[nota] = _pedal > 0 ? (long)(_pedal * Som.Taxa) : long.MaxValue; _solta[nota] = m; return; }
+            else if (_daqui && (_pisado || semNoticia && _pedal > 0) && !deVez && Mensagem.Solta(m)) { _falta[nota] = _pedal > 0 ? (long)(_pedal * Som.Taxa) : long.MaxValue; _solta[nota] = m; return; }
             if (_forca != 0.5f && Mensagem.Aperta(m)) m = Mensagem.Nota(Mensagem.Um(m), Math.Clamp((int)MathF.Round(Mensagem.Dois(m) * (0.5f + _forca)), 1, 127)) | m & 0xF;
             Som.Midi(m);
         }
@@ -96,6 +97,8 @@ namespace Utilo.Addons.Synth
         readonly float[] _e = new float[LinhaDeSom.Maior], _d = new float[LinhaDeSom.Maior];
         readonly bool _semPressa;
         int _pedal; volatile int _voltas;
+        /// <summary>Só da linha do áudio: as teclas que chegam agora vêm de um teclado que ainda não contou do pedal.</summary>
+        public bool SemNoticia;
 
         /// <param name="semPressa">Fora do tempo real (vídeo): espera cada plugin o quanto ele precisar.</param>
         public Conjunto(int taxa, bool semPressa = false) { Taxa = taxa; _semPressa = semPressa; }
@@ -122,7 +125,7 @@ namespace Utilo.Addons.Synth
         public override void Midi(uint m)
         {
             if (Mensagem.EhPedal(m)) _pedal = Mensagem.Dois(m); else if (m == Mensagem.Silencio) _pedal = 0;
-            foreach (var v in _vozes) if (v.Conhecida) v.Midi(m);
+            foreach (var v in _vozes) if (v.Conhecida) v.Midi(m, SemNoticia);
         }
 
         public override void Gerar(Span<float> e, Span<float> d)

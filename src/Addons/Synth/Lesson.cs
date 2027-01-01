@@ -4,9 +4,10 @@ using System.Linq;
 
 namespace Utilo.Addons.Synth
 {
-    /// <summary>Uma nota do vídeo tutorial, em segundos, com a mão que a toca. "Fora": a pessoa a excluiu.</summary>
-    readonly record struct NotaDaLicao(double De, double Ate, int Tecla, bool Direita, bool Fora = false)
+    /// <summary>Uma nota do vídeo tutorial, em segundos, com a mão que a toca e a força dela, de 1 a 127. "Fora": a pessoa a excluiu.</summary>
+    readonly record struct NotaDaLicao(double De, double Ate, int Tecla, bool Direita, int Forca, bool Fora = false)
     {
+        public double Dura => Ate - De;
         public bool MesmoTamanho(NotaDaLicao o) => De == o.De && Ate == o.Ate;
     }
 
@@ -26,10 +27,37 @@ namespace Utilo.Addons.Synth
         public const int Semibreve = 48, Seminima = 12, Colcheia = 6, Semicolcheia = 3;
         const int Bateria = 9, DoCentral = 60;
 
-        /// <summary>Todas as notas da música, com o que a pessoa mudou nelas. As excluídas continuam aqui: o lugar na lista é o nome de cada uma.</summary>
+        /// <summary>Todas as notas da música, com o que a pessoa mudou nelas, e depois as que ela criou. As excluídas continuam aqui: o lugar na lista é o nome de cada uma.</summary>
         public List<NotaDaLicao> Notas { get; } = new();
         /// <summary>As mesmas notas como vieram do arquivo, na mão que teriam sem a pessoa dizer nada.</summary>
         public NotaDaLicao[] Originais { get; }
+        /// <summary>O respiro entre duas notas da mesma tecla, em segundos.</summary>
+        public const double Vao = 0.02;
+
+        /// <summary>
+        /// O começo mais perto do pedido em que uma nota desta duração cabe sem encostar em outra da mesma tecla: a de antes sempre solta antes de a seguinte
+        /// bater.
+        /// </summary>
+        /// <param name="dela">As que não contam: a própria nota.</param>
+        /// <param name="emCima">Só serve dali para cima.</param>
+        public static double Livre(IReadOnlyList<NotaDaLicao> notas, int tecla, double quer, double dura, List<int> dela, bool emCima)
+        {
+            double livre = 0, melhor = double.NaN;
+            void Vale(double v) { if ((!emCima || v >= quer - 1e-9) && (double.IsNaN(melhor) || Math.Abs(v - quer) < Math.Abs(melhor - quer))) melhor = v; }
+            foreach (var n in notas.Where((n, i) => !n.Fora && n.Tecla == tecla && dela?.Contains(i) != true).OrderBy(n => n.De))
+            {
+                // um lugar justo, entre duas que já vinham coladas, vale com o vão que tiver
+                double cabe = n.De - livre - dura, vao = Math.Clamp(cabe / 2, 0, Vao), menor = livre == 0 ? 0 : livre + vao; if (cabe >= -1e-9) Vale(Math.Clamp(quer, menor, Math.Max(menor, n.De - vao - dura)));
+                livre = Math.Max(livre, n.Ate);
+            }
+            Vale(Math.Max(quer, livre == 0 ? 0 : livre + Vao));
+            return melhor;
+        }
+
+        /// <summary>A nota como veio do arquivo; a que a pessoa criou não tem outra além dela mesma.</summary>
+        public NotaDaLicao Original(int i, NotaDaLicao agora) => i < Originais.Length ? Originais[i] : agora;
+        /// <summary>A velocidade da prévia e do vídeo: 1 é a da música.</summary>
+        public double Velocidade { get; } = 1;
         readonly (Escrita.Nota Nota, double De, double Ate)[] _doArquivo;
         public List<Compasso> Compassos { get; } = new();
         public int Quintas { get; private set; }
@@ -61,13 +89,15 @@ namespace Utilo.Addons.Synth
                 notas = notas.ConvertAll(n => n with { De = passo(n.De), Ate = passo(n.Ate) });
             }
             var mao = Maos(notas);
-            Originais = notas.Select(n => new NotaDaLicao(_segundos(n.De), Math.Max(_segundos(n.Ate), _segundos(n.De) + 0.04), n.Tecla, mao(n))).ToArray();
-            Notas.AddRange(Originais); escolhidas?.Invoke(notas.Count).Por(Notas);
+            Originais = notas.Select(n => new NotaDaLicao(_segundos(n.De), Math.Max(_segundos(n.Ate), _segundos(n.De) + 0.04), n.Tecla, mao(n), n.Forca)).ToArray();
+            Notas.AddRange(Originais); if (escolhidas?.Invoke(notas.Count) is { } mudancas) { mudancas.Por(Notas); Velocidade = mudancas.Velocidade; }
             // daqui em diante, a música é a que a pessoa deixou
             var direita = new List<bool>(); var vivas = new List<Escrita.Nota>();
             foreach (var (n, i) in Notas.Select((n, i) => (n, i)).Where(x => !x.n.Fora).OrderBy(x => x.n.De))
             {
-                var o = notas[i]; direita.Add(n.Direita);
+                direita.Add(n.Direita);
+                if (i >= Originais.Length) { long p = Passo(n.De); vivas.Add(new(p, Math.Max(p + 1, Passo(n.Ate)), n.Tecla, n.Forca, 0, 0)); continue; }
+                var o = notas[i];
                 long de = n.De == Originais[i].De ? o.De : Passo(n.De);
                 vivas.Add(n.MesmoTamanho(Originais[i]) ? o : o with { De = de, Ate = Math.Max(de + 1, n.Ate == Originais[i].Ate ? o.Ate : Passo(n.Ate)) });
             }
@@ -93,22 +123,23 @@ namespace Utilo.Addons.Synth
         }
 
         /// <summary>
-        /// A música como ela soa com as notas mudadas: sem as excluídas e com o começo e o fim novos. A encurtada leva uma marca no soltar, para acabar
-        /// ali também com o pedal apertado. Sem nada mudado, é a do arquivo, mensagem por mensagem.
+        /// A música como ela soa com as notas mudadas: sem as excluídas, com as criadas e com o começo, o fim e a força novos. A encurtada e a criada
+        /// levam uma marca no soltar, para acabar ali também com o pedal apertado. Sem nada mudado, é a do arquivo, mensagem por mensagem.
         /// </summary>
         /// <param name="notas">As do editor, ainda não guardadas. Nulo: as desta lição.</param>
         public Musica Soar(Musica m, IReadOnlyList<NotaDaLicao> notas = null)
         {
             notas ??= Notas;
-            if (!notas.Where((n, i) => n.Fora || !n.MesmoTamanho(Originais[i])).Any()) return m;
+            if (!notas.Where((n, i) => i >= Originais.Length ? !n.Fora : n.Fora || !n.MesmoTamanho(Originais[i]) || n.Forca != Originais[i].Forca).Any()) return m;
             // no mesmo instante: o pedal, depois quem solta, depois quem aperta
             var l = m.Notas.Where(t => !Mensagem.Aperta(t.Msg) && !Mensagem.Solta(t.Msg)).Select(t => (t.Quadro, Vez: 0, t.Msg)).ToList(); double fim = m.Segundos;
             for (int i = 0; i < notas.Count; i++)
             {
                 var n = notas[i]; if (n.Fora) continue;
-                var (x, de, ate) = _doArquivo[i]; var o = Originais[i]; uint tecla = (uint)(x.Canal | x.Tecla << 8);
-                de = Math.Max(0, de + n.De - o.De); ate = Math.Max(de + 0.01, ate + n.Ate - o.Ate); fim = Math.Max(fim, ate);
-                l.Add(((long)(de * 1e6), 2, 0x90 | tecla | (uint)x.Forca << 16)); l.Add(((long)(ate * 1e6), 1, 0x80 | tecla | 64 << 16 | (n.Ate < o.Ate ? Mensagem.DeVez : 0)));
+                bool nova = i >= Originais.Length, curta = nova; var o = Original(i, n); uint tecla = (uint)n.Tecla << 8; double de = n.De, ate = n.Ate;
+                if (!nova) { (var x, de, ate) = _doArquivo[i]; tecla |= (uint)x.Canal; de += n.De - o.De; ate += n.Ate - o.Ate; curta = n.Dura < o.Dura - 1e-6 && n.Ate != o.Ate; }
+                de = Math.Max(0, de); ate = Math.Max(de + 0.01, ate); fim = Math.Max(fim, ate);
+                l.Add(((long)(de * 1e6), 2, 0x90 | tecla | (uint)n.Forca << 16)); l.Add(((long)(ate * 1e6), 1, 0x80 | tecla | 64 << 16 | (curta ? Mensagem.DeVez : 0)));
             }
             return new Musica(l.OrderBy(t => t.Quadro).ThenBy(t => t.Vez).Select(t => new Tecla(t.Quadro, t.Msg)).ToList(), fim);
         }
@@ -195,6 +226,9 @@ namespace Utilo.Addons.Synth
         const string Letras = "CDEFGAB";
         static string Sinal(int a) => a switch { 1 => "♯", -1 => "♭", 2 => "♯♯", -2 => "♭♭", _ => "" };
         public string Nome(int tecla) { var (l, a) = Grafia(tecla); return Letras[l] + Sinal(a); }
+        static readonly string[] Faladas = { "Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si" };
+        /// <summary>O nome por extenso, com a oitava: o dó central é "Dó4".</summary>
+        public string Falado(int tecla) { var (l, a) = Grafia(tecla); return Faladas[l] + Sinal(a) + ((tecla - a) / 12 - 1); }
         public string Tom { get { int k = Quintas + (Menor ? 3 : 0), i = k + 1; return Letras["3041526"[((i % 7) + 7) % 7] - '0'] + Sinal((int)Math.Floor(i / 7.0)) + (Menor ? " menor" : " maior"); } }
 
         // ---------------- a pauta ----------------

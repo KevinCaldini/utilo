@@ -46,15 +46,15 @@ namespace Utilo.Addons.Synth
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { throw new SemSom("A música não está mais no lugar."); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Falha.Registrar(ex); throw new SemSom("Não deu para ler este arquivo .mid."); }
             var l = Licao.De(e, n => HandOverrides.Ler(arquivo, n)) ?? throw new SemSom("Esta música não tem notas de piano para mostrar.");
-            return (editor ? m : l.Soar(m), new LessonRenderer(l, partitura, editor), l);
+            return (editor ? m : l.Soar(m).NaVelocidade(l.Velocidade), new LessonRenderer(l, partitura, editor), l);
         }
 
         async Task Criar(string musica, IReadOnlyList<Instrumento> sons, bool partitura)
         {
             var fim = _fim.Token; var relogio = System.Diagnostics.Stopwatch.StartNew();
-            var (m, r, _) = Ler(musica, partitura);
+            var (m, r, l) = Ler(musica, partitura);
             using (r)
-            using (var som = await LessonSound.Gerar(m, r.Zero, r.Quadros / (double)LessonRenderer.PorSegundo, sons, v => Volatile.Write(ref _quanto, v * DoSom), fim).ConfigureAwait(false))
+            using (var som = await LessonSound.Gerar(m, r.Zero / l.Velocidade, r.Quadros / (double)LessonRenderer.PorSegundo, sons, v => Volatile.Write(ref _quanto, v * DoSom), fim).ConfigureAwait(false))
             {
                 NoSom = false; double doSom = relogio.Elapsed.TotalSeconds;
                 string Parte() => Path.Combine(Path.GetDirectoryName(Destino), Path.GetFileNameWithoutExtension(Destino) + "." + Guid.NewGuid().ToString("N")[..6] + ".criando.mp4");
