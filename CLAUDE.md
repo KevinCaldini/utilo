@@ -614,6 +614,11 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
   cabeçalhos `pluginterfaces` (MIT) são da Steinberg.
 - **Plugin ou som que não aparece na lista** nunca é pulado calado: o motivo fica no registro ("vst: ficou de fora: …", "splice: … de fora: …") e, no plugin, na própria lista ("Ficaram de fora"). Procurar de novo joga fora a lista guardada
   e lê tudo do disco: as pastas VST3 do sistema (também a de 32 bits), a da pessoa e `VST3_PATH`. Som do Splice: um `.zpreset` sem o `.zmulti` de mesmo nome também vale (os da Spitfire terminam em `_Pedal_Down` e `_Pedal_Up`).
+- **Som e instrumento do Splice são nomes diferentes** (`PluginSounds.PatchesDe`, `ComOutroSom`): o `a_name` do estado é o **instrumento** (`.zmulti`), não o som (`.zpreset`), e maiúsculas contam. `LABS_STRINGS_LONG`
+  toca `LABS_Strings_Long_Ensemble`; pedido pelo nome do som, o Splice aceita, mostra o nome e fica **mudo**. Sinal de mudo: o estado volta sem `i_dynamics` e `i_reverb`. Um piano com par `_Pedal_Up` e `_Pedal_Down` são dois
+  `<ARTIC>` com `t_type` 4 (CC), `t_cc` 64, e só o primeiro com `a_active` 2 (medido: com os dois ativos eles tocam juntos).
+- **Moldes** (`LayerRack.Aprender`, `<classe>-<som>.molde`): há instrumentos cujo nome por dentro o arquivo não revela (Intimate Grand Piano, Expressive Strings; 2.296 nomes tentados). A linha pede "Escolha este som uma vez na
+  janela do plugin"; escolhido, o estado do plugin fica guardado e daí em diante o som abre pela lista. "Aparece na lista" ou "em uso" não prova que toca: meça o nível.
 - **O som em uso no plugin** (`Vst/Sons.cpp`, `PluginSounds.cs`): a lista de programas do VST3, quando há. O Splice não tem uma, mas o estado que ele entrega a qualquer programa traz em XML o nome do som, a dinâmica e a
   reverberação, e trocar o nome ali troca o som. A biblioteca é lida só pelos **nomes** dos arquivos, nas pastas do `INSTRUMENT.locations`: o conteúdo é cifrado e nunca é aberto, e os arquivos de acesso dele nunca são tocados.
   Nos sons que têm o controle `Dynamics`, os números desse estado **não** são os dos controles: nunca os mostre como valor de Dinâmica ou Reverberação (era o "0.00" parado na tela).

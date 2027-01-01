@@ -31,7 +31,7 @@ namespace Utilo.Addons.Synth
     {
         sealed class Camada
         {
-            public Instrumento De; public Som Som; public Voz Voz; public CancellationTokenSource Abrindo; public string Erro; public bool Pronto, JaPediu, NaoTrocou;
+            public Instrumento De; public Som Som; public Voz Voz; public CancellationTokenSource Abrindo; public string Erro; public bool Pronto, JaPediu, NaoTrocou; public string Aprendido;
             /// <summary>Quem cuida de cada ajuste: um controle do plugin ou, sem ele, o Utilo.</summary>
             public volatile Dictionary<Ajuste, ControleDoPlugin> Controles = new();
         }
@@ -167,6 +167,11 @@ namespace Utilo.Addons.Synth
         static string Estado(Instrumento i)
         {
             string e = VstVoice.Estado(i.Estado ?? i.Classe);
+            try
+            {
+                if (i.Som != null && PluginSounds.Molde(i.Classe, i.Som) is var m && File.Exists(m) && PluginSounds.SomDoEstado(e) != i.Som) File.Copy(m, e, true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
             if (i.Estado == null || File.Exists(e)) return e;
             try
             {
@@ -272,7 +277,8 @@ namespace Utilo.Addons.Synth
         {
             var antes = c.Controles; var d = c.Controles = Dos(v);
             if (c.Voz != null && !antes.Keys.ToHashSet().SetEquals(d.Keys)) AplicarTudo(c);
-            if (c.NaoTrocou && v.EmUso.Arquivo != null) c.NaoTrocou = false;      // a pessoa escolheu um na janela do plugin, ou ele demorou
+            if (c.NaoTrocou && !string.IsNullOrEmpty(v.EmUso.Arquivo)) c.NaoTrocou = false;      // a pessoa escolheu um na janela do plugin, ou ele demorou
+            Aprender(c, v);
             if (c.Pronto || c.Voz == null) return;
             var i = c.De;
             if (i.Som != null && v.EmUso.Arquivo != null)
@@ -285,6 +291,24 @@ namespace Utilo.Addons.Synth
                 if (v.EmUso.Programa == i.Programa) Soltar(c);
                 else if (!c.JaPediu) { c.JaPediu = true; v.IrPara(i.Programa); }
             }
+        }
+
+        /// <summary>A pessoa escolheu na janela do plugin um som que o Utilo não sabe pedir: guarda o estado dele, e da próxima vez ele abre pela lista.</summary>
+        async void Aprender(Camada c, VstVoice v)
+        {
+            try
+            {
+                string som = v.EmUso.Arquivo;
+                if (som == c.Aprendido || !PluginSounds.ValeMolde(v.EmUso)) return;
+                c.Aprendido = som; string m = PluginSounds.Molde(c.De.Classe, som);
+                if (File.Exists(m)) return;
+                await Task.Delay(1500).ConfigureAwait(false);       // o plugin acaba de carregar, e quem só passa pelos sons não guarda todos
+                if (c.Som != v || v.EmUso.Arquivo != som) { c.Aprendido = null; return; }
+                await v.Guardar().ConfigureAwait(false);
+                string e = VstVoice.Estado(c.De.Estado ?? c.De.Classe);
+                if (PluginSounds.SomDoEstado(e) == som) { File.Copy(e, m, true); Shell.Log($"splice: aprendeu o som {som}"); } else c.Aprendido = null;
+            }
+            catch (Exception ex) { Falha.Registrar(ex); }
         }
 
         /// <summary>Nenhum dos escolhidos deu: o teclado não fica mudo, toca o piano do Utilo. Com a lista vazia, o silêncio é o que a pessoa quer.</summary>

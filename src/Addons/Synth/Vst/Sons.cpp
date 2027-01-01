@@ -78,8 +78,14 @@ std::vector<char> ComAjuste(const std::vector<char>& d, const std::string& ajust
     return achou ? ComTexto(d, l, x) : std::vector<char>();
 }
 
-std::vector<char> ComOutroSom(const std::vector<char>& d, const std::string& arquivo, const std::string& versao, const std::string& nome) {
-    Lugar l; if (!Localizar(d, l) || l.banco == std::string::npos) return {};
+/// Troca o valor de um ajuste dentro do pedaço. Falso: ele não existe ali.
+static bool Por(std::string& x, const char* id, const std::string& valor) {
+    size_t a, b; if (!Ajuste(x, id, a, b)) return false;
+    x.replace(a, b - a, valor); return true;
+}
+
+std::vector<char> ComOutroSom(const std::vector<char>& d, const std::vector<std::string>& patches, const std::string& versao, const std::string& nome) {
+    Lugar l; if (patches.empty() || !Localizar(d, l) || l.banco == std::string::npos) return {};
     std::string x(d.data() + l.texto, l.tamanho); size_t a, b;
     int v[3] = {0, 0, 0};
     if (sscanf(versao.c_str(), "%d.%d.%d", &v[0], &v[1], &v[2]) < 1) return {};
@@ -91,14 +97,25 @@ std::vector<char> ComOutroSom(const std::vector<char>& d, const std::string& arq
     if (Atributo(x, m, "version", a, b)) por(versao);
     if (Atributo(x, m, "tags", a, b)) por("");
     if (Atributo(x, m, "modified", a, b)) por("0");
-    if (!Ajuste(x, "a_name", a, b)) return {};
-    por(Escrito(arquivo));
-    if (!Ajuste(x, "a_version", a, b)) return {};
-    por(std::to_string((unsigned)v[0] << 24 | (unsigned)v[1] << 16 | (unsigned)v[2] << 8));
     // sem os ajustes do som de antes, o novo abre com os dele (dinâmica, reverberação e o resto)
     for (size_t p = 0; (p = x.find("<SETTING id=\"i_", p)) != std::string::npos;) { size_t f = x.find("/>", p); if (f == std::string::npos) return {}; x.erase(p, f + 2 - p); }
     size_t p = x.find("<PARAMETERS>"), f = x.find("</PARAMETERS>");
     if (p != std::string::npos && f != std::string::npos && f > p) x.erase(p, f + 13 - p);
 
+    // um <ARTIC> por instrumento. O som de antes podia ter outra quantidade: o primeiro serve de modelo para todos
+    size_t de = x.find("<ARTIC>"), um = x.find("</ARTIC>"), ate = x.rfind("</ARTIC>");
+    if (de == std::string::npos || um == std::string::npos || um < de) return {};
+    const std::string modelo = x.substr(de, um + 8 - de); std::string todos;
+    for (size_t i = 0; i < patches.size(); i++) {
+        std::string t = modelo;
+        if (!Por(t, "a_name", Escrito(patches[i])) || !Por(t, "a_version", std::to_string((unsigned)v[0] << 24 | (unsigned)v[1] << 16 | (unsigned)v[2] << 8))) return {};
+        // o par do piano: o pedal (CC 64) escolhe quem toca. É o gatilho 4 do Splice, com só o primeiro ativo na abertura (medido: com os dois
+        // ativos eles tocam juntos, e os outros gatilhos não seguem o pedal)
+        bool par = patches.size() == 2;
+        Por(t, "a_active", i == 0 ? "2" : "0"); Por(t, "t_type", par ? "4" : "0"); Por(t, "t_cc", par ? "64" : "32");
+        Por(t, "t_ccValueFrom", i == 0 ? "0" : "64"); Por(t, "t_ccValueTo", par && i == 0 ? "63" : "127");
+        todos += t;
+    }
+    x.replace(de, ate + 8 - de, todos);
     return ComTexto(d, l, x);
 }

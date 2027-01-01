@@ -52,7 +52,8 @@ public:
     /// está soando, então espera a mão parar e as teclas subirem (no máximo 0,6 s); "ja" não espera.
     void PorAjustes(bool ja);
     bool TemControles() const { return !controles.empty(); }
-    void OutroSom(const std::string& arquivo, const std::string& versao, const std::string& nome);
+    /// "patches": os instrumentos do som, separados por "|".
+    void OutroSom(const std::string& patches, const std::string& versao, const std::string& nome);
 
     void Mostrar(bool sim, bool porCima);
     bool Mostrando() const { return janela != nullptr; }

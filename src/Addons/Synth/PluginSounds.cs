@@ -15,8 +15,10 @@ namespace Utilo.Addons.Synth
     sealed record SomDoPlugin
     {
         public string Nome { get; init; }
-        /// <summary>O nome do arquivo do som na biblioteca do Splice.</summary>
+        /// <summary>O nome do arquivo do som na biblioteca do Splice. Vazio: o instrumento dele não carregou, e o plugin está mudo.</summary>
         public string Arquivo { get; init; }
+        /// <summary>O instrumento que o plugin carregou, como ele o chama.</summary>
+        public string Patch { get; init; }
         public IReadOnlyList<string> Programas { get; init; } = Array.Empty<string>();
         public int Programa { get; init; } = -1;
         /// <summary>Os controles de tocar que ele oferece (vazia: nenhum conhecido).</summary>
@@ -60,7 +62,8 @@ namespace Utilo.Addons.Synth
     }
 
     /// <summary>Um som da biblioteca do Splice INSTRUMENT que está baixado neste PC.</summary>
-    sealed record SomInstalado(string Arquivo, string Versao, string Nome, string Biblioteca);
+    /// <param name="Patches">Os instrumentos que ele toca, pelo nome do arquivo. Quase sempre um; os pianos da Spitfire têm dois, com o pedal solto e pisado.</param>
+    sealed record SomInstalado(string Arquivo, string Versao, string Nome, string Biblioteca, IReadOnlyList<string> Patches = null);
 
     /// <summary>
     /// A biblioteca do Splice INSTRUMENT, lida só pelos nomes: o arquivo aberto INSTRUMENT.locations diz em que pastas ela está, e o nome de cada
@@ -87,7 +90,9 @@ namespace Utilo.Addons.Synth
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException) { Falha.Registrar(ex); }
             Anotar(r.Count);
-            return r.DistinctBy(s => s.Arquivo).OrderBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+            r = r.DistinctBy(s => s.Arquivo).OrderBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (lugares == null) _lidos = r;
+            return r;
         }
 
         /// <summary>
@@ -103,12 +108,64 @@ namespace Utilo.Addons.Synth
             string biblioteca = d.Parent.Name.Replace(" - ", " · ");
             var patches = new DirectoryInfo(Path.Combine(d.Parent.FullName, "Patches")); var mesma = new DirectoryInfo(Path.Combine(patches.FullName, nova.Pasta.Name));
             var instrumentos = mesma.Exists ? mesma : patches.Exists ? Nova(patches)?.Pasta : null;
-            if (instrumentos?.EnumerateFiles("*.zmulti").Any() != true) { DeFora(d.Parent.Name, "o instrumento não foi baixado"); return; }
+            var patchs = instrumentos?.EnumerateFiles("*.zmulti").Select(f => Path.GetFileNameWithoutExtension(f.Name)).Take(2000).ToList() ?? new();
+            if (patchs.Count == 0) { DeFora(d.Parent.Name, "o instrumento não foi baixado"); return; }
             foreach (var f in nova.Pasta.GetFiles("*.zpreset").Take(500))
             {
                 string nome = Path.GetFileNameWithoutExtension(f.Name);
-                r.Add(new SomInstalado(nome, nova.V.ToString(), Limpo(nome), biblioteca));
+                var dele = PatchesDe(nome, patchs);
+                if (dele.Length == 0) DeFora(nome, "nenhum instrumento baixado tem o nome dele");
+                else r.Add(new SomInstalado(nome, nova.V.ToString(), Limpo(nome), biblioteca, dele));
             }
+        }
+
+        /// <summary>
+        /// O instrumento (.zmulti) de um som (.zpreset), pelos nomes. O Splice carrega o instrumento, e pedir pelo nome do som só dá certo quando os
+        /// dois são iguais: "LABS_STRINGS_LONG" toca "LABS_Strings_Long_Ensemble", e "LABS_INTIMATE_GRAND_PIANO_Ambient" toca um par, terminado em
+        /// "_Pedal_Up" e "_Pedal_Down". Vale o que tem todas as palavras do som e menos palavras a mais.
+        /// </summary>
+        internal static string[] PatchesDe(string som, IReadOnlyList<string> patchs)
+        {
+            if (patchs.FirstOrDefault(p => p.Equals(som, StringComparison.OrdinalIgnoreCase)) is { } igual) return new[] { igual };
+            static List<string> Palavras(string s) => s.ToLowerInvariant().Split('_', StringSplitOptions.RemoveEmptyEntries).ToList();
+            static string SemPedal(string p) => Regex.Replace(p, "_Pedal_(Up|Down)$", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var dele = Palavras(som);
+            var servem = patchs.Select(p => (Nome: p, Tem: Palavras(SemPedal(p)))).Where(x => dele.All(x.Tem.Contains)).OrderBy(x => x.Tem.Count).ThenBy(x => x.Nome, StringComparer.OrdinalIgnoreCase).ToList();
+            if (servem.Count == 0) return patchs.Count == 1 ? new[] { patchs[0] } : Array.Empty<string>();
+            string melhor = SemPedal(servem[0].Nome);
+            // o de pedal solto primeiro: é o que toca sozinho se o outro faltar
+            return servem.Where(x => SemPedal(x.Nome).Equals(melhor, StringComparison.OrdinalIgnoreCase)).Select(x => x.Nome).OrderByDescending(x => x.EndsWith("_Up", StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
+
+        static volatile List<SomInstalado> _lidos;
+        static List<SomInstalado> Lidos => _lidos ?? Listar();
+
+        /// <summary>Os instrumentos de um som (linha de fundo: na primeira vez lê as pastas).</summary>
+        public static IReadOnlyList<string> Patches(string som) => Lidos.Find(s => s.Arquivo == som)?.Patches ?? new[] { som };
+
+        /// <summary>De que som é o instrumento que o plugin diz estar usando (linha de fundo): pelo instrumento ou, se ele tem outro nome por dentro, pelo nome do som.</summary>
+        public static string SomDoPatch(string patch, string nome)
+        {
+            static string Letras(string s) => string.Concat((s ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
+            var l = Lidos.FindAll(s => s.Patches.Contains(patch, StringComparer.Ordinal)); string n = Letras(nome);
+            return ((l.Count > 0 ? l : Lidos).Find(s => Letras(s.Nome) == n) ?? l.FirstOrDefault())?.Arquivo ?? patch;
+        }
+
+        // ---- sons cujo instrumento tem por dentro um nome que o do arquivo não revela (o Intimate Grand Piano, o Expressive Strings) ----
+        // A pessoa escolhe o som uma vez na janela do plugin, e o estado que ele entrega fica guardado como molde.
+
+        public static string Molde(string classe, string som) => Path.Combine(SynthSettings.Plugins, classe + "-" + som + ".molde");
+
+        /// <summary>O som é da biblioteca, carregou, e o Utilo não saberia pedi-lo pelos nomes dos arquivos.</summary>
+        public static bool ValeMolde(SomDoPlugin s) => !string.IsNullOrEmpty(s.Arquivo) && Lidos.Find(x => x.Arquivo == s.Arquivo) is { } x && !x.Patches.Contains(s.Patch, StringComparer.Ordinal);
+
+        /// <summary>O som guardado num arquivo de estado. Vazio: nenhum, ou o instrumento dele não tinha carregado.</summary>
+        public static string SomDoEstado(string arquivo)
+        {
+            if (!File.Exists(arquivo)) return "";
+            string t = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(arquivo));
+            var nome = Regex.Match(t, "<META [^>]*?\\bname=\"([^\"]*)\""); var patch = Regex.Match(t, "<SETTING id=\"a_name\" value=\"([^\"]*)\"");
+            return nome.Success && patch.Success && t.Contains("<SETTING id=\"i_dynamics\"") ? SomDoPatch(System.Net.WebUtility.HtmlDecode(patch.Groups[1].Value), System.Net.WebUtility.HtmlDecode(nome.Groups[1].Value)) : "";
         }
 
         static (DirectoryInfo Pasta, Version V)? Nova(DirectoryInfo d)

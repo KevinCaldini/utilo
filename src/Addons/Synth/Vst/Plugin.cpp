@@ -1,5 +1,6 @@
 #include "Plugin.h"
 #include <cmath>
+#include <sstream>
 
 static const ParamID SemParametro = kNoParamId;
 
@@ -314,10 +315,12 @@ void Plugin::Programa(int qual) {
     controle->setParamNormalized(programa, v); praOSom.Por(programa, v);
 }
 
-void Plugin::OutroSom(const std::string& arquivo, const std::string& versao, const std::string& nome) {
+void Plugin::OutroSom(const std::string& patches, const std::string& versao, const std::string& nome) {
     Ref<Fluxo> e(new Fluxo());
     if (!contaOSom || som->getState(e.get()) != kResultOk) return;
-    auto novo = ComOutroSom(e->dados, arquivo, versao, nome);
+    std::vector<std::string> dele; std::stringstream lista(patches);
+    for (std::string um; std::getline(lista, um, '|');) if (!um.empty() && dele.size() < 2) dele.push_back(um);
+    auto novo = ComOutroSom(e->dados, dele, versao, nome);
     if (novo.empty()) return;
     espera.clear();
     TrocarEstado(novo);

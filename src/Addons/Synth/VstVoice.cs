@@ -111,7 +111,10 @@ namespace Utilo.Addons.Synth
                     if (--_faltamControles == 0) { Contar(EmUso with { Controles = _controles }); MudouValor?.Invoke(); }
                     break;
                 case "valor" when c.Length > 3 && uint.TryParse(c[1], out uint qual): _valores[qual] = (Numero(c[2]), c[3]); MudouValor?.Invoke(); break;
-                case "som" when c.Length > 2: Contar(EmUso with { Nome = c[1], Arquivo = c[2] }); break;
+                case "som" when c.Length > 2:
+                    // sem a dinâmica e a reverberação do som, o instrumento pedido não existe: o plugin diz o nome e fica mudo
+                    bool mudo = c.Length > 4 && c[3].StartsWith('-') && c[4].StartsWith('-');
+                    Contar(EmUso with { Nome = c[1], Patch = c[2], Arquivo = mudo ? "" : PluginSounds.SomDoPatch(c[2], c[1]) }); break;
             }
         }
 
@@ -147,7 +150,7 @@ namespace Utilo.Addons.Synth
         void Contar(SomDoPlugin s) { EmUso = s; MudouSom?.Invoke(); }
 
         public void IrPara(int qual) => Ordem("programa " + qual);
-        public void OutroSom(SomInstalado s) => Ordem($"som\t{s.Arquivo}\t{s.Versao}\t{s.Nome}");
+        public void OutroSom(SomInstalado s) => Ordem($"som\t{string.Join('|', PluginSounds.Patches(s.Arquivo))}\t{s.Versao}\t{s.Nome}");
 
         // uma ordem de cada vez, na sequência em que foram pedidas, e nunca na linha da interface: um plugin travado não lê o que lhe mandam
         readonly Serie _ordens = new();

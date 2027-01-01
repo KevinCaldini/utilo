@@ -165,7 +165,7 @@ namespace Utilo.Addons.Synth
             foreach (var t in V.Motor.Estado.Timbres)
             {
                 if (!t.Pronto || t.Som is not { } s || P.Sons.Find(i => i.Id == t.Id) is not { Origem: OrigemDoSom.Plugin } i) continue;
-                if (s.Arquivo != null && s.Arquivo != i.Som) { i.Som = s.Arquivo; i.Nome = s.Nome ?? i.Nome; i.VersaoDoSom = _biblioteca?.Find(x => x.Arquivo == s.Arquivo)?.Versao; mudou = true; }
+                if (!string.IsNullOrEmpty(s.Arquivo) && s.Arquivo != i.Som) { i.Som = s.Arquivo; i.Nome = s.Nome ?? i.Nome; i.VersaoDoSom = _biblioteca?.Find(x => x.Arquivo == s.Arquivo)?.Versao; mudou = true; }
                 else if (s.Arquivo == null && s.Programas.Count > 1 && s.Programa >= 0 && s.Programa != i.Programa) { i.Programa = s.Programa; i.Nome = s.Mostra ?? i.Nome; mudou = true; }
             }
             if (mudou) { SynthSettings.Touch(); V.Motor.Escolher(P.Sons); }
