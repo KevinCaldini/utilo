@@ -46,6 +46,7 @@ namespace Utilo.Addons.Teletexto
             _i.Roteiros = (_i.Roteiros ?? new()).Where(r => r != null && IdCerto(r.Id)).DistinctBy(r => r.Id).ToList();
             foreach (var p in _i.Pastas) { p.Nome = Nome(p.Nome, "Pasta"); p.Cor = DesligarPC.Paleta.Texto(DesligarPC.Paleta.De(p.Cor)); }
             foreach (var r in _i.Roteiros) { r.Nome = Nome(r.Nome, "Roteiro"); if (Pasta(r.Pasta) == null) r.Pasta = null; }
+            foreach (var r in _i.Roteiros) if (r.Criado == default) r.Criado = Directory.Exists(Do(r.Id)) ? Directory.GetCreationTime(Do(r.Id)) : r.Editado;
             Ajustes = Disk.Load<Ajustes>(ArquivoAjustes, Formato) ?? new Ajustes(); Ajustes.Conferir();
         }
 
@@ -69,12 +70,18 @@ namespace Utilo.Addons.Teletexto
             return nova;
         }
 
-        public static Roteiro CriarRoteiro(string pasta)
+        /// <summary>Um roteiro que ainda não existe para ninguém: só entra nas listas e no disco com <see cref="Salvar"/>.</summary>
+        public static Roteiro Rascunho(string pasta) => new() { Id = NovoId(), Nome = Livre("Novo roteiro", _i.Roteiros.Select(r => r.Nome)), Pasta = pasta };
+
+        public static void Salvar(Roteiro rascunho, string nome, Conteudo c)
         {
-            var novo = new Roteiro { Id = NovoId(), Nome = Livre("Novo roteiro", _i.Roteiros.Select(r => r.Nome)), Pasta = Pasta(pasta)?.Id, Editado = DateTime.Now };
-            _i.Roteiros.Add(novo); GravarIndice();
-            return novo;
+            rascunho.Nome = Nome(nome, rascunho.Nome); rascunho.Pasta = Pasta(rascunho.Pasta)?.Id; rascunho.Criado = DateTime.Now;
+            _i.Roteiros.Add(rascunho); GravarTexto(rascunho, c);
+            Mudou?.Invoke();
         }
+
+        /// <summary>O rascunho foi embora: as imagens que já estavam copiadas vão junto.</summary>
+        public static void Descartar(Roteiro rascunho) => Apagar(rascunho.Id);
 
         static string Livre(string nome, IEnumerable<string> usados)
         {
@@ -89,10 +96,9 @@ namespace Utilo.Addons.Teletexto
         public static void Renomear(Roteiro r, string nome) { nome = Nome(nome, r.Nome); if (nome == r.Nome) return; r.Nome = nome; GravarIndice(); }
         public static void Pintar(Pasta p, System.Windows.Media.Color c, bool avisar = true) { p.Cor = DesligarPC.Paleta.Texto(c); GravarIndice(avisar); }
         public static void Favoritar(Roteiro r) { r.Favorito = !r.Favorito; GravarIndice(); }
-        public static void Fixar(Roteiro r) { r.Fixado = !r.Fixado; GravarIndice(); }
         public static void Mover(Roteiro r, string pasta) { r.Pasta = Pasta(pasta)?.Id; GravarIndice(); }
 
-        /// <summary>Os roteiros de dentro não somem: passam a avulsos.</summary>
+        /// <summary>Os roteiros de dentro não somem: ficam sem pasta.</summary>
         public static void Excluir(Pasta p)
         {
             foreach (var r in _i.Roteiros) if (r.Pasta == p.Id) r.Pasta = null;
@@ -103,13 +109,15 @@ namespace Utilo.Addons.Teletexto
         {
             _i.Roteiros.Remove(r); GravarIndice();
             lock (Falta) Falta.Remove(ArquivoTexto(r.Id));
-            Task.Run(() =>
-            {
-                lock (Disco)
-                    try { if (Directory.Exists(Do(r.Id))) Directory.Delete(Do(r.Id), true); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
-            });
+            Apagar(r.Id);
         }
+
+        static void Apagar(string id) => Task.Run(() =>
+        {
+            lock (Disco)
+                try { if (Directory.Exists(Do(id))) Directory.Delete(Do(id), true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Falha.Registrar(ex); }
+        });
 
         static void GravarIndice(bool avisar = true) { Gravar(ArquivoIndice, () => JsonSerializer.Serialize(_i, Formato)); if (avisar) Mudou?.Invoke(); }
 
@@ -176,7 +184,7 @@ namespace Utilo.Addons.Teletexto
 
         /// <summary>Uma opção mudou. Quem mostra a mesma opção em outro lugar se acerta pelo aviso.</summary>
         public static void Ajustou() { Ajustes.Conferir(); GravarAjustes(); MudouAjuste?.Invoke(); }
-        /// <summary>Mudou só o lugar ou o tamanho de uma janela: ninguém precisa saber.</summary>
+        /// <summary>Mudou só o jeito de ver as listas ou o tamanho do teleprompter: ninguém precisa saber.</summary>
         public static void GravarAjustes() => Gravar(ArquivoAjustes, () => JsonSerializer.Serialize(Ajustes, Formato));
 
         // ---------------- disco ----------------

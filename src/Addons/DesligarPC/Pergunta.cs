@@ -9,7 +9,7 @@ namespace Utilo.Addons.DesligarPC
     {
         public event Action Fechou;
 
-        public Pergunta(string texto, string sim, Action fazer)
+        public Pergunta(string texto, string sim, Action fazer, string desistir = "Cancelar")
         {
             // o véu acompanha a curva da janela
             var veu = new Border { CornerRadius = new CornerRadius(7), Background = Peca.Cor("#99000000") };
@@ -24,7 +24,7 @@ namespace Utilo.Addons.DesligarPC
                 b.Height = 34; b.Focusable = true; b.FocusVisualStyle = null;
                 return b;
             }
-            var nao = B("Cancelar", "Pill", null);
+            var nao = B(desistir, "Pill", null);
             botoes.Children.Add(nao); botoes.Children.Add(Peca.Na(B(sim, "AccentPill", fazer), 2)); pilha.Children.Add(botoes);
             Children.Add(new Border
             {

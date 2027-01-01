@@ -17,7 +17,7 @@ namespace Utilo.Addons.Teletexto
 {
     /// <summary>
     /// O editor de um roteiro: o nome, a formatação e o texto com a margem dos números. Clicar numa linha, ou escolher várias, abre o cartão da velocidade e do destaque ao
-    /// lado dela. Tudo se guarda sozinho.
+    /// lado dela. Tudo se guarda sozinho, menos num roteiro novo: ele só passa a existir no Salvar.
     /// </summary>
     sealed class TeletextoEditorView : Pagina
     {
@@ -25,28 +25,29 @@ namespace Utilo.Addons.Teletexto
         const double AltoDaLinha = 23;
         readonly TeletextoView _v; readonly Roteiro _r;
         readonly RichTextBox _t; readonly MargemDeLinhas _margem = new(); readonly ScrollViewer _rola; readonly Canvas _camada = new();
-        readonly TextBox _nome; readonly Button _favorito, _fixar;
+        readonly TextBox _nome; readonly Button _favorito, _iniciar, _voltar, _cancelar, _salvar;
         readonly ToggleButton _negrito, _italico, _sublinhado;
         readonly DispatcherTimer _guarda = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) }, _abre = new() { Interval = TimeSpan.FromMilliseconds(170) };
         CartaoDaLinha _cartao; (int De, int Ate) _pedido; Popup _cores;
-        bool _mudou, _medir, _marcando, _carregando;
+        bool _mudou, _medir, _marcando, _carregando, _novo;
 
-        public TeletextoEditorView(TeletextoView v, Roteiro r)
+        public TeletextoEditorView(TeletextoView v, Roteiro r, bool novo = false)
         {
-            _v = v; _r = r;
+            _v = v; _r = r; _novo = novo;
             foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) }) RowDefinitions.Add(new RowDefinition { Height = h });
 
-            // ---- nome | favorito, fixar, iniciar ----
-            var topo = Peca.Colunas("*", "Auto", "Auto", "Auto"); topo.Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro);
-            _nome = new TextBox { Text = r.Nome, MaxLength = 120, Height = 34, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 6, 0) }; _nome.SetResourceReference(StyleProperty, "FieldBox");
+            // ---- nome | favorito, iniciar (no rascunho: voltar, ou cancelar e salvar) ----
+            var topo = Peca.Colunas("*", "Auto"); topo.Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro);
+            _nome = new TextBox { Text = r.Nome, MaxLength = 120, Height = 30, FontWeight = FontWeights.SemiBold, Padding = new Thickness(10, 3, 10, 4), VerticalContentAlignment = VerticalAlignment.Center }; _nome.SetResourceReference(StyleProperty, "FieldBox");
             System.Windows.Automation.AutomationProperties.SetName(_nome, "Nome do roteiro");
-            void Nomear() { TeletextoStore.Renomear(_r, _nome.Text); _nome.Text = _r.Nome; }
+            void Nomear() { if (_novo) return; TeletextoStore.Renomear(_r, _nome.Text); _nome.Text = _r.Nome; }
             _nome.LostKeyboardFocus += (_, __) => Nomear(); _nome.PreviewKeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Down) { e.Handled = true; _t.Focus(); } };
             topo.Children.Add(_nome);
-            _favorito = Pecas.Discreto("\uE734", "Favoritar", () => { TeletextoStore.Favoritar(_r); Estado(); }); _fixar = Pecas.Discreto("\uE718", "Fixar", () => { TeletextoStore.Fixar(_r); Estado(); });
-            _favorito.Width = _favorito.Height = _fixar.Width = _fixar.Height = 32; _fixar.Margin = new Thickness(2, 0, 6, 0);
-            topo.Children.Add(Peca.Na(_favorito, 1)); topo.Children.Add(Peca.Na(_fixar, 2));
-            var iniciar = PecasDoPainel.Botao("Iniciar", "\uE768", Iniciar, "AccentPill"); iniciar.Height = 34; iniciar.ToolTip = "Abrir o teleprompter (F5)"; topo.Children.Add(Peca.Na(iniciar, 3));
+            var acoes = new StackPanel { Orientation = Orientation.Horizontal }; topo.Children.Add(Peca.Na(acoes, 1));
+            Button B(Button b) { b.Height = 30; b.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); acoes.Children.Add(b); return b; }
+            _favorito = B(Pecas.Discreto("\uE734", "Favoritar", () => { TeletextoStore.Favoritar(_r); Estado(); })); _favorito.Width = 30;
+            _iniciar = B(PecasDoPainel.Botao("Iniciar", "\uE768", Iniciar, "AccentPill")); _iniciar.ToolTip = "Abrir o teleprompter (F5)";
+            _voltar = B(PecasDoPainel.Botao("Voltar", null, v.Voltar, "Pill")); _cancelar = B(PecasDoPainel.Botao("Cancelar", null, v.Voltar, "Pill")); _salvar = B(PecasDoPainel.Botao("Salvar", null, Salvar, "AccentPill"));
             Children.Add(topo);
 
             // ---- o texto ----
@@ -83,7 +84,8 @@ namespace Utilo.Addons.Teletexto
             // por cima de tudo desta página, mas nunca das abas: a página começa embaixo delas
             SetRowSpan(_camada, 3); Children.Add(_camada);
 
-            Ligar(); Estado();
+            _nome.TextChanged += (_, __) => Botao();
+            Ligar(); Estado(); Botao();
             Loaded += (_, __) => { Medir(); if (c.Linhas.Count == 0) { _nome.Focus(); _nome.SelectAll(); } else _t.Focus(); };
         }
 
@@ -117,7 +119,7 @@ namespace Utilo.Addons.Teletexto
             _t.PreviewDragOver += (_, e) => { e.Effects = Imagens(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
             _t.PreviewDrop += (_, e) => { e.Handled = true; if (_t.GetPositionFromPoint(e.GetPosition(_t), true) is { } onde) _t.CaretPosition = onde; foreach (var a in Imagens(e.Data)) PorImagem(a); };
 
-            _t.TextChanged += (_, __) => { if (_carregando) return; _mudou = true; _guarda.Stop(); _guarda.Start(); if (!_marcando) FecharCartao(); Medir(); };
+            _t.TextChanged += (_, __) => { if (_carregando) return; _mudou = true; _guarda.Stop(); _guarda.Start(); if (!_marcando) FecharCartao(); Medir(); Botao(); };
             _t.SizeChanged += (_, __) => Medir();
             _t.SelectionChanged += (_, __) => { Botoes(); if (_cartao == null && !_margem.IsMouseCaptured) { var (de, ate) = LinhasEscolhidas(); _margem.Realcar(de, ate); } };
             _guarda.Tick += (_, __) => Guardar();
@@ -134,16 +136,36 @@ namespace Utilo.Addons.Teletexto
                 _pedido = (de, ate); _abre.Start();
             }), true);
             _t.PreviewMouseRightButtonUp += (_, e) => { if (ImagemEm(e.GetPosition(_t)) is { } i) { e.Handled = true; MenuDaImagem(i); } };
-            PreviewKeyDown += (_, e) => { _abre.Stop(); if (e.Key == Key.F5) { e.Handled = true; Iniciar(); } };
+            PreviewKeyDown += (_, e) => { _abre.Stop(); if (e.Key == Key.F5) { e.Handled = true; if (!_novo) Iniciar(); } };
             PreviewMouseDown += (_, e) => { if (_cartao != null && !_cartao.IsMouseOver && e.OriginalSource is DependencyObject) FecharCartao(); };
         }
 
         // ---------------- guardar ----------------
 
+        /// <summary>Um roteiro novo com alguma coisa escrita, ou com outro nome: sair sem salvar perderia algo.</summary>
+        public bool Sujo => _novo && (_nome.Text.Trim() != _r.Nome || Linhas() is var p && (p.Length > 1 || p.Any(l => ScriptDocument.Ler(l) != default || ScriptDocument.Ler(l, l.ContentStart, l.ContentEnd).T.Count > 0)));
+
+        void Botao()
+        {
+            bool sujo = Sujo;
+            static void V(UIElement e, bool sim) => e.Visibility = sim ? Visibility.Visible : Visibility.Collapsed;
+            V(_favorito, !_novo); V(_iniciar, !_novo); V(_voltar, _novo && !sujo); V(_cancelar, sujo); V(_salvar, sujo);
+        }
+
+        void Salvar()
+        {
+            FecharCartao(); _guarda.Stop(); _mudou = _novo = false;
+            TeletextoStore.Salvar(_r, _nome.Text, ScriptDocument.Ler(_t.Document));
+            _nome.Text = _r.Nome; Botao(); _v.Salvou(_r); _t.Focus();
+        }
+
+        /// <summary>Saiu do editor sem salvar o roteiro novo. Esconder o painel não passa por aqui: o rascunho espera a volta.</summary>
+        public void Descartar() { if (_novo) TeletextoStore.Descartar(_r); }
+
         void Guardar()
         {
             _guarda.Stop();
-            // excluído com o editor aberto: não volta a existir
+            // rascunho, ou excluído com o editor aberto: não passa a existir
             if (!_mudou || TeletextoStore.Roteiro(_r.Id) != _r) return;
             _mudou = false; TeletextoStore.GravarTexto(_r, ScriptDocument.Ler(_t.Document));
         }
@@ -166,7 +188,7 @@ namespace Utilo.Addons.Teletexto
                 var t = (TextBlock)b.Content; t.Text = sim ? aceso : g; b.ToolTip = sim ? tirar : dica; System.Windows.Automation.AutomationProperties.SetName(b, (string)b.ToolTip);
                 if (sim) Hover.Texto(t, Peca.Cor("#4CC2FF")); else t.ClearValue(TextBlock.ForegroundProperty);
             }
-            Um(_favorito, _r.Favorito, "\uE734", "\uE735", "Favoritar", "Tirar dos Favoritos"); Um(_fixar, _r.Fixado, "\uE718", "\uE840", "Fixar", "Tirar dos Fixados");
+            Um(_favorito, _r.Favorito, "\uE734", "\uE735", "Favoritar", "Tirar dos Favoritos");
         }
 
         // ---------------- linhas ----------------
@@ -236,7 +258,7 @@ namespace Utilo.Addons.Teletexto
             // a linha pode estar só em parte à vista: vale o que aparece dela
             double janela = _rola.TranslatePoint(default, _camada).Y; topo = Math.Clamp(topo, janela, janela + _rola.ActualHeight); fim = Math.Clamp(fim, janela, janela + _rola.ActualHeight);
             var (y, cima) = ContasDoCartao.Lugar(topo, fim, alto, _camada.ActualHeight - Tokens.Respiro);
-            Canvas.SetTop(c, Math.Round(y)); Canvas.SetLeft(c, Math.Min(_margem.TranslatePoint(new Point(MargemDeLinhas.Largura, 0), _camada).X, _camada.ActualWidth - CartaoDaLinha.Largura - Tokens.Respiro));
+            Canvas.SetTop(c, Math.Round(y)); Canvas.SetLeft(c, Math.Min(_margem.TranslatePoint(new Point(_margem.ActualWidth, 0), _camada).X, _camada.ActualWidth - CartaoDaLinha.Largura - Tokens.Respiro));
             _margem.Realcar(c.De, c.Ate); c.Entrar(cima);
         }
 

@@ -18,10 +18,11 @@ namespace Utilo.Addons.Teletexto
     {
         public string Id { get; set; }
         public string Nome { get; set; }
-        /// <summary>Nulo: roteiro avulso, fora de pasta.</summary>
+        /// <summary>Nulo: o roteiro não está em nenhuma pasta.</summary>
         public string Pasta { get; set; }
         public bool Favorito { get; set; }
-        public bool Fixado { get; set; }
+        /// <summary>O dia que os cartões mostram. Os roteiros de antes desta data existir ganham a da pasta deles no disco.</summary>
+        public DateTime Criado { get; set; }
         public DateTime Editado { get; set; }
     }
 
@@ -99,14 +100,12 @@ namespace Utilo.Addons.Teletexto
         public static readonly System.Globalization.CultureInfo Cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
     }
 
-    /// <summary>O que fica guardado entre uma abertura e outra: a janela e o teleprompter.</summary>
+    /// <summary>O que fica guardado entre uma abertura e outra: o jeito de ver as listas e o teleprompter.</summary>
     sealed class Ajustes
     {
         public int Versao { get; set; } = 1;
-        public bool Solta { get; set; }
-        public bool Fixado { get; set; }
-        public int? X { get; set; }
-        public int? Y { get; set; }
+        /// <summary>As listas em cartões quadrados, quatro por linha. Falso: em linhas.</summary>
+        public bool Grade { get; set; }
 
         /// <summary>Linhas de texto por minuto: a mesma velocidade parece igual em qualquer tamanho de letra.</summary>
         public double Velocidade { get; set; } = 26;

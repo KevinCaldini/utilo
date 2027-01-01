@@ -55,7 +55,7 @@ namespace Utilo.Addons.Teletexto
     {
         public const double Largura = 304;
         readonly Marca[] _antes; readonly Action<Marca[]> _aplicar;
-        readonly Slider _vel; readonly TextBlock _titulo, _valor; readonly CampoNumero _de, _ate; readonly StackPanel _partes = new(); readonly Border _escopo = new(); readonly UIElement _textoAte;
+        readonly Slider _vel; readonly TextBlock _titulo, _valor; readonly CampoNumero _de, _ate; readonly StackPanel _partes = new(); readonly FrameworkElement _campoDe, _campoAte;
         readonly List<(string Cor, Border Anel)> _cores = new();
         readonly System.Windows.Threading.DispatcherTimer _espera = new() { Interval = TimeSpan.FromMilliseconds(140) };
         bool _mexeu, _emDiante, _mexeuNaCor, _pronto, _pendente; string _cor;
@@ -78,11 +78,11 @@ namespace Utilo.Addons.Teletexto
 
             var cab = Peca.Colunas("*", "Auto"); cab.MinHeight = 24;
             _titulo = Peca.Texto(""); _titulo.FontWeight = FontWeights.SemiBold; cab.Children.Add(_titulo);
-            var fechar = Peca.BotaoDeIcone("\uE8BB", 9, "Fechar", () => Fechar?.Invoke()); fechar.Width = fechar.Height = 24; fechar.Margin = new Thickness(8, -2, -4, -2); cab.Children.Add(Peca.Na(fechar, 1));
+            var fechar = Peca.BotaoDeIcone("\uE8BB", 9, "Fechar", () => Fechar?.Invoke()); fechar.Width = fechar.Height = 24; fechar.Margin = new Thickness(8, 0, -6, 0); cab.Children.Add(Peca.Na(fechar, 1));
             _partes.Children.Add(cab);
 
             // ---- velocidade ----
-            var linha = Peca.Colunas("Auto", "*"); linha.Margin = new Thickness(0, 10, 0, 2);
+            var linha = Peca.Colunas("Auto", "*"); linha.Margin = new Thickness(0, 12, 0, 4);
             linha.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { Peca.Texto("Velocidade"), PecasDoPainel.Explica("Quantas vezes a velocidade padrão. Num intervalo, a linha seguinte já volta à velocidade padrão.") } });
             _valor = Peca.Texto("", 12, "#A8A8A8"); _valor.HorizontalAlignment = HorizontalAlignment.Right; linha.Children.Add(Peca.Na(_valor, 1)); _partes.Children.Add(linha);
             _vel = new Slider { Minimum = Ritmo.Menor, Maximum = Ritmo.Maior, TickFrequency = Ritmo.Passo, SmallChange = Ritmo.Passo, LargeChange = Ritmo.Passo * 4, Value = vale, Margin = new Thickness(-2, 0, -2, 0) };
@@ -92,19 +92,17 @@ namespace Utilo.Addons.Teletexto
             Dizer();
 
             // ---- onde vale ----
-            _escopo.Margin = new Thickness(0, 8, 0, 0); _escopo.Child = PecasDoPainel.Escolha(new[] { ("so", "Só estas linhas"), ("segue", "Daqui em diante") }, _emDiante ? "segue" : "so", q => { _emDiante = q == "segue"; Acertar(); _mexeu |= _vel.Value != 1; Agora(); });
-            _escopo.HorizontalAlignment = HorizontalAlignment.Left; _partes.Children.Add(_escopo);
-            var faixa = Peca.Colunas("Auto", "*", "Auto", "*"); faixa.Margin = new Thickness(0, 10, 0, 0);
+            var escopo = PecasDoPainel.Escolha(new[] { ("so", "Só estas linhas"), ("segue", "Daqui em diante") }, _emDiante ? "segue" : "so", q => { _emDiante = q == "segue"; Acertar(); _mexeu |= _vel.Value != 1; Agora(); }, 32, true);
+            escopo.Margin = new Thickness(0, 12, 0, 0); _partes.Children.Add(escopo);
             _de = new CampoNumero(1, linhas.Length, de + 1, "Primeira linha"); _ate = new CampoNumero(1, linhas.Length, ate + 1, "Última linha");
-            var a = Peca.Texto("De linha", 12.5, "#C8C8C8"); a.Margin = new Thickness(0, 0, 10, 0); var b = Peca.Texto("até linha", 12.5, "#C8C8C8"); b.Margin = new Thickness(10, 0, 10, 0); _textoAte = b;
-            faixa.Children.Add(a); faixa.Children.Add(Peca.Na(_de, 1)); faixa.Children.Add(Peca.Na(b, 2)); faixa.Children.Add(Peca.Na(_ate, 3)); _partes.Children.Add(faixa);
+            _campoDe = Peca.ComNome("Da linha", _de); _campoAte = Peca.ComNome("Até a linha", _ate); _partes.Children.Add(Peca.Par(_campoDe, _campoAte));
             _de.Mudou += () => { if (!_pronto || _de.Invalido) return; if (_ate.Valor < _de.Valor) _ate.Valor = _de.Valor; Mudou(); };
             _ate.Mudou += () => { if (!_pronto || _ate.Invalido) return; if (_ate.Valor < _de.Valor) _de.Valor = _ate.Valor; Mudou(); };
 
             // ---- destaque ----
-            _partes.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 12, 0, 10), Risco = Bordas.Divisor });
+            _partes.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 12, 0, 12), Risco = Bordas.Divisor });
             _partes.Children.Add(Peca.Texto("Destaque"));
-            var cores = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(-4, 8, -4, 0) };
+            var cores = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(-5.5, 8, -5.5, -4) };       // os círculos das pontas encostam nas bordas do resto
             cores.Children.Add(Bolinha(null, "Sem destaque"));
             foreach (var (nome, cor) in Paleta.Prontas) cores.Children.Add(Bolinha(cor, nome));
             _partes.Children.Add(cores);
@@ -130,7 +128,8 @@ namespace Utilo.Addons.Teletexto
 
         void Acertar()
         {
-            _textoAte.Visibility = _ate.Visibility = _emDiante ? Visibility.Hidden : Visibility.Visible;
+            // "daqui em diante" não tem fim: o campo da primeira linha ocupa a largura toda, e a altura do cartão não muda
+            _campoAte.Visibility = _emDiante ? Visibility.Collapsed : Visibility.Visible; Grid.SetColumnSpan(_campoDe, _emDiante ? 3 : 1);
             int de = _de.Valor, ate = _emDiante ? de : _ate.Valor;
             _titulo.Text = _emDiante ? $"Da linha {de} em diante" : de == ate ? $"Linha {de}" : $"Linhas {de} a {ate}";
         }
