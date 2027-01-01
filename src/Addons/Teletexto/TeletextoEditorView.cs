@@ -22,7 +22,7 @@ namespace Utilo.Addons.Teletexto
     sealed class TeletextoEditorView : Pagina
     {
         const string Formato = "Utilo.Teletexto.Linhas";        // o que se copia daqui, com a formatação
-        const double AltoDaLinha = 23;
+        internal const double AltoDaLinha = 23, CorpoDaLetra = 14;
         readonly TeletextoView _v; readonly Roteiro _r;
         readonly RichTextBox _t; readonly MargemDeLinhas _margem = new(); readonly ScrollViewer _rola; readonly Canvas _camada = new();
         readonly TextBox _nome; readonly Button _favorito, _iniciar, _voltar, _cancelar, _salvar;
@@ -51,7 +51,7 @@ namespace Utilo.Addons.Teletexto
             Children.Add(topo);
 
             // ---- o texto ----
-            _t = new RichTextBox { FontSize = 14, AcceptsReturn = true, AcceptsTab = false, AllowDrop = true, FocusVisualStyle = null, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            _t = new RichTextBox { FontSize = CorpoDaLetra, AcceptsReturn = true, AcceptsTab = false, AllowDrop = true, FocusVisualStyle = null, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
             _t.SetResourceReference(StyleProperty, "Editor"); System.Windows.Automation.AutomationProperties.SetName(_t, "Texto do roteiro");
             ScriptDocument.ComImagens(_t, TeletextoStore.Midia(r.Id));
             var c = TeletextoStore.Ler(r.Id); TeletextoStore.VarrerImagens(r.Id, c);
@@ -205,12 +205,12 @@ namespace Utilo.Addons.Teletexto
                 _medir = false;
                 if (!_t.IsLoaded || _t.ActualWidth < 1) return;
                 var p = Linhas(); var topos = new double[p.Length + 1];
-                // o retângulo do cursor é só da altura da letra: a linha tem o resto dividido em cima e embaixo
+                // o retângulo do cursor é só da altura da letra, com a folga da linha toda embaixo: dividida em cima e embaixo, a letra fica no meio da luz da margem (a primeira linha começa acima do zero)
                 static double Sobra(Rect r) => Math.Max(0, (AltoDaLinha - r.Height) / 2);
                 for (int i = 0; i < p.Length; i++)
                 {
                     Rect a = p[i].ContentStart.GetCharacterRect(LogicalDirection.Forward), b = p[i].ContentEnd.GetCharacterRect(LogicalDirection.Backward);
-                    if (i > 0) topos[i] = Math.Max(topos[i - 1], a.IsEmpty ? topos[i] : a.Top - Sobra(a));
+                    if (!a.IsEmpty) topos[i] = Math.Max(i > 0 ? topos[i - 1] : -AltoDaLinha, a.Top - Sobra(a));
                     topos[i + 1] = Math.Max(topos[i], b.IsEmpty ? topos[i] + AltoDaLinha : b.Bottom + Sobra(b));
                 }
                 _margem.Por(topos, Array.ConvertAll(p, ScriptDocument.Ler));

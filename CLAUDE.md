@@ -696,6 +696,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 - **Atalhos** (`Atalhos.cs`): **uma combinação, uma ação só**, contando todas as telas, também as desligadas (`Atalhos.Dono`). A repetida não entra: a própria caixa mostra "Atalho já utilizado — Samsung Odyssey G5
   (HDMI 1)" e continua gravando (`Capturador.Aviso`), nunca uma janela separada. Some com uma combinação livre; Esc e clique fora devolvem o atalho de antes. Configuração antiga com repetidos fica com o primeiro
   (`Config.Acertar`). Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
+- **Ícone** (`Ui.cs`): com o mouse em cima, a tela escurece com o sol recolhido, depois ele abre, os raios giram e a luz toma a tela; repete até o mouse sair. Nunca um pulinho.
 - **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
 
 **Desligar PC** (`src/Addons/DesligarPC`, `Utilo.DesligarPC.dll`, id `desligar`): desliga o PC em dias da semana, pela escala de trabalho ou num timer. É um painel da direita, nas cores do escuro (quem converte é o `AddonTheme`).
@@ -710,9 +711,16 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 - **Não** entra em `Dormentes`: os horários valem com o painel fechado.
 
 **Teletexto** (`src/Addons/Teletexto`, `Utilo.Teletexto.dll`, id `teletexto`): roteiros em pastas, editor por linhas e um teleprompter que a captura de tela não vê. O nome é só **Teletexto**, sem "Utilo" na frente. Painel da
-direita (460 x 680, 8 px por dentro). Usa por link a `Peca`, a `Pergunta`, a `Paleta` e o `SeletorDeCor` do Desligar PC e a `TaskbarIdentity` do Sound: quem mexer neles compila as duas.
+direita (460 x 680, 8 px por dentro), sempre preso à barra: sem Fixar, Soltar, Minimizar nem Fechar (o Kevin tirou), e sem roteiros fixados, só favoritos. Usa por link a `Peca`, a `Pergunta`, a `Paleta` e o `SeletorDeCor` do Desligar PC e a `TaskbarIdentity` do Sound: quem mexer neles compila as duas.
 - **Teleprompter invisível** (`CaptureShield`, `TeletextoOverlayWindow`): `SetWindowDisplayAffinity` com `WDA_EXCLUDEFROMCAPTURE` (ou `WDA_MONITOR`) **antes** de a janela aparecer, e o valor é lido de volta. Se o Windows
   recusar, pergunta antes de abrir. A proteção é por janela: **nunca** abra dica, lista, menu ou `Popup` a partir dele, porque seriam outra janela, e essa apareceria na gravação. Recado e opções são desenhados dentro dele.
+- **Cabeçalho:** só a engrenagem e, ao lado, Grade ou Lista (`Ajustes.Grade`, no `config.json`; vale para todas as listas). Na Lista, a data fica na ponta direita e dá lugar aos botões com o mouse em cima.
+- **Data** é a da criação (`Roteiro.Criado`), nunca a da última mudança. Roteiro de antes, sem ela, usa a data da pasta dele no disco.
+- **Roteiro novo é um rascunho** (`TeletextoEditorView`, `TeletextoStore.Salvar`): não cria pasta nem arquivo antes do Salvar. Sem mudança, aparece só **Voltar**; com mudança, **Cancelar** (pergunta) e **Salvar**.
+  Iniciar só existe depois de salvo. Painel escondido guarda o rascunho; fechar o Utilo o perde. Roteiro já salvo continua se guardando sozinho.
+- **Play e Iniciar** abrem o teleprompter já andando, sem passar pelo editor.
+- **Arrastar para uma pasta** (`DragToFolder`): o lugar que vai receber ganha o azul, e a etiqueta junto do mouse diz "Mover para “Pasta”".
+- **Margem dos números** (`LineGutter`): a largura sai do maior número e só cresce quando há uma velocidade escrita. Número e texto dividem a mesma linha de base. O hover cobre a linha inteira, também a de duas alturas.
 - **Linha** é o parágrafo. Velocidade e destaque são das linhas (`Marca`), nunca do texto. "Só estas linhas" volta sozinho à velocidade de antes na linha seguinte; "Daqui em diante" vai até a próxima marcada.
 - **Cartão da linha** (`LinePopup`): 12 px por dentro, raio 8. Abre para baixo e, sem espaço, para cima, e nunca cobre as abas: o lugar sai de `ContasDoCartao.Lugar`, uma conta pura.
 - **Imagens** (`TeletextoStore`): copiadas para a pasta do roteiro em `%AppData%\Utilo\Teletexto`. No documento, a imagem só guarda o nome (`Tag`) e a largura, e quem põe a figura é um estilo (`ScriptDocument.ComImagens`): com a
@@ -720,6 +728,7 @@ direita (460 x 680, 8 px por dentro). Usa por link a `Peca`, a `Pergunta`, a `Pa
 - **Modo inteligente** (`VoiceActivityService`, `VoiceDetector`): só contas no processador (energia, ruído de fundo e tom de voz), sem modelo e sem gravar nada. O microfone só fica aberto com o texto andando: pausou, fechou ou
   acabou, é solto na hora. Mexeu no detector: confira silêncio, ventilador, teclado e vozes graves e agudas.
 - **Está** em `Dormentes`. **Barra de tarefas:** identidade `Utilo.Teletexto`, `--open-teletexto` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js teletexto src/Addons/Teletexto/Assets/teletexto.ico`.
+- **Ícone:** as linhas do texto sobem sem parar enquanto ele está à vista (`TextoNoIcone`, no Utilo) e param com a janela escondida ou minimizada. Conta com a ordem das camadas do catálogo.
 
 | Token | Valor |
 |---|---|
@@ -912,7 +921,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
-- **Docs, PDF, Fotos, RGB e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+- **Docs, PDF, Fotos, RGB, Synth, Brilho e Tela, Desligar PC e Teletexto** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
   começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
 - Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
 - A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.

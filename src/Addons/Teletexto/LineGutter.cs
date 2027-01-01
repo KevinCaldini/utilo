@@ -72,17 +72,19 @@ namespace Utilo.Addons.Teletexto
             Brush fraco = C("#7E7E7E"), forte = C("#F2F2F2"), azul = C("#4CC2FF");
             FormattedText T(string t, double tam, Brush cor) => new(t, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Letra, tam, cor, dpi);
             double fim = FimDoNumero, barra = fim + 5;
+            // os números assentam na mesma linha de base do texto ao lado
+            double corpo = TeletextoEditorView.CorpoDaLetra, pe = (TeletextoEditorView.AltoDaLinha - Letra.FontFamily.LineSpacing * corpo) / 2 + Letra.FontFamily.Baseline * corpo;
             for (int i = 0; i < _marcas.Length; i++)
             {
                 double topo = _topos[i], alto = Math.Max(0, _topos[i + 1] - topo);
                 var n = T((i + 1).ToString(CultureInfo.InvariantCulture), 11, i == _sobre ? azul : i >= _de && i <= _ate ? forte : fraco);
-                d.DrawText(n, new Point(fim - n.Width, topo + 4));
+                d.DrawText(n, new Point(fim - n.Width, topo + pe - n.Baseline));
                 if (_vel[i] != 1)
                 {
                     bool comeca = i == 0 || _vel[i - 1] != _vel[i], acaba = i == _marcas.Length - 1 || _vel[i + 1] != _vel[i];
                     var r = new Rect(barra, topo + (comeca ? 3 : 0), 2, Math.Max(0, alto - (comeca ? 3 : 0) - (acaba ? 3 : 0)));
                     d.DrawRectangle(azul, null, r);
-                    if (comeca) d.DrawText(T(Ritmo.Vezes(_vel[i]), 9, azul), new Point(barra + 5, topo + 5.5));
+                    if (comeca) { var v = T(Ritmo.Vezes(_vel[i]), 9, azul); d.DrawText(v, new Point(barra + 5, topo + pe - v.Baseline)); }
                 }
                 if (_marcas[i].Cor is { } cor) d.DrawRoundedRectangle(Tokens.Pincel(Paleta.De(cor)), null, new Rect(1, topo + 3, 3, Math.Max(0, alto - 6)), 1.5, 1.5);
             }

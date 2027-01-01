@@ -134,7 +134,8 @@ namespace Utilo.Addons.Teletexto
                 // conferido de novo com a janela pronta e ainda invisível
                 _visivelNaCaptura = !CaptureShield.Esconder(H);
                 RenderKit.Frente(H); Activate(); Focus();
-                if (_visivelNaCaptura) Dizer("Este teleprompter aparece em gravações");
+                // quem clicou no Play quer o texto andando; visível na captura, ele espera a pessoa ler o recado
+                if (_visivelNaCaptura) Dizer("Este teleprompter aparece em gravações"); else Tocar(true);
             });
         }
 
