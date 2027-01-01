@@ -89,7 +89,7 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
   - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
   - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
-  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth): o cartão Aparência no alto da gaveta;
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Gamepad): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
 - **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
@@ -105,7 +105,7 @@ um interruptor: a pessoa muda sem querer algo que só foi ler.
 - Na linha de opção, quem recebe o clique é só o `CheckBox` da chave (36 a 40 px por 18 a 20): nada de `MouseLeftButtonUp` na linha, `Label` com `Target`, texto dentro do `Content` da chave, nem mãozinha ou
   hover na linha. O "i" de explicação continua sendo dele mesmo.
 - Chave com ícone e texto no mesmo modelo (`ChaveDeModo`, o "Modo avançado"): fundo, ícone e texto com `IsHitTestVisible="False"`; só o desenho da chave reage, e o hover aparece só nela.
-- Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB e Synth), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
+- Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB, Synth e Gamepad), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
 - **Não é interruptor** e continua valendo na linha toda: item de lista para escolher ou marcar (`LinhaMarcar`), aba, botão e linha que abre outra tela. Nesta, a chave dentro da linha não abre a tela, e a linha não mexe na chave.
 - Tela nova ou mexida: clique no texto, no espaço vazio e no cartão, e confira que nada muda; depois clique na chave.
 
@@ -412,7 +412,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **sete** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB e o Utilo Synth).
+  mexer nelas compila as **oito** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB, o Utilo Synth e o Utilo Gamepad).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -681,6 +681,25 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Barra de tarefas:** identidade `Utilo.Synth`, `--open-utilo-synth` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js synth src/Addons/Synth/Assets/utilo-synth.ico`, copiado para
   `%LocalAppData%\Utilo\assets\utilo-synth.ico`.
 
+**Utilo Gamepad** (`src/Addons/UtiloGamepad`, `Utilo.Gamepad.dll`, id `gamepad`): o controle desenhado na tela, ao vivo, com perfis. **Nunca instala driver**, só APIs comuns do Windows. Por isso o jogo continua lendo o
+controle original: o Utilo soma teclas, cliques e mídia (`SendInput`), e as zonas mortas e a curva só valem nele. As telas dizem isso; não prometa trocar um botão por outro botão nem esconder o controle do jogo.
+- **Janela** (`UtiloGamepadWindow`): a do Utilo Sound (60 % por 75 %, Mica, sem redimensionar). Uma barra só em cima: engrenagem, Tutorial e perfil | ícone e nome | Fixar, Soltar, Minimizar e Fechar. O cartão da direita
+  (`ConfigCard`) está sempre aberto, com as abas na beirada. Usa por link as peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e o tema do RGB (`ItemDaBarra`).
+- **Desenho** (`ControllerShapes`, `ControllerArt`, `ControllerCanvasControl`): vetores de 640 x 460, um `Desenho` por família. A mesma forma (`Zonas`) desenha o botão, acende quando ele é apertado e recebe o mouse. Hover e
+  escolhido em 150 ms. As cores são as do aparelho e não mudam com o tema.
+- **Leitura** (`GamepadInputService`, `GamepadSources`): uma linha só dele, que existe com a janela à vista ou com um perfil que tenha trabalho (`Fundo`); sem isso não sobra linha, relógio nem aviso. XInput para Xbox e
+  compatíveis (ordinais 100, botão Guia, e 108, modelo); HID para o resto, sempre compartilhado. Aparelho com `IG_` no caminho já está no XInput e é pulado no HID. Ligar e desligar chega por `CM_Register_Notification`.
+- **Relatórios** (`PadReports`, `GenericPad`): PlayStation e Switch Pro à mão; os comuns pela lista SDL_GameControllerDB (só as linhas do Windows). São só bytes: mexeu neles ou nas contas (`StickMath`), rode
+  `dotnet run --project tools/gamepad/confere.csproj`.
+- **Bluetooth do PlayStation:** o relatório completo (bateria, painel de toque) só começa depois de uma escrita, e ela faz jogos antigos (DirectInput) pararem de ler o controle. O Utilo nunca escreve sozinho: só ao testar a
+  vibração ou com uma cor de luz guardada no perfil.
+- **Perfis** (`GamepadProfileStore`, `%AppData%\Utilo\Gamepad\config.json`): o controle é o modelo (VID e PID). Ao conectar: o dono do modelo, o último escolhido para ele, um da família, o genérico. Um modelo tem um dono só.
+  Os nomes de `Botao` estão no disco: não renomeie. O serviço só vê um `Plano`, que nunca muda depois de criado.
+- **Remapeamento** (`Remapper`): toda tecla que desce sobe, também ao trocar de perfil, desligar o controle ou parar. Com a janela do Utilo Gamepad em uso nada é enviado. Programa aberto como administrador recusa as teclas.
+- **Demonstração** (`DemoSource`): o mesmo caminho de uma leitura de verdade, sem gravar nada no controle. Desliga quando um controle é ligado e ao fechar a janela.
+- **Não** entra em `Dormentes`: os perfis valem com a janela fechada. **Tutorial:** guia ilustrado (`Guide.cs`).
+- **Barra de tarefas:** identidade `Utilo.Gamepad`, `--open-utilo-gamepad` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js gamepad src/Addons/UtiloGamepad/Assets/utilo-gamepad.ico`.
+
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
@@ -720,7 +739,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Gamepad) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
 | Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
 | Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
@@ -928,7 +947,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 | Tem Tutorial | Não tem, de propósito |
 |---|---|
-| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB e Utilo Synth (este com um guia ilustrado, sem vídeo) | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB, Utilo Synth e Utilo Gamepad (os dois últimos com um guia ilustrado, sem vídeo) | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
 
 - **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
   mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.

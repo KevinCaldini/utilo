@@ -22,7 +22,7 @@ namespace Utilo
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
-        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs, RgbIdentity.cs e SynthIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs, RgbIdentity.cs, SynthIdentity.cs e GamepadIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
         sealed record Fixavel(string Id, string Arg, string Evento);
         static readonly Fixavel[] Fixaveis =
         {
@@ -33,6 +33,7 @@ namespace Utilo
             new("fotos", "--open-utilo-fotos", "Local\\Utilo.Fotos.Abrir.5C1E"),
             new("rgb", "--open-utilo-rgb", "Local\\Utilo.Rgb.Abrir.5C1E"),
             new("synth", "--open-utilo-synth", "Local\\Utilo.Synth.Abrir.5C1E"),
+            new("gamepad", "--open-utilo-gamepad", "Local\\Utilo.Gamepad.Abrir.5C1E"),
         };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
