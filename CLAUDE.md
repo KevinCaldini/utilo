@@ -53,8 +53,8 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
 1. **Rolagem lisa em todo menu e popup.** Sem `ScrollViewer` dentro de `ScrollViewer` à toa, sem `OpacityMask`, `VisualBrush` ou desenho pelo processador (`SoftwareOnly`), sem atraso no `PreviewMouseWheel`: o
    primeiro clique da roda já move a lista. Nada pesado em `LayoutUpdated`, `ScrollChanged` ou `CompositionTarget.Rendering` (veja "Rolagem: o que não pode voltar").
 2. **Sombra zero** em todo popup, lista suspensa, menu e dica.
-3. **Cantos de 8 px, respiro interno de 8 px iguais nos quatro lados e recorte arredondado** do que rola (`RecorteArredondado`) intactos. Nunca tire um deles para esconder lentidão: conserte a causa. (Painéis
-   da direita e telas antigas seguem com 12 dos lados, como dizem as seções delas.)
+3. **Cantos de 8 px, respiro interno de 8 px iguais nos quatro lados e recorte arredondado** do que rola (`RecorteArredondado`) intactos. Nunca tire um deles para esconder lentidão: conserte a causa. (Só o
+   Utilo Sound segue com 12 dos lados, como diz a seção dele.)
 4. **Escuro, Claro e Automático** (`AppsUseLightTheme`: 1 é claro, 0 é escuro) trocam na hora, com a janela aberta, sem nenhum texto, borda ou ícone preso na cor do tema antigo.
 5. **Nenhum ícone quebrado:** nada de quadradinho `[]`, `?` ou glifo sem mapa na fonte. Abra também as dicas: dica montada com um elemento fixa a fonte e a cor dela.
 
@@ -132,13 +132,21 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
 - **Não confunda com o raio:** o canto também é 8 (veja "Cantos de 8 px"), mas é outra conta. Os 8 px daqui são distância, não curva.
 - **Hover e selecionado não mudam a conta:** a barra azul do selecionado fica por cima do cartão, sem reservar coluna; no hover só o fundo muda,
   animado e sem barra (nas gavetas e em Camadas do Utilo PDF, só o contorno).
-- **Painel da direita é 12 dos lados:** segue a Prévia de Dispositivos (veja "Painéis da direita").
-- **Onde ainda há 12:** as telas feitas antes desta regra (tabela "Simetria lateral" abaixo). Passam para 8 quando o Kevin pedir ou quando a tela
-  for refeita, a tela inteira de uma vez, nunca só um lado. Tela nova nasce em 8. Referência pronta: **Utilo Docs**.
+- **Onde ainda há 12:** só no **Utilo Sound** (veja "Simetria lateral"). Todos os outros, também os painéis da direita, passaram para 8 em jan/2027, com o
+  **Utilo Gamepad** como referência.
+
+## Ícone de ação: 14 px em todo lugar (obrigatório)
+
+**Todo ícone genérico** (engrenagem, resetar, voltar, mais, fechar de cartão, fixar, lixeira, lápis, tocar, seta de abrir) tem **14 px** (`Tokens.Icone`), dentro de um botão de **28 px** nos painéis
+(32 na barra de cima das janelas grandes), com 2 px entre vizinhos. Era 11, 12, 13 ou 15, conforme a tela.
+
+- **No cabeçalho:** margem `Tokens.Cabecalho` (`14,14,10,10`); o último botão leva `Tokens.BotaoDaPonta`, e o fundo do hover dele termina na linha dos cartões, a 8 px da borda. A engrenagem é sempre
+  `Aparencia.Icone` ou `PainelComConfiguracoes.Engrenagem`, que não recebem tamanho.
+- **Ficam de fora:** Minimizar e Fechar da janela (10, o do Windows), o ícone de Loja do cabeçalho (18), o ícone grande de tela vazia e o que é desenho, não ação.
 
 ## Cantos de 8 px (obrigatório)
 
-**Tudo tem raio 8** (`Tokens.Raio`, `SemMoldura.Raio`): janela, painel, menu, lista, popup, dica, aviso, cartão, botão, campo, linha de lista e o recorte do que rola. O canto antigo de 4 px não existe mais.
+**Tudo tem raio 8** (menos o vídeo da Loja, 24: veja "Loja") (`Tokens.Raio`, `SemMoldura.Raio`): janela, painel, menu, lista, popup, dica, aviso, cartão, botão, campo, linha de lista e o recorte do que rola. O canto antigo de 4 px não existe mais.
 
 - **Ficam menores, de propósito**, porque com 8 virariam pílula torta: selos e etiquetas de até 22 px de altura, bolinhas, caixinha de marcar (3), barra azul do selecionado (1,5), trilho do controle
   deslizante (2), barra de rolagem (3), barras de progresso e de nível, amostras de cor pequenas, os botões dentro de um grupo (6, por dentro do contorno de 8) e o ícone do Microfone, que imita o botão da
@@ -186,9 +194,9 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
 - **Quando tudo cabe não há recorte nenhum:** ele só existe com o que rolar. A lista que cabe aparece inteira, com 8 px dos quatro lados.
 - **A última linha conta até o fim dela** (`Sobra`): o respiro de dentro de uma linha clicável, transparente quando parada, não é sobra. Contado assim, a margem de baixo ia a zero e o recorte comia o pé das letras
   ("Nunca — O pedal é ignorado"). Linha de lista nova é `HoverBorder`, `ButtonBase` ou `ListBoxItem`, ou uma `Border` com fundo e canto.
-- Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
+- Por isso a página dentro da rolagem só precisa de margem lateral (`8,0,8,…`); o valor de baixo é refeito sozinho.
   `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
-- A barra fina fica **centrada** na faixa de 12 px da direita (mesma folga dos dois lados do cartão). Não ponha
+- A barra fina fica **centrada** na faixa de 8 px da direita (mesma folga dos dois lados do cartão). Não ponha
   margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
 - Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
   não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
@@ -197,17 +205,16 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
 
 ## Simetria lateral (conferida pixel a pixel, dez/2026)
 
-Tela nova: **8 px dos dois lados** (veja "Regra dos 8 px"). Nas telas feitas antes dela, a distância da borda da janela até a borda do
-cartão é **12 px dos dois lados**, com ou sem barra de rolagem. A tabela é a dessas telas; numa tela de 8, leia 8 onde está 12:
+A distância da borda da janela até a borda do cartão é **8 px dos dois lados** (veja "Regra dos 8 px"), com ou sem barra de rolagem:
 
 | Camada | Esquerda | Direita |
 |---|---|---|
 | Janela (`PanelWindow`, borda do DWM por dentro) | 0 | 0 |
-| `ScrollViewer` (`OverlayScroll`): conteúdo ocupa a largura toda; a barra (12 px) fica **por cima**, sem reservar coluna | 0 | 0 (barra flutua dentro da margem da direita) |
-| Página / `ItemsPresenter` (`Tokens.Pagina`, `Padding` da `PlainList`) | 12 | 12 |
+| `ScrollViewer` (`OverlayScroll8`): conteúdo ocupa a largura toda; a barra (faixa de 8 px) fica **por cima**, sem reservar coluna | 0 | 0 (barra flutua dentro da margem da direita) |
+| Página / `ItemsPresenter` (`Tokens.Pagina`, `Padding` da `PlainList`) | 8 | 8 |
 | `GroupItem` (lista agrupada) | **0** (estilo implícito no `Theme.xaml`; o padrão do WPF põe 5) | 0 |
 | Cartão `ListRow`/`Row` (margem) | 0 | 0 |
-| **Total até o cartão** | **12** | **12** |
+| **Total até o cartão** | **8** | **8** |
 | Conteúdo dentro do cartão (`ListRow`/`Row` `12,9,12,9`; `Card` `14,11,14,12`) | 12 ou 14 | igual à esquerda |
 
 - Era: listas agrupadas (Histórico do PC, Área de transferência, Notas) 12 + 5 = 17 à esquerda contra 12 à direita (o
@@ -218,8 +225,8 @@ cartão é **12 px dos dois lados**, com ou sem barra de rolagem. A tabela é a 
 - **Utilo Sound, Modo avançado:** a página começa rente às abas (`FimDasAbas`, 46) e tem margem `12,0,20,0` (`Pagina.AteABorda`): 12 px das abas ao cartão e 12 px do
   cartão ao risco da barra de rolagem. Antes eram 18 e 4 (o recuo das abas somava com a margem da página, e a barra ficava dentro dos 12 da direita). O Modo
   Simples não rola e continua em 12 e 12 até a borda da janela.
-- O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
-  glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
+- O cabeçalho (`14,14,10,10`): o ícone da esquerda fica na linha dos títulos de seção (14) e o botão da direita tem 7 px de folga própria em volta do
+  glifo, então ícone e glifo ficam a 15 px de cada borda.
 
 ## Sombra zero: menus e popups (regra global, obrigatória)
 
@@ -266,8 +273,8 @@ Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Foto
 | O quê | Medida |
 |---|---|
 | Janela | `PanelWindow`: 460 px de largura e **altura fixa de 680** (`ShowSliding(Tokens.AlturaDoPainel)`). Nunca cresce nem encolhe com o conteúdo: o que não cabe rola, e o que sobra fica vazio. Só diminui se a tela for mais baixa que isso |
-| Cabeçalho | margem `18,14,14,6`. Tela principal: ícone da Loja, título e engrenagem à direita. Tela de dentro: seta de voltar e título, sem engrenagem |
-| Página | margem `12,0,12,24` (a principal começa com 4 em cima), estilo `OverlayScroll` com `RecorteArredondado.EmCima`: 12 px iguais dos dois lados, com ou sem barra |
+| Cabeçalho | margem `14,14,10,10` (`Tokens.Cabecalho`). Tela principal: ícone da Loja, título e engrenagem à direita. Tela de dentro: seta de voltar e título, sem engrenagem |
+| Página | margem `8,0,8,24` (`Tokens.Pagina`), estilo `OverlayScroll8` com `RecorteArredondado.EmCima`: 8 px iguais dos dois lados, com ou sem barra |
 | Seção | título de 12 px seminegrito e fraco, margem `6,12,0,8`, e um cartão embaixo com tudo daquele assunto |
 | Cartão | estilo `Card`: padding `14,11,14,12`, raio 8, borda `Bordas.Cartao`, sem sombra |
 | Linha de opção | 38 px de altura mínima: ícone de 15 numa coluna de 28, texto de 13, "i" de explicação logo depois do texto e o controle na ponta direita |
@@ -810,15 +817,15 @@ direita (460 x 680, 8 px por dentro), sempre preso à barra: sem Fixar, Soltar, 
 | Cantos / sombra da janela | 8 px desenhados pela janela (`SemMoldura.Raio`); `Tokens.Cantos` = 1 (`DONOTROUND`): sombra zero (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
 | Altura dos painéis da direita | 680 px, fixa (`Tokens.AlturaDoPainel`) |
-| Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 6 |
+| Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 8 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
 | Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Gamepad, Record) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
-| Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
-| Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
-| Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
+| Cabeçalho | margem `14,14,10,10`, ícone + título no estilo `PageTitle` |
+| Ícone de ação | 14 px num botão de 28 (`Tokens.Icone`): veja "Ícone de ação" |
+| Borda de todo menu | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Menus suspensos | fundo `#2C2C2C`, borda `Bordas.Janela` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
@@ -1013,13 +1020,17 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 ## Loja: uma vitrine por seção (`Vitrine.cs`, `HubStore.cs`)
 
-- **Cada seção é uma vitrine**, nunca a grade de cards pequenos: 420 px de altura (2,5 vezes o card antigo), texto à esquerda e vídeo à direita. **Recomendados** tem 504 px (3 vezes) e o vídeo à
-  esquerda; o texto continua alinhado à esquerda. O próximo app espia 26 px por trás do vídeo, e só ele e o da frente existem na tela.
-- **Passa sozinha** a cada 10 s, e só a vitrine ativa; com o mouse em cima, espera. Troca também pelas setas, pelas bolinhas e pelo clique no app que espia.
+- **Cada seção é uma vitrine**, nunca a grade de cards pequenos: 420 px de altura, texto à esquerda e vídeo à direita, da metade do cartão até perto da borda. **Recomendados** tem 504 px, o vídeo à
+  esquerda e **mais da metade** da largura para ele (até 62 %). O app anterior e o próximo espiam 26 px, **um de cada lado**, e só esses três existem na tela.
+- **Vídeo com cantos de 24 px** (`RaioDoVideo`, também no ampliado): é a única exceção ao raio 8. Com o mouse em cima, **nunca um contorno branco**: só um contorno preto fino e macio (quatro riscos de 1 px cada
+  vez mais fracos, sem `Effect`), que aparece em 150 ms e some ao sair.
+- **Sem setas** (o Kevin tirou). Troca pelo clique em quem espia, pelas bolinhas e **sozinha** a cada 10 s, só na vitrine ativa; com o mouse em cima, espera. Bolinhas e botões ficam rente à borda de baixo.
 - **Uma vitrine ativa por vez** (`HubWindow.EscolherVitrine`): a que está sob o mouse ou, sem ele, a mais perto do meio, com pelo menos metade à vista. Só ela toca vídeo e tem relógio. Loja fechada, janela
   minimizada ou escondida e vídeo ampliado: nenhuma.
 - **Luz de fundo** (`Quadro.Luz`, `CorDoVideo.cs`): a cor dominante sai da **capa** do vídeo, não dos quadros dele, e é amaciada antes de usar. É o primeiro desenho da vitrine, então fica atrás do vídeo, do
   card que espia e do texto; é mais forte para o lado do texto e quase nada nos outros. É um degradê, nunca sombra nem `Effect`.
+- **Luz de Recomendados** (`LuzViva`, `Pulsar`): mais forte, com as cores da esquerda, do meio e da direita do vídeo, e acompanha o que passa nele, uma cor por segundo, a 20 quadros, só na vitrine ativa. As cores
+  ficam em `src/Utilo/VideoColors.txt`, nunca lidas do vídeo na hora. **Mudou um vídeo de prévia:** `dotnet run --project tools/loja/confere.csproj -- cores` (precisa do ffmpeg).
 - **Botões** (`InstallArea`): Instalar ou Atualizar; instalada, **Abrir** se ela abre algo e **Configurações** se não abre (`SoConfiguracoes`), que vai para a tela dela em Meus Apps, e Voltar devolve à Loja no mesmo
   lugar. Nunca um "Instalado" parado. A estrela de favorito não aparece em quem não tem o que abrir.
 - **Descrição** (`detalhes`, em `extensoes/catalogo.json`): uma ou duas frases, tópicos curtos em linhas que começam com "• " e, se preciso, um aviso no fim. Diga só o que o app faz de verdade. O que não cabe

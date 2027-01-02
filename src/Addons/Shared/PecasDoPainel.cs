@@ -32,9 +32,9 @@ namespace Utilo.Addons
         }
 
         /// <summary>O nome de um grupo, em cima do cartão dele.</summary>
-        public static TextBlock Secao(string texto)
+        public static TextBlock Secao(string texto, bool primeira = false)
         {
-            var t = new TextBlock { Text = texto, Margin = new Thickness(6, 12, 0, 8) };
+            var t = new TextBlock { Text = texto, Margin = new Thickness(6, primeira ? 2 : 12, 0, 8) };
             t.SetResourceReference(FrameworkElement.StyleProperty, "Section");
             return t;
         }

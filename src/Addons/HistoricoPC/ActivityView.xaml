@@ -67,7 +67,7 @@
         </Grid.RowDefinitions>
 
         <!-- cabeçalho -->
-        <Grid Margin="18,14,14,10" MinHeight="28">
+        <Grid Margin="14,14,10,10" MinHeight="28">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -80,7 +80,7 @@
                       StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
             </Button>
             <TextBlock x:Name="HeaderText" Grid.Column="1" Margin="12,0,8,1" Text="Histórico do PC" Style="{StaticResource PageTitle}"/>
-            <Button x:Name="GearButton" Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="2,-4,0,-4" Click="OnSettings" ToolTip="Configurações">
+            <Button x:Name="GearButton" Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="2,-4,-2,-4" Click="OnSettings" ToolTip="Configurações">
                 <Path Width="14" Height="14" Stretch="Uniform" Data="M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.8,10 A2.8,2.8 0 1 1 7.2,10 A2.8,2.8 0 1 1 12.8,10 Z"
                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" StrokeLineJoin="Round"/>
             </Button>
@@ -96,14 +96,14 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Grid Margin="12,0,12,10">
+            <Grid Margin="8,0,8,8">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBox x:Name="Search" Style="{StaticResource SearchBox}" Tag="Pesquisar arquivos e pastas" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
                 <ToggleButton x:Name="DayButton" Grid.Column="1" Style="{StaticResource ChipButton}" Margin="8,0,0,0">
                     <TextBlock x:Name="DayText" Text="Todos os dias"/>
                 </ToggleButton>
             </Grid>
-            <a:EvenPanel x:Name="Chips" Grid.Row="1" Margin="12,0,12,8">
+            <a:EvenPanel x:Name="Chips" Grid.Row="1" Margin="8,0,8,8">
                 <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Tudo" Tag="all" IsChecked="True" GroupName="kind" Checked="OnKindChecked"/>
                 <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Criou" Tag="Criou" GroupName="kind" Checked="OnKindChecked"/>
                 <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Baixou" Tag="Baixou" GroupName="kind" Checked="OnKindChecked"/>
@@ -112,7 +112,7 @@
                 <RadioButton Style="{StaticResource Chip}" Margin="0" Content="Apagou" Tag="Apagou" GroupName="kind" Checked="OnKindChecked"/>
             </a:EvenPanel>
             <!-- convite para a busca inteligente (some quando ativa ou quando fecha) -->
-            <Border x:Name="SmartBanner" Grid.Row="2" Style="{StaticResource Card}" Margin="12,0,12,8" Padding="12,10,6,11" Visibility="Collapsed">
+            <Border x:Name="SmartBanner" Grid.Row="2" Style="{StaticResource Card}" Margin="8,0,8,8" Padding="12,10,6,11" Visibility="Collapsed">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
@@ -132,7 +132,7 @@
             </Border>
             <TextBlock x:Name="CountText" Grid.Row="3" FontSize="12" Foreground="#A8A8A8" Margin="18,2,0,6" Visibility="Collapsed"/>
 
-            <ListBox x:Name="List" Grid.Row="4" Style="{StaticResource PlainList}" Padding="12,0,12,6" SelectionMode="Single"
+            <ListBox x:Name="List" Grid.Row="4" Style="{StaticResource PlainList}" Padding="8,0,8,0" SelectionMode="Single"
                      PreviewMouseLeftButtonUp="OnListClick">
                 <ListBox.GroupStyle>
                     <GroupStyle>
@@ -232,8 +232,8 @@
         </Grid>
 
         <!-- engrenagem -->
-        <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
-            <StackPanel Margin="12,0,12,12">
+        <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Style="{StaticResource OverlayScroll8}" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
+            <StackPanel Margin="8,0,8,8">
                 <TextBlock Text="Atalho" Style="{StaticResource Section}"/>
                 <Border Style="{StaticResource Card}">
                     <Grid>

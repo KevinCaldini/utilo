@@ -49,28 +49,33 @@ namespace Utilo
         }
 
         /// <summary>
-        /// Uma seção da Loja: o texto e os botões de um lado e, do outro, o vídeo da extensão com a próxima aparecendo atrás, à direita. Passa
-        /// sozinha a cada 10 s (para com o mouse em cima), pelas setas, pelos pontos ou clicando na de trás. Só a da frente e a de trás existem.
+        /// Uma seção da Loja: o texto e os botões de um lado e, do outro, o vídeo da extensão com a anterior e a próxima aparecendo atrás, uma de
+        /// cada lado. Passa sozinha a cada 10 s (para com o mouse em cima), pelos pontos ou clicando numa das de trás. Só essas três existem.
         /// </summary>
         sealed class Vitrine : Border
         {
-            const double Folga = 24, Espia = 26, Meio = 28, Passador = 34;
+            const double Folga = 16, Espia = 26, Meio = 20, Passador = 30;   // da borda, do que espia, entre o vídeo e o texto, e a faixa dos pontos
             static readonly Dictionary<string, Color> _cores = new();
+            static readonly Dictionary<string, Color[][]> _momentos = LerMomentos();
 
             sealed class Quadro
             {
-                public Addon A; public HoverBorder Moldura; public Border Veu; public VideoDePrevia Video;
+                public Addon A; public Grid Moldura; public Border Veu; public VideoDePrevia Video;
                 public readonly ScaleTransform S = new(); public readonly TranslateTransform T = new();
             }
             /// <summary>Onde um quadro pode estar no palco: deslocamento, escala, opacidade e sombra por cima.</summary>
             readonly record struct Lugar(double X, double Escala, double Opacidade, double Veu);
-            static readonly Lugar Frente = new(0, 1, 1, 0), Atras = new(Espia, 0.9, 1, 1), Fundo = new(Espia + 14, 0.82, 0, 1), Saida = new(-70, 0.92, 0, 0);
+            static readonly Lugar Frente = new(0, 1, 1, 0);
+            // de um lado (-1 é a esquerda) ou do outro: atrás do da frente, mais atrás ainda (nasce e some ali) e por onde o da frente sai
+            static Lugar Atras(int lado) => new(Espia * lado, 0.9, 1, 1);
+            static Lugar Fundo(int lado) => new((Espia + 14) * lado, 0.82, 0, 1);
+            static Lugar Saida(int lado) => new(70 * lado, 0.92, 0, 0);
 
             readonly HubWindow _hub; readonly string _secao; readonly List<Addon> _itens; readonly double _alto; readonly bool _esquerda;
             readonly Grid _raiz = new(), _luzes = new() { IsHitTestVisible = false }, _textos = new(), _palco = new(), _passador = new();
-            readonly StackPanel _pontos = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
+            readonly StackPanel _pontos = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             readonly DispatcherTimer _auto = new() { Interval = TimeSpan.FromSeconds(10) };
-            Quadro _frente, _atras; int _i; bool _ativa; double _vw, _vh;
+            Quadro _antes, _frente, _depois; int _i; bool _ativa; double _vw, _vh;
 
             public Vitrine(HubWindow hub, string secao, List<Addon> itens, double alto, bool videoEsquerda)
             {
@@ -85,7 +90,7 @@ namespace Utilo
                 Child = _raiz;
                 if (itens.Count > 1)
                 {
-                    _passador.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { Seta("\uE76B", "Anterior", -1), _pontos, Seta("\uE76C", "Próximo", 1) } });
+                    _passador.Children.Add(_pontos);
                     for (int k = 0; k < itens.Count; k++)
                     {
                         int alvo = k;
@@ -111,16 +116,14 @@ namespace Utilo
 
             void Rolou(object s, ScrollChangedEventArgs e) => _hub.AgendarVitrines();
 
-            Button Seta(string glyph, string dica, int passo) { var b = Ui.IconButton(glyph, dica, (_, __) => Ir(_i + passo, passo < 0), 10); b.Width = b.Height = 28; return b; }
-
             /// <summary>Toca o vídeo da frente e conta os 10 s, ou solta o vídeo e para.</summary>
             public void Ativar(bool sim)
             {
                 if (_ativa == sim) return;
                 _ativa = sim;
                 if (sim) _frente?.Video.Tocar();
-                else foreach (var v in _palco.Children.OfType<HoverBorder>().Select(m => ((Quadro)m.Tag).Video)) v.Soltar(_hub.VideosAtivos && IsLoaded);
-                Relogio();
+                else foreach (var v in _palco.Children.OfType<Grid>().Select(m => ((Quadro)m.Tag).Video)) v.Soltar(_hub.VideosAtivos && IsLoaded);
+                Relogio(); Pulsar();
             }
 
             void Relogio() { _auto.Stop(); if (_ativa && !IsMouseOver && _itens.Count > 1) _auto.Start(); }
@@ -131,21 +134,22 @@ namespace Utilo
             {
                 double w = ActualWidth - 2;
                 if (w <= 0) return;
-                // o vídeo inteiro em 16:9; na janela estreita ele encolhe com a largura, e a seção um pouco junto
-                _vw = Math.Floor(Math.Min((_alto - 2 * Folga - Passador) * 16 / 9, (w - 2 * Folga - Meio) * 0.56 - Espia));
+                // o vídeo inteiro em 16:9, da metade da vitrine até perto da borda (em Recomendados, mais da metade); na janela estreita ele encolhe
+                // para o texto e os botões caberem, e a seção um pouco junto
+                double lados = 2 * Espia + Folga, doTexto = Meio + Folga;
+                _vw = Math.Floor(Math.Min(Math.Min((_alto - 2 - Folga - Passador) * 16 / 9, _esquerda ? w * 0.62 : w * 0.53 - lados + Espia), w - lados - doTexto - 250));
                 _vh = Math.Round(_vw * 9 / 16);
-                double h = Height = w >= 900 ? _alto : Math.Clamp(_vh + 2 * Folga + Passador, _alto * 0.8, _alto);
-                double x = _esquerda ? Folga : w - Folga - Espia - _vw, y = Math.Round((h - 2 - _vh - Passador) / 2);
-                _palco.Margin = new Thickness(x, y, 0, 0); _palco.Width = _vw + Espia; _palco.Height = _vh;
-                _passador.Margin = new Thickness(x, y + _vh + Passador - 28, 0, 0); _passador.Width = _vw;
-                double tx = _esquerda ? x + _vw + Espia + Meio : Folga, tw = (_esquerda ? w - Folga : x - Meio) - tx;
-                bool junto = _vh >= 300;   // alinhado com o vídeo; com ele pequeno, usa a altura toda
-                _textos.Margin = new Thickness(tx, junto ? y : Folga, 0, 0);
-                _textos.Width = Math.Min(tw, 640); _textos.Height = junto ? _vh : h - 2 - 2 * Folga;
+                double h = Height = Math.Clamp(_vh + 2 + Folga + Passador, _alto * 0.8, _alto);
+                double x = _esquerda ? Folga + Espia : w - Folga - Espia - _vw, y = Math.Round((h - 2 - _vh - Passador + Folga) / 2);
+                _palco.Margin = new Thickness(x, y, 0, 0); _palco.Width = _vw; _palco.Height = _vh;
+                _passador.Margin = new Thickness(x - Espia, h - 2 - Passador, 0, 0); _passador.Width = _vw + 2 * Espia; _passador.Height = Passador;
+                double tx = _esquerda ? x + _vw + Espia + Meio : Folga, tw = (_esquerda ? w - Folga : x - Espia - Meio) - tx;
+                _textos.Margin = new Thickness(tx, Folga, 0, 0);
+                _textos.Width = _esquerda ? tw : Math.Min(tw, 640); _textos.Height = h - 2 - 2 * Folga;
                 _raiz.Clip = new RectangleGeometry(new Rect(0, 0, w, h - 2), 7, 7);
                 if (_frente == null) { Ir(_i, anima: false); return; }
-                foreach (HoverBorder m in _palco.Children) { m.Width = _vw; m.Height = _vh; }
-                _luzes.Children.Clear(); _luzes.Children.Add(Luz(_frente.A));
+                foreach (Grid m in _palco.Children) { m.Width = _vw; m.Height = _vh; }
+                _luzes.Children.Clear(); _luzes.Children.Add(Luz(_frente.A)); Pulsar();
             }
 
             // ---------------- troca ----------------
@@ -156,22 +160,24 @@ namespace Utilo
                 alvo = (alvo % n + n) % n;
                 if (_frente != null && alvo == _i) return;
                 _i = alvo; _hub._vitrineEm[_secao] = _itens[alvo].Id;
-                Quadro sai = _frente, atras = _atras;
-                var proximo = n > 1 ? _itens[(alvo + 1) % n] : null;
-                _frente = !volta && atras?.A == _itens[alvo] ? atras : Novo(_itens[alvo], volta ? Saida : Fundo);
-                _atras = proximo == null ? null : volta && sai?.A == proximo ? sai : Novo(proximo, Fundo);
-                // indo, a que sai continua por cima e se desfaz para a esquerda enquanto a de trás vem; voltando, é o contrário
-                Panel.SetZIndex(_frente.Moldura, volta ? 4 : 2); if (_atras != null) Panel.SetZIndex(_atras.Moldura, 1);
-                foreach (var q in new[] { sai, atras })
+                int de = volta ? -1 : 1;   // de que lado vem a nova: a da frente sai para o outro
+                Quadro sai = _frente, vem = volta ? _antes : _depois, outra = volta ? _depois : _antes;
+                _frente = vem?.A == _itens[alvo] ? vem : Novo(_itens[alvo], Fundo(de));
+                _antes = n > 1 ? Novo(_itens[(alvo + n - 1) % n], Fundo(-1)) : null;
+                _depois = n > 1 ? Novo(_itens[(alvo + 1) % n], Fundo(1)) : null;
+                Panel.SetZIndex(_frente.Moldura, 2);
+                // a que sai continua por cima e se desfaz para o lado enquanto a nova chega à frente
+                void Tirar(Quadro q, Lugar para, int z)
                 {
-                    if (q == null || q == _frente || q == _atras) continue;
-                    Panel.SetZIndex(q.Moldura, q == sai ? 3 : 0);
-                    Mover(q, q == sai && !volta ? Saida : Fundo, anima, () => _palco.Children.Remove(q.Moldura));
+                    if (q == null || q == _frente) return;
+                    Panel.SetZIndex(q.Moldura, z);
+                    Mover(q, para, anima, () => _palco.Children.Remove(q.Moldura));
                 }
+                Tirar(sai, Saida(-de), 3); Tirar(vem, Fundo(de), 0); Tirar(outra, Fundo(-de), 0);
                 sai?.Video.Soltar(true);
                 var novo = _frente;
                 Mover(novo, Frente, anima, () => { if (_frente == novo && _ativa) novo.Video.Tocar(); });
-                if (_atras != null) Mover(_atras, Atras, anima);
+                if (n > 1) { Mover(_antes, Atras(-1), anima); Mover(_depois, Atras(1), anima); }
                 TrocarTexto(anima); TrocarLuz(anima);
                 for (int k = 0; k < _pontos.Children.Count; k++)
                 {
@@ -184,14 +190,22 @@ namespace Utilo
 
             Quadro Novo(Addon a, Lugar em)
             {
-                var q = new Quadro { A = a, Moldura = MediaFrame(a, 56, out var dentro), Video = new VideoDePrevia(a), Veu = new Border { Background = Ui.Fixed("#66000000"), IsHitTestVisible = false } };
-                dentro.Children.Add(q.Video); dentro.Children.Add(q.Veu);
-                var m = q.Moldura;
+                var q = new Quadro { A = a, Video = new VideoDePrevia(a), Veu = new Border { Background = Ui.Fixed("#66000000"), IsHitTestVisible = false } };
+                var dentro = new Grid { Children = { Poster(a, 56), q.Video, q.Veu } };
+                dentro.SizeChanged += (_, e) => dentro.Clip = new RectangleGeometry(new Rect(e.NewSize), RaioDoVideo, RaioDoVideo);
+                // com o mouse em cima, um contorno preto fino que se desfaz para fora: nem clareia nem usa Effect, que pesaria na rolagem
+                var contorno = new Grid { Opacity = 0, IsHitTestVisible = false };
+                byte[] tons = { 0x60, 0x38, 0x1E, 0x0E };
+                for (int k = 0; k < tons.Length; k++)
+                    contorno.Children.Add(new Border { Margin = new Thickness(-k - 1), CornerRadius = new CornerRadius(RaioDoVideo + k + 1), BorderThickness = new Thickness(1), BorderBrush = ThemeKit.Fixa(new SolidColorBrush(Color.FromArgb(tons[k], 0, 0, 0))) });
+                var m = q.Moldura = new Grid { Children = { contorno, dentro }, Cursor = System.Windows.Input.Cursors.Hand };
+                void Contornar(double v) => contorno.BeginAnimation(OpacityProperty, new DoubleAnimation(v, Hover.Duracao) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                m.MouseEnter += (_, __) => Contornar(1); m.MouseLeave += (_, __) => Contornar(0);
                 m.Tag = q; m.Width = _vw; m.Height = _vh; m.HorizontalAlignment = HorizontalAlignment.Left; m.VerticalAlignment = VerticalAlignment.Top;
-                m.RenderTransformOrigin = new Point(1, 0.5);   // encolhe para a borda direita, que é a que aparece atrás
+                m.RenderTransformOrigin = new Point(em.X > 0 ? 1 : 0, 0.5);   // encolhe para a beirada que aparece atrás
                 m.RenderTransform = new TransformGroup { Children = { q.S, q.T } };
                 q.T.X = em.X; q.S.ScaleX = q.S.ScaleY = em.Escala; m.Opacity = em.Opacidade; q.Veu.Opacity = em.Veu;
-                m.MouseLeftButtonUp += (_, __) => { if (q == _frente) _hub.ExpandVideo(a, m); else if (q == _atras) Ir(_i + 1); };
+                m.MouseLeftButtonUp += (_, __) => { if (q == _frente) _hub.ExpandVideo(a, m); else if (q == _antes) Ir(_i - 1, true); else if (q == _depois) Ir(_i + 1); };
                 _palco.Children.Add(m);
                 return q;
             }
@@ -256,33 +270,95 @@ namespace Utilo
                 var nova = Luz(_frente.A);
                 _luzes.Children.Add(nova);
                 if (anima) nova.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)));
+                Pulsar();
             }
 
             /// <summary>
-            /// A cor do vídeo em degradê, atrás dele: forte só do lado do texto, e um fio em cima, embaixo e à direita. Em Recomendados o texto fica do
-            /// outro lado do próximo vídeo, então ali ela é mais fraca.
+            /// A cor do vídeo em degradê, atrás dele: forte só do lado do texto, e um fio em cima, embaixo e à direita. Recomendados tem a dele (LuzViva).
             /// </summary>
             Grid Luz(Addon a)
             {
-                double x = _palco.Margin.Left, cy = _palco.Margin.Top + _vh / 2, alcance = _textos.Width * 0.7 + Meio;
+                _vivas.Clear();
+                if (_esquerda) return LuzViva(a);
+                double x = _palco.Margin.Left, cy = _palco.Margin.Top + _vh / 2, borda = _vw * 0.12;
                 var c = Cor(a);
-                Rectangle R(double cx, double rx, double ry, params (double onde, double quanto)[] p)
-                {
-                    var b = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = new Point(cx, cy), GradientOrigin = new Point(cx, cy), RadiusX = rx, RadiusY = ry };
-                    foreach (var (onde, quanto) in p) b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(quanto * 255), c.R, c.G, c.B), onde));
-                    b.Freeze();
-                    return new Rectangle { Fill = b };
-                }
-                double k = _esquerda ? 0.24 : 0.38, borda = _vw * 0.12;
                 return new Grid
                 {
                     Children =
                     {
-                        R(x + _vw / 2, _vw / 2 + 22, _vh / 2 + 34, (0.8, 0.14), (0.92, 0.05), (1, 0)),
-                        R(_esquerda ? x + _vw - borda : x + borda, borda + alcance + (_esquerda ? Espia : 0), _vh * 0.72, (0, k), (0.25, k * 0.82), (0.5, k * 0.42), (0.75, k * 0.12), (1, 0)),
+                        Halo(c, x + _vw / 2, cy, _vw / 2 + 22, _vh / 2 + 34, (0.8, 0.14), (0.92, 0.05), (1, 0)),
+                        Halo(c, x + borda, cy, borda + _textos.Width * 0.7 + Meio, _vh * 0.72, (0, 0.38), (0.25, 0.31), (0.5, 0.16), (0.75, 0.046), (1, 0)),
                         new Rectangle { Fill = _grao },
                     }
                 };
+            }
+
+            static Rectangle Halo(Color c, double cx, double cy, double rx, double ry, params (double onde, double quanto)[] p)
+            {
+                var b = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = new Point(cx, cy), GradientOrigin = new Point(cx, cy), RadiusX = rx, RadiusY = ry };
+                foreach (var (onde, quanto) in p) b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(quanto * 255), c.R, c.G, c.B), onde));
+                return new Rectangle { Fill = ThemeKit.Fixa(b) };
+            }
+
+            // ---------------- a luz de Recomendados ----------------
+
+            readonly List<(Rectangle Luz, int Parte)> _vivas = new();
+
+            /// <summary>
+            /// Como uma luz atrás de um vidro fosco: três manchas, cada uma na cor da parte do vídeo que está na frente dela (esquerda, meio e direita), que
+            /// passam da borda dele, tingem a vitrine inteira e chegam ao texto já fracas. Com o vídeo tocando, as cores acompanham o que ele mostra (Pulsar).
+            /// </summary>
+            Grid LuzViva(Addon a)
+            {
+                double x = _palco.Margin.Left, y = _palco.Margin.Top, w = ActualWidth;
+                var cores = Momentos(a)[0];
+                (double, double)[] forte = { (0, 0.62), (0.3, 0.52), (0.6, 0.25), (0.82, 0.08), (1, 0) };
+                var g = new Grid();
+                void Mancha(int parte, double cx, double cy, double rx, double ry, (double, double)[] p) { var r = Halo(cores[parte], cx, cy, rx, ry, p); _vivas.Add((r, parte)); g.Children.Add(r); }
+                Mancha(1, x + _vw / 2, y + _vh / 2, w * 0.95, _vh * 1.5, new[] { (0, 0.3), (0.5, 0.2), (1, 0.06) });
+                Mancha(0, x + _vw * 0.08, y + _vh * 0.3, _vw * 0.5, _vh * 0.95, forte);
+                Mancha(1, x + _vw * 0.55, y + _vh, _vw * 0.6, _vh * 0.6, forte);
+                Mancha(2, x + _vw * 0.9, y + _vh * 0.45, _vw * 0.1 + Espia + Meio + _textos.Width * 0.8, _vh * 0.95, forte);
+                g.Children.Add(new Rectangle { Fill = _grao });
+                return g;
+            }
+
+            /// <summary>Tocando, cada mancha passa pelas cores do vídeo, uma por segundo e sem saltos; parada, fica na primeira.</summary>
+            void Pulsar()
+            {
+                if (_frente == null || !_esquerda) return;
+                var tempos = Momentos(_frente.A);
+                foreach (var (luz, parte) in _vivas)
+                    foreach (var s in ((RadialGradientBrush)luz.Fill).GradientStops)
+                    {
+                        if (!_ativa || tempos.Length < 2) { s.BeginAnimation(GradientStop.ColorProperty, null); continue; }
+                        var a = new ColorAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(tempos.Length), RepeatBehavior = RepeatBehavior.Forever };
+                        byte quanto = s.Color.A;
+                        for (int t = 0; t <= tempos.Length; t++)
+                        {
+                            var c = tempos[t % tempos.Length][parte];
+                            a.KeyFrames.Add(new LinearColorKeyFrame(Color.FromArgb(quanto, c.R, c.G, c.B), KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t))));
+                        }
+                        Timeline.SetDesiredFrameRate(a, 20);
+                        s.BeginAnimation(GradientStop.ColorProperty, a);
+                    }
+            }
+
+            /// <summary>As cores de cada segundo do vídeo, tiradas dele por tools/loja (VideoColors.txt); vídeo novo sem elas fica na cor da capa.</summary>
+            static Color[][] Momentos(Addon a) => _momentos.TryGetValue(a.Id, out var m) ? m : new[] { Enumerable.Repeat(Cor(a), 3).ToArray() };
+
+            static Dictionary<string, Color[][]> LerMomentos()
+            {
+                var d = new Dictionary<string, Color[][]>();
+                using var s = typeof(Vitrine).Assembly.GetManifestResourceStream("VideoColors.txt");
+                if (s == null) return d;
+                using var r = new StreamReader(s);
+                while (r.ReadLine() is { } linha)
+                {
+                    var p = linha.Split(' ');
+                    d[p[0]] = p.Skip(1).Select(t => t.Split('/').Select(c => Ui.C("#" + c)).ToArray()).ToArray();
+                }
+                return d;
             }
 
             /// <summary>Um grão de 1 ou 2 níveis em 255, invisível sozinho: sem ele o degradê escuro aparece em anéis.</summary>

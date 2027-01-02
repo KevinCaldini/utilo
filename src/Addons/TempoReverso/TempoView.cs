@@ -50,13 +50,13 @@ namespace Utilo.Addons.TempoReverso
             head.Children.Add(title);
             PainelComConfiguracoes.Engrenagem(head, _panel);
             Body.Children.Add(head);
-            var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(12, 0, 12, 12) };
+            var chips = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(Tokens.Respiro - 3, 0, Tokens.Respiro - 3, Tokens.Respiro) };
             foreach (var (id, name) in new[] { ("tudo", "Tudo"), ("janelas", "Janelas"), ("notificacoes", "Notificações"), ("arquivos", "Arquivos") })
             {
                 var c = U.Chip(name, "filtro");
                 c.IsChecked = id == _filter;
                 c.Checked += (_, __) => { _filter = id; _sel = 0; Fill(); };
-                c.HorizontalAlignment = HorizontalAlignment.Stretch; c.HorizontalContentAlignment = HorizontalAlignment.Center;
+                c.HorizontalAlignment = HorizontalAlignment.Stretch; c.HorizontalContentAlignment = HorizontalAlignment.Center; c.Margin = new Thickness(3, 0, 3, 0);
                 chips.Children.Add(c);
             }
             Grid.SetRow(chips, 1);
@@ -64,7 +64,7 @@ namespace Utilo.Addons.TempoReverso
             // o estilo da rolagem fina ignora Padding: a margem vai na própria lista
             _list.Margin = Tokens.Pagina;
             _scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
+            _scroll.SetResourceReference(StyleProperty, "OverlayScroll8");
             Grid.SetRow(_scroll, 2);
             Body.Children.Add(_scroll);
             PreviewKeyDown += OnKey;

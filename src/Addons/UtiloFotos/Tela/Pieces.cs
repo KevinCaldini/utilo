@@ -132,7 +132,7 @@ namespace Utilo.Addons.Fotos
             var i = icone as FrameworkElement ?? Kit.Glifo((string)icone, 16); i.HorizontalAlignment = HorizontalAlignment.Center; i.Height = 18; var cabe = new Viewbox { Child = new TextBlock { Text = nome, FontSize = 11, TextAlignment = TextAlignment.Center }, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(0, 5, 0, 0) };
             return Kit.Chave("Peca", new StackPanel { Children = { i, cabe } }, null, faz);
         }
-        public static Button Icone(string g, string dica, Action faz, double lado = 30) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g, 13), dica, faz); b.Width = b.Height = lado; b.Margin = new Thickness(0, 0, 2, 0); return b; }
+        public static Button Icone(string g, string dica, Action faz, double lado = 30) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g), dica, faz); b.Width = b.Height = lado; b.Margin = new Thickness(0, 0, 2, 0); return b; }
         public static T Com<T>(T el, double cima, double baixo = 0) where T : FrameworkElement { el.Margin = new Thickness(0, cima, 0, baixo); return el; }
         public static TextBlock Rotulo(string t, double cima = 10) { var x = Peca.Titulo(t); x.FontWeight = FontWeights.Normal; x.Margin = new Thickness(0, cima, 0, 5); return x; }
         /// <summary>O nome à esquerda e um controle pequeno à direita.</summary>

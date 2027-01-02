@@ -26,7 +26,7 @@ namespace Utilo.Addons.Caixas
             {
                 Button engrenagem = null;
                 engrenagem = Caption("\uE713", "Configurações", (_, __) => Aparencia.Abrir(engrenagem));
-                if (engrenagem.Content is TextBlock g) g.FontSize = 13;
+                if (engrenagem.Content is TextBlock g) g.FontSize = Tokens.Icone;
                 Botoes.Children.Insert(0, engrenagem);
             }
             PreviewKeyDown += (_, e) =>
@@ -65,16 +65,16 @@ namespace Utilo.Addons.Caixas
         static ScrollViewer Page(UIElement content)
         {
             var sv = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            sv.SetResourceReference(StyleProperty, "OverlayScroll");
+            sv.SetResourceReference(StyleProperty, "OverlayScroll8");
             return sv;
         }
 
-        static TextBlock Section(string t) => new() { Text = t, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 16, 0, 8) };
+        static TextBlock Section(string t) => new() { Text = t, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 12, 0, 8) };
 
         FrameworkElement HomeView()
         {
-            var sp = new StackPanel { Margin = new Thickness(16, 0, 16, 16) };
-            var head = new DockPanel { Margin = new Thickness(0, 4, 0, 10) };
+            var sp = new StackPanel { Margin = Tokens.Pagina };
+            var head = new DockPanel { Margin = new Thickness(6, 4, 0, 8) };
             var add = U.Pill("Nova caixa", "", "accent", (_, __) => { var b = Entry.Create("Caixa " + (Entry.Current.Count() + 1)); if (b != null) Edit(b); });
             DockPanel.SetDock(add, Dock.Right);
             head.Children.Add(add);
@@ -112,7 +112,7 @@ namespace Utilo.Addons.Caixas
 
         FrameworkElement EditView(Box b)
         {
-            var sp = new StackPanel { Margin = new Thickness(16, 0, 16, 16) };
+            var sp = new StackPanel { Margin = Tokens.Pagina };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
             head.Children.Add(U.IconButton("", "Voltar", (_, __) => Home(false)));
             var title = new TextBlock { Text = b.Name, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 2) };

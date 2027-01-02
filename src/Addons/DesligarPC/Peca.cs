@@ -76,9 +76,9 @@ namespace Utilo.Addons.DesligarPC
         /// <summary>A página de uma tela que rola, nas medidas dos painéis da direita (CLAUDE.md).</summary>
         public static ScrollViewer Rolagem(FrameworkElement pagina, double emCima = 0)
         {
-            pagina.Margin = new Thickness(12, emCima, 12, 24); RecorteArredondado.SetEmCima(pagina, true);
+            pagina.Margin = new Thickness(Tokens.Respiro, emCima, Tokens.Respiro, 24); RecorteArredondado.SetEmCima(pagina, true);
             var s = new ScrollViewer { Content = pagina, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            s.SetResourceReference(FrameworkElement.StyleProperty, "OverlayScroll");
+            s.SetResourceReference(FrameworkElement.StyleProperty, "OverlayScroll8");
             return s;
         }
 

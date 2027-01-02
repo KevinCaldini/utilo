@@ -26,7 +26,7 @@ namespace Utilo.Addons.DesligarPC
             {
                 Vigia.Atual.Aba = id; Vigia.Gravar();
                 Mostrar(id == "timer" ? 1 : -1);
-            }) { Margin = new Thickness(12, 4, 12, 8) });
+            }) { Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro) });
             SetRow(_palco, 1); Children.Add(_palco);
             Mostrar(0);
             Vigia.Mudou += Refazer;

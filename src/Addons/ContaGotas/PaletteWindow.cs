@@ -112,7 +112,7 @@ namespace Utilo.Addons.ContaGotas
 
         Button Caption(string glyph, string tip, RoutedEventHandler click)
         {
-            var b = new Button { Width = 46, Height = 40, Focusable = false, Content = K.Icon(glyph, glyph == "\uE713" ? 13 : 10, "#E0E0E0"), ToolTip = tip, Template = K.CaptionTemplate() };
+            var b = new Button { Width = 46, Height = 40, Focusable = false, Content = K.Icon(glyph, glyph is "\uE713" or "\uE718" or "\uE77A" ? Tokens.Icone : 10, "#E0E0E0"), ToolTip = tip, Template = K.CaptionTemplate() };
             WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             b.Click += click;
             return b;
@@ -123,7 +123,7 @@ namespace Utilo.Addons.ContaGotas
             Topmost = !Topmost;
             Store.D.Topmost = Topmost;
             Store.Save(false);
-            _pin.Content = K.Icon(Topmost ? "\uE77A" : "\uE718", 10, Topmost ? "#4CC2FF" : "#E0E0E0");
+            _pin.Content = K.Icon(Topmost ? "\uE77A" : "\uE718", Tokens.Icone, Topmost ? "#4CC2FF" : "#E0E0E0");
             _pin.ToolTip = Topmost ? "Soltar do topo" : "Fixar no topo";
         }
 
@@ -327,13 +327,13 @@ namespace Utilo.Addons.ContaGotas
         FrameworkElement Screen(string title, UIElement body, UIElement right = null, bool back = false, UIElement bottom = null)
         {
             var dock = new DockPanel();
-            var head = new Grid { Margin = new Thickness(back ? 10 : 18, 0, 12, 10), MinHeight = 32 };
+            var head = new Grid { Margin = new Thickness(back ? 8 : 14, 0, 8, 8), MinHeight = 32 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (back)
             {
-                var b = K.IconButton("\uE72B", "Voltar", (_, __) => GoBack(), 13);
+                var b = K.IconButton("\uE72B", "Voltar", (_, __) => GoBack());
                 b.Margin = new Thickness(0, 0, 6, 0);
                 head.Children.Add(b);
             }
@@ -344,12 +344,12 @@ namespace Utilo.Addons.ContaGotas
             dock.Children.Add(head);
             if (bottom != null)
             {
-                var bar = new Border { Borda = Bordas.Divisor, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10, 16, 12), Child = bottom };
+                var bar = new Border { Borda = Bordas.Divisor, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(Tokens.Respiro), Child = bottom };
                 DockPanel.SetDock(bar, Dock.Bottom);
                 dock.Children.Add(bar);
             }
-            var sv = new ScrollViewer { Style = (Style)TryFindResource("OverlayScroll"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            sv.Content = new Border { Padding = new Thickness(16, 0, 16, 16), Child = body };
+            var sv = new ScrollViewer { Style = (Style)TryFindResource("OverlayScroll8"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+            sv.Content = new Border { Padding = Tokens.Pagina8, Child = body };
             dock.Children.Add(sv);
             return dock;
         }
@@ -364,9 +364,9 @@ namespace Utilo.Addons.ContaGotas
             bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             bottom.ColumnDefinitions.Add(new ColumnDefinition());
             bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var pick = K.IconButton("", "Capturar a cor exata do pixel", (_, __) => PickRequested?.Invoke(false), 15);
+            var pick = K.IconButton("", "Capturar a cor exata do pixel", (_, __) => PickRequested?.Invoke(false));
             pick.Content = K.Glyph(Eyedropper, K.B("#E6E6E6"), 17);
-            var smart = K.IconButton("", "Cor inteligente: a que domina a região", (_, __) => PickRequested?.Invoke(true), 15);
+            var smart = K.IconButton("", "Cor inteligente: a que domina a região", (_, __) => PickRequested?.Invoke(true));
             smart.Content = K.Glyph(Target, K.B("#E6E6E6"), 17);
             smart.Margin = new Thickness(4, 0, 0, 0);
             Grid.SetColumn(smart, 1);
@@ -963,29 +963,18 @@ namespace Utilo.Addons.ContaGotas
             Borda = Bordas.Destaque, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
         };
 
-        public static TextBlock Section(string text) => new() { Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 16, 0, 8) };
+        public static TextBlock Section(string text) => new() { Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 12, 0, 8) };
 
         public static Border Card(UIElement child, bool clickable, Thickness pad)
         {
-            var bg = new SolidColorBrush(Color.FromArgb(0x0D, 255, 255, 255));
-            var bd = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
-            var b = new Border { CornerRadius = new CornerRadius(8), Background = bg, BorderBrush = bd, BorderThickness = new Thickness(1), Padding = pad, Child = child, Margin = new Thickness(0, 0, 0, 6) };
+            var b = new HoverBorder { AnimaBorda = true, CornerRadius = Tokens.Raio, Background = Tokens.Pincel(Tokens.Cartao), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = pad, Child = child, Margin = Tokens.CartaoMargem };
             if (clickable)
             {
                 b.Cursor = Cursors.Hand;
-                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                b.MouseEnter += (_, __) => { bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x17, 255, 255, 255), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease }); bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x3A, 0x4C, 0xC2, 0xFF), TimeSpan.FromMilliseconds(120)) { EasingFunction = ease }); };
-                b.MouseLeave += (_, __) => { bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0D, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease }); bd.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x16, 255, 255, 255), TimeSpan.FromMilliseconds(240)) { EasingFunction = ease }); };
+                b.MouseEnter += (_, __) => { b.Background = Tokens.Pincel(Tokens.CartaoHover); b.Borda = Bordas.Destaque; };
+                b.MouseLeave += (_, __) => { b.Background = Tokens.Pincel(Tokens.Cartao); b.Borda = Bordas.Cartao; };
             }
             return b;
-        }
-
-        public static void Hover(Border b)
-        {
-            var bg = new SolidColorBrush(Color.FromArgb(0, 255, 255, 255));
-            b.Background = bg;
-            b.MouseEnter += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x10, 255, 255, 255), TimeSpan.FromMilliseconds(120)));
-            b.MouseLeave += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0, 255, 255, 255), TimeSpan.FromMilliseconds(240)));
         }
 
         public static Button IconButton(string glyph, string tip, RoutedEventHandler click, double size = 14)

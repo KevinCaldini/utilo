@@ -8,7 +8,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Utilo.Borda.Cartao}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,11,14,12"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -32,7 +32,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,8">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -498,7 +498,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
+                        <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,8">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -576,7 +576,7 @@
                     <ControlTemplate TargetType="ListBox">
                         <!-- a área visível termina 6 px acima da borda: com a margem de 6 do último cartão, o respiro embaixo
                              fica igual ao dos lados (12) e o recorte arredondado aparece por dentro da janela -->
-                        <ScrollViewer x:Name="Sv" Style="{StaticResource OverlayScroll}" Focusable="False" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                        <ScrollViewer x:Name="Sv" Style="{StaticResource OverlayScroll8}" Focusable="False" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsPresenter Margin="{TemplateBinding Padding}"/>
                         </ScrollViewer>

@@ -44,17 +44,17 @@ namespace Utilo.Addons.Teletexto
         {
             _j = j; Focusable = true; FocusVisualStyle = null; UseLayoutRounding = true; SnapsToDevicePixels = true;
             Resources.MergedDictionaries.Add(Tema());
-            foreach (var h in new[] { new GridLength(Tokens.BarraDoTopo), GridLength.Auto, new GridLength(1, GridUnitType.Star) }) _raiz.RowDefinitions.Add(new RowDefinition { Height = h });
+            foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star) }) _raiz.RowDefinitions.Add(new RowDefinition { Height = h });
 
             // ---- cabeçalho: ícone e nome | grade ou lista | engrenagem ----
-            var cab = Peca.Colunas("Auto", "*", "Auto");
-            _icone = PanelWindow.IconeDaLoja(); _icone.Margin = new Thickness(16, 0, 0, 0); cab.Children.Add(_icone);
-            _voltar = Peca.BotaoDeIcone("\uE72B", 12, "Voltar", Voltar); _voltar.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); cab.Children.Add(_voltar);
+            var cab = Peca.Colunas("Auto", "*", "Auto"); cab.Margin = Tokens.Cabecalho; cab.Height = 28;
+            _icone = PanelWindow.IconeDaLoja(); _icone.Margin = new Thickness(0); cab.Children.Add(_icone);
+            _voltar = Peca.BotaoDeIcone("\uE72B", Tokens.Icone, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, 0, 0, 0); cab.Children.Add(_voltar);
             _titulo = new TextBlock { Text = "Teletexto", Margin = new Thickness(10, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center }; _titulo.SetResourceReference(StyleProperty, "PageTitle"); cab.Children.Add(Peca.Na(_titulo, 1));
-            var botoes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, Tokens.Respiro, 0) };
-            Button B(string glifo, double t, string dica, Action a) { var b = Peca.BotaoDeIcone(glifo, t, dica, a); b.Width = b.Height = 32; b.Margin = new Thickness(botoes.Children.Count == 0 ? 0 : 4, 0, 0, 0); botoes.Children.Add(b); return b; }
-            _ver = B("\uE80A", 14, null, AlternarGrade);
-            B("\uE713", 14, "Configurações", () => { if (_aqui.Tela != Tela.Ajustes) Ir(new Lugar(Tela.Ajustes)); });
+            var botoes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, -2, 0) };
+            Button B(string glifo, double t, string dica, Action a) { var b = Peca.BotaoDeIcone(glifo, t, dica, a); b.Width = b.Height = 28; b.Margin = new Thickness(botoes.Children.Count == 0 ? 0 : 2, 0, 0, 0); botoes.Children.Add(b); return b; }
+            _ver = B("\uE80A", Tokens.Icone, null, AlternarGrade);
+            B("\uE713", Tokens.Icone, "Configurações", () => { if (_aqui.Tela != Tela.Ajustes) Ir(new Lugar(Tela.Ajustes)); });
             cab.Children.Add(Peca.Na(botoes, 2)); _raiz.Children.Add(cab);
 
             // ---- abas ----

@@ -2,6 +2,40 @@
 using System.Text.Json;
 using Utilo;
 
+// -- cores: refaz src/Utilo/VideoColors.txt, a luz de Recomendados: por segundo de cada prévia, a cor da esquerda, do meio e da direita. Pede o ffmpeg
+if (args is ["cores"])
+{
+    const int W = 48, H = 27;
+    var saida = new List<string>();
+    foreach (var mp4 in Directory.GetFiles("installer/videos", "*.mp4").Order(StringComparer.Ordinal))
+    {
+        string id = Path.GetFileNameWithoutExtension(mp4);
+        if (id.EndsWith("-tutorial")) continue;
+        var pr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ffmpeg", ["-v", "error", "-i", mp4, "-vf", $"fps=1,scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "bgra", "-"]) { RedirectStandardOutput = true })!;
+        var tudo = new MemoryStream(); pr.StandardOutput.BaseStream.CopyTo(tudo); pr.WaitForExit();
+        if (pr.ExitCode != 0) throw new Exception("ffmpeg: " + mp4);
+        var px = tudo.ToArray();
+        // parte sem cor nenhuma (uma janela cinza) usa a do quadro inteiro, e o quadro cinza, a do segundo anterior
+        (byte r, byte g, byte b)? antes = CorDoVideo.Dominante(px, true);
+        if (antes == null) continue;
+        var tempos = new List<string>();
+        for (int q = 0; q + W * H * 4 <= px.Length; q += W * H * 4)
+        {
+            var quadro = px[q..(q + W * H * 4)];
+            antes = CorDoVideo.Dominante(quadro, true) ?? antes;
+            tempos.Add(string.Join('/', Enumerable.Range(0, 3).Select(parte =>
+            {
+                var c = CorDoVideo.Dominante(quadro.Chunk(4).Where((_, i) => i % W * 3 / W == parte).SelectMany(x => x).ToArray(), true) ?? antes.Value;
+                return $"{c.r:X2}{c.g:X2}{c.b:X2}";
+            })));
+        }
+        saida.Add(id + " " + string.Join(' ', tempos));
+    }
+    File.WriteAllText("src/Utilo/VideoColors.txt", string.Join('\n', saida) + "\n");
+    Console.WriteLine(saida.Count + " vídeos.");
+    return 0;
+}
+
 int falhas = 0;
 void Ok(bool certo, string oQue) { if (!certo) { falhas++; Console.WriteLine("FALHOU: " + oQue); } }
 byte[] Tela(params (int n, byte r, byte g, byte b)[] partes) =>

@@ -68,7 +68,7 @@ namespace Utilo.Addons.Cartao
             if (sub.Children.Count > 0) names.Children.Add(sub);
             Grid.SetColumn(names, 1);
             // na linha do nome: a data, embaixo, continua indo até a borda
-            var engrenagem = Aparencia.Icone(26, 13);
+            var engrenagem = Aparencia.Icone(28);
             engrenagem.Margin = new Thickness(0, -5, -6, 0);
             engrenagem.HorizontalAlignment = HorizontalAlignment.Right;
             engrenagem.VerticalAlignment = VerticalAlignment.Top;

@@ -88,7 +88,7 @@ namespace Utilo.Addons.Pdf
 
         static FrameworkElement Com(FrameworkElement el, double cima) { el.Margin = new Thickness(0, cima, 0, 0); return el; }
         static TextBlock Rotulo(string t) { var x = Peca.Titulo(t); x.FontWeight = FontWeights.Normal; x.Margin = new Thickness(0, 10, 0, 5); return x; }
-        static Button Icone_(string g, string dica, Action faz) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g, 13), dica, faz); b.Width = b.Height = 30; b.Margin = new Thickness(0, 0, 2, 0); return b; }
+        static Button Icone_(string g, string dica, Action faz) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g), dica, faz); b.Width = b.Height = 30; b.Margin = new Thickness(0, 0, 2, 0); return b; }
 
         Border Partes<T>(string grupo, int colunas, Func<Estilo, T> le, Func<Estilo, T, Estilo> poe, params (T, string)[] itens)
         {
@@ -263,7 +263,7 @@ namespace Utilo.Addons.Pdf
             }));
             _situar.Add(() => { nome.Text = E.Fonte; nome.FontFamily = Base14.NaTela(E.Fonte); nome.FontWeight = E.Negrito ? FontWeights.Bold : FontWeights.Normal; nome.FontStyle = E.Italico ? FontStyles.Italic : FontStyles.Normal; });
             var corpo = Numero(v => { if (v >= 4) _m.MudarEstilo("corpo", e => e with { Corpo = Math.Min(200, v) }); }); _situar.Add(() => Escrever(corpo, Medida.Numero(E.Corpo)));
-            ToggleButton K(string g, string dica, Func<Estilo, bool> le, Func<Estilo, bool, Estilo> poe) { var b = Kit.Chave("ChaveIcone", Kit.Glifo(g, 13), dica, v => _m.MudarEstilo(null, e => poe(e, v))); b.Width = b.Height = 28; _situar.Add(() => b.IsChecked = le(E)); return b; }
+            ToggleButton K(string g, string dica, Func<Estilo, bool> le, Func<Estilo, bool, Estilo> poe) { var b = Kit.Chave("ChaveIcone", Kit.Glifo(g), dica, v => _m.MudarEstilo(null, e => poe(e, v))); b.Width = b.Height = 28; _situar.Add(() => b.IsChecked = le(E)); return b; }
             var linha = Kit.Colunas("Auto", "Auto", "*", "Auto"); linha.Margin = new Thickness(0, 8, 0, 0);
             linha.Children.Add(corpo); linha.Children.Add(Kit.Em(Unidade_(), 1));
             var botoes = Kit.Fila(K("\uE8DD", "Negrito", e => e.Negrito, (e, v) => e with { Negrito = v }), K("\uE8DB", "Itálico", e => e.Italico, (e, v) => e with { Italico = v }));

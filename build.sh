@@ -6,7 +6,7 @@
 #   UTILO_CERT_PASS  senha do .pfx
 # Use ./build.sh --teste [nome.exe] para incluir as extensões (e o catálogo) dentro do instalador.
 # Use --leve junto com --teste para o instalador de teste sem as extensões (menos de 20 MB): para quem já tem todas no PC.
-# Use --com <id> junto com --teste --leve para levar também uma extensão nova, que ainda não está no PC nem publicada: só ela é compilada.
+# Use --com <id>[,<id>…] junto com --teste --leve para levar também as extensões novas ou mexidas, que ainda não foram publicadas: só elas são compiladas.
 # Use --so-utilo quando nenhuma extensão mudou: aproveita os pacotes já publicados (lancamento/extensoes), com os mesmos
 # hashes do catálogo. Empacotar de novo a mesma versão daria outro hash, e o Utilo recusaria o pacote.
 # Use --sem-assinatura só para testar no próprio PC: o Windows recusa o pacote sem assinatura, então o Utilo fica apenas
@@ -56,7 +56,10 @@ rm -rf publish && mkdir -p publish/complementos publish/extensoes
 
 # cada extensão tem a própria versão (<Version> do .csproj dela); o catálogo é acertado antes de entrar no Utilo
 EXTS=$(python3 tools/catalogo.py)
-if [ -n "$COM" ]; then EXTS=$(grep "^$COM " <<< "$EXTS") || { echo "Extensão desconhecida: $COM" >&2; exit 2; }; fi
+if [ -n "$COM" ]; then
+  for id in ${COM//,/ }; do grep -q "^$id " <<< "$EXTS" || { echo "Extensão desconhecida: $id" >&2; exit 2; }; done
+  EXTS=$(grep -E "^(${COM//,/|}) " <<< "$EXTS")
+fi
 
 if [ -n "$SO_UTILO" ]; then
   python3 tools/catalogo.py --conferir lancamento/extensoes

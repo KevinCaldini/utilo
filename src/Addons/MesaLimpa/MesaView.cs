@@ -42,13 +42,13 @@ namespace Utilo.Addons.MesaLimpa
             root.RowDefinitions.Add(new RowDefinition { Height = panel == null ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
 
             // ---- cabeçalho: ícone e título à esquerda; ativar e engrenagem à direita
-            var head = new Grid { Margin = panel == null ? new Thickness(0, 0, 0, 8) : new Thickness(18, 14, 12, 10), MinHeight = 28 };
+            var head = new Grid { Margin = panel == null ? new Thickness(0, 0, 0, 8) : Tokens.Cabecalho, MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _headIcon = PanelWindow.IconeDaLoja();
-            _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null) };
+            _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", Tokens.Icone, null) };
             _backBtn.SetResourceReference(StyleProperty, "IconButton");
             _backBtn.Click += (_, __) => GoBack();
             if (panel != null) head.Children.Add(_headIcon);
@@ -56,18 +56,15 @@ namespace Utilo.Addons.MesaLimpa
             _title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(_title, 1); head.Children.Add(_title);
             _play = IconBtn("\uE768", "Ativar Tela de Descanso", Alternar);
-            _play.Width = _play.Height = 32;
-            ((TextBlock)_play.Content).FontSize = 13;
+            _play.Margin = new Thickness(0, -4, 0, -4);
             Grid.SetColumn(_play, 2); head.Children.Add(_play);
             _gear = IconBtn("\uE713", "Configurações", () => Ir(true));
-            _gear.Width = _gear.Height = 32;
-            ((TextBlock)_gear.Content).FontSize = 13;
-            _gear.Margin = new Thickness(2, 0, 0, 0);
+            _gear.Margin = Tokens.BotaoDaPonta;
             Grid.SetColumn(_gear, 3); head.Children.Add(_gear);
             root.Children.Add(head);
 
             // ---- as duas telas, uma de cada vez, deslizando
-            _page.Margin = _cfg.Margin = panel == null ? new Thickness(0) : new Thickness(12, 0, 12, 24);
+            _page.Margin = _cfg.Margin = panel == null ? new Thickness(0) : Tokens.Pagina;
             _mainView = Tela(_page, panel != null);
             _cfgView = Tela(_cfg, panel != null);
             _cfgView.Visibility = Visibility.Collapsed;
@@ -98,7 +95,7 @@ namespace Utilo.Addons.MesaLimpa
             if (rolagem)
             {
                 var sv = new ScrollViewer { Content = conteudo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-                sv.SetResourceReference(StyleProperty, "OverlayScroll");
+                sv.SetResourceReference(StyleProperty, "OverlayScroll8");
                 v = sv;
             }
             v.RenderTransform = new TranslateTransform();
@@ -129,6 +126,7 @@ namespace Utilo.Addons.MesaLimpa
             _backBtn.Visibility = voltar ? Visibility.Visible : Visibility.Collapsed;
             _headIcon.Visibility = voltar ? Visibility.Collapsed : Visibility.Visible;
             _gear.Visibility = _naConfig ? Visibility.Collapsed : Visibility.Visible;
+            _play.Margin = new Thickness(0, -4, _naConfig ? -2 : 0, -4);     // sozinho, é ele quem fica na ponta
         }
 
         /// <summary>
@@ -702,7 +700,7 @@ namespace Utilo.Addons.MesaLimpa
 
         static Button IconBtn(string glyph, string tip, Action click)
         {
-            var b = new Button { Width = 28, Height = 28, ToolTip = tip, Content = Glyph(glyph, 11, null), Cursor = Cursors.Hand };
+            var b = new Button { Width = 28, Height = 28, ToolTip = tip, Content = Glyph(glyph, Tokens.Icone, null), Cursor = Cursors.Hand };
             b.SetResourceReference(StyleProperty, "IconButton");
             b.Click += (_, __) => click();
             return b;

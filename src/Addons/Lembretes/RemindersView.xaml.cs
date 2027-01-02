@@ -34,7 +34,7 @@ namespace Utilo.Addons.Lembretes
         {
             InitializeComponent();
             _panel = panel;
-            _engrenagem = PainelComConfiguracoes.Engrenagem(Topo, panel); _engrenagem.Margin = new Thickness(6, -4, 0, -4);
+            _engrenagem = PainelComConfiguracoes.Engrenagem(Topo, panel);
             PreviewKeyDown += OnKey;
             StartHost.Content = _start;
             UntilHost.Content = _until;

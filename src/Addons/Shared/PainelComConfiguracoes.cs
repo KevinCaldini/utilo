@@ -64,7 +64,7 @@ namespace Utilo.Addons
             topo.ColumnDefinitions.Add(new ColumnDefinition());
             var volta = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Focusable = false };
             volta.SetResourceReference(StyleProperty, "IconButton");
-            var seta = PecasDoPainel.Glifo("\uE72B", 12);
+            var seta = PecasDoPainel.Glifo("\uE72B", Tokens.Icone);
             seta.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { Source = volta });
             volta.Content = seta;
             volta.Click += (_, __) => Voltar();
@@ -78,7 +78,7 @@ namespace Utilo.Addons
                 Content = new StackPanel { Margin = Tokens.Pagina, Children = { Aparencia.Secao(true) } }, Focusable = false,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
-            rola.SetResourceReference(StyleProperty, "OverlayScroll");
+            rola.SetResourceReference(StyleProperty, "OverlayScroll8");
             SetRow(rola, 1); g.Children.Add(rola);
             return g;
         }

@@ -73,27 +73,27 @@ namespace Utilo.Addons.Dispositivos
             root.RowDefinitions.Add(new RowDefinition());
 
             // cabeçalho: ícone (ou voltar), título e quantos estão abertos
-            var head = new Grid { Margin = new Thickness(18, 14, 14, 6), MinHeight = 28 };
+            var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
-            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Ui.Glyph("\uE72B", 12), Focusable = false };
+            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Ui.Glyph("\uE72B", Tokens.Icone), Focusable = false };
             _back.SetResourceReference(StyleProperty, "IconButton");
             _back.Click += (_, __) => GoBack();
             head.Children.Add(_back);
             _title = new TextBlock { Text = "Prévia de Dispositivos", Margin = new Thickness(12, 0, 8, 1), TextTrimming = TextTrimming.CharacterEllipsis };
             _title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(_title, 1); head.Children.Add(_title);
-            _gear = new Button { Width = 28, Height = 28, Margin = new Thickness(0, -4, -4, -4), ToolTip = "Configurações", Content = Ui.Glyph("\uE713", 14), Focusable = false };
+            _gear = new Button { Width = 28, Height = 28, Margin = Tokens.BotaoDaPonta, ToolTip = "Configurações", Content = Ui.Glyph("\uE713", Tokens.Icone), Focusable = false };
             _gear.SetResourceReference(StyleProperty, "IconButton");
             _gear.Click += (_, __) => AbrirConfig();
             Grid.SetColumn(_gear, 2); head.Children.Add(_gear);
             root.Children.Add(head);
 
             // barra: ações para os aparelhos na tela à esquerda, quantos estão abertos à direita
-            _bar = new Grid { Margin = new Thickness(12, 0, 14, 6) };
+            _bar = new Grid { Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro) };
             _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _bar.ColumnDefinitions.Add(new ColumnDefinition());
             _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -132,7 +132,7 @@ namespace Utilo.Addons.Dispositivos
         ScrollViewer Scroll()
         {
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            sv.SetResourceReference(StyleProperty, "OverlayScroll");
+            sv.SetResourceReference(StyleProperty, "OverlayScroll8");
             return sv;
         }
 
@@ -140,7 +140,7 @@ namespace Utilo.Addons.Dispositivos
 
         void Lista()
         {
-            var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
+            var page = new StackPanel { Margin = Tokens.Pagina };
 
             _avisoText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
             var ag = new Grid();
@@ -153,7 +153,7 @@ namespace Utilo.Addons.Dispositivos
             page.Children.Add(_aviso);
 
             page.Children.Add(Section("Dispositivos salvos"));
-            _cards = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
+            _cards = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -8, 0) };
             page.Children.Add(_cards);
             _listScroll.Content = page;
             Cartoes();
@@ -163,8 +163,8 @@ namespace Utilo.Addons.Dispositivos
 
         void Config()
         {
-            var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
-            page.Children.Add(Section("Aparência"));
+            var page = new StackPanel { Margin = Tokens.Pagina };
+            page.Children.Add(PecasDoPainel.Secao("Aparência", primeira: true));
             var tema = Ui.OptionRow("\uE790", "Tema", null, out var temaHost);
             temaHost.Child = Ui.Segment(ThemeKit.Temas, Tema.Escolha, Tema.AoClicar, 28);
             page.Children.Add(Card(tema));
@@ -258,7 +258,7 @@ namespace Utilo.Addons.Dispositivos
         {
             var b = new HoverBorder
             {
-                AnimaBorda = true, Height = CardSize, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8),
+                AnimaBorda = true, Height = CardSize, Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(8),
                 Background = Tema.B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
                 Padding = new Thickness(12, 11, 12, 10), Child = child, Cursor = Cursors.Hand
             };
@@ -315,7 +315,7 @@ namespace Utilo.Addons.Dispositivos
 
         void Detalhe(Salvo s)
         {
-            var page = new StackPanel { Margin = new Thickness(12, 0, 12, 24) };
+            var page = new StackPanel { Margin = Tokens.Pagina };
 
             // resumo: miniatura, nome, aparelho e estado, com um único botão neutro
             var head = new Border { CornerRadius = new CornerRadius(8), Background = Tema.B("#0DFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(12) };

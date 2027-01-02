@@ -66,7 +66,7 @@ namespace Utilo.Addons.DesligarPC
             pilha.Children.Add(PecasDoPainel.Cartao(_previa));
             Children.Add(Peca.Rolagem(pilha));
 
-            var rodape = Peca.Colunas("*", "8", "*"); rodape.Margin = new Thickness(12, 0, 12, 12);
+            var rodape = Peca.Colunas("*", "8", "*"); rodape.Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro);
             var cancelar = PecasDoPainel.Botao("Cancelar", null, () => { if (PodeVoltar()) _v.Principal(); });
             _salvar = PecasDoPainel.Botao("Salvar", null, Salvar, "AccentPill");
             foreach (var b in new[] { cancelar, _salvar }) { b.Height = 38; b.HorizontalAlignment = HorizontalAlignment.Stretch; }
@@ -226,7 +226,7 @@ namespace Utilo.Addons.DesligarPC
         {
             _p = p; _escolher = escolher;
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition());
-            var procurar = new TextBox { Tag = "Pesquisar ícone", Height = 36, Margin = new Thickness(12, 4, 12, 8) }; procurar.SetResourceReference(StyleProperty, "SearchBox");
+            var procurar = new TextBox { Tag = "Pesquisar ícone", Height = 36, Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro) }; procurar.SetResourceReference(StyleProperty, "SearchBox");
             procurar.TextChanged += (_, __) => Mostrar(procurar.Text);
             Children.Add(procurar);
             var r = Peca.Rolagem(_grupos); SetRow(r, 1); Children.Add(r);

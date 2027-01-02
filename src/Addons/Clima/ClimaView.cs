@@ -50,17 +50,17 @@ namespace Utilo.Addons.Clima
             }
             else
             {
-                _lista.Margin = _ajustes.Margin = new Thickness(12, 0, 12, 24);
+                _lista.Margin = _ajustes.Margin = Tokens.Pagina;
                 var root = new Grid();
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 root.RowDefinitions.Add(new RowDefinition());
-                var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
+                var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 head.ColumnDefinitions.Add(new ColumnDefinition());
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 _headIcon = PanelWindow.IconeDaLoja();
                 head.Children.Add(_headIcon);
-                _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12, null), Cursor = Cursors.Hand };
+                _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", Tokens.Icone, null), Cursor = Cursors.Hand };
                 _backBtn.SetResourceReference(StyleProperty, "IconButton");
                 _backBtn.Click += (_, __) =>
                 {
@@ -72,9 +72,9 @@ namespace Utilo.Addons.Clima
                 _title.SetResourceReference(StyleProperty, "PageTitle");
                 Grid.SetColumn(_title, 1); head.Children.Add(_title);
                 // canto direito: recomeçar o efeito e as configurações gerais (que entram deslizando aqui mesmo)
-                var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -4, -4, -4) };
+                var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = Tokens.BotaoDaPonta };
                 acts.Children.Add(IconBtn("\uE72C", "Resetar efeito", Clima.Reiniciar));
-                _gear = IconBtn("\uE713", "Configurações", () => Abrir("geral"));
+                _gear = IconBtn("\uE713", "Configurações", () => Abrir("geral")); _gear.Margin = new Thickness(2, 0, 0, 0);
                 acts.Children.Add(_gear);
                 Grid.SetColumn(acts, 2); head.Children.Add(acts);
                 root.Children.Add(head);
@@ -94,7 +94,7 @@ namespace Utilo.Addons.Clima
         ScrollViewer Rolagem(UIElement page, TranslateTransform t)
         {
             var sv = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, RenderTransform = t };
-            sv.SetResourceReference(StyleProperty, "OverlayScroll");
+            sv.SetResourceReference(StyleProperty, "OverlayScroll8");
             return sv;
         }
 
@@ -228,7 +228,7 @@ namespace Utilo.Addons.Clima
                 linha.Children.Add(rb);
                 if (_panel != null)
                 {
-                    var seta = new Button { Width = 30, Height = 30, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Configurar efeito", Content = Glyph("\uE76C", 11, null), Cursor = Cursors.Hand };
+                    var seta = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Configurar efeito", Content = Glyph("\uE76C", Tokens.Icone, null), Cursor = Cursors.Hand };
                     seta.SetResourceReference(StyleProperty, "IconButton");
                     seta.Click += (_, __) => Abrir(id);
                     Grid.SetColumn(seta, 1); linha.Children.Add(seta);
@@ -583,7 +583,7 @@ namespace Utilo.Addons.Clima
 
         static Button IconBtn(string glyph, string tip, Action click)
         {
-            var b = new Button { Width = 28, Height = 28, ToolTip = tip, Content = Glyph(glyph, 11, null), Cursor = Cursors.Hand };
+            var b = new Button { Width = 28, Height = 28, ToolTip = tip, Content = Glyph(glyph, Tokens.Icone, null), Cursor = Cursors.Hand };
             b.SetResourceReference(StyleProperty, "IconButton");
             b.Click += (_, __) => click();
             return b;

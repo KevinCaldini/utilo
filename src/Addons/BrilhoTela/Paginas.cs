@@ -130,7 +130,7 @@ namespace Utilo.Addons.BrilhoTela
 
         public PaginaGeral(BrilhoView v)
         {
-            Children.Add(PecasDoPainel.Secao("Aparência"));
+            Children.Add(PecasDoPainel.Secao("Aparência", primeira: true));
             var tema = PecasDoPainel.Linha("\uE790", "Tema", null, out var lugar);
             lugar.Child = PecasDoPainel.Escolha(ThemeKit.Temas, Tema.Escolha, Tema.AoClicar);
             Children.Add(PecasDoPainel.Cartao(tema));
@@ -160,7 +160,7 @@ namespace Utilo.Addons.BrilhoTela
             _teclas = Peca.Texto("", 12); _teclas.HorizontalAlignment = HorizontalAlignment.Center; _teclas.Margin = new Thickness(10, 4, 10, 5); _teclas.TextAlignment = TextAlignment.Center;
             _caixa = new Botao(_teclas, Clicar) { Height = double.NaN, MinHeight = 30, Margin = new Thickness(8, 4, 0, 4), VerticalAlignment = VerticalAlignment.Center };
             Children.Add(Peca.Na(_caixa, 1));
-            _tirar = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, -4, 0), ToolTip = "Tirar o atalho", Content = new TextBlock { Text = "\uE711", FontFamily = Peca.Icones, FontSize = 11 } };
+            _tirar = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, -4, 0), ToolTip = "Tirar o atalho", Content = new TextBlock { Text = "\uE711", FontFamily = Peca.Icones, FontSize = Tokens.Icone } };
             _tirar.SetResourceReference(StyleProperty, "IconButton");
             _tirar.Click += (_, __) => { Cancelar(); Atalhos.Por(_t, _acao, null); Mostrar(); };
             Children.Add(Peca.Na(_tirar, 2));

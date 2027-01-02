@@ -63,6 +63,8 @@ namespace Utilo
 
         /// <summary>A altura do card pequeno que a Loja tinha: as vitrines medem 2,5 dele, e Recomendados 3.</summary>
         const double CardPequeno = 168;
+        /// <summary>O canto dos vídeos da Loja, na vitrine e ampliados: o Kevin quis 24, e não os 8 do resto.</summary>
+        const double RaioDoVideo = 24;
 
         Vitrine Secao(string id, List<Addon> itens) => new(this, id, itens, CardPequeno * 2.5, videoEsquerda: false);
 
@@ -91,19 +93,6 @@ namespace Utilo
             Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.B("#F2F2F2"), Margin = new Thickness(2, 26, 0, 12)
         };
 
-        /// <summary>Moldura da imagem e do vídeo: cantos arredondados e borda fina, que clareia com o mouse em cima.</summary>
-        static HoverBorder MediaFrame(Addon a, double glyph, out Grid inner)
-        {
-            inner = new Grid { Children = { Poster(a, glyph) } };
-            var frame = new HoverBorder { AnimaBorda = true, CornerRadius = new CornerRadius(8), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Child = inner, Background = Ui.B("#1A1A1A"), Cursor = Cursors.Hand };
-            var i = inner;
-            frame.SizeChanged += (_, e) => i.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, e.NewSize.Width - 2), Math.Max(0, e.NewSize.Height - 2)), 7, 7);
-            frame.MouseEnter += (_, __) => frame.Borda = Bordas.Destaque;
-            frame.MouseLeave += (_, __) => frame.Borda = Bordas.Cartao;
-            return frame;
-        }
-
-        /// <summary>Capa da extensão: um quadro do vídeo; sem imagem, um fundo na cor dela com o ícone grande.</summary>
         /// <summary>
         /// Num lugar mais largo que 16:9 a imagem é cortada, e o WPF mostra o alto dela. Com sobra, mostra a parte de baixo, deixando de fora só
         /// essa fração do fim (0,1 é um décimo da altura do vídeo), em qualquer largura de janela.
@@ -115,6 +104,7 @@ namespace Utilo
             if (s > 0) e.SizeChanged += (_, n) => e.Margin = new Thickness(0, 0, 0, -Math.Round(n.NewSize.Width * 9 / 16 * s));
         }
 
+        /// <summary>Capa da extensão: um quadro do vídeo; sem imagem, um fundo na cor dela com o ícone grande.</summary>
         static FrameworkElement Poster(Addon a, double glyph, double? sobra = null)
         {
             var c = ((SolidColorBrush)a.Color).Color;
@@ -225,7 +215,7 @@ namespace Utilo
             videoGrid.Children.Add(poster);
             var v = Video(a, videoGrid);
             var close = Ui.IconButton("", "Fechar", (_, __) => CloseExpand(false), 12);
-            close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new Thickness(0, 10, 10, 0);
+            close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new Thickness(0, 14, 14, 0);
             close.Background = Ui.B("#99202020");
             videoGrid.Children.Add(close);
 
@@ -246,11 +236,11 @@ namespace Utilo
 
             var box = new Border
             {
-                Width = w, CornerRadius = new CornerRadius(10), Background = Ui.B("#2B2B2B"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
+                Width = w, CornerRadius = new CornerRadius(RaioDoVideo), Background = Ui.B("#2B2B2B"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Child = new StackPanel { Children = { videoGrid, info } }
             };
-            box.SizeChanged += (_, e) => ((StackPanel)box.Child).Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width - 2, e.NewSize.Height - 2), 9, 9);
+            box.SizeChanged += (_, e) => ((StackPanel)box.Child).Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width - 2, e.NewSize.Height - 2), RaioDoVideo - 1, RaioDoVideo - 1);
             _expandLayer.Children.Add(box);
             _expandLayer.Visibility = Visibility.Visible;
             _expandLayer.UpdateLayout();

@@ -212,7 +212,7 @@ namespace Utilo.Addons
         {
             CornerRadius = Tokens.Raio, Background = new SolidColorBrush(Map(Tokens.Cartao)),
             Borda = Bordas.Cartao, BorderThickness = new Thickness(1),
-            Padding = new Thickness(16, 12, 16, 12), Child = child, Margin = new Thickness(0, 0, 0, 6)
+            Padding = new Thickness(16, 12, 16, 12), Child = child, Margin = Tokens.CartaoMargem
         };
 
         /// <summary>Sobe 24px e aparece, como os painéis do Windows 11.</summary>

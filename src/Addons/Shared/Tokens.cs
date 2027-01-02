@@ -37,15 +37,19 @@ namespace Utilo.Addons
         public static readonly Color TextoFraco = Color.FromRgb(0xA8, 0xA8, 0xA8);
         public static readonly CornerRadius Raio = new(8);
         public static readonly Thickness CartaoPadding = new(14, 11, 14, 12);
-        public static readonly Thickness CartaoMargem = new(0, 0, 0, 6);
+        public static readonly Thickness CartaoMargem = new(0, 0, 0, Respiro);
 
         // ---- página ----
         /// <summary>A barra de cima das janelas grandes (Sound, Faixas, Docs e PDF): botões de 32 com 6 px em cima e embaixo, perto da barra de título do Windows 11.</summary>
         public const double BarraDoTopo = 44;
-        public static readonly Thickness Cabecalho = new(18, 14, 14, 10);
-        public static readonly Thickness Pagina = new(12, 0, 12, 24);
+        public static readonly Thickness Cabecalho = new(14, 14, 10, 10);
+        /// <summary>Todo botão só de ícone dos painéis e popups (engrenagem, voltar, resetar, recarregar, mais, menos…): o desenho, num botão de 28 (32 na barra de cima das janelas grandes).</summary>
+        public const double Icone = 14;
+        /// <summary>O botão da ponta direita do cabeçalho: o fundo dele no hover termina na linha dos cartões, a 8 px da borda.</summary>
+        public static readonly Thickness BotaoDaPonta = new(2, -4, -2, -4);
+        public static readonly Thickness Pagina = new(Respiro, 0, Respiro, 24);
         /// <summary>
-        /// Regra dos 8 px (CLAUDE.md): da borda de todo menu novo até os cartões, dos quatro lados, e entre um cartão e outro. É espaço:
+        /// Regra dos 8 px (CLAUDE.md): da borda de todo menu até os cartões, dos quatro lados, e entre um cartão e outro. É espaço:
         /// não tem a ver com o risco de 1 px das bordas nem com os raios.
         /// </summary>
         public const double Respiro = 8;

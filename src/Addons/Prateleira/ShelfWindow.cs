@@ -74,7 +74,7 @@ namespace Utilo.Addons.Prateleira
             Foreground = Visuals.Gray(0xF2);
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             // ---- cabeçalho: arrasta a janela; fixar, minimizar e fechar ----
-            var head = new Grid { Height = 40, Background = Brushes.Transparent, Margin = new Thickness(14, 0, 6, 0) };
+            var head = new Grid { Height = 40, Background = Brushes.Transparent, Margin = new Thickness(14, 0, 8, 0) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -88,7 +88,7 @@ namespace Utilo.Addons.Prateleira
             Grid.SetColumn(title, 1);
             head.Children.Add(title);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            btns.Children.Add(Aparencia.Icone(30, 13));
+            btns.Children.Add(Aparencia.Icone());
             _pin = HeadButton(Visuals.PinGlyph, 13, "Fixar: não some sozinha e os itens ficam depois de arrastados", (s, e) => TogglePin());
             btns.Children.Add(_pin);
             btns.Children.Add(HeadButton(Visuals.MinGlyph, 11, "Minimizar", (s, e) => MinimizeRequested?.Invoke()));
@@ -103,7 +103,7 @@ namespace Utilo.Addons.Prateleira
             };
 
             // ---- área de soltar ----
-            _drop = new Grid { Height = 150, Margin = new Thickness(0, 0, 0, 6) };
+            _drop = new Grid { Height = 150, Margin = Tokens.CartaoMargem };
             _dropFrame = new Rectangle { RadiusX = 8, RadiusY = 8, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 } };
             _drop.Children.Add(_dropFrame);
             var dz = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -141,7 +141,7 @@ namespace Utilo.Addons.Prateleira
             Grid.SetColumn(clear, 1);
             _footer.Children.Add(clear);
 
-            var body = new StackPanel { Margin = new Thickness(10, 0, 10, 10) };
+            var body = new StackPanel { Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro) };
             body.Children.Add(_drop);
             body.Children.Add(_scroll);
             body.Children.Add(_footer);
@@ -185,7 +185,7 @@ namespace Utilo.Addons.Prateleira
 
         Button HeadButton(string glyph, double size, string tip, RoutedEventHandler click)
         {
-            var b = new Button { Width = 30, Height = 30, ToolTip = tip };
+            var b = new Button { Width = 28, Height = 28, ToolTip = tip };
             if (_theme["IconButton"] is Style st) b.Style = st;
             var p = Visuals.Glyph(glyph, null, size, 1.4);
             p.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
@@ -299,7 +299,7 @@ namespace Utilo.Addons.Prateleira
             var bd = new HoverBorder
             {
                 AnimaBorda = true, CornerRadius = new CornerRadius(8), Background = Visuals.Gray(0xFF, 0x0F), Borda = Bordas.Cartao,
-                BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(10, 7, 8, 7), DataContext = it
+                BorderThickness = new Thickness(1), Margin = Tokens.CartaoMargem, Padding = new Thickness(10, 7, 8, 7), DataContext = it
             };
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
@@ -369,7 +369,6 @@ namespace Utilo.Addons.Prateleira
         Button Action_(string glyph, double size, string tip, Action click)
         {
             var b = HeadButton(glyph, size, tip, (s, e) => click());
-            b.Width = 28; b.Height = 28;
             return b;
         }
 

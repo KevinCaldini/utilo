@@ -27,6 +27,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <EmbeddedResource Include="$(Catalogo)" LogicalName="catalogo.json" />
+    <EmbeddedResource Include="VideoColors.txt" LogicalName="VideoColors.txt" />
     <Compile Include="..\Addons\Shared\ExplorerShell.cs" Link="ExplorerShell.cs" />
     <Compile Include="..\Addons\Shared\HoverBorder.cs" Link="HoverBorder.cs" />
     <Compile Include="..\Addons\Shared\SemSombra.cs" Link="SemSombra.cs" />

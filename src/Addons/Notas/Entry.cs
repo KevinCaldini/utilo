@@ -187,7 +187,7 @@ namespace Utilo.Addons.Notas
         static UIElement BuildPopup(NoteEditor editor, Action close)
         {
             var root = new StackPanel();
-            var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
+            var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -196,7 +196,7 @@ namespace Utilo.Addons.Notas
             var engrenagem = Aparencia.Icone();
             engrenagem.Margin = new Thickness(2, -4, 0, -4);
             _popupHeader = new TextBlock { Text = "Nota", FontSize = 14, Margin = new Thickness(12, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center };
-            var x = new Button { Width = 28, Height = 28, Margin = new Thickness(2, -4, 0, -4), ToolTip = "Fechar" };
+            var x = new Button { Width = 28, Height = 28, Margin = Tokens.BotaoDaPonta, ToolTip = "Fechar" };
             x.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
             x.Content = new System.Windows.Shapes.Path
             {
