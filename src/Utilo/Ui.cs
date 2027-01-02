@@ -138,6 +138,7 @@ namespace Utilo
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
                 "rgb" => "fan",
+                "record" => "rec",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -182,8 +183,8 @@ namespace Utilo
                 canvas.Children.Insert(3, new Path { Data = tela.Data, Fill = luz, Opacity = 0, IsHitTestVisible = false });
             }
 
-            // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
-            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
+            // Utilo RGB e Utilo Record: mexem enquanto o mouse está em cima (VentoinhaNoIcone, PontoNoIcone); os outros gestos tocam uma vez
+            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : kind == "rec" ? PontoNoIcone.Ligar(vb, canvas) : null;
 
             void Play()
             {
