@@ -90,10 +90,11 @@ namespace Utilo.Addons
         }
 
         /// <summary>Poucas escolhas lado a lado (Claro, Escuro, Automático): a escolhida em azul.</summary>
-        public static FrameworkElement Escolha((string id, string texto)[] itens, string atual, Action<string> escolher, double altura = 28)
+        public static FrameworkElement Escolha((string id, string texto)[] itens, string atual, Action<string> escolher, double altura = 28, bool inteira = false)
         {
             var fora = new Border { CornerRadius = Tokens.Raio, BorderThickness = new Thickness(1), Borda = Bordas.Cartao, Background = Cor("#0FFFFFFF", null), Height = altura, ClipToBounds = true };
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            // inteira: da largura do lugar, com as células iguais
+            Panel sp = inteira ? new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 } : new StackPanel { Orientation = Orientation.Horizontal };
             fora.Child = sp;
             var celulas = new List<Border>();
             void Pintar()
@@ -107,7 +108,7 @@ namespace Utilo.Addons
             }
             foreach (var (id, texto) in itens)
             {
-                var c = new Border { Padding = new Thickness(11, 0, 11, 1), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(6), Margin = new Thickness(1), Background = Brushes.Transparent, Child = new TextBlock { Text = texto, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } };
+                var c = new Border { Padding = new Thickness(11, 0, 11, 1), Cursor = Cursors.Hand, CornerRadius = new CornerRadius(6), Margin = new Thickness(1), Background = Brushes.Transparent, Child = new TextBlock { Text = texto, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 c.MouseEnter += (_, __) => { if (id != atual) Hover.Fundo(c, Cor("#14FFFFFF", null)); };
                 c.MouseLeave += (_, __) => Pintar();
                 c.MouseLeftButtonUp += (_, __) => { atual = id; Pintar(); escolher(id); };

@@ -11,8 +11,8 @@ using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.DesligarPC
 {
-    /// <summary>As peças pequenas da tela, sempre nas cores do escuro: no claro, quem converte é o Utilo.</summary>
-    static class Peca
+    /// <summary>As peças pequenas da tela, sempre nas cores do escuro: no claro, quem converte é o Utilo. O Teletexto usa as mesmas, por link.</summary>
+    static partial class Peca
     {
         public static readonly FontFamily Icones = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         static readonly Dictionary<string, SolidColorBrush> Cores = new();
@@ -72,12 +72,6 @@ namespace Utilo.Addons.DesligarPC
             b.Click += (_, __) => clique();
             return b;
         }
-
-        /// <summary>O quadrado do perfil: o ícone por cima da cor dele.</summary>
-        public static Border Quadro(string icone, Color cor, double lado) => new()
-        {
-            Width = lado, Height = lado, CornerRadius = Tokens.Raio, Background = Fixa(cor), Child = Desenhos.Fazer(icone, Math.Round(lado * .56), Fixa(Paleta.Letra(cor))), Tag = "cor-fixa",
-        };
 
         /// <summary>A página de uma tela que rola, nas medidas dos painéis da direita (CLAUDE.md).</summary>
         public static ScrollViewer Rolagem(FrameworkElement pagina, double emCima = 0)
@@ -323,25 +317,6 @@ namespace Utilo.Addons.DesligarPC
                 l.Children.Add(Peca.Clicavel(new Border { Child = g, Height = 34, CornerRadius = Tokens.Raio }, () => sim ? "#14FFFFFF" : Peca.Nada, "#1FFFFFFF", () => { Fechar(); if (id == _atual) return; Por(id); _escolher(id); }));
             }
             return l;
-        }
-    }
-
-    /// <summary>Um dia, escolhido no calendário do Utilo. Vale também o que ainda não chegou.</summary>
-    sealed class CampoData : CampoQueAbre
-    {
-        readonly Action<DateTime> _escolher;
-        DateTime _dia;
-
-        public CampoData(DateTime dia, Action<DateTime> escolher) : base("\uE787", "\uE70D") { _escolher = escolher; Por(dia); }
-
-        void Por(DateTime d) { _dia = d.Date; Rotulo.Text = Agenda.Data(_dia); }
-
-        protected override UIElement Dentro()
-        {
-            var c = new CalendarioDoMes(futuro: true) { Width = 252, Margin = new Thickness(0) };
-            c.Escolheu += d => { Fechar(); Por(d); _escolher(d); };
-            c.Mostrar(_dia);
-            return c;
         }
     }
 }

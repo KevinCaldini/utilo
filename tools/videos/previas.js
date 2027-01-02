@@ -1,5 +1,24 @@
-// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB e Brilho e Tela). Não são os tutoriais: 10 s, sem som, uma ideia por trecho.
-// Motor: tutorial-telas.js. Gravar: previas.sh, que também emenda o fim no começo.
+// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB, Synth, Brilho e Tela, Desligar PC e Teletexto). Não são os tutoriais: 10 s, sem som,
+// uma ideia por trecho. Motor: tutorial-telas.js. Gravar: previas.sh, que também emenda o fim no começo.
+
+// O que os painéis da direita têm em comum: o monitor desenhado à esquerda, as telas em 2x e a câmera que se move.
+const TV = 'left:64px;top:118px;width:660px;height:371px;border-radius:8px;overflow:hidden';
+const monitor = () => {
+  const app = (x, c) => `<rect x="${x}" y="345" width="20" height="20" rx="5" fill="${c}"/>`;
+  return `<div class="abs" style="inset:-400px;background:linear-gradient(150deg,#101A2C 25%,#0B1220 75%)"></div>
+      <div class="abs" style="left:338px;top:496px;width:112px;height:74px;background:linear-gradient(#3B4152,#2B303D);clip-path:polygon(14% 0,86% 0,100% 100%,0 100%)"></div><div class="abs" style="left:274px;top:566px;width:240px;height:12px;border-radius:6px;background:#4A5163"></div>
+      <div class="abs" style="left:54px;top:108px;width:680px;height:391px;border-radius:14px;background:#14171F;border:1px solid #4A5163;box-shadow:0 18px 50px rgba(0,0,0,.4)"></div>
+      <div class="abs" style="${TV}" id="bpc">${$('wall').innerHTML.replace('width="1280" height="720"', 'width="660" height="371"').replace(/id="(\w+)"/g, 'id="b$1"').replace(/url\(#/g, 'url(#b')}
+        <svg class="abs" style="left:0;top:0" width="660" height="371"><rect x="96" y="46" width="330" height="212" rx="8" fill="#202226"/><rect x="96" y="46" width="330" height="26" rx="8" fill="#2A2D33"/><rect x="112" y="90" width="150" height="10" rx="5" fill="#E8EAEE"/>
+        ${[116, 134, 152, 170, 188, 206].map((y, i) => `<rect x="112" y="${y}" width="${[290, 270, 296, 240, 284, 180][i]}" height="7" rx="3.5" fill="#8C93A1"/>`).join('')}<rect x="456" y="82" width="150" height="150" rx="8" fill="#F3F4F6"/><circle cx="531" cy="146" r="34" fill="none" stroke="#2F82E6" stroke-width="13" stroke-dasharray="140 74"/>
+        <rect y="339" width="660" height="32" fill="#1C2433" opacity=".92"/>${app(268, '#4CC2FF')}${app(296, '#F2B532')}${app(324, '#34D399')}${app(352, '#F87171')}${app(380, '#A78BFA')}</svg></div>`;
+};
+const abrir = async (IMG, pasta, nomes) => { for (const n of nomes) { const i = new Image(); i.src = `file://${pasta}/${n}.png`; await i.decode(); IMG[n] = i; } return { dur: 10.5, capitulos: [] }; };
+// uma tela por cima da outra, cada uma entrando em 0,13 s (ou no tempo dela): [[segundo, nome, tempo]]
+const telasEm = (g, IMG, t, passos) => { let i = passos.findLastIndex(p => t >= p[0]); if (i < 0) i = 0; const v = i ? P(t, passos[i][0], passos[i][0] + (passos[i][2] || .13)) : 1; for (const [n, o] of [[i - 1, 1], [i, v]]) if (n >= 0 && o) { g.globalAlpha = o; g.drawImage(IMG[passos[n][1]], 0, 0); } g.globalAlpha = 1; };
+const camera = (x, y, z) => { $('cam').style.transform = `translate(${640 - x * z}px,${330 - y * z}px) scale(${z})`; };
+// [[segundo, x, y, zoom]], parada entre dois pontos iguais
+const cameraEm = (t, K) => { const i = Math.max(1, K.findIndex(k => t <= k[0])), b = K.at(t > K.at(-1)[0] ? -1 : i), a = t > K.at(-1)[0] ? b : K[i - 1], v = E(P(t, a[0], b[0])); camera(lerp(a[1], b[1], v), lerp(a[2], b[2], v), lerp(a[3], b[3], v)); };
 {
   const naFoto = (u, v) => [317 + 542 * u, 241.5 + 361.3 * v];
   tutorialDeTelas('previa_docs', { previa: true, areas: {}, caps: [
@@ -30,21 +49,12 @@
 {
   const L = 790, A = 20, N = 56, IMG = {};      // onde fica o painel e quantos quadros tem o arrastar do brilho
   const brilho = i => i < 26 ? 80 - 60 * E(i / 25) : i < 30 ? 20 : 20 + 65 * E((i - 30) / 25);
-  const TV = 'left:64px;top:118px;width:660px;height:371px;border-radius:8px;overflow:hidden';
   SC.previa_brilho = { cam: [640, 330, 1], dur: 10.5, async preparar(_, pasta) {
-    for (const n of [...Array(N).keys()].map(i => 'k_' + String(i).padStart(2, '0')).concat('lista', 'noturno', 'hdmi2')) { const i = new Image(); i.src = `file://${pasta}/${n}.png`; await i.decode(); IMG[n] = i; }
-    return { dur: 10.5, capitulos: [] };
+    return abrir(IMG, pasta, [...Array(N).keys()].map(i => 'k_' + String(i).padStart(2, '0')).concat('lista', 'noturno', 'hdmi2'));
   }, build() {
     $('taskbar').style.display = 'none';
-    const app = (x, c) => `<rect x="${x}" y="345" width="20" height="20" rx="5" fill="${c}"/>`;
     const jogo = (x, c, d) => `<g transform="translate(${x},150)"><rect width="128" height="150" rx="12" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(39,44)"/></g>`;
-    $('scene').innerHTML = `<div class="abs" style="inset:0;background:linear-gradient(150deg,#101A2C,#0B1220)"></div>
-      <div class="abs" style="left:338px;top:496px;width:112px;height:74px;background:linear-gradient(#3B4152,#2B303D);clip-path:polygon(14% 0,86% 0,100% 100%,0 100%)"></div><div class="abs" style="left:274px;top:566px;width:240px;height:12px;border-radius:6px;background:#4A5163"></div>
-      <div class="abs" style="left:54px;top:108px;width:680px;height:391px;border-radius:14px;background:#14171F;border:1px solid #4A5163;box-shadow:0 18px 50px rgba(0,0,0,.4)"></div>
-      <div class="abs" style="${TV}" id="bpc">${$('wall').innerHTML.replace('width="1280" height="720"', 'width="660" height="371"').replace(/id="(\w+)"/g, 'id="b$1"').replace(/url\(#/g, 'url(#b')}
-        <svg class="abs" style="left:0;top:0" width="660" height="371"><rect x="96" y="46" width="330" height="212" rx="8" fill="#202226"/><rect x="96" y="46" width="330" height="26" rx="8" fill="#2A2D33"/><rect x="112" y="90" width="150" height="10" rx="5" fill="#E8EAEE"/>
-        ${[116, 134, 152, 170, 188, 206].map((y, i) => `<rect x="112" y="${y}" width="${[290, 270, 296, 240, 284, 180][i]}" height="7" rx="3.5" fill="#8C93A1"/>`).join('')}<rect x="456" y="82" width="150" height="150" rx="8" fill="#F3F4F6"/><circle cx="531" cy="146" r="34" fill="none" stroke="#2F82E6" stroke-width="13" stroke-dasharray="140 74"/>
-        <rect y="339" width="660" height="32" fill="#1C2433" opacity=".92"/>${app(268, '#4CC2FF')}${app(296, '#F2B532')}${app(324, '#34D399')}${app(352, '#F87171')}${app(380, '#A78BFA')}</svg></div>
+    $('scene').innerHTML = monitor() + `
       <div class="abs" style="${TV};background:linear-gradient(140deg,#2A1650,#0F2A5C 60%,#0B4A63);opacity:0" id="bjogo"><svg width="660" height="371"><text x="34" y="62" font-size="24" font-weight="600" fill="#fff">Continuar jogando</text>
         ${jogo(34, '#7C3AED', 'M8 50 L25 8 L42 50 M15 34 H35')}${jogo(178, '#DB2777', 'M25 6 L44 25 L25 44 L6 25 Z')}${jogo(322, '#EA580C', 'M10 8 L42 25 L10 42 Z')}${jogo(466, '#0891B2', 'M25 6 A19 19 0 1 0 26 6 M25 16 V26 L33 32')}<rect x="30" y="146" width="136" height="158" rx="15" fill="none" stroke="#fff" stroke-width="3"/></svg></div>
       <div class="abs" style="${TV};background:#FF7A1A;mix-blend-mode:multiply;opacity:0" id="bcor"></div><div class="abs" style="${TV};background:#000;opacity:0" id="bluz"></div>
@@ -64,5 +74,77 @@
     const [x, y] = curPath(t, [[0, 56 + 6 + 113 * .8, 248], [.5, 56 + 6 + 113 * .8, 248], [3.5, 56 + 6 + 113 * .85, 248], [4, 340, 248], [4.3, 340, 248], [4.9, 330, 386], [5.2, 330, 386], [7.2, 180, 291], [7.8, 180, 291], [8.6, 250, 600]]), arrasta = t > .5 && t < 3.5;
     setCur(L + (arrasta ? 56 + 6 + 113 * v / 100 : x), A + (arrasta ? 248 : y), arrasta ? .6 : press(t, [4.12, 5.08, 7.5]), 1);
     caps(t, [[-1, 3.5, 'O brilho de cada monitor, sem usar os botões dele'], [3.7, 6.6, 'Cores mais quentes para a noite'], [6.8, 12, 'Troque de entrada com um clique ou um atalho']]);
+  } };
+}
+
+// Desligar PC: o painel de verdade e o monitor que ele desliga. As telas: e0-e6 (editor do perfil), t0-t6 (timer) e w59-w01 (o aviso do último minuto, um por segundo).
+{
+  const L = 790, A = 20, IMG = {}, w = n => 'w' + String(n).padStart(2, '0');
+  // quantos segundos o aviso mostra: os três primeiros no ritmo de verdade, o resto corre
+  const resta = t => clamp(Math.round(t < 9 ? 59 - Math.floor((t - 8.05) / .5) : 57 - 56 * E(P(t, 9, 9.8))), 1, 59);
+  SC.previa_desligar = { cam: [640, 330, 1], dur: 10.5, preparar: (_, pasta) => abrir(IMG, pasta, ['e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 't0', 't1', 't2', 't3', 't4', 't5', 't6', ...[...Array(59).keys()].map(i => w(i + 1))]), build() {
+    $('taskbar').style.display = 'none';
+    $('scene').innerHTML = monitor() + `<div class="abs" style="${TV};background:#000;opacity:0" id="noite"></div><div class="abs" style="left:391px;top:490px;width:6px;height:3px;border-radius:2px;background:#4CC2FF" id="led"></div>
+      <canvas id="dp" class="abs" width="920" height="1360" style="left:${L}px;top:${A}px;width:460px;height:680px;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.08)"></canvas>
+      <canvas id="av" class="abs" width="716" height="300" style="left:776px;top:232px;width:458px;height:192px;border-radius:10px;opacity:0"></canvas>`;
+  }, render(t) {
+    telasEm($('dp').getContext('2d'), IMG, t, [[-1, 'e0'], [.75, 'e1'], [1, 'e2'], [1.75, 'e3'], [2, 'e4'], [3.15, 'e5'], [3.4, 'e6', .2], [5.55, 't0', .25], [6.35, 't1'], [6.6, 't2', .2], [7.1, 't4', .05], [7.6, 't6', .05]]);
+    const sai = E(P(t, 7.75, 8)), entra = EO(P(t, 7.95, 8.2)), fora = P(t, 9.85, 10), apaga = P(t, 9.9, 10.1);
+    $('dp').style.opacity = 1 - sai; $('dp').style.transform = `translateY(${40 * sai}px)`;
+    $('av').getContext('2d').drawImage(IMG[w(resta(t))], -158, -114); $('av').style.opacity = Math.min(entra, 1 - fora); $('av').style.transform = `translateY(${(1 - entra) * 24}px)`;
+    $('noite').style.opacity = apaga; $('led').style.background = apaga < .5 ? '#4CC2FF' : '#F2A33C';
+    cameraEm(t, [[0, 906, 345, 1.3], [5.4, 906, 345, 1.3], [5.9, 906, 262, 1.3], [7.6, 906, 262, 1.3], [8.2, 640, 330, 1]]);
+    const [x, y] = curPath(t, [[0, 200, 560], [.2, 200, 560], [.85, 347, 311], [1.15, 347, 311], [1.8, 335, 258], [2.2, 335, 258], [3.2, 413, 415], [3.55, 413, 415], [4.3, 300, 560], [5.5, 300, 560], [6.4, 230, 268], [6.75, 230, 268], [7.5, 250, 420], [8.4, 330, 520]]);
+    setCur(L + x, A + y, press(t, [1, 2, 3.4, 6.6]), 1 - P(t, 9.3, 9.6));
+    caps(t, [[-1, 3.05, 'Escolha os dias e o horário'], [3.2, 5.45, 'Ou siga a sua escala, como 12 × 36'], [5.6, 7.75, 'Ou marque um timer'], [7.9, 12, 'Ele avisa um minuto antes e desliga o PC']]);
+  } };
+}
+
+// Utilo Synth: a janela de verdade gravada enquanto toca (k_NNN, 30 por segundo) e os quadros do vídeo tutorial que ela cria (v_NNN, do próprio LessonRenderer). Música: Minueto em Sol.
+{
+  const X = 213, Y = 16, TR = 6.3; let atual = null, pasta;
+  const nome = t => t < TR + .3 ? 'k_' + String(Math.round(20 + 30 * Math.min(t, TR)) + 1).padStart(3, '0') : null, aula = t => 'v_' + String(clamp(Math.round((t - TR) * 30), 0, 149)).padStart(3, '0');
+  const ler = async n => { const i = new Image(); i.src = `file://${pasta}/${n}.jpg`; await i.decode(); return i; };
+  SC.previa_synth = { cam: [640, 330, 1], dur: 10.5, preparar: async (_, p) => { pasta = p; return { dur: 10.5, capitulos: [] }; }, async carregar(t) { atual = [nome(t) && await ler(nome(t)), t >= TR && await ler(aula(t))]; }, build() {
+    $('taskbar').style.display = 'none';
+    $('scene').innerHTML = `<div class="abs" style="inset:-400px;background:linear-gradient(150deg,#101A2C 25%,#0B1220 75%)"></div>
+      <canvas id="sj" class="abs" width="1536" height="1080" style="left:${X}px;top:${Y}px;width:853px;height:600px;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 18px 50px rgba(0,0,0,.4)"></canvas>
+      <canvas id="sv" class="abs" width="1920" height="1080" style="left:110px;top:20px;width:1060px;height:596px;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 18px 50px rgba(0,0,0,.4)"></canvas>`;
+  }, render(t) {
+    if (!atual) return;
+    const [k, v] = atual, entra = EO(P(t, TR, TR + .3));
+    if (k) $('sj').getContext('2d').drawImage(k, 0, 0); if (v) $('sv').getContext('2d').drawImage(v, 0, 0);
+    $('sj').style.opacity = 1 - entra; $('sv').style.opacity = entra; $('sv').style.transform = `scale(${.94 + .06 * entra})`;
+    cameraEm(t, [[0, 640, 424, 1.38], [1.5, 640, 424, 1.38], [2.5, 812, 205, 1.5], [5.7, 812, 205, 1.5], [6.4, 640, 330, 1]]);
+    const [x, y] = curPath(t, [[0, 900, 300], [1.6, 900, 300], [2.75, 680, 154], [5.4, 680, 154], [6.1, 840, 330]]);
+    setCur(x, y, press(t, [2.93, 5.4]), 1 - P(t, TR - .1, TR + .1));
+    caps(t, [[-1, 2.55, 'Ligue o seu teclado e toque'], [2.7, 6.1, 'Grave com um clique'], [6.4, 12, 'E crie um vídeo para aprender a música']]);
+  } };
+}
+
+// Teletexto: o painel (p_NNN, com o mouse em mouse.json) e o teleprompter (t_NNN, só a faixa de cima), gravados do programa por cima de um estúdio desenhado (estudio.png).
+{
+  const TI = 5.75; let atual = null, pasta, MX = [];
+  const ler = async n => { const i = new Image(); i.src = `file://${pasta}/${n}`; await i.decode(); return i; }, num = (x, i) => `${x}_${String(i).padStart(3, '0')}.jpg`;
+  const doPainel = t => clamp(Math.round(t / TI * (MX.length - 1)), 0, MX.length - 1), doTele = t => clamp(Math.round((t - TI - .35) * 30), 0, 169);
+  SC.previa_teletexto = { cam: [640, 330, 1], dur: 10.5, preparar: async (T, p) => { pasta = p; MX = T.mouse; for (const i of document.querySelectorAll('.estudio')) { i.src = `file://${p}/estudio.png`; await i.decode(); } return { dur: 10.5, capitulos: [] }; },
+    async carregar(t) { atual = { p: t < TI + .4 ? await ler(num('p', doPainel(t))) : null, t: t > TI + .3 ? await ler(num('t', doTele(t))) : null }; }, build() {
+    $('taskbar').style.display = 'none';
+    const tela = id => `<div class="abs" id="${id}" style="left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;border-radius:0"><img class="estudio" style="width:1280px;height:720px;display:block">`;
+    $('scene').innerHTML = `<div class="abs" style="inset:-400px;background:linear-gradient(150deg,#101A2C 25%,#0B1220 75%)"></div>${tela('ve')}</div>${tela('eu')}<canvas id="tp" class="abs" width="920" height="1362" style="left:808px;top:14px;width:460px;height:681px;border-radius:8px"></canvas>
+      <canvas id="te" class="abs" width="1520" height="400" style="left:260px;top:0;width:760px;height:200px"></canvas></div>
+      ${[['ttEu', 40, 'Na sua tela'], ['ttVe', 650, 'Na gravação']].map(([i, x, tx]) => `<div class="abs" id="${i}" style="left:${x}px;top:112px;width:590px;text-align:center;color:#F2F2F2;font-size:20px;font-weight:600">${tx}</div>`).join('')}`;
+  }, render(t) {
+    if (!atual) return;
+    const { p, t: tele } = atual, cai = P(t, TI, TI + .28) ** 2, entra = EO(P(t, TI + .35, TI + .6)), lado = E(P(t, 8, 8.55));
+    if (p) $('tp').getContext('2d').drawImage(p, 1616, 28, 920, 1362, 0, 0, 920, 1362); $('tp').style.transform = `translateY(${720 * cai}px)`;
+    if (tele) $('te').getContext('2d').drawImage(tele, 0, 0); $('te').style.opacity = entra;
+    // no fim, as duas telas lado a lado: a da pessoa e a que a gravação mostra
+    const poe = (id, x, o) => { const z = lerp(1, 590 / 1280, lado), e = $(id); e.style.transform = `translate(${lerp(0, x, lado)}px,${lerp(0, 152, lado)}px) scale(${z})`; e.style.borderRadius = 18 * lado + 'px'; e.style.opacity = o; };
+    poe('eu', 40, 1); poe('ve', 650, 1); $('ttEu').style.opacity = $('ttVe').style.opacity = P(t, 8.4, 8.65);
+    cameraEm(t, [[0, 806, 245, 1.35], [2.2, 806, 245, 1.35], [2.9, 768, 275, 1.25], [5.7, 768, 275, 1.25], [6.3, 640, 245, 1.34], [7.9, 640, 245, 1.34], [8.4, 640, 330, 1]]);
+    const [mx, my, b] = MX[doPainel(t)] || [0, 0, 0]; setCur(mx, my, b ? 1 : 0, 1 - P(t, TI, TI + .2));
+    $('cap').style.left = t < TI ? '34%' : '50%';
+    caps(t, [[-1, 2.45, 'Guarde os roteiros em pastas'], [2.6, 5.6, 'Dê a cada linha a sua velocidade'], [5.95, 8, 'Leia olhando para a câmera'], [8.2, 12, 'Quem assiste não vê o texto']]);
   } };
 }

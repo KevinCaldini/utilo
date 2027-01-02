@@ -109,6 +109,7 @@ namespace Utilo
                 foreach (UIElement ch in canvas.Children) if (!flocos.Contains(ch)) nuvem.Add(ch);
                 Nevando(vb, flocos, nuvem);
             }
+            else if (a.Id == "teletexto") TextoNoIcone.Ligar(vb, canvas);
             else Animated(vb, canvas, a.Id);
             return vb;
         }
@@ -120,7 +121,7 @@ namespace Utilo
         // ---------------- ícone que se mexe ao passar o mouse ----------------
 
         /// <summary>Cada extensão ganha um gesto curto quando o mouse passa no card, no botão ou na linha dela:
-        /// o sino balança, o microfone pulsa, o conta-gotas pinga, o Tempo Reverso volta no tempo; o resto dá um pulinho.</summary>
+        /// o sino balança, o microfone pulsa, o conta-gotas pinga, o Tempo Reverso volta no tempo; o sol do Brilho e Tela acende a tela; o resto dá um pulinho.</summary>
         static void Animated(Viewbox vb, Canvas canvas, string id)
         {
             var scale = new ScaleTransform(1, 1);
@@ -132,7 +133,7 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" or "brilho" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
@@ -172,6 +173,14 @@ namespace Utilo
             UIElement Layer(int i) => i < canvas.Children.Count ? canvas.Children[i] : new Canvas();
             // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
             if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
+
+            // Brilho e Tela: a sombra e a luz que passam pela tela do monitor, por cima dele e embaixo do sol
+            if (id == "brilho" && canvas.Children.Count == 4 && canvas.Children[0] is Path tela)
+            {
+                var luz = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = new Point(10, 8.4), GradientOrigin = new Point(10, 8.4), RadiusX = 9.5, RadiusY = 7.5, GradientStops = { new(Color.FromArgb(0xD8, 255, 236, 170), 0), new(Color.FromArgb(0x70, 255, 236, 190), 0.5), new(Color.FromArgb(0, 255, 244, 214), 1) } }; luz.Freeze();
+                canvas.Children.Insert(2, new Path { Data = tela.Data, Fill = Brushes.Black, Opacity = 0, IsHitTestVisible = false });
+                canvas.Children.Insert(3, new Path { Data = tela.Data, Fill = luz, Opacity = 0, IsHitTestVisible = false });
+            }
 
             // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
             var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
@@ -332,6 +341,13 @@ namespace Utilo
                             Keys(Part(0, 10, 10).s, ScaleTransform.ScaleXProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
                             Keys(Part(0, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
                             break;
+                        case "brilho": // a tela escurece com o sol recolhido; depois ele abre, os raios giram e a luz toma a tela
+                            Keys(Layer(2), UIElement.OpacityProperty, (0, 0), (420, 0.42), (900, 0), (1500, 0));
+                            Keys(Layer(3), UIElement.OpacityProperty, (0, 0), (420, 0), (960, 1), (1500, 0));
+                            Keys(Part(5, 10, 8.4).r, RotateTransform.AngleProperty, (0, 0), (1500, 90));
+                            foreach (var (i, menor, maior) in new[] { (4, 0.78, 1.2), (5, 0.62, 1.22) }) foreach (var eixo in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
+                                Keys(Part(i, 10, 8.4).s, eixo, (0, 1), (420, menor), (960, maior), (1500, 1));
+                            break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
                             for (int i = 2; i < canvas.Children.Count; i++)
@@ -378,7 +394,12 @@ namespace Utilo
                         break;
                 }
                 var done = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(total + 30) };
-                done.Tick += (_, __) => { done.Stop(); busy = false; last = DateTime.Now; };
+                done.Tick += (_, __) =>
+                {
+                    done.Stop(); busy = false; last = DateTime.Now;
+                    // Brilho e Tela: a respiração se repete enquanto o mouse está em cima e termina sempre no desenho parado
+                    if (id == "brilho" && vb.IsVisible && vb.Tag is UIElement { IsMouseOver: true }) { last = DateTime.MinValue; Play(); }
+                };
                 done.Start();
             }
 

@@ -591,7 +591,7 @@ namespace Utilo
         }
 
         /// <summary>Só a tela, sem nada rodando por trás: a DLL entra na memória quando a pessoa abre (veja <see cref="Running"/>).</summary>
-        static readonly HashSet<string> Dormentes = new() { "faixas", "docs", "pdf", "fotos", "synth", "pip", "contagotas" };
+        static readonly HashSet<string> Dormentes = new() { "faixas", "docs", "pdf", "fotos", "synth", "teletexto", "pip", "contagotas" };
         /// <summary>As do teclado, as primeiras a fazer falta: não dependem da barra de tarefas.</summary>
         static readonly string[] DoTeclado = { "colagem", "colar", "historico", "copia", "espiar", "atalhos" };
 
