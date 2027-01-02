@@ -173,4 +173,6 @@ O Utilo RGB conversa com o [OpenRGB](https://openrgb.org) (GPL 2.0) pela rede lo
 
 O Utilo Gamepad usa a lista de controles [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) (zlib). A licença está em [LICENCAS.txt](src/Addons/UtiloGamepad/LICENCAS.txt).
 
+O Ditado usa a [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), o modelo [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) da NVIDIA (CC BY 4.0), convertido para ONNX de 8 bits pelo projeto sherpa-onnx, e o detector de voz [Silero](https://github.com/snakers4/silero-vad) (MIT). Nada disso vai no instalador: o Utilo baixa quando a pessoa liga o Ditado.
+
 O Utilo Synth usa o [MeltySynth](https://github.com/sinshu/meltysynth) (MIT), o [NAudio](https://github.com/naudio/NAudio) (MIT), as interfaces [VST3](https://github.com/steinbergmedia/vst3_pluginterfaces) da Steinberg (MIT) e um piano tirado do SoundFont FluidR3 (MIT) e os contornos da fonte musical [Bravura](https://github.com/steinbergmedia/bravura) (SIL OFL 1.1). Nenhum plugin vai junto: ele só abre os que a pessoa instalou. A lista está em [LICENCAS.txt](src/Addons/Synth/LICENCAS.txt).

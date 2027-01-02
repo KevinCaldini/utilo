@@ -831,6 +831,24 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
   escrita até o Utilo fechar (`Integridade.AbrirConferido`). Não conferiu: não abre e apaga. Nunca enfraqueça nem pule uma dessas.
 
+## Ditado (`src/Utilo/Ditado`)
+
+Faz parte do Utilo, não é extensão: não está no catálogo nem na Loja. O nome é só **Ditado**. Não tem janela, painel nem animação: a seção **Ditado** nas Configurações (`DitadoSettingsSection`), o item no menu rápido
+(`DitadoService.Botao`, posto por `TrayLauncher.Candidatas`) e, ouvindo, um ponto azul nesse item e no ícone da bandeja.
+
+- **Sem caixa de texto, não grava:** `DitadoFocusDetector.TemCaixa` é perguntado antes de abrir o microfone, e o aviso é exatamente "Nenhuma caixa de texto está selecionada.". Primeiro o Win32 (`Edit`, `RichEdit`, sem somente
+  leitura), depois a Automação da Interface, sempre fora da linha da interface e com limite de 2 s. Navegador e programa feito com ele só descrevem a página depois da primeira pergunta: há novas tentativas por pouco mais de 1 s.
+- **Clique no menu rápido:** ele toma o foco. O detector guarda a última janela da pessoa (`Ultima`, pelo aviso `EVENT_SYSTEM_FOREGROUND`, só com o Ditado ligado), a traz de volta e só então pergunta pela caixa. Do Explorador só contam pastas,
+  Executar e a área de trabalho; o resto é passagem.
+- **Parado, nada:** microfone fechado (`DitadoMicrofone`, WASAPI compartilhado, bloco comum do Windows), nenhum timer e, 60 s depois do último ditado, nenhum motor na memória. Trocar de programa ou ficar 60 s sem voz para sozinho.
+- **Motor** (`DitadoMotor`): outro processo, `Utilo.exe --ditado-motor`, porque o modelo ocupa mais de 1 GB e o Utilo se reabre aos 3 GB. Só processador. É a sherpa-onnx 2.0.4 com o Parakeet TDT 0.6B v3 (fala) e o Silero (pausas): cada pausa de
+  0,7 s vira texto. As configurações vão por posição de byte: trocou a versão da biblioteca, confira todas com `offsetof`. O idioma não se escolhe, ele reconhece sozinho.
+- **Por que não o Whisper Small:** medido em português, 9 s de fala levavam de 4 a 6 s, contra menos de 1 s do Parakeet, com mais erros (3,8 % contra 2,6 %).
+- **Modelo** (`DitadoModelo`): baixa ao ligar, 681 MB, endereços de versão fixa e SHA-256, para `%LocalAppData%\Utilo\Ditado`. Nunca no instalador, no pacote ou no Git. As DLLs são conferidas de novo a cada abertura.
+- **Escrever** (`DitadoTextInjector`): `SendInput` com Unicode, nunca a área de transferência. Espera a janela certa na frente, com a caixa em foco e sem Ctrl, Alt, Shift ou Win apertados. Sem chance em 30 s, copia o texto e avisa. O que a pessoa
+  ditou nunca vai para o registro.
+- **Estilo:** Natural é o texto do modelo; Direto tira vírgulas, pontos e a maiúscula do começo das frases, e mantém acentos, "?" e números.
+
 ## Filtro de datas padrão (`FiltroDeData`)
 
 Toda tela que filtra ou escolhe datas usa `src/Addons/Shared/FiltroDeData.cs` (já no Histórico do PC e na Área de

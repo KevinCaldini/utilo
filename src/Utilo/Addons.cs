@@ -39,6 +39,11 @@ namespace Utilo
         public bool MenuHotkey { get; set; }
         /// <summary>Já recebeu o atalho padrão do menu rápido (Win + U): não volta se o usuário tirar.</summary>
         public bool MenuHotkeyPadrao { get; set; }
+        /// <summary>Ditado (pasta Ditado): ligado, atalho de segurar em vez de apertar, texto sem pontuação e o microfone (nulo: o padrão do Windows). O atalho fica em Hotkeys["ditado"].</summary>
+        public bool Ditado { get; set; }
+        public bool DitadoSegurar { get; set; }
+        public bool DitadoDireto { get; set; }
+        public string DitadoMicrofone { get; set; }
         /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
         public List<string> PendingRemoval { get; set; } = new();
         /// <summary>Menu lateral aberto (com os nomes) ou recolhido (só ícones).</summary>

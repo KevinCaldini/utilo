@@ -626,6 +626,9 @@ namespace Utilo
                 App.Config.AvisoArquivoEmUso = on; _app.ApplySettings();
             }), "\uE721"));
 
+            sp.Children.Add(Ui.Section("Ditado"));
+            sp.Children.Add(DitadoSettingsSection());
+
             var exit = Ui.Button("Sair do Utilo", "\uE7E8", null, (_, __) => _app.ExitApp());
             exit.HorizontalAlignment = HorizontalAlignment.Left;
             exit.Margin = new Thickness(0, 18, 0, 0);
