@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
-using Utilo.Addons;
 
-namespace Utilo
+namespace Utilo.Addons.Ditado
 {
     /// <summary>
     /// O microfone do Ditado: WASAPI compartilhado, com o bloco comum do Windows, já convertido por ele para 16 kHz mono. O aparelho só fica aberto
@@ -67,7 +66,7 @@ namespace Utilo
                 var qual = typeof(IAudioClient).GUID;
                 Certo(((IAbrir)d).Activate(ref qual, 23 /*CLSCTX_ALL*/, IntPtr.Zero, out cliente));
                 var c = (IAudioClient)cliente;
-                var f = new WAVEFORMATEX { Tag = 3 /*float*/, Canais = 1, Taxa = DitadoMotor.Taxa, BytesPorSegundo = DitadoMotor.Taxa * 4, Bloco = 4, Bits = 32 };
+                var f = new WAVEFORMATEX { Tag = 3 /*float*/, Canais = 1, Taxa = DitadoModelo.Taxa, BytesPorSegundo = DitadoModelo.Taxa * 4, Bloco = 4, Bits = 32 };
                 const uint CONVERTE = 0x80000000, BOA_QUALIDADE = 0x08000000;
                 Certo(c.Initialize(0 /*compartilhado*/, CONVERTE | BOA_QUALIDADE, 2_000_000 /*200 ms*/, 0, ref f, IntPtr.Zero));
                 qual = typeof(IAudioCaptureClient).GUID;

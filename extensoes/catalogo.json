@@ -1163,6 +1163,40 @@
       "categoria": "ferramentas"
     },
     {
+      "id": "ditado",
+      "assembly": "Utilo.Ditado.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Ditado",
+      "resumo": "Fale e o texto aparece na caixa em que você está escrevendo, em qualquer programa, sem internet.",
+      "detalhes": "Clique onde quer escrever e ligue o Ditado pelo menu rápido ou por um atalho: as palavras vão aparecendo enquanto você fala, com pontuação e acentos. Um microfone desce do alto da tela enquanto ele ouve e ganha um contorno azul quando você fala. Para parar, clique no ×, use o atalho de novo ou clique fora da caixa de texto. Tudo acontece no seu PC, só com o processador: nada do que você diz sai dele ou fica gravado. O motor de voz é baixado uma vez, nas configurações do Ditado.",
+      "glyph": "M6.4,2.2 H13.6 A4,4 0 0 1 17.6,6.2 V10.4 A4,4 0 0 1 13.6,14.4 H10.6 L6.9,17.5 A0.6,0.6 0 0 1 5.9,17 V14.4 A4,4 0 0 1 2.4,10.4 V6.2 A4,4 0 0 1 6.4,2.2 Z M6.4,7.4 V9.2 M8.8,5.8 V10.8 M11.2,6.8 V9.8 M13.6,7.4 V9.2",
+      "icone": [
+        [
+          "M6.4,2.2 H13.6 A4,4 0 0 1 17.6,6.2 V10.4 A4,4 0 0 1 13.6,14.4 H10.6 L6.9,17.5 A0.6,0.6 0 0 1 5.9,17 V14.4 A4,4 0 0 1 2.4,10.4 V6.2 A4,4 0 0 1 6.4,2.2 Z",
+          "g"
+        ],
+        [
+          "S:M6.4,7.4 V9.2",
+          "w"
+        ],
+        [
+          "S:M8.8,5.8 V10.8",
+          "w"
+        ],
+        [
+          "S:M11.2,6.8 V9.8",
+          "w"
+        ],
+        [
+          "S:M13.6,7.4 V9.2",
+          "w"
+        ]
+      ],
+      "cor": "#2F80ED",
+      "categoria": "ferramentas"
+    },
+    {
       "id": "mesalimpa",
       "assembly": "Utilo.MesaLimpa.dll",
       "versao": "1.2.4",

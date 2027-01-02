@@ -109,7 +109,6 @@ namespace Utilo
                 foreach (UIElement ch in canvas.Children) if (!flocos.Contains(ch)) nuvem.Add(ch);
                 Nevando(vb, flocos, nuvem);
             }
-            else if (a.Id == "teletexto") TextoNoIcone.Ligar(vb, canvas);
             else Animated(vb, canvas, a.Id);
             return vb;
         }
@@ -131,7 +130,7 @@ namespace Utilo
             string kind = id switch
             {
                 "lembretes" => "swing",
-                "microfone" or "ditado" => "pulse",
+                "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
                     or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" or "brilho" => "layers",
                 "contagotas" => "drip",
@@ -139,6 +138,9 @@ namespace Utilo
                 "cursores" => "cursor",
                 "rgb" => "fan",
                 "record" => "rec",
+                "ditado" => "voz",
+                "gamepad" => "pad",
+                "teletexto" => "text",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -183,8 +185,12 @@ namespace Utilo
                 canvas.Children.Insert(3, new Path { Data = tela.Data, Fill = luz, Opacity = 0, IsHitTestVisible = false });
             }
 
-            // Utilo RGB e Utilo Record: mexem enquanto o mouse está em cima (VentoinhaNoIcone, PontoNoIcone); os outros gestos tocam uma vez
-            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : kind == "rec" ? PontoNoIcone.Ligar(vb, canvas) : null;
+            // mexem enquanto o mouse está em cima e voltam ao desenho parado; os outros gestos tocam uma vez
+            var gira = kind switch
+            {
+                "fan" => VentoinhaNoIcone.Ligar(vb, canvas), "rec" => PontoNoIcone.Ligar(vb, canvas), "text" => TextoNoIcone.Ligar(vb, canvas),
+                "voz" => VozNoIcone.Ligar(vb, canvas), "pad" => ControleNoIcone.Ligar(vb, canvas), _ => null
+            };
 
             void Play()
             {

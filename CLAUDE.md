@@ -752,6 +752,7 @@ controle original: o Utilo soma teclas, cliques e mídia (`SendInput`), e as zon
 - **Remapeamento** (`Remapper`): toda tecla que desce sobe, também ao trocar de perfil, desligar o controle ou parar. Com a janela do Utilo Gamepad em uso nada é enviado. Programa aberto como administrador recusa as teclas.
 - **Demonstração** (`DemoSource`): o mesmo caminho de uma leitura de verdade, sem gravar nada no controle. Desliga quando um controle é ligado e ao fechar a janela.
 - **Não** entra em `Dormentes`: os perfis valem com a janela fechada. **Tutorial:** guia ilustrado (`Guide.cs`).
+- **Ícone:** com o mouse em cima, o controle vira de um lado para o outro e os quatro botões são apertados em volta, cada um acendendo na cor dele (`ControleNoIcone`, no Utilo); ao sair, volta ao desenho parado. Conta com a ordem das camadas do catálogo.
 - **Barra de tarefas:** identidade `Utilo.Gamepad`, `--open-utilo-gamepad` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js gamepad src/Addons/UtiloGamepad/Assets/utilo-gamepad.ico`.
 
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
@@ -801,7 +802,7 @@ direita (460 x 680, 8 px por dentro), sempre preso à barra: sem Fixar, Soltar, 
 - **Modo inteligente** (`VoiceActivityService`, `VoiceDetector`): só contas no processador (energia, ruído de fundo e tom de voz), sem modelo e sem gravar nada. O microfone só fica aberto com o texto andando: pausou, fechou ou
   acabou, é solto na hora. Mexeu no detector: confira silêncio, ventilador, teclado e vozes graves e agudas.
 - **Está** em `Dormentes`. **Barra de tarefas:** identidade `Utilo.Teletexto`, `--open-teletexto` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js teletexto src/Addons/Teletexto/Assets/teletexto.ico`.
-- **Ícone:** as linhas do texto sobem sem parar enquanto ele está à vista (`TextoNoIcone`, no Utilo) e param com a janela escondida ou minimizada. Conta com a ordem das camadas do catálogo.
+- **Ícone:** as linhas do texto sobem **só com o mouse em cima** (`TextoNoIcone`, no Utilo); ao sair, o passo do momento termina e o desenho parado volta. Conta com a ordem das camadas do catálogo.
 
 | Token | Valor |
 |---|---|
@@ -885,23 +886,32 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
   escrita até o Utilo fechar (`Integridade.AbrirConferido`). Não conferiu: não abre e apaga. Nunca enfraqueça nem pule uma dessas.
 
-## Ditado (`src/Utilo/Ditado`)
+## Ditado (`src/Addons/Ditado`, `Utilo.Ditado.dll`, id `ditado`)
 
-Faz parte do Utilo, não é extensão: não está no catálogo nem na Loja. O nome é só **Ditado**. Não tem janela, painel nem animação: a seção **Ditado** nas Configurações (`DitadoSettingsSection`), o item no menu rápido
-(`DitadoService.Botao`, posto por `TrayLauncher.Candidatas`) e, ouvindo, um ponto azul nesse item e no ícone da bandeja.
+Extensão sem janela nem painel próprio: as opções moram só na tela dela em Meus Apps (`DitadoView`, pelo `Embed`), **nunca** nas Configurações do Utilo. O nome é só **Ditado**. O item no menu rápido e o atalho ligam e desligam.
 
+- **Atalho** (`Entry.Atalho`): vazio de fábrica, sem sugestão. A caixa é a do Utilo (`Utilo.CaixaDeAtalho`, em `App.LigarPontes`), posta junto das opções, e por isso a linha "Atalho para abrir" não aparece (`AddonHost.AtalhoProprio`).
+  Sem atalho, "Modo do atalho" fica apagado e não responde; com um, acende na hora.
+- **Microfone no alto da tela** (`DitadoIndicador`): só existe ouvindo. Desce da borda de cima do monitor da janela da pessoa e assenta com um balanço leve; com voz, anel azul e luz em volta; com o mouse, vira um × que para. Nunca é
+  ativado, nem no clique (`WS_EX_NOACTIVATE` e `MA_NOACTIVATE`), senão a caixa de texto perderia o cursor. Cinza-escuro nos dois temas (`cor-fixa`), sem sombra: a luz é um degradê desenhado.
+- **Para sozinho:** o ×, o atalho de novo, trocar de programa, clicar fora da caixa de texto na mesma janela (`DitadoService.Olhar`, duas perguntas seguidas a cada 400 ms, só ouvindo) ou 60 s sem voz.
 - **Sem caixa de texto, não grava:** `DitadoFocusDetector.TemCaixa` é perguntado antes de abrir o microfone, e o aviso é exatamente "Nenhuma caixa de texto está selecionada.". Primeiro o Win32 (`Edit`, `RichEdit`, sem somente
-  leitura), depois a Automação da Interface, sempre fora da linha da interface e com limite de 2 s. Navegador e programa feito com ele só descrevem a página depois da primeira pergunta: há novas tentativas por pouco mais de 1 s.
-- **Clique no menu rápido:** ele toma o foco. O detector guarda a última janela da pessoa (`Ultima`, pelo aviso `EVENT_SYSTEM_FOREGROUND`, só com o Ditado ligado), a traz de volta e só então pergunta pela caixa. Do Explorador só contam pastas,
-  Executar e a área de trabalho; o resto é passagem.
-- **Parado, nada:** microfone fechado (`DitadoMicrofone`, WASAPI compartilhado, bloco comum do Windows), nenhum timer e, 60 s depois do último ditado, nenhum motor na memória. Trocar de programa ou ficar 60 s sem voz para sozinho.
-- **Motor** (`DitadoMotor`): outro processo, `Utilo.exe --ditado-motor`, porque o modelo ocupa mais de 1 GB e o Utilo se reabre aos 3 GB. Só processador. É a sherpa-onnx 2.0.4 com o Parakeet TDT 0.6B v3 (fala) e o Silero (pausas): cada pausa de
-  0,7 s vira texto. As configurações vão por posição de byte: trocou a versão da biblioteca, confira todas com `offsetof`. O idioma não se escolhe, ele reconhece sozinho.
+  leitura), depois a Automação da Interface, com limite de 2 s. Navegador e programa feito com ele só descrevem a página depois da primeira pergunta: há novas tentativas por pouco mais de 1 s. Toda pergunta sai da **mesma linha**, que
+  nunca acaba (`Perguntas`): a Automação usada nas linhas emprestadas do .NET derrubava o Utilo uns 30 s depois, quando elas eram desfeitas.
+- **Clique no menu rápido:** ele toma o foco. O detector guarda a última janela da pessoa (`Ultima`, pelo aviso `EVENT_SYSTEM_FOREGROUND`), a traz de volta, espera o menu acabar de fechar (`SemMenu`) e confere de novo. Do Explorador só
+  contam pastas, Executar e a área de trabalho; o resto é passagem. Por causa desse aviso, o Ditado **não** entra em `Dormentes`.
+- **Parado, nada:** microfone fechado (`DitadoMicrofone`, WASAPI compartilhado, bloco comum do Windows), nenhum timer e, 60 s depois do último ditado, nenhum motor na memória.
+- **Motor** (`Motor/`, `Utilo.Ditado.Motor.exe`): outro processo, porque o modelo ocupa mais de 1 GB e o Utilo se reabre aos 3 GB. Só processador. É a sherpa-onnx 2.0.4 com o Parakeet TDT 0.6B v3 (fala) e o Silero (pausas).
+  As configurações vão por posição de byte: trocou a versão da biblioteca, confira todas com `offsetof`. O idioma não se escolhe, ele reconhece sozinho.
+- **Ao vivo** (`Motor/Frase.cs`): enquanto a pessoa fala, a frase é lida de novo a cada 0,6 s ou mais, e só sai a palavra que veio igual em **duas leituras seguidas**, nunca a última. O que já foi escrito não é apagado nem repetido: a leitura nova é
+  alinhada com o que saiu, e só o resto vai. Mexeu aqui: meça em português, em tempo real, com frases de 10 a 45 s (jan/2027: 19 palavras erradas em 585, primeira palavra entre 1,3 e 5,8 s).
 - **Por que não o Whisper Small:** medido em português, 9 s de fala levavam de 4 a 6 s, contra menos de 1 s do Parakeet, com mais erros (3,8 % contra 2,6 %).
-- **Modelo** (`DitadoModelo`): baixa ao ligar, 681 MB, endereços de versão fixa e SHA-256, para `%LocalAppData%\Utilo\Ditado`. Nunca no instalador, no pacote ou no Git. As DLLs são conferidas de novo a cada abertura.
-- **Escrever** (`DitadoTextInjector`): `SendInput` com Unicode, nunca a área de transferência. Espera a janela certa na frente, com a caixa em foco e sem Ctrl, Alt, Shift ou Win apertados. Sem chance em 30 s, copia o texto e avisa. O que a pessoa
-  ditou nunca vai para o registro.
+- **Modelo** (`DitadoModelo`, `DitadoDownload`): 681 MB, no clique em Baixar, endereços de versão fixa e SHA-256, para `%LocalAppData%\Utilo\Ditado`. Nunca no instalador, no pacote ou no Git. As DLLs são conferidas de novo a cada abertura.
+- **Escrever** (`DitadoTextInjector`), nunca pela área de transferência: numa caixa clássica (`Edit`, `RichEdit`, como a do Bloco de Notas), o pedaço inteiro por `EM_REPLACESEL`; nas outras, `SendInput` com Unicode, **uma letra por vez**. Nunca mande a
+  frase num `SendInput` só: o Bloco de Notas do Windows 11 lê a letra atrasado e escrevia "ááááááágrafos", com a contagem certa e as letras trocadas. Espera a janela certa na frente, com a caixa em foco e sem Ctrl, Alt, Shift ou Win
+  apertados. Sem chance em 30 s depois de parar, copia o que faltou e avisa. O que a pessoa ditou nunca vai para o registro.
 - **Estilo:** Natural é o texto do modelo; Direto tira vírgulas, pontos e a maiúscula do começo das frases, e mantém acentos, "?" e números.
+- **Ícone:** com o mouse em cima, as barras da voz sobem e descem e uma luz respira no balão (`VozNoIcone`, no Utilo); ao sair, voltam ao desenho parado. Conta com a ordem das camadas do catálogo.
 
 ## Filtro de datas padrão (`FiltroDeData`)
 
@@ -1014,6 +1024,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo, em português natural. Visual escuro do Windows 11.
 - Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
+- **Ditado** (`SC.previa_ditado`, em `previas.js`): desenhado, porque na tela ele é só o círculo e o texto. As medidas e os tempos são os do `DitadoIndicador.cs`: mudou lá, grave de novo (`previas.sh ditado <pasta vazia> 5`).
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
 - **Docs, PDF, Fotos, RGB, Record, Synth, Brilho e Tela, Desligar PC e Teletexto** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
   começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.

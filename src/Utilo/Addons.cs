@@ -39,11 +39,6 @@ namespace Utilo
         public bool MenuHotkey { get; set; }
         /// <summary>Já recebeu o atalho padrão do menu rápido (Win + U): não volta se o usuário tirar.</summary>
         public bool MenuHotkeyPadrao { get; set; }
-        /// <summary>Ditado (pasta Ditado): ligado, atalho de segurar em vez de apertar, texto sem pontuação e o microfone (nulo: o padrão do Windows). O atalho fica em Hotkeys["ditado"].</summary>
-        public bool Ditado { get; set; }
-        public bool DitadoSegurar { get; set; }
-        public bool DitadoDireto { get; set; }
-        public string DitadoMicrofone { get; set; }
         /// <summary>Removidas com a DLL ainda carregada: a pasta é apagada na próxima vez que o Utilo abrir.</summary>
         public List<string> PendingRemoval { get; set; } = new();
         /// <summary>Menu lateral aberto (com os nomes) ou recolhido (só ícones).</summary>
@@ -205,7 +200,7 @@ namespace Utilo
         string StagingDir => Dir + ".novo";
         public string DllPath => Path.Combine(Dir, Assembly);
         /// <summary>Tem tela para vestir: as que só acrescentam algo ao Windows (rolagem, colar) não têm tema a escolher.</summary>
-        public bool TemJanela => Id is not ("scrollsuave" or "colar" or "colagem");
+        public bool TemJanela => Id is not ("scrollsuave" or "colar" or "colagem" or "ditado");
         public bool OnDisk => File.Exists(DllPath);
         public bool Installed => OnDisk && !Removed;
         /// <summary>Versão nova já baixada, esperando o Utilo reabrir para trocar.</summary>
@@ -709,6 +704,10 @@ namespace Utilo
             catch (Exception ex) { Log.Write("embutir " + a.Id + ": " + ex); return null; }
         }
 
+        /// <summary>Cuida do próprio atalho (método estático "Atalho", que recebe se a tecla ainda está apertada) e mostra a caixa dele entre as opções.</summary>
+        public bool AtalhoProprio(Addon a) =>
+            _loaded.TryGetValue(a.Id, out var t) && t.GetMethod("Atalho", new[] { typeof(Func<bool>) }) != null;
+
         /// <summary>Tem tela de opções própria.</summary>
         public bool HasOwnSettings(Addon a) =>
             _loaded.TryGetValue(a.Id, out var t) && t.GetMethod("Options", BindingFlags.Public | BindingFlags.Static) != null;
@@ -724,12 +723,13 @@ namespace Utilo
         }
 
         /// <summary>Aciona a ferramenta: o painel dela sobe da barra de tarefas, como os do Windows.</summary>
-        public bool Launch(Addon a)
+        public bool Launch(Addon a, Func<bool> apertada = null)
         {
             var t = Running(a);
             if (t == null) { Log.Write("acionar " + a.Id + ": não está rodando"); return false; }
             try
             {
+                if (apertada != null && AtalhoProprio(a)) { t.GetMethod("Atalho").Invoke(null, new object[] { apertada }); return true; }
                 var m = t.GetMethod("Launch", BindingFlags.Public | BindingFlags.Static);
                 if (m != null) { m.Invoke(null, null); return true; }
                 // extensão antiga, sem Launch: abre a tela dela no canto do relógio

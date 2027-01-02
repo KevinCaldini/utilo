@@ -1,4 +1,4 @@
-// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB, Record, Synth, Brilho e Tela, Desligar PC e Teletexto). Não são os tutoriais: 10 s, sem som,
+// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB, Record, Synth, Brilho e Tela, Desligar PC e Teletexto). O do Ditado é desenhado, porque na tela ele é só um círculo e o texto. Não são os tutoriais: 10 s, sem som,
 // uma ideia por trecho. Motor: tutorial-telas.js. Gravar: previas.sh, que também emenda o fim no começo.
 
 // O que os painéis da direita têm em comum: o monitor desenhado à esquerda, as telas em 2x e a câmera que se move.
@@ -154,5 +154,33 @@ const cameraEm = (t, K) => { const i = Math.max(1, K.findIndex(k => t <= k[0])),
     const [mx, my, b] = MX[doPainel(t)] || [0, 0, 0]; setCur(mx, my, b ? 1 : 0, 1 - P(t, TI, TI + .2));
     $('cap').style.left = t < TI ? '34%' : '50%';
     caps(t, [[-1, 2.45, 'Guarde os roteiros em pastas'], [2.6, 5.6, 'Dê a cada linha a sua velocidade'], [5.95, 8, 'Leia olhando para a câmera'], [8.2, 12, 'Quem assiste não vê o texto']]);
+  } };
+}
+
+// Ditado: um editor de texto, o círculo do microfone no alto da tela (as medidas e os tempos do DitadoIndicador.cs) e as palavras chegando aos pedaços, como no programa.
+{
+  const X = 640, Y = 36, DESCE = .9, FALA = 1.75, CALA = 6.35, SAI = 8.05;
+  const TEXTO = [[2.5, 'Oi, Marina! '], [3, 'Terminei a proposta '], [3.55, 'e já coloquei '], [3.95, 'os valores novos. '], [4.75, 'Se estiver tudo certo, '], [5.3, 'envio para o cliente '], [5.9, 'amanhã às dez '], [6.5, 'da manhã.']];
+  const volta = x => 1 + 1.55 * (x - 1) ** 3 + .55 * (x - 1) ** 2;      // BackEase de saída, com 0,55 de folga
+  SC.previa_ditado = { cam: [640, 254, 1.3], dur: 10.5, preparar: () => ({ dur: 10.5, capitulos: [] }), build() {
+    $('scene').innerHTML = `<div class="win" style="left:262px;top:84px;width:756px;height:520px"><div class="bar" style="height:44px;font-size:13px;color:#F2F2F2">${ICO(G.note, '#4CC2FF')}<span style="margin-left:10px;flex:1">Mensagem para a Marina</span>${ICO(G.min, '#bbb', 14)}<span style="width:16px"></span>${ICO(G.x, '#bbb', 14)}</div>
+      <div style="padding:30px 34px;font-size:25px;line-height:1.55;color:#F2F2F2">${TEXTO.map(([, x], i) => `<span id="dt${i}">${x}</span>`).join('')}<span id="dtc" style="position:absolute;width:2px;height:29px;background:#F2F2F2"></span></div></div>
+      <div class="abs" id="dm" style="left:${X - 36}px;top:0;width:72px;height:72px;z-index:40">
+        <div class="abs" id="dl" style="inset:4px;border-radius:50%;background:radial-gradient(circle closest-side,rgba(76,194,255,.56) 62%,rgba(76,194,255,0))"></div>
+        <div class="abs" id="df" style="inset:14px;border-radius:50%;background:#2B2B2B;border:1px solid rgba(255,255,255,.1)"></div><div class="abs" id="da" style="inset:14px;border-radius:50%;border:1.5px solid #4CC2FF"></div>
+        <svg class="abs" id="di" style="left:26px;top:26px" width="20" height="20"><path d="M10,2.2 A2.9,2.9 0 0 1 12.9,5.1 V9.4 A2.9,2.9 0 0 1 7.1,9.4 V5.1 A2.9,2.9 0 0 1 10,2.2 Z" fill="#fff"/><path d="M4.7,9.2 A5.3,5.3 0 0 0 15.3,9.2 M10,14.6 V17.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="abs" id="dx" style="left:26px;top:26px" width="20" height="20"><path d="M5.2,5.2 L14.8,14.8 M14.8,5.2 L5.2,14.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></div>`;
+  }, render(t) {
+    $('dm').style.transform = `translateY(${-72 * (1 - volta(P(t, DESCE, DESCE + .52))) - 72 * P(t, SAI + .05, SAI + .21) ** 3}px)`;
+    const voz = EO(P(t, FALA, FALA + .15)) * (1 - EO(P(t, CALA, CALA + .32))), em = EO(P(t, 7.4, 7.55)) * (1 - P(t, SAI + .2, SAI + .3));
+    $('da').style.opacity = voz; $('dl').style.opacity = voz; $('dl').style.transform = `scale(${1.01 - .09 * Math.cos((t - FALA) * Math.PI / .7)})`;
+    $('df').style.background = `rgb(${43 + 22 * em},${43 + 22 * em},${43 + 22 * em})`;
+    $('di').style.opacity = 1 - em; $('di').style.transform = `rotate(${90 * em}deg)`; $('dx').style.opacity = em; $('dx').style.transform = `rotate(${90 * em - 90}deg)`;
+    let fim = null; TEXTO.forEach(([q], i) => { $('dt' + i).style.opacity = P(t, q, q + .1); if (t >= q) fim = i; });
+    const c = $('dtc'), pai = c.parentNode, um = $('dt' + (fim ?? 0)), r = um.getClientRects(), u = r[fim == null ? 0 : r.length - 1], b = pai.getBoundingClientRect(), z = 1.3;
+    c.style.left = ((fim == null ? u.left : u.right) - b.left) / z + 1 + 'px'; c.style.top = (u.top - b.top) / z + 49 + 'px';
+    c.style.opacity = t % 1.06 < .6 || TEXTO.some(([q]) => t >= q && t < q + .5) ? 1 : 0;
+    const [x, y] = curPath(t, [[0, 742, 330], [6.75, 742, 330], [7.45, X + 2, Y + 3], [8.5, X + 2, Y + 3], [9.5, 742, 330]]); setCur(x, y, press(t, [SAI]));
+    caps(t, [[-1, 2.35, 'Ligue o Ditado e comece a falar'], [2.45, 6.6, 'O texto aparece enquanto você fala'], [6.75, 8.5, 'Para parar, clique no ×'], [8.6, 12, 'Tudo no seu PC, sem internet']]);
   } };
 }

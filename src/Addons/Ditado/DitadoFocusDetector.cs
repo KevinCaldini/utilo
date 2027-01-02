@@ -1,13 +1,13 @@
 using System;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
-using Utilo.Addons;
 
-namespace Utilo
+namespace Utilo.Addons.Ditado
 {
     /// <summary>
     /// Há uma caixa em que dá para escrever com o foco? E qual era a janela da pessoa antes do clique no menu rápido. O foco de dentro da janela não
@@ -36,7 +36,7 @@ namespace Utilo
 
         void Anotar(IntPtr h)
         {
-            if (h == IntPtr.Zero || h == TrayLauncher.Janela || !IsWindowVisible(h) || DePassagem(h)) return;
+            if (h == IntPtr.Zero || h == Menu || !IsWindowVisible(h) || DePassagem(h)) return;
             Ultima = h;
             Trocou?.Invoke(h);
         }
@@ -50,6 +50,11 @@ namespace Utilo
 
         public void Dispose() { if (_gancho != IntPtr.Zero) UnhookWinEvent(_gancho); _gancho = IntPtr.Zero; }
 
+        static IntPtr Menu => AppDomain.CurrentDomain.GetData("Utilo.MenuRapido") as IntPtr? ?? IntPtr.Zero;
+
+        /// <summary>Espera o menu rápido terminar de fechar (170 ms), no máximo meio segundo.</summary>
+        public static async Task SemMenu() { for (int i = 0; i < 25 && IsWindowVisible(Menu); i++) await Task.Delay(20); }
+
         public static IntPtr NaFrente => GetForegroundWindow();
 
         /// <summary>Traz a janela da pessoa de volta depois do clique no menu rápido. Falso: ela fechou, está minimizada ou não veio.</summary>
@@ -61,34 +66,51 @@ namespace Utilo
             return false;
         }
 
-        /// <summary>Pergunta fora da linha da interface e desiste em 2 s: um programa travado não responde nunca.</summary>
-        public static async Task<bool> TemCaixa(IntPtr janela)
+        /// <summary>Pergunta fora da linha da interface e desiste em 2 s: um programa travado não responde nunca. "deNovo": já respondeu antes, então vale uma pergunta só.</summary>
+        public static async Task<bool> TemCaixa(IntPtr janela, bool deNovo = false)
         {
             if (janela == IntPtr.Zero) return false;
-            var pergunta = Task.Run(() => Procurar(janela));
+            var pergunta = new Task<bool>(() => Procurar(janela, deNovo));
+            Perguntas.Value.Add(pergunta);
             return await Task.WhenAny(pergunta, Task.Delay(2000)) == pergunta && await pergunta;
         }
 
-        static bool Procurar(IntPtr janela)
+        /// <summary>
+        /// Uma linha só para todas as perguntas, que nasce na primeira e não acaba mais (parada, não custa nada). A Automação deixa coisas presas à linha em que
+        /// foi usada: nas linhas emprestadas do .NET, que são desfeitas quando sobram, isso derrubava o Utilo meio minuto depois.
+        /// </summary>
+        static readonly Lazy<BlockingCollection<Task<bool>>> Perguntas = new(() =>
+        {
+            var fila = new BlockingCollection<Task<bool>>();
+            new Thread(() => { foreach (var p in fila.GetConsumingEnumerable()) p.RunSynchronously(); }) { IsBackground = true, Name = "Ditado: caixa de texto" }.Start();
+            return fila;
+        });
+
+        static bool Procurar(IntPtr janela, bool deNovo)
         {
             // navegadores e programas feitos com eles só montam a descrição da página depois da primeira pergunta
             bool demora = Classe(janela) is var c && (c.StartsWith("Chrome_WidgetWin") || c.StartsWith("Mozilla"));
-            for (int i = demora ? 10 : 2; ; Thread.Sleep(120))
+            for (int i = deNovo ? 1 : demora ? 10 : 2; ; Thread.Sleep(120))
             {
                 if (PeloWin32(janela) || PelaAutomacao(janela)) return true;
                 if (--i == 0 || GetForegroundWindow() != janela) return false;
             }
         }
 
-        /// <summary>As caixas clássicas do Windows, sem perguntar nada ao programa.</summary>
-        static bool PeloWin32(IntPtr janela)
+        /// <summary>A caixa clássica do Windows (Edit ou RichEdit, como a do Bloco de Notas) com o foco e aberta à escrita, sem perguntar nada ao programa. Zero: é de outro tipo.</summary>
+        public static IntPtr CaixaClassica(IntPtr janela)
+        {
+            var (foco, c) = Foco(janela);
+            if (!c.Equals("Edit", StringComparison.OrdinalIgnoreCase) && !c.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)) return IntPtr.Zero;
+            return IsWindowEnabled(foco) && (GetWindowLong(foco, -16) & 0x800 /*ES_READONLY*/) == 0 ? foco : IntPtr.Zero;
+        }
+
+        static bool PeloWin32(IntPtr janela) => Foco(janela).Classe is "ConsoleWindowClass" or "Scintilla" || CaixaClassica(janela) != IntPtr.Zero;
+
+        static (IntPtr Janela, string Classe) Foco(IntPtr janela)
         {
             var g = new GUITHREADINFO { Tamanho = Marshal.SizeOf<GUITHREADINFO>() };
-            if (!GetGUIThreadInfo(GetWindowThreadProcessId(janela, out _), ref g) || g.Foco == IntPtr.Zero) return false;
-            var c = Classe(g.Foco);
-            if (c == "ConsoleWindowClass" || c == "Scintilla") return true;
-            if (!c.Equals("Edit", StringComparison.OrdinalIgnoreCase) && !c.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)) return false;
-            return IsWindowEnabled(g.Foco) && (GetWindowLong(g.Foco, -16) & 0x800 /*ES_READONLY*/) == 0;
+            return GetGUIThreadInfo(GetWindowThreadProcessId(janela, out _), ref g) && g.Foco != IntPtr.Zero ? (g.Foco, Classe(g.Foco)) : (IntPtr.Zero, "");
         }
 
         static bool PelaAutomacao(IntPtr janela)

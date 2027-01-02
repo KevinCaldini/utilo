@@ -50,7 +50,6 @@ namespace Utilo
         public static List<Addon> Candidatas(Settings cfg)
         {
             var todas = Addon.All.Where(a => a.Installed && a.Opens && !cfg.Paused.Contains(a.Id)).ToList();
-            if (cfg.Ditado) todas.Add(DitadoService.Botao);
             var ordem = cfg.TrayOrdem ?? new List<string>();
             // as da lista de ordem primeiro (na ordem dela); as novas depois, na ordem padrão
             return todas.OrderBy(a => { int i = ordem.IndexOf(a.Id); return i < 0 ? int.MaxValue : i; })
@@ -70,8 +69,6 @@ namespace Utilo
 
         static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
         public static DateTime LastClosed;
-        /// <summary>A janela do menu rápido, aberta agora ou a última: o Ditado não a confunde com o programa da pessoa.</summary>
-        public static IntPtr Janela { get; private set; }
         readonly App _app;
         readonly Border _panel;
         readonly Image _backdrop = new() { Stretch = Stretch.Fill, IsHitTestVisible = false };
@@ -90,6 +87,8 @@ namespace Utilo
             var (cols, rows) = Layout(apps.Count, App.Config.TrayWide, SystemParameters.WorkArea.Width);
             // muitas linhas: no máximo 80% da altura da tela, o resto rola (começando embaixo, na primeira linha)
             int visRows = Math.Max(1, Math.Min(rows, (int)(SystemParameters.WorkArea.Height * 0.8 / Cell)));
+            // o Ditado volta para o programa em que a pessoa estava, e não pode confundir este menu com ele
+            SourceInitialized += (_, __) => AppDomain.CurrentDomain.SetData("Utilo.MenuRapido", new WindowInteropHelper(this).Handle);
             _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2;
             // linhas de baixo para cima: os primeiros itens na linha de baixo, os seguintes logo acima
             var stack = new StackPanel { Width = cols * Cell };
@@ -141,7 +140,6 @@ namespace Utilo
             _slide.Y = _h + Gap; _counter.Y = -(_h + Gap);
             Capture();
 
-            SourceInitialized += (_, __) => Janela = new WindowInteropHelper(this).Handle;
             Deactivated += (_, __) => Retract();
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Retract(); };
             ContentRendered += (_, __) => Rise();
@@ -203,14 +201,8 @@ namespace Utilo
         {
             var tile = Ui.AppIcon(a, 34);
             tile.HorizontalAlignment = HorizontalAlignment.Center;
-            bool ouvindo = a.Id == DitadoService.Id && _app.Ditado.Ouvindo;
-            if (ouvindo)
-                tile = new Grid
-                {
-                    Children = { tile, new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.B("#4CC2FF"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0) } }
-                };
             var bg = new SolidColorBrush(Colors.Transparent);
-            var b = new Border { Child = tile, Background = bg, CornerRadius = new CornerRadius(8), Margin = new Thickness(2), Cursor = Cursors.Hand, ToolTip = ouvindo ? "Parar o Ditado" : a.Title };
+            var b = new Border { Child = tile, Background = bg, CornerRadius = new CornerRadius(8), Margin = new Thickness(2), Cursor = Cursors.Hand, ToolTip = a.Title };
             b.MouseEnter += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x14, 255, 255, 255), TimeSpan.FromMilliseconds(100)));
             b.MouseLeave += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Colors.Transparent, TimeSpan.FromMilliseconds(180)));
             b.MouseLeftButtonDown += (_, __) => bg.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0x0A, 255, 255, 255), TimeSpan.FromMilliseconds(60)));

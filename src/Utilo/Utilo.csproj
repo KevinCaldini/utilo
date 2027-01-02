@@ -6,7 +6,6 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>disable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Utilo</RootNamespace>
     <AssemblyName>Utilo</AssemblyName>
@@ -52,7 +51,6 @@
     <Compile Include="..\Addons\Shared\NomesDoCabo.cs" Link="NomesDoCabo.cs" />
     <Compile Include="..\Addons\Shared\WindowsAudio.cs" Link="WindowsAudio.cs" />
     <Compile Include="..\Addons\Shared\TaxaDoHiFi.cs" Link="TaxaDoHiFi.cs" />
-    <Compile Include="..\Addons\Shared\ScreenToast.cs" Link="ScreenToast.cs" />
     <!-- o que o modo "limpar" (Limpar.cs) desfaz na desinstalação: o mesmo código das extensões, sem carregar as DLLs delas -->
     <Compile Include="..\Addons\Caixas\Restaurar.cs" Link="Limpeza\Restaurar.cs" />
     <Compile Include="..\Addons\Caixas\MenuNovo.cs" Link="Limpeza\MenuNovo.cs" />

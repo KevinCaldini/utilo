@@ -335,7 +335,7 @@ namespace Utilo
                 {
                     SetFavorite(a, on);
                 }), "\uE734"));
-                sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a.Id), "\uE765"));
+                if (!_app.Host.AtalhoProprio(a)) sp.Children.Add(Ui.SettingRow("Atalho para abrir", null, HotkeyBox(a.Id), "\uE765"));
             }
 
             // as opções da própria extensão: aqui dentro quando ela sabe se mostrar; senão, abre a tela dela
@@ -445,7 +445,7 @@ namespace Utilo
         Button _capture;
         string _captureFor;
 
-        FrameworkElement HotkeyBox(string id)
+        internal FrameworkElement HotkeyBox(string id)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             var box = new Button { Style = Ui.Res<Style>("HubBtn"), MinWidth = 150, Content = new TextBlock() };
@@ -625,9 +625,6 @@ namespace Utilo
             {
                 App.Config.AvisoArquivoEmUso = on; _app.ApplySettings();
             }), "\uE721"));
-
-            sp.Children.Add(Ui.Section("Ditado"));
-            sp.Children.Add(DitadoSettingsSection());
 
             var exit = Ui.Button("Sair do Utilo", "\uE7E8", null, (_, __) => _app.ExitApp());
             exit.HorizontalAlignment = HorizontalAlignment.Left;

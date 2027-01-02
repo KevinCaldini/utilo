@@ -6,18 +6,20 @@
 #   UTILO_CERT_PASS  senha do .pfx
 # Use ./build.sh --teste [nome.exe] para incluir as extensões (e o catálogo) dentro do instalador.
 # Use --leve junto com --teste para o instalador de teste sem as extensões (menos de 20 MB): para quem já tem todas no PC.
+# Use --com <id> junto com --teste --leve para levar também uma extensão nova, que ainda não está no PC nem publicada: só ela é compilada.
 # Use --so-utilo quando nenhuma extensão mudou: aproveita os pacotes já publicados (lancamento/extensoes), com os mesmos
 # hashes do catálogo. Empacotar de novo a mesma versão daria outro hash, e o Utilo recusaria o pacote.
 # Use --sem-assinatura só para testar no próprio PC: o Windows recusa o pacote sem assinatura, então o Utilo fica apenas
 # em "Mostrar mais opções". Só funciona junto com --teste.
 set -euo pipefail
-TESTE=; NAME=; ASSINAR=1; SO_UTILO=; LEVE=
+TESTE=; NAME=; ASSINAR=1; SO_UTILO=; LEVE=; COM=
 while [ $# -gt 0 ]; do
   case "$1" in
     --teste) TESTE=1; case "${2:-}" in ""|--*) ;; *) NAME=$2; shift ;; esac ;;
     --sem-assinatura) ASSINAR= ;;
     --so-utilo) SO_UTILO=1 ;;
     --leve) LEVE=1 ;;
+    --com) COM=${2:?--com pede o id da extensão}; shift ;;
     *) echo "Opção desconhecida: $1" >&2; exit 2 ;;
   esac
   shift
@@ -25,6 +27,7 @@ done
 if [ -z "$ASSINAR" ] && [ -z "$TESTE" ]; then
   echo "--sem-assinatura só vale com --teste: o instalador publicado precisa ser assinado." >&2; exit 2
 fi
+if [ -n "$COM" ] && [ -z "$LEVE" ]; then echo "--com só vale com --teste --leve." >&2; exit 2; fi
 if [ -n "$LEVE" ] && [ -z "$TESTE" ]; then echo "--leve só vale com --teste: o instalador publicado já é leve." >&2; exit 2; fi
 if [ -n "$ASSINAR" ]; then
   if [ -z "${UTILO_CERT:-}" ] || [ -z "${UTILO_CERT_PASS:-}" ]; then
@@ -53,6 +56,7 @@ rm -rf publish && mkdir -p publish/complementos publish/extensoes
 
 # cada extensão tem a própria versão (<Version> do .csproj dela); o catálogo é acertado antes de entrar no Utilo
 EXTS=$(python3 tools/catalogo.py)
+if [ -n "$COM" ]; then EXTS=$(grep "^$COM " <<< "$EXTS") || { echo "Extensão desconhecida: $COM" >&2; exit 2; }; fi
 
 if [ -n "$SO_UTILO" ]; then
   python3 tools/catalogo.py --conferir lancamento/extensoes
@@ -62,11 +66,11 @@ if [ -n "$SO_UTILO" ]; then
   done <<< "$EXTS"
 else
 # o supressor de ruído do Utilo Sound, que vai no pacote dele
-./terceiros/rnnoise/construir.sh
+[ -n "$COM" ] || ./terceiros/rnnoise/construir.sh
 # o FFmpeg do Utilo Record, que vai no pacote dele
-./terceiros/ffmpeg/baixar.sh
+[ -n "$COM" ] || ./terceiros/ffmpeg/baixar.sh
 # o programa à parte que abre os plugins VST3 do Utilo Synth, que vai no pacote dele
-./terceiros/vst3/construir.sh
+[ -n "$COM" ] || ./terceiros/vst3/construir.sh
 
 # publish/complementos: vão dentro do instalador de teste
 # publish/extensoes: Utilo-<id>-<versao>.zip, para o lançamento "extensoes" no GitHub
@@ -83,10 +87,13 @@ fi
 # o que os Utilos instalados leem do GitHub e só pode ter os hashes do que está publicado: teste não mexe nele. Na versão
 # de verdade ele muda, e os pacotes de publish/extensoes vão para lancamento/extensoes no mesmo commit.
 [ -n "$TESTE" ] || python3 tools/catalogo.py --pacotes publish/extensoes
-python3 tools/catalogo.py --pacotes publish/extensoes --saida publish/complementos/catalogo.json
+python3 tools/catalogo.py --pacotes publish/extensoes --saida publish/complementos/catalogo.json ${COM:+--parcial}
+
+# com --com, o catálogo do instalador só diz o que dá para baixar; o de dentro do Utilo continua com todas, também as que só existem no PC
+[ -z "$COM" ] || CATALOGO=extensoes/catalogo.json
 
 ./shell/build.sh
-dotnet publish src/Utilo/Utilo.csproj -c Release -o publish -p:Catalogo="$PWD/publish/complementos/catalogo.json"
+dotnet publish src/Utilo/Utilo.csproj -c Release -o publish -p:Catalogo="$PWD/${CATALOGO:-publish/complementos/catalogo.json}"
 
 pkg=$(mktemp -d)
 cp -r package/Assets "$pkg/"
@@ -105,8 +112,8 @@ rm -rf "$pkg" publish/Utilo-unsigned.msix
 
 if [ -n "$TESTE" ]; then
   NAME=${NAME:-Utilo-Instalador-$VERSION-teste.exe}
-  ADDONS=-DWITH_ADDONS; [ -z "$LEVE" ] || ADDONS=
-  (cd installer && makensis -V2 -DVERSION="$VERSION" $ADDONS -DOUTNAME="$NAME" utilo.nsi)
+  ADDONS=-DWITH_ADDONS; [ -z "$LEVE" ] || ADDONS=${COM:+$ADDONS}
+  (cd installer && makensis -V2 -DVERSION="$VERSION" $ADDONS ${LEVE:+-DLEVE} -DOUTNAME="$NAME" utilo.nsi)
   echo "Pronto: installer/$NAME"
 else
   (cd installer && makensis -V2 -DVERSION="$VERSION" utilo.nsi)

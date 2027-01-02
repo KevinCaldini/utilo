@@ -239,7 +239,12 @@ Section "Utilo" SecMain
   SetOutPath "$INSTDIR"
   ; vídeos curtos que mostram cada função (abrem ao clicar no card)
   SetOutPath "$INSTDIR\videos"
+!ifdef LEVE
+  ; versão de teste para quem já tem o Utilo: o tutorial do Sound (12 MB) já está na pasta e continua lá
+  File /x "sound-tutorial.mp4" "videos\*.mp4"
+!else
   File "videos\*.mp4"
+!endif
   File "videos\*.jpg"
   SetOutPath "$INSTDIR"
 !ifdef WITH_ADDONS

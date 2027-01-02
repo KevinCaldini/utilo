@@ -121,6 +121,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo Gamepad | Controles de Xbox, PlayStation, Nintendo, 8BitDo e USB desenhados na tela, ao vivo: teste botões, analógicos, gatilhos e vibração, troque um botão por tecla, mouse ou mídia e tenha um perfil para cada controle. Sem driver. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Desligar PC | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
+| Ditado | Fale e o texto aparece na caixa em que você está escrevendo, em qualquer programa, sem internet e sem placa de vídeo. Um microfone no alto da tela mostra quando ele ouve. |
 | Teletexto | Escreva roteiros em pastas coloridas e leia num teleprompter embaixo da webcam, que não sai em gravações nem no compartilhamento de tela. Velocidade por linha e, se você quiser, o texto só anda enquanto você fala. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
@@ -173,7 +174,7 @@ O Utilo RGB conversa com o [OpenRGB](https://openrgb.org) (GPL 2.0) pela rede lo
 
 O Utilo Gamepad usa a lista de controles [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) (zlib). A licença está em [LICENCAS.txt](src/Addons/UtiloGamepad/LICENCAS.txt).
 
-O Ditado usa a [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), o modelo [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) da NVIDIA (CC BY 4.0), convertido para ONNX de 8 bits pelo projeto sherpa-onnx, e o detector de voz [Silero](https://github.com/snakers4/silero-vad) (MIT). Nada disso vai no instalador: o Utilo baixa quando a pessoa liga o Ditado.
+O Ditado usa a [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), o modelo [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) da NVIDIA (CC BY 4.0), convertido para ONNX de 8 bits pelo projeto sherpa-onnx, e o detector de voz [Silero](https://github.com/snakers4/silero-vad) (MIT). Nada disso vai no instalador: o Ditado baixa quando a pessoa clica em Baixar.
 
 O Utilo Synth usa o [MeltySynth](https://github.com/sinshu/meltysynth) (MIT), o [NAudio](https://github.com/naudio/NAudio) (MIT), as interfaces [VST3](https://github.com/steinbergmedia/vst3_pluginterfaces) da Steinberg (MIT) e um piano tirado do SoundFont FluidR3 (MIT) e os contornos da fonte musical [Bravura](https://github.com/steinbergmedia/bravura) (SIL OFL 1.1). Nenhum plugin vai junto: ele só abre os que a pessoa instalou. A lista está em [LICENCAS.txt](src/Addons/Synth/LICENCAS.txt).
 
