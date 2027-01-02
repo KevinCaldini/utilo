@@ -657,6 +657,44 @@
       "sha256": "3641ce503701b37583177b5bcff1647a106338e6489dc61038c45a7392b0cf67"
     },
     {
+      "id": "gamepad",
+      "assembly": "Utilo.Gamepad.dll",
+      "versao": "1.0.0",
+      "abre": true,
+      "titulo": "Utilo Gamepad",
+      "resumo": "Teste o controle na tela, troque o que cada botão faz e tenha um perfil para cada controle.",
+      "detalhes": "Ligue um controle de Xbox, PlayStation, Nintendo, 8BitDo ou outro USB e ele aparece desenhado na tela, com cada botão, analógico e gatilho se mexendo ao vivo. Clique num botão do desenho para trocar o que ele faz: uma tecla, um clique do mouse, uma tecla de mídia ou nada. Veja o desvio dos analógicos, ajuste a zona morta e a curva, confira a pressão dos gatilhos, teste a vibração e escolha a cor da luz nos controles que têm uma. Cada controle pode ter o próprio perfil, que entra sozinho ao conectar e continua valendo com a janela fechada. Sem controle por perto, o Modo Demonstração mostra tudo funcionando. Não instala driver: dentro dos jogos, o controle original continua sendo lido pelo jogo.",
+      "glyph": "M6.2,5.5 H13.8 A3.8,3.8 0 0 1 17.5,8.6 L18.4,13.4 A2,2 0 0 1 14.9,15 L13,12.8 H7 L5.1,15 A2,2 0 0 1 1.6,13.4 L2.5,8.6 A3.8,3.8 0 0 1 6.2,5.5 Z M6.8,7.6 V10.6 M5.3,9.1 H8.3 M12.6,10.1 H12.7 M14.2,8.4 H14.3",
+      "icone": [
+        [
+          "M6,4.4 H14 A4.4,4.4 0 0 1 18.3,7.9 L19.3,13.3 A2.75,2.75 0 0 1 14.5,15.6 L12.7,13.5 H7.3 L5.5,15.6 A2.75,2.75 0 0 1 0.7,13.3 L1.7,7.9 A4.4,4.4 0 0 1 6,4.4 Z",
+          "g"
+        ],
+        [
+          "M5.5,6.4 H6.9 A0.4,0.4 0 0 1 7.3,6.8 V7.9 H8.4 A0.4,0.4 0 0 1 8.8,8.3 V9.5 A0.4,0.4 0 0 1 8.4,9.9 H7.3 V11 A0.4,0.4 0 0 1 6.9,11.4 H5.5 A0.4,0.4 0 0 1 5.1,11 V9.9 H4 A0.4,0.4 0 0 1 3.6,9.5 V8.3 A0.4,0.4 0 0 1 4,7.9 H5.1 V6.8 A0.4,0.4 0 0 1 5.5,6.4 Z",
+          "w"
+        ],
+        [
+          "M12.85,7.1 A0.95,0.95 0 1 1 14.75,7.1 A0.95,0.95 0 1 1 12.85,7.1 Z",
+          "w"
+        ],
+        [
+          "M12.85,10.7 A0.95,0.95 0 1 1 14.75,10.7 A0.95,0.95 0 1 1 12.85,10.7 Z",
+          "w"
+        ],
+        [
+          "M11.05,8.9 A0.95,0.95 0 1 1 12.95,8.9 A0.95,0.95 0 1 1 11.05,8.9 Z",
+          "w"
+        ],
+        [
+          "M14.65,8.9 A0.95,0.95 0 1 1 16.55,8.9 A0.95,0.95 0 1 1 14.65,8.9 Z",
+          "w"
+        ]
+      ],
+      "cor": "#2E9E6B",
+      "categoria": "ferramentas"
+    },
+    {
       "id": "contagotas",
       "assembly": "Utilo.ContaGotas.dll",
       "versao": "1.0.7",
