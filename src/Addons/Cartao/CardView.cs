@@ -131,10 +131,10 @@ namespace Utilo.Addons.Cartao
                     row.ColumnDefinitions.Add(new ColumnDefinition());
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-                    left.Children.Add(Glyph(G.Calendar, C(0xD0D0D0), 13));
+                    left.Children.Add(new IconeDeAcao(Simbolo.Calendario) { FontSize = 12 });
                     left.Children.Add(new TextBlock { Text = DueDay(due), Margin = new Thickness(7, 0, 0, 1), FontSize = 12, Foreground = B(0xDADADA), VerticalAlignment = VerticalAlignment.Center });
                     left.Children.Add(new System.Windows.Shapes.Ellipse { Width = 3, Height = 3, Fill = B(0x7A7A7A), Margin = new Thickness(8, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-                    left.Children.Add(Glyph(G.Clock, C(0xD0D0D0), 13));
+                    left.Children.Add(new IconeDeAcao(Simbolo.Relogio) { FontSize = 12 });
                     left.Children.Add(new TextBlock { Text = due.ToString("HH:mm"), Margin = new Thickness(7, 0, 0, 1), FontSize = 12, Foreground = B(0xDADADA), VerticalAlignment = VerticalAlignment.Center });
                     var tag = new Border
                     {
@@ -146,7 +146,7 @@ namespace Utilo.Addons.Cartao
                     row.Children.Add(left); row.Children.Add(tag);
                     content.Children.Add(row);
                     if (late || due.Date == DateTime.Today)
-                        buttons.Children.Add(Pill(G.Check, Green, "Marcar como feito", () =>
+                        buttons.Children.Add(Pill(Simbolo.Feito, Green, "Marcar como feito", () =>
                         {
                             var n = NoteStream.Read(f.Path);
                             if (n != null) { n.Due = null; NoteStream.Write(f.Path, n); }
@@ -185,22 +185,22 @@ namespace Utilo.Addons.Cartao
                 if (o.Kind == OriginKind.Usb)
                 {
                     if (!string.IsNullOrEmpty(o.SourcePath) && (File.Exists(o.SourcePath) || Directory.Exists(o.SourcePath)))
-                        buttons.Children.Insert(0, Pill(G.Folder, C(0xD0D0D0), "Abrir a pasta original", () => { close(); Select(o.SourcePath); }));
+                        buttons.Children.Insert(0, Pill(Simbolo.PastaAberta, C(0xD0D0D0), "Abrir a pasta original", () => { close(); Select(o.SourcePath); }));
                 }
                 else if (!string.IsNullOrEmpty(o.OpenUrl))
                 {
                     var label = o.Kind == OriginKind.Mail ? "Abrir o e-mail" : o.Kind == OriginKind.WhatsApp ? "Abrir o WhatsApp" : "Abrir o site";
-                    buttons.Children.Insert(0, Pill(G.Open, C(0xD0D0D0), label, () => { close(); OpenUrl(o.OpenUrl); }));
+                    buttons.Children.Insert(0, Pill(Simbolo.Abrir, C(0xD0D0D0), label, () => { close(); OpenUrl(o.OpenUrl); }));
                 }
             }
 
             // ---- botões ----
             if (notesOn)
-                buttons.Children.Add(Pill(f.Note != null ? G.Pen : G.Note, C(0xD0D0D0), f.Note != null ? "Editar nota" : "Adicionar nota", () => { close(); EditNote(f.Path); }));
+                buttons.Children.Add(Pill(f.Note != null ? Simbolo.Lapis : Simbolo.Nota, C(0xD0D0D0), f.Note != null ? "Editar nota" : "Adicionar nota", () => { close(); EditNote(f.Path); }));
             if (o != null && !string.IsNullOrEmpty(o.CopyUrl))
             {
                 Button copy = null;
-                copy = Pill(G.Copy, C(0xD0D0D0), "Copiar link", () =>
+                copy = Pill(Simbolo.Copiar, C(0xD0D0D0), "Copiar link", () =>
                 {
                     try { Clipboard.SetText(o.CopyUrl); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
                     if (((StackPanel)copy.Content).Children[1] is TextBlock t) t.Text = "Copiado";
@@ -248,7 +248,7 @@ namespace Utilo.Addons.Cartao
         static Button Pill(string glyph, Color c, string text, Action click)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            sp.Children.Add(Glyph(glyph, c, 13));
+            sp.Children.Add(new IconeDeAcao(glyph) { FontSize = 12, Foreground = new SolidColorBrush(c) });
             sp.Children.Add(new TextBlock { Text = text, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             var b = new Button { Content = sp, Margin = new Thickness(0, 0, 6, 6), Height = 28 };
             b.SetResourceReference(FrameworkElement.StyleProperty, "Pill");

@@ -105,6 +105,8 @@ um interruptor: a pessoa muda sem querer algo que só foi ler.
 - Na linha de opção, quem recebe o clique é só o `CheckBox` da chave (36 a 40 px por 18 a 20): nada de `MouseLeftButtonUp` na linha, `Label` com `Target`, texto dentro do `Content` da chave, nem mãozinha ou
   hover na linha. O "i" de explicação continua sendo dele mesmo.
 - Chave com ícone e texto no mesmo modelo (`ChaveDeModo`, o "Modo avançado"): fundo, ícone e texto com `IsHitTestVisible="False"`; só o desenho da chave reage, e o hover aparece só nela.
+- **Uma exceção, pedida pelo Kevin: Atalhos do menu rápido** (`QuickMenuOrder.cs`, nas Configurações). A linha inteira clareia com o mouse (150 ms) e tem a mãozinha antes das setas, porque ali se muda a ordem. O clique na linha
+  continua sem fazer nada, e só a chave liga e desliga. Mãozinha e setas passam pelo mesmo `Mover`; arrastando, a vaga azul mostra onde a linha cai, as vizinhas abrem espaço e a página rola perto da beirada.
 - Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB, Synth e Gamepad), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
 - **Não é interruptor** e continua valendo na linha toda: item de lista para escolher ou marcar (`LinhaMarcar`), aba, botão e linha que abre outra tela. Nesta, a chave dentro da linha não abre a tela, e a linha não mexe na chave.
 - Tela nova ou mexida: clique no texto, no espaço vazio e no cartão, e confira que nada muda; depois clique na chave.
@@ -142,6 +144,12 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
 
 - **No cabeçalho:** margem `Tokens.Cabecalho` (`14,14,10,10`); o último botão leva `Tokens.BotaoDaPonta`, e o fundo do hover dele termina na linha dos cartões, a 8 px da borda. A engrenagem é sempre
   `Aparencia.Icone` ou `PainelComConfiguracoes.Engrenagem`, que não recebem tamanho.
+- **Um desenho só** (`Simbolo` e `IconeDeAcao`, em `Tokens.cs`): todo ícone genérico sai de uma constante de `Simbolo` (o glifo da Segoe Fluent Icons) desenhada por `IconeDeAcao`, também no XAML:
+  `<u:IconeDeAcao Text="{x:Static u:Simbolo.Engrenagem}"/>`. **Nunca** um `Path` desenhado à mão, nem o código do glifo escrito na tela. A engrenagem é uma: a de **6 dentes**, a mesma do Windows. Fixar é `Fixar` solto e `Fixado`
+  (cheio, azul) preso; Buscar, Voltar, Lixeira, Lápis, Recarregar, Desfazer, Copiar e Abrir seguem o mesmo caminho. Só a engrenagem do Microfone é vetor (`MicIcon`), também de 6 dentes, porque imita o ícone cheio da barra.
+- **Uma cor só:** parado `#D0D0D0` (`Simbolo.Cor`), com o mouse `#FFFFFF` (`Simbolo.CorNoMouse`), em 150 ms. O `IconeDeAcao` herda a cor do botão: não escreva outra. A lixeira é a exceção, igual em todo lugar: fica vermelha com o
+  mouse (`#FF99A4` sobre `#26FF99A4`), pelos estilos `DeleteButton`, `TrashAction` (só aparece com o mouse na linha) e `BotaoPerigo` (janelas grandes).
+- **O padrão do `IconeDeAcao` vem de um estilo**, nunca do construtor: valor escrito no construtor vence o que um `ControlTemplate` ou `DataTemplate` pede, e a lupa da pesquisa ia parar no meio da caixa.
 - **Ficam de fora:** Minimizar e Fechar da janela (10, o do Windows), o ícone de Loja do cabeçalho (18), o ícone grande de tela vazia e o que é desenho, não ação.
 
 ## Cantos de 8 px (obrigatório)
@@ -1022,6 +1030,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 - **Cada seção é uma vitrine**, nunca a grade de cards pequenos: 420 px de altura, texto à esquerda e vídeo à direita, da metade do cartão até perto da borda. **Recomendados** tem 504 px, o vídeo à
   esquerda e **mais da metade** da largura para ele (até 62 %). O app anterior e o próximo espiam 26 px, **um de cada lado**, e só esses três existem na tela.
+- **Títulos:** 12 px até a vitrine, em todas as seções (`EmbaixoDoTitulo`), também em **Recomendados**. Só o dele fica no centro da vitrine, junto com o ícone; os outros, à esquerda.
 - **Vídeo com cantos de 24 px** (`RaioDoVideo`, também no ampliado): é a única exceção ao raio 8. Com o mouse em cima, **nunca um contorno branco**: só um contorno preto fino e macio (quatro riscos de 1 px cada
   vez mais fracos, sem `Effect`), que aparece em 150 ms e some ao sair.
 - **Sem setas** (o Kevin tirou). Troca pelo clique em quem espia, pelas bolinhas e **sozinha** a cada 10 s, só na vitrine ativa; com o mouse em cima, espera. Bolinhas e botões ficam rente à borda de baixo.

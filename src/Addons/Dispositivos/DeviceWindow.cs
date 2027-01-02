@@ -900,12 +900,12 @@ button{{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 18px;
             double cy = Layout.PadTop + L.Dh + 12 + 17;
             double cx = L.WinW / 2;
             double k = Math.Min(42, (L.WinW - 36) / 3);
-            Round(p, cx - k * 1.5, cy, "\uE72C", "Recarregar", null, () => Recarregar(), out _refreshGlyph);
+            Round(p, cx - k * 1.5, cy, Simbolo.Recarregar, "Recarregar", null, () => Recarregar(), out _refreshGlyph);
             SpinRefresh();
             if (M.Fixo) Round(p, cx - k / 2, cy, "\uE72E", "Fixo na tela", null, null, out _, muted: true);
             else Round(p, cx - k / 2, cy, "\uE7C2", "Mover", StartMove, null, out _, cursor: Cursors.SizeAll);
-            Round(p, cx + k / 2, cy, "\uE921", "Minimizar", null, Esconder, out _);
-            Round(p, cx + k * 1.5, cy, "\uE713", "Configurações", null, ToggleFlyout, out _);
+            Round(p, cx + k / 2, cy, Simbolo.Minimizar, "Minimizar", null, Esconder, out _);
+            Round(p, cx + k * 1.5, cy, Simbolo.Engrenagem, "Configurações", null, ToggleFlyout, out _);
         }
 
         void Round(Pal p, double cx, double cy, string glyph, string tip, Action press, Action click, out TextBlock glyphBlock, bool muted = false, Cursor cursor = null)

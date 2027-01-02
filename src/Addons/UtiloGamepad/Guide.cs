@@ -17,7 +17,7 @@ namespace Utilo.Addons.Gamepad
         public Guide(Action voltar)
         {
             CornerRadius = new CornerRadius(0, 0, 8, 8); Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida);
-            var topo = Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar, 13), "Voltar", voltar), new TextBlock { Text = "Como usar o Utilo Gamepad", FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+            var topo = Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar), "Voltar", voltar), new TextBlock { Text = "Como usar o Utilo Gamepad", FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
             topo.Margin = new Thickness(Tokens.Respiro, Tokens.Respiro, Tokens.Respiro, 0); topo.MinHeight = 32;
             // a margem de cada cartão dá metade do vão, e a da página completa os 8 px da beirada
             const double meio = Tokens.Respiro / 2;

@@ -36,9 +36,9 @@ namespace Utilo.Addons.DesligarPC
             _raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _raiz.RowDefinitions.Add(new RowDefinition());
             var topo = Peca.Colunas("Auto", "*", "Auto"); topo.Margin = Tokens.Cabecalho; topo.MinHeight = 28;
             _icone = PanelWindow.IconeDaLoja(); topo.Children.Add(_icone);
-            _voltar = Peca.BotaoDeIcone("\uE72B", Tokens.Icone, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
+            _voltar = Peca.BotaoDeIcone(Simbolo.Voltar, Tokens.Icone, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
             _titulo = new TextBlock { Margin = new Thickness(12, 0, 8, 1) }; _titulo.SetResourceReference(StyleProperty, "PageTitle"); topo.Children.Add(Peca.Na(_titulo, 1));
-            _engrenagem = Peca.BotaoDeIcone("\uE713", Tokens.Icone, "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(), 1); });
+            _engrenagem = Peca.BotaoDeIcone(Simbolo.Engrenagem, Tokens.Icone, "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(), 1); });
             _engrenagem.Margin = Tokens.BotaoDaPonta; topo.Children.Add(Peca.Na(_engrenagem, 2));
             _raiz.Children.Add(topo); Grid.SetRow(_paginas, 1); _raiz.Children.Add(_paginas);
             Content = _raiz;

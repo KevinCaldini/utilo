@@ -40,7 +40,7 @@ namespace Utilo.Addons.Synth
             // ---- o nome da lista e, na mesma linha, de onde ela vem ----
             _arquivo = Peca.Botao("BotaoLargo", "Abrir SoundFont", null, AbrirSf); _arquivo.Height = PluginWindowButton.Lado;
             _plugins = Caixa(null, ListarPlugins);
-            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado; _outraVez.Margin = new Thickness(Vao, 0, 0, 0);
+            _outraVez = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar), "Procurar plugins de novo", () => Procurar(true)); _outraVez.Width = _outraVez.Height = PluginWindowButton.Lado; _outraVez.Margin = new Thickness(Vao, 0, 0, 0);
             _tela = new PluginWindowButton(() => { if (DaTela is { } t) V.TelaDoPlugin(t.Id, !t.JanelaAberta); }) { Margin = new Thickness(Vao, 0, 0, 0) };
             var nome = Rotulo("Som", "Marque um ou mais sons: todos tocam juntos, com a mesma tecla. No Splice INSTRUMENT aparecem os que já estão baixados neste PC; para baixar outros, abra a tela do plugin.", 0); nome.Margin = new Thickness(0);
             var linha = Kit.Colunas("Auto", "*", "Auto", "Auto"); linha.MinHeight = PluginWindowButton.Lado; linha.Margin = new Thickness(0, Assunto, 0, Junto);
@@ -374,10 +374,10 @@ namespace Utilo.Addons.Synth
                 De = de; Focusable = false; Kit.Estilo(this, "LinhaGravacao");
                 _nome = new TextBlock { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
                 _sub = Kit.Estilo(new TextBlock { Margin = new Thickness(0, 1, 0, 0) }, "Aviso");
-                _editar = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Lapis, 13), "Editar este som", _ => edita());
+                _editar = Kit.Chave("ChaveIcone", Kit.Glifo(Icone.Lapis), "Editar este som", _ => edita());
                 _mudo = Kit.Chave("ChaveMudo", null, null, cala);
                 _editar.Margin = new Thickness(Vao, 0, Vao, 0);
-                _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar, 13), "Tentar de novo", tenta); _outra.Margin = new Thickness(0, 0, Vao, 0);
+                _outra = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Recarregar), "Tentar de novo", tenta); _outra.Margin = new Thickness(0, 0, Vao, 0);
                 // a barra azul fica por cima da beirada da linha, sem empurrar o texto
                 _marca = Cores.Pintar(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-Dentro, 0, 0, 0) }, BackgroundProperty, Tokens.Acento);
                 _problema = Kit.Dica(Kit.Estilo(new TextBlock { Text = Icone.Info, FontFamily = Icone.Fonte, FontSize = 15, Tag = "atencao", Background = System.Windows.Media.Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0) }, "Aviso"),
@@ -385,7 +385,7 @@ namespace Utilo.Addons.Synth
                     "Abra a tela do Splice INSTRUMENT.", "Desinstale a extensão ou biblioteca afetada.", "Baixe e instale novamente.", "Clique em recarregar, ao lado da lista de plugins, aqui no Utilo Synth.");
                 var g = Kit.Colunas("*", "Auto", "Auto", "Auto", "Auto", "Auto"); g.MinHeight = 30;
                 g.Children.Add(_textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Junto, 0), Children = { _nome, _sub } });
-                g.Children.Add(Kit.Em(_problema, 1)); g.Children.Add(Kit.Em(_outra, 2)); g.Children.Add(Kit.Em(_mudo, 3)); g.Children.Add(Kit.Em(_editar, 4)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Tirar este som", tira), 5));
+                g.Children.Add(Kit.Em(_problema, 1)); g.Children.Add(Kit.Em(_outra, 2)); g.Children.Add(Kit.Em(_mudo, 3)); g.Children.Add(Kit.Em(_editar, 4)); g.Children.Add(Kit.Em(Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Tirar este som", tira), 5));
                 g.Children.Add(_marca);
                 Content = g;
             }

@@ -32,7 +32,8 @@ namespace Utilo
             var featured = Recomendados.Select(id => all.FirstOrDefault(a => a.Id == id)).Where(a => a != null).ToList();
             if (featured.Count < 3) featured.AddRange(all.Where(a => a.Featured && !featured.Contains(a)));
             if (featured.Count < 3) featured.AddRange(all.Where(a => !featured.Contains(a)).Take(3 - featured.Count));
-            var recTitle = IconTitle("\uE8E1", "#4CC2FF", "Recomendados"); recTitle.Margin = new Thickness(2, 0, 0, 6);
+            // o único título no centro da vitrine, com o ícone dele; embaixo, o mesmo espaço dos outros
+            var recTitle = IconTitle("\uE8E1", "#4CC2FF", "Recomendados"); recTitle.Margin = new Thickness(0, 0, 0, EmbaixoDoTitulo); recTitle.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(recTitle);
             sp.Children.Add(new Vitrine(this, "recomendados", featured, CardPequeno * 3, videoEsquerda: true));
 
@@ -63,6 +64,8 @@ namespace Utilo
 
         /// <summary>A altura do card pequeno que a Loja tinha: as vitrines medem 2,5 dele, e Recomendados 3.</summary>
         const double CardPequeno = 168;
+        /// <summary>Do título de uma seção até a vitrine dela, igual em todas, também em Recomendados.</summary>
+        const double EmbaixoDoTitulo = 12;
         /// <summary>O canto dos vídeos da Loja, na vitrine e ampliados: o Kevin quis 24, e não os 8 do resto.</summary>
         const double RaioDoVideo = 24;
 
@@ -79,7 +82,7 @@ namespace Utilo
         /// <summary>Título de seção com ícone colorido à esquerda, centrado na altura do texto.</summary>
         static FrameworkElement IconTitle(string glyph, string cor, string text)
         {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 26, 0, 12) };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 26, 0, EmbaixoDoTitulo) };
             var ic = Ui.Icon(glyph, 18, cor);
             ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 2, 12, 0);
             sp.Children.Add(ic);
@@ -90,7 +93,7 @@ namespace Utilo
 
         static TextBlock StoreTitle(string text) => new()
         {
-            Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.B("#F2F2F2"), Margin = new Thickness(2, 26, 0, 12)
+            Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.B("#F2F2F2"), Margin = new Thickness(2, 26, 0, EmbaixoDoTitulo)
         };
 
         /// <summary>
@@ -186,9 +189,9 @@ namespace Utilo
                     b.Click += async (_, e) => { e.Handled = true; await UpdateOne(a, b, null); };
                 }
                 else if (SoConfiguracoes(a))
-                    b = Ui.Button("Configurações", "\uE713", null, (_, e) => { e.Handled = true; CloseExpand(true); OpenConfig(a); });
+                    b = Ui.Button("Configurações", Simbolo.Engrenagem, null, (_, e) => { e.Handled = true; CloseExpand(true); OpenConfig(a); });
                 else
-                    b = Ui.Button("Abrir", "", null, (_, e) => { e.Handled = true; Launch(a); });
+                    b = Ui.Button("Abrir", Simbolo.Abrir, null, (_, e) => { e.Handled = true; Launch(a); });
                 b.Padding = new Thickness(18, 0, 18, 0); b.MinWidth = 120;
                 sp.Children.Add(b);
             }
@@ -214,7 +217,7 @@ namespace Utilo
             var poster = Poster(a, 64);
             videoGrid.Children.Add(poster);
             var v = Video(a, videoGrid);
-            var close = Ui.IconButton("", "Fechar", (_, __) => CloseExpand(false), 12);
+            var close = Ui.IconButton(Simbolo.FecharJanela, "Fechar", (_, __) => CloseExpand(false), 10);
             close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new Thickness(0, 14, 14, 0);
             close.Background = Ui.B("#99202020");
             videoGrid.Children.Add(close);

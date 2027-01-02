@@ -17,7 +17,7 @@ namespace Utilo.Addons.Synth
             CornerRadius = new CornerRadius(0, 0, 8, 8);
             Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida);
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(Tokens.Respiro, Tokens.Respiro, Tokens.Respiro, 0); topo.MinHeight = 32;
-            topo.Children.Add(Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar, 13), "Voltar", voltar),
+            topo.Children.Add(Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar), "Voltar", voltar),
                 new TextBlock { Text = titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center }));
             if (acao != null) topo.Children.Add(Kit.Em(acao, 1));
 

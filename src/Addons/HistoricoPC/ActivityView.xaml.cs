@@ -291,8 +291,7 @@ namespace Utilo.Addons.HistoricoPC
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 g.Children.Add(new TextBlock { Text = ActVM.Place(f), ToolTip = f, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
                 var x = new Button { Style = (Style)FindResource("IconButton"), Width = 24, Height = 24, ToolTip = "Tirar" };
-                x.Content = new System.Windows.Shapes.Path { Width = 8, Height = 8, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
-                    Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)) };
+                x.Content = new IconeDeAcao(Simbolo.Tirar);
                 x.Click += (s, e) => { Entry.Settings.OcrFolders.Remove(f); Entry.Settings.Save(); FillOcrFolders(); };
                 Grid.SetColumn(x, 1);
                 g.Children.Add(x);
@@ -529,8 +528,7 @@ namespace Utilo.Addons.HistoricoPC
             foreach (var name in list.ToList())
             {
                 var x = new Button { Style = (Style)FindResource("IconButton"), Width = 18, Height = 18, Margin = new Thickness(6, 0, -4, 0), ToolTip = "Tirar" };
-                x.Content = new System.Windows.Shapes.Path { Width = 8, Height = 8, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
-                    Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)) };
+                x.Content = new IconeDeAcao(Simbolo.Tirar);
                 x.Click += (s, e) => { Entry.Settings.IgnoredFolders.Remove(name); Entry.ApplySettings(true); FillIgnored(); };
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
                 sp.Children.Add(new TextBlock { Text = name, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });

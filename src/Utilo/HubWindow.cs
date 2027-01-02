@@ -71,10 +71,10 @@ namespace Utilo
             var bar = new DockPanel { LastChildFill = true };
             var caps = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(caps, Dock.Right);
-            caps.Children.Add(Caption("\uE921", (_, __) => WindowState = WindowState.Minimized));
+            caps.Children.Add(Caption(Simbolo.Minimizar, (_, __) => WindowState = WindowState.Minimized));
             _maxBtn = Caption("\uE922", (_, __) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
             caps.Children.Add(_maxBtn);
-            var close = Caption("\uE8BB", (_, __) => HideHub());
+            var close = Caption(Simbolo.FecharJanela, (_, __) => HideHub());
             close.Tag = "close";
             caps.Children.Add(close);
             bar.Children.Add(caps);
@@ -315,7 +315,7 @@ namespace Utilo
             }
 
             _navBottom.Children.Clear();
-            _navBottom.Children.Add(NavPage("\uE713", "Configurações", "config"));
+            _navBottom.Children.Add(NavPage(Simbolo.Engrenagem, "Configurações", "config"));
             _navBottom.Children.Add(NavPage("\uE946", "Sobre", "sobre"));
         }
 
@@ -529,7 +529,7 @@ namespace Utilo
             sp.Children.Add(new TextBlock { Text = a.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap });
             if (!string.IsNullOrEmpty(sub)) { var m = Ui.Muted(sub); m.Margin = new Thickness(0, 3, 0, 0); sp.Children.Add(m); }
             Grid.SetColumn(sp, 1); g.Children.Add(sp);
-            var x = Ui.IconButton("\uE8BB", "Fechar", (_, __) => ClosePanel(), 11);
+            var x = Ui.IconButton(Simbolo.FecharJanela, "Fechar", (_, __) => ClosePanel(), 10);
             x.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumn(x, 2); g.Children.Add(x);
             return g;

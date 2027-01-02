@@ -57,7 +57,7 @@ namespace Utilo.Addons.Animacoes
                     Id = "lixeira", Nome = "Mover para a lixeira", Ligar = "Animar ao mover para a lixeira",
                     Ligado = () => c.Trash, Definir = on => { c.Trash = on; Settings.Touch(); },
                     Atual = () => c.TrashPreset, Escolher = id => { c.TrashPreset = id; Settings.Touch(); },
-                    Presets = new[] { new Preset("gravidade", "Lixeira com gravidade", () => Glyph("\uE74D", 15, "#4CC2FF")), new Preset("buraconegro", "Buraco negro", HoleIcon) },
+                    Presets = new[] { new Preset("gravidade", "Lixeira com gravidade", () => Glyph(Simbolo.Lixeira, 15, "#4CC2FF")), new Preset("buraconegro", "Buraco negro", HoleIcon) },
                     Testar = TestTrash, Mais = MaisLixeira,
                 },
                 new Gatilho
@@ -100,7 +100,7 @@ namespace Utilo.Addons.Animacoes
             head.ColumnDefinitions.Add(new ColumnDefinition());
             _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
-            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", Tokens.Icone, null) };
+            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph(Simbolo.Voltar, Tokens.Icone, null) };
             _back.SetResourceReference(StyleProperty, "IconButton");
             _back.Click += (_, __) => GoBack();
             head.Children.Add(_back);

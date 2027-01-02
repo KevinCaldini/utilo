@@ -618,7 +618,7 @@ namespace Utilo
             return b;
         }
 
-        public static Button IconButton(string glyph, string tip, RoutedEventHandler click, double size = 15)
+        public static Button IconButton(string glyph, string tip, RoutedEventHandler click, double size = Utilo.Addons.Tokens.Icone)
         {
             var b = new Button { Content = Icon(glyph, size), Style = Res<Style>("HubIconBtn"), ToolTip = tip };
             if (click != null) b.Click += click;

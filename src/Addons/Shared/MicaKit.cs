@@ -45,8 +45,8 @@ namespace Utilo.Addons
             _root.RowDefinitions.Add(new RowDefinition());
             var caps = Botoes;
             DockPanel.SetDock(caps, Dock.Right);
-            if (minimize) caps.Children.Add(Caption("", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
-            var close = Caption("", "Fechar", (_, __) => Close());
+            if (minimize) caps.Children.Add(Caption(Simbolo.Minimizar, "Minimizar", (_, __) => WindowState = WindowState.Minimized));
+            var close = Caption(Simbolo.FecharJanela, "Fechar", (_, __) => Close());
             close.Tag = "close";
             caps.Children.Add(close);
             Bar.Children.Add(caps);
@@ -68,7 +68,7 @@ namespace Utilo.Addons
 
         protected Button Caption(string glyph, string tip, RoutedEventHandler click)
         {
-            var b = new Button { Width = 46, Focusable = false, Content = U.Icon(glyph, 10, "#E0E0E0"), ToolTip = tip, Template = U.CaptionTemplate() };
+            var b = new Button { Width = 46, Focusable = false, Content = U.Icon(glyph, 10, Simbolo.Cor), ToolTip = tip, Template = U.CaptionTemplate() };
             WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             b.Click += click;
             return b;

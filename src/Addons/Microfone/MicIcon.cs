@@ -8,7 +8,8 @@ namespace Utilo.Addons.Microfone
     /// <summary>Ícone do microfone preenchido com uma engrenagenzinha no canto de baixo à direita.</summary>
     static class MicIcon
     {
-        const string GearData = "M16.20,7.74 L18.38,8.07 L18.38,11.93 L16.20,12.26 L15.98,12.79 L17.29,14.56 L14.56,17.29 L12.79,15.98 L12.26,16.20 L11.93,18.38 L8.07,18.38 L7.74,16.20 L7.21,15.98 L5.44,17.29 L2.71,14.56 L4.02,12.79 L3.80,12.26 L1.62,11.93 L1.62,8.07 L3.80,7.74 L4.02,7.21 L2.71,5.44 L5.44,2.71 L7.21,4.02 L7.74,3.80 L8.07,1.62 L11.93,1.62 L12.26,3.80 L12.79,4.02 L14.56,2.71 L17.29,5.44 L15.98,7.21 Z M12.6,10 A2.6,2.6 0 1 1 7.4,10 A2.6,2.6 0 1 1 12.6,10 Z";
+        /// <summary>A engrenagem de 6 dentes do Windows 11 (Fluent UI System Icons, da Microsoft, licença MIT), cheia: a de traço some neste tamanho.</summary>
+        const string GearData = "M2.27 6.15q.4-1.21 1.26-2.17.17-.16.38-.1l1.36.49a.7.7 0 0 0 .94-.54l.26-1.41a.4.4 0 0 1 .27-.29 6 6 0 0 1 2.52 0q.23.06.27.28l.26 1.42a.7.7 0 0 0 .94.54l1.36-.49a.4.4 0 0 1 .38.1q.86.96 1.26 2.17.06.23-.1.38l-1.1.93a.7.7 0 0 0 0 1.08l1.1.93q.16.16.1.38-.4 1.21-1.26 2.17-.17.16-.38.1l-1.36-.49a.7.7 0 0 0-.94.54l-.26 1.41a.4.4 0 0 1-.27.29 6 6 0 0 1-2.52 0 .4.4 0 0 1-.27-.29l-.26-1.41a.7.7 0 0 0-.94-.54l-1.36.49a.4.4 0 0 1-.38-.1q-.86-.96-1.26-2.17a.4.4 0 0 1 .1-.38l1.1-.93a.7.7 0 0 0 0-1.08l-1.1-.93a.4.4 0 0 1-.1-.38M6.25 8a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 0 0-3.5 0";
 
         /// <summary>Desenho num quadrado de 16x16 (DIP).</summary>
         public static Drawing Build(Color color, bool muted)
@@ -30,7 +31,7 @@ namespace Utilo.Addons.Microfone
 
             // engrenagem no canto, com um respiro em volta
             var gear = Geometry.Parse(GearData).Clone();
-            gear.Transform = new MatrixTransform(0.4, 0, 0, 0.4, 12.3 - 4.0, 12.3 - 4.0);
+            gear.Transform = new MatrixTransform(0.5, 0, 0, 0.5, 12.3 - 4.0, 12.3 - 4.0);
             var hole = new EllipseGeometry(new Point(12.3, 12.3), 4.9, 4.9);
             mic = Geometry.Combine(mic, hole, GeometryCombineMode.Exclude, null);
 

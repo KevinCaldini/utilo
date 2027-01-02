@@ -849,10 +849,10 @@ namespace Utilo
                 {
                     Utilo.Addons.TrayMenu.Show(new[]
                     {
-                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE8A7", Text = "Abrir o Utilo", Act = () => ShowHub(null) },
-                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE713", Text = "Configurações", Act = () => ShowHub("config") },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = Simbolo.Abrir, Text = "Abrir o Utilo", Act = () => ShowHub(null) },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = Simbolo.Engrenagem, Text = "Configurações", Act = () => ShowHub("config") },
                         Utilo.Addons.TrayMenu.Item.Sep(),
-                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE711", Text = "Sair do Utilo", Act = ExitApp },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = Simbolo.Tirar, Text = "Sair do Utilo", Act = ExitApp },
                     });
                 }
             }));

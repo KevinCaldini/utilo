@@ -43,7 +43,7 @@ namespace Utilo.Addons.Cursores
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
-            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", Tokens.Icone) };
+            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph(Simbolo.Voltar, Tokens.Icone) };
             _back.SetResourceReference(StyleProperty, "IconButton");
             _back.Click += (_, __) => GoBack();
             head.Children.Add(_back);
@@ -162,7 +162,7 @@ namespace Utilo.Addons.Cursores
             _page.Children.Add(Section("Favoritas"));
             _page.Children.Add(Card(Favorites()));
 
-            var reset = Pill("Voltar aos cursores do Windows", "\uE7A7", "Pill");
+            var reset = Pill("Voltar aos cursores do Windows", Simbolo.Desfazer, "Pill");
             reset.HorizontalAlignment = HorizontalAlignment.Left; reset.Margin = new Thickness(0, 8, 0, 0);
             reset.Click += (_, __) => { Entry.SetEnabled(false); Fill(); };
             _page.Children.Add(reset);
@@ -241,7 +241,7 @@ namespace Utilo.Addons.Cursores
                         Width = 30, Height = 30, Contorno = Bordas.Tracejada, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 2.5, 2.5 },
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     });
-                    grid.Children.Add(Glyph("\uE710", 11));
+                    grid.Children.Add(Glyph(Simbolo.Mais, 11));
                     grid.MouseLeftButtonUp += (_, __) =>
                     {
                         var p = Entry.CurrentPalette();
@@ -262,7 +262,7 @@ namespace Utilo.Addons.Cursores
                     var x = new Border
                     {
                         Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Hex("#3A3F47"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
-                        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, Child = Glyph("\uE711", 7),
+                        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, Child = Glyph(Simbolo.Tirar, 7),
                     };
                     x.MouseLeftButtonUp += (_, e) => { e.Handled = true; c.Favorites[slot] = null; Changed(); };
                     grid.Children.Add(x);

@@ -78,7 +78,7 @@ namespace Utilo.Addons.Teletexto
 
             var cab = Peca.Colunas("*", "Auto"); cab.MinHeight = 24;
             _titulo = Peca.Texto(""); _titulo.FontWeight = FontWeights.SemiBold; cab.Children.Add(_titulo);
-            var fechar = Peca.BotaoDeIcone("\uE8BB", 9, "Fechar", () => Fechar?.Invoke()); fechar.Width = fechar.Height = 24; fechar.Margin = new Thickness(8, 0, -6, 0); cab.Children.Add(Peca.Na(fechar, 1));
+            var fechar = Peca.BotaoDeIcone(Simbolo.FecharJanela, 9, "Fechar", () => Fechar?.Invoke()); fechar.Width = fechar.Height = 24; fechar.Margin = new Thickness(8, 0, -6, 0); cab.Children.Add(Peca.Na(fechar, 1));
             _partes.Children.Add(cab);
 
             // ---- velocidade ----
@@ -116,7 +116,7 @@ namespace Utilo.Addons.Teletexto
         Border Bolinha(string cor, string nome)
         {
             FrameworkElement dentro = cor == null
-                ? new Grid { Children = { new Ellipse { StrokeThickness = 1, Contorno = Bordas.Controle }, PecasDoPainel.Glifo("\uE711", 8, Peca.Cor("#C8C8C8")) } }
+                ? new Grid { Children = { new Ellipse { StrokeThickness = 1, Contorno = Bordas.Controle }, PecasDoPainel.Glifo(Simbolo.Tirar, 8, Peca.Cor("#C8C8C8")) } }
                 : new Ellipse { Fill = Peca.Fixa(Paleta.De(cor)) };
             var anel = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(2), Padding = new Thickness(2), Child = dentro, ToolTip = nome };
             System.Windows.Automation.AutomationProperties.SetName(anel, nome);

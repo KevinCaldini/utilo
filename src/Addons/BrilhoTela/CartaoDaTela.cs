@@ -51,7 +51,7 @@ namespace Utilo.Addons.BrilhoTela
             _brilho = new LinhaDeRegua(sol, v => { Central.Brilho(_t, v); _desenho.Brilho(v); }, () => _t.BrilhoPadrao);
             linha.Children.Add(Peca.Campo(_brilho));
             var g = Peca.Colunas("*", "Auto"); g.Margin = new Thickness(10, 0, 10, 0);
-            g.Children.Add(_temperatura); g.Children.Add(Peca.Na(Peca.Glifo("\uE70D", 10, Tema.Fraco), 1));
+            g.Children.Add(_temperatura); g.Children.Add(Peca.Na(Peca.Glifo(Simbolo.Baixo, 10, Tema.Fraco), 1));
             var campo = new Botao(g, () => _lista.Abrir()) { Height = 36 };
             _lista = new ListaCurta(campo, () => Temperatura.Todas.Select(x => (x.Nome, CorDe(x), x.Id == _t.Config.Temperatura, (Action)(() => Central.PorTemperatura(_t, x.Id)))));
             linha.Children.Add(Peca.Na(campo, 2));

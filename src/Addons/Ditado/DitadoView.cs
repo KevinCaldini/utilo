@@ -74,7 +74,7 @@ namespace Utilo.Addons.Ditado
             else if (DitadoModelo.Instalado)
             {
                 diz.Text = DitadoModelo.Peso + " no disco";
-                direita.Children.Add(PecasDoPainel.Botao("Apagar", "\uE74D", DitadoModelo.Apagar));
+                direita.Children.Add(PecasDoPainel.Botao("Apagar", Simbolo.Lixeira, DitadoModelo.Apagar));
             }
             else
             {
@@ -113,7 +113,7 @@ namespace Utilo.Addons.Ditado
         static (Button Botao, TextBlock Nome) BotaoDeLista(string agora)
         {
             var nome = new TextBlock { Text = agora, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var seta = PecasDoPainel.Glifo("\uE70D", 10); seta.Margin = new Thickness(10, 1, 0, 0);
+            var seta = PecasDoPainel.Glifo(Simbolo.Baixo, 10); seta.Margin = new Thickness(10, 1, 0, 0);
             DockPanel.SetDock(seta, Dock.Right);
             // largura fixa: a lista abre embaixo sem passar da janela, seja qual for a opção escolhida
             var b = new Button { Content = new DockPanel { Width = 250, Children = { seta, nome } } };

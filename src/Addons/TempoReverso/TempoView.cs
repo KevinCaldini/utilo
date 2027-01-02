@@ -174,8 +174,8 @@ namespace Utilo.Addons.TempoReverso
                 "notificacao" => ("", "#C792EA", e.App ?? "Notificação"),
                 "renomeado" => ("", "#5ED47A", "Renomeado · era " + e.Body),
                 "movido" => ("", "#FFB04C", "Movido para " + System.IO.Path.GetFileName(e.App ?? "")),
-                "excluido" => ("", "#FF6B6B", "Excluído de " + System.IO.Path.GetFileName(e.App ?? "")),
-                _ => ("", "#4CC2FF", "")
+                "excluido" => (Simbolo.Lixeira, "#FF6B6B", "Excluído de " + System.IO.Path.GetFileName(e.App ?? "")),
+                _ => (Simbolo.Desfazer, "#4CC2FF", "")
             };
             var col = (Color)ColorConverter.ConvertFromString(color);
             UIElement icon = null;

@@ -29,7 +29,7 @@ namespace Utilo.Addons.Teletexto
             {
                 bool pastas = l.Tela == Tela.Pastas, dois = l.Tela == Tela.Inicio;
                 var acoes = Peca.Colunas(dois ? new[] { "*", "8", "*" } : new[] { "*" }); acoes.Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro);
-                if (!pastas) acoes.Children.Add(Botao("Novo roteiro", "\uE710", "AccentPill", () => _v.Novo(l.Id)));
+                if (!pastas) acoes.Children.Add(Botao("Novo roteiro", Simbolo.Mais, "AccentPill", () => _v.Novo(l.Id)));
                 if (pastas || dois) acoes.Children.Add(Peca.Na(Botao("Nova pasta", "\uE8F4", pastas ? "AccentPill" : "Pill", NovaPasta), dois ? 2 : 0));
                 Children.Add(acoes);
             }
@@ -131,15 +131,15 @@ namespace Utilo.Addons.Teletexto
             Border c = null;
             IEnumerable<MenuDeContexto.Item> Menu() => new MenuDeContexto.Item[]
             {
-                new("\uE710", "Novo roteiro aqui", () => _v.Novo(p.Id)),
-                new("\uE70F", "Nome e cor", () => { _renomeando = p.Id; Refazer(); }),
-                new("\uE74D", "Excluir pasta", () => _v.Excluir(p), true, true),
+                new(Simbolo.Mais, "Novo roteiro aqui", () => _v.Novo(p.Id)),
+                new(Simbolo.Lapis, "Nome e cor", () => { _renomeando = p.Id; Refazer(); }),
+                new(Simbolo.Lixeira, "Excluir pasta", () => _v.Excluir(p), true, true),
             };
             bool grade = TeletextoStore.Ajustes.Grade;
             int n = TeletextoStore.De(p.Id).Count();
             var nome = Peca.Texto(p.Nome); nome.FontWeight = FontWeights.SemiBold;
             var conta = Peca.Texto(n == 1 ? "1 roteiro" : n + " roteiros", grade ? 11 : 12, "#A8A8A8");
-            var mais = Pecas.Discreto("\uE712", "Mais opções", () => MenuDeContexto.Abrir(c, Menu()));
+            var mais = Pecas.Discreto(Simbolo.MaisOpcoes, "Mais opções", () => MenuDeContexto.Abrir(c, Menu()));
             var g = grade ? Pecas.Quadrado(Icone("\uE8D5", 22, p), nome, conta, null, mais) : Peca.Colunas("28", "*", Pecas.LugarDaPonta);
             if (!grade)
             {
@@ -178,9 +178,9 @@ namespace Utilo.Addons.Teletexto
             {
                 new("\uE768", "Iniciar", Tocar),
                 new(r.Favorito ? "\uE8D9" : "\uE734", r.Favorito ? "Tirar dos Favoritos" : "Favoritar", () => TeletextoStore.Favoritar(r)),
-                new("\uE70F", "Renomear", () => { _renomeando = r.Id; Refazer(); }),
+                new(Simbolo.Lapis, "Renomear", () => { _renomeando = r.Id; Refazer(); }),
                 new("\uE8DE", "Mover para a pasta", () => _v.Ir(new Lugar(Tela.Mover, r.Id))),
-                new("\uE74D", "Excluir roteiro", () => _v.Excluir(r), true, true),
+                new(Simbolo.Lixeira, "Excluir roteiro", () => _v.Excluir(r), true, true),
             };
             void Tocar() => _v.Iniciar(r, TeletextoStore.Ler(r.Id));
             FrameworkElement nome;
@@ -190,7 +190,7 @@ namespace Utilo.Addons.Teletexto
             var data = Peca.Texto(r.Criado.ToString("dd/MM/yyyy", Ritmo.Cultura), grade ? 10.5 : 11.5, "#A8A8A8");
             var tocar = Pecas.Discreto("\uE768", "Iniciar o teleprompter", Tocar);
             var estrela = Pecas.Discreto(r.Favorito ? "\uE735" : "\uE734", r.Favorito ? "Tirar dos Favoritos" : "Favoritar", () => TeletextoStore.Favoritar(r), r.Favorito);
-            var mais = Pecas.Discreto("\uE712", "Mais opções", () => MenuDeContexto.Abrir(c, Menu()));
+            var mais = Pecas.Discreto(Simbolo.MaisOpcoes, "Mais opções", () => MenuDeContexto.Abrir(c, Menu()));
             Grid g;
             if (grade)
             {
@@ -296,7 +296,7 @@ namespace Utilo.Addons.Teletexto
 
         public static Button Discreto(string glifo, string dica, Action a, bool aceso = false)
         {
-            var b = Peca.BotaoDeIcone(glifo, 13, dica, a);
+            var b = Peca.BotaoDeIcone(glifo, Tokens.Icone, dica, a);
             System.Windows.Automation.AutomationProperties.SetName(b, dica);
             if (aceso) ((TextBlock)b.Content).Foreground = Peca.Cor("#4CC2FF");
             return b;

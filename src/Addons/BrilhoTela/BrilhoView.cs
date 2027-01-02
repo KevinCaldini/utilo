@@ -69,10 +69,10 @@ namespace Utilo.Addons.BrilhoTela
 
             var topo = Peca.Colunas("Auto", "*", "Auto"); topo.Margin = Tokens.Cabecalho; topo.MinHeight = 28;
             _icone = PanelWindow.IconeDaLoja(); topo.Children.Add(_icone);
-            _voltar = Botao("\uE72B", "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
+            _voltar = Botao(Simbolo.Voltar, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
             _titulo = new TextBlock { Margin = new Thickness(12, 0, 8, 1), Foreground = Tema.Texto }; _titulo.SetResourceReference(StyleProperty, "PageTitle");
             topo.Children.Add(Peca.Na(_titulo, 1));
-            _engrenagem = Botao("\uE713", "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(this), 1); });
+            _engrenagem = Botao(Simbolo.Engrenagem, "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(this), 1); });
             _engrenagem.Margin = Tokens.BotaoDaPonta; topo.Children.Add(Peca.Na(_engrenagem, 2));
             _raiz.Children.Add(topo);
             Grid.SetRow(_paginas, 1); _raiz.Children.Add(_paginas);

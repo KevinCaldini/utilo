@@ -49,12 +49,12 @@ namespace Utilo.Addons.Teletexto
             // ---- cabeçalho: ícone e nome | grade ou lista | engrenagem ----
             var cab = Peca.Colunas("Auto", "*", "Auto"); cab.Margin = Tokens.Cabecalho; cab.Height = 28;
             _icone = PanelWindow.IconeDaLoja(); _icone.Margin = new Thickness(0); cab.Children.Add(_icone);
-            _voltar = Peca.BotaoDeIcone("\uE72B", Tokens.Icone, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, 0, 0, 0); cab.Children.Add(_voltar);
+            _voltar = Peca.BotaoDeIcone(Simbolo.Voltar, Tokens.Icone, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, 0, 0, 0); cab.Children.Add(_voltar);
             _titulo = new TextBlock { Text = "Teletexto", Margin = new Thickness(10, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center }; _titulo.SetResourceReference(StyleProperty, "PageTitle"); cab.Children.Add(Peca.Na(_titulo, 1));
             var botoes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, -2, 0) };
             Button B(string glifo, double t, string dica, Action a) { var b = Peca.BotaoDeIcone(glifo, t, dica, a); b.Width = b.Height = 28; b.Margin = new Thickness(botoes.Children.Count == 0 ? 0 : 2, 0, 0, 0); botoes.Children.Add(b); return b; }
             _ver = B("\uE80A", Tokens.Icone, null, AlternarGrade);
-            B("\uE713", Tokens.Icone, "Configurações", () => { if (_aqui.Tela != Tela.Ajustes) Ir(new Lugar(Tela.Ajustes)); });
+            B(Simbolo.Engrenagem, Tokens.Icone, "Configurações", () => { if (_aqui.Tela != Tela.Ajustes) Ir(new Lugar(Tela.Ajustes)); });
             cab.Children.Add(Peca.Na(botoes, 2)); _raiz.Children.Add(cab);
 
             // ---- abas ----

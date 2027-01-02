@@ -104,7 +104,7 @@ namespace Utilo
             var count = Ui.Badge(itens.Count.ToString(), "#A8A8A8"); count.Margin = new Thickness(0, 0, 12, 0);
             Grid.SetColumn(count, 2); g.Children.Add(count);
             var chevRot = new RotateTransform(open ? 90 : 0);
-            var chev = Ui.Icon("\uE76C", 12, "#A8A8A8"); chev.RenderTransformOrigin = new Point(0.5, 0.5); chev.RenderTransform = chevRot;
+            var chev = Ui.Icon(Simbolo.Depois, 12, "#A8A8A8"); chev.RenderTransformOrigin = new Point(0.5, 0.5); chev.RenderTransform = chevRot;
             Grid.SetColumn(chev, 3); g.Children.Add(chev);
             var head = Ui.Card(g, true, new Thickness(16, 12, 16, 12));
             head.Margin = new Thickness(0);
@@ -198,7 +198,7 @@ namespace Utilo
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             if (a.Staged)
             {
-                var re = Ui.Button("Reabrir", "\uE72C");
+                var re = Ui.Button("Reabrir", Simbolo.Recarregar);
                 re.Height = 30; re.Margin = new Thickness(0, 0, 6, 0);
                 re.Click += (_, e) => { e.Handled = true; _app.Restart("meusapps"); };
                 btns.Children.Add(re);
@@ -213,7 +213,7 @@ namespace Utilo
             // um botão só: abre a ferramenta (quadrado com a seta para fora); sem tela própria, liga ou pausa
             Button go;
             if (_app.Host.CanLaunch(a))
-                go = Ui.IconButton("\uE8A7", "Abrir extensão", (_, e) => { e.Handled = true; Launch(a); });
+                go = Ui.IconButton(Simbolo.Abrir, "Abrir extensão", (_, e) => { e.Handled = true; Launch(a); });
             else
             {
                 go = Ui.IconButton(paused ? "\uE768" : "\uE769", paused ? "Ativar" : "Pausar", (_, e) =>
@@ -288,7 +288,7 @@ namespace Utilo
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var back = Ui.IconButton("\uE72B", "Voltar", (_, __) => CloseConfig());
+            var back = Ui.IconButton(Simbolo.Voltar, "Voltar", (_, __) => CloseConfig());
             back.Margin = new Thickness(0, 0, 8, 0);
             head.Children.Add(back);
             var title = Ui.Title(a.Title, 24); title.VerticalAlignment = VerticalAlignment.Center;
@@ -354,7 +354,7 @@ namespace Utilo
             else if (_app.Host.HasOwnSettings(a))
             {
                 sp.Children.Add(Ui.Section("Configurações da extensão"));
-                var more = Ui.SettingRow("Abrir as configurações", null, Ui.Icon("\uE8A7", 13, "#A8A8A8"), "\uE713");
+                var more = Ui.SettingRow("Abrir as configurações", null, Ui.Icon(Simbolo.Abrir, 13, "#A8A8A8"), Simbolo.Engrenagem);
                 more.Cursor = Cursors.Hand;
                 more.MouseLeftButtonUp += (_, __) => { if (!_app.Host.OpenOptions(a)) Toast(_app.Host.Blocked(a) ?? "Não consegui abrir as opções de " + a.Title + "."); };
                 sp.Children.Add(more);
@@ -363,7 +363,7 @@ namespace Utilo
             var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 22, 0, 0) };
             if (a.Staged)
             {
-                var re = Ui.Button("Reabrir o Utilo", "\uE72C", "accent", (_, __) => _app.Restart("meusapps"));
+                var re = Ui.Button("Reabrir o Utilo", Simbolo.Recarregar, "accent", (_, __) => _app.Restart("meusapps"));
                 re.Margin = new Thickness(0, 0, 8, 0);
                 foot.Children.Add(re);
             }
@@ -374,7 +374,7 @@ namespace Utilo
                 up.Margin = new Thickness(0, 0, 8, 0);
                 foot.Children.Add(up);
             }
-            foot.Children.Add(Ui.Button("Excluir extensão", "\uE74D", null, (_, __) => AskRemove(a)));
+            foot.Children.Add(Ui.Button("Excluir extensão", Simbolo.Lixeira, null, (_, __) => AskRemove(a)));
             sp.Children.Add(foot);
 
             var sv = new ScrollViewer { Style = Ui.Res<Style>("HubScroll"), Content = sp };
@@ -475,7 +475,7 @@ namespace Utilo
                     () => { if (_capture == box) { _capture = null; Show(); } });
             };
             sp.Children.Add(box);
-            var clear = Ui.IconButton("\uE711", "Tirar o atalho", (_, __) =>
+            var clear = Ui.IconButton(Simbolo.Tirar, "Tirar o atalho", (_, __) =>
             {
                 if (App.Config.Hotkeys.Remove(id)) { _app.ApplySettings(); RebuildUnderPanel(); }
                 _capture = null; Show();
@@ -629,7 +629,7 @@ namespace Utilo
             sp.Children.Add(Ui.SettingRow("Quem está usando?", "Aparece junto do aviso \"Arquivo em Uso\" do Windows para fechar o programa que está segurando.", Ui.Switch(App.Config.AvisoArquivoEmUso, on =>
             {
                 App.Config.AvisoArquivoEmUso = on; _app.ApplySettings();
-            }), "\uE721"));
+            }), Simbolo.Buscar));
 
             var exit = Ui.Button("Sair do Utilo", "\uE7E8", null, (_, __) => _app.ExitApp());
             exit.HorizontalAlignment = HorizontalAlignment.Left;
@@ -644,82 +644,6 @@ namespace Utilo
             int agora = Math.Max(0, Array.FindIndex(ThemeKit.Temas, t => t.Id == ThemeKit.De(dona)));
             return Ui.SettingRow("Tema", null, Ui.Segmented(ThemeKit.Temas.Select(t => t.Nome).ToArray(), agora, i =>
                 Dispatcher.BeginInvoke(new Action(() => _app.EscolherTema(dona, ThemeKit.Temas[i].Id)), System.Windows.Threading.DispatcherPriority.Background)), "\uE790");
-        }
-
-        /// <summary>
-        /// Quais extensões aparecem no menu rápido da barra e em que ordem. Padrão do Utilo: todas as ligadas.
-        /// Personalizado: só as marcadas (as outras continuam ligadas e rodando, só somem do menu), na ordem escolhida.
-        /// </summary>
-        void AtalhosDaBandeja(StackPanel sp)
-        {
-            var cfg = App.Config;
-            var lista = new StackPanel();
-            var seg = Ui.Segmented(new[] { "Padrão do Utilo (recomendado)", "Personalizado" }, cfg.TrayModo == "favoritos" ? 1 : 0, i =>
-            {
-                cfg.TrayModo = i == 1 ? "favoritos" : "padrao";
-                // primeira vez no personalizado: começa com tudo marcado (nada some sem a pessoa tirar)
-                if (i == 1 && cfg.TrayFavoritos == null) cfg.TrayFavoritos = TrayLauncher.Candidatas(cfg).Select(a => a.Id).ToList();
-                cfg.Save();
-                Montar();
-            });
-            sp.Children.Add(Ui.SettingRow("Atalhos do menu rápido", null, seg, "\uE734"));
-            sp.Children.Add(lista);
-
-            void Montar()
-            {
-                lista.Children.Clear();
-                if (cfg.TrayModo != "favoritos") return;
-                var apps = TrayLauncher.Candidatas(cfg);
-                var linhas = new StackPanel();
-                for (int i = 0; i < apps.Count; i++)
-                {
-                    var a = apps[i];
-                    int idx = i;
-                    var g = new Grid { Margin = new Thickness(0, i == 0 ? 0 : 2, 0, 0), MinHeight = 36 };
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    g.ColumnDefinitions.Add(new ColumnDefinition());
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var ic = Ui.AppIcon(a, 24);
-                    ic.VerticalAlignment = VerticalAlignment.Center;
-                    ic.Margin = new Thickness(0, 0, 12, 0);
-                    g.Children.Add(ic);
-                    var nome = new TextBlock { Text = a.Title, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-                    Grid.SetColumn(nome, 1); g.Children.Add(nome);
-                    var setas = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 12, 0) };
-                    var sobe = Ui.IconButton("\uE70E", "Mover para cima", (_, __) => Mover(apps, idx, -1), 12);
-                    var desce = Ui.IconButton("\uE70D", "Mover para baixo", (_, __) => Mover(apps, idx, 1), 12);
-                    sobe.IsEnabled = idx > 0; desce.IsEnabled = idx < apps.Count - 1;
-                    sobe.Opacity = sobe.IsEnabled ? 1 : 0.35; desce.Opacity = desce.IsEnabled ? 1 : 0.35;
-                    setas.Children.Add(sobe); setas.Children.Add(desce);
-                    Grid.SetColumn(setas, 2); g.Children.Add(setas);
-                    var sw = Ui.Switch(cfg.TrayFavoritos?.Contains(a.Id) != false, on =>
-                    {
-                        cfg.TrayFavoritos ??= apps.Select(x => x.Id).ToList();
-                        cfg.TrayFavoritos.Remove(a.Id);
-                        if (on) cfg.TrayFavoritos.Add(a.Id);
-                        cfg.Save();
-                    });
-                    sw.ToolTip = "Mostrar no menu rápido";
-                    sw.VerticalAlignment = VerticalAlignment.Center;
-                    Grid.SetColumn(sw, 3); g.Children.Add(sw);
-                    linhas.Children.Add(g);
-                }
-                lista.Children.Add(Ui.Card(linhas, false, new Thickness(16, 10, 16, 10)));
-            }
-
-            void Mover(List<Addon> apps, int i, int d)
-            {
-                int j = i + d;
-                if (j < 0 || j >= apps.Count) return;
-                var ids = apps.Select(a => a.Id).ToList();
-                (ids[i], ids[j]) = (ids[j], ids[i]);
-                cfg.TrayOrdem = ids;
-                cfg.Save();
-                Montar();
-            }
-
-            Montar();
         }
 
         bool _atualizando;

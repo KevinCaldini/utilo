@@ -64,7 +64,7 @@ namespace Utilo.Addons.Animacoes
                 double ppd = scale;
                 dc.DrawText(new FormattedText("Prévia", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, ui, 12, fg, ppd), new Point(16, 10));
                 double x = w - 46 * 3;
-                foreach (var g in new[] { "\uE921", "\uE922", "\uE8BB" })
+                foreach (var g in new[] { Simbolo.Minimizar, "\uE922", Simbolo.FecharJanela })
                 {
                     dc.DrawText(new FormattedText(g, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, icons, 10, fg, ppd), new Point(x + 18, 11));
                     x += 46;

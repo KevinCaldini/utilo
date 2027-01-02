@@ -191,7 +191,7 @@ namespace Utilo.Addons.Sound
             if (C.Lista.Count > _faixas)
                 s.Item("Mostrar mais", false, () => { _faixas += 100; s.Limpar(); Montar(s, programas); }, $"{_faixas} de {C.Lista.Count} faixas", Kit.Glifo(Icone.Baixo, 12), true);
             s.Item("Escolher arquivos…", false, () => EscolherArquivos(false), null, Kit.Glifo(Icone.Abrir, 15));
-            if (C.Lista.Count > 0) s.Item("Adicionar à lista…", false, () => EscolherArquivos(true), null, Kit.Glifo(Icone.Mais, 15));
+            if (C.Lista.Count > 0) s.Item("Adicionar à lista…", false, () => EscolherArquivos(true), null, Kit.Glifo(Icone.Mais));
             if (C.Fonte != FonteVirtual.Nenhuma) s.Item("Nenhum", false, () => Usar(() => C.Fonte = FonteVirtual.Nenhuma), null, Kit.Glifo(Icone.Nada, 15));
         }
 

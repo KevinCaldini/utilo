@@ -187,7 +187,7 @@ namespace Utilo.Addons.DesligarPC
             Children.Add(_caixa);
             var setas = new Grid { Width = 18, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 3, 3, 3) };
             setas.RowDefinitions.Add(new RowDefinition()); setas.RowDefinitions.Add(new RowDefinition());
-            setas.Children.Add(Seta("\uE70E", 1)); var baixo = Seta("\uE70D", -1); SetRow(baixo, 1); setas.Children.Add(baixo);
+            setas.Children.Add(Seta(Simbolo.Cima, 1)); var baixo = Seta(Simbolo.Baixo, -1); SetRow(baixo, 1); setas.Children.Add(baixo);
             Children.Add(setas);
             IsEnabledChanged += (_, __) => Opacity = IsEnabled ? 1 : .4;
         }
@@ -301,7 +301,7 @@ namespace Utilo.Addons.DesligarPC
         readonly (string Id, string Nome)[] _itens; readonly Action<string> _escolher;
         string _atual;
 
-        public Lista((string Id, string Nome)[] itens, string atual, Action<string> escolher) : base(null, "\uE70D") { _itens = itens; _escolher = escolher; Por(atual); }
+        public Lista((string Id, string Nome)[] itens, string atual, Action<string> escolher) : base(null, Simbolo.Baixo) { _itens = itens; _escolher = escolher; Por(atual); }
 
         void Por(string id) { _atual = id; Rotulo.Text = _itens.First(i => i.Id == id).Nome; }
 

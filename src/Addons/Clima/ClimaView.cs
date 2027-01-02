@@ -60,7 +60,7 @@ namespace Utilo.Addons.Clima
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 _headIcon = PanelWindow.IconeDaLoja();
                 head.Children.Add(_headIcon);
-                _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", Tokens.Icone, null), Cursor = Cursors.Hand };
+                _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph(Simbolo.Voltar, Tokens.Icone, null), Cursor = Cursors.Hand };
                 _backBtn.SetResourceReference(StyleProperty, "IconButton");
                 _backBtn.Click += (_, __) =>
                 {
@@ -73,8 +73,8 @@ namespace Utilo.Addons.Clima
                 Grid.SetColumn(_title, 1); head.Children.Add(_title);
                 // canto direito: recomeçar o efeito e as configurações gerais (que entram deslizando aqui mesmo)
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = Tokens.BotaoDaPonta };
-                acts.Children.Add(IconBtn("\uE72C", "Resetar efeito", Clima.Reiniciar));
-                _gear = IconBtn("\uE713", "Configurações", () => Abrir("geral")); _gear.Margin = new Thickness(2, 0, 0, 0);
+                acts.Children.Add(IconBtn(Simbolo.Recarregar, "Resetar efeito", Clima.Reiniciar));
+                _gear = IconBtn(Simbolo.Engrenagem, "Configurações", () => Abrir("geral")); _gear.Margin = new Thickness(2, 0, 0, 0);
                 acts.Children.Add(_gear);
                 Grid.SetColumn(acts, 2); head.Children.Add(acts);
                 root.Children.Add(head);
@@ -228,7 +228,7 @@ namespace Utilo.Addons.Clima
                 linha.Children.Add(rb);
                 if (_panel != null)
                 {
-                    var seta = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Configurar efeito", Content = Glyph("\uE76C", Tokens.Icone, null), Cursor = Cursors.Hand };
+                    var seta = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Configurar efeito", Content = Glyph(Simbolo.Depois, Tokens.Icone, null), Cursor = Cursors.Hand };
                     seta.SetResourceReference(StyleProperty, "IconButton");
                     seta.Click += (_, __) => Abrir(id);
                     Grid.SetColumn(seta, 1); linha.Children.Add(seta);
@@ -496,9 +496,9 @@ namespace Utilo.Addons.Clima
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             var val = new TextBlock { FontSize = 13, MinWidth = 60, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             void Show() => val.Text = get() + " px";
-            sp.Children.Add(IconBtn("\uE738", "Menos", () => { set(Math.Max(min, get() - step)); Show(); }));
+            sp.Children.Add(IconBtn(Simbolo.Menos, "Menos", () => { set(Math.Max(min, get() - step)); Show(); }));
             sp.Children.Add(val);
-            sp.Children.Add(IconBtn("\uE710", "Mais", () => { set(Math.Min(max, get() + step)); Show(); }));
+            sp.Children.Add(IconBtn(Simbolo.Mais, "Mais", () => { set(Math.Min(max, get() + step)); Show(); }));
             Show();
             Grid.SetColumn(sp, 1); g.Children.Add(sp);
             return g;

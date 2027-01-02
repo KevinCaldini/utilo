@@ -25,7 +25,7 @@ namespace Utilo.Addons.Caixas
             if (Aparencia.Tem)
             {
                 Button engrenagem = null;
-                engrenagem = Caption("\uE713", "Configurações", (_, __) => Aparencia.Abrir(engrenagem));
+                engrenagem = Caption(Simbolo.Engrenagem, "Configurações", (_, __) => Aparencia.Abrir(engrenagem));
                 if (engrenagem.Content is TextBlock g) g.FontSize = Tokens.Icone;
                 Botoes.Children.Insert(0, engrenagem);
             }
@@ -75,7 +75,7 @@ namespace Utilo.Addons.Caixas
         {
             var sp = new StackPanel { Margin = Tokens.Pagina };
             var head = new DockPanel { Margin = new Thickness(6, 4, 0, 8) };
-            var add = U.Pill("Nova caixa", "", "accent", (_, __) => { var b = Entry.Create("Caixa " + (Entry.Current.Count() + 1)); if (b != null) Edit(b); });
+            var add = U.Pill("Nova caixa", Simbolo.Mais, "accent", (_, __) => { var b = Entry.Create("Caixa " + (Entry.Current.Count() + 1)); if (b != null) Edit(b); });
             DockPanel.SetDock(add, Dock.Right);
             head.Children.Add(add);
             head.Children.Add(new TextBlock { Text = "Pastas desta área de trabalho", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
@@ -95,7 +95,7 @@ namespace Utilo.Addons.Caixas
             };
             int count = Store.Items(b, b.Desktop).Count;
             var d = new DockPanel();
-            var edit = U.IconButton("", "Opções", (_, __) => Edit(b));
+            var edit = U.IconButton(Simbolo.Lapis, "Opções", (_, __) => Edit(b));
             DockPanel.SetDock(edit, Dock.Right);
             d.Children.Add(edit);
             d.Children.Add(tile);
@@ -114,7 +114,7 @@ namespace Utilo.Addons.Caixas
         {
             var sp = new StackPanel { Margin = Tokens.Pagina };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
-            head.Children.Add(U.IconButton("", "Voltar", (_, __) => Home(false)));
+            head.Children.Add(U.IconButton(Simbolo.Voltar, "Voltar", (_, __) => Home(false)));
             var title = new TextBlock { Text = b.Name, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 2) };
             head.Children.Add(title);
             sp.Children.Add(head);
@@ -152,8 +152,8 @@ namespace Utilo.Addons.Caixas
         {
             var d = new DockPanel();
             var val = new TextBlock { Text = get().ToString(), Width = 28, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 14 };
-            var minus = U.IconButton("", "Menos", (_, __) => { int v = Math.Max(min, get() - 1); set(v); val.Text = v.ToString(); });
-            var plus = U.IconButton("", "Mais", (_, __) => { int v = Math.Min(max, get() + 1); set(v); val.Text = v.ToString(); });
+            var minus = U.IconButton(Simbolo.Menos, "Menos", (_, __) => { int v = Math.Max(min, get() - 1); set(v); val.Text = v.ToString(); });
+            var plus = U.IconButton(Simbolo.Mais, "Mais", (_, __) => { int v = Math.Min(max, get() + 1); set(v); val.Text = v.ToString(); });
             var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { minus, val, plus } };
             DockPanel.SetDock(right, Dock.Right);
             d.Children.Add(right);

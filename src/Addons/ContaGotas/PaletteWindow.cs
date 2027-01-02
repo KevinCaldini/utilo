@@ -68,11 +68,11 @@ namespace Utilo.Addons.ContaGotas
             main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
             main.RowDefinitions.Add(new RowDefinition());
             var caps = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            caps.Children.Add(Caption("\uE713", "Opções", (_, __) => Opcoes()));
-            _pin = Caption(Topmost ? "\uE77A" : "\uE718", Topmost ? "Soltar do topo" : "Fixar no topo", (_, __) => TogglePin());
+            caps.Children.Add(Caption(Simbolo.Engrenagem, "Opções", (_, __) => Opcoes()));
+            _pin = Caption(Topmost ? Simbolo.Fixado : Simbolo.Fixar, Topmost ? "Soltar do topo" : "Fixar no topo", (_, __) => TogglePin());
             caps.Children.Add(_pin);
-            caps.Children.Add(Caption("\uE921", "Minimizar", (_, __) => WindowState = WindowState.Minimized));
-            var close = Caption("\uE8BB", "Fechar", (_, __) => Hide());
+            caps.Children.Add(Caption(Simbolo.Minimizar, "Minimizar", (_, __) => WindowState = WindowState.Minimized));
+            var close = Caption(Simbolo.FecharJanela, "Fechar", (_, __) => Hide());
             close.Tag = "close";
             caps.Children.Add(close);
             main.Children.Add(caps);
@@ -112,7 +112,7 @@ namespace Utilo.Addons.ContaGotas
 
         Button Caption(string glyph, string tip, RoutedEventHandler click)
         {
-            var b = new Button { Width = 46, Height = 40, Focusable = false, Content = K.Icon(glyph, glyph is "\uE713" or "\uE718" or "\uE77A" ? Tokens.Icone : 10, "#E0E0E0"), ToolTip = tip, Template = K.CaptionTemplate() };
+            var b = new Button { Width = 46, Height = 40, Focusable = false, Content = K.Icon(glyph, glyph is Simbolo.Engrenagem or Simbolo.Fixar or Simbolo.Fixado ? Tokens.Icone : 10, Simbolo.Cor), ToolTip = tip, Template = K.CaptionTemplate() };
             WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             b.Click += click;
             return b;
@@ -123,7 +123,7 @@ namespace Utilo.Addons.ContaGotas
             Topmost = !Topmost;
             Store.D.Topmost = Topmost;
             Store.Save(false);
-            _pin.Content = K.Icon(Topmost ? "\uE77A" : "\uE718", Tokens.Icone, Topmost ? "#4CC2FF" : "#E0E0E0");
+            _pin.Content = K.Icon(Topmost ? Simbolo.Fixado : Simbolo.Fixar, Tokens.Icone, Topmost ? "#4CC2FF" : Simbolo.Cor);
             _pin.ToolTip = Topmost ? "Soltar do topo" : "Fixar no topo";
         }
 
@@ -190,11 +190,11 @@ namespace Utilo.Addons.ContaGotas
                 var b = RailButton(FolderBlob(f, 30), f.Name, f.Id == topNow);
                 var id = f.Id;
                 b.MouseLeftButtonUp += (_, __) => GoRail("folder", id);
-                b.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(b, new() { ("\uE8AC", "Renomear", () => { GoRail("folder", id); RenameFolder(f); }), ("\uE74D", "Apagar pasta", () => { GoRail("folder", id); AskDeleteFolder(f); }) }); };
+                b.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(b, new() { ("\uE8AC", "Renomear", () => { GoRail("folder", id); RenameFolder(f); }), (Simbolo.Lixeira, "Apagar pasta", () => { GoRail("folder", id); AskDeleteFolder(f); }) }); };
                 _targets.Add((b, f));
                 _rail.Children.Add(b);
             }
-            var plus = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Child = K.Icon("\uE710", 12, "#C8C8C8") };
+            var plus = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Borda = Bordas.Destaque, BorderThickness = new Thickness(1), Child = K.Icon(Simbolo.Mais, 14, Simbolo.Cor) };
             var add = RailButton(plus, "Nova pasta", false);
             add.MouseLeftButtonUp += (_, __) => { GoRail("home", null); NewFolder(null); };
             _rail.Children.Add(add);
@@ -333,7 +333,7 @@ namespace Utilo.Addons.ContaGotas
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (back)
             {
-                var b = K.IconButton("\uE72B", "Voltar", (_, __) => GoBack());
+                var b = K.IconButton(Simbolo.Voltar, "Voltar", (_, __) => GoBack());
                 b.Margin = new Thickness(0, 0, 6, 0);
                 head.Children.Add(b);
             }
@@ -507,7 +507,7 @@ namespace Utilo.Addons.ContaGotas
                     st.Children.Add(new TextBlock { Text = f.Label.ToUpperInvariant(), Foreground = K.B("#8F8F8F"), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis });
                     st.Children.Add(new TextBlock { Text = value, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = value, Margin = new Thickness(0, 3, 0, 0) });
                     g.Children.Add(st);
-                    var ic = K.Icon("\uE8C8", 12, "#C8C8C8");
+                    var ic = K.Icon(Simbolo.Copiar, 14, Simbolo.Cor);
                     ic.Opacity = 0; ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(6, 1, 0, 0);
                     Grid.SetColumn(ic, 1); g.Children.Add(ic);
                     var card = K.Card(g, true, new Thickness(12, 9, 10, 10));
@@ -591,13 +591,13 @@ namespace Utilo.Addons.ContaGotas
                 e.Handled = true;
                 var items = new List<(string, string, Action)>();
                 var c = color();
-                items.Add(("\uE8C8", "Copiar " + c.Hex, () => Copy(ColorMath.FormatById(Store.D.DefaultFormat).Make(c, saved?.Title ?? ColorMath.Name(c)), el)));
+                items.Add((Simbolo.Copiar, "Copiar " + c.Hex, () => Copy(ColorMath.FormatById(Store.D.DefaultFormat).Make(c, saved?.Title ?? ColorMath.Name(c)), el)));
                 items.Add((null, saved == null ? "Salvar na pasta" : "Mover para", null));
                 if (saved != null && saved.FolderId != null) items.Add(("\uE8B7", "Avulsa (sem pasta)", () => PutIn(c, saved, null)));
                 foreach (var (id, label) in AllFolders())
                     if (saved == null || saved.FolderId != id) { var fid = id; items.Add(("\uE8B7", label, () => PutIn(c, saved, fid))); }
-                if (Store.D.Folders.Count == 0) items.Add(("\uE710", "Nova pasta...", () => { GoRail("home", null); NewFolder(null); }));
-                if (saved != null) items.Add(("\uE74D", "Excluir", () => { Store.D.Colors.Remove(saved); Store.Save(); if (_page == "inspectsaved") GoBack(); }));
+                if (Store.D.Folders.Count == 0) items.Add((Simbolo.Mais, "Nova pasta...", () => { GoRail("home", null); NewFolder(null); }));
+                if (saved != null) items.Add((Simbolo.Lixeira, "Excluir", () => { Store.D.Colors.Remove(saved); Store.Save(); if (_page == "inspectsaved") GoBack(); }));
                 Menu(el, items);
             };
         }
@@ -723,7 +723,7 @@ namespace Utilo.Addons.ContaGotas
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
             tools.Children.Add(K.IconButton("\uE8F4", "Nova subpasta", (_, __) => NewFolder(folderId), 14));
             tools.Children.Add(K.IconButton("\uE8AC", "Renomear", (_, __) => RenameFolder(f0), 14));
-            tools.Children.Add(K.IconButton("\uE74D", "Apagar pasta", (_, __) => AskDeleteFolder(f0), 14));
+            tools.Children.Add(K.IconButton(Simbolo.Lixeira, "Apagar pasta", (_, __) => AskDeleteFolder(f0), 14));
             var path = string.Join(" › ", Store.Path_(folderId).Select(p => p.Name));
             return Screen(path, sp, tools, _back.Count > 0);
         }
@@ -981,6 +981,7 @@ namespace Utilo.Addons.ContaGotas
         {
             var b = new Button { Content = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = size }, ToolTip = tip, Cursor = Cursors.Hand };
             b.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
+            if (glyph == Simbolo.Lixeira) { b.SetResourceReference(FrameworkElement.StyleProperty, "DeleteButton"); b.Width = b.Height = 32; }
             if (click != null) b.Click += click;
             return b;
         }

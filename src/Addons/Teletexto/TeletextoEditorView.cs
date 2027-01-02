@@ -398,7 +398,7 @@ namespace Utilo.Addons.Teletexto
         void MenuDaImagem(InlineUIContainer i)
         {
             MenuDeContexto.Item T(string nome, double l) => new("\uE91B", nome, () => { ((Image)i.Child).Width = l; _mudou = true; _guarda.Stop(); _guarda.Start(); Medir(); }, ((Image)i.Child).Width != l);
-            MenuDeContexto.Abrir(_t, new[] { T("Pequena", 110), T("Média", ScriptDocument.LarguraDaImagem), T("Grande", 330), new MenuDeContexto.Item("\uE74D", "Excluir imagem", () => i.SiblingInlines.Remove(i), true, true) });
+            MenuDeContexto.Abrir(_t, new[] { T("Pequena", 110), T("Média", ScriptDocument.LarguraDaImagem), T("Grande", 330), new MenuDeContexto.Item(Simbolo.Lixeira, "Excluir imagem", () => i.SiblingInlines.Remove(i), true, true) });
         }
     }
 }

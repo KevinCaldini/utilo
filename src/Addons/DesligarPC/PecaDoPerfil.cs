@@ -21,7 +21,7 @@ namespace Utilo.Addons.DesligarPC
         readonly Action<DateTime> _escolher;
         DateTime _dia;
 
-        public CampoData(DateTime dia, Action<DateTime> escolher) : base("\uE787", "\uE70D") { _escolher = escolher; Por(dia); }
+        public CampoData(DateTime dia, Action<DateTime> escolher) : base(Simbolo.Calendario, Simbolo.Baixo) { _escolher = escolher; Por(dia); }
 
         void Por(DateTime d) { _dia = d.Date; Rotulo.Text = Agenda.Data(_dia); }
 

@@ -43,7 +43,7 @@ namespace Utilo.Addons.Pdf
                 Gaveta("Camadas", true, _camadas = new LayersPanel(m)),
                 Gaveta("Contornos", true, Grade(3, F(Tipo.Lapis, "\uE76D"), F(Tipo.Retangulo, Caixa(0)), F(Tipo.Arredondado, Caixa(4.5)), F(Tipo.Circulo, Caixa(8)), F(Tipo.Linha, Risco()), F(Tipo.Tarja, Cheia()))),
                 Gaveta("Texto", true, Grade(3, F(Tipo.Texto, "\uE8D2", "Adicionar texto"), F(Tipo.Anotacao, "\uE70B"), _captura)),
-                Gaveta("Formulários", true, Grade(2, C(Tipo.CampoTexto, "\uE8AC"), C(Tipo.CampoLista, "\uE70D"), C(Tipo.CampoMarcar, "\uE73A"), C(Tipo.CampoOpcao, "\uECCB"), C(Tipo.CampoArea, "\uE8E4"), C(Tipo.CampoMultipla, "\uE8FD"), C(Tipo.CampoData, "\uE787"), C(Tipo.CampoBotao, "\uE815"))),
+                Gaveta("Formulários", true, Grade(2, C(Tipo.CampoTexto, "\uE8AC"), C(Tipo.CampoLista, Simbolo.Baixo), C(Tipo.CampoMarcar, "\uE73A"), C(Tipo.CampoOpcao, "\uECCB"), C(Tipo.CampoArea, "\uE8E4"), C(Tipo.CampoMultipla, "\uE8FD"), C(Tipo.CampoData, Simbolo.Calendario), C(Tipo.CampoBotao, "\uE815"))),
                 Gaveta("Assinaturas", false, new StackPanel { Children = { _nada, _assinaturas, nova, data, aviso } }, Listar),
                 Gaveta("Ferramentas", true, ferramentas));
             Child = Rolavel.De(p);

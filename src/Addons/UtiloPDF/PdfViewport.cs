@@ -55,7 +55,7 @@ namespace Utilo.Addons.Pdf
             var cem = Kit.Botao("BotaoTexto", _porcento, "Tamanho do papel, 100% (Ctrl+1)", () => Zoom(Cem)); cem.Padding = new Thickness(0);
             var ajusta = Peca.Botao("PilulaCurta", "Ajustar", "Mostrar a página inteira (Ctrl+0)", () => Ajustar()); ajusta.Height = 26; ajusta.Margin = new Thickness(4, 0, 0, 0);
             Button B(string g, string dica, double k) { var b = Kit.Botao("BotaoIcone", Kit.Glifo(g, 11), dica, () => Zoom(_paraS * k)); b.Width = b.Height = 28; return b; }
-            _pilula = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4, 3, 4, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 14), Child = Kit.Fila(B("\uE738", "Afastar (Ctrl+roda do mouse)", 1 / 1.25), cem, B(Icone.Mais, "Aproximar (Ctrl+roda do mouse)", 1.25), ajusta) };
+            _pilula = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4, 3, 4, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 14), Child = Kit.Fila(B(Simbolo.Menos, "Afastar (Ctrl+roda do mouse)", 1 / 1.25), cem, B(Icone.Mais, "Aproximar (Ctrl+roda do mouse)", 1.25), ajusta) };
             Cores.Pintar(_pilula, BackgroundProperty, Color.FromRgb(0x2C, 0x2C, 0x2C)); Cores.Pintar(_pilula, BorderBrushProperty, Bordas.Janela);
 
             var icone = Cores.Pintar(Kit.Glifo("\uEA90", 44), TextBlock.ForegroundProperty, UtiloPdfView.Vermelho); icone.Margin = new Thickness(0, 0, 0, 16);
@@ -91,7 +91,7 @@ namespace Utilo.Addons.Pdf
                 var linha = Kit.Estilo(new ContentControl { Height = 40, Padding = new Thickness(12, 0, 6, 0), Margin = new Thickness(0, 0, 0, 6) }, "LinhaDePagina");
                 var g = Kit.Colunas("*", "Auto"); var nome = new TextBlock { Text = $"{r.Estado.Nome}  ·  {r.Nome}", TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                 nome.Inlines.Add(new System.Windows.Documents.Run("  " + r.Quando.ToString("dd/MM HH:mm")) { FontSize = 11 });
-                g.Children.Add(nome); var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lixeira, 12), "Excluir rascunho", () => tirar(r)); x.Width = x.Height = 28; g.Children.Add(Kit.Em(x, 1));
+                g.Children.Add(nome); var x = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Excluir rascunho", () => tirar(r)); x.Width = x.Height = 28; g.Children.Add(Kit.Em(x, 1));
                 linha.Content = g; linha.MouseLeftButtonUp += (_, e) => { e.Handled = true; Recuperar?.Invoke(r); };
                 linha.PreviewMouseLeftButtonDown += (_, e) => { if (!x.IsMouseOver) e.Handled = true; };      // o botão grande de abrir fica embaixo
                 _sobras.Children.Add(linha);

@@ -48,7 +48,7 @@ namespace Utilo.Addons.DesligarPC
             _nome.SetResourceReference(StyleProperty, "FieldBox");
             _nome.TextChanged += (_, __) => { Rascunho.Nome = _nome.Text.Trim(); Conferir(); };
             _quadro.MouseLeftButtonUp += (_, e) => { e.Handled = true; _v.EscolherIcone(this); };
-            var icone = PecasDoPainel.Botao("Ícone", "\uE70F", () => _v.EscolherIcone(this)); icone.Height = 36;
+            var icone = PecasDoPainel.Botao("Ícone", Simbolo.Lapis, () => _v.EscolherIcone(this)); icone.Height = 36;
             var alto = Peca.Colunas("Auto", "*", "Auto"); alto.Children.Add(_quadro);
             _nome.Margin = new Thickness(12, 0, 8, 0); alto.Children.Add(Peca.Na(_nome, 1)); alto.Children.Add(Peca.Na(icone, 2));
             var cores = new CoresDoPerfil(Paleta.De(Rascunho.Cor), c => { Rascunho.Cor = Paleta.Texto(c); Desenhar(); Conferir(); }) { Margin = new Thickness(0, 12, 0, 0) };

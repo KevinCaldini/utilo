@@ -47,7 +47,7 @@ namespace Utilo.Addons.Sound
             var g = new Grid { Margin = new Thickness(12, 10, 12, 12) };
             foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.RowDefinitions.Add(new RowDefinition { Height = h });
 
-            var topo = Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar, 13), "Voltar", voltar),
+            var topo = Kit.Fila(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar), "Voltar", voltar),
                 new TextBlock { Text = titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
             topo.Margin = new Thickness(0, 0, 0, 10);
             g.Children.Add(topo);

@@ -198,11 +198,7 @@ namespace Utilo.Addons.Notas
             _popupHeader = new TextBlock { Text = "Nota", FontSize = 14, Margin = new Thickness(12, 0, 8, 1), VerticalAlignment = VerticalAlignment.Center };
             var x = new Button { Width = 28, Height = 28, Margin = Tokens.BotaoDaPonta, ToolTip = "Fechar" };
             x.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
-            x.Content = new System.Windows.Shapes.Path
-            {
-                Width = 10, Height = 10, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M0,0 L10,10 M10,0 L0,10"),
-                Stroke = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
-            };
+            x.Content = new IconeDeAcao(Simbolo.FecharJanela);
             x.Click += (s, e) => close();
             Grid.SetColumn(_popupHeader, 1); Grid.SetColumn(engrenagem, 2); Grid.SetColumn(x, 3);
             head.Children.Add(icon); head.Children.Add(_popupHeader); head.Children.Add(engrenagem); head.Children.Add(x);
@@ -256,9 +252,9 @@ namespace Utilo.Addons.Notas
             head.Children.Add(PanelWindow.IconeDaLoja());
             var app = new TextBlock { Text = "Utilo", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)), Margin = new Thickness(8, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(app, 1); head.Children.Add(app);
-            var x = new Button { Width = 26, Height = 26, Margin = new Thickness(0, -4, -4, -4), ToolTip = "Fechar" };
+            var x = new Button { Width = 28, Height = 28, Margin = new Thickness(0, -5, -5, -5), ToolTip = "Fechar" };
             x.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
-            x.Content = new System.Windows.Shapes.Path { Width = 9, Height = 9, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M0,0 L10,10 M10,0 L0,10"), Stroke = new SolidColorBrush(Color.FromRgb(0xC8, 0xC8, 0xC8)) };
+            x.Content = new IconeDeAcao(Simbolo.FecharJanela);
             x.Click += (s, a) => _alert.HidePanel();
             Grid.SetColumn(x, 2); head.Children.Add(x);
             root.Children.Add(head);

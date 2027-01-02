@@ -79,14 +79,14 @@ namespace Utilo.Addons.Dispositivos
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
-            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Ui.Glyph("\uE72B", Tokens.Icone), Focusable = false };
+            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Ui.Glyph(Simbolo.Voltar, Tokens.Icone), Focusable = false };
             _back.SetResourceReference(StyleProperty, "IconButton");
             _back.Click += (_, __) => GoBack();
             head.Children.Add(_back);
             _title = new TextBlock { Text = "Prévia de Dispositivos", Margin = new Thickness(12, 0, 8, 1), TextTrimming = TextTrimming.CharacterEllipsis };
             _title.SetResourceReference(StyleProperty, "PageTitle");
             Grid.SetColumn(_title, 1); head.Children.Add(_title);
-            _gear = new Button { Width = 28, Height = 28, Margin = Tokens.BotaoDaPonta, ToolTip = "Configurações", Content = Ui.Glyph("\uE713", Tokens.Icone), Focusable = false };
+            _gear = new Button { Width = 28, Height = 28, Margin = Tokens.BotaoDaPonta, ToolTip = "Configurações", Content = Ui.Glyph(Simbolo.Engrenagem, Tokens.Icone), Focusable = false };
             _gear.SetResourceReference(StyleProperty, "IconButton");
             _gear.Click += (_, __) => AbrirConfig();
             Grid.SetColumn(_gear, 2); head.Children.Add(_gear);
@@ -98,12 +98,12 @@ namespace Utilo.Addons.Dispositivos
             _bar.ColumnDefinitions.Add(new ColumnDefinition());
             _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var acts = new StackPanel { Orientation = Orientation.Horizontal };
-            acts.Children.Add(Ui.IconButton("\uE72C", "Recarregar todos os aparelhos", Gerente.RecarregarTodos));
+            acts.Children.Add(Ui.IconButton(Simbolo.Recarregar, "Recarregar todos os aparelhos", Gerente.RecarregarTodos));
             var arrange = Ui.IconButton("", "Organizar lado a lado na tela", Gerente.LadoALado);
             arrange.Content = Ui.ArrangeIcon();
             arrange.Margin = new Thickness(2, 0, 2, 0);
             acts.Children.Add(arrange);
-            acts.Children.Add(Ui.IconButton("\uE711", "Fechar todos os aparelhos", () => Gerente.FecharTodos()));
+            acts.Children.Add(Ui.IconButton(Simbolo.Tirar, "Fechar todos os aparelhos", () => Gerente.FecharTodos()));
             _bar.Children.Add(acts);
             _badge = new TextBlock { FontFamily = Ui.Mono, FontSize = 11.5, Foreground = Tema.B("#A8A8A8"), VerticalAlignment = VerticalAlignment.Center };
             var badge = new Border { CornerRadius = new CornerRadius(10), Background = Tema.B("#0FFFFFFF"), Borda = Bordas.Cartao, BorderThickness = new Thickness(1), Padding = new Thickness(9, 2, 9, 3), Child = _badge, VerticalAlignment = VerticalAlignment.Center };
@@ -185,7 +185,7 @@ namespace Utilo.Addons.Dispositivos
             page.Children.Add(Section("Navegação"));
             var nav = new StackPanel();
             var status = new TextBlock { FontSize = 12, Foreground = Tema.B("#A8A8A8"), Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-            var clear = Ui.Pill("Limpar dados de navegação", "\uE74D", async () =>
+            var clear = Ui.Pill("Limpar dados de navegação", Simbolo.Lixeira, async () =>
             {
                 await Web.Limpar(Gerente.Abertos.FirstOrDefault(d => d.Core != null)?.Core);
                 status.Text = "Cookies, logins e cache dos aparelhos foram apagados.";
@@ -238,7 +238,7 @@ namespace Utilo.Addons.Dispositivos
         FrameworkElement NovoCartao()
         {
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-            sp.Children.Add(Ui.Glyph("\uE710", 20, Tema.B("#A8A8A8")));
+            sp.Children.Add(Ui.Glyph(Simbolo.Mais, 20, Tema.B("#A8A8A8")));
             sp.Children.Add(new TextBlock { Text = "Criar dispositivo", FontSize = 12.5, Foreground = Tema.B("#A8A8A8"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
             // borda tracejada no lugar da borda comum
             var dash = new System.Windows.Shapes.Rectangle { RadiusX = 8, RadiusY = 8, Contorno = Bordas.Tracejada, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false };
@@ -387,7 +387,7 @@ namespace Utilo.Addons.Dispositivos
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            var ic = Ui.Glyph("\uE74D", 15, red); ic.HorizontalAlignment = HorizontalAlignment.Left;
+            var ic = Ui.Glyph(Simbolo.Lixeira, 15, red); ic.HorizontalAlignment = HorizontalAlignment.Left;
             g.Children.Add(ic);
             var t = new TextBlock { Text = "Excluir dispositivo", FontSize = 13, Foreground = red, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
             Grid.SetColumn(t, 1); g.Children.Add(t);
@@ -434,7 +434,7 @@ namespace Utilo.Addons.Dispositivos
             _detailEstado.Text = shown ? "Na tela" : open ? "Minimizado" : "Fechado";
             _detailDot.Background = shown ? Tema.B("#6CCB5F", "#0F7B0F") : Tema.B("#5A5A5A", "#B8B8B8");
             _launchText.Text = shown ? "Fechar" : open ? "Mostrar" : "Abrir";
-            _launchGlyph.Text = shown ? "\uE711" : "\uE8A7";
+            _launchGlyph.Text = shown ? Simbolo.Tirar : Simbolo.Abrir;
             _launch.IsEnabled = open || Gerente.Count < Gerente.Limite;
             if (!open && Gerente.Count >= Gerente.Limite)
             {

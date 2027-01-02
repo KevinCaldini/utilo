@@ -47,7 +47,7 @@ namespace Utilo.Addons.BrilhoTela
             Children.Add(Tipos());
 
             Children.Add(PecasDoPainel.Secao("Padrões"));
-            Children.Add(Peca.Acao("\uE72C", "Restaurar padrões desta tela", () => v.Perguntar(
+            Children.Add(Peca.Acao(Simbolo.Recarregar, "Restaurar padrões desta tela", () => v.Perguntar(
                 "Restaurar os padrões desta tela? O brilho e a cor voltam ao que eram antes do Utilo, e os atalhos e o vínculo são apagados.", "Restaurar",
                 // a página inteira é refeita com os valores novos, depois do clique
                 () => { Central.Restaurar(t); Dispatcher.BeginInvoke(new Action(() => { if (IsVisible) v.Refazer(t); })); })));
@@ -76,7 +76,7 @@ namespace Utilo.Addons.BrilhoTela
             }
             foreach (var e in l) _atalhos.Children.Add(new Capturador(_t, e.Codigo.ToString(), "\uE7F4", e.Nome));
             _atalhos.Children.Add(new Capturador(_t, Atalhos.Proxima, "\uE72A", "Próxima entrada"));
-            _atalhos.Children.Add(new Capturador(_t, Atalhos.Anterior, "\uE72B", "Entrada anterior"));
+            _atalhos.Children.Add(new Capturador(_t, Atalhos.Anterior, Simbolo.Voltar, "Entrada anterior"));
             var nota = Peca.Nota("Funcionam com o painel fechado e com outro aparelho na tela. Alguns monitores mais antigos ou básicos ignoram o PC enquanto mostram outra entrada: é uma limitação deles.");
             nota.Margin = new Thickness(0, 8, 0, 0); _atalhos.Children.Add(nota);
         }
@@ -136,7 +136,7 @@ namespace Utilo.Addons.BrilhoTela
             Children.Add(PecasDoPainel.Cartao(tema));
 
             Children.Add(PecasDoPainel.Secao("Padrões"));
-            Children.Add(Peca.Acao("\uE72C", "Restaurar padrões de todas as telas", () => v.Perguntar("Tem certeza que deseja restaurar todas as telas para os padrões?", "Restaurar", Central.RestaurarTodas)));
+            Children.Add(Peca.Acao(Simbolo.Recarregar, "Restaurar padrões de todas as telas", () => v.Perguntar("Tem certeza que deseja restaurar todas as telas para os padrões?", "Restaurar", Central.RestaurarTodas)));
         }
     }
 
@@ -160,7 +160,7 @@ namespace Utilo.Addons.BrilhoTela
             _teclas = Peca.Texto("", 12); _teclas.HorizontalAlignment = HorizontalAlignment.Center; _teclas.Margin = new Thickness(10, 4, 10, 5); _teclas.TextAlignment = TextAlignment.Center;
             _caixa = new Botao(_teclas, Clicar) { Height = double.NaN, MinHeight = 30, Margin = new Thickness(8, 4, 0, 4), VerticalAlignment = VerticalAlignment.Center };
             Children.Add(Peca.Na(_caixa, 1));
-            _tirar = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, -4, 0), ToolTip = "Tirar o atalho", Content = new TextBlock { Text = "\uE711", FontFamily = Peca.Icones, FontSize = Tokens.Icone } };
+            _tirar = new Button { Width = 28, Height = 28, Margin = new Thickness(4, 0, -4, 0), ToolTip = "Tirar o atalho", Content = new TextBlock { Text = Simbolo.Tirar, FontFamily = Peca.Icones, FontSize = Tokens.Icone } };
             _tirar.SetResourceReference(StyleProperty, "IconButton");
             _tirar.Click += (_, __) => { Cancelar(); Atalhos.Por(_t, _acao, null); Mostrar(); };
             Children.Add(Peca.Na(_tirar, 2));

@@ -101,12 +101,12 @@ namespace Utilo.Addons.DesligarPC
             var b = new Border { Child = g }; b.SetResourceReference(StyleProperty, "Card");
             IEnumerable<MenuDeContexto.Item> Itens() => new MenuDeContexto.Item[]
             {
-                new("\uE70F", "Editar", () => v.Editar(p)),
-                new("\uE8C8", "Duplicar", () => Vigia.Duplicar(p)),
-                new("\uE74D", "Excluir", () => v.Perguntar($"Excluir o perfil “{p.Nome}”? Ele deixa de desligar o PC.", "Excluir", () => Vigia.Excluir(p)), Perigo: true),
+                new(Simbolo.Lapis, "Editar", () => v.Editar(p)),
+                new(Simbolo.Copiar, "Duplicar", () => Vigia.Duplicar(p)),
+                new(Simbolo.Lixeira, "Excluir", () => v.Perguntar($"Excluir o perfil “{p.Nome}”? Ele deixa de desligar o PC.", "Excluir", () => Vigia.Excluir(p)), Perigo: true),
             };
             Button mais = null;
-            mais = Peca.BotaoDeIcone("\uE712", 14, "Mais opções", () => MenuDeContexto.Abrir(mais, Itens(), false)); mais.Margin = new Thickness(6, 0, -6, 0); g.Children.Add(Peca.Na(mais, 3));
+            mais = Peca.BotaoDeIcone(Simbolo.MaisOpcoes, 14, "Mais opções", () => MenuDeContexto.Abrir(mais, Itens(), false)); mais.Margin = new Thickness(6, 0, -6, 0); g.Children.Add(Peca.Na(mais, 3));
             Peca.Clicavel(b, () => "#0FFFFFFF", "#1AFFFFFF", () => v.Editar(p));
             b.MouseRightButtonUp += (_, e) => { e.Handled = true; MenuDeContexto.Abrir(b, Itens()); };
             return b;
@@ -115,7 +115,7 @@ namespace Utilo.Addons.DesligarPC
         static UIElement Novo(PainelView v)
         {
             var s = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var mais = PecasDoPainel.Glifo("\uE710", 12, Peca.Cor("#F2F2F2")); mais.Margin = new Thickness(0, 1, 9, 0); s.Children.Add(mais); s.Children.Add(Peca.Texto("Novo perfil"));
+            var mais = PecasDoPainel.Glifo(Simbolo.Mais, 12, Peca.Cor("#F2F2F2")); mais.Margin = new Thickness(0, 1, 9, 0); s.Children.Add(mais); s.Children.Add(Peca.Texto("Novo perfil"));
             var g = new Grid { Height = 48, Margin = Tokens.CartaoMargem };
             var fundo = Peca.Clicavel(new Border { CornerRadius = Tokens.Raio, Child = s }, () => Peca.Nada, "#14FFFFFF", () => v.Editar(null));
             g.Children.Add(fundo);
@@ -202,7 +202,7 @@ namespace Utilo.Addons.DesligarPC
             Children.Add(PecasDoPainel.Cartao(new StackPanel { Margin = new Thickness(0, 8, 0, 4), Children = { numeros, _trilho, _quando } }));
             var botoes = Peca.Colunas("*", "8", "*"); botoes.Margin = new Thickness(0, 2, 0, 6);
             var andar = pausado ? PecasDoPainel.Botao("Retomar", "\uE768", Vigia.Retomar, "AccentPill") : PecasDoPainel.Botao("Pausar", "\uE769", Vigia.Pausar);
-            var parar = PecasDoPainel.Botao("Cancelar", "\uE711", Vigia.PararTimer);
+            var parar = PecasDoPainel.Botao("Cancelar", Simbolo.Tirar, Vigia.PararTimer);
             foreach (var b in new[] { andar, parar }) { b.Height = 38; b.HorizontalAlignment = HorizontalAlignment.Stretch; }
             botoes.Children.Add(andar); botoes.Children.Add(Peca.Na(parar, 2));
             Children.Add(botoes);

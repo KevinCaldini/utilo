@@ -102,7 +102,7 @@ namespace Utilo.Addons.Animacoes
         /// <summary>Um arquivo pula, faz o arco e cai dentro da lixeira, que balança.</summary>
         Action<double> Gravidade()
         {
-            Alvo(Icone("\uE74D", 15, "#4CC2FF"), 34, 20);
+            Alvo(Icone(Simbolo.Lixeira, 15, "#4CC2FF"), 34, 20);
             Item(8, 8, 10, 12, Cor(0xFF, 0xE8, 0xEE, 0xF4));
             return t =>
             {

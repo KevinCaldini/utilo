@@ -45,7 +45,7 @@ namespace Utilo.Addons.Pdf
             var grade = Kit.Estilo(new RadioButton { Content = Kit.Glifo("\uE80A", 13), GroupName = "Utilo.Pdf.Paginas", ToolTip = "Grade", Tag = false }, "Parte"); var lista = Kit.Estilo(new RadioButton { Content = Kit.Glifo("\uE8FD", 13), GroupName = "Utilo.Pdf.Paginas", ToolTip = "Lista", Tag = true }, "Parte");
             foreach (var r in new[] { grade, lista }) r.Click += (_, __) => Modo((bool)r.Tag);
             _modo = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(0, 1, 0, 1), Child = Kit.Fila(grade, lista) }; Cores.Pintar(_modo, BorderBrushProperty, Bordas.Cartao);
-            var mais = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Mais, 13), "Juntar outro PDF", () => Mais?.Invoke()); mais.Width = mais.Height = 30; mais.Margin = new Thickness(4, 0, 0, 0);
+            var mais = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Mais), "Juntar outro PDF", () => Mais?.Invoke()); mais.Width = mais.Height = 30; mais.Margin = new Thickness(4, 0, 0, 0);
             var topo = Kit.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 0);
             topo.Children.Add(new TextBlock { Text = "Páginas", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); topo.Children.Add(Kit.Em(_conta, 1)); topo.Children.Add(Kit.Em(Kit.Fila(_modo, mais), 2));
             _rola = Rolavel.De(_faixa); _rola.ScrollChanged += (_, __) => Realizar(false); _rola.SizeChanged += (_, __) => Realizar(false);

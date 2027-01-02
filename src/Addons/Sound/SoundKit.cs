@@ -14,10 +14,10 @@ namespace Utilo.Addons.Sound
     static class Icone
     {
         public const string Favoritos = "\uE734", Microfone = "\uE720", Virtual = "\uE8D6", Saida = "\uE7F6", Som = "\uE767",
-            Estrela = "\uE734", EstrelaCheia = "\uE735", Lixeira = "\uE74D", Redefinir = "\uE72C", Alfinete = "\uE718", AlfinetePreso = "\uE840",
-            Soltar = "\uE8A7", Minimizar = "\uE921", Fechar = "\uE8BB", Mais = "\uE710", Antes = "\uE76B", Depois = "\uE76C",
+            Estrela = "\uE734", EstrelaCheia = "\uE735", Lixeira = Simbolo.Lixeira, Redefinir = Simbolo.Recarregar, Alfinete = Simbolo.Fixar, AlfinetePreso = Simbolo.Fixado,
+            Soltar = Simbolo.Soltar, Minimizar = Simbolo.Minimizar, Fechar = Simbolo.FecharJanela, Mais = Simbolo.Mais, Antes = Simbolo.Antes, Depois = Simbolo.Depois,
             Tocar = "\uE768", Pausar = "\uE769", Anterior = "\uE892", Proxima = "\uE893", Parar = "\uE71A", Gravar = "\uE7C8", Abrir = "\uE8E5", Repetir = "\uE8EE", Pasta = "\uE838",
-            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = "\uE8C8", Ajustes = "\uE713", Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = "\uE738", Baixo = "\uE70D", Recarregar = "\uE72C", Voltar = "\uE72B", Deck = "\uE75F", Lapis = "\uE70F", Salvar = "\uE74E", Tirar = "\uE711", Cima = "\uE70E", Recuar = "\uEB9E", Avancar = "\uEB9D";
+            Computador = "\uE977", Avancado = "\uF0E2", Solo = "\uE7F6", Mudo = "\uE74F", Eq = "\uE9E9", Copiar = Simbolo.Copiar, Ajustes = Simbolo.Engrenagem, Info = "\uE946", Programas = "\uE71D", Cabo = "\uE703", Nada = Simbolo.Menos, Baixo = Simbolo.Baixo, Recarregar = Simbolo.Recarregar, Voltar = Simbolo.Voltar, Deck = "\uE75F", Lapis = Simbolo.Lapis, Salvar = "\uE74E", Tirar = Simbolo.Tirar, Cima = Simbolo.Cima, Recuar = "\uEB9E", Avancar = "\uEB9D";
         /// <summary>Dois lados que viram um (Mono): o Windows não tem este desenho na fonte.</summary>
         public static System.Windows.Shapes.Path Mono()
         {

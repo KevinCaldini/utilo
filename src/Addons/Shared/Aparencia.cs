@@ -61,7 +61,7 @@ namespace Utilo.Addons
         {
             var b = new Button { Width = 28, Height = 28, Margin = Tokens.BotaoDaPonta, ToolTip = "Configurações", Focusable = false, Visibility = Tem ? Visibility.Visible : Visibility.Collapsed };
             b.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
-            var g = PecasDoPainel.Glifo("\uE713", Tokens.Icone);
+            var g = PecasDoPainel.Glifo(Simbolo.Engrenagem, Tokens.Icone);
             g.SetBinding(TextBlock.ForegroundProperty, new Binding("Foreground") { Source = b });
             b.Content = g;
             b.Click += (_, __) => clique();
@@ -74,13 +74,13 @@ namespace Utilo.Addons
         /// <summary>A mesma engrenagem para uma janela pequena, que não tem os estilos do painel: abre a janelinha embaixo dela.</summary>
         public static Border Icone(double lado = 28, params Func<UIElement>[] mais)
         {
-            var g = PecasDoPainel.Glifo("\uE713", Tokens.Icone, PecasDoPainel.Cor("#D0D0D0", null));
+            var g = PecasDoPainel.Glifo(Simbolo.Engrenagem, Tokens.Icone, PecasDoPainel.Cor(Simbolo.Cor, null));
             var b = new Border
             {
                 Child = g, Width = lado, Height = lado, CornerRadius = Tokens.Raio, Background = Brushes.Transparent, ToolTip = "Configurações", Visibility = Tem ? Visibility.Visible : Visibility.Collapsed,
             };
-            b.MouseEnter += (_, __) => Hover.Fundo(b, PecasDoPainel.Cor("#14FFFFFF", null));
-            b.MouseLeave += (_, __) => Hover.Fundo(b, Brushes.Transparent);
+            b.MouseEnter += (_, __) => { Hover.Fundo(b, PecasDoPainel.Cor("#14FFFFFF", null)); Hover.Texto(g, PecasDoPainel.Cor(Simbolo.CorNoMouse, null)); };
+            b.MouseLeave += (_, __) => { Hover.Fundo(b, Brushes.Transparent); Hover.Texto(g, PecasDoPainel.Cor(Simbolo.Cor, null)); };
             b.MouseLeftButtonDown += (_, e) => e.Handled = true;        // não arrasta a janela
             b.MouseLeftButtonUp += (_, e) => { e.Handled = true; Abrir(b, Array.ConvertAll(mais, m => m())); };
             return b;

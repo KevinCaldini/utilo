@@ -89,10 +89,10 @@ namespace Utilo.Addons.Prateleira
             head.Children.Add(title);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             btns.Children.Add(Aparencia.Icone());
-            _pin = HeadButton(Visuals.PinGlyph, 13, "Fixar: não some sozinha e os itens ficam depois de arrastados", (s, e) => TogglePin());
+            _pin = HeadButton(Simbolo.Fixar, "Fixar: não some sozinha e os itens ficam depois de arrastados", (s, e) => TogglePin());
             btns.Children.Add(_pin);
-            btns.Children.Add(HeadButton(Visuals.MinGlyph, 11, "Minimizar", (s, e) => MinimizeRequested?.Invoke()));
-            btns.Children.Add(HeadButton(Visuals.CloseGlyph, 10, "Fechar", (s, e) => CloseRequested?.Invoke()));
+            btns.Children.Add(HeadButton(Simbolo.Minimizar, "Minimizar", (s, e) => MinimizeRequested?.Invoke()));
+            btns.Children.Add(HeadButton(Simbolo.FecharJanela, "Fechar", (s, e) => CloseRequested?.Invoke()));
             Grid.SetColumn(btns, 3);
             head.Children.Add(btns);
             head.MouseLeftButtonDown += (s, e) =>
@@ -183,13 +183,11 @@ namespace Utilo.Addons.Prateleira
 
         public IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
 
-        Button HeadButton(string glyph, double size, string tip, RoutedEventHandler click)
+        Button HeadButton(string simbolo, string tip, RoutedEventHandler click)
         {
             var b = new Button { Width = 28, Height = 28, ToolTip = tip };
-            if (_theme["IconButton"] is Style st) b.Style = st;
-            var p = Visuals.Glyph(glyph, null, size, 1.4);
-            p.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
-            b.Content = p;
+            if (_theme[simbolo == Simbolo.Lixeira ? "DeleteButton" : "IconButton"] is Style st) b.Style = st;
+            b.Content = new IconeDeAcao(simbolo);
             b.Click += click;
             return b;
         }
@@ -203,7 +201,12 @@ namespace Utilo.Addons.Prateleira
             Topmost = Entry.Settings.Pinned;
         }
 
-        void UpdatePin() => _pin.Foreground = Entry.Settings.Pinned ? Visuals.Brush(Visuals.Blue) : Visuals.Gray(0xD0);
+        void UpdatePin()
+        {
+            var i = (IconeDeAcao)_pin.Content;
+            i.Text = Entry.Settings.Pinned ? Simbolo.Fixado : Simbolo.Fixar;
+            if (Entry.Settings.Pinned) i.Foreground = Visuals.Brush(Visuals.Blue); else i.ClearValue(TextBlock.ForegroundProperty);      // solto, volta à cor do botão
+        }
 
         // ---------------- lista ----------------
 
@@ -343,10 +346,10 @@ namespace Utilo.Addons.Prateleira
             g.Children.Add(when);
 
             var acts = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-            if (it.HasFiles) acts.Children.Add(Action_(Visuals.FolderGlyph, 14, "Mostrar na pasta", () => ShowInFolder(it)));
-            if (it.Kind == ItemKind.Link) acts.Children.Add(Action_(Visuals.OpenGlyph, 13, "Abrir", () => OpenItem(it)));
-            acts.Children.Add(Action_(Visuals.CopyGlyph, 13, "Copiar", () => CopyItem(it)));
-            acts.Children.Add(Action_(Visuals.TrashGlyph, 13, "Remover", () => { Store.Remove(it); if (Store.Items.Count == 0) Emptied?.Invoke(); }));
+            if (it.HasFiles) acts.Children.Add(Action_(Simbolo.PastaAberta, "Mostrar na pasta", () => ShowInFolder(it)));
+            if (it.Kind == ItemKind.Link) acts.Children.Add(Action_(Simbolo.Abrir, "Abrir", () => OpenItem(it)));
+            acts.Children.Add(Action_(Simbolo.Copiar, "Copiar", () => CopyItem(it)));
+            acts.Children.Add(Action_(Simbolo.Lixeira, "Remover", () => { Store.Remove(it); if (Store.Items.Count == 0) Emptied?.Invoke(); }));
             Grid.SetColumn(acts, 2);
             g.Children.Add(acts);
             bd.Child = g;
@@ -366,9 +369,9 @@ namespace Utilo.Addons.Prateleira
             return bd;
         }
 
-        Button Action_(string glyph, double size, string tip, Action click)
+        Button Action_(string simbolo, string tip, Action click)
         {
-            var b = HeadButton(glyph, size, tip, (s, e) => click());
+            var b = HeadButton(simbolo, tip, (s, e) => click());
             return b;
         }
 

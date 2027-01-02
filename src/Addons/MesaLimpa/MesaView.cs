@@ -48,7 +48,7 @@ namespace Utilo.Addons.MesaLimpa
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _headIcon = PanelWindow.IconeDaLoja();
-            _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", Tokens.Icone, null) };
+            _backBtn = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph(Simbolo.Voltar, Tokens.Icone, null) };
             _backBtn.SetResourceReference(StyleProperty, "IconButton");
             _backBtn.Click += (_, __) => GoBack();
             if (panel != null) head.Children.Add(_headIcon);
@@ -58,7 +58,7 @@ namespace Utilo.Addons.MesaLimpa
             _play = IconBtn("\uE768", "Ativar Tela de Descanso", Alternar);
             _play.Margin = new Thickness(0, -4, 0, -4);
             Grid.SetColumn(_play, 2); head.Children.Add(_play);
-            _gear = IconBtn("\uE713", "Configurações", () => Ir(true));
+            _gear = IconBtn(Simbolo.Engrenagem, "Configurações", () => Ir(true));
             _gear.Margin = Tokens.BotaoDaPonta;
             Grid.SetColumn(_gear, 3); head.Children.Add(_gear);
             root.Children.Add(head);
@@ -460,8 +460,8 @@ namespace Utilo.Addons.MesaLimpa
             sw.Checked += (_, __) => { wc.Ligado = true; Settings.Touch(); };
             sw.Unchecked += (_, __) => { wc.Ligado = false; Settings.Touch(); };
             ctl.Children.Add(sw);
-            var up = IconBtn("\uE70E", "Subir", () => Swap(wc, -1)); up.IsEnabled = index > 0; up.Opacity = index > 0 ? 1 : 0.35;
-            var down = IconBtn("\uE70D", "Descer", () => Swap(wc, 1)); down.IsEnabled = index < count - 1; down.Opacity = index < count - 1 ? 1 : 0.35;
+            var up = IconBtn(Simbolo.Cima, "Subir", () => Swap(wc, -1)); up.IsEnabled = index > 0; up.Opacity = index > 0 ? 1 : 0.35;
+            var down = IconBtn(Simbolo.Baixo, "Descer", () => Swap(wc, 1)); down.IsEnabled = index < count - 1; down.Opacity = index < count - 1 ? 1 : 0.35;
             ctl.Children.Add(up); ctl.Children.Add(down);
             esq.Children.Add(ctl);
             g.Children.Add(esq);
@@ -525,8 +525,8 @@ namespace Utilo.Addons.MesaLimpa
                 menos.IsEnabled = c.Espacamento > 0; menos.Opacity = menos.IsEnabled ? 1 : 0.35;
                 mais.IsEnabled = c.Espacamento < 32; mais.Opacity = mais.IsEnabled ? 1 : 0.35;
             }
-            menos = IconBtn("\uE738", "Menos", () => { c.Espacamento = Math.Max(0, c.Espacamento - 2); Settings.Touch(); Mostrar(); });
-            mais = IconBtn("\uE710", "Mais", () => { c.Espacamento = Math.Min(32, c.Espacamento + 2); Settings.Touch(); Mostrar(); });
+            menos = IconBtn(Simbolo.Menos, "Menos", () => { c.Espacamento = Math.Max(0, c.Espacamento - 2); Settings.Touch(); Mostrar(); });
+            mais = IconBtn(Simbolo.Mais, "Mais", () => { c.Espacamento = Math.Min(32, c.Espacamento + 2); Settings.Touch(); Mostrar(); });
             sp.Children.Add(menos); sp.Children.Add(val); sp.Children.Add(mais);
             Mostrar();
             Grid.SetColumn(sp, 1); g.Children.Add(sp);
@@ -650,7 +650,7 @@ namespace Utilo.Addons.MesaLimpa
             g.Children.Add(ic);
             var t = new TextBlock { Text = texto, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(t, 1); g.Children.Add(t);
-            var fora = Glyph("\uE8A7", 12, "#A8A8A8");
+            var fora = Glyph(Simbolo.Abrir, 12, "#A8A8A8");
             Grid.SetColumn(fora, 2); g.Children.Add(fora);
             var b = new Border
             {

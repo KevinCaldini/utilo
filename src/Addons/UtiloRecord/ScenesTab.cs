@@ -24,10 +24,10 @@ namespace Utilo.Addons.Record
         public BlocoDaCena(UtiloRecordView v)
         {
             _titulo = Peca.Titulo(""); _titulo.FontSize = 13.5; _titulo.Margin = default; _titulo.VerticalAlignment = VerticalAlignment.Center; _titulo.TextTrimming = TextTrimming.CharacterEllipsis;
-            var lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis, 12), "Renomear", Nomear); lapis.Width = lapis.Height = 28; lapis.Margin = new Thickness(4, 0, 0, 0);
+            var lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis), "Renomear", Nomear); lapis.Width = lapis.Height = 28; lapis.Margin = new Thickness(4, 0, 0, 0);
             _nome = Pecas.Texto(t => Escolhas.Mudar(a => a.Atual.Nome = string.IsNullOrWhiteSpace(t) ? Cena.Prontas().FirstOrDefault(p => p.Id == a.CenaAtual)?.Nome ?? "Cena" : t.Trim()), 24);
             _nome.Height = 28; _nome.Padding = new Thickness(7, 3, 7, 4); _nome.Margin = new Thickness(-8, 0, 0, 0); _nome.Visibility = Visibility.Collapsed; _nome.LostKeyboardFocus += (_, __) => Escrever(false);
-            _excluir = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Excluir esta cena", () => v.ExcluirCena(A.Atual)); _excluir.Width = _excluir.Height = 28; _excluir.Margin = new Thickness(8, 0, 0, 0); ToolTipService.SetShowOnDisabled(_excluir, true);
+            _excluir = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Excluir esta cena", () => v.ExcluirCena(A.Atual)); _excluir.Width = _excluir.Height = 28; _excluir.Margin = new Thickness(8, 0, 0, 0); ToolTipService.SetShowOnDisabled(_excluir, true);
             _comNome = Kit.Colunas("Auto", "Auto", "*"); ((Grid)_comNome).Children.Add(_titulo); ((Grid)_comNome).Children.Add(Kit.Em(lapis, 1)); ((Grid)_comNome).ColumnDefinitions[0].MaxWidth = 210;
             var topo = Kit.Colunas("*", "Auto"); topo.Height = 28; topo.Margin = new Thickness(0, -2, -4, 0); topo.Children.Add(_comNome); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_excluir, 1));
             _risco = Kit.Divisor(); _risco.Margin = new Thickness(0, 8, 0, 8);
@@ -76,7 +76,7 @@ namespace Utilo.Addons.Record
     /// <summary>A animação com que a cena entra, dentro do cartão dela.</summary>
     sealed class ParteDaTransicao : StackPanel
     {
-        static readonly (string Id, string Glifo)[] Todas = { ("suave", "\uE706"), ("deslizar", "\uE76C"), ("vidro", "\uEB42"), ("zoom", "\uE8A3"), ("corte", "\uE8C6"), ("arquivo", "\uE714") };
+        static readonly (string Id, string Glifo)[] Todas = { ("suave", "\uE706"), ("deslizar", Simbolo.Depois), ("vidro", "\uEB42"), ("zoom", "\uE8A3"), ("corte", "\uE8C6"), ("arquivo", "\uE714") };
         readonly UtiloRecordView _v; readonly UniformGrid _grade = new() { Columns = 3, Margin = new Thickness(-4, -4, -4, 0) }; readonly Slider _tempo, _corte; readonly FrameworkElement _caixaTempo, _caixaCorte; readonly Button _arquivo;
         static Ajustes A => Escolhas.A;
 
@@ -159,7 +159,7 @@ namespace Utilo.Addons.Record
                 g.Children.Add(Kit.Em(new TextBlock { Text = nome, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, 1)); g.Margin = new Thickness(0, 0, 60, 0); g.Opacity = vista ? 1 : 0.5;
                 var b = Kit.Estilo(new Button { Content = g, Tag = c.Id == _v.Escolhido ? "on" : null }, "LinhaDaLista"); b.Click += (_, __) => _v.Escolher(c.Id);
                 var olho = Kit.Botao("BotaoIcone", Kit.Glifo(vista ? "\uE7B3" : "\uED1A", 13), vista ? "Ocultar nesta cena" : "Mostrar nesta cena", () => Escolhas.Mudar(a => { c.Visivel = true; if (vista) a.Atual.Ocultas.Add(c.Id); else a.Atual.Ocultas.Remove(c.Id); }));
-                var x = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lixeira, 12), "Excluir", () => Camadas.Excluir(c)); olho.Width = olho.Height = x.Width = x.Height = 28;
+                var x = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Excluir", () => Camadas.Excluir(c)); olho.Width = olho.Height = x.Width = x.Height = 28;
                 var f = Kit.Fila(olho, x); f.HorizontalAlignment = HorizontalAlignment.Right; f.Margin = new Thickness(0, 0, 3, 0);
                 _lista.Children.Add(new Grid { Children = { b, f } });
             }

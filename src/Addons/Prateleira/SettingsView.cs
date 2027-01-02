@@ -30,9 +30,7 @@ namespace Utilo.Addons.Prateleira
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Style = (Style)_theme["IconButton"] };
-            var arrow = Visuals.Glyph("M9,2 L3,8 L9,14 M3,8 H16", null, 12);
-            arrow.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
-            _back.Content = arrow;
+            _back.Content = new IconeDeAcao(Simbolo.Voltar);
             _back.Click += (s, e) => GoBack();
             _icone = PanelWindow.IconeDaLoja();
             head.Children.Add(_icone);

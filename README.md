@@ -160,6 +160,8 @@ Veja o [CHANGELOG.md](CHANGELOG.md) ou, no Utilo, **Configurações > Notas de a
 
 [MIT](LICENSE)
 
+A mãozinha dos Atalhos do menu rápido e a engrenagem do Microfone são do [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), da Microsoft (MIT).
+
 O supressor de ruído do Utilo Sound é o [RNNoise](https://github.com/xiph/rnnoise), da Xiph.Org e autores, com licença BSD de 3 cláusulas ([texto](terceiros/rnnoise/LICENCA.txt)). O código original está em `terceiros/rnnoise`.
 
 O Utilo Faixas usa o [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com DirectML, da Microsoft, e o [SoundTouch.Net](https://github.com/owoudenberg/soundtouch.net) (LGPL 2.1), sem alterações. Os modelos de separação são o [HT-Demucs](https://github.com/facebookresearch/demucs), da Meta (MIT), de quatro e de seis faixas, e o UVR-MDX-NET 9482, do [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui): não vão no instalador e só baixam quando a pessoa pede. A lista completa está em [LICENCAS.txt](src/Addons/Faixas/LICENCAS.txt).

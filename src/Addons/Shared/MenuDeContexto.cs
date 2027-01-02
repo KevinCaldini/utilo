@@ -123,7 +123,7 @@ namespace Utilo.Addons
             Item De(string glifo, string nome, RoutedUICommand c) => new(glifo, nome, () => { t.Focus(); c.Execute(null, t); }, c.CanExecute(null, t));
             var itens = new List<Item>();
             if (!t.IsReadOnly) itens.Add(De("\uE8C6", "Recortar", ApplicationCommands.Cut));
-            itens.Add(De("\uE8C8", "Copiar", ApplicationCommands.Copy));
+            itens.Add(De(Simbolo.Copiar, "Copiar", ApplicationCommands.Copy));
             if (!t.IsReadOnly) itens.Add(De("\uE77F", "Colar", ApplicationCommands.Paste));
             itens.Add(De("\uE8B3", "Selecionar tudo", ApplicationCommands.SelectAll));
             Abrir(t, itens, e.CursorLeft >= 0);

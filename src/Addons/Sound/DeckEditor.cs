@@ -51,7 +51,7 @@ namespace Utilo.Addons.Sound
             _texto.TextChanged += (_, __) => { if (!_escrevendo) Mudar(_b with { Texto = Canal.Limpo(_texto.Text, Canal.MaxTexto) }); };
             _texto.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; if (Mudado) Concluir(); else Sair(); } };
             _escolheImagem = B(_escolher, EscolherImagem);
-            _tiraImagem = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Tirar, 11), "Remover imagem", () => Mudar(_b with { Imagem = null })); _tiraImagem.Margin = new Thickness(4, 0, 0, 0);
+            _tiraImagem = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Tirar), "Remover imagem", () => Mudar(_b with { Imagem = null })); _tiraImagem.Margin = new Thickness(4, 0, 0, 0);
             var imagem = Kit.Colunas("*", "Auto");
             imagem.Children.Add(_escolheImagem); imagem.Children.Add(Kit.Em(_tiraImagem, 1));
             var visual = Linhas("*", "Auto", "Auto");
@@ -221,7 +221,7 @@ namespace Utilo.Addons.Sound
             {
                 _seletor = new SeletorDeCor(_previaDaCor) { Margin = new Thickness(0, 10, 0, 0) };
                 _seletor.Mudou += c => Mudar(_b with { Cor = CorDoBotao.Texto(c) });
-                var volta = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar, 12), "Voltar", () => Personalizar(false)); volta.Margin = new Thickness(-6, 0, 6, 0);
+                var volta = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Voltar), "Voltar", () => Personalizar(false)); volta.Margin = new Thickness(-6, 0, 6, 0);
                 _paginaDaCor = Pagina(_seletor, volta, Kit.Meio("Cor personalizada"));
             }
             _seletor.Por(CorDoBotao.Ler(_b.Cor) ?? CorDoBotao.Prontas[9].Cor);
