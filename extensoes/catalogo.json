@@ -7,7 +7,7 @@
       "abre": true,
       "titulo": "Histórico da área de transferência",
       "resumo": "Tudo o que você copia fica guardado, com pesquisa e filtros.",
-      "detalhes": "Guarda tudo o que você copia (texto, links, imagens e arquivos), mesmo depois de desligar o PC. Windows + V abre o histórico do Utilo com pesquisa, filtros por tipo e por dia, itens fixados e clique para colar direto onde você estava digitando.",
+      "detalhes": "Tudo o que você copia fica guardado, mesmo depois de desligar o PC: textos, links, imagens e arquivos.\n• Abre com Windows + V, no lugar do histórico do Windows\n• Encontre pela pesquisa ou filtre por tipo e por dia\n• Um clique cola direto onde você estava digitando\n• Fixe o que você usa sempre",
       "atalho": "Windows + V",
       "glyph": "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6.5,9 H13.5 M6.5,12 H13.5 M6.5,15 H10.5",
       "icone": [
@@ -48,7 +48,7 @@
       "abre": true,
       "titulo": "Histórico do PC",
       "resumo": "O que foi criado, baixado, renomeado, movido ou apagado no PC.",
-      "detalhes": "Windows + H mostra uma linha do tempo com tudo o que aconteceu nos seus arquivos: criados, baixados, renomeados, movidos e apagados. A busca inteligente também encontra o texto escrito dentro das imagens.",
+      "detalhes": "Uma linha do tempo com tudo o que aconteceu nos seus arquivos: criados, baixados, renomeados, movidos e apagados.\n• Abre com Windows + H\n• A busca inteligente também lê o texto dentro das imagens\n• Ajuda a achar aquele arquivo que mudou de nome ou de lugar",
       "atalho": "Windows + H",
       "glyph": "M3.2,10 A6.8,6.8 0 1 0 5.2,5.2 M2.6,2.8 V6.2 H6 M10,6.2 V10 L12.7,11.8",
       "icone": [
@@ -77,7 +77,7 @@
       "abre": true,
       "titulo": "Prateleira",
       "resumo": "Guarde arquivos, prints, links e textos para depois.",
-      "detalhes": "Chacoalhe o mouse enquanto arrasta um arquivo e a prateleira aparece para você soltar ali. Guarde arquivos, prints, links e textos e arraste de volta quando precisar. Se quiser abrir pelo teclado, defina o seu atalho em Atalho para abrir.",
+      "detalhes": "Um lugar para deixar arquivos, prints, links e textos enquanto você muda de janela.\n• Chacoalhe o mouse enquanto arrasta um arquivo e ela aparece\n• Solte ali e arraste de volta quando precisar\n• Se preferir o teclado, escolha um atalho para abrir",
       "glyph": "M2.8,11.2 H6.9 L8.3,13.5 H11.7 L13.1,11.2 H17.2 V15.5 C17.2,16.4 16.5,17.1 15.6,17.1 H4.4 C3.5,17.1 2.8,16.4 2.8,15.5 Z M10,2.8 V9.2 M7.4,6.7 L10,9.3 L12.6,6.7",
       "icone": [
         [
@@ -101,7 +101,7 @@
       "abre": true,
       "titulo": "Atalhos de texto",
       "resumo": "Digite um código como /mcd e ele vira o texto que você salvou.",
-      "detalhes": "Cadastre textos prontos com um código curto, como /mcd. Digitando o código em qualquer programa, ele vira o texto salvo com a formatação exata e até uma imagem. Use [] no texto para preencher na hora: com \"Olá [], seu pedido [] chegou.\" no código /ped, digitar /ped José 1234 vira \"Olá José, seu pedido 1234 chegou.\" Palavras com espaço vão entre aspas. O que estava copiado volta sozinho.",
+      "detalhes": "Digite um código curto, como /mcd, e ele vira o texto que você salvou, em qualquer programa.\n• Mantém a formatação exata e aceita até imagem\n• Use [] no texto para preencher na hora: com “Olá [], seu pedido [] chegou.” em /ped, digitar /ped José 1234 completa a frase\n• Nomes com espaço vão entre aspas\n• O que você tinha copiado volta sozinho",
       "glyph": "M4,5 H16 A1.5,1.5 0 0 1 17.5,6.5 V13.5 A1.5,1.5 0 0 1 16,15 H4 A1.5,1.5 0 0 1 2.5,13.5 V6.5 A1.5,1.5 0 0 1 4,5 Z M5.5,8 H6.5 M8.5,8 H9.5 M11.5,8 H12.5 M14,8 H14.5 M5.5,10.5 H6.5 M14,10.5 H14.5 M7.5,12.5 H12.5",
       "icone": [
         [
@@ -157,7 +157,7 @@
       "abre": true,
       "titulo": "Notas em arquivos e pastas",
       "resumo": "Deixe um recado em qualquer arquivo ou pasta.",
-      "detalhes": "Botão direito > Adicionar nota deixa um recado em qualquer arquivo ou pasta, com cor e prazo. A nota aparece ao passar o mouse e o Utilo avisa no dia do prazo.",
+      "detalhes": "Deixe um recado em qualquer arquivo ou pasta, com cor e prazo.\n• Clique com o botão direito e escolha Adicionar nota\n• Passe o mouse no arquivo para ler\n• O Utilo avisa no dia do prazo",
       "glyph": "M4,3 H16 C16.6,3 17,3.4 17,4 V12.5 L12.5,17 H4 C3.4,17 3,16.6 3,16 V4 C3,3.4 3.4,3 4,3 Z M17,12.5 H13.5 C12.9,12.5 12.5,12.9 12.5,13.5 V17 M6.5,7 H13.5 M6.5,10 H11",
       "icone": [
         [
@@ -188,7 +188,7 @@
       "versao": "1.0.7",
       "titulo": "Cartão do arquivo",
       "resumo": "Tipo, tamanho, autor, nota e de onde veio ao parar o mouse.",
-      "detalhes": "Parou o mouse em um arquivo ou pasta, aparece um cartão com o tipo, o tamanho, o autor, a nota com o prazo e de onde ele veio (site, WhatsApp, e-mail ou pendrive).",
+      "detalhes": "Pare o mouse em um arquivo ou pasta e veja um cartão com o que importa, sem abrir nada.\n• Tipo, tamanho e autor\n• A nota que você deixou e o prazo dela\n• De onde o arquivo veio: site, WhatsApp, e-mail ou pendrive",
       "glyph": "M4,4.5 H16 A1.5,1.5 0 0 1 17.5,6 V14 A1.5,1.5 0 0 1 16,15.5 H4 A1.5,1.5 0 0 1 2.5,14 V6 A1.5,1.5 0 0 1 4,4.5 Z M5,8 h4.5 M5,10.5 h5.5 M5,13 h3 M13,8 h1.5 a0.5,0.5 0 0 1 0.5,0.5 v3.5 a0.5,0.5 0 0 1 -0.5,0.5 h-1.5 a0.5,0.5 0 0 1 -0.5,-0.5 v-3.5 a0.5,0.5 0 0 1 0.5,-0.5 Z",
       "icone": [
         [
@@ -223,7 +223,7 @@
       "versao": "1.0.7",
       "titulo": "Espiar com a barra de espaço",
       "resumo": "Prévia de qualquer arquivo apertando Espaço no Explorador.",
-      "detalhes": "Selecione um arquivo no Explorador e aperte Espaço para ver uma prévia grande, sem abrir o programa. Espaço de novo fecha.",
+      "detalhes": "Veja uma prévia grande de um arquivo sem abrir o programa dele.\n• Selecione o arquivo no Explorador e aperte Espaço\n• Aperte Espaço de novo para fechar",
       "atalho": "Espaço",
       "glyph": "M1.5,10 C3.6,5.9 6.6,4 10,4 C13.4,4 16.4,5.9 18.5,10 C16.4,14.1 13.4,16 10,16 C6.6,16 3.6,14.1 1.5,10 Z M12.6,10 A2.6,2.6 0 1 1 7.4,10 A2.6,2.6 0 1 1 12.6,10 Z",
       "icone": [
@@ -255,7 +255,7 @@
       "versao": "1.0.7",
       "titulo": "Colar print como arquivo",
       "resumo": "Ctrl + V numa pasta cria um .png com a imagem copiada.",
-      "detalhes": "Com uma imagem copiada (um print, por exemplo), aperte Ctrl + V numa pasta do Explorador e o Utilo cria um arquivo .png ali.",
+      "detalhes": "Transforme uma imagem copiada em arquivo, sem abrir o Paint.\n• Copie a imagem ou tire um print\n• Aperte Ctrl + V numa pasta do Explorador e o .png aparece ali",
       "atalho": "Ctrl + V",
       "glyph": "M6,3.5 H4.5 C3.7,3.5 3,4.2 3,5 V16.5 C3,17.3 3.7,18 4.5,18 H15.5 C16.3,18 17,17.3 17,16.5 V5 C17,4.2 16.3,3.5 15.5,3.5 H14 M7,2 H13 V5 H7 Z M6,15 L8.8,11.5 L10.8,13.6 L12.3,12 L14,15 Z",
       "icone": [
@@ -291,7 +291,7 @@
       "versao": "1.0.7",
       "titulo": "Cópia confiável",
       "resumo": "Copie arquivos com pausa, sem parar nos erros e com conferência.",
-      "detalhes": "Copie arquivos e aperte Ctrl + Shift + V numa pasta do Explorador. Dá para pausar e continuar, os erros não param a cópia e no fim tudo é conferido.",
+      "detalhes": "Copie muitos arquivos sem medo de perder nenhum no caminho.\n• Copie e aperte Ctrl + Shift + V na pasta de destino\n• Pause e continue quando quiser\n• Um erro não interrompe o resto da cópia\n• No fim, tudo é conferido",
       "atalho": "Ctrl + Shift + V",
       "glyph": "M8.5,2.5 H14.5 L17.5,5.5 V12.5 A1.5,1.5 0 0 1 16,14 H8.5 A1.5,1.5 0 0 1 7,12.5 V4 A1.5,1.5 0 0 1 8.5,2.5 Z M4.5,6 V16 A1.5,1.5 0 0 0 6,17.5 H13 M10,8.5 L11.6,10.1 L14.6,7.1",
       "icone": [
@@ -320,7 +320,7 @@
       "abre": false,
       "titulo": "Scroll Suave no Explorador",
       "resumo": "A roda do mouse desliza no Explorador, com a mesma sensação das telas do Utilo.",
-      "detalhes": "No Explorador de Arquivos, cada clique da roda deixa de saltar 3 linhas de uma vez: a lista desliza, rápida no começo e freando no fim, como nas telas do Utilo. Vale na lista de arquivos de todas as abas e nos painéis de detalhes e visualização; acelera quando você gira a roda rápido. Ctrl + roda continua mudando o tamanho dos ícones. Funciona por fora do Explorador, sem alterar nada no Windows.",
+      "detalhes": "No Explorador, a lista desliza com a roda do mouse em vez de saltar três linhas por vez.\n• Vale para a lista de arquivos de todas as abas e para os painéis de detalhes e visualização\n• Acelera quando você gira a roda rápido\n• Ctrl + roda continua mudando o tamanho dos ícones\n• Não altera nada no Windows",
       "glyph": "M10,2.5 V17.5 M6.5,6 L10,2.5 L13.5,6 M6.5,14 L10,17.5 L13.5,14",
       "icone": [
         [
@@ -355,7 +355,7 @@
       "versao": "1.0.8",
       "titulo": "Microfone na barra de tarefas",
       "resumo": "Volume, mudo e troca da entrada de áudio perto do relógio.",
-      "detalhes": "Um ícone de microfone perto do relógio com volume, mudo e a lista de entradas de áudio para trocar com um clique.",
+      "detalhes": "Um ícone perto do relógio para controlar o microfone sem abrir as configurações do Windows.\n• Ajuste o volume ou fique no mudo\n• Troque a entrada de áudio com um clique",
       "glyph": "M10,2 C8.6,2 7.5,3.1 7.5,4.5 V9.5 C7.5,10.9 8.6,12 10,12 C11.4,12 12.5,10.9 12.5,9.5 V4.5 C12.5,3.1 11.4,2 10,2 Z M4.5,9 C4.5,12.1 7,14.5 10,14.5 C13,14.5 15.5,12.1 15.5,9 M10,14.5 V18",
       "icone": [
         [
@@ -387,7 +387,7 @@
       "abre": true,
       "titulo": "Utilo Sound",
       "resumo": "Mesa de som do PC: microfones, programas e arquivos de áudio saindo onde você quiser.",
-      "detalhes": "Um painel com os Dispositivos de Entrada (microfones), as Entradas Virtuais (todo o áudio do computador, um programa só, aberto ou escolhido pelo .exe, ou uma lista de arquivos) e os Dispositivos de Saída, cada um com o próprio dial de ganho, de -40 a +40 dB, e o nível ao vivo. O microfone tem Noise Gate, Comp e um Supressor de ruído com IA, que roda no próprio processador; as entradas virtuais têm Graves, Médios e Agudos e um mini-player; o Stream Deck Virtual tem de 2 a 24 botões com imagem, texto e som; as saídas têm equalizador, modos de canal, escolha do que monitorar e um limitador que evita estouros. O botão Utilo Sound manda a mixagem para o microfone virtual (VB-CABLE, da VB-Audio), e os jogos, o Discord ou o OBS o recebem como microfone. O Gravador salva em WAV ou MP3. No Modo avançado são até 16 cartões de cada tipo, com favoritos. O medidor de cada saída mostra o som real do Windows. Funciona sem driver próprio; o VB-CABLE e o HI-FI Cable, da VB-Audio, são baixados do site oficial só quando você clica em Instalar. Com o HI-FI Cable, o som do PC sai em quantas saídas você quiser, separado da sua voz.",
+      "detalhes": "Uma mesa de som para o PC: junte microfones, programas e músicas e mande cada um para onde quiser.\n• Ganho de -40 a +40 dB e nível ao vivo em cada entrada e saída\n• Voz limpa com Noise Gate, compressor e supressor de ruído com IA, que roda no seu PC\n• Equalizador e um limitador que evita estouros nas saídas\n• Stream Deck Virtual com até 24 botões de som e gravador em WAV ou MP3\n• Jogos, Discord e OBS recebem a mixagem como um microfone\nO microfone virtual usa o VB-CABLE, da VB-Audio, baixado do site oficial só se você clicar em Instalar.",
       "glyph": "M4.9,15.6 A7.3,7.3 0 1 1 15.1,15.6 M10,5.6 V9.4 M8.2,10.4 A1.8,1.8 0 1 1 11.8,10.4 A1.8,1.8 0 1 1 8.2,10.4 Z",
       "icone": [
         [
@@ -419,7 +419,7 @@
       "abre": true,
       "titulo": "Utilo Faixas",
       "resumo": "Separe a voz, a bateria e o baixo de qualquer música, 100% no seu PC.",
-      "detalhes": "Solte uma música (MP3, WAV, FLAC, OGG ou M4A) e o Utilo Faixas separa em 2 faixas (Voz e Instrumental) em 4 (Voz, Bateria, Baixo e Outros) ou em 6 (também Guitarra/Violão e Piano), com IA rodando no próprio computador: na placa de vídeo, no processador ou no automático, que escolhe sozinho. Nada é enviado para a internet. Depois, cada faixa aparece com a sua onda na linha do tempo: mudo, solo e volume de até 300%, corte das pontas sem perder nada, e arrastar para atrasar ou adiantar. Mude o tom de -6 a +6 semitons e a velocidade de 0,50x a 1,50x, repita um trecho A-B e ande de 1, 10, 100 ou 1000 ms com as setas do teclado. Salve em MP3 ou WAV a mixagem que está ouvindo, uma faixa só ou todas separadas. Os modelos de IA (28, 158 e 130 MB) só são baixados na primeira vez que você usa cada modo.",
+      "detalhes": "Separe a voz e os instrumentos de qualquer música com IA, sem enviar nada para a internet.\n• Em 2, 4 ou 6 faixas: voz, bateria, baixo, guitarra ou violão, piano e outros\n• Mudo, solo, corte e volume de até 300% em cada faixa\n• Mude o tom, a velocidade e repita um trecho para estudar\n• Aceita MP3, WAV, FLAC, OGG e M4A, e salva em MP3 ou WAV\nOs modelos de IA, de 28 a 158 MB, são baixados no primeiro uso de cada modo.",
       "glyph": "M3.4,5.6 H10.6 M8,8.6 H16.6 M3.4,11.6 H13 M6.6,14.6 H15",
       "icone": [
         [
@@ -455,7 +455,7 @@
       "abre": true,
       "titulo": "Utilo Docs",
       "resumo": "Endireite fotos de documentos, leia o texto, assine e salve em PDF, Word ou Excel.",
-      "detalhes": "Abra fotos de documentos (JPG, PNG, WebP, TIFF ou HEIC) ou PDFs escaneados. O Utilo Docs acha as bordas do papel, corrige a inclinação e tira a sombra, com o original e o resultado lado a lado. Depois lê o texto com o OCR do próprio Windows, reconhece tabelas e deixa você corrigir tudo antes de salvar. Assine desenhando, digitando com letra de mão ou a partir de uma foto da sua assinatura: as que você guarda ficam cifradas neste PC. Exporte em PDF pesquisável, Word, Excel, CSV, imagem ou texto, uma página ou todas. Nada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
+      "detalhes": "Transforme fotos de documentos em arquivos limpos, com o texto pronto para editar.\n• Acha as bordas do papel, endireita e tira a sombra\n• Lê o texto, reconhece tabelas e deixa você corrigir antes de salvar\n• Assine desenhando, digitando ou com uma foto da sua assinatura\n• Exporte em PDF pesquisável, Word, Excel, CSV, imagem ou texto\nNada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
       "glyph": "M5.4,2.6 H11.6 L15.4,6.4 V17.4 H5.4 Z M11.4,2.8 V6.6 H15.2 M7.6,9.4 H13.2 M7.6,12 H11 M7.6,15 C8.8,13.4 9.4,16 10.6,14.6 C11.4,13.8 12,15 13.2,14.6",
       "icone": [
         [
@@ -491,7 +491,7 @@
       "abre": true,
       "titulo": "Utilo PDF",
       "resumo": "Desenhe, anote, tarje, monte formulários e organize as páginas dos seus PDFs.",
-      "detalhes": "Abra um ou mais PDFs e eles viram um documento só. Desenhe à mão, ponha formas, textos e anotações, e capture a fonte de um texto que já está na página para continuar com ela. A tarja apaga de verdade: o que ela cobre deixa de existir no arquivo salvo. Monte formulários com oito tipos de campo que funcionam no Acrobat e no navegador, assine desenhando, digitando ou com uma foto, proteja com senha, comprima e ponha papel timbrado ou marca d'água. Troque páginas de lugar pelas setas, arraste para reordenar e salve tudo num arquivo ou uma folha por arquivo. Rascunhos guardam momentos do trabalho para voltar com um clique. Nada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
+      "detalhes": "Edite, organize e assine seus PDFs no próprio PC.\n• Desenhe, escreva e anote, até com a mesma fonte que já está na página\n• A tarja apaga de verdade: o que ela cobre não existe no arquivo salvo\n• Junte arquivos, reordene páginas, comprima e proteja com senha\n• Monte formulários que funcionam no Acrobat e no navegador\n• Guarde rascunhos e volte a qualquer um com um clique\nNada é enviado para a internet. A assinatura é visual e não substitui o certificado digital do gov.br ou da ICP-Brasil.",
       "glyph": "M5.4,2.6 H11.6 L15.4,6.4 V9 M5.4,2.6 V17.4 H9 M11.4,2.8 V6.6 H15.2 M7.6,9 H12 M7.6,11.6 H10 M11.4,17.4 L12,15 L16.4,10.6 L18.2,12.4 L13.8,16.8 Z",
       "icone": [
         [
@@ -531,7 +531,7 @@
       "abre": true,
       "titulo": "Utilo Fotos",
       "resumo": "Edite fotos em camadas, sem mexer no original: luz, cor, recorte, texto, filtros e IA local.",
-      "detalhes": "Arraste uma ou várias fotos e cada uma vira uma moldura, com ordem, opacidade, mesclagem e edições próprias. Junte cores sólidas, gradientes, bordas e textos. Ajuste luz e cor com o antes e depois na tela, recorte nas proporções das redes, aplique filtros prontos ou tabelas .cube e cubra o que não pode aparecer com tarja, desfoque ou pixels. O modo avançado traz cor por canal, curvas, detalhe e máscaras. Guarde versões para voltar com um clique e exporte tudo junto ou cada moldura em um arquivo, em PNG, WebP ou JPG. Remover o fundo, apagar objetos e aumentar a nitidez usam módulos de IA que rodam no seu PC, baixados só se você quiser.",
+      "detalhes": "Edite fotos em camadas, sem mexer no arquivo original.\n• Ajuste luz e cor vendo o antes e o depois\n• Recorte nas proporções das redes, aplique filtros e escreva por cima\n• Esconda dados com tarja, desfoque ou pixels\n• No Modo avançado: curvas, cor por canal e máscaras\n• Exporte em PNG, WebP ou JPG, tudo junto ou em arquivos separados\nRemover fundo, apagar objetos e aumentar a nitidez usam IA no seu PC, baixada só se você quiser.",
       "glyph": "M5.6,5.4 H15.4 A2,2 0 0 1 17.4,7.4 V14.6 A2,2 0 0 1 15.4,16.6 H5.6 A2,2 0 0 1 3.6,14.6 V7.4 A2,2 0 0 1 5.6,5.4 Z M5.8,3 H15.2 M4,14.8 L8.4,10.6 L11.2,13.2 L13,11.6 L17,15 M13.2,8.4 A0.7,0.7 0 1 0 13.21,8.4",
       "icone": [
         [
@@ -567,7 +567,7 @@
       "abre": true,
       "titulo": "Utilo RGB",
       "resumo": "Todas as luzes do PC num lugar só: placa-mãe, memórias, fitas e placa de vídeo.",
-      "detalhes": "Escolha um dos 10 efeitos prontos e o PC inteiro muda com um clique, ou monte o seu: os efeitos que cada peça já traz, 5 animações do Utilo e uma linha do tempo com até 12 etapas, cada uma com cores, duração e ritmo próprios. Sincronize tudo ou configure cada peça em separado, guarde até 6 perfis e veja na tela, no desenho da peça, como as luzes vão ficar. Os avisos dizem o que o seu PC aceita e o que fica guardado na placa com ele desligado. Funciona junto com o OpenRGB, um programa gratuito que o próprio Utilo RGB instala com um clique.",
+      "detalhes": "Controle todas as luzes do PC num lugar só: placa-mãe, memórias, fitas e placa de vídeo.\n• 10 efeitos prontos, que mudam o PC inteiro com um clique\n• Monte o seu numa linha do tempo com até 12 etapas\n• Sincronize tudo ou ajuste cada peça em separado\n• Guarde até 6 perfis e veja o resultado no desenho de cada peça\nUsa o OpenRGB, um programa gratuito que o próprio Utilo RGB instala com um clique.",
       "glyph": "M9.79,8.82 C7.73,7.09 6.33,4.56 6.93,2.4 A8.2,8.2 0 0 1 15.05,3.54 C16.14,5.2 13.42,6.46 12.74,7.53 C12.19,8.41 11.93,9.3 11.2,10 Z M11.13,10.41 C13.65,9.49 16.54,9.54 18.12,11.14 A8.2,8.2 0 0 1 13.07,17.6 C11.08,17.71 11.36,14.73 10.77,13.61 C10.28,12.69 9.64,12.02 9.4,11.04 Z M9.08,10.77 C8.62,13.42 7.12,15.9 4.95,16.46 A8.2,8.2 0 0 1 1.88,8.86 C2.78,7.08 5.23,8.81 6.49,8.86 C7.53,8.9 8.43,8.68 9.4,8.96 Z",
       "icone": [
         [
@@ -607,7 +607,7 @@
       "abre": true,
       "titulo": "Utilo Synth",
       "resumo": "Ligue um teclado MIDI e toque: o piano já vem pronto, e dá para gravar com um clique.",
-      "detalhes": "Conecte um teclado MIDI pela USB e toque: o Utilo Synth acha o teclado sozinho e o piano já vem pronto, sem programa de música nem configuração. Sem teclado, o mini-piano da tela funciona com o mouse. Escolha em qual saída ouvir, com baixa latência para o som sair quase junto com a tecla, e grave com um clique: cada gravação guarda o som e as notas, para ouvir de novo e salvar em WAV, MP3 ou MIDI. O Reprodutor toca músicas .mid no PC ou no seu piano, que toca sozinho. No Modo avançado há outros seis timbres, SoundFonts (.sf2), força das teclas, pedal de sustentação, transposição, o tamanho do bloco de som e os plugins VST3 instalados no PC, como o Splice INSTRUMENT, que rodam num programa separado: se um plugin travar, o Utilo continua. Com a janela fechada nada fica aberto: o teclado e a saída de som são soltos na hora.",
+      "detalhes": "Ligue um teclado MIDI pela USB e toque: o piano já vem pronto, sem configurar nada.\n• Sem teclado, toque no mini-piano da tela com o mouse\n• Grave com um clique e salve em WAV, MP3 ou MIDI\n• Ouça músicas .mid no PC ou no seu piano, que toca sozinho\n• No Modo avançado: outros seis timbres, SoundFonts e plugins VST3\n• Ao fechar a janela, o teclado e a saída de som são soltos na hora",
       "glyph": "M4.6,3 H15.4 A2.6,2.6 0 0 1 18,5.6 V14.4 A2.6,2.6 0 0 1 15.4,17 H4.6 A2.6,2.6 0 0 1 2,14.4 V5.6 A2.6,2.6 0 0 1 4.6,3 Z M2,9 H18 M6,9 V17 M10,13.2 V17 M14,9 V17 M10,9 V13.2",
       "icone": [
         [
@@ -663,7 +663,7 @@
       "abre": true,
       "titulo": "Utilo Gamepad",
       "resumo": "Teste o controle na tela, troque o que cada botão faz e tenha um perfil para cada controle.",
-      "detalhes": "Ligue um controle de Xbox, PlayStation, Nintendo, 8BitDo ou outro USB e ele aparece desenhado na tela, com cada botão, analógico e gatilho se mexendo ao vivo. Clique num botão do desenho para trocar o que ele faz: uma tecla, um clique do mouse, uma tecla de mídia ou nada. Veja o desvio dos analógicos, ajuste a zona morta e a curva, confira a pressão dos gatilhos, teste a vibração e escolha a cor da luz nos controles que têm uma. Cada controle pode ter o próprio perfil, que entra sozinho ao conectar e continua valendo com a janela fechada. Sem controle por perto, o Modo Demonstração mostra tudo funcionando. Não instala driver: dentro dos jogos, o controle original continua sendo lido pelo jogo.",
+      "detalhes": "Ligue um controle e veja cada botão, analógico e gatilho se mexendo ao vivo na tela.\n• Funciona com Xbox, PlayStation, Nintendo, 8BitDo e outros controles USB\n• Troque o que cada botão faz: uma tecla, um clique do mouse ou uma tecla de mídia\n• Confira o desvio dos analógicos, os gatilhos e a vibração\n• Cada controle tem o próprio perfil, que entra sozinho ao conectar\nNão instala driver: dentro dos jogos, quem lê o controle original continua sendo o jogo.",
       "glyph": "M6.2,5.5 H13.8 A3.8,3.8 0 0 1 17.5,8.6 L18.4,13.4 A2,2 0 0 1 14.9,15 L13,12.8 H7 L5.1,15 A2,2 0 0 1 1.6,13.4 L2.5,8.6 A3.8,3.8 0 0 1 6.2,5.5 Z M6.8,7.6 V10.6 M5.3,9.1 H8.3 M12.6,10.1 H12.7 M14.2,8.4 H14.3",
       "icone": [
         [
@@ -701,7 +701,7 @@
       "abre": true,
       "titulo": "Utilo Record",
       "resumo": "Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone.",
-      "detalhes": "Escolha o que gravar, veja a prévia ao vivo e clique em Iniciar gravação. A qualidade automática testa a placa de vídeo do seu PC (NVIDIA, AMD ou Intel) e escolhe o que ele aguenta. Arraste a webcam na prévia e dê a ela uma forma (círculo, hexágono, moldura ou uma imagem sua), destaque o cursor e aproxime a imagem a cada clique. No Modo avançado há cenas com transições, textos, logotipo, desfoque para esconder dados, trilhas de som separadas, replay dos últimos instantes, divisão de arquivos e atalhos que valem com a janela fechada. Se o PC desligar no meio, a gravação não se perde. Tudo fica no seu computador.",
+      "detalhes": "Grave a tela inteira, uma janela ou só uma região, com webcam, som do PC e microfone.\n• A qualidade automática escolhe o que a sua placa de vídeo aguenta\n• Ponha a webcam onde quiser, em círculo, hexágono ou moldura\n• Destaque o cursor e aproxime a imagem a cada clique\n• No Modo avançado: cenas, textos, desfoque e replay dos últimos instantes\n• Se o PC desligar no meio, a gravação não se perde",
       "glyph": "M4,3.2 H16 A2.2,2.2 0 0 1 18.2,5.4 V12.2 A2.2,2.2 0 0 1 16,14.4 H4 A2.2,2.2 0 0 1 1.8,12.2 V5.4 A2.2,2.2 0 0 1 4,3.2 Z M6.6,17 H13.4 M10,6.3 A2.5,2.5 0 0 1 10,11.3 A2.5,2.5 0 0 1 10,6.3 Z",
       "icone": [
         [
@@ -735,7 +735,7 @@
       "abre": true,
       "titulo": "Conta-gotas e paletas",
       "resumo": "Capture cores da tela e organize em pastas com os códigos prontos.",
-      "detalhes": "Um visor com zoom segue o cursor e mostra a cor ao vivo. \"Cor exata\" copia o pixel; \"Cor inteligente\" lê um raio ao redor (a roda do mouse muda o tamanho) e ignora ruído e bordas suavizadas. Guarda as 9 últimas, organiza em pastas e subpastas e mostra a escala tonal com HEX, RGB, HSL, CMYK, .NET e CSS para copiar com um clique. A janela pode ficar fixa no topo.",
+      "detalhes": "Capture qualquer cor da tela com um visor de zoom que segue o cursor.\n• Cor exata copia o pixel, e Cor inteligente ignora ruído e bordas\n• Copie em HEX, RGB, HSL, CMYK, .NET ou CSS com um clique\n• Veja a escala de tons de cada cor\n• Organize paletas em pastas e reveja as 9 últimas cores",
       "glyph": "M13.6,2.6 a2.1,2.1 0 0 1 3,3 L14.4,7.8 L15.4,8.8 L14,10.2 L9.8,6 L11.2,4.6 L12.2,5.6 Z M10.6,6.8 L4.4,13 L3.6,16.4 L7,15.6 L13.2,9.4",
       "icone": [
         [
@@ -768,7 +768,7 @@
       "abre": false,
       "titulo": "Colagem inteligente",
       "resumo": "O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha.",
-      "detalhes": "Em campos simples, chats, e-mail e formulários da web o texto chega limpo, sem cores, fontes ou tamanhos trazidos de outro lugar. Em editores de documento como Word, Google Docs, Notion e PowerPoint a formatação é mantida. No Excel, nas Planilhas Google e no LibreOffice Calc, tabelas copiadas como texto (de PDF, CSV com ponto e vírgula ou vírgula, Markdown ou listas \"Nome: valor\") são separadas em colunas. Funciona em segundo plano, sem atalho novo.",
+      "detalhes": "O Ctrl + V se adapta ao programa em que você está colando.\n• Em chats, e-mails e formulários, o texto chega limpo\n• No Word, Google Docs, Notion e PowerPoint, a formatação fica\n• No Excel e nas Planilhas Google, tabelas copiadas como texto se separam em colunas\n• Funciona em segundo plano, sem atalho novo",
       "glyph": "M8,3 h4 a0.5,0.5 0 0 1 0.5,0.5 v1 a0.5,0.5 0 0 1 -0.5,0.5 h-4 a0.5,0.5 0 0 1 -0.5,-0.5 v-1 a0.5,0.5 0 0 1 0.5,-0.5 Z M7,4 H6 A1,1 0 0 0 5,5 V16 A1,1 0 0 0 6,17 H11 M13,4 H14 A1,1 0 0 1 15,5 V9.5 M15,11.5 l0.9,1.9 l1.9,0.9 l-1.9,0.9 l-0.9,1.9 l-0.9,-1.9 l-1.9,-0.9 l1.9,-0.9 Z",
       "icone": [
         [
@@ -807,8 +807,8 @@
       "versao": "1.0.7",
       "abre": true,
       "titulo": "PiP de qualquer janela",
-      "resumo": "Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo.",
-      "detalhes": "Arraste sobre a parte que quer acompanhar (um vídeo, um chat, um gráfico) ou clique numa janela para pegá-la inteira. Ela aparece ao vivo numa janelinha sempre no topo, que você move e redimensiona mantendo a proporção. Cliques, botão direito e rolagem dentro do PiP vão para o programa original. Passe o mouse para ver a barrinha: mover, ligar ou desligar os cliques, ir para a janela original e fechar. Dá para ter vários ao mesmo tempo. Não funciona na área de trabalho (papel de parede e ícones), só em janelas de programas.",
+      "resumo": "Deixe um pedaço de qualquer programa flutuando por cima de tudo.",
+      "detalhes": "Deixe um pedaço de qualquer programa flutuando por cima de tudo, ao vivo.\n• Arraste sobre a parte que interessa ou clique para pegar a janela inteira\n• Mova e redimensione sem perder a proporção\n• Clique e role dentro dele, como no programa original\n• Abra vários ao mesmo tempo\nFunciona em janelas de programas, não no papel de parede nem nos ícones.",
       "glyph": "M4,4.5 H16 A1.5,1.5 0 0 1 17.5,6 V14 A1.5,1.5 0 0 1 16,15.5 H4 A1.5,1.5 0 0 1 2.5,14 V6 A1.5,1.5 0 0 1 4,4.5 Z M11,10 H15 A1,1 0 0 1 16,11 V13 A1,1 0 0 1 15,14 H11 A1,1 0 0 1 10,13 V11 A1,1 0 0 1 11,10 Z",
       "icone": [
         [
@@ -837,7 +837,7 @@
       "abre": true,
       "titulo": "Pastas",
       "resumo": "Pastas na grade de ícones da área de trabalho, com atalhos clicáveis direto.",
-      "detalhes": "Clique com o botão direito na área de trabalho e escolha Novo > Pasta do Utilo. A pasta se encaixa nas vagas de ícone, como qualquer atalho, e pode ocupar 1×1, 2×2 ou 3×3. Na 2×2 três atalhos ficam clicáveis direto, e na 3×3 são oito; o canto de baixo mostra os outros e abre a pasta ao lado, onde couber. Arraste arquivos para cima da pasta para guardar. Pelo botão direito você muda o tamanho, a cor e o nome. Com a extensão Camadas, cada camada tem as próprias pastas.",
+      "detalhes": "Pastas que se encaixam na grade de ícones da área de trabalho, com os atalhos à mão.\n• Clique com o botão direito na área de trabalho e escolha Novo > Pasta do Utilo\n• Nos tamanhos 1×1, 2×2 e 3×3, com até oito atalhos clicáveis direto\n• Arraste arquivos para cima dela para guardar\n• Mude o tamanho, a cor e o nome pelo botão direito",
       "glyph": "M3,6 a1,1 0 0 1 1,-1 h4 l2,2 h6 a1,1 0 0 1 1,1 v7 a1,1 0 0 1 -1,1 h-12 a1,1 0 0 1 -1,-1 Z",
       "icone": [
         [
@@ -901,7 +901,7 @@
       "abre": true,
       "titulo": "Tempo Reverso",
       "resumo": "Ctrl+Shift+T em qualquer lugar: reabra o que fechou e desfaça o que mudou.",
-      "detalhes": "Fora do navegador, Ctrl+Shift+T abre a linha do tempo do que acabou de sumir. Programas e janelas fechadas reabrem no mesmo lugar e tamanho, pastas do Explorador voltam (inclusive abas), notificações dispensadas aparecem de novo para ler, copiar ou abrir o app, e arquivos renomeados, movidos ou excluídos nas suas pastas podem ser desfeitos (os excluídos voltam da Lixeira). Dentro do navegador o atalho continua reabrindo abas como sempre.",
+      "detalhes": "Fechou, apagou ou renomeou sem querer? Ctrl + Shift + T traz de volta.\n• Programas e pastas reabrem no mesmo lugar e tamanho\n• Arquivos renomeados, movidos ou excluídos podem ser desfeitos\n• Notificações dispensadas aparecem de novo para ler ou copiar\n• No navegador, o atalho continua reabrindo abas",
       "glyph": "M14.5,9 V5.5 A1.5,1.5 0 0 0 13,4 H4 A1.5,1.5 0 0 0 2.5,5.5 V13.5 A1.5,1.5 0 0 0 4,15 H9 M2.5,7 H14.5 M17.5,14.5 a3.2,3.2 0 1 1 -0.9,-2.3 M17,10 v2.4 h-2.4",
       "icone": [
         [
@@ -931,7 +931,7 @@
       "abre": true,
       "titulo": "Lembretes",
       "resumo": "Avisa na hora marcada, com notificação do Windows e leitura em voz alta.",
-      "detalhes": "Crie lembretes com título, mensagem, data e horário. Eles chegam como notificação do Windows e, se o \"Não incomodar\" estiver ligado, o Utilo mostra o próprio aviso no canto da tela. Pode repetir todo dia ou em dias da semana escolhidos, e ler o lembrete em voz alta na saída de som que você preferir. Se o PC estiver desligado no horário, ele avisa assim que ligar, até o horário final que você marcar.",
+      "detalhes": "Crie lembretes com data e horário e seja avisado na hora certa.\n• Chegam como notificação do Windows ou, com o Não incomodar ligado, no aviso do Utilo\n• Repita todo dia ou nos dias da semana que escolher\n• Ouça o lembrete em voz alta na saída de som que preferir\n• Com o PC desligado na hora, o aviso aparece assim que ele ligar",
       "glyph": "M10,2.5 C7.2,2.5 5,4.7 5,7.5 V11 L3.5,13.5 H16.5 L15,11 V7.5 C15,4.7 12.8,2.5 10,2.5 Z M8,15.5 C8.3,16.6 9.1,17.3 10,17.3 C10.9,17.3 11.7,16.6 12,15.5",
       "icone": [
         [
@@ -963,7 +963,7 @@
       "abre": true,
       "titulo": "Moldura e Bordas Arredondadas de Tela",
       "resumo": "Moldura fina e cantos arredondados em volta da tela, sem cobrir a barra de tarefas.",
-      "detalhes": "Desenha uma moldura contínua nas quatro bordas da área de trabalho e arredonda os cantos da tela, por cima do papel de parede e dos ícones e sempre acima da barra de tarefas. Ajuste ao vivo a espessura de cada lado e o raio de cada canto (juntos ou um por um), escolha o visual nativo do sistema (claro ou escuro, junto com o Windows), preto, branco ou transparente, e decida se ela fica só na área de trabalho ou também por cima das janelas maximizadas, que podem encolher para caber dentro dela. Em tela cheia (F11, vídeos e jogos) ela sai da frente sozinha, e os cliques passam direto por ela.",
+      "detalhes": "Uma moldura fina em volta da tela, com os cantos arredondados.\n• Ajuste a espessura de cada lado e a curva de cada canto\n• Visual do Windows, preto, branco ou transparente\n• Só na área de trabalho ou também sobre janelas maximizadas\n• Sai da frente em tela cheia, e os cliques passam direto por ela",
       "glyph": "M4.5,2.5 H15.5 A2,2 0 0 1 17.5,4.5 V13.5 A2,2 0 0 1 15.5,15.5 H4.5 A2,2 0 0 1 2.5,13.5 V4.5 A2,2 0 0 1 4.5,2.5 Z M7.5,5 H12.5 A2.5,2.5 0 0 1 15,7.5 V10.5 A2.5,2.5 0 0 1 12.5,13 H7.5 A2.5,2.5 0 0 1 5,10.5 V7.5 A2.5,2.5 0 0 1 7.5,5 Z M7,18 H13",
       "icone": [
         [
@@ -991,7 +991,7 @@
       "abre": true,
       "titulo": "Cursores do Windows 11",
       "resumo": "Cursores modernos sem cauda, em 6 estilos, 3 tamanhos e nas cores que você quiser.",
-      "detalhes": "Troca os cursores do Windows por cursores no estilo do Windows 11: seta sem cauda, cantos suaves, borda cinza fina e sombra leve no lugar do contorno preto. São 6 estilos (Origami, Gatinho, Dardo, Dois Tons, Argila e Conceito Utilo), em três tamanhos, cada um com todos os estados: seta, mão, espera com anel girando, texto, redimensionar, mover, precisão e os outros. Escolha claro, escuro (grafite azulado, nunca preto puro), automático seguindo o tema do Windows ou a sua cor de preenchimento e de borda, e guarde até 5 cores favoritas. Os cursores são desenhados na hora em vários tamanhos para ficarem nítidos em qualquer escala, e os seus cursores de antes ficam guardados para voltar com um clique.",
+      "detalhes": "Troque os cursores do Windows por modelos modernos, sem cauda e nítidos em qualquer escala.\n• 6 estilos e 3 tamanhos, com todos os estados: seta, mão, espera, texto e os outros\n• Claro, escuro, automático ou nas cores que você quiser\n• Guarde até 5 cores favoritas\n• Volte aos seus cursores de antes com um clique",
       "glyph": "M5,3 L5,16 L8.6,12.8 L14.4,12.4 Z M15,14 A2.8,2.8 0 1 1 14.99,14",
       "icone": [
         [
@@ -1015,7 +1015,7 @@
       "abre": true,
       "titulo": "Animações",
       "resumo": "Animações rápidas ao mover itens para a lixeira e ao capturar a tela.",
-      "detalhes": "Ao mover arquivos ou pastas para a lixeira, uma lixeira flutuante surge no canto inferior direito da tela, puxa os itens num arco a partir de onde eles estavam e cai com gravidade, ou uma esfera preta fosca, o buraco negro, surge no mesmo lugar e puxa os itens, que encolhem no caminho e se esticam como espaguete ao entrar. Excluir de vez (Shift+Delete) e esvaziar a lixeira não animam. Ao capturar a tela (Print Screen, Win+Shift+S), a captura aparece como uma prévia de cantos arredondados junto do mouse, sempre inteira dentro do monitor, e voa até o botão Iniciar encolhendo sem deformar. As animações ficam por cima de tudo sem pegar o foco nem os cliques, não atrasam o Windows e não aparecem sobre jogos e tela cheia, a não ser que você queira. Cada gatilho liga e desliga sozinho, com a animação escolhida e um botão para testar.",
+      "detalhes": "Dê vida a dois momentos do dia a dia: mandar algo para a lixeira e capturar a tela.\n• Os arquivos voam até uma lixeira flutuante ou são puxados por um buraco negro\n• A captura aparece ao lado do mouse e voa até o botão Iniciar\n• Não pegam o foco nem os cliques, e somem em jogos e tela cheia\n• Ligue, escolha e teste cada uma em separado",
       "glyph": "M10,2.5 Q10.9,8.1 16.5,9.5 Q10.9,10.9 10,16.5 Q9.1,10.9 3.5,9.5 Q9.1,8.1 10,2.5 Z",
       "icone": [
         [
@@ -1039,7 +1039,7 @@
       "abre": true,
       "titulo": "Prévia de Dispositivos",
       "resumo": "Veja um site em até 4 celulares, tablets e notebooks flutuando na tela.",
-      "detalhes": "Abre até 4 aparelhos flutuantes na área de trabalho (iPhone, Galaxy, Pixel, iPad, Galaxy Tab, MacBook, notebooks e dobráveis) com a página de verdade dentro, na resolução exata de cada um, com toque, navegador e densidade de tela do aparelho. Aumente ou diminua pelas alças curvas dos cantos, sempre por igual, sem mudar a resolução da página. Embaixo de cada aparelho ficam três botões: recarregar, mover e as opções (endereço, aparelho, escala, fixar, sempre por cima, girar, dobrar e ferramentas do desenvolvedor). O endereço pode vir da aba aberta no navegador, e o endereço e a rolagem podem andar juntos em todos os aparelhos. No painel ficam os cartões dos aparelhos salvos, com título, observações e todas as opções, os padrões para novos aparelhos e o tema claro, escuro ou automático. Usa o WebView2 da Microsoft, e só gasta memória com aparelhos abertos.",
+      "detalhes": "Veja um site em até 4 celulares, tablets e notebooks flutuando na tela, com a página de verdade dentro.\n• iPhone, Galaxy, Pixel, iPad, MacBook, dobráveis e mais, na resolução exata\n• Use o endereço da aba aberta no navegador\n• Role uma página e, se quiser, as outras acompanham\n• Gire, dobre, mude a escala e abra as ferramentas do desenvolvedor\nUsa o WebView2, da Microsoft, e só gasta memória com aparelhos abertos.",
       "glyph": "M4,3 H12 A1.8,1.8 0 0 1 13.8,4.8 V15.2 A1.8,1.8 0 0 1 12,17 H4 A1.8,1.8 0 0 1 2.2,15.2 V4.8 A1.8,1.8 0 0 1 4,3 Z M11.6,6.5 H16.2 A1.6,1.6 0 0 1 17.8,8.1 V16.4 A1.6,1.6 0 0 1 16.2,18 H11.6 A1.6,1.6 0 0 1 10,16.4 V8.1 A1.6,1.6 0 0 1 11.6,6.5 Z",
       "icone": [
         [
@@ -1075,7 +1075,7 @@
       "abre": true,
       "titulo": "Brilho e Tela",
       "resumo": "Ajuste o brilho e a cor de cada monitor e troque de entrada sem usar os botões dele.",
-      "detalhes": "Um cartão para cada tela ligada, com brilho, temperatura de cor e as entradas que o monitor tem (HDMI, DisplayPort, USB-C...). Um clique ou um atalho de teclado troca de entrada, mesmo com outro aparelho na tela. Os ajustes vão direto para o monitor por DDC/CI; nas telas que não aceitam, o Windows cuida do brilho e da cor. Dá para vincular as telas, ajustar contraste e volume e voltar tudo ao padrão.",
+      "detalhes": "Ajuste cada monitor sem procurar os botões atrás dele.\n• Brilho, contraste, temperatura de cor e volume\n• Troque entre HDMI, DisplayPort e USB-C com um clique ou atalho\n• Vincule as telas para mudar todas juntas\n• Volte tudo ao padrão quando quiser\nEm telas que não aceitam o controle direto, o Windows cuida do brilho e da cor.",
       "glyph": "M10,6 A2.4,2.4 0 0 1 10,10.8 A2.4,2.4 0 0 1 10,6 Z M13.55,8.09 L14.75,8.09 A0.31,0.31 0 0 1 14.75,8.71 L13.55,8.71 A0.31,0.31 0 0 1 13.55,8.09 Z M12.73,10.69 L13.58,11.54 A0.31,0.31 0 0 1 13.14,11.98 L12.29,11.13 A0.31,0.31 0 0 1 12.73,10.69 Z M10.31,11.95 L10.31,13.15 A0.31,0.31 0 0 1 9.69,13.15 L9.69,11.95 A0.31,0.31 0 0 1 10.31,11.95 Z M7.71,11.13 L6.86,11.98 A0.31,0.31 0 0 1 6.42,11.54 L7.27,10.69 A0.31,0.31 0 0 1 7.71,11.13 Z M6.45,8.71 L5.25,8.71 A0.31,0.31 0 0 1 5.25,8.09 L6.45,8.09 A0.31,0.31 0 0 1 6.45,8.71 Z M7.27,6.11 L6.42,5.26 A0.31,0.31 0 0 1 6.86,4.82 L7.71,5.67 A0.31,0.31 0 0 1 7.27,6.11 Z M9.69,4.85 L9.69,3.65 A0.31,0.31 0 0 1 10.31,3.65 L10.31,4.85 A0.31,0.31 0 0 1 9.69,4.85 Z M12.29,5.67 L13.14,4.82 A0.31,0.31 0 0 1 13.58,5.26 L12.73,6.11 A0.31,0.31 0 0 1 12.29,5.67 Z",
       "icone": [
         [
@@ -1106,8 +1106,8 @@
       "versao": "1.0.0",
       "abre": true,
       "titulo": "Desligar PC",
-      "resumo": "Desligue o PC sozinho: em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias.",
-      "detalhes": "Crie um perfil para cada rotina, com nome, ícone e cor. Cada um desliga o PC no horário e nos dias da semana que você escolher ou segue a sua escala: informe o trabalho e o descanso, em horas ou dias, e a data de início, e o Utilo calcula os próximos desligamentos. Para uma vez só, use o timer, que pode ser pausado e aceita até 30 dias. Um minuto antes aparece um aviso para adiar 10 minutos ou cancelar.",
+      "resumo": "O PC desliga sozinho: nos dias da semana, pela sua escala ou com um timer.",
+      "detalhes": "O PC desliga sozinho na hora que você decidir.\n• Por dias da semana e horário, com um perfil para cada rotina\n• Pela sua escala de trabalho: o Utilo calcula os próximos desligamentos\n• Com um timer de até 30 dias, que pode ser pausado\n• Um minuto antes, um aviso deixa adiar 10 minutos ou cancelar",
       "glyph": "M10,1.5 A8.5,8.5 0 0 1 10,18.5 A8.5,8.5 0 0 1 10,1.5 Z M10,3.3 A6.7,6.7 0 0 0 10,16.7 A6.7,6.7 0 0 0 10,3.3 Z M9.15,5.4 H10.85 V10.4 H9.15 Z",
       "icone": [
         [
@@ -1134,8 +1134,8 @@
       "versao": "1.0.0",
       "abre": true,
       "titulo": "Teletexto",
-      "resumo": "Escreva seus roteiros e leia num teleprompter embaixo da webcam que não aparece em gravações nem no compartilhamento de tela.",
-      "detalhes": "Organize os roteiros em pastas coloridas, em grade ou em lista, arraste de uma pasta para outra, marque os favoritos e escreva num editor de linhas numeradas, com negrito, cores, destaques e imagens. Clique no número de uma linha, ou escolha várias, para mudar a velocidade só ali: depois do intervalo, ela volta ao normal sozinha. O teleprompter abre no alto da tela, embaixo da webcam, e fica fora de gravações, transmissões e capturas de tela. Dá para arrastar e esticar, mudar a transparência do fundo e a do texto em separado, o tamanho da letra e as margens, espelhar e ajustar a velocidade com a roda do mouse. No Modo inteligente, o texto anda enquanto você fala e espera quando você para: o som é analisado só no seu PC, e o microfone é solto ao pausar.",
+      "resumo": "Escreva roteiros e leia num teleprompter embaixo da webcam, que não aparece em gravações.",
+      "detalhes": "Escreva seus roteiros e leia olhando para a câmera: o texto rola embaixo da webcam.\n• Não aparece em gravações, transmissões nem capturas de tela\n• Organize em pastas coloridas e escreva com cores, destaques e imagens\n• Mude a velocidade só em algumas linhas\n• No Modo inteligente, o texto anda enquanto você fala e espera quando você para\nO som do microfone é analisado só no seu PC.",
       "glyph": "M4,5.8 H16 A1.8,1.8 0 0 1 17.8,7.6 V15.4 A1.8,1.8 0 0 1 16,17.2 H4 A1.8,1.8 0 0 1 2.2,15.4 V7.6 A1.8,1.8 0 0 1 4,5.8 Z M10,1.9 A1.2,1.2 0 1 1 9.99,1.9 M5.4,8.9 H11.6 M5.4,11.5 H14.6 M5.4,14.1 H9.8",
       "icone": [
         [
@@ -1168,8 +1168,8 @@
       "versao": "1.0.0",
       "abre": true,
       "titulo": "Ditado",
-      "resumo": "Fale e o texto aparece na caixa em que você está escrevendo, em qualquer programa, sem internet.",
-      "detalhes": "Clique onde quer escrever e ligue o Ditado pelo menu rápido ou por um atalho: as palavras vão aparecendo enquanto você fala, com pontuação e acentos. Um microfone desce do alto da tela enquanto ele ouve e ganha um contorno azul quando você fala. Para parar, clique no ×, use o atalho de novo ou clique fora da caixa de texto. Tudo acontece no seu PC, só com o processador: nada do que você diz sai dele ou fica gravado. O motor de voz é baixado uma vez, nas configurações do Ditado.",
+      "resumo": "Fale e o texto aparece onde você está escrevendo, sem internet.",
+      "detalhes": "Fale, e o texto aparece onde você está escrevendo, em qualquer programa.\n• Ligue pelo menu rápido ou por um atalho\n• As palavras surgem enquanto você fala, com pontuação e acentos\n• Um microfone no alto da tela mostra quando ele está ouvindo\n• Funciona sem internet, e nada do que você diz fica gravado\nO motor de voz é baixado uma vez, nas configurações do Ditado.",
       "glyph": "M6.4,2.2 H13.6 A4,4 0 0 1 17.6,6.2 V10.4 A4,4 0 0 1 13.6,14.4 H10.6 L6.9,17.5 A0.6,0.6 0 0 1 5.9,17 V14.4 A4,4 0 0 1 2.4,10.4 V6.2 A4,4 0 0 1 6.4,2.2 Z M6.4,7.4 V9.2 M8.8,5.8 V10.8 M11.2,6.8 V9.8 M13.6,7.4 V9.2",
       "icone": [
         [
@@ -1202,8 +1202,8 @@
       "versao": "1.2.4",
       "abre": true,
       "titulo": "Tela de Descanso",
-      "resumo": "Uma tela calma de vidro fosco quando o PC fica parado ou no atalho, com relógio, timer, música e downloads.",
-      "detalhes": "Quando você se afasta (ou aperta o atalho), a tela vira um vidro fosco quase transparente por cima do papel de parede atual (inclusive os do Wallpaper Engine), do que estava aberto, de uma imagem ou de um GIF. Mostra o relógio com a data, há quanto tempo o PC está parado, a música que está tocando e o progresso dos downloads. Pelo ícone no menu da barra abre um painel compacto com o fundo, os widgets e o botão para ativar. Sai mexendo o mouse ou só clicando na tela, como você escolher; Esc e o atalho sempre saem.",
+      "resumo": "Uma tela calma de vidro fosco, com relógio, música e downloads, quando o PC fica parado.",
+      "detalhes": "Uma tela calma de vidro fosco para quando você se afasta do PC.\n• Mostra o relógio, a música que está tocando e o progresso dos downloads\n• Usa o papel de parede atual, até os do Wallpaper Engine, uma imagem ou um GIF\n• Aparece com o PC parado ou com Alt + L\n• Saia mexendo o mouse, clicando ou com Esc",
       "atalho": "Alt + L para mostrar e esconder",
       "glyph": "M3.5,3 H16.5 A2,2 0 0 1 18.5,5 V13 A2,2 0 0 1 16.5,15 H3.5 A2,2 0 0 1 1.5,13 V5 A2,2 0 0 1 3.5,3 Z M7.2,15.6 H12.8 L13.4,18 H6.6 Z",
       "icone": [
@@ -1236,7 +1236,7 @@
       "abre": true,
       "titulo": "Clima na Tela",
       "resumo": "Neve, chuva, folhas ou vaga-lumes na tela, acumulando em cima da barra de tarefas.",
-      "detalhes": "Flocos de neve de contorno macio caem devagar e formam um monte em cima da barra de tarefas; quando o monte chega à altura escolhida, ele desaba para trás da barra e tudo recomeça. A chuva cai inclinada com respingos e, se você quiser, forma uma poça que ondula a cada gota e escoa por trás da barra quando enche. As folhas caem balançando e girando e algumas ficam deitadas na beira da barra; os vaga-lumes vagam piscando devagar. A janela em que você está trabalhando fica sempre na frente do efeito, que continua em volta dela e volta para a frente quando você clica na barra ou na Área de Trabalho. Os cliques sempre passam direto, em cada monitor.",
+      "detalhes": "Neve, chuva, folhas ou vaga-lumes na tela, sem atrapalhar o que você faz.\n• A neve se acumula em cima da barra de tarefas até desabar\n• A chuva respinga e pode formar uma poça que ondula\n• As folhas caem girando, e os vaga-lumes piscam devagar\n• A janela em uso fica na frente, e os cliques passam direto",
       "glyph": "M6,12 A3.5,3.5 0 0 1 5.6,5.1 A4.6,4.6 0 0 1 14.4,4.4 A3.8,3.8 0 0 1 14.5,12 Z",
       "icone": [
         [

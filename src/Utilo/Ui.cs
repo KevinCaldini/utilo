@@ -482,53 +482,60 @@ namespace Utilo
             Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = B(color) }
         };
 
-        /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro, com a marca azul.</summary>
         /// <summary>
-        /// Texto de resumo de card: no máximo "linhas" linhas (ou as que couberem no espaço dado, se forem menos),
-        /// cortado no fim de uma palavra com um único "..." (sem pontuação antes, então nunca "...."). O texto
-        /// inteiro continua nos dados e na tela de detalhes; nada se expande com o mouse.
+        /// O texto "detalhes" do catálogo: cada linha é um parágrafo, e as que começam com "• " viram itens com recuo.
+        /// Num espaço com altura certa (a vitrine), as linhas do fim que não cabem ficam de fora inteiras.
         /// </summary>
-        public static FrameworkElement Resumo(string texto, double fontSize, Brush cor, double lineHeight, int linhas, Thickness margin)
+        public static FrameworkElement Descricao(string texto, double tamanho = 13.5)
         {
-            texto ??= "";
-            var tb = new TextBlock
+            var sp = new Paragrafos();
+            Thickness Folga(bool item) => new(0, sp.Children.Count == 0 ? 0 : item ? 5 : 10, 0, 0);
+            TextBlock Bloco(string t, string cor) => new() { Text = t, FontSize = tamanho, LineHeight = Math.Round(tamanho * 1.5), Foreground = B(cor), TextWrapping = TextWrapping.Wrap };
+            bool antes = false;
+            foreach (var l in (texto ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                FontSize = fontSize, Foreground = cor, TextWrapping = TextWrapping.Wrap, LineHeight = lineHeight,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextTrimming = TextTrimming.None, Text = texto,
-            };
-            var host = new Border { Child = tb, Margin = margin, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Stretch };
-            double lastW = -1, lastH = -1;
-            void Cortar()
-            {
-                double w = host.ActualWidth, h = host.ActualHeight;
-                if (w <= 0 || (Math.Abs(w - lastW) < 0.5 && Math.Abs(h - lastH) < 0.5)) return;
-                lastW = w; lastH = h;
-                int max = linhas;
-                if (h > 0 && !double.IsInfinity(h)) max = Math.Max(1, Math.Min(linhas, (int)Math.Floor((h + 0.5) / lineHeight)));
-                double limite = max * lineHeight + 0.5;
-                double dpi = VisualTreeHelper.GetDpi(host).PixelsPerDip;
-                double Alto(string t)
+                bool item = l.StartsWith("• ");
+                if (!item) sp.Children.Add(Com(Bloco(l, "#D6D6D6"), Folga(false)));
+                else
                 {
-                    var ft = new FormattedText(t, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                        new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), fontSize, Brushes.White, dpi)
-                    { MaxTextWidth = w, LineHeight = lineHeight };
-                    return ft.Height;
+                    var t = Bloco(l[2..], "#C4C4C4"); t.Margin = new Thickness(16, 0, 0, 0);
+                    sp.Children.Add(new Grid { Margin = Folga(antes), Children = { Bloco("•", "#8A8A8A"), t } });
                 }
-                if (Alto(texto) <= limite) { tb.Text = texto; return; }
-                var palavras = texto.Split(' ');
-                int lo = 1, hi = palavras.Length - 1, ok = 1;
-                while (lo <= hi)
-                {
-                    int mid = (lo + hi) / 2;
-                    if (Alto(Final(string.Join(" ", palavras, 0, mid))) <= limite) { ok = mid; lo = mid + 1; } else hi = mid - 1;
-                }
-                tb.Text = Final(string.Join(" ", palavras, 0, ok));
+                antes = item;
             }
-            static string Final(string t) => t.TrimEnd(' ', '.', ',', ';', ':', '\u2026', '-', '\u2013', '(') + "...";
-            host.SizeChanged += (_, __) => Cortar();
-            return host;
+            return sp;
+            static FrameworkElement Com(FrameworkElement e, Thickness m) { e.Margin = m; return e; }
         }
 
+        /// <summary>Um embaixo do outro, só até onde couberem inteiros.</summary>
+        sealed class Paragrafos : Panel
+        {
+            int _cabem;
+            protected override Size MeasureOverride(Size s)
+            {
+                double h = 0, w = 0; _cabem = 0; bool cheio = false;
+                foreach (UIElement c in InternalChildren)
+                {
+                    c.Measure(new Size(s.Width, double.PositiveInfinity));
+                    if (cheio || (cheio = h + c.DesiredSize.Height > s.Height + 0.5)) continue;
+                    h += c.DesiredSize.Height; w = Math.Max(w, c.DesiredSize.Width); _cabem++;
+                }
+                return new Size(w, h);
+            }
+            protected override Size ArrangeOverride(Size s)
+            {
+                double y = 0;
+                for (int i = 0; i < InternalChildren.Count; i++)
+                {
+                    var c = InternalChildren[i];
+                    c.Arrange(i < _cabem ? new Rect(0, y, s.Width, c.DesiredSize.Height) : new Rect(0, 0, 0, 0));
+                    if (i < _cabem) y += c.DesiredSize.Height;
+                }
+                return s;
+            }
+        }
+
+        /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro.</summary>
         public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
         {
             var parado = B("#0DFFFFFF");

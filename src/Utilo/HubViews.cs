@@ -57,7 +57,7 @@ namespace Utilo
             {
                 _app.RemoveAddon(a);
                 ClosePanel();
-                if (_cfgFor == a) { _cfgFor = null; Swap(MyAppsView(), true, false); BuildNav(); return; }
+                if (_cfgFor == a) { CloseConfig(); BuildNav(); return; }
                 AfterChange();
             });
         }
@@ -243,6 +243,7 @@ namespace Utilo
         // ======================= tela da extensão (entra pela direita) =======================
 
         Addon _cfgFor;
+        double _cfgVolta;   // onde a tela de antes (Loja ou Meus Apps) estava rolada
         VideoDePrevia _cfgVideo;
 
         /// <summary>Abre a tela da extensão (pedido de fora, como a engrenagem do painel dela).</summary>
@@ -256,6 +257,7 @@ namespace Utilo
         {
             if (_cfgFor == a) return;
             ClosePanel(true);
+            _cfgVolta = FindScroll(_view)?.VerticalOffset ?? 0;
             _cfgFor = a;
             Swap(ConfigView(a), true, true);
         }
@@ -265,7 +267,9 @@ namespace Utilo
             if (_cfgFor == null) return;
             _cfgFor = null;
             StopConfigVideo();
-            Swap(MyAppsView(), true, false);
+            var tela = _page == "loja" ? StoreView() : MyAppsView();
+            Swap(tela, true, false);
+            if (FindScroll(tela) is { } sv) { sv.UpdateLayout(); sv.ScrollToVerticalOffset(_cfgVolta); }
         }
 
         void StopConfigVideo()
@@ -308,7 +312,7 @@ namespace Utilo
 
             // o que ela faz e como usar
             var about = new StackPanel();
-            about.Children.Add(new TextBlock { Text = a.Details ?? a.Summary, TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Ui.B("#D6D6D6"), LineHeight = 19 });
+            about.Children.Add(Ui.Descricao(a.Details));
             if (!string.IsNullOrEmpty(a.Shortcut))
             {
                 var how = Ui.Muted("Como usar: " + a.Shortcut); how.Margin = new Thickness(0, 8, 0, 0);
@@ -432,6 +436,7 @@ namespace Utilo
             if (on) App.Config.Pinned.Add(a.Id);
             App.Config.Save();
             BuildNav();
+            FavoritosMudaram?.Invoke();
         }
 
         static T FindParent<T>(DependencyObject d) where T : DependencyObject

@@ -207,7 +207,7 @@ namespace Utilo
             bool tocar = VideosAtivos;
             foreach (var v in new[] { _expandVideo, _cfgVideo })
                 if (tocar) v?.Tocar(); else v?.Soltar();
-            _carrossel?.Ativar(tocar);
+            EscolherVitrine();
         }
 
         void HideHub()

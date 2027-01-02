@@ -1011,14 +1011,29 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - Entrega de teste: instalador `.exe` na pasta Downloads do Kevin, **com menos de 20 MB** (`./build.sh --teste NOME.exe --leve`). Ele já tem todas as extensões no PC, e o instalador leve não mexe nelas; instalador pesado é erro
   de empacotamento. Confira antes, na pasta `%LocalAppData%\Utilo\Complementos` dele, se as cópias são as últimas. Uma extensão que está no PC e ainda não foi publicada aparece normalmente, sem "Atualizar" (`Addon.SoNoPc`).
 
-## Vídeos de prévia da Loja (cards, carrossel e cabeçalho da extensão)
+## Loja: uma vitrine por seção (`Vitrine.cs`, `HubStore.cs`)
 
-> Escopo: vale **só** para os vídeos curtos que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho da tela da
+- **Cada seção é uma vitrine**, nunca a grade de cards pequenos: 420 px de altura (2,5 vezes o card antigo), texto à esquerda e vídeo à direita. **Recomendados** tem 504 px (3 vezes) e o vídeo à
+  esquerda; o texto continua alinhado à esquerda. O próximo app espia 26 px por trás do vídeo, e só ele e o da frente existem na tela.
+- **Passa sozinha** a cada 10 s, e só a vitrine ativa; com o mouse em cima, espera. Troca também pelas setas, pelas bolinhas e pelo clique no app que espia.
+- **Uma vitrine ativa por vez** (`HubWindow.EscolherVitrine`): a que está sob o mouse ou, sem ele, a mais perto do meio, com pelo menos metade à vista. Só ela toca vídeo e tem relógio. Loja fechada, janela
+  minimizada ou escondida e vídeo ampliado: nenhuma.
+- **Luz de fundo** (`Quadro.Luz`, `CorDoVideo.cs`): a cor dominante sai da **capa** do vídeo, não dos quadros dele, e é amaciada antes de usar. É o primeiro desenho da vitrine, então fica atrás do vídeo, do
+  card que espia e do texto; é mais forte para o lado do texto e quase nada nos outros. É um degradê, nunca sombra nem `Effect`.
+- **Botões** (`InstallArea`): Instalar ou Atualizar; instalada, **Abrir** se ela abre algo e **Configurações** se não abre (`SoConfiguracoes`), que vai para a tela dela em Meus Apps, e Voltar devolve à Loja no mesmo
+  lugar. Nunca um "Instalado" parado. A estrela de favorito não aparece em quem não tem o que abrir.
+- **Descrição** (`detalhes`, em `extensoes/catalogo.json`): uma ou duas frases, tópicos curtos em linhas que começam com "• " e, se preciso, um aviso no fim. Diga só o que o app faz de verdade. O que não cabe
+  some em linhas inteiras (`Paragrafos`), nunca cortado no meio. As versões já instaladas leem o mesmo texto.
+- Mexeu na cor ou no formato das descrições: `dotnet run --project tools/loja/confere.csproj`.
+
+## Vídeos de prévia da Loja (vitrines e cabeçalho da extensão)
+
+> Escopo: vale **só** para os vídeos curtos que aparecem dentro do Utilo (vitrines da Loja e cabeçalho da tela da
 > extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para os vídeos de redes sociais e de divulgação, que
 > seguem outro formato.
 
 - **Só depois do ok do Kevin:** prévia e tutorial são os últimos a ser feitos, quando ele disser que o app está estável (ou pedir). Até lá a extensão
-  sai sem eles: o card mostra o ícone e o botão Tutorial nem aparece.
+  sai sem eles: a vitrine mostra o ícone e o botão Tutorial nem aparece.
 - Direto ao ponto: o vídeo já começa mostrando a função principal. Nada de abrir menus, configurações ou painéis de opções antes, a não ser que o
   painel seja a própria função (o do Clima na Tela, por exemplo).
 - Só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo, em português natural. Visual escuro do Windows 11.
@@ -1027,13 +1042,13 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 - **Ditado** (`SC.previa_ditado`, em `previas.js`): desenhado, porque na tela ele é só o círculo e o texto. As medidas e os tempos são os do `DitadoIndicador.cs`: mudou lá, grave de novo (`previas.sh ditado <pasta vazia> 5`).
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
 - **Docs, PDF, Fotos, RGB, Record, Synth, Brilho e Tela, Desligar PC e Teletexto** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
-  começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
-- Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
-- A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
+  começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, na Loja.
+- Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem eles, a vitrine mostra só o ícone sobre a cor da extensão.
+- A capa (`.jpg`, 960x540, nunca quadrada) é um quadro do próprio vídeo em que a função já está na tela. É dela que sai a cor da luz de fundo.
 - **Topo das configurações:** a faixa é mais larga que 16:9 e corta o vídeo pelo alto. Se o principal fica embaixo (a neve na barra do Clima, os widgets da Tela de Descanso), diga em
   `ConfigView` quanto do fim fica de fora (`Enquadrar`) e confira nas duas larguras da janela.
 - **Quem toca é sempre a `VideoDePrevia`** (`src/Utilo/VideoDePrevia.cs`), nunca um `MediaElement` solto: `Tocar()` abre o arquivo só na hora e `Soltar()` para, fecha e
-  solta o decodificador, com a capa de volta no lugar. Um vídeo por vez: no carrossel, só o card do meio; nos cards, só o que está sob o mouse ou aberto. Trocar de
+  solta o decodificador, com a capa de volta no lugar. Um vídeo por vez: o da vitrine ativa (veja "Loja") ou o ampliado. Trocar de
   aba, sair da tela, minimizar ou esconder o Utilo solta. Pausar não basta: o decodificador e a memória dele continuam presos.
 
 ## Vídeos de tutorial (botão Tutorial)
