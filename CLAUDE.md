@@ -994,6 +994,8 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 ## Versões e lançamentos
 
+- **Nenhum instalador sai desatualizado**, nem de teste nem de lançamento. Antes de compilar, junte a `main` e todo PR aberto com trabalho já entregue ao Kevin, e compare os ids do `catalogo.json` com os do último
+  instalador de teste: extensão que estava lá e não está aqui é erro. O que ficar de fora de propósito é dito a ele antes. (Jan/2027: um teste feito só a partir da `main` tirou o Gamepad e o Teletexto do PC dele.)
 - Não troque o número da versão nem publique release no GitHub antes do Kevin confirmar que testou e funcionou no PC dele.
 - Toda versão lançada ganha notas de atualização (corrigido, adicionado, visual) no histórico do app (`CHANGELOG.md`) e no GitHub.
 - Entrega de teste: instalador `.exe` (`./build.sh --teste NOME.exe`) na pasta Downloads do Kevin.
