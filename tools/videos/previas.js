@@ -1,4 +1,4 @@
-// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB, Record, Synth, Brilho e Tela, Desligar PC e Teletexto). O do Ditado é desenhado, porque na tela ele é só um círculo e o texto. Não são os tutoriais: 10 s, sem som,
+// Vídeos curtos da Loja feitos com as telas de verdade (Utilo Docs, PDF, Fotos, RGB, Gamepad, Record, Synth, Brilho e Tela, Desligar PC e Teletexto). O do Ditado é desenhado, porque na tela ele é só um círculo e o texto. Não são os tutoriais: 10 s, sem som,
 // uma ideia por trecho. Motor: tutorial-telas.js. Gravar: previas.sh, que também emenda o fim no começo.
 
 // O que os painéis da direita têm em comum: o monitor desenhado à esquerda, as telas em 2x e a câmera que se move.
@@ -50,6 +50,11 @@ const cameraEm = (t, K) => { const i = Math.max(1, K.findIndex(k => t <= k[0])),
     { d: 3.7, tx: 'Arraste a webcam e escolha o formato', s: [[0, 'ta_20'], [.35, 'd_esc'], [.45, 'da', .8, 24], [1.25, 'da_24'], [1.45, 'de', .45, 14], [1.9, 'de_14'], [2.3, 'dm_circulo'], [2.55, 'dm_hexagono'], [3.1, 'dm_organica']], foco: [[0, [9, 140, 1192, 600]]],
       m: [[0, [600, 420]], [.35, camDaPrevia(0)], [.45, camDaPrevia(0)], ...[.2, .35, .5, .65, .8, 1].map(x => [.45 + .8 * x, camDaPrevia(x * x * (3 - 2 * x))]), [1.4, [157, 486]], [1.45, [157, 486]], [1.9, [213, 418]], [2.4, 'b:Hexágono'], [2.65, 'b:Hexágono'], [2.95, 'b:Orgânica'], [3.3, 'b:Orgânica'], [3.7, [980, 700]]], q: [.4, 1.42, 2.5, 3.05] },
     { d: 3.3, tx: 'Grave tudo com um clique', s: [[0, 'dm_organica'], [.6, 'dg', 2.7, 81]], foco: [[0, [9, 206, 1192, 606]]], m: [[0, [980, 700]], [.45, 'b:Iniciar gravação'], [.8, 'b:Iniciar gravação'], [1.7, [700, 690]], [3.3, [560, 700]]], q: [.55] },
+    ] });
+  tutorialDeTelas('previa_gamepad', { previa: true, areas: {}, caps: [
+    { d: 3.7, tx: 'Teste cada botão, analógico e gatilho ao vivo', s: [[0, 'a', 3.7, 111]], foco: [[0, [7, 58, 1138, 630]]], m: [], q: [] },
+    { d: 3, tx: 'Faça um botão virar tecla, clique ou mídia', s: [[0, 'b', 3.7, 111]], foco: [[0, [476, 50, 594, 420]]], m: [[0, [700, 470]], [.6, 'z:X'], [1.1, 'z:X'], [1.85, [820, 194]], [2.5, [820, 194]], [3, [700, 300]]], q: [.95, 2.05] },
+    { d: 3.8, tx: 'Um perfil para cada controle, que entra sozinho', s: [[0, 'c', 1.8, 54], [1.8, 'd', 2, 60]], foco: [[0, [7, 22, 1138, 630]]], m: [], q: [] },
   ] });
 }
 

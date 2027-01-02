@@ -1041,7 +1041,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
 - **Ditado** (`SC.previa_ditado`, em `previas.js`): desenhado, porque na tela ele é só o círculo e o texto. As medidas e os tempos são os do `DitadoIndicador.cs`: mudou lá, grave de novo (`previas.sh ditado <pasta vazia> 5`).
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
-- **Docs, PDF, Fotos, RGB, Record, Synth, Brilho e Tela, Desligar PC e Teletexto** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+- **Docs, PDF, Fotos, RGB, Record, Synth, Gamepad, Brilho e Tela, Desligar PC e Teletexto** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
   começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, na Loja.
 - Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem eles, a vitrine mostra só o ícone sobre a cor da extensão.
 - A capa (`.jpg`, 960x540, nunca quadrada) é um quadro do próprio vídeo em que a função já está na tela. É dela que sai a cor da luz de fundo.
