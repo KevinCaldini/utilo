@@ -998,7 +998,8 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
   instalador de teste: extensão que estava lá e não está aqui é erro. O que ficar de fora de propósito é dito a ele antes. (Jan/2027: um teste feito só a partir da `main` tirou o Gamepad e o Teletexto do PC dele.)
 - Não troque o número da versão nem publique release no GitHub antes do Kevin confirmar que testou e funcionou no PC dele.
 - Toda versão lançada ganha notas de atualização (corrigido, adicionado, visual) no histórico do app (`CHANGELOG.md`) e no GitHub.
-- Entrega de teste: instalador `.exe` (`./build.sh --teste NOME.exe`) na pasta Downloads do Kevin.
+- Entrega de teste: instalador `.exe` na pasta Downloads do Kevin, **com menos de 20 MB** (`./build.sh --teste NOME.exe --leve`). Ele já tem todas as extensões no PC, e o instalador leve não mexe nelas; instalador pesado é erro
+  de empacotamento. Confira antes, na pasta `%LocalAppData%\Utilo\Complementos` dele, se as cópias são as últimas. Uma extensão que está no PC e ainda não foi publicada aparece normalmente, sem "Atualizar" (`Addon.SoNoPc`).
 
 ## Vídeos de prévia da Loja (cards, carrossel e cabeçalho da extensão)
 

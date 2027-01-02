@@ -5,17 +5,19 @@
 #   UTILO_CERT       caminho do .pfx, guardado fora da pasta do projeto
 #   UTILO_CERT_PASS  senha do .pfx
 # Use ./build.sh --teste [nome.exe] para incluir as extensões (e o catálogo) dentro do instalador.
+# Use --leve junto com --teste para o instalador de teste sem as extensões (menos de 20 MB): para quem já tem todas no PC.
 # Use --so-utilo quando nenhuma extensão mudou: aproveita os pacotes já publicados (lancamento/extensoes), com os mesmos
 # hashes do catálogo. Empacotar de novo a mesma versão daria outro hash, e o Utilo recusaria o pacote.
 # Use --sem-assinatura só para testar no próprio PC: o Windows recusa o pacote sem assinatura, então o Utilo fica apenas
 # em "Mostrar mais opções". Só funciona junto com --teste.
 set -euo pipefail
-TESTE=; NAME=; ASSINAR=1; SO_UTILO=
+TESTE=; NAME=; ASSINAR=1; SO_UTILO=; LEVE=
 while [ $# -gt 0 ]; do
   case "$1" in
     --teste) TESTE=1; case "${2:-}" in ""|--*) ;; *) NAME=$2; shift ;; esac ;;
     --sem-assinatura) ASSINAR= ;;
     --so-utilo) SO_UTILO=1 ;;
+    --leve) LEVE=1 ;;
     *) echo "Opção desconhecida: $1" >&2; exit 2 ;;
   esac
   shift
@@ -23,6 +25,7 @@ done
 if [ -z "$ASSINAR" ] && [ -z "$TESTE" ]; then
   echo "--sem-assinatura só vale com --teste: o instalador publicado precisa ser assinado." >&2; exit 2
 fi
+if [ -n "$LEVE" ] && [ -z "$TESTE" ]; then echo "--leve só vale com --teste: o instalador publicado já é leve." >&2; exit 2; fi
 if [ -n "$ASSINAR" ]; then
   if [ -z "${UTILO_CERT:-}" ] || [ -z "${UTILO_CERT_PASS:-}" ]; then
     cat >&2 <<'AJUDA'
@@ -102,7 +105,8 @@ rm -rf "$pkg" publish/Utilo-unsigned.msix
 
 if [ -n "$TESTE" ]; then
   NAME=${NAME:-Utilo-Instalador-$VERSION-teste.exe}
-  (cd installer && makensis -V2 -DVERSION="$VERSION" -DWITH_ADDONS -DOUTNAME="$NAME" utilo.nsi)
+  ADDONS=-DWITH_ADDONS; [ -z "$LEVE" ] || ADDONS=
+  (cd installer && makensis -V2 -DVERSION="$VERSION" $ADDONS -DOUTNAME="$NAME" utilo.nsi)
   echo "Pronto: installer/$NAME"
 else
   (cd installer && makensis -V2 -DVERSION="$VERSION" utilo.nsi)

@@ -110,6 +110,8 @@ namespace Utilo
         public bool Opens;
         /// <summary>Removida nesta sessão (a DLL ainda está carregada; a pasta some na próxima abertura).</summary>
         public bool Removed;
+        /// <summary>Instalada, mas ainda não publicada (veio de um teste): não há de onde baixar outra, então não se oferece "Atualizar".</summary>
+        public bool SoNoPc;
 
         public const string CatalogUrl = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/extensoes/catalogo.json";
         public const string ExtReleaseBase = "https://github.com/KevinCaldini/utilo/releases/download/extensoes/";
@@ -187,7 +189,7 @@ namespace Utilo
                 var fresh = Parse(json);
                 if (fresh.Count == 0) return false;
                 // extensões que sumiram do catálogo mas estão instaladas continuam aparecendo
-                foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) fresh.Add(old);
+                foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) { old.SoNoPc = true; fresh.Add(old); }
                 foreach (var f in fresh) f.Removed = All.FirstOrDefault(o => o.Id == f.Id)?.Removed ?? false;
                 All = fresh;
                 CatalogChanged?.Invoke();
@@ -239,7 +241,7 @@ namespace Utilo
         {
             get
             {
-                if (!Installed || Staged) return false;
+                if (!Installed || Staged || SoNoPc) return false;
                 var have = InstalledStamp;
                 var want = WantedStamp();
                 if (have == want) return false;
