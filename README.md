@@ -18,7 +18,7 @@
 
 <a href="docs/telas/record-cenas.webp"><img src="docs/telas/record-cenas.webp" width="900" alt="Utilo Record com a prévia ao vivo, as cenas e a webcam em destaque"></a>
 
-Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. **Chega na próxima versão do Utilo.**
+Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone.
 
 - **Vídeo em 2K ou 4K**, em qualquer monitor, pela placa de vídeo quando o PC tem uma que grava.
 - **Prévia ao vivo** do que vai sair no vídeo.
@@ -116,7 +116,7 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo PDF | Desenhe, anote e tarje PDFs, monte formulários, assine, proteja com senha, comprima e organize as páginas, sem internet. |
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
-| Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
+| Utilo Record | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
 | Utilo Synth | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI, toca músicas .mid no PC ou no próprio piano e, no Modo avançado, junta vários sons e abre SoundFonts e plugins VST3 instalados no PC. Também cria um vídeo tutorial de qualquer música .mid, com ou sem partitura e com a cor de cada mão do seu jeito. |
 | Utilo Gamepad | Controles de Xbox, PlayStation, Nintendo, 8BitDo e USB desenhados na tela, ao vivo: teste botões, analógicos, gatilhos e vibração, troque um botão por tecla, mouse ou mídia e tenha um perfil para cada controle. Sem driver. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
