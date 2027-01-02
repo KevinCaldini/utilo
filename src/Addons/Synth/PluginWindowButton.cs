@@ -15,7 +15,7 @@ namespace Utilo.Addons.Synth
     {
         /// <summary>A altura da lista ao lado.</summary>
         public const double Lado = 32;
-        readonly TextBlock _abrir = Kit.Glifo(Icone.Soltar, 14), _fechar = Kit.Glifo(Icone.Fechar, 12);
+        readonly TextBlock _abrir = Kit.Glifo(Icone.Soltar, 14), _fechar = Kit.Glifo(Icone.Fechar, 10);
         bool _aberta;
 
         public PluginWindowButton(Action clique)

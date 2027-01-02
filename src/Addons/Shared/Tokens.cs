@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace Utilo.Addons
@@ -37,15 +38,19 @@ namespace Utilo.Addons
         public static readonly Color TextoFraco = Color.FromRgb(0xA8, 0xA8, 0xA8);
         public static readonly CornerRadius Raio = new(8);
         public static readonly Thickness CartaoPadding = new(14, 11, 14, 12);
-        public static readonly Thickness CartaoMargem = new(0, 0, 0, 6);
+        public static readonly Thickness CartaoMargem = new(0, 0, 0, Respiro);
 
         // ---- página ----
         /// <summary>A barra de cima das janelas grandes (Sound, Faixas, Docs e PDF): botões de 32 com 6 px em cima e embaixo, perto da barra de título do Windows 11.</summary>
         public const double BarraDoTopo = 44;
-        public static readonly Thickness Cabecalho = new(18, 14, 14, 10);
-        public static readonly Thickness Pagina = new(12, 0, 12, 24);
+        public static readonly Thickness Cabecalho = new(14, 14, 10, 10);
+        /// <summary>Todo botão só de ícone dos painéis e popups (engrenagem, voltar, resetar, recarregar, mais, menos…): o desenho, num botão de 28 (32 na barra de cima das janelas grandes).</summary>
+        public const double Icone = 14;
+        /// <summary>O botão da ponta direita do cabeçalho: o fundo dele no hover termina na linha dos cartões, a 8 px da borda.</summary>
+        public static readonly Thickness BotaoDaPonta = new(2, -4, -2, -4);
+        public static readonly Thickness Pagina = new(Respiro, 0, Respiro, 24);
         /// <summary>
-        /// Regra dos 8 px (CLAUDE.md): da borda de todo menu novo até os cartões, dos quatro lados, e entre um cartão e outro. É espaço:
+        /// Regra dos 8 px (CLAUDE.md): da borda de todo menu até os cartões, dos quatro lados, e entre um cartão e outro. É espaço:
         /// não tem a ver com o risco de 1 px das bordas nem com os raios.
         /// </summary>
         public const double Respiro = 8;
@@ -59,5 +64,38 @@ namespace Utilo.Addons
         public const double TrocaDePagina = 200;
 
         public static SolidColorBrush Pincel(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    }
+
+    /// <summary>
+    /// Os ícones de ação, um desenho só para cada ação em todo o Utilo (Segoe Fluent Icons, a mesma fonte do Windows 11). Nenhuma tela desenha de novo
+    /// uma engrenagem (a daqui tem 6 dentes), um lápis ou uma lixeira com traços próprios. Ícone que é do assunto da tela (microfone, neve, LED) não entra aqui.
+    /// </summary>
+    public static class Simbolo
+    {
+        public const string Engrenagem = "\uE713", Voltar = "\uE72B", Fixar = "\uE718", Fixado = "\uE840", Soltar = "\uE8A7", Minimizar = "\uE921", FecharJanela = "\uE8BB", Tirar = "\uE711";
+        public const string Mais = "\uE710", Menos = "\uE738", MaisOpcoes = "\uE712", Lapis = "\uE70F", Lixeira = "\uE74D", Recarregar = "\uE72C", Desfazer = "\uE7A7", Buscar = "\uE721";
+        public const string Copiar = "\uE8C8", Abrir = "\uE8A7", PastaAberta = "\uE838", Calendario = "\uE787", Relogio = "\uE823", Feito = "\uE73E", Nota = "\uE70B", Imagem = "\uE8B9", Escudo = "\uEA18";
+        public const string Cima = "\uE70E", Baixo = "\uE70D", Antes = "\uE76B", Depois = "\uE76C";
+        /// <summary>A cor parada e a do mouse em cima de todo ícone de ação, no escuro (o claro sai da conversão do tema). São as do estilo IconButton.</summary>
+        public const string Cor = "#D0D0D0", CorNoMouse = "#FFFFFF";
+    }
+
+    /// <summary>Um ícone de ação dentro de um botão: 14 px, no meio, e na cor do botão (parada, com o mouse e apagada). No XAML: &lt;u:IconeDeAcao Text="{x:Static u:Simbolo.Engrenagem}"/&gt;.</summary>
+    public sealed class IconeDeAcao : TextBlock
+    {
+        // por um estilo, e não valor por valor: o que é escrito no construtor vence o que um modelo do XAML pede (a lupa da pesquisa ia parar no meio da caixa)
+        static readonly Style Padrao = new(typeof(IconeDeAcao))
+        {
+            Setters =
+            {
+                new Setter(FontFamilyProperty, new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")), new Setter(FontSizeProperty, Tokens.Icone), new Setter(IsHitTestVisibleProperty, false),
+                new Setter(HorizontalAlignmentProperty, HorizontalAlignment.Center), new Setter(VerticalAlignmentProperty, VerticalAlignment.Center),
+            },
+        };
+
+        public IconeDeAcao() => Style = Padrao;
+
+        /// <summary>Fechar e Minimizar têm 10 px, como os do Windows; todos os outros, 14.</summary>
+        public IconeDeAcao(string simbolo) : this() { Text = simbolo; if (simbolo is Simbolo.FecharJanela or Simbolo.Minimizar) FontSize = 10; }
     }
 }

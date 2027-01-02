@@ -132,10 +132,10 @@ namespace Utilo.Addons
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(new TextBlock { Text = "\uE787", FontFamily = IconFont, FontSize = 14, Foreground = Acento, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+            g.Children.Add(new TextBlock { Text = Simbolo.Calendario, FontFamily = IconFont, FontSize = 14, Foreground = Acento, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
             var t = new TextBlock { Text = _preset == "dia" && De is DateTime d ? Nome(d) : "Escolher data…", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(t, 1); g.Children.Add(t);
-            var seta = new TextBlock { Text = "\uE76C", FontFamily = IconFont, FontSize = 10, Foreground = Cinza, VerticalAlignment = VerticalAlignment.Center };
+            var seta = new TextBlock { Text = Simbolo.Depois, FontFamily = IconFont, FontSize = 10, Foreground = Cinza, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(seta, 2); g.Children.Add(seta);
             escolher.Content = g;
             escolher.Click += (_, __) => { escolher.IsChecked = _preset == "dia"; IrParaCalendario(); };
@@ -240,12 +240,12 @@ namespace Utilo.Addons
             topo.ColumnDefinitions.Add(new ColumnDefinition());
             topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             topo.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            if (voltar != null) topo.Children.Add(Botao("\uE72B", "Voltar", voltar));
+            if (voltar != null) topo.Children.Add(Botao(Simbolo.Voltar, "Voltar", voltar));
             else { _mesTexto.HorizontalAlignment = HorizontalAlignment.Left; _mesTexto.Margin = new Thickness(8, 0, 0, 1); }
             Grid.SetColumn(_mesTexto, 1); topo.Children.Add(_mesTexto);
-            var ant = Botao("\uE70E", "Mês anterior", () => TrocarMes(-1));
+            var ant = Botao(Simbolo.Cima, "Mês anterior", () => TrocarMes(-1));
             Grid.SetColumn(ant, 2); topo.Children.Add(ant);
-            var prox = Botao("\uE70D", "Próximo mês", () => TrocarMes(1));
+            var prox = Botao(Simbolo.Baixo, "Próximo mês", () => TrocarMes(1));
             Grid.SetColumn(prox, 3); topo.Children.Add(prox);
             Children.Add(topo);
             var semana = new UniformGrid { Columns = 7, Margin = new Thickness(0, 0, 0, 4) };
@@ -261,7 +261,7 @@ namespace Utilo.Addons
 
         Button Botao(string glifo, string dica, Action clique)
         {
-            var b = new Button { Width = 28, Height = 28, ToolTip = dica, Content = new TextBlock { Text = glifo, FontFamily = IconFont, FontSize = 11 } };
+            var b = new Button { Width = 28, Height = 28, ToolTip = dica, Content = new TextBlock { Text = glifo, FontFamily = IconFont, FontSize = Tokens.Icone } };
             b.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
             b.Click += (_, __) => clique();
             return b;

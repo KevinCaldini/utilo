@@ -50,7 +50,7 @@ namespace Utilo.Addons.Synth
             CornerRadius = new CornerRadius(0, 0, 8, 8); Focusable = true; FocusVisualStyle = null;
             Cores.Pintar(this, BackgroundProperty, Tokens.SuperficieSolida);
 
-            _desfazer = Kit.Botao("BotaoIcone", Kit.Glifo("\uE7A7", 14), "Desfazer (Ctrl+Z)", Desfazer);
+            _desfazer = Kit.Botao("BotaoIcone", Kit.Glifo(Simbolo.Desfazer, 14), "Desfazer (Ctrl+Z)", Desfazer);
             _restaurar = Peca.Botao("BotaoLargo", "Restaurar", "Volta todas as notas ao que são no arquivo, e a velocidade a 1x", Restaurar);
             _voltar = Peca.Botao("BotaoLargo", "Voltar", null, Sair); _aplicar = Peca.Botao("BotaoDeAplicar", "Aplicar e voltar", "Guarda as mudanças desta música e volta para o vídeo", Aplicar); ToolTipService.SetShowOnDisabled(_aplicar, true);
             foreach (var b in new[] { _restaurar, _voltar, _aplicar }) { b.Height = 32; b.Margin = new Thickness(Tokens.Respiro, 0, 0, 0); }
@@ -301,7 +301,7 @@ namespace Utilo.Addons.Synth
             MenuDeContexto.Abrir(_quadro, new MenuDeContexto.Item[]
             {
                 new("\uE8AB", _notas[nota].Direita ? "Passar para a mão esquerda" : "Passar para a mão direita", () => Fazer(() => { bool d = !_notas[nota].Direita; Mudar(nota, n => n with { Direita = d }); })),
-                new("\uE7A7", "Tempo original", () => NoTempo(nota), outra),
+                new(Simbolo.Desfazer, "Tempo original", () => NoTempo(nota), outra),
                 new(Icone.Lixeira, "Excluir nota", () => Excluir(nota), true, true),
             });
         }

@@ -34,7 +34,7 @@ namespace Utilo.Addons.Sound
             g.Children.Add(Kit.Em(t, 1));
             _abrir = Kit.Botao("AccentPill", "x", null, Preparo.Abrir); _abrir.Content = Kit.Meio("Configurar");
             _abrir.Height = 32; _abrir.Margin = new Thickness(0, 0, 4, 0);
-            var fechar = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 11), "Agora não", () =>
+            var fechar = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Agora não", () =>
             {
                 if (FaltaVoz) Store.Mesa.SemCabo = true; else Store.Mesa.SemHiFi = true;
                 Store.Touch(); Mostrar();

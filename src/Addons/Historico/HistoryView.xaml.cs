@@ -564,6 +564,6 @@ namespace Utilo.Addons.Historico
         }
 
         public string PinTip => Item.Pinned ? "Desafixar" : "Fixar";
-        public Brush PinFill => Item.Pinned ? Accent : Brushes.Transparent;
+        public bool Pinned => Item.Pinned;
     }
 }

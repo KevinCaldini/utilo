@@ -48,7 +48,7 @@ namespace Utilo.Addons.DesligarPC
             _nome.SetResourceReference(StyleProperty, "FieldBox");
             _nome.TextChanged += (_, __) => { Rascunho.Nome = _nome.Text.Trim(); Conferir(); };
             _quadro.MouseLeftButtonUp += (_, e) => { e.Handled = true; _v.EscolherIcone(this); };
-            var icone = PecasDoPainel.Botao("Ícone", "\uE70F", () => _v.EscolherIcone(this)); icone.Height = 36;
+            var icone = PecasDoPainel.Botao("Ícone", Simbolo.Lapis, () => _v.EscolherIcone(this)); icone.Height = 36;
             var alto = Peca.Colunas("Auto", "*", "Auto"); alto.Children.Add(_quadro);
             _nome.Margin = new Thickness(12, 0, 8, 0); alto.Children.Add(Peca.Na(_nome, 1)); alto.Children.Add(Peca.Na(icone, 2));
             var cores = new CoresDoPerfil(Paleta.De(Rascunho.Cor), c => { Rascunho.Cor = Paleta.Texto(c); Desenhar(); Conferir(); }) { Margin = new Thickness(0, 12, 0, 0) };
@@ -66,7 +66,7 @@ namespace Utilo.Addons.DesligarPC
             pilha.Children.Add(PecasDoPainel.Cartao(_previa));
             Children.Add(Peca.Rolagem(pilha));
 
-            var rodape = Peca.Colunas("*", "8", "*"); rodape.Margin = new Thickness(12, 0, 12, 12);
+            var rodape = Peca.Colunas("*", "8", "*"); rodape.Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro);
             var cancelar = PecasDoPainel.Botao("Cancelar", null, () => { if (PodeVoltar()) _v.Principal(); });
             _salvar = PecasDoPainel.Botao("Salvar", null, Salvar, "AccentPill");
             foreach (var b in new[] { cancelar, _salvar }) { b.Height = 38; b.HorizontalAlignment = HorizontalAlignment.Stretch; }
@@ -226,7 +226,7 @@ namespace Utilo.Addons.DesligarPC
         {
             _p = p; _escolher = escolher;
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); RowDefinitions.Add(new RowDefinition());
-            var procurar = new TextBox { Tag = "Pesquisar ícone", Height = 36, Margin = new Thickness(12, 4, 12, 8) }; procurar.SetResourceReference(StyleProperty, "SearchBox");
+            var procurar = new TextBox { Tag = "Pesquisar ícone", Height = 36, Margin = new Thickness(Tokens.Respiro, 0, Tokens.Respiro, Tokens.Respiro) }; procurar.SetResourceReference(StyleProperty, "SearchBox");
             procurar.TextChanged += (_, __) => Mostrar(procurar.Text);
             Children.Add(procurar);
             var r = Peca.Rolagem(_grupos); SetRow(r, 1); Children.Add(r);

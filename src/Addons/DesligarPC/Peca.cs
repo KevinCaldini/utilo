@@ -11,8 +11,8 @@ using System.Windows.Media.Animation;
 
 namespace Utilo.Addons.DesligarPC
 {
-    /// <summary>As peças pequenas da tela, sempre nas cores do escuro: no claro, quem converte é o Utilo.</summary>
-    static class Peca
+    /// <summary>As peças pequenas da tela, sempre nas cores do escuro: no claro, quem converte é o Utilo. O Teletexto usa as mesmas, por link.</summary>
+    static partial class Peca
     {
         public static readonly FontFamily Icones = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         static readonly Dictionary<string, SolidColorBrush> Cores = new();
@@ -73,18 +73,12 @@ namespace Utilo.Addons.DesligarPC
             return b;
         }
 
-        /// <summary>O quadrado do perfil: o ícone por cima da cor dele.</summary>
-        public static Border Quadro(string icone, Color cor, double lado) => new()
-        {
-            Width = lado, Height = lado, CornerRadius = Tokens.Raio, Background = Fixa(cor), Child = Desenhos.Fazer(icone, Math.Round(lado * .56), Fixa(Paleta.Letra(cor))), Tag = "cor-fixa",
-        };
-
         /// <summary>A página de uma tela que rola, nas medidas dos painéis da direita (CLAUDE.md).</summary>
         public static ScrollViewer Rolagem(FrameworkElement pagina, double emCima = 0)
         {
-            pagina.Margin = new Thickness(12, emCima, 12, 24); RecorteArredondado.SetEmCima(pagina, true);
+            pagina.Margin = new Thickness(Tokens.Respiro, emCima, Tokens.Respiro, 24); RecorteArredondado.SetEmCima(pagina, true);
             var s = new ScrollViewer { Content = pagina, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            s.SetResourceReference(FrameworkElement.StyleProperty, "OverlayScroll");
+            s.SetResourceReference(FrameworkElement.StyleProperty, "OverlayScroll8");
             return s;
         }
 
@@ -193,7 +187,7 @@ namespace Utilo.Addons.DesligarPC
             Children.Add(_caixa);
             var setas = new Grid { Width = 18, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 3, 3, 3) };
             setas.RowDefinitions.Add(new RowDefinition()); setas.RowDefinitions.Add(new RowDefinition());
-            setas.Children.Add(Seta("\uE70E", 1)); var baixo = Seta("\uE70D", -1); SetRow(baixo, 1); setas.Children.Add(baixo);
+            setas.Children.Add(Seta(Simbolo.Cima, 1)); var baixo = Seta(Simbolo.Baixo, -1); SetRow(baixo, 1); setas.Children.Add(baixo);
             Children.Add(setas);
             IsEnabledChanged += (_, __) => Opacity = IsEnabled ? 1 : .4;
         }
@@ -307,7 +301,7 @@ namespace Utilo.Addons.DesligarPC
         readonly (string Id, string Nome)[] _itens; readonly Action<string> _escolher;
         string _atual;
 
-        public Lista((string Id, string Nome)[] itens, string atual, Action<string> escolher) : base(null, "\uE70D") { _itens = itens; _escolher = escolher; Por(atual); }
+        public Lista((string Id, string Nome)[] itens, string atual, Action<string> escolher) : base(null, Simbolo.Baixo) { _itens = itens; _escolher = escolher; Por(atual); }
 
         void Por(string id) { _atual = id; Rotulo.Text = _itens.First(i => i.Id == id).Nome; }
 
@@ -323,25 +317,6 @@ namespace Utilo.Addons.DesligarPC
                 l.Children.Add(Peca.Clicavel(new Border { Child = g, Height = 34, CornerRadius = Tokens.Raio }, () => sim ? "#14FFFFFF" : Peca.Nada, "#1FFFFFFF", () => { Fechar(); if (id == _atual) return; Por(id); _escolher(id); }));
             }
             return l;
-        }
-    }
-
-    /// <summary>Um dia, escolhido no calendário do Utilo. Vale também o que ainda não chegou.</summary>
-    sealed class CampoData : CampoQueAbre
-    {
-        readonly Action<DateTime> _escolher;
-        DateTime _dia;
-
-        public CampoData(DateTime dia, Action<DateTime> escolher) : base("\uE787", "\uE70D") { _escolher = escolher; Por(dia); }
-
-        void Por(DateTime d) { _dia = d.Date; Rotulo.Text = Agenda.Data(_dia); }
-
-        protected override UIElement Dentro()
-        {
-            var c = new CalendarioDoMes(futuro: true) { Width = 252, Margin = new Thickness(0) };
-            c.Escolheu += d => { Fechar(); Por(d); _escolher(d); };
-            c.Mostrar(_dia);
-            return c;
         }
     }
 }

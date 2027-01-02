@@ -1,0 +1,23 @@
+Utilo Record - programas e bibliotecas de terceiros
+
+FFmpeg 8.1 (avcodec, avdevice, avfilter, avformat, avutil, swresample e swscale)
+  Licença: LGPL 2.1 ou posterior. Texto completo em ffmpeg.txt.
+  Usado sem alterações, em DLLs separadas, que podem ser trocadas por outra compilação da mesma versão.
+  Projeto: https://ffmpeg.org   Compilação e código-fonte: https://github.com/BtbN/FFmpeg-Builds (versão exata em terceiros/ffmpeg/baixar.sh)
+  Traz também o OpenH264 (BSD 2-Clause, Cisco Systems), o SVT-AV1 (BSD 3-Clause Clear, Alliance for Open Media) e o dav1d (BSD 2-Clause, VideoLAN).
+
+FFmpeg com x264 (opcional)
+  Licença: GPL. Não vem no pacote: só é baixado do endereço acima quando a pessoa pede, em Configurações, para uma pasta à parte.
+
+FFmpeg.AutoGen 8.1.0
+  Licença: LGPL 3.0. Copyright (c) Ruslan Balanukhin. https://github.com/Ruslan-B/FFmpeg.AutoGen
+
+Vortice.Windows 3.9.0 e SharpGen.Runtime
+  Licença: MIT. Copyright (c) Amer Koleci e colaboradores. https://github.com/amerkoleci/Vortice.Windows
+
+NAudio.Wasapi 3.4.0
+  Licença: MIT. Copyright (c) Mark Heath e colaboradores. https://github.com/naudio/NAudio
+
+Texto da licença MIT:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -53,8 +53,8 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
 1. **Rolagem lisa em todo menu e popup.** Sem `ScrollViewer` dentro de `ScrollViewer` à toa, sem `OpacityMask`, `VisualBrush` ou desenho pelo processador (`SoftwareOnly`), sem atraso no `PreviewMouseWheel`: o
    primeiro clique da roda já move a lista. Nada pesado em `LayoutUpdated`, `ScrollChanged` ou `CompositionTarget.Rendering` (veja "Rolagem: o que não pode voltar").
 2. **Sombra zero** em todo popup, lista suspensa, menu e dica.
-3. **Cantos de 8 px, respiro interno de 8 px iguais nos quatro lados e recorte arredondado** do que rola (`RecorteArredondado`) intactos. Nunca tire um deles para esconder lentidão: conserte a causa. (Painéis
-   da direita e telas antigas seguem com 12 dos lados, como dizem as seções delas.)
+3. **Cantos de 8 px, respiro interno de 8 px iguais nos quatro lados e recorte arredondado** do que rola (`RecorteArredondado`) intactos. Nunca tire um deles para esconder lentidão: conserte a causa. (Só o
+   Utilo Sound segue com 12 dos lados, como diz a seção dele.)
 4. **Escuro, Claro e Automático** (`AppsUseLightTheme`: 1 é claro, 0 é escuro) trocam na hora, com a janela aberta, sem nenhum texto, borda ou ícone preso na cor do tema antigo.
 5. **Nenhum ícone quebrado:** nada de quadradinho `[]`, `?` ou glifo sem mapa na fonte. Abra também as dicas: dica montada com um elemento fixa a fonte e a cor dela.
 
@@ -89,7 +89,7 @@ rolagem já piorou duas vezes por causa de código que não tinha nada a ver com
 - **Peças prontas** (`src/Addons/Shared/Aparencia.cs`), nunca outro seletor desenhado à mão:
   - painel da barra que não tinha configurações: `PainelComConfiguracoes` (a tela desliza para a página de Configurações) e `PainelComConfiguracoes.Engrenagem` no cabeçalho;
   - tela de configurações que já existe: a seção **Aparência** em primeiro lugar (`Aparencia.Secao` ou `Aparencia.Primeira`);
-  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth): o cartão Aparência no alto da gaveta;
+  - janela grande com gaveta (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Gamepad, Record): o cartão Aparência no alto da gaveta;
   - janela pequena, cartão ou menu: `Aparencia.Icone`, a engrenagem que abre uma janelinha com o seletor e, se houver, as outras ações.
 - **Janela sem classe própria** (`new Window`) diz de quem é: `janela.Resources["Utilo.Dona"] = ThemeKit.Dona`. Sem isso ela segue o tema do Utilo, não o da extensão.
 - **Menu rápido da bandeja** (`TrayLauncher`, a grade de ícones): **sem engrenagem e sem faixa embaixo**, porque o Kevin pediu. É só para abrir as extensões, e segue o tema do Utilo.
@@ -105,7 +105,12 @@ um interruptor: a pessoa muda sem querer algo que só foi ler.
 - Na linha de opção, quem recebe o clique é só o `CheckBox` da chave (36 a 40 px por 18 a 20): nada de `MouseLeftButtonUp` na linha, `Label` com `Target`, texto dentro do `Content` da chave, nem mãozinha ou
   hover na linha. O "i" de explicação continua sendo dele mesmo.
 - Chave com ícone e texto no mesmo modelo (`ChaveDeModo`, o "Modo avançado"): fundo, ícone e texto com `IsHitTestVisible="False"`; só o desenho da chave reage, e o hover aparece só nela.
-- Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB e Synth), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
+- **Uma exceção, pedida pelo Kevin: Atalhos do menu rápido** (`QuickMenuOrder.cs`, nas Configurações). A linha inteira clareia com o mouse (150 ms) e tem a mãozinha antes das setas, porque ali se muda a ordem. O clique na linha
+  continua sem fazer nada, e só a chave liga e desliga. Mãozinha e setas passam pelo mesmo `Mover`; arrastando, a vaga azul mostra onde a linha cai, as vizinhas abrem espaço e a página rola perto da beirada.
+  - **Lista / Grade** (`QuickMenuGrid.cs`; `Settings.TrayGrade`): só no **Personalizado**. A Grade é o menu rápido em tamanho maior, com os atalhos ligados na Lista, e as contas são as do próprio menu (`GradeDoMenu`, em
+    `QuickMenuSlots.cs`: o primeiro da Lista fica embaixo, à esquerda). As setas, com o mouse em cima, **trocam** o ícone com o vizinho e mais nada; sem vizinho, a seta não aparece. **Arrastar** empurra os outros em cascata.
+    As duas vistas gravam a mesma `TrayOrdem`, e um atalho desligado guarda o lugar dele. Mexeu nas contas: `dotnet run --project tools/loja/confere.csproj`.
+- Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB, Synth e Gamepad), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
 - **Não é interruptor** e continua valendo na linha toda: item de lista para escolher ou marcar (`LinhaMarcar`), aba, botão e linha que abre outra tela. Nesta, a chave dentro da linha não abre a tela, e a linha não mexe na chave.
 - Tela nova ou mexida: clique no texto, no espaço vazio e no cartão, e confira que nada muda; depois clique na chave.
 
@@ -132,13 +137,27 @@ de dentro, e **8 px entre os cartões** vizinhos. É a medida padrão de borda i
 - **Não confunda com o raio:** o canto também é 8 (veja "Cantos de 8 px"), mas é outra conta. Os 8 px daqui são distância, não curva.
 - **Hover e selecionado não mudam a conta:** a barra azul do selecionado fica por cima do cartão, sem reservar coluna; no hover só o fundo muda,
   animado e sem barra (nas gavetas e em Camadas do Utilo PDF, só o contorno).
-- **Painel da direita é 12 dos lados:** segue a Prévia de Dispositivos (veja "Painéis da direita").
-- **Onde ainda há 12:** as telas feitas antes desta regra (tabela "Simetria lateral" abaixo). Passam para 8 quando o Kevin pedir ou quando a tela
-  for refeita, a tela inteira de uma vez, nunca só um lado. Tela nova nasce em 8. Referência pronta: **Utilo Docs**.
+- **Onde ainda há 12:** só no **Utilo Sound** (veja "Simetria lateral"). Todos os outros, também os painéis da direita, passaram para 8 em jan/2027, com o
+  **Utilo Gamepad** como referência.
+
+## Ícone de ação: 14 px em todo lugar (obrigatório)
+
+**Todo ícone genérico** (engrenagem, resetar, voltar, mais, fechar de cartão, fixar, lixeira, lápis, tocar, seta de abrir) tem **14 px** (`Tokens.Icone`), dentro de um botão de **28 px** nos painéis
+(32 na barra de cima das janelas grandes), com 2 px entre vizinhos. Era 11, 12, 13 ou 15, conforme a tela.
+
+- **No cabeçalho:** margem `Tokens.Cabecalho` (`14,14,10,10`); o último botão leva `Tokens.BotaoDaPonta`, e o fundo do hover dele termina na linha dos cartões, a 8 px da borda. A engrenagem é sempre
+  `Aparencia.Icone` ou `PainelComConfiguracoes.Engrenagem`, que não recebem tamanho.
+- **Um desenho só** (`Simbolo` e `IconeDeAcao`, em `Tokens.cs`): todo ícone genérico sai de uma constante de `Simbolo` (o glifo da Segoe Fluent Icons) desenhada por `IconeDeAcao`, também no XAML:
+  `<u:IconeDeAcao Text="{x:Static u:Simbolo.Engrenagem}"/>`. **Nunca** um `Path` desenhado à mão, nem o código do glifo escrito na tela. A engrenagem é uma: a de **6 dentes**, a mesma do Windows. Fixar é `Fixar` solto e `Fixado`
+  (cheio, azul) preso; Buscar, Voltar, Lixeira, Lápis, Recarregar, Desfazer, Copiar e Abrir seguem o mesmo caminho. Só a engrenagem do Microfone é vetor (`MicIcon`), também de 6 dentes, porque imita o ícone cheio da barra.
+- **Uma cor só:** parado `#D0D0D0` (`Simbolo.Cor`), com o mouse `#FFFFFF` (`Simbolo.CorNoMouse`), em 150 ms. O `IconeDeAcao` herda a cor do botão: não escreva outra. A lixeira é a exceção, igual em todo lugar: fica vermelha com o
+  mouse (`#FF99A4` sobre `#26FF99A4`), pelos estilos `DeleteButton`, `TrashAction` (só aparece com o mouse na linha) e `BotaoPerigo` (janelas grandes).
+- **O padrão do `IconeDeAcao` vem de um estilo**, nunca do construtor: valor escrito no construtor vence o que um `ControlTemplate` ou `DataTemplate` pede, e a lupa da pesquisa ia parar no meio da caixa.
+- **Ficam de fora:** Minimizar e Fechar da janela (10, o do Windows), o ícone de Loja do cabeçalho (18), o ícone grande de tela vazia e o que é desenho, não ação.
 
 ## Cantos de 8 px (obrigatório)
 
-**Tudo tem raio 8** (`Tokens.Raio`, `SemMoldura.Raio`): janela, painel, menu, lista, popup, dica, aviso, cartão, botão, campo, linha de lista e o recorte do que rola. O canto antigo de 4 px não existe mais.
+**Tudo tem raio 8** (menos o vídeo da Loja, 24: veja "Loja") (`Tokens.Raio`, `SemMoldura.Raio`): janela, painel, menu, lista, popup, dica, aviso, cartão, botão, campo, linha de lista e o recorte do que rola. O canto antigo de 4 px não existe mais.
 
 - **Ficam menores, de propósito**, porque com 8 virariam pílula torta: selos e etiquetas de até 22 px de altura, bolinhas, caixinha de marcar (3), barra azul do selecionado (1,5), trilho do controle
   deslizante (2), barra de rolagem (3), barras de progresso e de nível, amostras de cor pequenas, os botões dentro de um grupo (6, por dentro do contorno de 8) e o ícone do Microfone, que imita o botão da
@@ -186,9 +205,9 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
 - **Quando tudo cabe não há recorte nenhum:** ele só existe com o que rolar. A lista que cabe aparece inteira, com 8 px dos quatro lados.
 - **A última linha conta até o fim dela** (`Sobra`): o respiro de dentro de uma linha clicável, transparente quando parada, não é sobra. Contado assim, a margem de baixo ia a zero e o recorte comia o pé das letras
   ("Nunca — O pedal é ignorado"). Linha de lista nova é `HoverBorder`, `ButtonBase` ou `ListBoxItem`, ou uma `Border` com fundo e canto.
-- Por isso a página dentro da rolagem só precisa de margem lateral (`12,0,12,…`); o valor de baixo é refeito sozinho.
+- Por isso a página dentro da rolagem só precisa de margem lateral (`8,0,8,…`); o valor de baixo é refeito sozinho.
   `Border.CornerRadius` e `ClipToBounds` **não** arredondam o que rola (cortam reto) — não use como substituto.
-- A barra fina fica **centrada** na faixa de 12 px da direita (mesma folga dos dois lados do cartão). Não ponha
+- A barra fina fica **centrada** na faixa de 8 px da direita (mesma folga dos dois lados do cartão). Não ponha
   margem de baixo extra embaixo de lista nem em cima de rodapé ("Mostrar mais" usa só `0,0,0,12`): o respiro é um só.
 - Controle que usa a roda sozinho (`SmoothWheel.SetOwnWheel`, ex.: seletor min:seg) só fica com a roda quando a página
   não está rolando (450 ms desde o último clique); no meio de um giro, a página continua rolando por cima dele.
@@ -197,17 +216,16 @@ arredondado do que rola e a **sombra zero**: a borda fina é o que separa um pop
 
 ## Simetria lateral (conferida pixel a pixel, dez/2026)
 
-Tela nova: **8 px dos dois lados** (veja "Regra dos 8 px"). Nas telas feitas antes dela, a distância da borda da janela até a borda do
-cartão é **12 px dos dois lados**, com ou sem barra de rolagem. A tabela é a dessas telas; numa tela de 8, leia 8 onde está 12:
+A distância da borda da janela até a borda do cartão é **8 px dos dois lados** (veja "Regra dos 8 px"), com ou sem barra de rolagem:
 
 | Camada | Esquerda | Direita |
 |---|---|---|
 | Janela (`PanelWindow`, borda do DWM por dentro) | 0 | 0 |
-| `ScrollViewer` (`OverlayScroll`): conteúdo ocupa a largura toda; a barra (12 px) fica **por cima**, sem reservar coluna | 0 | 0 (barra flutua dentro da margem da direita) |
-| Página / `ItemsPresenter` (`Tokens.Pagina`, `Padding` da `PlainList`) | 12 | 12 |
+| `ScrollViewer` (`OverlayScroll8`): conteúdo ocupa a largura toda; a barra (faixa de 8 px) fica **por cima**, sem reservar coluna | 0 | 0 (barra flutua dentro da margem da direita) |
+| Página / `ItemsPresenter` (`Tokens.Pagina`, `Padding` da `PlainList`) | 8 | 8 |
 | `GroupItem` (lista agrupada) | **0** (estilo implícito no `Theme.xaml`; o padrão do WPF põe 5) | 0 |
 | Cartão `ListRow`/`Row` (margem) | 0 | 0 |
-| **Total até o cartão** | **12** | **12** |
+| **Total até o cartão** | **8** | **8** |
 | Conteúdo dentro do cartão (`ListRow`/`Row` `12,9,12,9`; `Card` `14,11,14,12`) | 12 ou 14 | igual à esquerda |
 
 - Era: listas agrupadas (Histórico do PC, Área de transferência, Notas) 12 + 5 = 17 à esquerda contra 12 à direita (o
@@ -218,8 +236,8 @@ cartão é **12 px dos dois lados**, com ou sem barra de rolagem. A tabela é a 
 - **Utilo Sound, Modo avançado:** a página começa rente às abas (`FimDasAbas`, 46) e tem margem `12,0,20,0` (`Pagina.AteABorda`): 12 px das abas ao cartão e 12 px do
   cartão ao risco da barra de rolagem. Antes eram 18 e 4 (o recuo das abas somava com a margem da página, e a barra ficava dentro dos 12 da direita). O Modo
   Simples não rola e continua em 12 e 12 até a borda da janela.
-- O cabeçalho (`18,14,14,10`) é a exceção aprovada: o botão de ícone da direita tem 6 px de folga própria em volta do
-  glifo, então ícone da esquerda e glifo da direita ficam a ~19 px de cada borda.
+- O cabeçalho (`14,14,10,10`): o ícone da esquerda fica na linha dos títulos de seção (14) e o botão da direita tem 7 px de folga própria em volta do
+  glifo, então ícone e glifo ficam a 15 px de cada borda.
 
 ## Sombra zero: menus e popups (regra global, obrigatória)
 
@@ -261,13 +279,13 @@ nos dois temas. Nenhum deles tem sombra, e nada do Utilo escurece a barra de tar
 ## Painéis da direita: o padrão é a Prévia de Dispositivos (obrigatório)
 
 Todo painel ou popup de configurações que abre na **direita** da tela, subindo da barra, tem o mesmo tamanho, as mesmas medidas e as mesmas peças da **Prévia de
-Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs, PDF e RGB), que têm regras próprias.
+Dispositivos**. Não vale para as janelas grandes do centro (Sound, Faixas, Fotos, Docs, PDF, RGB e Record), que têm regras próprias.
 
 | O quê | Medida |
 |---|---|
 | Janela | `PanelWindow`: 460 px de largura e **altura fixa de 680** (`ShowSliding(Tokens.AlturaDoPainel)`). Nunca cresce nem encolhe com o conteúdo: o que não cabe rola, e o que sobra fica vazio. Só diminui se a tela for mais baixa que isso |
-| Cabeçalho | margem `18,14,14,6`. Tela principal: ícone da Loja, título e engrenagem à direita. Tela de dentro: seta de voltar e título, sem engrenagem |
-| Página | margem `12,0,12,24` (a principal começa com 4 em cima), estilo `OverlayScroll` com `RecorteArredondado.EmCima`: 12 px iguais dos dois lados, com ou sem barra |
+| Cabeçalho | margem `14,14,10,10` (`Tokens.Cabecalho`). Tela principal: ícone da Loja, título e engrenagem à direita. Tela de dentro: seta de voltar e título, sem engrenagem |
+| Página | margem `8,0,8,24` (`Tokens.Pagina`), estilo `OverlayScroll8` com `RecorteArredondado.EmCima`: 8 px iguais dos dois lados, com ou sem barra |
 | Seção | título de 12 px seminegrito e fraco, margem `6,12,0,8`, e um cartão embaixo com tudo daquele assunto |
 | Cartão | estilo `Card`: padding `14,11,14,12`, raio 8, borda `Bordas.Cartao`, sem sombra |
 | Linha de opção | 38 px de altura mínima: ícone de 15 numa coluna de 28, texto de 13, "i" de explicação logo depois do texto e o controle na ponta direita |
@@ -412,7 +430,7 @@ nem troque o título de uma janela `WS_POPUP` (a acoplada): o WindowChrome do WP
 
 **Utilo Faixas** (`src/Addons/Faixas`): extensão separada do Sound. Usa as peças de tela dele por link no `.csproj` (`Cores`, `SoundKit`, `DropdownList`,
 `Drawer`, `SeekBar`, `TaskbarIdentity`), nunca o motor de som, e não precisa de cabo virtual. O Utilo Docs usa as mesmas (e a `NoticeBar` do Faixas): quem
-  mexer nelas compila as **sete** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB e o Utilo Synth).
+  mexer nelas compila as **nove** extensões (também o Utilo PDF, o Utilo Fotos, o Utilo RGB, o Utilo Synth, o Utilo Gamepad e o Utilo Record).
 - **Janela** (`UtiloFaixasWindow`): sempre centralizada acima da barra, 66 % da largura e 75 % da altura da área de trabalho, sem redimensionar. Mica e cantos
   de 8 px (`Tokens.CantosGrandes`), como no Utilo Sound: o Kevin pediu, com a sombra de janela que vem junto. Escondida, pausa a música; a separação em andamento continua.
 - **Áudio** (`FaixasMixer`, `FaixasAudioEngine`): 48000 Hz estéreo. Nada de memória nova, disco ou WPF na linha do áudio. A última faixa é sempre o original
@@ -581,6 +599,60 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Barra de tarefas:** identidade `Utilo.RGB`, `--open-utilo-rgb` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js rgb src/Addons/UtiloRGB/Assets/utilo-rgb.ico`.
 - **Ícone:** uma ventoinha de três luzes. Com o mouse em cima ela gira e as pás passam pelas três cores (`VentoinhaNoIcone`, no Utilo); ao sair, freia até o desenho parado. Conta com a ordem das camadas do catálogo: pás em 2, 3 e 4.
 
+**Utilo Record** (`src/Addons/UtiloRecord`, `Utilo.Record.dll`, id `record`): grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Usa por link as peças do Sound, a `NoticeBar` do Faixas e a
+`InspectorDrawer` do Docs. Tudo no PC: sem internet (menos o x264, no clique) e sem administrador.
+- **Janela** (`UtiloRecordWindow`): 63 % da largura e 78,75 % da altura da área de trabalho (a do Utilo Sound mais 5 % em cada lado, porque o Kevin pediu), Mica, sem redimensionar. Barra de cima: **engrenagem primeiro** e Modo
+  avançado | nome | **Tutorial, Fixar, Soltar, Minimizar e Fechar**, com 2 px entre eles (o Kevin quis o Tutorial à direita, colado no Fixar; só aqui). Corpo em **65 e 35, nunca 70 e 30** (`UtiloRecordView`). À esquerda, o `Palco` (veja abaixo), com a prévia, as cenas e a barra com o
+  tempo, Pausar, Parar e Foto no meio exato. À direita, o painel e, no Modo avançado, a **barra vertical de ícones** na beirada (`PainelDeControle`, `BotaoDoTrilho`), com o nome da aba na dica e o mesmo ícone ao lado do título. Nunca abas na
+  horizontal. Trocar de aba desliza sempre da direita para a esquerda: `Folhas.Trocar` mede a página fora da vista e só depois anda. Medida já em movimento, ela parecia trocar num salto.
+- **Os dois modos** (`Palco`, em `Stage.cs`; `CartaoDasCenas`, em `ScenesBar.cs`): no simples, só as três cenas prontas numa barra em cima da prévia, sem Editar, Nova cena nem cena da pessoa. No Modo avançado a prévia sobe
+  para o alto e o cartão Cenas desce e ocupa o resto da altura, numa animação só (320 ms). Durante ela não se pede ao motor outra medida de prévia (`Palco.Andando`). `Cenas.Modo` troca uma cena da pessoa pela pronta
+  parecida ao desligar, e devolve ao ligar; gravando, não troca, e a webcam nunca acende por causa disso.
+- **Cartão Cenas** (`PainelDeCenas`, em `ScenesPanel.cs`): Pílulas (todas da largura do nome mais comprido), Grade e Lista (`Ajustes.VistaDasCenas`); nada passa da borda, o que não cabe desce.
+  No cabeçalho só ícones, com o nome e o que fazem na dica: vistas, Editar (lápis), Definir atalhos (teclado, abre a aba Saída já nos atalhos) e Nova cena (+). As ações são irmãs da área
+  clicável, nunca um botão dentro de outro. Arrastar para ordenar só em Editar. Clicar numa cena abre a aba Cenas. Excluir sempre pergunta (`QuestionDialog`): cena da pessoa acaba; uma das prontas só fica `Escondida` no
+  Modo avançado, e volta em "Restaurar prontas". A última à vista não sai.
+- **Nada pesado no clique:** as páginas do Modo avançado são montadas um cartão por vez com a interface parada (`Adiantar`, `Pagina.Montar`) e ficam guardadas em `Folhas`; montadas no clique, prendiam o mouse por 300 ms. A
+  lista de janelas abre do que já foi lido (`Janelas.Ultimas`) e se atualiza por fora.
+- **Clique numa cena** (`PainelDeCenas`): o cartão prende o mouse ao apertar, para o arraste, e com o mouse preso `IsMouseOver` dos itens é **sempre falso**. Se o clique valeu, diz a posição do ponteiro
+  (`GetPosition` dentro do item), nunca `IsMouseOver`. Mexeu aqui: confira com um mouse de verdade nas três vistas; chamar o método direto não prova nada.
+- **Prévia** (`PreviewSurface.cs`, `Motor/Preview.cs`): nunca passa pela linha da interface. O motor desenha no **tamanho exato em pixels** da área (`Superficie`, até 4K), numa redução só e nítida (`PsEixo`), em 4
+  texturas divididas entre os processos; uma linha própria as abre (D3D9Ex, `D3DImage`, `HostVisual`) e mostra no ritmo do monitor. A placa recusou: a mesma linha usa a memória dividida (`PelaMemoria`). O motor desenha quando a
+  captura avisa (`Tela.Nova`) e pede ao Windows para não ser posto na economia de energia (`SemEconomia`). Escondida, a janela solta tudo. "Uso agora", nas Configurações, mostra por onde ela vem, quantas por segundo e o atraso.
+  O `RenderTargetBitmap` não enxerga essa superfície: foto da janela em teste precisa pôr a imagem no `_fundo` da `Previa`.
+- **Cenas** (`Cena`, `Origem`, `Area`, no `Contract.cs`): cada uma guarda a fonte (tela, janela ou região), o lugar da tela e o da webcam, o fundo, os **efeitos** (cursor, clique e zoom), a transição de entrada e o atalho global (`cena:<id>`). No modo simples os efeitos mudam nas três prontas juntas (`Cenas.Efeito`). As três prontas
+  mudam de fonte juntas em "O que gravar"; na aba Cenas, só a escolhida. Com fontes diferentes, ou a tela menor que a imagem, o vídeo sai do tamanho do monitor (`QuadroLivre`). `Versao` 4 lê os arquivos da 1, da 2 e da 3 (`Migrar`, `MigrarEfeitos`, `MigrarPonto`).
+  "Cena anterior" e "Próxima cena" seguem a ordem da tela (`Ajustes.AVista`).
+- **A webcam não fecha ao trocar de cena:** enquanto o interruptor está ligado e alguma cena a usa, a captura fica aberta (`Compositor`). Reabrir demora segundos e falha com o aparelho ainda ocupado. Só o interruptor liga e
+  desliga (`Pecas.Chave`), nunca o clique no nome.
+- **Enquadrar** (`CamZoom`, `CamX`, `CamY`): dois cliques na webcam, o menu dela ou o botão. As máscaras saem de `Formas.Todas`; as orgânicas têm a mesma conta em `Formas.Raio` (miniatura) e em `Forma`, no `Shaders.cs`: mudou
+  uma, mude a outra. O lugar da webcam tem sempre a proporção da máscara (`Cena.LugarDaCam`).
+- **Resolução** (`Plano.Medida`): 2K e 4K valem em qualquer monitor; uma fonte menor é ampliada na placa (curva cúbica, `Aumentar`, no `Shaders.cs`), sem deformar. Só a escolha da pessoa amplia; as qualidades prontas nunca. O "p"
+  é sempre o lado menor. `Kbps` 0 é a taxa automática, que acompanha tamanho e quadros por segundo.
+- **Transição Suave** (`PsTroca`): mistura, amacia, escurece um pouco e assenta. Só a mistura não se via entre cenas quase iguais.
+- **Cores de fundo** (`ParteDoFundo`, em `SceneBackground.cs`): oito prontas e a roda na ponta; as salvas (`CoresDeFundo`, até 18) na linha de baixo, nas mesmas colunas. A prévia acompanha a escolha, e nada fica guardado antes de "Salvar cor".
+- **Ícone de gravador** (`Ajustes.IconeDeGravador`, um só para todas as cenas; `IconeNaTela`, em `ScreenIcon.cs`): fica no **monitor de verdade**, no canto de cima à direita (10 × 10 px, a 24 das bordas, sem piscar), no
+  monitor da cena de agora. Quadrado azul parado, círculo vermelho gravando, duas barras cinza em pausa. É só para quem grava: **nunca** na prévia nem no vídeo (o Kevin pediu), então o motor não o desenha, e a janelinha
+  fica fora da captura (`Janelas.Esconder`). Ela não pega mouse nem foco. Aparece com o Utilo Record aberto ou gravando; fechado e sem gravar, ou desligado, não sobra janela nem gancho.
+- **Atalho da webcam** (`Cenas.AlternarWebcam`, `Ajustes.CamOculta`): esconde a imagem, a máscara e a moldura juntas (`Compositor._camSe`, 180 ms) e **não fecha a câmera nem troca de cena**: em "Só Cam" fica o fundo, nunca a tela.
+  Ao sumir, pede um quadro-chave (`CamSaiu`): sem ele, o codificador do processador deixava riscos da moldura no lugar. Não fica guardado entre uma abertura e outra. Quem desliga a câmera de verdade é o interruptor.
+- **Desfoque** é medido dentro da tela gravada e anda com ela.
+- **Dois processos:** a tela (`Utilo.Record.dll`) só mostra e pede; quem captura, mistura e grava é o `Utilo.Record.Motor.exe` (`Motor/`). Falha do driver de vídeo derruba só ele: a tela o reabre e recupera o arquivo que estava
+  no meio. Conversa por linhas de JSON; a imagem da prévia e os níveis vêm por memória compartilhada (`Mural`, lida pelo `FrameReader`). A entrada fechada faz o motor terminar o arquivo e sair.
+- **Dormente:** o motor só existe com a janela à vista, gravando ou com o replay ligado, e acaba 8 s depois. Prévia, medidores e relógio só com a janela à vista (`UtiloRecordView.Olhar`). **Não** entra em `Dormentes`: os atalhos globais
+  valem com tudo fechado.
+- **Captura** (`Motor/`): WGC e, se ele recusar, DXGI. Um relógio só (QPC) para imagem e som; o som é encaixado nele, então não há deriva. Quadro atrasado repete o anterior: o vídeo nunca corre nem anda devagar.
+  O `Closed` do WGC não chega ao motor (não há fila de mensagens lá): janela fechada e monitor desligado são conferidos a cada quadro (`TelaWgc.Atualizar`).
+- **Codificador:** cada um só entra na lista depois de gravar 12 quadros de verdade (`Probe`), e também alguns em 4K e em 2K a 60 por segundo (`Testado.Ate`); fica guardado por placa e versão do driver em `codificadores.json`. Mudou o jeito de abrir um codificador, suba o número no fim da `Chave`.
+  Se nenhum abrir no tamanho pedido, a gravação começa em 2K ou 1080p e avisa (`Recorder.Comecar`).
+- **Arquivo:** grava sempre em MKV, que sobrevive a uma queda; "MP4 ao parar" só troca a embalagem, confere e então apaga o MKV. Disco quase cheio, janela fechada ou webcam solta: termina o arquivo e avisa.
+- **Uma imagem só:** prévia, foto e gravação saem do mesmo `Compositor`. Efeito novo entra nele, nunca só na tela. Texto vira imagem na tela (`Camadas.Desenhar`), e o motor o trata como qualquer PNG.
+- **FFmpeg** (`terceiros/ffmpeg/baixar.sh`): versão fixa, LGPL, conferida por SHA-256, fora do Git. O x264 é GPL: nunca no pacote, só no clique (`X264Pack`), numa pasta à parte. Subiu a versão: troque os dois e o `FFmpeg.AutoGen`.
+- **A própria janela** não sai na gravação (`Janelas.Esconder`), nem o aviso curto (`ScreenToast`, `foraDaGravacao`).
+- **Teste sem gravar nada de ninguém:** `Fonte`, `Mic` e `Saida` em `"teste"` e `Webcam` em `"teste:<arquivo>"`.
+- **Ícone:** com o mouse em cima, no menu rápido, o ponto vermelho pulsa com um brilho leve e a lente cresce um pouco (`PontoNoIcone`, no Utilo); ao sair, assenta, e nenhuma animação fica ligada. Conta com a ordem das camadas do catálogo.
+- **Barra de tarefas:** identidade `Utilo.Record`, `--open-utilo-record` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js record src/Addons/UtiloRecord/Assets/utilo-record.ico`.
+
 **Utilo Synth** (`src/Addons/Synth`, `Utilo.Synth.dll`, id `synth`): teclado MIDI com um piano que já vem pronto, SoundFont, plugins VST3 e gravador. Separado do Utilo Sound: usa por link as peças de tela dele, a
 `NoticeBar` do Faixas e a `InspectorDrawer` do Docs, nunca o motor de som de lá.
 - **Janela** (`UtiloSynthWindow`): 60 % da largura e 75 % da altura da área de trabalho (a mesma do Utilo Sound), centralizada acima da barra, Mica, sem redimensionar. A escala é a de `UtiloSynthView.Ajustar` (mínimo de 1040 x 696). Nasce no Modo
@@ -681,6 +753,26 @@ fora do Utilo: o `OpenRgbClient` foi escrito a partir do protocolo, nenhum códi
 - **Barra de tarefas:** identidade `Utilo.Synth`, `--open-utilo-synth` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js synth src/Addons/Synth/Assets/utilo-synth.ico`, copiado para
   `%LocalAppData%\Utilo\assets\utilo-synth.ico`.
 
+**Utilo Gamepad** (`src/Addons/UtiloGamepad`, `Utilo.Gamepad.dll`, id `gamepad`): o controle desenhado na tela, ao vivo, com perfis. **Nunca instala driver**, só APIs comuns do Windows. Por isso o jogo continua lendo o
+controle original: o Utilo soma teclas, cliques e mídia (`SendInput`), e as zonas mortas e a curva só valem nele. As telas dizem isso; não prometa trocar um botão por outro botão nem esconder o controle do jogo.
+- **Janela** (`UtiloGamepadWindow`): a do Utilo Sound (60 % por 75 %, Mica, sem redimensionar). Uma barra só em cima: engrenagem, Tutorial e perfil | ícone e nome | Fixar, Soltar, Minimizar e Fechar. O cartão da direita
+  (`ConfigCard`) está sempre aberto, com as abas na beirada. Usa por link as peças do Sound, a `NoticeBar` do Faixas, a `InspectorDrawer` do Docs e o tema do RGB (`ItemDaBarra`).
+- **Desenho** (`ControllerShapes`, `ControllerArt`, `ControllerCanvasControl`): vetores de 640 x 460, um `Desenho` por família. A mesma forma (`Zonas`) desenha o botão, acende quando ele é apertado e recebe o mouse. Hover e
+  escolhido em 150 ms. As cores são as do aparelho e não mudam com o tema.
+- **Leitura** (`GamepadInputService`, `GamepadSources`): uma linha só dele, que existe com a janela à vista ou com um perfil que tenha trabalho (`Fundo`); sem isso não sobra linha, relógio nem aviso. XInput para Xbox e
+  compatíveis (ordinais 100, botão Guia, e 108, modelo); HID para o resto, sempre compartilhado. Aparelho com `IG_` no caminho já está no XInput e é pulado no HID. Ligar e desligar chega por `CM_Register_Notification`.
+- **Relatórios** (`PadReports`, `GenericPad`): PlayStation e Switch Pro à mão; os comuns pela lista SDL_GameControllerDB (só as linhas do Windows). São só bytes: mexeu neles ou nas contas (`StickMath`), rode
+  `dotnet run --project tools/gamepad/confere.csproj`.
+- **Bluetooth do PlayStation:** o relatório completo (bateria, painel de toque) só começa depois de uma escrita, e ela faz jogos antigos (DirectInput) pararem de ler o controle. O Utilo nunca escreve sozinho: só ao testar a
+  vibração ou com uma cor de luz guardada no perfil.
+- **Perfis** (`GamepadProfileStore`, `%AppData%\Utilo\Gamepad\config.json`): o controle é o modelo (VID e PID). Ao conectar: o dono do modelo, o último escolhido para ele, um da família, o genérico. Um modelo tem um dono só.
+  Os nomes de `Botao` estão no disco: não renomeie. O serviço só vê um `Plano`, que nunca muda depois de criado.
+- **Remapeamento** (`Remapper`): toda tecla que desce sobe, também ao trocar de perfil, desligar o controle ou parar. Com a janela do Utilo Gamepad em uso nada é enviado. Programa aberto como administrador recusa as teclas.
+- **Demonstração** (`DemoSource`): o mesmo caminho de uma leitura de verdade, sem gravar nada no controle. Desliga quando um controle é ligado e ao fechar a janela.
+- **Não** entra em `Dormentes`: os perfis valem com a janela fechada. **Tutorial:** guia ilustrado (`Guide.cs`).
+- **Ícone:** com o mouse em cima, o controle vira de um lado para o outro e os quatro botões são apertados em volta, cada um acendendo na cor dele (`ControleNoIcone`, no Utilo); ao sair, volta ao desenho parado. Conta com a ordem das camadas do catálogo.
+- **Barra de tarefas:** identidade `Utilo.Gamepad`, `--open-utilo-gamepad` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js gamepad src/Addons/UtiloGamepad/Assets/utilo-gamepad.ico`.
+
 **Brilho e Tela** (`src/Addons/BrilhoTela`, `Utilo.BrilhoTela.dll`, id `brilho`): brilho, temperatura de cor e entrada de cada monitor, com atalhos globais. É um painel comum da barra, à direita, e não uma janela
 centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da direita"), com altura fixa. O desenho do tema é dele (`Tema.cs`), e a escolha é a de sempre (veja "Tema e engrenagem em todo menu").
 - **Linha por monitor** (`Fila.cs`): toda conversa DDC/CI passa por ela, nunca pela linha da interface. Pedidos do mesmo controle se juntam (vale o último, que sempre chega), com 50 ms entre escritas. A linha nasce no
@@ -696,6 +788,7 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 - **Atalhos** (`Atalhos.cs`): **uma combinação, uma ação só**, contando todas as telas, também as desligadas (`Atalhos.Dono`). A repetida não entra: a própria caixa mostra "Atalho já utilizado — Samsung Odyssey G5
   (HDMI 1)" e continua gravando (`Capturador.Aviso`), nunca uma janela separada. Some com uma combinação livre; Esc e clique fora devolvem o atalho de antes. Configuração antiga com repetidos fica com o primeiro
   (`Config.Acertar`). Não entra em `Dormentes`: os atalhos e a cor por software valem com o painel fechado.
+- **Ícone** (`Ui.cs`): com o mouse em cima, a tela escurece com o sol recolhido, depois ele abre, os raios giram e a luz toma a tela; repete até o mouse sair. Nunca um pulinho.
 - **Teste sem monitor:** `Telas.Listar` e `Telas.Ligar` são trocáveis por telas falsas.
 
 **Desligar PC** (`src/Addons/DesligarPC`, `Utilo.DesligarPC.dll`, id `desligar`): desliga o PC em dias da semana, pela escala de trabalho ou num timer. É um painel da direita, nas cores do escuro (quem converte é o `AddonTheme`).
@@ -709,21 +802,41 @@ centralizada. Segue o padrão da Prévia de Dispositivos (veja "Painéis da dire
 - **Editor** (`PaginaDoPerfil.cs`): tudo num rascunho; o perfil só muda no Salvar. **Ícones** (`Desenhos.cs`): 56, em vetor (Lucide, licença em `LICENCAS.txt`), nunca glifo de fonte. **Cores** (`Paleta.cs`): 9 prontas e a livre.
 - **Não** entra em `Dormentes`: os horários valem com o painel fechado.
 
+**Teletexto** (`src/Addons/Teletexto`, `Utilo.Teletexto.dll`, id `teletexto`): roteiros em pastas, editor por linhas e um teleprompter que a captura de tela não vê. O nome é só **Teletexto**, sem "Utilo" na frente. Painel da
+direita (460 x 680, 8 px por dentro), sempre preso à barra: sem Fixar, Soltar, Minimizar nem Fechar (o Kevin tirou), e sem roteiros fixados, só favoritos. Usa por link a `Peca`, a `Pergunta`, a `Paleta` e o `SeletorDeCor` do Desligar PC e a `TaskbarIdentity` do Sound: quem mexer neles compila as duas.
+- **Teleprompter invisível** (`CaptureShield`, `TeletextoOverlayWindow`): `SetWindowDisplayAffinity` com `WDA_EXCLUDEFROMCAPTURE` (ou `WDA_MONITOR`) **antes** de a janela aparecer, e o valor é lido de volta. Se o Windows
+  recusar, pergunta antes de abrir. A proteção é por janela: **nunca** abra dica, lista, menu ou `Popup` a partir dele, porque seriam outra janela, e essa apareceria na gravação. Recado e opções são desenhados dentro dele.
+- **Cabeçalho:** só a engrenagem e, ao lado, Grade ou Lista (`Ajustes.Grade`, no `config.json`; vale para todas as listas). Na Lista, a data fica na ponta direita e dá lugar aos botões com o mouse em cima.
+- **Data** é a da criação (`Roteiro.Criado`), nunca a da última mudança. Roteiro de antes, sem ela, usa a data da pasta dele no disco.
+- **Roteiro novo é um rascunho** (`TeletextoEditorView`, `TeletextoStore.Salvar`): não cria pasta nem arquivo antes do Salvar. Sem mudança, aparece só **Voltar**; com mudança, **Cancelar** (pergunta) e **Salvar**.
+  Iniciar só existe depois de salvo. Painel escondido guarda o rascunho; fechar o Utilo o perde. Roteiro já salvo continua se guardando sozinho.
+- **Play e Iniciar** abrem o teleprompter já andando, sem passar pelo editor.
+- **Arrastar para uma pasta** (`DragToFolder`): o lugar que vai receber ganha o azul, e a etiqueta junto do mouse diz "Mover para “Pasta”".
+- **Margem dos números** (`LineGutter`): a largura sai do maior número e só cresce quando há uma velocidade escrita. Número e texto dividem a mesma linha de base. O hover cobre a linha inteira, também a de duas alturas.
+- **Linha** é o parágrafo. Velocidade e destaque são das linhas (`Marca`), nunca do texto. "Só estas linhas" volta sozinho à velocidade de antes na linha seguinte; "Daqui em diante" vai até a próxima marcada.
+- **Cartão da linha** (`LinePopup`): 12 px por dentro, raio 8. Abre para baixo e, sem espaço, para cima, e nunca cobre as abas: o lugar sai de `ContasDoCartao.Lugar`, uma conta pura.
+- **Imagens** (`TeletextoStore`): copiadas para a pasta do roteiro em `%AppData%\Utilo\Teletexto`. No documento, a imagem só guarda o nome (`Tag`) e a largura, e quem põe a figura é um estilo (`ScriptDocument.ComImagens`): com a
+  fonte nela mesma, desfazer e colar falhavam, porque o WPF escreve o documento em XAML.
+- **Modo inteligente** (`VoiceActivityService`, `VoiceDetector`): só contas no processador (energia, ruído de fundo e tom de voz), sem modelo e sem gravar nada. O microfone só fica aberto com o texto andando: pausou, fechou ou
+  acabou, é solto na hora. Mexeu no detector: confira silêncio, ventilador, teclado e vozes graves e agudas.
+- **Está** em `Dormentes`. **Barra de tarefas:** identidade `Utilo.Teletexto`, `--open-teletexto` (tabela `Fixaveis` do `App.xaml.cs`), ícone de `node tools/icones/extensao.js teletexto src/Addons/Teletexto/Assets/teletexto.ico`.
+- **Ícone:** as linhas do texto sobem **só com o mouse em cima** (`TextoNoIcone`, no Utilo); ao sair, o passo do momento termina e o desenho parado volta. Conta com a ordem das camadas do catálogo.
+
 | Token | Valor |
 |---|---|
 | Fundo da janela | desfoque do `Vidro` + véu `#D6242424` (`Tokens.Superficie`); sem transparência: `#2B2B2B` sólido |
 | Cantos / sombra da janela | 8 px desenhados pela janela (`SemMoldura.Raio`); `Tokens.Cantos` = 1 (`DONOTROUND`): sombra zero (veja "Sombra zero") |
 | Largura | 460 px, a 12 px da área de trabalho |
 | Altura dos painéis da direita | 680 px, fixa (`Tokens.AlturaDoPainel`) |
-| Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 6 |
+| Cartão | fundo `#0FFFFFFF`, borda `Bordas.Cartao` 1 px (veja "Bordas finas"), raio 8, padding `14,11,14,12`, margem embaixo 8 |
 | Cartão no hover | `#1AFFFFFF` (150 ms, ease-out, via `HoverBorder`/`Hover.Fundo`) |
 | Divisor | `Bordas.Divisor`, 1 px |
 | Acento (só hover/selecionado) | `#4CC2FF` (hover do acento `#62CBFF`) |
 | Texto / texto fraco | `#F2F2F2` / `#A8A8A8` |
-| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
-| Cabeçalho | margem `18,14,14,10`, ícone + título no estilo `PageTitle` |
-| Borda de menu novo | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
-| Página (telas de antes) | margem `12,0,12,24` dentro do `OverlayScroll` |
+| Barra de cima das janelas grandes (Sound, Faixas, Docs, PDF, Fotos, RGB, Synth, Gamepad, Record) | `Tokens.BarraDoTopo`: 44 px, botões de 32 |
+| Cabeçalho | margem `14,14,10,10`, ícone + título no estilo `PageTitle` |
+| Ícone de ação | 14 px num botão de 28 (`Tokens.Icone`): veja "Ícone de ação" |
+| Borda de todo menu | **8 px dos quatro lados** e entre cartões (`Tokens.Respiro`, `Tokens.Pagina8`, `OverlayScroll8`): veja "Regra dos 8 px" |
 | Menus suspensos | fundo `#2C2C2C`, borda `Bordas.Janela` 1 px, raio 8, **sem sombra**: `MenuDeContexto`, `SemSombra.Vestir` ou, se rola, `RenderKit.Opaco` (veja "Sombra zero") |
 | Tempos | abrir 230 ms (ease-out), fechar 190 ms (ease-in), troca de página 200 ms, hover 150 ms |
 
@@ -775,7 +888,7 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
 - **`--background`** (e os antigos `--tray`, `--minimized`): sobe só na bandeja. Nenhuma tela, vídeo ou miniatura é criada.
 - **Ordem do `RunResident`:** avisos de instância única, `CreateTray`, atalhos globais, tema; só então as extensões (`AddonHost.SubirAsync`), uma por vez e em prioridade `Background`: primeiro as `DoTeclado`, as outras
   quando a barra de tarefas existe. Memória, atualizações e catálogo ficam para 45 s depois. O registro diz "bandeja e atalhos prontos em X ms" e "extensões no ar em X ms".
-- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, Synth, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
+- **Dormentes** (`AddonHost.Dormentes`: Faixas, Docs, PDF, Fotos, Synth, Teletexto, PiP e Conta-gotas): a DLL só carrega quando a pessoa abre. Extensão nova que não faz nada até ser aberta entra nessa lista.
 - **Nada de disco ou hash na linha da interface** ao subir. Pedido que chega antes de a extensão estar pronta fica na fila (`_abrirDepois`) e abre em seguida, nunca se perde.
 - **ReadyToRun** (`src/Directory.Build.props`): os pacotes saem com código já compilado; a abertura fria não espera o JIT.
 
@@ -790,6 +903,33 @@ Meta: ícone, atalhos e abertura pelo segundo clique prontos primeiro; o resto d
   vai direto para o instalador.
 - **SHA-256:** vem sempre da resposta do GitHub, nunca do disco. Confere ao baixar, ao reaproveitar o arquivo guardado (`%LocalAppData%\Utilo\Atualizacao`) e outra vez na hora de abrir, com o arquivo travado contra
   escrita até o Utilo fechar (`Integridade.AbrirConferido`). Não conferiu: não abre e apaga. Nunca enfraqueça nem pule uma dessas.
+
+## Ditado (`src/Addons/Ditado`, `Utilo.Ditado.dll`, id `ditado`)
+
+Extensão sem janela nem painel próprio: as opções moram só na tela dela em Meus Apps (`DitadoView`, pelo `Embed`), **nunca** nas Configurações do Utilo. O nome é só **Ditado**. O item no menu rápido e o atalho ligam e desligam.
+
+- **Atalho** (`Entry.Atalho`): vazio de fábrica, sem sugestão. A caixa é a do Utilo (`Utilo.CaixaDeAtalho`, em `App.LigarPontes`), posta junto das opções, e por isso a linha "Atalho para abrir" não aparece (`AddonHost.AtalhoProprio`).
+  Sem atalho, "Modo do atalho" fica apagado e não responde; com um, acende na hora.
+- **Microfone no alto da tela** (`DitadoIndicador`): só existe ouvindo. Desce da borda de cima do monitor da janela da pessoa e assenta com um balanço leve; com voz, anel azul e luz em volta; com o mouse, vira um × que para. Nunca é
+  ativado, nem no clique (`WS_EX_NOACTIVATE` e `MA_NOACTIVATE`), senão a caixa de texto perderia o cursor. Cinza-escuro nos dois temas (`cor-fixa`), sem sombra: a luz é um degradê desenhado.
+- **Para sozinho:** o ×, o atalho de novo, trocar de programa, clicar fora da caixa de texto na mesma janela (`DitadoService.Olhar`, duas perguntas seguidas a cada 400 ms, só ouvindo) ou 60 s sem voz.
+- **Sem caixa de texto, não grava:** `DitadoFocusDetector.TemCaixa` é perguntado antes de abrir o microfone, e o aviso é exatamente "Nenhuma caixa de texto está selecionada.". Primeiro o Win32 (`Edit`, `RichEdit`, sem somente
+  leitura), depois a Automação da Interface, com limite de 2 s. Navegador e programa feito com ele só descrevem a página depois da primeira pergunta: há novas tentativas por pouco mais de 1 s. Toda pergunta sai da **mesma linha**, que
+  nunca acaba (`Perguntas`): a Automação usada nas linhas emprestadas do .NET derrubava o Utilo uns 30 s depois, quando elas eram desfeitas.
+- **Clique no menu rápido:** ele toma o foco. O detector guarda a última janela da pessoa (`Ultima`, pelo aviso `EVENT_SYSTEM_FOREGROUND`), a traz de volta, espera o menu acabar de fechar (`SemMenu`) e confere de novo. Do Explorador só
+  contam pastas, Executar e a área de trabalho; o resto é passagem. Por causa desse aviso, o Ditado **não** entra em `Dormentes`.
+- **Parado, nada:** microfone fechado (`DitadoMicrofone`, WASAPI compartilhado, bloco comum do Windows), nenhum timer e, 60 s depois do último ditado, nenhum motor na memória.
+- **Motor** (`Motor/`, `Utilo.Ditado.Motor.exe`): outro processo, porque o modelo ocupa mais de 1 GB e o Utilo se reabre aos 3 GB. Só processador. É a sherpa-onnx 2.0.4 com o Parakeet TDT 0.6B v3 (fala) e o Silero (pausas).
+  As configurações vão por posição de byte: trocou a versão da biblioteca, confira todas com `offsetof`. O idioma não se escolhe, ele reconhece sozinho.
+- **Ao vivo** (`Motor/Frase.cs`): enquanto a pessoa fala, a frase é lida de novo a cada 0,6 s ou mais, e só sai a palavra que veio igual em **duas leituras seguidas**, nunca a última. O que já foi escrito não é apagado nem repetido: a leitura nova é
+  alinhada com o que saiu, e só o resto vai. Mexeu aqui: meça em português, em tempo real, com frases de 10 a 45 s (jan/2027: 19 palavras erradas em 585, primeira palavra entre 1,3 e 5,8 s).
+- **Por que não o Whisper Small:** medido em português, 9 s de fala levavam de 4 a 6 s, contra menos de 1 s do Parakeet, com mais erros (3,8 % contra 2,6 %).
+- **Modelo** (`DitadoModelo`, `DitadoDownload`): 681 MB, no clique em Baixar, endereços de versão fixa e SHA-256, para `%LocalAppData%\Utilo\Ditado`. Nunca no instalador, no pacote ou no Git. As DLLs são conferidas de novo a cada abertura.
+- **Escrever** (`DitadoTextInjector`), nunca pela área de transferência: numa caixa clássica (`Edit`, `RichEdit`, como a do Bloco de Notas), o pedaço inteiro por `EM_REPLACESEL`; nas outras, `SendInput` com Unicode, **uma letra por vez**. Nunca mande a
+  frase num `SendInput` só: o Bloco de Notas do Windows 11 lê a letra atrasado e escrevia "ááááááágrafos", com a contagem certa e as letras trocadas. Espera a janela certa na frente, com a caixa em foco e sem Ctrl, Alt, Shift ou Win
+  apertados. Sem chance em 30 s depois de parar, copia o que faltou e avisa. O que a pessoa ditou nunca vai para o registro.
+- **Estilo:** Natural é o texto do modelo; Direto tira vírgulas, pontos e a maiúscula do começo das frases, e mantém acentos, "?" e números.
+- **Ícone:** com o mouse em cima, as barras da voz sobem e descem e uma luz respira no balão (`VozNoIcone`, no Utilo); ao sair, voltam ao desenho parado. Conta com a ordem das camadas do catálogo.
 
 ## Filtro de datas padrão (`FiltroDeData`)
 
@@ -882,32 +1022,56 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 ## Versões e lançamentos
 
+- **Nenhum instalador sai desatualizado**, nem de teste nem de lançamento. Antes de compilar, junte a `main` e todo PR aberto com trabalho já entregue ao Kevin, e compare os ids do `catalogo.json` com os do último
+  instalador de teste: extensão que estava lá e não está aqui é erro. O que ficar de fora de propósito é dito a ele antes. (Jan/2027: um teste feito só a partir da `main` tirou o Gamepad e o Teletexto do PC dele.)
 - Não troque o número da versão nem publique release no GitHub antes do Kevin confirmar que testou e funcionou no PC dele.
 - Toda versão lançada ganha notas de atualização (corrigido, adicionado, visual) no histórico do app (`CHANGELOG.md`) e no GitHub.
-- Entrega de teste: instalador `.exe` (`./build.sh --teste NOME.exe`) na pasta Downloads do Kevin.
+- Entrega de teste: instalador `.exe` na pasta Downloads do Kevin, **com menos de 20 MB** (`./build.sh --teste NOME.exe --leve`). Ele já tem todas as extensões no PC, e o instalador leve não mexe nelas; instalador pesado é erro
+  de empacotamento. Confira antes, na pasta `%LocalAppData%\Utilo\Complementos` dele, se as cópias são as últimas. Uma extensão que está no PC e ainda não foi publicada aparece normalmente, sem "Atualizar" (`Addon.SoNoPc`).
 
-## Vídeos de prévia da Loja (cards, carrossel e cabeçalho da extensão)
+## Loja: uma vitrine por seção (`Vitrine.cs`, `HubStore.cs`)
 
-> Escopo: vale **só** para os vídeos curtos que aparecem dentro do Utilo (cards da Loja, carrossel e cabeçalho da tela da
+- **Cada seção é uma vitrine**, nunca a grade de cards pequenos: 420 px de altura, texto à esquerda e vídeo à direita, da metade do cartão até perto da borda. **Recomendados** tem 504 px, o vídeo à
+  esquerda e **mais da metade** da largura para ele (até 62 %). O app anterior e o próximo espiam 26 px, **um de cada lado**, e só esses três existem na tela.
+- **Títulos:** 12 px até a vitrine, em todas as seções (`EmbaixoDoTitulo`), também em **Recomendados**. Só o dele fica no centro da vitrine, junto com o ícone; os outros, à esquerda.
+- **Vídeo com cantos de 24 px** (`RaioDoVideo`, também no ampliado): é a única exceção ao raio 8. Com o mouse em cima, **nunca um contorno branco**: só um contorno preto fino e macio (quatro riscos de 1 px cada
+  vez mais fracos, sem `Effect`), que aparece em 150 ms e some ao sair.
+- **Sem setas** (o Kevin tirou). Troca pelo clique em quem espia, pelas bolinhas e **sozinha** a cada 10 s, só na vitrine ativa; com o mouse em cima, espera. Bolinhas e botões ficam rente à borda de baixo.
+- **Uma vitrine ativa por vez** (`HubWindow.EscolherVitrine`): a que está sob o mouse ou, sem ele, a mais perto do meio, com pelo menos metade à vista. Só ela toca vídeo e tem relógio. Loja fechada, janela
+  minimizada ou escondida e vídeo ampliado: nenhuma.
+- **Luz de fundo** (`Quadro.Luz`, `CorDoVideo.cs`): a cor dominante sai da **capa** do vídeo, não dos quadros dele, e é amaciada antes de usar. É o primeiro desenho da vitrine, então fica atrás do vídeo, do
+  card que espia e do texto; é mais forte para o lado do texto e quase nada nos outros. É um degradê, nunca sombra nem `Effect`.
+- **Luz de Recomendados** (`LuzViva`, `Pulsar`): mais forte, com as cores da esquerda, do meio e da direita do vídeo, e acompanha o que passa nele, uma cor por segundo, a 20 quadros, só na vitrine ativa. As cores
+  ficam em `src/Utilo/VideoColors.txt`, nunca lidas do vídeo na hora. **Mudou um vídeo de prévia:** `dotnet run --project tools/loja/confere.csproj -- cores` (precisa do ffmpeg).
+- **Botões** (`InstallArea`): Instalar ou Atualizar; instalada, **Abrir** se ela abre algo e **Configurações** se não abre (`SoConfiguracoes`), que vai para a tela dela em Meus Apps, e Voltar devolve à Loja no mesmo
+  lugar. Nunca um "Instalado" parado. A estrela de favorito não aparece em quem não tem o que abrir.
+- **Descrição** (`detalhes`, em `extensoes/catalogo.json`): uma ou duas frases, tópicos curtos em linhas que começam com "• " e, se preciso, um aviso no fim. Diga só o que o app faz de verdade. O que não cabe
+  some em linhas inteiras (`Paragrafos`), nunca cortado no meio. As versões já instaladas leem o mesmo texto.
+- Mexeu na cor ou no formato das descrições: `dotnet run --project tools/loja/confere.csproj`.
+
+## Vídeos de prévia da Loja (vitrines e cabeçalho da extensão)
+
+> Escopo: vale **só** para os vídeos curtos que aparecem dentro do Utilo (vitrines da Loja e cabeçalho da tela da
 > extensão, em `installer/videos/<id>.mp4` + `<id>.jpg`). **Não** vale para os vídeos de redes sociais e de divulgação, que
 > seguem outro formato.
 
 - **Só depois do ok do Kevin:** prévia e tutorial são os últimos a ser feitos, quando ele disser que o app está estável (ou pedir). Até lá a extensão
-  sai sem eles: o card mostra o ícone e o botão Tutorial nem aparece.
+  sai sem eles: a vitrine mostra o ícone e o botão Tutorial nem aparece.
 - Direto ao ponto: o vídeo já começa mostrando a função principal. Nada de abrir menus, configurações ou painéis de opções antes, a não ser que o
   painel seja a própria função (o do Clima na Tela, por exemplo).
 - Só as funções principais, uma ideia por trecho, com a legenda curta em pílula embaixo, em português natural. Visual escuro do Windows 11.
 - Enquadramento igual em todos: área de trabalho 1280x720 desenhada por `tools/videos/cenas.html` (`node render.js <cena>
   <pasta> 30`), exportada em 960x540, 30 fps, H.264 CRF 28, yuv420p, `+faststart`, sem áudio.
+- **Ditado** (`SC.previa_ditado`, em `previas.js`): desenhado, porque na tela ele é só o círculo e o texto. As medidas e os tempos são os do `DitadoIndicador.cs`: mudou lá, grave de novo (`previas.sh ditado <pasta vazia> 5`).
 - Ritmo: de 4 a 10 s, em loop sem salto (o último quadro emenda no primeiro). Arquivo compacto, de preferência até ~350 KB.
-- **Docs, PDF, Fotos, RGB e Brilho e Tela** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
-  começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, no card.
-- Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem a capa, o card mostra só o ícone sobre a cor da extensão.
-- A capa (`.jpg`, 960x540) é um quadro em que a função já está na tela.
+- **Docs, PDF, Fotos, RGB, Record, Synth, Gamepad, Brilho e Tela, Desligar PC e Teletexto** (`tools/videos/previas.js`): feitos com as telas de verdade, gravadas do programa, pelo mesmo motor dos tutoriais no modo `previa`. `previas.sh` grava, dissolve o fim no
+  começo e tira a capa. São outros vídeos, de 10 s e sem som: nunca use o tutorial, nem um pedaço dele, na Loja.
+- Toda extensão do catálogo tem `<id>.mp4` e `<id>.jpg`. Sem eles, a vitrine mostra só o ícone sobre a cor da extensão.
+- A capa (`.jpg`, 960x540, nunca quadrada) é um quadro do próprio vídeo em que a função já está na tela. É dela que sai a cor da luz de fundo.
 - **Topo das configurações:** a faixa é mais larga que 16:9 e corta o vídeo pelo alto. Se o principal fica embaixo (a neve na barra do Clima, os widgets da Tela de Descanso), diga em
   `ConfigView` quanto do fim fica de fora (`Enquadrar`) e confira nas duas larguras da janela.
 - **Quem toca é sempre a `VideoDePrevia`** (`src/Utilo/VideoDePrevia.cs`), nunca um `MediaElement` solto: `Tocar()` abre o arquivo só na hora e `Soltar()` para, fecha e
-  solta o decodificador, com a capa de volta no lugar. Um vídeo por vez: no carrossel, só o card do meio; nos cards, só o que está sob o mouse ou aberto. Trocar de
+  solta o decodificador, com a capa de volta no lugar. Um vídeo por vez: o da vitrine ativa (veja "Loja") ou o ampliado. Trocar de
   aba, sair da tela, minimizar ou esconder o Utilo solta. Pausar não basta: o decodificador e a memória dele continuam presos.
 
 ## Vídeos de tutorial (botão Tutorial)
@@ -928,7 +1092,7 @@ subsistema precisar de latência ou memória mínimas (overlay, ganchos globais)
 
 | Tem Tutorial | Não tem, de propósito |
 |---|---|
-| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB e Utilo Synth (este com um guia ilustrado, sem vídeo) | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
+| Utilo Sound, Utilo PDF, Utilo Docs, Utilo Fotos, Utilo RGB, Utilo Record, Utilo Synth e Utilo Gamepad (os dois últimos com um guia ilustrado, sem vídeo) | Utilo Faixas (a tela se explica sozinha) e todas as outras, que são simples |
 
 - **Demonstrações pequenas no lugar do tutorial:** o "Botão de opção (i)" do PDF (`RadioDemo.cs`) e as prévias de máscara do Fotos (`MaskPreviews.cs`) são desenhadas em vetores, só existem com o
   mouse em cima e param ao sair. Dúvida de um botão só resolve-se assim, não com vídeo.

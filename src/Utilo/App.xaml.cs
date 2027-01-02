@@ -22,7 +22,7 @@ namespace Utilo
         internal const string ResidentMutex = "Local\\Utilo.Resident.5C1E";
         const string ShowEvent = "Local\\Utilo.Show.5C1E";
         // as extensões que se fixam na barra de tarefas com ícone próprio: o argumento que o atalho traz (escrito pela extensão, em
-        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs, RgbIdentity.cs e SynthIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
+        // SoundIdentity.cs, FaixasIdentity.cs, UtiloDocsIdentity.cs, UtiloPdfIdentity.cs, UtiloFotosIdentity.cs, RgbIdentity.cs, SynthIdentity.cs, TeletextoIdentity.cs, GamepadIdentity.cs e RecordIdentity.cs) e o aviso que pede ao Utilo já aberto para abrir a janela dela
         sealed record Fixavel(string Id, string Arg, string Evento);
         static readonly Fixavel[] Fixaveis =
         {
@@ -32,7 +32,10 @@ namespace Utilo
             new("pdf", "--open-utilo-pdf", "Local\\Utilo.Pdf.Abrir.5C1E"),
             new("fotos", "--open-utilo-fotos", "Local\\Utilo.Fotos.Abrir.5C1E"),
             new("rgb", "--open-utilo-rgb", "Local\\Utilo.Rgb.Abrir.5C1E"),
+            new("record", "--open-utilo-record", "Local\\Utilo.Record.Abrir.5C1E"),
             new("synth", "--open-utilo-synth", "Local\\Utilo.Synth.Abrir.5C1E"),
+            new("teletexto", "--open-teletexto", "Local\\Utilo.Teletexto.Abrir.5C1E"),
+            new("gamepad", "--open-utilo-gamepad", "Local\\Utilo.Gamepad.Abrir.5C1E"),
         };
         const string PipeName = "Utilo.Paths.5C1E";
         internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -298,7 +301,7 @@ namespace Utilo
             _host = new AddonHost();
             CreateTray();
             _hotkeys = new Hotkeys();
-            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
+            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a, () => Hotkeys.TryParse(Config.Hotkeys.GetValueOrDefault(id), out _, out int tecla) && Utilo.Addons.Teclado.Apertada(tecla)); };
             RegistrarAtalhos();
             Log.Write($"bandeja e atalhos prontos em {DesdeQueAbriu()} ms");
 
@@ -532,14 +535,14 @@ namespace Utilo
             _memTimer.Start();
         }
 
-        /// <summary>Aciona a ferramenta de uma extensão (linha de Meus Apps, favorito ou atalho de teclado).</summary>
-        public bool LaunchAddon(Addon a)
+        /// <summary>Aciona a ferramenta de uma extensão (linha de Meus Apps, favorito ou atalho de teclado). "apertada", só no atalho: se a tecla dele ainda está apertada.</summary>
+        public bool LaunchAddon(Addon a, Func<bool> apertada = null)
         {
             if (!a.Installed) return false;
             // logo depois de abrir, com os arquivos das extensões ainda sendo trocados: abre assim que terminar
             if (Addon.Settling) { _abrirDepois = a.Id; return true; }
             if (Config.Paused.Remove(a.Id)) ApplySettings();
-            if (_host.Launch(a)) return true;
+            if (_host.Launch(a, apertada)) return true;
             NotifyBlocked();
             return false;
         }
@@ -558,6 +561,8 @@ namespace Utilo
             }
             var err = await a.InstallAsync(staged: _host.IsLoaded(a.Id));
             if (err != null) return err;
+            // o atalho do Ditado começa vazio: o que sobrou dos testes em que ele morava nas Configurações não vale
+            if (a.Id == "ditado") Config.Hotkeys.Remove(a.Id);
             Config.PendingRemoval.Remove(a.Id);
             Config.Paused.Remove(a.Id);
             ApplySettings();
@@ -707,6 +712,15 @@ namespace Utilo
                 ShowHub("meusapps");
                 _hub?.ShowConfig(a);
             }))));
+            // a extensão que mostra o próprio atalho junto das opções dela (Ditado): a caixa é a do Utilo, que guarda a tecla
+            AppDomain.CurrentDomain.SetData("Utilo.CaixaDeAtalho", new Func<string, FrameworkElement>(id =>
+            {
+                // já vem na cor do tema de agora: não é para ser convertida de novo com o resto da tela
+                var caixa = _hub?.HotkeyBox(id);
+                if (caixa != null) caixa.Tag = "cor-fixa";
+                return caixa;
+            }));
+            AppDomain.CurrentDomain.SetData("Utilo.TemAtalho", new Func<string, bool>(Config.Hotkeys.ContainsKey));
             // o Utilo Sound pede a tela que instala os drivers da VB-Audio
             AppDomain.CurrentDomain.SetData("Utilo.PrepararSom", new Action(() => Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -835,10 +849,10 @@ namespace Utilo
                 {
                     Utilo.Addons.TrayMenu.Show(new[]
                     {
-                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE8A7", Text = "Abrir o Utilo", Act = () => ShowHub(null) },
-                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE713", Text = "Configurações", Act = () => ShowHub("config") },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = Simbolo.Abrir, Text = "Abrir o Utilo", Act = () => ShowHub(null) },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = Simbolo.Engrenagem, Text = "Configurações", Act = () => ShowHub("config") },
                         Utilo.Addons.TrayMenu.Item.Sep(),
-                        new Utilo.Addons.TrayMenu.Item { Glyph = "\uE711", Text = "Sair do Utilo", Act = ExitApp },
+                        new Utilo.Addons.TrayMenu.Item { Glyph = Simbolo.Tirar, Text = "Sair do Utilo", Act = ExitApp },
                     });
                 }
             }));

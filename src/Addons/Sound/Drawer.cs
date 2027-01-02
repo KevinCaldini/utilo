@@ -33,7 +33,7 @@ namespace Utilo.Addons.Sound
         {
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(16, 10, 10, 4);
             topo.Children.Add(new TextBlock { Text = titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            topo.Children.Add(Kit.Em(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 11), "Fechar", () => { Mostrar(false); Fechou?.Invoke(); }), 1));
+            topo.Children.Add(Kit.Em(Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Fechar, 10), "Fechar", () => { Mostrar(false); Fechou?.Invoke(); }), 1));
             return topo;
         }
 

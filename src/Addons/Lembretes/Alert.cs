@@ -191,7 +191,7 @@ namespace Utilo.Addons.Lembretes
             head.Children.Add(new Border { Name = "HeadIcon", Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) }); // o Utilo põe o ícone da Loja
             var cap = new TextBlock { Text = "Lembrete  ·  " + DateTime.Now.ToString("HH:mm"), FontSize = 12, Foreground = dim, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(cap, 1); head.Children.Add(cap);
-            var close = IconButton("", light);
+            var close = IconButton(Simbolo.FecharJanela, light);
             close.Click += (_, __) => Dismiss();
             Grid.SetColumn(close, 2); head.Children.Add(close);
 
@@ -237,7 +237,7 @@ namespace Utilo.Addons.Lembretes
 
         static Button IconButton(string glyph, bool light)
         {
-            var normal = new SolidColorBrush(light ? Color.FromRgb(0x5C, 0x5C, 0x5C) : Color.FromRgb(0xC8, 0xC8, 0xC8));
+            var normal = new SolidColorBrush(light ? Color.FromRgb(0x5C, 0x5C, 0x5C) : Color.FromRgb(0xD0, 0xD0, 0xD0));
             var b = new Button { Width = 28, Height = 28, Margin = new Thickness(0, -4, -2, -4), Focusable = false, Cursor = Cursors.Hand, Foreground = normal };
             var bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "Bd";

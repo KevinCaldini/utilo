@@ -467,7 +467,7 @@ namespace Utilo.Addons.Caixas
                 new("", "Abrir", () => Open(path)),
                 new("", "Mostrar no Explorador", () => Process.Start("explorer.exe", "/select,\"" + path + "\"")),
                 new("", "Tirar da pasta", () => { Files.MoveInto(path, _desk); Reload(); }),
-                new("", "Excluir", () => { Files.Recycle(path); Reload(); })
+                new(Simbolo.Lixeira, "Excluir", () => { Files.Recycle(path); Reload(); })
             });
         }
 
@@ -516,8 +516,8 @@ namespace Utilo.Addons.Caixas
             list.Children.Add(Sep());
             list.Children.Add(MenuRow("", "Renomear", () => { pop.IsOpen = false; Box.HideName = false; Paint(); Rename(); }));
             list.Children.Add(MenuRow(Box.HideName ? "" : "", Box.HideName ? "Mostrar o nome" : "Esconder o nome", () => { pop.IsOpen = false; Box.HideName = !Box.HideName; Entry.Changed(Box); Paint(); }));
-            list.Children.Add(MenuRow("", "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }));
-            var del = MenuRow("", "Excluir pasta", null);
+            list.Children.Add(MenuRow(Simbolo.PastaAberta, "Abrir no Explorador", () => { pop.IsOpen = false; try { Process.Start("explorer.exe", "\"" + _folder + "\""); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } }));
+            var del = MenuRow(Simbolo.Lixeira, "Excluir pasta", null);
             var delText = (TextBlock)((StackPanel)del.Child).Children[1];
             bool armed = false;
             del.MouseLeftButtonUp += (_, __) =>
@@ -777,7 +777,7 @@ namespace Utilo.Addons.Caixas
                     new("", "Abrir", () => { FolderWindow.Open(path); Retract(); }),
                     new("", "Mostrar no Explorador", () => { Process.Start("explorer.exe", "/select,\"" + path + "\""); Retract(); }),
                     new("", "Tirar da pasta", () => Files.MoveInto(path, _desk)),
-                    new("", "Excluir", () => Files.Recycle(path))
+                    new(Simbolo.Lixeira, "Excluir", () => Files.Recycle(path))
                 });
             };
             return b;

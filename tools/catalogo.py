@@ -7,7 +7,8 @@
   catalogo.py --pacotes PASTA [--saida ARQUIVO]
       grava no catálogo o tamanho e o SHA-256 de cada Utilo-<id>-<versao>.zip da pasta. O Utilo só instala o pacote
       que tiver exatamente esse hash, então falta de pacote é erro. --saida grava em outro arquivo e deixa o
-      catálogo do repositório como está.
+      catálogo do repositório como está. --parcial aceita pacote faltando: a extensão já publicada fica como está no
+      catálogo, e a que não tem de onde baixar sai dele.
   catalogo.py --conferir PASTA
       não grava nada: falha se algum pacote da pasta faltar ou não for o que está no catálogo.
 """
@@ -58,9 +59,12 @@ def main():
     mode.add_argument("--pacotes", type=pathlib.Path, metavar="PASTA")
     mode.add_argument("--conferir", type=pathlib.Path, metavar="PASTA")
     ap.add_argument("--saida", type=pathlib.Path, metavar="ARQUIVO")
+    ap.add_argument("--parcial", action="store_true")
     args = ap.parse_args()
     if args.saida and not args.pacotes:
         ap.error("--saida só vale com --pacotes")
+    if args.parcial and not args.saida:
+        ap.error("--parcial só vale com --saida")
 
     cat = json.loads(cat_path.read_text(encoding="utf-8"))
     folder = args.pacotes or args.conferir
@@ -70,6 +74,8 @@ def main():
     errors = []
     for e in cat["extensoes"]:
         found = package(folder, e)
+        if not found and args.parcial:
+            continue
         if not found:
             errors.append(f"{e['id']} {e['versao']}: falta o pacote Utilo-{e['id']}-{e['versao']}.zip")
         elif args.pacotes:
@@ -78,6 +84,8 @@ def main():
             errors.append(f"{e['id']} {e['versao']}: o pacote não é o do catálogo (sha256 {found[1]})")
     if errors:
         sys.exit(f"catálogo x {folder}:\n  " + "\n  ".join(errors))
+    if args.parcial:
+        cat["extensoes"] = [e for e in cat["extensoes"] if e.get("sha256")]
     if args.pacotes:
         save(cat, args.saida or cat_path)
 

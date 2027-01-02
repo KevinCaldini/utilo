@@ -22,7 +22,7 @@ namespace Utilo.Addons.Cursores
         static readonly string[] Preview = { "Arrow", "Hand", "Wait", "IBeam", "SizeAll", "Crosshair" };
 
         readonly PanelWindow _panel;
-        readonly StackPanel _page = new() { Margin = new Thickness(12, 0, 12, 24) };
+        readonly StackPanel _page = new() { Margin = Tokens.Pagina };
         readonly ScrollViewer _scroll;
         readonly Button _back;
         readonly FrameworkElement _headIcon;
@@ -37,13 +37,13 @@ namespace Utilo.Addons.Cursores
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition());
 
-            var head = new Grid { Margin = new Thickness(18, 14, 14, 10), MinHeight = 28 };
+            var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _headIcon = PanelWindow.IconeDaLoja();
             head.Children.Add(_headIcon);
-            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph("\uE72B", 12) };
+            _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Visibility = Visibility.Collapsed, Content = Glyph(Simbolo.Voltar, Tokens.Icone) };
             _back.SetResourceReference(StyleProperty, "IconButton");
             _back.Click += (_, __) => GoBack();
             head.Children.Add(_back);
@@ -58,7 +58,7 @@ namespace Utilo.Addons.Cursores
             root.Children.Add(head);
 
             _scroll = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            _scroll.SetResourceReference(StyleProperty, "OverlayScroll");
+            _scroll.SetResourceReference(StyleProperty, "OverlayScroll8");
             Grid.SetRow(_scroll, 1);
             root.Children.Add(_scroll);
             Content = root;
@@ -124,7 +124,7 @@ namespace Utilo.Addons.Cursores
 
             // estilos
             _page.Children.Add(Section("Estilo"));
-            var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-3, 0, -3, 3) };
+            var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-4, -4, -4, 4) };
             foreach (var s in Styles.All) grid.Children.Add(StyleTile(s, pal, s.Id == c.Style));
             _page.Children.Add(grid);
 
@@ -162,7 +162,7 @@ namespace Utilo.Addons.Cursores
             _page.Children.Add(Section("Favoritas"));
             _page.Children.Add(Card(Favorites()));
 
-            var reset = Pill("Voltar aos cursores do Windows", "\uE7A7", "Pill");
+            var reset = Pill("Voltar aos cursores do Windows", Simbolo.Desfazer, "Pill");
             reset.HorizontalAlignment = HorizontalAlignment.Left; reset.Margin = new Thickness(0, 8, 0, 0);
             reset.Click += (_, __) => { Entry.SetEnabled(false); Fill(); };
             _page.Children.Add(reset);
@@ -195,7 +195,7 @@ namespace Utilo.Addons.Cursores
             body.Children.Add(new TextBlock { Text = s.Name, FontSize = 12.5, Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
             var tile = new Border
             {
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 8, 9), Margin = new Thickness(3), Cursor = Cursors.Hand, Child = body,
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 8, 9), Margin = new Thickness(4), Cursor = Cursors.Hand, Child = body,
                 Background = Hex("#0FFFFFFF"), Borda = on ? Bordas.Escolhida : Bordas.Cartao, BorderThickness = new Thickness(on ? 1.5 : 1),
             };
             tile.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(tile, Hex("#17FFFFFF"));
@@ -241,7 +241,7 @@ namespace Utilo.Addons.Cursores
                         Width = 30, Height = 30, Contorno = Bordas.Tracejada, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 2.5, 2.5 },
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     });
-                    grid.Children.Add(Glyph("\uE710", 11));
+                    grid.Children.Add(Glyph(Simbolo.Mais, 11));
                     grid.MouseLeftButtonUp += (_, __) =>
                     {
                         var p = Entry.CurrentPalette();
@@ -262,7 +262,7 @@ namespace Utilo.Addons.Cursores
                     var x = new Border
                     {
                         Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Hex("#3A3F47"), Borda = Bordas.Janela, BorderThickness = new Thickness(1),
-                        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, Child = Glyph("\uE711", 7),
+                        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, Child = Glyph(Simbolo.Tirar, 7),
                     };
                     x.MouseLeftButtonUp += (_, e) => { e.Handled = true; c.Favorites[slot] = null; Changed(); };
                     grid.Children.Add(x);

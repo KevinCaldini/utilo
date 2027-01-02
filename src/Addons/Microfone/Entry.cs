@@ -57,7 +57,7 @@ namespace Utilo.Addons.Microfone
                     TrayMenu.Show(new[]
                     {
                         new TrayMenu.Item { Glyph = muted ? "\uE720" : "\uF781", Text = muted ? "Ligar o microfone" : "Desligar o microfone", Act = ToggleMute },
-                        new TrayMenu.Item { Glyph = "\uE713", Text = "Configurações de som", Act = () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } },
+                        new TrayMenu.Item { Glyph = Simbolo.Engrenagem, Text = "Configurações de som", Act = () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); } } },
                     });
                 }
             };

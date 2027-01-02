@@ -182,7 +182,7 @@ namespace Utilo.Addons.Synth
                 // as teclas gravadas voltam para o teclado, que toca sozinho
                 var piano = Kit.Botao("BotaoIcone", Kit.Glifo("\uE765", 13), "Tocar no piano ligado pela USB", () => c.V.TocarNoPiano(g)); piano.Visibility = Peca.Se(g.TemMid);
                 var t = Kit.Colunas("Auto", "*", "Auto", "Auto", "Auto", "Auto");
-                int i = 0; foreach (var el in new UIElement[] { _ouvir, nome, _dura, piano, salvar, Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Apagar", () => c.Apagar(this)) }) t.Children.Add(Kit.Em(el, i++));
+                int i = 0; foreach (var el in new UIElement[] { _ouvir, nome, _dura, piano, salvar, Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Apagar", () => c.Apagar(this)) }) t.Children.Add(Kit.Em(el, i++));
                 _barra.Ir += s => _c.V.Motor.Reprodutor?.Ir(s);
                 Content = new StackPanel { Children = { t, _barra } };
             }

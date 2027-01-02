@@ -303,7 +303,7 @@
     <Style x:Key="ChaveIcone" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="Foreground" Value="#E0E0E0"/>
+        <Setter Property="Foreground" Value="#D0D0D0"/>
         <Setter Property="Width" Value="28"/>
         <Setter Property="Height" Value="28"/>
         <Setter Property="Template">
@@ -375,7 +375,7 @@
     </Style>
 
     <Style x:Key="BotaoIcone" TargetType="Button">
-        <Setter Property="Foreground" Value="#E0E0E0"/>
+        <Setter Property="Foreground" Value="#D0D0D0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="28"/>
@@ -424,7 +424,7 @@
 
     <!-- fechar e lixeira: vermelho suave sob o mouse -->
     <Style x:Key="BotaoPerigo" TargetType="Button">
-        <Setter Property="Foreground" Value="#E0E0E0"/>
+        <Setter Property="Foreground" Value="#D0D0D0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="28"/>
@@ -448,7 +448,7 @@
 
     <!-- setas de página e "+": quadradinho arredondado, apagado quando não há mais -->
     <Style x:Key="BotaoSeta" TargetType="Button">
-        <Setter Property="Foreground" Value="#E0E0E0"/>
+        <Setter Property="Foreground" Value="#D0D0D0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="28"/>
@@ -519,7 +519,7 @@
 
     <!-- barra da esquerda: a marca azul é só da categoria aberta -->
     <Style x:Key="Aba" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="#E0E0E0"/>
+        <Setter Property="Foreground" Value="#D0D0D0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Width" Value="40"/>

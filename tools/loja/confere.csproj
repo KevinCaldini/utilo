@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><AssemblyName>confere</AssemblyName></PropertyGroup>
+<ItemGroup><Compile Include="../../src/Utilo/CorDoVideo.cs"/><Compile Include="../../src/Utilo/QuickMenuSlots.cs"/><EmbeddedResource Include="../../extensoes/catalogo.json" LogicalName="catalogo.json"/></ItemGroup></Project>

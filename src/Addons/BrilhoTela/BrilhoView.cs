@@ -67,13 +67,13 @@ namespace Utilo.Addons.BrilhoTela
             _raiz = new Grid();
             _raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _raiz.RowDefinitions.Add(new RowDefinition());
 
-            var topo = Peca.Colunas("Auto", "*", "Auto"); topo.Margin = new Thickness(18, 14, 14, 6); topo.MinHeight = 28;
+            var topo = Peca.Colunas("Auto", "*", "Auto"); topo.Margin = Tokens.Cabecalho; topo.MinHeight = 28;
             _icone = PanelWindow.IconeDaLoja(); topo.Children.Add(_icone);
-            _voltar = Botao("\uE72B", 12, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
+            _voltar = Botao(Simbolo.Voltar, "Voltar", Voltar); _voltar.Margin = new Thickness(-6, -4, -4, -4); topo.Children.Add(_voltar);
             _titulo = new TextBlock { Margin = new Thickness(12, 0, 8, 1), Foreground = Tema.Texto }; _titulo.SetResourceReference(StyleProperty, "PageTitle");
             topo.Children.Add(Peca.Na(_titulo, 1));
-            _engrenagem = Botao("\uE713", 14, "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(this), 1); });
-            _engrenagem.Margin = new Thickness(0, -4, -4, -4); topo.Children.Add(Peca.Na(_engrenagem, 2));
+            _engrenagem = Botao(Simbolo.Engrenagem, "Configurações", () => { if (_atual is PaginaPrincipal) Mostrar(new PaginaGeral(this), 1); });
+            _engrenagem.Margin = Tokens.BotaoDaPonta; topo.Children.Add(Peca.Na(_engrenagem, 2));
             _raiz.Children.Add(topo);
             Grid.SetRow(_paginas, 1); _raiz.Children.Add(_paginas);
             Content = _raiz;
@@ -83,9 +83,9 @@ namespace Utilo.Addons.BrilhoTela
             _rolagem.ScrollToVerticalOffset(altura);
         }
 
-        static Button Botao(string glifo, double tamanho, string dica, Action clique)
+        static Button Botao(string glifo, string dica, Action clique)
         {
-            var b = new Button { Width = 28, Height = 28, ToolTip = dica, Content = new TextBlock { Text = glifo, FontFamily = Peca.Icones, FontSize = tamanho }, Cursor = Cursors.Hand };
+            var b = new Button { Width = 28, Height = 28, ToolTip = dica, Content = new TextBlock { Text = glifo, FontFamily = Peca.Icones, FontSize = Tokens.Icone }, Cursor = Cursors.Hand };
             b.SetResourceReference(StyleProperty, "IconButton");
             b.Click += (_, __) => clique();
             return b;
@@ -119,10 +119,9 @@ namespace Utilo.Addons.BrilhoTela
             var sai = _rolagem; _atual?.Sair();
             if (sai != null) sai.IsHitTestVisible = false;
             _atual = (IPagina)nova;
-            // as medidas da Prévia de Dispositivos (CLAUDE.md, "Painéis da direita"); nos cartões, sem título de seção em cima, 4 px a mais
-            nova.Margin = new Thickness(12, _atual is PaginaPrincipal ? 4 : 0, 12, 24); RecorteArredondado.SetEmCima(nova, true);
+            nova.Margin = Tokens.Pagina; RecorteArredondado.SetEmCima(nova, true);
             _rolagem = new ScrollViewer { Content = nova, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            _rolagem.SetResourceReference(StyleProperty, "OverlayScroll");
+            _rolagem.SetResourceReference(StyleProperty, "OverlayScroll8");
             _paginas.Children.Add(_rolagem);
 
             bool dentro = _atual is not PaginaPrincipal, seta = dentro || _deVolta != null;

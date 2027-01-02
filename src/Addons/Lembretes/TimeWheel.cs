@@ -61,8 +61,8 @@ namespace Utilo.Addons.Lembretes
                 _canvas.Children.Add(_items[i]);
             }
             SetRow(_canvas, 1); Children.Add(_canvas);
-            _up = Arrow("", -1); SetRow(_up, 0); Children.Add(_up);
-            _down = Arrow("", 1); SetRow(_down, 2); Children.Add(_down);
+            _up = Arrow(Simbolo.Cima, -1); SetRow(_up, 0); Children.Add(_up);
+            _down = Arrow(Simbolo.Baixo, 1); SetRow(_down, 2); Children.Add(_down);
 
             _snap = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
             _snap.Tick += (_, __) => { _snap.Stop(); _target = Math.Round(_target); Animate(); };

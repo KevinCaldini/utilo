@@ -142,6 +142,9 @@ namespace Utilo.Addons
             Array.Clear(_engolida);
         }
 
+        /// <summary>A tecla está apertada agora, também quando o gancho a engoliu (o Windows não soube dela).</summary>
+        public static bool Apertada(int vk) => _engolida[vk & 255] || GetAsyncKeyState(vk) < 0;
+
         static int Mods()
         {
             int m = 0;

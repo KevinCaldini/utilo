@@ -20,9 +20,9 @@ namespace Utilo.Addons.Fotos
         public FilePanel(UtiloFotosViewModel m)
         {
             _m = m; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1); Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
-            _nome.Rotulo.FontSize = 13.5; _nome.Rotulo.FontWeight = FontWeights.SemiBold; _nome.Mudou += t => { if (t != "") _m.Batizar(t); }; _lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis, 12), "Renomear", _nome.Editar); _lapis.Width = _lapis.Height = 28;
+            _nome.Rotulo.FontSize = 13.5; _nome.Rotulo.FontWeight = FontWeights.SemiBold; _nome.Mudou += t => { if (t != "") _m.Batizar(t); }; _lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis), "Renomear", _nome.Editar); _lapis.Width = _lapis.Height = 28;
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 4); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_lapis, 1));
-            _desfazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A7", 14), "Desfazer (Ctrl+Z)", _m.Desfazer); _refazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A6", 14), "Refazer (Ctrl+Y)", _m.Refazer);
+            _desfazer = Kit.Botao("BotaoQuadrado", Kit.Glifo(Simbolo.Desfazer, 14), "Desfazer (Ctrl+Z)", _m.Desfazer); _refazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A6", 14), "Refazer (Ctrl+Y)", _m.Refazer);
             _exportar = Kit.Botao("MetadeDoPrincipal", Peca.ComIcone("\uEDE1", "Exportar", 13), null, () => Exportar?.Invoke(null)); _seta = Kit.Botao("MetadeDoPrincipal", Kit.Glifo(Icone.Baixo, 9), "Escolher como exportar", Menu); _seta.Tag = "seta";
             var dupla = Kit.Colunas("*", "1", "30"); dupla.Children.Add(_exportar); dupla.Children.Add(Kit.Em(_seta, 2)); var linha = Kit.Colunas("Auto", "8", "Auto", "8", "*"); linha.Children.Add(_desfazer); linha.Children.Add(Kit.Em(_refazer, 2)); linha.Children.Add(Kit.Em(dupla, 4));
             _remover = Dicas.Remover(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Tirar, "Remover arquivo", 11), null, () => Remover?.Invoke())); _versao = Dicas.Versao(Kit.Botao("BotaoLargo", Peca.ComIcone(Icone.Mais, "Salvar versão", 11), null, () => _m.GuardarVersao()));

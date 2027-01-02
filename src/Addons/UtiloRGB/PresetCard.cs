@@ -50,7 +50,7 @@ namespace Utilo.Addons.Rgb
             corpo.HorizontalContentAlignment = HorizontalAlignment.Stretch; corpo.VerticalContentAlignment = VerticalAlignment.Stretch;
             corpo.Click += (_, __) => aplicar();
 
-            var fundo = new Border { CornerRadius = Tokens.Raio, Background = Fundo, BorderBrush = Contorno, BorderThickness = new Thickness(1), Child = new TextBlock { Text = "\uE70F", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var fundo = new Border { CornerRadius = Tokens.Raio, Background = Fundo, BorderBrush = Contorno, BorderThickness = new Thickness(1), Child = new TextBlock { Text = Simbolo.Lapis, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             var lapis = Kit.Estilo(new Button { Content = fundo, Width = 30, Height = 30, Margin = new Thickness(Tokens.Respiro), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Editar módulo", Opacity = 0.72 }, "SobreACena");
             lapis.Click += (_, ev) => { ev.Handled = true; editar(); };
             lapis.MouseEnter += (_, __) => Hover.Fundo(fundo, FundoAceso); lapis.MouseLeave += (_, __) => Hover.Fundo(fundo, Fundo);

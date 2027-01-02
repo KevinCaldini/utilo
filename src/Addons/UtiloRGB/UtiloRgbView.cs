@@ -417,8 +417,8 @@ namespace Utilo.Addons.Rgb
         void MenuDoPerfil(UIElement onde, Perfil p) => MenuDeContexto.Abrir(onde,
         [
             new("\uE73E", "Aplicar", () => Aplicar(p.Atual, "perfil:" + p.Id)),
-            new("\uE70F", "Renomear", () => Ir(p.Id, renomear: true)),
-            new("\uE74D", "Excluir", () => Excluir(p), Perigo: true),
+            new(Simbolo.Lapis, "Renomear", () => Ir(p.Id, renomear: true)),
+            new(Simbolo.Lixeira, "Excluir", () => Excluir(p), Perigo: true),
         ]);
 
         public async void Excluir(Perfil p)

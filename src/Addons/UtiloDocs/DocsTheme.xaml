@@ -132,7 +132,7 @@
 
     <!-- miniatura da tira e assinatura guardada. Tag "on": a escolhida, com a borda azul -->
     <Style x:Key="Miniatura" TargetType="Button">
-        <Setter Property="Foreground" Value="#E0E0E0"/>
+        <Setter Property="Foreground" Value="#D0D0D0"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">

@@ -12,7 +12,7 @@ namespace Utilo.Addons.Prateleira
         readonly ResourceDictionary _theme;
         readonly Button _back; readonly FrameworkElement _icone;
         readonly TextBlock _summary = new();
-        readonly StackPanel _body = new() { Margin = new Thickness(12, 0, 12, 12) };
+        readonly StackPanel _body = new() { Margin = Tokens.Pagina };
         Action _backAction;
         bool _loading;
 
@@ -26,13 +26,11 @@ namespace Utilo.Addons.Prateleira
             var root = new Grid();
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition());
-            var head = new Grid { Margin = new Thickness(18, 16, 14, 12), Height = 28 };
+            var head = new Grid { Margin = Tokens.Cabecalho, MinHeight = 28 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             _back = new Button { Width = 28, Height = 28, Margin = new Thickness(-6, -4, -4, -4), ToolTip = "Voltar", Style = (Style)_theme["IconButton"] };
-            var arrow = Visuals.Glyph("M9,2 L3,8 L9,14 M3,8 H16", null, 12);
-            arrow.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
-            _back.Content = arrow;
+            _back.Content = new IconeDeAcao(Simbolo.Voltar);
             _back.Click += (s, e) => GoBack();
             _icone = PanelWindow.IconeDaLoja();
             head.Children.Add(_icone);
@@ -42,7 +40,7 @@ namespace Utilo.Addons.Prateleira
             head.Children.Add(title);
             root.Children.Add(head);
 
-            var sv = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Style = (Style)_theme["OverlayScroll"] };
+            var sv = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Style = (Style)_theme["OverlayScroll8"] };
             Grid.SetRow(sv, 1);
             root.Children.Add(sv);
             Content = root;

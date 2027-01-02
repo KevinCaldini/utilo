@@ -29,6 +29,8 @@ namespace Utilo
         public List<string> TrayFavoritos { get; set; }
         /// <summary>Ordem dos atalhos no menu rápido (ids); as que não estão aqui vêm depois, na ordem padrão.</summary>
         public List<string> TrayOrdem { get; set; } = new();
+        /// <summary>A ordem dos atalhos é editada na Grade, igual ao menu rápido, em vez da Lista.</summary>
+        public bool TrayGrade { get; set; }
         /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
         public List<string> Pinned { get; set; } = new();
         /// <summary>Categorias abertas em Meus Apps.</summary>
@@ -105,6 +107,8 @@ namespace Utilo
         public bool Opens;
         /// <summary>Removida nesta sessão (a DLL ainda está carregada; a pasta some na próxima abertura).</summary>
         public bool Removed;
+        /// <summary>Instalada, mas ainda não publicada (veio de um teste): não há de onde baixar outra, então não se oferece "Atualizar".</summary>
+        public bool SoNoPc;
 
         public const string CatalogUrl = "https://raw.githubusercontent.com/KevinCaldini/utilo/main/extensoes/catalogo.json";
         public const string ExtReleaseBase = "https://github.com/KevinCaldini/utilo/releases/download/extensoes/";
@@ -182,7 +186,7 @@ namespace Utilo
                 var fresh = Parse(json);
                 if (fresh.Count == 0) return false;
                 // extensões que sumiram do catálogo mas estão instaladas continuam aparecendo
-                foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) fresh.Add(old);
+                foreach (var old in All) if (!fresh.Any(f => f.Id == old.Id) && old.OnDisk) { old.SoNoPc = true; fresh.Add(old); }
                 foreach (var f in fresh) f.Removed = All.FirstOrDefault(o => o.Id == f.Id)?.Removed ?? false;
                 All = fresh;
                 CatalogChanged?.Invoke();
@@ -198,7 +202,7 @@ namespace Utilo
         string StagingDir => Dir + ".novo";
         public string DllPath => Path.Combine(Dir, Assembly);
         /// <summary>Tem tela para vestir: as que só acrescentam algo ao Windows (rolagem, colar) não têm tema a escolher.</summary>
-        public bool TemJanela => Id is not ("scrollsuave" or "colar" or "colagem");
+        public bool TemJanela => Id is not ("scrollsuave" or "colar" or "colagem" or "ditado");
         public bool OnDisk => File.Exists(DllPath);
         public bool Installed => OnDisk && !Removed;
         /// <summary>Versão nova já baixada, esperando o Utilo reabrir para trocar.</summary>
@@ -234,7 +238,7 @@ namespace Utilo
         {
             get
             {
-                if (!Installed || Staged) return false;
+                if (!Installed || Staged || SoNoPc) return false;
                 var have = InstalledStamp;
                 var want = WantedStamp();
                 if (have == want) return false;
@@ -591,7 +595,7 @@ namespace Utilo
         }
 
         /// <summary>Só a tela, sem nada rodando por trás: a DLL entra na memória quando a pessoa abre (veja <see cref="Running"/>).</summary>
-        static readonly HashSet<string> Dormentes = new() { "faixas", "docs", "pdf", "fotos", "synth", "pip", "contagotas" };
+        static readonly HashSet<string> Dormentes = new() { "faixas", "docs", "pdf", "fotos", "synth", "teletexto", "pip", "contagotas" };
         /// <summary>As do teclado, as primeiras a fazer falta: não dependem da barra de tarefas.</summary>
         static readonly string[] DoTeclado = { "colagem", "colar", "historico", "copia", "espiar", "atalhos" };
 
@@ -702,6 +706,10 @@ namespace Utilo
             catch (Exception ex) { Log.Write("embutir " + a.Id + ": " + ex); return null; }
         }
 
+        /// <summary>Cuida do próprio atalho (método estático "Atalho", que recebe se a tecla ainda está apertada) e mostra a caixa dele entre as opções.</summary>
+        public bool AtalhoProprio(Addon a) =>
+            _loaded.TryGetValue(a.Id, out var t) && t.GetMethod("Atalho", new[] { typeof(Func<bool>) }) != null;
+
         /// <summary>Tem tela de opções própria.</summary>
         public bool HasOwnSettings(Addon a) =>
             _loaded.TryGetValue(a.Id, out var t) && t.GetMethod("Options", BindingFlags.Public | BindingFlags.Static) != null;
@@ -717,12 +725,13 @@ namespace Utilo
         }
 
         /// <summary>Aciona a ferramenta: o painel dela sobe da barra de tarefas, como os do Windows.</summary>
-        public bool Launch(Addon a)
+        public bool Launch(Addon a, Func<bool> apertada = null)
         {
             var t = Running(a);
             if (t == null) { Log.Write("acionar " + a.Id + ": não está rodando"); return false; }
             try
             {
+                if (apertada != null && AtalhoProprio(a)) { t.GetMethod("Atalho").Invoke(null, new object[] { apertada }); return true; }
                 var m = t.GetMethod("Launch", BindingFlags.Public | BindingFlags.Static);
                 if (m != null) { m.Invoke(null, null); return true; }
                 // extensão antiga, sem Launch: abre a tela dela no canto do relógio

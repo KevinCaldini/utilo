@@ -120,7 +120,7 @@ namespace Utilo
         // ---------------- ícone que se mexe ao passar o mouse ----------------
 
         /// <summary>Cada extensão ganha um gesto curto quando o mouse passa no card, no botão ou na linha dela:
-        /// o sino balança, o microfone pulsa, o conta-gotas pinga, o Tempo Reverso volta no tempo; o resto dá um pulinho.</summary>
+        /// o sino balança, o microfone pulsa, o conta-gotas pinga, o Tempo Reverso volta no tempo; o sol do Brilho e Tela acende a tela; o resto dá um pulinho.</summary>
         static void Animated(Viewbox vb, Canvas canvas, string id)
         {
             var scale = new ScaleTransform(1, 1);
@@ -132,11 +132,15 @@ namespace Utilo
                 "lembretes" => "swing",
                 "microfone" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
-                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" => "layers",
+                    or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" or "brilho" => "layers",
                 "contagotas" => "drip",
                 "temporeverso" => "rewind",
                 "cursores" => "cursor",
                 "rgb" => "fan",
+                "record" => "rec",
+                "ditado" => "voz",
+                "gamepad" => "pad",
+                "teletexto" => "text",
                 _ => "hop",
             };
             canvas.RenderTransformOrigin = kind switch
@@ -173,8 +177,20 @@ namespace Utilo
             // o visto da Cópia confiável é desenhado de novo: um traço que vai aparecendo
             if (id == "copia" && canvas.Children.Count > 2 && canvas.Children[2] is Shape check) { check.StrokeDashArray = new DoubleCollection { 20, 20 }; }
 
-            // Utilo RGB: gira enquanto o mouse está em cima (VentoinhaNoIcone); os outros gestos tocam uma vez
-            var gira = kind == "fan" ? VentoinhaNoIcone.Ligar(vb, canvas) : null;
+            // Brilho e Tela: a sombra e a luz que passam pela tela do monitor, por cima dele e embaixo do sol
+            if (id == "brilho" && canvas.Children.Count == 4 && canvas.Children[0] is Path tela)
+            {
+                var luz = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = new Point(10, 8.4), GradientOrigin = new Point(10, 8.4), RadiusX = 9.5, RadiusY = 7.5, GradientStops = { new(Color.FromArgb(0xD8, 255, 236, 170), 0), new(Color.FromArgb(0x70, 255, 236, 190), 0.5), new(Color.FromArgb(0, 255, 244, 214), 1) } }; luz.Freeze();
+                canvas.Children.Insert(2, new Path { Data = tela.Data, Fill = Brushes.Black, Opacity = 0, IsHitTestVisible = false });
+                canvas.Children.Insert(3, new Path { Data = tela.Data, Fill = luz, Opacity = 0, IsHitTestVisible = false });
+            }
+
+            // mexem enquanto o mouse está em cima e voltam ao desenho parado; os outros gestos tocam uma vez
+            var gira = kind switch
+            {
+                "fan" => VentoinhaNoIcone.Ligar(vb, canvas), "rec" => PontoNoIcone.Ligar(vb, canvas), "text" => TextoNoIcone.Ligar(vb, canvas),
+                "voz" => VozNoIcone.Ligar(vb, canvas), "pad" => ControleNoIcone.Ligar(vb, canvas), _ => null
+            };
 
             void Play()
             {
@@ -332,6 +348,13 @@ namespace Utilo
                             Keys(Part(0, 10, 10).s, ScaleTransform.ScaleXProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
                             Keys(Part(0, 10, 10).s, ScaleTransform.ScaleYProperty, (0, 1), (180, 0.95), (440, 0.95), (610, 1.05), (780, 1));
                             break;
+                        case "brilho": // a tela escurece com o sol recolhido; depois ele abre, os raios giram e a luz toma a tela
+                            Keys(Layer(2), UIElement.OpacityProperty, (0, 0), (420, 0.42), (900, 0), (1500, 0));
+                            Keys(Layer(3), UIElement.OpacityProperty, (0, 0), (420, 0), (960, 1), (1500, 0));
+                            Keys(Part(5, 10, 8.4).r, RotateTransform.AngleProperty, (0, 0), (1500, 90));
+                            foreach (var (i, menor, maior) in new[] { (4, 0.78, 1.2), (5, 0.62, 1.22) }) foreach (var eixo in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
+                                Keys(Part(i, 10, 8.4).s, eixo, (0, 1), (420, menor), (960, maior), (1500, 1));
+                            break;
                         case "caixas": // a pasta abre e os ícones pulam um a um
                             Keys(Part(1, 10, 17.5).s, ScaleTransform.ScaleYProperty, (0, 1), (160, 0.86), (360, 1.02), (460, 1));
                             for (int i = 2; i < canvas.Children.Count; i++)
@@ -378,7 +401,12 @@ namespace Utilo
                         break;
                 }
                 var done = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(total + 30) };
-                done.Tick += (_, __) => { done.Stop(); busy = false; last = DateTime.Now; };
+                done.Tick += (_, __) =>
+                {
+                    done.Stop(); busy = false; last = DateTime.Now;
+                    // Brilho e Tela: a respiração se repete enquanto o mouse está em cima e termina sempre no desenho parado
+                    if (id == "brilho" && vb.IsVisible && vb.Tag is UIElement { IsMouseOver: true }) { last = DateTime.MinValue; Play(); }
+                };
                 done.Start();
             }
 
@@ -454,53 +482,60 @@ namespace Utilo
             Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = B(color) }
         };
 
-        /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro, com a marca azul.</summary>
         /// <summary>
-        /// Texto de resumo de card: no máximo "linhas" linhas (ou as que couberem no espaço dado, se forem menos),
-        /// cortado no fim de uma palavra com um único "..." (sem pontuação antes, então nunca "...."). O texto
-        /// inteiro continua nos dados e na tela de detalhes; nada se expande com o mouse.
+        /// O texto "detalhes" do catálogo: cada linha é um parágrafo, e as que começam com "• " viram itens com recuo.
+        /// Num espaço com altura certa (a vitrine), as linhas do fim que não cabem ficam de fora inteiras.
         /// </summary>
-        public static FrameworkElement Resumo(string texto, double fontSize, Brush cor, double lineHeight, int linhas, Thickness margin)
+        public static FrameworkElement Descricao(string texto, double tamanho = 13.5)
         {
-            texto ??= "";
-            var tb = new TextBlock
+            var sp = new Paragrafos();
+            Thickness Folga(bool item) => new(0, sp.Children.Count == 0 ? 0 : item ? 5 : 10, 0, 0);
+            TextBlock Bloco(string t, string cor) => new() { Text = t, FontSize = tamanho, LineHeight = Math.Round(tamanho * 1.5), Foreground = B(cor), TextWrapping = TextWrapping.Wrap };
+            bool antes = false;
+            foreach (var l in (texto ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                FontSize = fontSize, Foreground = cor, TextWrapping = TextWrapping.Wrap, LineHeight = lineHeight,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextTrimming = TextTrimming.None, Text = texto,
-            };
-            var host = new Border { Child = tb, Margin = margin, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Stretch };
-            double lastW = -1, lastH = -1;
-            void Cortar()
-            {
-                double w = host.ActualWidth, h = host.ActualHeight;
-                if (w <= 0 || (Math.Abs(w - lastW) < 0.5 && Math.Abs(h - lastH) < 0.5)) return;
-                lastW = w; lastH = h;
-                int max = linhas;
-                if (h > 0 && !double.IsInfinity(h)) max = Math.Max(1, Math.Min(linhas, (int)Math.Floor((h + 0.5) / lineHeight)));
-                double limite = max * lineHeight + 0.5;
-                double dpi = VisualTreeHelper.GetDpi(host).PixelsPerDip;
-                double Alto(string t)
+                bool item = l.StartsWith("• ");
+                if (!item) sp.Children.Add(Com(Bloco(l, "#D6D6D6"), Folga(false)));
+                else
                 {
-                    var ft = new FormattedText(t, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                        new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), fontSize, Brushes.White, dpi)
-                    { MaxTextWidth = w, LineHeight = lineHeight };
-                    return ft.Height;
+                    var t = Bloco(l[2..], "#C4C4C4"); t.Margin = new Thickness(16, 0, 0, 0);
+                    sp.Children.Add(new Grid { Margin = Folga(antes), Children = { Bloco("•", "#8A8A8A"), t } });
                 }
-                if (Alto(texto) <= limite) { tb.Text = texto; return; }
-                var palavras = texto.Split(' ');
-                int lo = 1, hi = palavras.Length - 1, ok = 1;
-                while (lo <= hi)
-                {
-                    int mid = (lo + hi) / 2;
-                    if (Alto(Final(string.Join(" ", palavras, 0, mid))) <= limite) { ok = mid; lo = mid + 1; } else hi = mid - 1;
-                }
-                tb.Text = Final(string.Join(" ", palavras, 0, ok));
+                antes = item;
             }
-            static string Final(string t) => t.TrimEnd(' ', '.', ',', ';', ':', '\u2026', '-', '\u2013', '(') + "...";
-            host.SizeChanged += (_, __) => Cortar();
-            return host;
+            return sp;
+            static FrameworkElement Com(FrameworkElement e, Thickness m) { e.Margin = m; return e; }
         }
 
+        /// <summary>Um embaixo do outro, só até onde couberem inteiros.</summary>
+        sealed class Paragrafos : Panel
+        {
+            int _cabem;
+            protected override Size MeasureOverride(Size s)
+            {
+                double h = 0, w = 0; _cabem = 0; bool cheio = false;
+                foreach (UIElement c in InternalChildren)
+                {
+                    c.Measure(new Size(s.Width, double.PositiveInfinity));
+                    if (cheio || (cheio = h + c.DesiredSize.Height > s.Height + 0.5)) continue;
+                    h += c.DesiredSize.Height; w = Math.Max(w, c.DesiredSize.Width); _cabem++;
+                }
+                return new Size(w, h);
+            }
+            protected override Size ArrangeOverride(Size s)
+            {
+                double y = 0;
+                for (int i = 0; i < InternalChildren.Count; i++)
+                {
+                    var c = InternalChildren[i];
+                    c.Arrange(i < _cabem ? new Rect(0, y, s.Width, c.DesiredSize.Height) : new Rect(0, 0, 0, 0));
+                    if (i < _cabem) y += c.DesiredSize.Height;
+                }
+                return s;
+            }
+        }
+
+        /// <summary>Card com borda fina; clicável: hover suave, levemente mais claro.</summary>
         public static Border Card(UIElement child, bool clickable = false, Thickness? pad = null)
         {
             var parado = B("#0DFFFFFF");
@@ -583,7 +618,7 @@ namespace Utilo
             return b;
         }
 
-        public static Button IconButton(string glyph, string tip, RoutedEventHandler click, double size = 15)
+        public static Button IconButton(string glyph, string tip, RoutedEventHandler click, double size = Utilo.Addons.Tokens.Icone)
         {
             var b = new Button { Content = Icon(glyph, size), Style = Res<Style>("HubIconBtn"), ToolTip = tip };
             if (click != null) b.Click += click;

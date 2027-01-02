@@ -61,7 +61,7 @@ namespace Utilo.Addons.Dispositivos
             g.Children.Add(ic);
             var t = new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) };
             Grid.SetColumn(t, 1); g.Children.Add(t);
-            var ch = Glyph("\uE76C", 11, Tema.B("#8A8A8A"));
+            var ch = Glyph(Simbolo.Depois, 11, Tema.B("#8A8A8A"));
             Grid.SetColumn(ch, 2); g.Children.Add(ch);
             var b = new Border { Child = g, Padding = new Thickness(8, 9, 8, 9), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             b.MouseEnter += (_, __) => global::Utilo.Addons.Hover.Fundo(b, Tema.B("#14FFFFFF"));
@@ -266,7 +266,7 @@ namespace Utilo.Addons.Dispositivos
         {
             _id = id;
             _name = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            _chev = Ui.Glyph("\uE70D", 10, Tema.B("#A8A8A8"));
+            _chev = Ui.Glyph(Simbolo.Baixo, 10, Tema.B("#A8A8A8"));
             _chev.RenderTransformOrigin = new Point(0.5, 0.5);
             _chev.RenderTransform = new RotateTransform();
             var g = new Grid();
@@ -371,11 +371,11 @@ namespace Utilo.Addons.Dispositivos
             Children.Add(_escala);
 
             Children.Add(Ui.Divider());
-            var fixoRow = Ui.OptionRow("\uE718", "Fixar na tela", "Trava a posição e o tamanho do aparelho. A página continua funcionando normalmente.", out var fixoHost);
+            var fixoRow = Ui.OptionRow(Simbolo.Fixar, "Fixar na tela", "Trava a posição e o tamanho do aparelho. A página continua funcionando normalmente.", out var fixoHost);
             _fixo = Ui.Switch(m.Fixo, on => { if (_sync) return; _m.Fixo = on; Gerente.Aplicar(_m, "fixo"); Atualizar(); });
             fixoHost.Child = _fixo;
             Children.Add(fixoRow);
-            _cimaRow = Ui.OptionRow("\uE8A7", "Sempre por cima", "Com o aparelho fixo na tela, ele fica por cima de todas as outras janelas.", out var cimaHost);
+            _cimaRow = Ui.OptionRow(Simbolo.Abrir, "Sempre por cima", "Com o aparelho fixo na tela, ele fica por cima de todas as outras janelas.", out var cimaHost);
             _cima = Ui.Switch(m.PorCima, on => { if (_sync) return; _m.PorCima = on; Gerente.Aplicar(_m, "porcima"); });
             cimaHost.Child = _cima;
             Children.Add(_cimaRow);

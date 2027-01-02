@@ -212,7 +212,7 @@ namespace Utilo.Addons.Sound
                 g.Children.Add(Kit.Em(Kit.Fila(
                     Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Tocar, 12), "Ouvir", () => Externo.Abrir(c)),
                     Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Pasta, 13), "Mostrar na pasta", () => Externo.Abrir("explorer.exe", "/select,\"" + c + "\"")),
-                    Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira, 13), "Mover para a Lixeira", () => Apagar(c))), 1));
+                    Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Mover para a Lixeira", () => Apagar(c))), 1));
                 _lista.Children.Add(Kit.Estilo(new ContentControl { Content = g }, "LinhaGravacao"));
             }
         }

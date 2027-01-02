@@ -34,7 +34,7 @@ namespace Utilo.Addons.DesligarPC
                 var anel = Bolinha(new Ellipse { Fill = Peca.Fixa(c) }, visto, nome, () => { _seletor.Visibility = Visibility.Collapsed; Por(c); });
                 _prontas.Add((c, anel, visto)); fila.Children.Add(anel);
             }
-            _dentro = new Ellipse(); _sinal = PecasDoPainel.Glifo("\uE710", 11);
+            _dentro = new Ellipse(); _sinal = PecasDoPainel.Glifo(Simbolo.Mais, 11);
             _propria = Bolinha(_dentro, _sinal, "Personalizar a cor (RGB)", () =>
             {
                 bool abrir = _seletor.Visibility != Visibility.Visible;
@@ -67,7 +67,7 @@ namespace Utilo.Addons.DesligarPC
                 Anel(anel, esta);
             }
             _dentro.Fill = pronta ? Arco : Peca.Fixa(_cor);
-            _sinal.Text = pronta ? "\uE710" : "\uE70F"; _sinal.Foreground = Peca.Fixa(pronta ? Colors.White : Paleta.Letra(_cor));
+            _sinal.Text = pronta ? Simbolo.Mais : Simbolo.Lapis; _sinal.Foreground = Peca.Fixa(pronta ? Colors.White : Paleta.Letra(_cor));
             Anel(_propria, !pronta);
         }
 

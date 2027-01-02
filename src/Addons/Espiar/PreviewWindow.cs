@@ -95,14 +95,13 @@ namespace Utilo.Addons.Espiar
     <Button x:Name='OpenButton' Grid.Column='2' Style='{StaticResource Pill}' VerticalAlignment='Center' Margin='0,0,6,0'/>
     <Border x:Name='Engrenagem' Grid.Column='3'/>
     <Button x:Name='CloseButton' Grid.Column='4' Style='{StaticResource Icon}' ToolTip='Fechar (Espaço)'>
-      <Path Width='10' Height='10' Stretch='Uniform' Data='M1,1 L11,11 M11,1 L1,11' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round'
-            Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}'/>
+      <u:IconeDeAcao Text='{x:Static u:Simbolo.FecharJanela}' FontSize='10'/>
     </Button>
   </Grid>
 
   <Grid x:Name='Body' Grid.Row='1'>
-    <Image x:Name='Picture' Margin='12,0,12,12' Stretch='Uniform' StretchDirection='DownOnly' RenderOptions.BitmapScalingMode='HighQuality' Visibility='Collapsed'/>
-    <Border x:Name='TextHost' Margin='12,0,12,12' CornerRadius='8' Background='#CC1B1B1B' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Visibility='Collapsed'>
+    <Image x:Name='Picture' Margin='8,0,8,8' Stretch='Uniform' StretchDirection='DownOnly' RenderOptions.BitmapScalingMode='HighQuality' Visibility='Collapsed'/>
+    <Border x:Name='TextHost' Margin='8,0,8,8' CornerRadius='8' Background='#CC1B1B1B' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Visibility='Collapsed'>
       <TextBox x:Name='TextView' IsReadOnly='True' Background='Transparent' BorderThickness='0' Foreground='#E6E6E6' Padding='10,8'
                FontFamily='Cascadia Mono, Consolas' FontSize='12.5' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Auto'
                CaretBrush='Transparent' SelectionBrush='#4CC2FF' IsUndoEnabled='False'/>
@@ -155,7 +154,7 @@ namespace Utilo.Addons.Espiar
             _open = F<Button>("OpenButton"); _textHost = F<Border>("TextHost"); _webHost = F<Border>("WebHost");
             _text = F<TextBox>("TextView"); _infoCard = F<StackPanel>("InfoCard");
             var close = F<Button>("CloseButton");
-            F<Border>("Engrenagem").Child = Aparencia.Icone(32, 14);
+            F<Border>("Engrenagem").Child = Aparencia.Icone(32);
             _open.Click += (s, e) => OpenCurrent();
             close.Click += (s, e) => HidePreview(true);
 

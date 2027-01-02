@@ -94,7 +94,7 @@ namespace Utilo.Addons.Pdf
         {
             const double Fim = 360;
             var graus = Kit.Fixos(Peca.Fraco()); graus.VerticalAlignment = VerticalAlignment.Center; graus.TextAlignment = TextAlignment.Right; graus.MinWidth = 34;
-            var volta = Kit.Glifo("\uE7A7", 11); volta.Margin = new Thickness(6, 0, 0, 0);
+            var volta = Kit.Glifo(Simbolo.Desfazer, 11); volta.Margin = new Thickness(6, 0, 0, 0);
             var s = Kit.Estilo(new Slider { Minimum = -Fim, Maximum = Fim, SmallChange = 1, LargeChange = 15, TickFrequency = 1, IsSnapToTickEnabled = true, Margin = new Thickness(-1, 2, -1, 0) }, "Deslizante");
             var zerar = Kit.Botao("BotaoTexto", Kit.Fila(graus, volta), "Voltar a 0°", () => s.Value = 0); zerar.Height = 22; zerar.Margin = new Thickness(0, -3, -6, -3);
             void Escrever() { double v = Math.Round(s.Value); graus.Text = v + "°"; volta.Opacity = v == 0 ? 0 : 1; zerar.IsHitTestVisible = v != 0; }

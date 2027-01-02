@@ -269,15 +269,15 @@ namespace Utilo.Addons.Pip
             });
             PaintToggle();
             row.Children.Add(_toggle);
-            row.Children.Add(BarButton(new TextBlock { Text = "", FontFamily = IconFont, FontSize = 14 }, "Ir para a janela original", () =>
+            row.Children.Add(BarButton(new TextBlock { Text = Simbolo.Abrir, FontFamily = IconFont, FontSize = 14 }, "Ir para a janela original", () =>
             {
                 if (Native.IsIconic(_src)) Native.ShowWindow(_src, 9);
                 Native.SetForegroundWindow(_src);
             }));
             Border engrenagem = null;
-            engrenagem = BarButton(new TextBlock { Text = "\uE713", FontFamily = IconFont, FontSize = 14 }, "Configurações", () => Aparencia.Abrir(engrenagem));
+            engrenagem = BarButton(new TextBlock { Text = Simbolo.Engrenagem, FontFamily = IconFont, FontSize = 14 }, "Configurações", () => Aparencia.Abrir(engrenagem));
             row.Children.Add(engrenagem);
-            var close = BarButton(new TextBlock { Text = "", FontFamily = IconFont, FontSize = 12 }, "Fechar", Close);
+            var close = BarButton(new TextBlock { Text = Simbolo.FecharJanela, FontFamily = IconFont, FontSize = 10 }, "Fechar", Close);
             row.Children.Add(close);
             var pill = new Border
             {

@@ -28,13 +28,13 @@ namespace Utilo.Addons.Pdf
             _m = m; _imagens = imagens; CornerRadius = new CornerRadius(8); BorderThickness = new Thickness(1);
             Cores.Pintar(this, BackgroundProperty, Tokens.Cartao); Cores.Pintar(this, BorderBrushProperty, Bordas.Cartao);
             _nome.Rotulo.FontSize = 13.5; _nome.Rotulo.FontWeight = FontWeights.SemiBold; _nome.Mudou += t => { if (t != "") _m.Fazer(_m.Atual with { Nome = t }); };
-            _lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis, 12), "Renomear", _nome.Editar); _lapis.Width = _lapis.Height = 28;
+            _lapis = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lapis), "Renomear", _nome.Editar); _lapis.Width = _lapis.Height = 28;
             var topo = Kit.Colunas("*", "Auto"); topo.Margin = new Thickness(14, 8, 8, 4); topo.Children.Add(_nome); topo.Children.Add(Kit.Em(_lapis, 1));
 
-            _desfazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A7", 14), null, _m.Desfazer); _refazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A6", 14), "Refazer (Ctrl+Y)", _m.Refazer);
+            _desfazer = Kit.Botao("BotaoQuadrado", Kit.Glifo(Simbolo.Desfazer, 14), null, _m.Desfazer); _refazer = Kit.Botao("BotaoQuadrado", Kit.Glifo("\uE7A6", 14), "Refazer (Ctrl+Y)", _m.Refazer);
             _salvar = Kit.Botao("BotaoPrincipal", Kit.Meio("Salvar"), "Salvar (Ctrl+S)", () => Salvar?.Invoke(_salvar)); _salvar.Tag = "lista"; _salvar.HorizontalContentAlignment = HorizontalAlignment.Center;
             _descartar = Kit.Botao("BotaoDescartar", Peca.ComIcone(Icone.Lixeira, "Descartar alterações", 13), "Voltar ao último salvo", () => Descartar?.Invoke()); _descartar.Height = 32;
-            _remover = UtiloPdfTooltips.Remover(Kit.Botao("BotaoLargo", Peca.ComIcone("\uE711", "Remover arquivo", 11), null, () => Remover?.Invoke())); ToolTipService.SetShowOnDisabled(_remover, true);
+            _remover = UtiloPdfTooltips.Remover(Kit.Botao("BotaoLargo", Peca.ComIcone(Simbolo.Tirar, "Remover arquivo", 11), null, () => Remover?.Invoke())); ToolTipService.SetShowOnDisabled(_remover, true);
             var linha = Kit.Colunas("Auto", "8", "Auto", "8", "*"); linha.Children.Add(_desfazer); linha.Children.Add(Kit.Em(_refazer, 2)); linha.Children.Add(Kit.Em(_salvar, 4));
             var acoes = new StackPanel { Margin = new Thickness(8, 0, 8, 8) };
             foreach (var x in new FrameworkElement[] { linha, _remover, _descartar }) { x.Margin = new Thickness(0, acoes.Children.Count == 0 ? 0 : Tokens.Respiro, 0, 0); acoes.Children.Add(x); }

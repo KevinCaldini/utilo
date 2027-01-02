@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O processo que escuta e transcreve, à parte do Utilo: a memória do modelo é dele. Sai no pacote da extensão, ao lado da Utilo.Ditado.dll
+       (alvo "Motor" do Utilo.Ditado.csproj). Não abre janela. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Utilo.Addons.Ditado</RootNamespace>
+    <AssemblyName>Utilo.Ditado.Motor</AssemblyName>
+    <Product>Ditado</Product>
+    <Company>Utilo</Company>
+    <Description>Ditado do Utilo (transcrição)</Description>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\DitadoModelo.cs" Link="DitadoModelo.cs" />
+    <Compile Include="..\..\..\Utilo\Integridade.cs" Link="Integridade.cs" />
+  </ItemGroup>
+</Project>

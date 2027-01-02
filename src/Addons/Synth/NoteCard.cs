@@ -74,7 +74,7 @@ namespace Utilo.Addons.Synth
 
         static Grid Parte(string nome, out Button volta, Action faz)
         {
-            volta = Kit.Botao("BotaoIcone", Kit.Glifo("\uE7A7", 12), "Voltar ao original", faz); volta.Width = volta.Height = 24;
+            volta = Kit.Botao("BotaoIcone", Kit.Glifo(Simbolo.Desfazer), "Voltar ao original", faz); volta.Width = volta.Height = 24;
             var g = Kit.Colunas("*", "Auto"); g.MinHeight = 24; g.Margin = new Thickness(0, Card.Assunto, 0, 4);
             g.Children.Add(new TextBlock { Text = nome, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center }); g.Children.Add(Kit.Em(volta, 1));
             return g;

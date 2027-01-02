@@ -33,7 +33,7 @@ namespace Utilo.Addons.Rgb
             var linha = Kit.Colunas("*", "Auto"); linha.Margin = new Thickness(0, 10, 0, 0);
             linha.Children.Add(_prontas);
             _outra = Kit.Botao("BotaoIcone", Kit.Glifo("\uEF3C", 14), "Escolher outra cor", Alternar); _outra.VerticalAlignment = VerticalAlignment.Top;
-            _tirar = Kit.Botao("BotaoIcone", Kit.Glifo(Icone.Lixeira, 13), "Tirar esta cor", Tirar);
+            _tirar = Kit.Botao("BotaoPerigo", Kit.Glifo(Icone.Lixeira), "Tirar esta cor", Tirar);
             var lado = new StackPanel { Children = { _outra, _tirar } }; linha.Children.Add(Kit.Em(lado, 1));
             Children.Add(linha);
             _seletor = new SeletorDeCor(_previa) { Height = 158, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };

@@ -105,7 +105,7 @@ Edição em camadas, sem mexer na foto original.
 
 ## Utilo Record
 
-Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Chega na próxima versão do Utilo.
+Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone.
 
 **Modo simples:** escolha a cena e clique em Iniciar gravação.
 

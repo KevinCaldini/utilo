@@ -433,12 +433,7 @@ namespace Utilo.Addons.Atalhos
                 Grid.SetColumn(names, 1);
                 g.Children.Add(names);
                 var rm = new Button { Style = (Style)FindResource("IconButton"), ToolTip = "Tirar da lista", VerticalAlignment = VerticalAlignment.Center };
-                rm.Content = new System.Windows.Shapes.Path
-                {
-                    Width = 10, Height = 10, Stretch = Stretch.Uniform, StrokeThickness = 1.4, Data = Geometry.Parse("M2,2 L14,14 M14,2 L2,14"),
-                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
-                };
-                ((System.Windows.Shapes.Path)rm.Content).SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = rm });
+                rm.Content = new IconeDeAcao(Simbolo.Tirar);
                 var item = b;
                 rm.Click += (s, a) => { Store.Settings.Blocked.Remove(item); Store.SaveSettings(); ShowSettings(0); };
                 Grid.SetColumn(rm, 2);

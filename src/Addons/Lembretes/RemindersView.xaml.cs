@@ -34,7 +34,7 @@ namespace Utilo.Addons.Lembretes
         {
             InitializeComponent();
             _panel = panel;
-            _engrenagem = PainelComConfiguracoes.Engrenagem(Topo, panel); _engrenagem.Margin = new Thickness(6, -4, 0, -4);
+            _engrenagem = PainelComConfiguracoes.Engrenagem(Topo, panel);
             PreviewKeyDown += OnKey;
             StartHost.Content = _start;
             UntilHost.Content = _until;
@@ -397,7 +397,7 @@ namespace Utilo.Addons.Lembretes
             public string Time => Item.SnoozeUntil is DateTime s && Item.Enabled ? s.ToString("HH:mm") : Item.Start;
             public bool Enabled => Item.Enabled;
             public double RowOpacity => Next != null ? 1 : 0.5;
-            public string RepeatGlyph => Item.SnoozeUntil != null && Item.Enabled ? "" : Item.Repeat == "nunca" ? "" : "";
+            public string RepeatGlyph => Item.SnoozeUntil != null && Item.Enabled ? "" : Item.Repeat == "nunca" ? Simbolo.Calendario : "";
             public Visibility VoiceVisibility => Item.Voice ? Visibility.Visible : Visibility.Collapsed;
             public string When
             {

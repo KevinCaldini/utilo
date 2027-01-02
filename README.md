@@ -18,7 +18,7 @@
 
 <a href="docs/telas/record-cenas.webp"><img src="docs/telas/record-cenas.webp" width="900" alt="Utilo Record com a prévia ao vivo, as cenas e a webcam em destaque"></a>
 
-Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. **Chega na próxima versão do Utilo.**
+Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone.
 
 - **Vídeo em 2K ou 4K**, em qualquer monitor, pela placa de vídeo quando o PC tem uma que grava.
 - **Prévia ao vivo** do que vai sair no vídeo.
@@ -116,10 +116,13 @@ O Utilo também mostra **quem está usando** um arquivo ou pasta: pelo botão di
 | Utilo PDF | Desenhe, anote e tarje PDFs, monte formulários, assine, proteja com senha, comprima e organize as páginas, sem internet. |
 | Utilo Fotos | Edite fotos em camadas sem mexer no original: luz, cor, recorte, texto, censura, filtros, máscaras e IA local baixada só se você quiser. |
 | Utilo RGB | Todas as luzes do PC num lugar só: 10 efeitos prontos, efeitos por peça, linha do tempo própria e até 6 perfis. Usa o OpenRGB, que ele mesmo instala com um clique. |
-| Utilo Record (próxima versão) | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
+| Utilo Record | Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone. Cenas com transições, desfoque de áreas, replay dos últimos instantes e gravação pela placa de vídeo quando o PC tem uma que grava. |
 | Utilo Synth | Ligue um teclado MIDI e toque: o piano já vem pronto. Grava em WAV, MP3 e MIDI, toca músicas .mid no PC ou no próprio piano e, no Modo avançado, junta vários sons e abre SoundFonts e plugins VST3 instalados no PC. Também cria um vídeo tutorial de qualquer música .mid, com ou sem partitura e com a cor de cada mão do seu jeito. |
+| Utilo Gamepad | Controles de Xbox, PlayStation, Nintendo, 8BitDo e USB desenhados na tela, ao vivo: teste botões, analógicos, gatilhos e vibração, troque um botão por tecla, mouse ou mídia e tenha um perfil para cada controle. Sem driver. |
 | Brilho e Tela | Brilho, temperatura de cor e entrada (HDMI, DisplayPort, USB-C) de cada monitor, num clique ou por atalho de teclado. |
 | Desligar PC | Desliga o PC sozinho em dias da semana, pela sua escala de trabalho ou com um timer de até 30 dias, com aviso para adiar ou cancelar. |
+| Ditado | Fale e o texto aparece na caixa em que você está escrevendo, em qualquer programa, sem internet e sem placa de vídeo. Um microfone no alto da tela mostra quando ele ouve. |
+| Teletexto | Escreva roteiros em pastas coloridas e leia num teleprompter embaixo da webcam, que não sai em gravações nem no compartilhamento de tela. Velocidade por linha e, se você quiser, o texto só anda enquanto você fala. |
 | Conta-gotas e paletas | Capture cores da tela e organize em pastas com os códigos prontos. |
 | Colagem inteligente | O Ctrl+V se adapta ao programa: texto limpo, formatado ou em colunas na planilha. |
 | PiP de qualquer janela | Recorte um pedaço de qualquer programa e deixe flutuando por cima de tudo. |
@@ -157,6 +160,8 @@ Veja o [CHANGELOG.md](CHANGELOG.md) ou, no Utilo, **Configurações > Notas de a
 
 [MIT](LICENSE)
 
+A mãozinha dos Atalhos do menu rápido e a engrenagem do Microfone são do [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), da Microsoft (MIT).
+
 O supressor de ruído do Utilo Sound é o [RNNoise](https://github.com/xiph/rnnoise), da Xiph.Org e autores, com licença BSD de 3 cláusulas ([texto](terceiros/rnnoise/LICENCA.txt)). O código original está em `terceiros/rnnoise`.
 
 O Utilo Faixas usa o [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com DirectML, da Microsoft, e o [SoundTouch.Net](https://github.com/owoudenberg/soundtouch.net) (LGPL 2.1), sem alterações. Os modelos de separação são o [HT-Demucs](https://github.com/facebookresearch/demucs), da Meta (MIT), de quatro e de seis faixas, e o UVR-MDX-NET 9482, do [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui): não vão no instalador e só baixam quando a pessoa pede. A lista completa está em [LICENCAS.txt](src/Addons/Faixas/LICENCAS.txt).
@@ -169,4 +174,10 @@ O Utilo Fotos usa o [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) para ab
 
 O Utilo RGB conversa com o [OpenRGB](https://openrgb.org) (GPL 2.0) pela rede local do próprio PC. O OpenRGB é um programa à parte: nenhum pedaço dele vai no Utilo. Com o clique em Instalar, o Utilo RGB baixa a versão oficial dele e, se faltarem, o [PawnIO](https://pawnio.eu) (GPL 2.0) e o Visual C++ da Microsoft, confere cada um e abre o instalador.
 
+O Utilo Gamepad usa a lista de controles [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) (zlib). A licença está em [LICENCAS.txt](src/Addons/UtiloGamepad/LICENCAS.txt).
+
+O Ditado usa a [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), o modelo [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) da NVIDIA (CC BY 4.0), convertido para ONNX de 8 bits pelo projeto sherpa-onnx, e o detector de voz [Silero](https://github.com/snakers4/silero-vad) (MIT). Nada disso vai no instalador: o Ditado baixa quando a pessoa clica em Baixar.
+
 O Utilo Synth usa o [MeltySynth](https://github.com/sinshu/meltysynth) (MIT), o [NAudio](https://github.com/naudio/NAudio) (MIT), as interfaces [VST3](https://github.com/steinbergmedia/vst3_pluginterfaces) da Steinberg (MIT) e um piano tirado do SoundFont FluidR3 (MIT) e os contornos da fonte musical [Bravura](https://github.com/steinbergmedia/bravura) (SIL OFL 1.1). Nenhum plugin vai junto: ele só abre os que a pessoa instalou. A lista está em [LICENCAS.txt](src/Addons/Synth/LICENCAS.txt).
+
+O Utilo Record grava com o [FFmpeg](https://ffmpeg.org) 8.1 (LGPL 2.1, sem alterações, em DLLs separadas), pelo [FFmpeg.AutoGen](https://github.com/Ruslan-B/FFmpeg.AutoGen) (LGPL 3.0), e captura com o [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) e o [NAudio](https://github.com/naudio/NAudio) (MIT). O codificador x264 (GPL) não vai no pacote: só baixa quando a pessoa pede. A lista está em [LICENCAS.txt](src/Addons/UtiloRecord/LICENCAS.txt).

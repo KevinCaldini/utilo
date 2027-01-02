@@ -66,7 +66,7 @@
         </Grid.RowDefinitions>
 
         <!-- cabeçalho -->
-        <Grid x:Name="Topo" Margin="18,14,14,10" MinHeight="28">
+        <Grid x:Name="Topo" Margin="14,14,10,10" MinHeight="28">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -74,14 +74,11 @@
             </Grid.ColumnDefinitions>
             <Border x:Name="HeadIcon" Width="18" Height="18" VerticalAlignment="Center"/>
             <Button x:Name="BackButton" Style="{StaticResource IconButton}" Width="28" Height="28" Margin="-6,-4,-4,-4" Click="OnBack" ToolTip="Voltar" Visibility="Collapsed">
-                <Path Width="12" Height="12" Stretch="Uniform" Data="M9,2 L3,8 L9,14 M3,8 H16"
-                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"
-                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <u:IconeDeAcao Text="{x:Static u:Simbolo.Voltar}"/>
             </Button>
             <TextBlock x:Name="HeaderText" Grid.Column="1" Margin="12,0,8,1" Text="Lembretes" Style="{StaticResource PageTitle}"/>
             <Button x:Name="NewButton" Grid.Column="2" Style="{StaticResource SquareButton}" Width="28" Height="28" Margin="0,-2,0,-2" Click="OnNew" ToolTip="Novo lembrete">
-                <Path Width="11" Height="11" Stretch="Uniform" Data="M8,1 V15 M1,8 H15" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                <u:IconeDeAcao Text="{x:Static u:Simbolo.Mais}"/>
             </Button>
         </Grid>
 
@@ -91,17 +88,17 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <Grid Margin="18,2,18,8">
+            <Grid Margin="14,2,14,8">
                 <TextBlock x:Name="CountText" Text="Seus lembretes" FontSize="12" FontWeight="SemiBold" Foreground="#A8A8A8"/>
                 <TextBlock x:Name="CountNumber" HorizontalAlignment="Right" FontSize="12" Foreground="#7E7E7E"/>
             </Grid>
-            <ListBox x:Name="List" Grid.Row="1" Style="{StaticResource PlainList}" Padding="12,0,12,6" PreviewMouseLeftButtonUp="OnListClick">
+            <ListBox x:Name="List" Grid.Row="1" Style="{StaticResource PlainList}" Padding="8,0,8,0" PreviewMouseLeftButtonUp="OnListClick">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,6">
+                                    <u:HoverBorder x:Name="Bd" CornerRadius="8" Background="#0FFFFFFF" BorderBrush="{DynamicResource Utilo.Borda.Cartao}" BorderThickness="1" Margin="0,0,0,8">
                                         <Grid>
                                             <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" Background="#4CC2FF"
                                                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Opacity="0"/>
@@ -166,8 +163,8 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <ScrollViewer x:Name="EditScroll" Style="{StaticResource OverlayScroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <StackPanel Margin="12,0,12,10">
+            <ScrollViewer x:Name="EditScroll" Style="{StaticResource OverlayScroll8}" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="8,0,8,8">
                     <TextBlock Text="Título" Style="{StaticResource Label}"/>
                     <TextBox x:Name="TitleBox" Style="{StaticResource FieldBox}" Tag="Ex.: Tomar remédio" Margin="0,0,0,14" MaxLength="80"/>
 
@@ -282,7 +279,7 @@
         <!-- confirmação: sobe de baixo, dentro da própria tela -->
         <Grid x:Name="Confirm" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="10">
             <Border x:Name="ConfirmDim" Background="#99000000" MouseLeftButtonUp="OnConfirmDim"/>
-            <Border x:Name="ConfirmSheet" VerticalAlignment="Bottom" Margin="12,0,12,12" CornerRadius="8" Background="#2C2C2C"
+            <Border x:Name="ConfirmSheet" VerticalAlignment="Bottom" Margin="8,0,8,8" CornerRadius="8" Background="#2C2C2C"
                     BorderBrush="{DynamicResource Utilo.Borda.Janela}" BorderThickness="1" Padding="16,14,16,14">
                 <Border.RenderTransform><TranslateTransform x:Name="ConfirmSlide"/></Border.RenderTransform>
                 <StackPanel>

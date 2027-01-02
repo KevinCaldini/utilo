@@ -96,9 +96,9 @@ namespace Utilo.Addons.Microfone
   <Grid x:Name='Root'>
     <Grid.RenderTransform><TranslateTransform x:Name='Slide'/></Grid.RenderTransform>
     <Border x:Name='Surface' Background='Transparent'>
-      <StackPanel Margin='0,0,0,12'>
+      <StackPanel Margin='0,0,0,8'>
         <!-- título, com a engrenagem em cima como nas Configurações Rápidas -->
-        <Grid Margin='16,12,10,8'>
+        <Grid Margin='14,12,8,8'>
           <StackPanel Orientation='Horizontal' VerticalAlignment='Center'>
             <Path x:Name='HeadIcon' Data='M9,1.5 C7.6,1.5 6.5,2.6 6.5,4 V9 C6.5,10.4 7.6,11.5 9,11.5 C10.4,11.5 11.5,10.4 11.5,9 V4 C11.5,2.6 10.4,1.5 9,1.5 Z M3.5,8.5 C3.5,11.6 6,14 9,14 C12,14 14.5,11.6 14.5,8.5 M9,14 V16.5 M6,16.5 H12' Width='15' Height='15' Stretch='Uniform' Stroke='#F2F2F2' StrokeThickness='1.3' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' VerticalAlignment='Center'/>
             <TextBlock Text='Microfone' FontSize='14' Foreground='#FFFFFF' Margin='12,0,0,1' VerticalAlignment='Center'/>
@@ -107,7 +107,7 @@ namespace Utilo.Addons.Microfone
         </Grid>
 
         <!-- volume e nível da voz -->
-        <Border Margin='12,0,12,0' CornerRadius='8' Background='#0DFFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='12,10,14,12'>
+        <Border Margin='8,0,8,0' CornerRadius='8' Background='#0DFFFFFF' BorderBrush='{DynamicResource Utilo.Borda.Cartao}' BorderThickness='1' Padding='12,10,14,12'>
           <StackPanel>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
@@ -125,8 +125,8 @@ namespace Utilo.Addons.Microfone
         </Border>
 
         <!-- entradas -->
-        <TextBlock Text='Entrada' FontSize='12' FontWeight='SemiBold' Foreground='#B8B8B8' Margin='16,14,0,8'/>
-        <StackPanel x:Name='DevicesBox' Margin='12,0,12,0'>
+        <TextBlock Text='Entrada' FontSize='12' FontWeight='SemiBold' Foreground='#B8B8B8' Margin='14,12,0,8'/>
+        <StackPanel x:Name='DevicesBox' Margin='8,0,8,0'>
           <StackPanel x:Name='Devices'/>
           <TextBlock x:Name='NoDevices' Text='Nenhum microfone encontrado.' FontSize='13' Foreground='#C8C8C8' Margin='4,4,0,4' Visibility='Collapsed'/>
         </StackPanel>
@@ -193,7 +193,7 @@ namespace Utilo.Addons.Microfone
             _vol.PreviewMouseWheel += (s, e) => { _vol.Value = Math.Clamp(_vol.Value + (e.Delta > 0 ? 2 : -2), 0, 100); e.Handled = true; };
             F<Button>("MuteBtn").Click += (s, e) => { if (Audio.Get(out _, out bool m)) { Audio.SetMute(!m); RefreshMute(); } };
             PreviewMouseLeftButtonDown += (s, e) => Trace("clique em " + DescribeHit(e.OriginalSource as DependencyObject));
-            F<Border>("Engrenagem").Child = Aparencia.Icone(32, 15, () => Aparencia.Ir("\uE767", "Configurações de som do Windows", () =>
+            F<Border>("Engrenagem").Child = Aparencia.Icone(28, () => Aparencia.Ir("\uE767", "Configurações de som do Windows", () =>
             {
                 HideFlyout();
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }

@@ -69,7 +69,7 @@ namespace Utilo.Addons.Dispositivos
             head.ColumnDefinitions.Add(new ColumnDefinition()); head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _title = new TextBlock { Text = _d.M.Titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 1) };
             head.Children.Add(_title);
-            var close = Ui.Pill("Fechar tela", "\uE711", () => { Esconder(); Gerente.Fechar(_d.M); });
+            var close = Ui.Pill("Fechar tela", Simbolo.Tirar, () => { Esconder(); Gerente.Fechar(_d.M); });
             Grid.SetColumn(close, 1); head.Children.Add(close);
             sp.Children.Add(head);
             _opts = new Opcoes(_d.M, true);
