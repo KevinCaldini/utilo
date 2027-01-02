@@ -91,6 +91,12 @@ namespace Utilo
                 Shutdown(OpenRgbAdmin.Executar(args.Skip(1).ToArray()));
                 return;
             }
+            // o processo que escuta e transcreve o Ditado: sai quando o Utilo fecha a ligação (sem janela)
+            if (args.Count >= 1 && args[0] == DitadoMotor.Argumento)
+            {
+                Shutdown(DitadoMotor.Executar());
+                return;
+            }
             RenderRecovery.Start();
             Vigia.Start(Dispatcher);
 
@@ -297,8 +303,10 @@ namespace Utilo
             foreach (var f in Fixaveis) Ouvir(f.Evento, () => AbrirFixavel(f.Id));
             _host = new AddonHost();
             CreateTray();
+            Ditado.Mudou += PontoNaBandeja;
+            Ditado.Aplicar(Config.Ditado);
             _hotkeys = new Hotkeys();
-            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
+            _hotkeys.Pressed += id => { if (id == MenuHotkeyId) { ToggleLauncher(); return; } if (id == DitadoService.Id) { AtalhoDoDitado(); return; } var a = Addon.Find(id); if (a != null) LaunchAddon(a); };
             RegistrarAtalhos();
             Log.Write($"bandeja e atalhos prontos em {DesdeQueAbriu()} ms");
 
@@ -405,6 +413,7 @@ namespace Utilo
             Config.Save();
             Inicio.Acertar(Config);
             _host.Apply(Config);
+            Ditado.Aplicar(Config.Ditado);
             NotifyBlocked();
             var failed = RegistrarAtalhos();
             if (_watcher == null) { _watcher = new FileInUseWatcher(); _watcher.Detected += OnFileInUse; }
@@ -414,7 +423,7 @@ namespace Utilo
 
         List<string> RegistrarAtalhos()
         {
-            var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
+            var failed = _hotkeys.Apply(Config.Hotkeys.Where(kv => kv.Key == MenuHotkeyId ? Config.MenuHotkey : kv.Key == DitadoService.Id ? Config.Ditado : Addon.Find(kv.Key)?.Installed == true).ToDictionary(kv => kv.Key, kv => kv.Value));
             foreach (var f in failed) Log.Write("atalho recusado pelo Windows: " + f);
             return failed;
         }
@@ -535,6 +544,7 @@ namespace Utilo
         /// <summary>Aciona a ferramenta de uma extensão (linha de Meus Apps, favorito ou atalho de teclado).</summary>
         public bool LaunchAddon(Addon a)
         {
+            if (a.Id == DitadoService.Id) { Ditado.Clique(); return true; }
             if (!a.Installed) return false;
             // logo depois de abrir, com os arquivos das extensões ainda sendo trocados: abre assim que terminar
             if (Addon.Settling) { _abrirDepois = a.Id; return true; }
@@ -818,6 +828,34 @@ namespace Utilo
             _launcher.Activate();
         }
 
+        internal DitadoService Ditado { get; } = new();
+
+        void AtalhoDoDitado()
+        {
+            if (Hotkeys.TryParse(Config.Hotkeys.GetValueOrDefault(DitadoService.Id), out _, out int tecla)) Ditado.Atalho(tecla, Config.DitadoSegurar);
+        }
+
+        System.Drawing.Icon _trayOuvindo;
+
+        /// <summary>Com o microfone do Ditado aberto, o ícone da bandeja ganha um ponto azul.</summary>
+        void PontoNaBandeja()
+        {
+            if (Ditado.Ouvindo && _trayOuvindo == null)
+            {
+                using var b = _trayIcon.ToBitmap();
+                using (var g = System.Drawing.Graphics.FromImage(b))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    float d = b.Width * 0.5f;
+                    g.FillEllipse(System.Drawing.Brushes.White, b.Width - d, b.Height - d, d - 0.5f, d - 0.5f);
+                    using var azul = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0, 120, 212));
+                    g.FillEllipse(azul, b.Width - d + 1, b.Height - d + 1, d - 2.5f, d - 2.5f);
+                }
+                _trayOuvindo = System.Drawing.Icon.FromHandle(b.GetHicon());     // um só, guardado até o Utilo fechar
+            }
+            _tray?.Update(Ditado.Ouvindo ? _trayOuvindo : _trayIcon, Ditado.Ouvindo ? "Utilo: Ditado ouvindo" : "Utilo");
+        }
+
         void CreateTray()
         {
             try { _trayIcon = new System.Drawing.Icon(GetResourceStream(new Uri("pack://application:,,,/Assets/utilo.ico")).Stream, Forms.SystemInformation.SmallIconSize); }
@@ -849,6 +887,7 @@ namespace Utilo
         {
             try { _host?.StopAll(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             try { _hotkeys?.Dispose(); } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
+            Ditado.Dispose();
             try { if (_watcher != null) _watcher.Enabled = false; } catch (System.Exception falha) { global::Utilo.Addons.Falha.Registrar(falha); }
             if (_tray != null) { _tray.Dispose(); _tray = null; }
             Shutdown();

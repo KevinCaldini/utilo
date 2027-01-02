@@ -130,7 +130,7 @@ namespace Utilo
             string kind = id switch
             {
                 "lembretes" => "swing",
-                "microfone" => "pulse",
+                "microfone" or "ditado" => "pulse",
                 "historico" or "historicopc" or "prateleira" or "atalhos" or "notas" or "pip" or "dispositivos" or "animacoes" or "moldura"
                     or "espiar" or "copia" or "colar" or "colagem" or "cartao" or "caixas" or "mesalimpa" or "sound" or "faixas" or "docs" or "pdf" or "fotos" or "synth" or "desligar" => "layers",
                 "contagotas" => "drip",
