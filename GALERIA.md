@@ -5,7 +5,7 @@ As telas do Utilo como elas aparecem no Windows 11: as janelas grandes abrem no 
 
 <sub>Imagens feitas com o próprio programa, em 2560 x 1440, com dados de exemplo. O papel de parede e a barra de tarefas são uma reprodução.</sub>
 
-**Nesta página:** [Utilo RGB](#utilo-rgb) · [Utilo Sound](#utilo-sound) · [Utilo Faixas](#utilo-faixas) · [Utilo PDF](#utilo-pdf) · [Utilo Fotos](#utilo-fotos) · [Utilo Record](#utilo-record) · [Outras novidades e pop-ups](#outras-novidades-e-pop-ups)
+**Nesta página:** [Utilo RGB](#utilo-rgb) · [Utilo Sound](#utilo-sound) · [Utilo Faixas](#utilo-faixas) · [Utilo PDF](#utilo-pdf) · [Utilo Fotos](#utilo-fotos) · [Utilo Record](#utilo-record) · [Utilo Synth](#utilo-synth) · [Utilo Gamepad](#utilo-gamepad) · [Outras novidades e pop-ups](#outras-novidades-e-pop-ups)
 
 ## Utilo RGB
 
@@ -119,6 +119,18 @@ Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone.
 
 ![Utilo Record: gravação em andamento, com as opções de vídeo](docs/telas/record-gravando.webp)
 
+## Utilo Synth
+
+Ligue o teclado MIDI e toque: o piano já vem pronto.
+
+![Utilo Synth: o teclado, as entradas e saídas e o gravador](docs/telas/synth.webp)
+
+## Utilo Gamepad
+
+O controle desenhado na tela, ao vivo, com um perfil para cada modelo.
+
+![Utilo Gamepad: um controle no Modo Demonstração e as opções dos botões](docs/telas/gamepad.webp)
+
 ## Outras novidades e pop-ups
 
 ### O Utilo
@@ -178,7 +190,7 @@ Grava a tela, uma janela ou uma região, com webcam, som do PC e microfone.
 </tr>
 <tr>
 <td valign="top"><a href="docs/telas/brilho-e-tela-claro.webp"><img src="docs/telas/brilho-e-tela-claro.webp" alt="Painel Brilho e Tela no tema claro"></a><br><b>Brilho e Tela</b> no tema claro.</td>
-<td></td>
-<td></td>
+<td valign="top"><a href="docs/telas/desligar-pc.webp"><img src="docs/telas/desligar-pc.webp" alt="Painel Desligar PC com quatro perfis"></a><br><b>Desligar PC</b>: por dia da semana, escala de trabalho ou timer.</td>
+<td valign="top"><a href="docs/telas/teletexto.webp"><img src="docs/telas/teletexto.webp" alt="Painel Teletexto com quatro roteiros"></a><br><b>Teletexto</b>: roteiros e um teleprompter que não sai na gravação.</td>
 </tr>
 </table>
