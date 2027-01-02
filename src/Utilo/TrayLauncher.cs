@@ -31,21 +31,10 @@ namespace Utilo
         /// </summary>
         public static (int cols, int rows) Layout(int n, bool wide, double screenWidth)
         {
-            if (n <= 0) return (1, 1);
             int cap = wide ? Math.Max(1, (int)((screenWidth - 48 - Pad * 2) / Cell)) : MaxPerRow;
-            int rows = (int)Math.Ceiling(n / (double)cap);
-            int cols = (int)Math.Ceiling(n / (double)rows);
-            return (cols, rows);
+            return GradeDoMenu.Layout(n, cap);
         }
 
-        /// <summary>Quantos ícones em cada linha, de baixo (0) para cima.</summary>
-        public static int[] Rows(int n, int rows)
-        {
-            var r = new int[rows];
-            int b = n / rows, rem = n % rows;
-            for (int i = 0; i < rows; i++) r[i] = b + (i < rem ? 1 : 0);
-            return r;
-        }
         /// <summary>Extensões que podem aparecer no menu rápido (instaladas, com tela e ligadas), na ordem escolhida.</summary>
         public static List<Addon> Candidatas(Settings cfg)
         {
@@ -92,7 +81,7 @@ namespace Utilo
             _w = cols * Cell + Pad * 2; _h = visRows * Cell + Pad * 2;
             // linhas de baixo para cima: os primeiros itens na linha de baixo, os seguintes logo acima
             var stack = new StackPanel { Width = cols * Cell };
-            var counts = Rows(apps.Count, rows);
+            var counts = GradeDoMenu.Rows(apps.Count, rows);
             var start = new int[rows];
             for (int r = 1; r < rows; r++) start[r] = start[r - 1] + counts[r - 1];
             for (int r = rows - 1; r >= 0; r--)

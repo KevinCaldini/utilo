@@ -29,6 +29,8 @@ namespace Utilo
         public List<string> TrayFavoritos { get; set; }
         /// <summary>Ordem dos atalhos no menu rápido (ids); as que não estão aqui vêm depois, na ordem padrão.</summary>
         public List<string> TrayOrdem { get; set; } = new();
+        /// <summary>A ordem dos atalhos é editada na Grade, igual ao menu rápido, em vez da Lista.</summary>
+        public bool TrayGrade { get; set; }
         /// <summary>Extensões fixadas no menu lateral, na ordem.</summary>
         public List<string> Pinned { get; set; } = new();
         /// <summary>Categorias abertas em Meus Apps.</summary>

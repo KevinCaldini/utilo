@@ -1,4 +1,4 @@
-// Confere a cor da luz de fundo da Loja e o formato das descrições do catálogo: dotnet run --project tools/loja/confere.csproj
+// Confere a cor da luz de fundo da Loja, o formato das descrições do catálogo e a grade do menu rápido: dotnet run --project tools/loja/confere.csproj
 using System.Text.Json;
 using Utilo;
 
@@ -57,5 +57,24 @@ foreach (var app in doc.RootElement.GetProperty("extensoes").EnumerateArray())
     Ok(!linhas[0].StartsWith('•') && topicos >= 2, id + ": uma frase e pelo menos dois tópicos");
     Ok(linhas.All(l => l.Trim() == l && l.Length > 2), id + ": linha vazia ou com espaço sobrando");
 }
+
+// a grade do menu rápido: as setas levam ao vizinho certo, a contrária sempre volta, e na beirada não há nenhuma
+for (int n = 1; n <= 40; n++)
+    foreach (int cabem in new[] { 7, 12, 30 })
+    {
+        var (cols, rows) = GradeDoMenu.Layout(n, cabem);
+        var l = GradeDoMenu.Lugares(n, cols, rows);
+        Ok(l.Length == n && l.Distinct().Count() == n && l.All(p => p.x >= 0 && p.x <= cols - 1 && p.y >= 0 && p.y < rows) && cols <= cabem, $"{n} em {cabem}: cada um no seu lugar");
+        Ok(l[0].y == rows - 1, $"{n} em {cabem}: o primeiro fica na linha de baixo");
+        for (int i = 0; i < n; i++)
+            foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+            {
+                int j = GradeDoMenu.Vizinho(n, rows, i, dx, dy);
+                if (j < 0) { Ok(dx == 0 || !l.Any(p => p.y == l[i].y && p.x == l[i].x + dx), $"{n} em {cabem}: falta a seta do {i}"); continue; }
+                Ok(l[j].y == l[i].y + dy && (dy == 0 ? l[j].x == l[i].x + dx : Math.Abs(l[j].x - l[i].x) <= 0.5), $"{n} em {cabem}: o vizinho do {i} não encosta nele");
+                Ok(GradeDoMenu.Vizinho(n, rows, j, -dx, -dy) == i, $"{n} em {cabem}: a seta contrária não volta do {j} ao {i}");
+            }
+    }
+Ok(GradeDoMenu.Encaixar(["a", "x", "b", "c", "y"], ["c", "a", "b"]).SequenceEqual(["c", "x", "a", "b", "y"]), "os desligados ficam onde estavam");
 Console.WriteLine(falhas == 0 ? "Tudo certo." : falhas + " falha(s).");
 return falhas;

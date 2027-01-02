@@ -598,7 +598,7 @@ namespace Utilo
             sp.Children.Add(Ui.Section("Geral"));
             sp.Children.Add(LinhaDoTema(ThemeKit.Dona));
             {
-                var seg = Ui.Segmented(new[] { "Ajustar automaticamente", "Largura máxima" }, App.Config.TrayWide ? 1 : 0, i => { App.Config.TrayWide = i == 1; App.Config.Save(); });
+                var seg = Ui.Segmented(new[] { "Ajustar automaticamente", "Largura máxima" }, App.Config.TrayWide ? 1 : 0, i => { App.Config.TrayWide = i == 1; App.Config.Save(); _refazAtalhos(); });
                 var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 right.Children.Add(InfoVideo("painel-bandeja.mp4"));
                 right.Children.Add(seg);

@@ -107,6 +107,9 @@ um interruptor: a pessoa muda sem querer algo que só foi ler.
 - Chave com ícone e texto no mesmo modelo (`ChaveDeModo`, o "Modo avançado"): fundo, ícone e texto com `IsHitTestVisible="False"`; só o desenho da chave reage, e o hover aparece só nela.
 - **Uma exceção, pedida pelo Kevin: Atalhos do menu rápido** (`QuickMenuOrder.cs`, nas Configurações). A linha inteira clareia com o mouse (150 ms) e tem a mãozinha antes das setas, porque ali se muda a ordem. O clique na linha
   continua sem fazer nada, e só a chave liga e desliga. Mãozinha e setas passam pelo mesmo `Mover`; arrastando, a vaga azul mostra onde a linha cai, as vizinhas abrem espaço e a página rola perto da beirada.
+  - **Lista / Grade** (`QuickMenuGrid.cs`; `Settings.TrayGrade`): só no **Personalizado**. A Grade é o menu rápido em tamanho maior, com os atalhos ligados na Lista, e as contas são as do próprio menu (`GradeDoMenu`, em
+    `QuickMenuSlots.cs`: o primeiro da Lista fica embaixo, à esquerda). As setas, com o mouse em cima, **trocam** o ícone com o vizinho e mais nada; sem vizinho, a seta não aparece. **Arrastar** empurra os outros em cascata.
+    As duas vistas gravam a mesma `TrayOrdem`, e um atalho desligado guarda o lugar dele. Mexeu nas contas: `dotnet run --project tools/loja/confere.csproj`.
 - Peças prontas, que já fazem isto: `Peca.Interruptor` (Docs, PDF, Fotos, RGB, Synth e Gamepad), `PecasDoPainel.Chave` e os estilos `Switch` e `HubSwitch`. Linha nova usa uma delas.
 - **Não é interruptor** e continua valendo na linha toda: item de lista para escolher ou marcar (`LinhaMarcar`), aba, botão e linha que abre outra tela. Nesta, a chave dentro da linha não abre a tela, e a linha não mexe na chave.
 - Tela nova ou mexida: clique no texto, no espaço vazio e no cartão, e confira que nada muda; depois clique na chave.
